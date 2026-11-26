@@ -52,7 +52,8 @@ type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
-const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;fixtures?:Record<string,string>}|undefined>={
+const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;shutter?:string;fixtures?:Record<string,string>}|undefined>={
+    'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,shutter:'lanternwood-west-shutter'},
     'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
     'embervault-shrine':{art:'embervault-rescue-gallery',left:-3,top:-4,width:24,height:25},
     'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
@@ -486,6 +487,8 @@ export default function JourneyMap(props:Props){
                 const interior=paintedRoom&&artwork(paintedRoom.art);
                 if(interior&&paintedRoom){
                     c.drawImage(interior,(roomLeft-left)*stepX,(paintedRoom.top-top)*size,roomWidth*stepX,paintedRoom.height*size);
+                    const shutter=!restored&&paintedRoom.shutter&&artwork(paintedRoom.shutter);
+                    if(shutter)c.drawImage(shutter,-left*stepX,-top*size,6*stepX,8*size);
                 }else if(wharf){
                     // The fitted painting carries the street, full-height walls and canal.
                     // Keep the existing stair mouths and working gangway at their saved tiles.

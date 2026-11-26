@@ -102,13 +102,13 @@
       "   ||!||||||!||",
       "  |wwwttTttwwww|",
       "   |wwtttttwwww|",
-      " |||wwtttttwwww|",
+      " |||wwtttTtwwww|",
       " WW|wwwwwwwwwww|",
-      " |||wwwwwwwwwww|",
+      " |||wWwwwwwwwww|",
       "  |wwwwwwwwwwww|",
       "   ||www|||||||",
       "   |wwwwwwwww|",
-      "   |wwwwwwwww|",
+      "   |wwwwwwwwW|",
       "   ||||||www||",
       "   |wwwwwwwww|",
       "   |wwwwwwwww|",
@@ -116,7 +116,7 @@
       "   |wwwwdwwww|",
       "     |wwwww|"
     ],
-    "props": [["lantern",8,3,1.7,2.35],["lantern",12,12,1,1.55],["lantern",4,9,1,1.55],["lamp",3,5,1.1,1.65,"won"],["shuttered-lamp",3,5,1.1,1.65,"before"]],
+    "props": [["lanternwood-pear-lamp",3,4,0.84,1.04,"won"]],
     "onWin": [[1,6,"w"],[2,6,"w"],[3,6,"w"]],
     "stops": [
       {"id":"wick-shelf","kind":"sign","style":"fixture","name":"West lamp","tile":[4,5],"approach":[4,5],"paint":[3,5],"text":"There’s a hook for a lamp on either side of the shutter. The one facing the houses is cold.","after":"Both wicks are burning. Through the open shutter you can see the next lamp, down by the pear trees."}

@@ -13,3 +13,16 @@ export function color(plate:Awaited<ReturnType<typeof readPlate>>,u:number,v:num
     const n=(iy*info.width+ix)*3+k,row=3*info.width;
     return (data[n]*(1-fx)+data[n+3]*fx)*(1-fy)+(data[n+row]*(1-fx)+data[n+row+3]*fx)*fy;
 }
+
+export async function registerGallery(source:string,output:string,columns:number[][],rows:number[][],quality:number){
+    const plate=await readPlate(source);
+    const width=24*64,height=Math.round(25*64*.76),pixels=Buffer.alloc(width*height*3);
+    const u=Array.from({length:width},(_,x)=>sample(columns,-3+(x+.5)*24/width));
+    for(let y=0;y<height;y++){
+        const v=sample(rows,-4+(y+.5)*25/height);
+        for(let x=0;x<width;x++)for(let k=0;k<3;k++){
+            pixels[(y*width+x)*3+k]=Math.round(color(plate,u[x],v,k));
+        }
+    }
+    await sharp(pixels,{raw:{width,height,channels:3}}).webp({quality,effort:6,smartSubsample:true}).toFile(output);
+}
