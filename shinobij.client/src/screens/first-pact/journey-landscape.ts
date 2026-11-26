@@ -81,7 +81,7 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
                 const shore=coast+shelf*Math.max(0,73+Math.sin((x-80)/7)-coast);
                 water = y > shore || stream;break;
             }
-            case 1: ledge = Math.abs(y - 45 - wave) < 5; break;
+            case 1: ledge = Math.abs(y - 46.5 - 1.35*Math.sin(x*.15) - .75*Math.cos(x*.37)) < 4; break;
             case 2: {
                 const crossing=millraceRoadSurface(x,y,restored);
                 if(crossing)return crossing;

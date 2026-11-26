@@ -1,3 +1,4 @@
+import {naturalPattern} from './journey-materials';
 import {inMeadow,meadowSlot} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
 import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-world';
@@ -38,13 +39,15 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
 export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number,area:JourneyArea){
-    const town=area.id==='floodbell-town';
-    const guide=art(town?'lowbank-overview':'slipway-overview');
+    const town=area.id==='floodbell-town',forest=area.id==='lanternwood-road';
+    const patchX=forest?106:130,patchY=forest?17:19;
+    const guide=art(town?'lowbank-overview':forest?'lamp-walk-overview':'slipway-overview');
     if(guide)c.drawImage(guide,-left*sx,-top*sy,area.width*sx,area.height*sy);
     else{c.fillStyle='#79794b';c.fillRect(0,0,w,h);}
-    const atlas=art('slipway-studies'),base=art(town?'lowbank-groundmask':'slipway-meadow'),patch=!town&&restored?art('slipway-headland'):null;
+    const atlas=art('slipway-studies'),base=art(town?'lowbank-groundmask':forest?'lamp-walk-groundmask':'slipway-meadow'),patch=!town&&restored?art(forest?'lamp-walk-side-trail':'slipway-headland'):null;
     const tide=town?art('lowbank-tide'):null;
-    if(!base||!atlas||town&&!tide)return false;
+    const moss=forest?art('wickbridge-ground'):null;
+    if(!base||!atlas||town&&!tide||forest&&!moss)return false;
     if(!materials.length){
         const cw=Math.floor(atlas.naturalWidth/2),ch=Math.floor(atlas.naturalHeight/2);
         for(let i=0;i<4;i++){
@@ -53,11 +56,11 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
             materials.push(tile);
         }
     }
-    const span=8,res=span*64,band=base.naturalHeight/4,extra=patch;
+    const span=8,res=span*64,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density,extra=patch;
     let built=0;
     for(let y=Math.max(0,Math.floor(top/span));y<Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));y++){
         for(let x=Math.max(0,Math.floor(left/span));x<Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));x++){
-            const usePatch=extra&&x>=16&&x<=18&&y>=2&&y<=6;
+            const usePatch=extra&&(x+1)*span>patchX&&x*span<patchX+extra.width/density&&(y+1)*span>patchY&&y*span<patchY+extra.height/(4*density);
             const key=area.id+','+x+','+y+','+Number(!!usePatch);
             let chunk=ground.get(key);
             if(!chunk){
@@ -66,16 +69,19 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
                 chunk=canvas(res,res);const dest=chunk.getContext('2d')!,layer=canvas(res,res),brush=layer.getContext('2d')!;
                 for(const i of [0,2,1,3,4]){
                     brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,tide);
+                    if(!i&&moss){
+                        brush.save();brush.translate(-x*res,-y*res);brush.fillStyle=naturalPattern(brush,moss,2,2,385);brush.globalAlpha=.52;brush.fillRect(x*res,y*res,res,res);brush.restore();
+                    }
                     if(i){
                         brush.globalCompositeOperation='destination-in';
                         if(usePatch){
-                            const blend=canvas(span*8,span*8),b=blend.getContext('2d')!;
-                            b.drawImage(base,x*64,(i-1)*band+y*64,64,64,0,0,64,64);
-                            const dx=130*8-x*64,dy=19*8-y*64;
+                            const blend=canvas(edge,edge),b=blend.getContext('2d')!;
+                            b.drawImage(base,x*edge,(i-1)*band+y*edge,edge,edge,0,0,edge,edge);
+                            const dx=patchX*density-x*edge,dy=patchY*density-y*edge;
                             const ph=extra.naturalHeight/4,pw=extra.naturalWidth;
                             b.clearRect(dx,dy,pw,ph);b.drawImage(extra,0,(i-1)*ph,pw,ph,dx,dy,pw,ph);
                             brush.drawImage(blend,0,0,res,res);
-                        }else brush.drawImage(base,x*64,(i-1)*band+y*64,64,64,0,0,res,res);
+                        }else brush.drawImage(base,x*edge,(i-1)*band+y*edge,edge,edge,0,0,res,res);
                         brush.globalCompositeOperation='source-over';
                     }
                     dest.drawImage(layer,0,0);
