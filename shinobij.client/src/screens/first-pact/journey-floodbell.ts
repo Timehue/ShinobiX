@@ -5,11 +5,11 @@ import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-wo
 // The mask carries the road and banks. The paint retains its native brushwork as the player zooms.
 type Art = (key:string)=>HTMLImageElement|null;
 const ground=new Map<string,HTMLCanvasElement>();
-const materials:HTMLCanvasElement[]=[];
+const palettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>();
 function canvas(width:number,height:number){
     const out=document.createElement('canvas');out.width=width;out.height=height;return out;
 }
-function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,res:number,tide?:HTMLImageElement|null){
+function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,res:number,materials:HTMLCanvasElement[],tide?:HTMLImageElement|null){
     const source=i===3&&tide?tide:materials[i===4?2:i],size=source.width;
     ctx.save();
     // Continuous world coordinates keep the river current and shadows on one bearing.
@@ -38,17 +38,19 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     }
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
-export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number,area:JourneyArea){
+export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number,area:JourneyArea,kit?:string){
     const town=area.id==='floodbell-town',forest=area.id==='lanternwood-road';
     const patchX=forest?106:130,patchY=forest?17:19;
-    const guide=art(town?'lowbank-overview':forest?'lamp-walk-overview':'slipway-overview');
+    const guide=art(kit?kit+'-map':town?'lowbank-overview':forest?'lamp-walk-overview':'slipway-overview');
     if(guide)c.drawImage(guide,-left*sx,-top*sy,area.width*sx,area.height*sy);
     else{c.fillStyle='#79794b';c.fillRect(0,0,w,h);}
-    const atlas=art('slipway-studies'),base=art(town?'lowbank-groundmask':forest?'lamp-walk-groundmask':'slipway-meadow'),patch=!town&&restored?art(forest?'lamp-walk-side-trail':'slipway-headland'):null;
+    const atlas=art(kit?kit+'-soil':'slipway-studies'),base=art(kit?kit+(restored?'-open':'-wear'):town?'lowbank-groundmask':forest?'lamp-walk-groundmask':'slipway-meadow'),patch=!kit&&!town&&restored?art(forest?'lamp-walk-side-trail':'slipway-headland'):null;
     const tide=town?art('lowbank-tide'):null;
     const moss=forest?art('wickbridge-ground'):null,understory=forest?art('lamp-walk-understory'):null;
     if(!base||!atlas||town&&!tide||forest&&(!moss||!understory))return false;
-    if(!materials.length){
+    let materials=palettes.get(atlas);
+    if(!materials){
+        materials=[];palettes.set(atlas,materials);
         const cw=Math.floor(atlas.naturalWidth/2),ch=Math.floor(atlas.naturalHeight/2);
         for(let i=0;i<4;i++){
             const tile=canvas(cw,ch);
@@ -61,14 +63,14 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
     for(let y=Math.max(0,Math.floor(top/span));y<Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));y++){
         for(let x=Math.max(0,Math.floor(left/span));x<Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));x++){
             const usePatch=extra&&(x+1)*span>patchX&&x*span<patchX+extra.width/density&&(y+1)*span>patchY&&y*span<patchY+extra.height/(4*density);
-            const key=area.id+','+x+','+y+','+Number(!!usePatch);
+            const key=base.src+','+x+','+y+','+Number(!!usePatch);
             let chunk=ground.get(key);
             if(!chunk){
                 if(built>=1)continue;
                 built++;
                 chunk=canvas(res,res);const dest=chunk.getContext('2d')!,layer=canvas(res,res),brush=layer.getContext('2d')!;
                 for(const i of [0,2,1,3,4]){
-                    brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,tide);
+                    brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,materials,tide);
                     if(!i&&moss){
                         brush.save();brush.translate(-x*res,-y*res);brush.fillStyle=naturalPattern(brush,moss,2,2,385);brush.globalAlpha=.52;brush.fillRect(x*res,y*res,res,res);brush.restore();
                         if(understory&&x<8&&y<6){

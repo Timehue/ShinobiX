@@ -342,12 +342,13 @@ export default function JourneyMap(props:Props){
             // Keep the wider view in caves and on long outdoor tile maps.
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
-            const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town',lampWalk=a.id==='lanternwood-road';
+            const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town',lampWalk=a.id==='lanternwood-road', fieldKit=journeyArt[a.id+'-soil']?a.id:undefined;
+            const fittedField=meadow||lowbank||lampWalk||fieldKit;
             const paintedRoom=paintedRooms[a.id],roomLeft=paintedRoom?.left??-1.5,roomWidth=paintedRoom?.width??15;
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
-            const size=paintedRoom?stepX*.76:meadow||lowbank||lampWalk||wharf?stepX*.77:stepX;
+            const size=paintedRoom?stepX*.76:fittedField||wharf?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -368,7 +369,7 @@ export default function JourneyMap(props:Props){
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
             const figureHeight=stepX*(compactRoom?1.75:2.16);
-            const lights=paintedRoom||lampWalk||meadow||lowbank||wharf?artwork('slipway-light'):null;
+            const lights=paintedRoom||fittedField||wharf?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
@@ -445,8 +446,8 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
-            if(meadow||lowbank||lampWalk){
-                drawRiverGround(c,artwork,restored,left,top,stepX,size,w,h,a);
+            if(fittedField){
+                drawRiverGround(c,artwork,restored,left,top,stepX,size,w,h,a,fieldKit);
                 if(lowbank){
                     const shore=artwork('lowbank-quay');
                     if(shore)c.drawImage(shore,(32-left)*stepX,(43-top)*size,59*stepX,28*size);
@@ -939,7 +940,7 @@ export default function JourneyMap(props:Props){
                     const rows=[caption.y,...overlaps.flatMap(r=>[r.top-14,r.bottom+14])].sort((a,b)=>Math.abs(a-caption.y)-Math.abs(b-caption.y));
                     const y=rows.find(y=>y>=12&&y<=h-12&&Math.abs(y-caption.y)<=figureHeight+24&&overlaps.every(r=>y+12<r.top||y-12>r.bottom));
                     if(y===undefined)continue;
-                    if(meadow||lampWalk||wharf){
+                    if(meadow||lampWalk||fieldKit||wharf){
                         c.lineWidth=3;c.strokeStyle='#322b25';c.strokeText(caption.text,x,y);c.fillStyle='#fff0d4';c.fillText(caption.text,x,y);
                         occupied.push({left,right,top:y-11,bottom:y+11});break;
                     }

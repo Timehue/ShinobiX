@@ -1,3 +1,4 @@
+import {quiltJourneyStudies} from './quilt-journey-studies.mts';
 import {roadWear} from './journey-road-paint.mts';
 // The shipped plate is separated into native-resolution paint and soft coverage masks.
 import sharp from 'sharp';
@@ -7,33 +8,7 @@ import { landscape } from '../shinobij.client/src/screens/first-pact/journey-lan
 
 const [source,output]=process.argv.slice(2);
 const area=journeyArea('floodbell-road')!;
-// Quilt small overlapping pieces of each original study on a torus. The identical
-// opposite borders wrap naturally; stones and flowers never form mirrored pairs.
-if(source!=='--masks-only'){
-    const {data,info}=await sharp(source).removeAlpha().raw().toBuffer({resolveWithObject:true});
-    const side=640,halfW=Math.floor(info.width/2),halfH=Math.floor(info.height/2);
-    const atlas=Buffer.alloc(side*side*12);
-    const random=(n:number)=>{const x=Math.sin(n*49.31+8.25)*15731.173;return x-Math.floor(x);};
-    for(let m=0;m<4;m++){
-        const color=new Float32Array(side*side*3),weights=new Float32Array(side*side);
-        for(let row=0;row<4;row++)for(let col=0;col<4;col++){
-            const n=row*4+col+1+m*17,extent=228;
-            const left=Math.floor(random(n)*(halfW-extent-4))+2+(m%2)*halfW;
-            const top=Math.floor(random(n+17)*(halfH-extent-4))+2+Math.floor(m/2)*halfH;
-            for(let y=0;y<extent;y++)for(let x=0;x<extent;x++){
-                const to=((row*160+y)%side)*side+(col*160+x)%side,from=((top+y)*info.width+left+x)*3;
-                const weight=Math.min(1,(Math.min(x,y,extent-1-x,extent-1-y)+.5)/28);
-                weights[to]+=weight;for(let c=0;c<3;c++)color[to*3+c]+=data[from+c]*weight;
-            }
-        }
-        for(let y=0;y<side;y++)for(let x=0;x<side;x++){
-            const t=y*side+x,i=((y+Math.floor(m/2)*side)*side*2+x+(m%2)*side)*3;
-            for(let c=0;c<3;c++)atlas[i+c]=Math.round(color[t*3+c]/weights[t]);
-        }
-    }
-    await sharp(atlas,{raw:{width:side*2,height:side*2,channels:3}}).resize(1024,1024)
-        .webp({quality:68,alphaQuality:88}).toFile(join(output,'slipway-studies.webp'));
-}
+if(source!=='--masks-only')await quiltJourneyStudies(source,join(output,'slipway-studies.webp'));
 const pixels=8,width=area.width*pixels,height=area.height*pixels;
 for(const won of [false,true]){
     const material=landscape(area,won).material;

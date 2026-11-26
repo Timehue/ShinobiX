@@ -242,6 +242,7 @@
     "beds": [],
     "props": [
       ["echo-cut-bench",23,15.10,28,6.74],
+      ["echo-lamp-cut",51,52,8.9,4.25],
       ["road-landmarks",4,28,2.45,2.45,3],
       ["road-landmarks",29,28,2.45,2.45,3],
       ["road-landmarks",17,43,2.45,2.45,3],
