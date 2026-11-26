@@ -1,6 +1,7 @@
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
 export const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;overlay?:[art:string,left:number,top:number,width:number,height:number,restored:boolean];peg?:[number,number];fixtures?:Record<string,string|null>}|undefined>={
+    'rag-mill':{art:'rag-mill-vat-house',left:-1,top:-6,width:28,height:22,fixtures:{vat:null,sluice:null,hoist:null}},
     'tournament-lobby':{art:'court-register-hall',left:-1,top:-5,width:16,height:18,fixtures:{desk:null,lantern:null}},
     'sheet-loft':{art:'sheet-loft-room',left:0,top:-5,width:26,height:22,fixtures:{desk:null,hoist:null,mail:null}},
     'kiln-hut':{art:'kiln-night-watch',left:-2,top:-5,width:17,height:16,peg:[9.34,-.63],fixtures:{bed:null}},
