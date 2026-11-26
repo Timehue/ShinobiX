@@ -1,4 +1,8 @@
 {
+  "gull-rock": {
+    "sites": {}, "beds": [], "props": [],
+    "groundInset": ["gull-rock-shelf",0,0,34,20]
+  },
   "letter-steps": {
     "sites": {}, "beds": [], "props": [],
     "groundInset": ["letter-post-terrace",0.8,2.5,14,11.5]
