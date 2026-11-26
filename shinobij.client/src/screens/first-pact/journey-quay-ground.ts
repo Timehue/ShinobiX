@@ -1,13 +1,6 @@
 import type { JourneyArea } from '../../../../shared/first-pact-journey-world';
 import { landscape } from './journey-landscape';
-import { naturalPattern, terrainCanvas } from './journey-materials';
 import { noise } from './journey-shore-ground';
-
-// The upper edge rests on the bank. Only the loading platform and the fingers
-// below it are on piles. Keep the water visible through the intervening slips.
-export function onHarborQuay(x:number,y:number,east:number){
-    return x>=15&&x<=east&&y>=52&&y<=64;
-}
 
 // At high water the links sag just above the surface between the channel piles.
 // Once lowered, only the wet ends hang from the iron collars.
@@ -67,46 +60,24 @@ export function drawFerryLines(c:CanvasRenderingContext2D,x:number,y:number,size
     c.restore();
 }
 
-export function paintHarborQuay(patch:HTMLCanvasElement, wood:HTMLImageElement, shore:HTMLImageElement,
+export function paintCoastalLandings(patch:HTMLCanvasElement, wood:HTMLImageElement,
     area:JourneyArea,restored:boolean,ox:number,oy:number,px:number){
     const right=ox+patch.width/px,bottom=oy+patch.height/px;
-    const coast=area.id==='saltwake-road';
     // Each landing has a shoreward walk and a crosswise head. Their timber
     // courses turn at the joint even where an eight-tile cache patch cuts it.
-    const [west,east,topDeck,lastDeck,head]=!coast?[15,area.district===4?95:82,54,64,57]:
-        ox<48?[21,37,65,71,69]:ox<128?[96,120,66,79,77]:[137,156,66,74,72];
-    if(right<west-1||ox>east+2||bottom<(coast?topDeck-1:46)||oy>lastDeck+2)return;
+    const [west,east,topDeck,lastDeck,head]=ox<48?[21,37,65,71,69]:ox<128?[96,120,66,79,77]:[137,156,66,74,72];
+    if(right<west-1||ox>east+2||bottom<topDeck-1||oy>lastDeck+2)return;
     const c=patch.getContext('2d')!,ground=landscape(area,restored).material;
     const deck=(x:number,y:number)=>x>=west&&x<=east&&y>=topDeck&&y<=lastDeck&&ground[y*area.width+x]==='deck';
     const water=(x:number,y:number)=>ground[y*area.width+x]==='water';
     c.save();c.setTransform(1,0,0,1,-ox*px,-oy*px);
-    if(!coast&&oy<55){
-        // Where handcarts turn between the two counters, the packed shore
-        // widens into a gravel yard. Its northern edge wears back into grass.
-        const apron=terrainCanvas(patch.width,patch.height),ink=apron.getContext('2d')!;
-        ink.translate(-ox*px,-oy*px);
-        ink.fillStyle=naturalPattern(ink,shore,1,2,166);
-        ink.fillRect(ox*px,oy*px,patch.width,patch.height);
-        const samples=8,mask=terrainCanvas((right-ox)*samples,(bottom-oy)*samples);
-        const brush=mask.getContext('2d')!,coverage=brush.createImageData(mask.width,mask.height);
-        for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-            const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
-            const yard=Math.max(0,Math.min(1,(wx-41)/4,(70-wx)/4));
-            const edge=52.7-yard*3.55+(noise(wx*.71,wy*.67)-.5)*1.5;
-            const depth=Math.min(wy-edge,wx-15,east+1-wx,54.6-wy);
-            coverage.data[(y*mask.width+x)*4+3]=(depth+.3)*244;
-        }
-        brush.putImageData(coverage,0,0);ink.resetTransform();
-        ink.globalCompositeOperation='destination-in';ink.drawImage(mask,0,0,apron.width,apron.height);
-        c.drawImage(apron,ox*px,oy*px);
-    }
     // Use strips from individual boards in the timber atlas. Butt joints,
     // nails and grain stay anchored to a course as it crosses a cache seam.
     const cell=wood.naturalWidth/4;
     for(const finger of [false,true]){
         c.save();c.beginPath();
         for(let y=oy;y<bottom;y++)for(let x=ox;x<right;x++){
-            if(deck(x,y)&&(coast?y<head:y>=head)===finger)c.rect(x*px,y*px,px,px);
+            if(deck(x,y)&&(y<head)===finger)c.rect(x*px,y*px,px,px);
         }
         c.clip();
         if(!finger)c.transform(0,1,-1,0,0,0);
@@ -151,6 +122,6 @@ export function paintHarborQuay(patch:HTMLCanvasElement, wood:HTMLImageElement, 
         c.fillStyle='#38413b';c.fillRect(post-.12,lip+.37,.24,.16);
         c.fillStyle='#b1a084';c.beginPath();c.ellipse(post,lip-.13,.12,.055,0,0,Math.PI*2);c.fill();
     }
-    if(coast&&west===21)mooringLine(c,25.5,72.12,27,72.68,28.5,72.12);
+    if(west===21)mooringLine(c,25.5,72.12,27,72.68,28.5,72.12);
     c.restore();
 }

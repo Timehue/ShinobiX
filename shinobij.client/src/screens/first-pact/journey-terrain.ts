@@ -4,13 +4,12 @@ import { naturalPattern, terrainCanvas } from './journey-materials';
 import { noise } from './journey-shore-ground';
 import { paintPassageApproach } from './journey-passage-ground';
 import { paintTownPaving } from './journey-market-ground';
-import { onHarborQuay, paintHarborQuay } from './journey-quay-ground';
+import { paintCoastalLandings } from './journey-quay-ground';
 
 const tiles=8, pixels=40, samples=8;
 // Sample beyond the patch on all four sides so a shoreline keeps its shape
 // when the camera crosses a cache boundary. The walk grid stays authoritative.
 function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:number,oy:number,townKit?:HTMLImageElement){
-    const harbor=a.id==='floodbell-town'||a.id==='saltwake-town',east=a.district===4?95:82;
     const field=landscape(a,restored), material=field.material;
     const width=Math.min(tiles,a.width-ox),height=Math.min(tiles,a.height-oy);
     const base=materialFrame('ground',a);
@@ -19,7 +18,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
     const layers=new Set<number>();
     for(let y=-3;y<height+3;y++)for(let x=-3;x<width+3;x++){
         let m=floor(ox+x,oy+y);
-        if(townKit && harbor && m==='deck' && onHarborQuay(ox+x,oy+y,east) && oy+y<54)m='path';
         if(m==='deck')m=a.id==='salt-pans'&&ox+x>11&&ox+x<34&&oy+y>8&&oy+y<23?'brine':
             [0,2,4,6].includes(a.district)?'water':'ledge';
         const frame=materialFrame(m,a)+(m==='ledge'?16:0);
@@ -37,9 +35,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         }
         if(townKit && a.kind==='city' && source===15){
             coat(naturalPattern(ink,townKit,0,2,175));
-        }else if(townKit && a.id==='floodbell-town' && [0,1,2,9].includes(source)){
-            const swatch=source===2?3:source===9?2:source;
-            coat(naturalPattern(ink,townKit,swatch,2,swatch===3?285:204));
         }else if(townKit && (a.id==='lanternwood-town'||a.kind==='city') && (source===5||source===4)){
             // The same moss, grit and soil continue around the shops and down the lanes.
             coat(naturalPattern(ink,townKit,source===5?2:1,2,source===5?184:207));
@@ -160,7 +155,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
     c.translate(-ox*pixels,-oy*pixels);
     for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(floor(ox+x,oy+y)==='deck'){
         const tx=ox+x,ty=oy+y,px=tx*pixels,py=ty*pixels;
-        if(townKit&&harbor&&onHarborQuay(tx,ty,east))continue;
         if(a.id==='saltwake-road')continue;
         // The bridge sprite supplies the planks, stone feet and rail over this water.
         if(a.id==='reedglass-town'&&inMillrace(tx,ty))continue;
@@ -188,11 +182,8 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
             let patch=patches.get(key);
             if(!patch){
                 patch=groundPatch(atlas,a,restored,px*tiles,py*tiles,townKit);
-                if(a.id==='saltwake-road')paintHarborQuay(patch,atlas,atlas,a,restored,px*tiles,py*tiles,pixels);
-                if(townKit){
-                    if(a.id==='floodbell-town'||a.id==='saltwake-town')paintHarborQuay(patch,atlas,townKit,a,restored,px*tiles,py*tiles,pixels);
-                    else if(a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels,restored);
-                }
+                if(a.id==='saltwake-road')paintCoastalLandings(patch,atlas,a,restored,px*tiles,py*tiles,pixels);
+                if(townKit&&a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels,restored);
                 paintPassageApproach(patch,atlas,a,px*tiles,py*tiles,pixels);
                 if(patches.size>=48)patches.delete(patches.keys().next().value!);
             }else patches.delete(key);
