@@ -100,6 +100,11 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
                 c.save();c.transform(lip/cell,-21/cell,0,32/cell,sill,py);
                 c.drawImage(joinery,cell,0,cell,cell,0,0,cell,cell);c.restore();
             }else{
+                if(siteFloor(above.toLowerCase())&&below===' '){
+                    // Keep the nearest walking row visible above the low cutaway sill.
+                    c.drawImage(joinery,0,cell*.84,cell,cell*.16,px,py+14,32,18);
+                    continue;
+                }
                 const bay=tile==='!'?0:1;
                 const span=tile==='!'?cell:cell/3;
                 c.drawImage(joinery,bay*cell+(bay?x%3*span:0),0,span,cell,px,py-21,32,53);
