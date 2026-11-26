@@ -141,15 +141,15 @@
       "",
       "",
       "   ||||||||||||",
-      "  |bbbssSssbbbb|",
-      "  |bbbsssssbbb~~~",
-      "  |bbbsssssbbb~~~",
+      "  |bBbssSssBBbb|",
+      "  |bBbsssssBBb~~~",
+      "  |bbbsssSsbbb~~~",
       "  |bBbsssssbbb~~~",
       "  |bbbbbbbbbbb~~~",
-      "  |bbbbbbbbbbbb|",
+      "  |bbbBbbbbbbbb|",
       "     |||:||||||",
       "    |ssspssssss|",
-      "    |ssspssssss|",
+      "    |ssspsSssss|",
       "    ||||:||||",
       "   |bbbbpbbbb|",
       "   |bbbbpbbbb|",
@@ -157,8 +157,9 @@
       "   |bbbbdbbbb|",
       "     |bbbbb|"
     ],
-    "props": [["sluice",8,3,2.8,3.1],["vat",4,6,2.4,2],["lamp",2,6,1,1.6],["lantern",3,14,1.2,1.8],["lantern",13,14,1.2,1.8,"won"],["rack",15,4,2,2.1,"won"]],
-    "onWin": [[14,5,"b"],[15,5,"b"],[16,5,"b"],[14,6,"b"],[15,6,"b"],[16,6,"b"],[14,7,"b"],[15,7,"b"],[16,7,"b"],[15,4,"B"]]
+    "props": [],
+    "stops": [{"id":"paired-orders","kind":"sign","style":"fixture","name":"The two orders","tile":[16,5],"approach":[16,5],"paint":[16,4],"seal":2,"text":"One order is addressed to the wells. The other is for the terraces. Both have a thumb-sized ink blot on the fold."}],
+    "onWin": [[14,5,"b"],[15,5,"b"],[16,5,"b"],[14,6,"b"],[15,6,"b"],[16,6,"b"],[14,7,"b"],[15,7,"b"],[16,7,"b"],[16,4,"B"]]
   },
   "embervault-rest": {
     "rows": [
