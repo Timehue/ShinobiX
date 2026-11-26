@@ -208,7 +208,7 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
     cache.set(key,layer);return layer;
 }
 
-function drawMailGangway(c:CanvasRenderingContext2D,wood:HTMLImageElement,lowered:boolean){
+export function drawMailGangway(c:CanvasRenderingContext2D,wood:HTMLImageElement,lowered:boolean){
     c.save();
     c.translate(14*32-5,5*32+1);
     c.save();

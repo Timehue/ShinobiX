@@ -8,7 +8,7 @@ import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
 import { drawFerryLines, drawHarborChain } from './journey-quay-ground';
 import { drawCellarHatch, hollowTerrain } from './journey-cave';
 import { journeySitePlan } from '../../../../shared/first-pact-site-tiles';
-import { fixtureFrames, isJourneyShore, passageSizes, siteTerrain } from './journey-sites';
+import { drawMailGangway, fixtureFrames, isJourneyShore, passageSizes, siteTerrain } from './journey-sites';
 import { WICK_GUARDIAN_TEMPLATE, WICK_LAMPS, WICK_ROCK_LEDGES } from '../../../../shared/wick-hollow';
 import { SectorModelFigure, type SectorModelHandle } from '../../components/SectorModelFigure';
 import { isPlayerModel, starterModel, useSprintStyle } from '../../lib/player-model';
@@ -312,8 +312,9 @@ export default function JourneyMap(props:Props){
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
             const meadow=a.id==='floodbell-road'?artwork('slipway-meadow'):null;
+            const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
             const stepX=room?roomSize*(wideView.current?1:1.4):fieldSize;
-            const size=meadow?stepX*.77:stepX;
+            const size=meadow||wharf?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -445,7 +446,21 @@ export default function JourneyMap(props:Props){
             }else if(plan){
                 const materials=aboard?terrain:artwork('site-tiles');
                 const surface=aboard?'skiff-gunwale':isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
-                if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
+                if(wharf){
+                    // The fitted painting carries the street, full-height walls and canal.
+                    // Keep the existing stair mouths and working gangway at their saved tiles.
+                    const x=(-13-left)*stepX,y=(-8-top)*size,ww=45*stepX,hh=33*size;
+                    if(x>0||y>0||x+ww<w||y+hh<h)c.drawImage(wharf,0,0,w,h);
+                    c.drawImage(wharf,x,y,ww,hh);
+                    if(materials&&terrain){
+                        const floor=siteTerrain(a,restored,materials,terrain,null);
+                        c.save();c.translate(-left*stepX,-top*size);c.scale(stepX/32,size/32);
+                        for(const [start,row,length] of [[8,9,3],[4,12,10]]){
+                            c.drawImage(floor,start*32-4,row*32-2,length*32+8,36,start*32-4,row*32-2,length*32+8,36);
+                        }
+                        drawMailGangway(c,terrain,restored);c.restore();
+                    }
+                }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
                 for(const [art,x,y,width,height,state] of plan.props){
                     if(state && (state==='won')!==restored)continue;
                     if(x+width<minX||x-width>maxX||y<minY||y-height>maxY)continue;

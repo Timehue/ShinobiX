@@ -1,5 +1,5 @@
 // The field loads individual figures, scenery and the current atlas on demand.
-const sources = import.meta.glob<string>(['./*.webp','./slipway-{meadow,headland}.avif','!./{travelers,landmarks,maple}.webp','!./atlas.*',
+const sources = import.meta.glob<string>(['./*.webp','./slipway-{meadow,headland}.avif','./floodbell-wharf.avif','!./{travelers,landmarks,maple}.webp','!./atlas.*',
     '!./{home-bank,slipway,slipway-house,room,tournament-lobby,siv-kitchen,west-shaft,rescue-skiff,letter-steps,gull-rock,rag-mill,sheet-loft,cart-yard,shepherd-steps,fry-pools,signal-notch}.webp',
     ], {
     base:'../../assets/first-pact/journey', eager: true, query: '?url&no-inline', import: 'default',
