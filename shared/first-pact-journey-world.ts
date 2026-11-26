@@ -12,6 +12,8 @@ import scenery from './first-pact-scenery.json';
 
 export type Tile = readonly [number, number];
 type SceneFurniture = {
+    alignments?: Tile[][];
+    groundInset?: [art:string,x:number,y:number,width:number,height:number];
     stops?: JourneySite[];
     /** Object feet followed by the walk-up tile used when its art is tapped. */
     sites: Record<string, readonly [number, number, number, number]>;
@@ -67,9 +69,12 @@ export function traceJourneyTrail(vertices: readonly Tile[]): Tile[] {
     const result: Tile[] = [vertices[0]];
     for (const [x, y] of vertices.slice(1)) {
         const [sx, sy] = result[result.length - 1];
-        if (x !== sx && y !== sy) throw new Error('Invalid diagonal walking trail.');
-        const distance = Math.abs(x - sx) + Math.abs(y - sy);
-        for (let n = 1; n <= distance; n++) result.push([sx + n * Math.sign(x - sx), sy + n * Math.sign(y - sy)]);
+        const dx=x-sx,dy=y-sy,distance=Math.abs(dx)+Math.abs(dy);
+        // Survey lines can run obliquely. Each sample is still one legal cardinal step.
+        for(let n=1;n<=distance;n++){
+            const horizontal=Math.round(n*Math.abs(dx)/distance);
+            result.push([sx+horizontal*Math.sign(dx),sy+(n-horizontal)*Math.sign(dy)]);
+        }
     }
     return result;
 }
@@ -303,6 +308,7 @@ for (const [i, road] of JOURNEY_ROADS.entries()) {
     });
 }
 for(const a of areas.values()){
+    fieldScenery[a.id]?.alignments?.forEach((tiles,i)=>{a.trails[i]={...a.trails[i],tiles};});
     a.buildings=placeJourneyBuildings(a);
     for(const site of a.sites){
         const placement=fieldScenery[a.id]?.sites[site.id];

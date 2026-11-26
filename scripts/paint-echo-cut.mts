@@ -26,4 +26,4 @@ for(const restored of [false,true])await fieldMasks(a,out,colors,(x,y,wear)=>{
     const rock=Math.max(clamp((4.4-rim+grain)*.52)*exposure,clamp(2.1-Math.abs(shore)))*(1-water);
     const face=Math.max(clamp(1-Math.abs(bench-.4+grain)*1.25),clamp(1-Math.abs(lower-.15+grain)*.87),clamp(1-Math.abs(shore-.32)*2.8)*.55);
     return [lane,rock,water,face*exposure*(1-lane)*(1-water)];
-},restored);
+},restored,undefined,8);

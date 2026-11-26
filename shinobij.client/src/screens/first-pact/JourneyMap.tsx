@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
-import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
+import { fieldScenery, journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { drawRiverGround, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
@@ -446,15 +446,12 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
+            const inset=fieldScenery[a.id]?.groundInset;
             if(fittedField){
                 drawRiverGround(c,artwork,restored&&(!fieldKit||!!journeyArt[fieldKit+'-open']),left,top,stepX,size,w,h,a,fieldKit);
-                if(a.id==='saltwake-town'){
-                    const quay=artwork('salt-quay-bulkhead');
-                    if(quay)c.drawImage(quay,(36-left)*stepX,(49-top)*size,59*stepX,18*size);
-                }
-                if(lowbank){
-                    const shore=artwork('lowbank-quay');
-                    if(shore)c.drawImage(shore,(32-left)*stepX,(43-top)*size,59*stepX,28*size);
+                if(inset){
+                    const [art,x,y,width,height]=inset,image=artwork(art);
+                    if(image)c.drawImage(image,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
@@ -466,7 +463,7 @@ export default function JourneyMap(props:Props){
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
                 const walk=mask[y*a.width+x]===1,n=noise(x,y);
                 const surface=field.material[y*a.width+x];
-                if(!walk&&surface==='ground'&&n>(district===1?.91:.955)){
+                if(!walk&&surface==='ground'&&!(inset&&x>inset[1]+1&&x<inset[1]+inset[3]-1&&y>inset[2]+1&&y<inset[2]+inset[4]-1)&&n>(district===1?.91:.955)){
                     const rocky=district>=3&&n<.981;
                     const key=rocky?'hatchery-stones':district===5?'snow-pine':district===2?(n>.98?'hatchery-willow':'hatchery-sedge'):
                         n>.981?'hatchery-alder':district===0&&noise(y+11,x)>.68?'hatchery-willow':'hatchery-cedar';

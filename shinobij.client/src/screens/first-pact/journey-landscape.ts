@@ -7,7 +7,7 @@ type Material = 'ground' | 'path' | 'water' | 'brine' | 'deck' | 'bank' | 'floor
 export type FieldProp = { x: number; y: number; art: string; frame?: number; width: number; height: number; building?: boolean; boarding?: JourneySite; entrance?: JourneySite };
 type Landscape = { material: Material[]; props: FieldProp[] };
 const cache = new Map<string, Landscape>();
-export const echoPool=(x:number,y:number)=>Math.min(Math.hypot((x-52)/5.6,(y-42.5)/3.1),Math.hypot((x-95)/8.3,(y-46)/4.3));
+export const echoPool=(x:number,y:number)=>Math.min(Math.hypot((x-56.1)/5.6,(y-43.3)/3.1),Math.hypot((x-95)/8.3,(y-46)/4.3));
 const meanders = (x: number, y: number) => Math.sin(x / 9 + y / 19) * 2 + Math.sin(x / 23 - y / 15) * 3;
 
 // A meadow or building apron can cut the very last cells off a watercourse.

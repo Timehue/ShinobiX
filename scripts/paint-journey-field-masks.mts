@@ -6,8 +6,8 @@ import {roadWear} from './journey-road-paint.mts';
 export const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 type Layers=(x:number,y:number,wear:number)=>number[];
 // Write the color study for initial entry and a lossless coverage atlas for the native ground.
-export async function fieldMasks(area:JourneyArea,out:string,colors:number[][],layers:Layers,restored=false){
-    const density=6,w=area.width*density,h=area.height*density,wear=roadWear(area,restored,density);
+export async function fieldMasks(area:JourneyArea,out:string,colors:number[][],layers:Layers,restored=false,lock?:(x:number,y:number)=>number,density=6){
+    const w=area.width*density,h=area.height*density,wear=roadWear(area,restored,density,lock);
     const mask=Buffer.alloc(w*h*16),map=Buffer.alloc(w*h*3);
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
         const index=j*w+i,cover=layers((i+.5)/density,(j+.5)/density,wear[index]);
