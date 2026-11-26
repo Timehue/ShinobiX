@@ -132,8 +132,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
     }
     for(const frame of [...layers].sort((a,b)=>a-b)){
         const gravel=frame===2||frame===7?brush.createImageData(mask.width,mask.height):null;
-        const slipwayWater=a.id==='floodbell-road'&&frame===2;
-        const shade=slipwayWater?brush.createImageData(mask.width,mask.height):null;
         // A one-tile footpath has grass on both sides. Keep the worn centre
         // visible through the same soft edge that joins the broad road to its verge.
         const roadbed=(a.kind==='road'||a.id==='moth-orchard'||a.id==='siv-yard')&&frame===materialFrame('path',a);
@@ -162,41 +160,10 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
             const fill=upper+fy*(lower-upper);
             const k=y*mask.width+x,amount=fill+grain[k];
             coverage.data[k*4+3]=(amount-edgeWeight)*opacity;
-            if(gravel){
-                gravel.data[k*4+3]=(amount-3)*(slipwayWater?11:17);
-                if(shade){
-                    // Damp soil shows through the shallows. The deck throws its shade
-                    // downstream, with the same falloff across adjacent ground patches.
-                    const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
-                    const bank=Math.max(0,1-Math.abs(fill-17)/14);
-                    const deck=Math.max(0,Math.min(1,6-Math.abs(wx-64.5),wy-32,(37.7-wy)/1.7));
-                    const offset=k*4;
-                    shade.data[offset]=30;
-                    shade.data[offset+1]=42;
-                    shade.data[offset+2]=39;
-                    shade.data[offset+3]=Math.max(80*bank,105*deck*Math.min(1,fill/32));
-                }
-            }
+            if(gravel)gravel.data[k*4+3]=(amount-3)*17;
         }
         if(gravel)blend(9,gravel);
         blend(frame,coverage);
-        if(shade){
-            brush.putImageData(shade,0,0);
-            c.drawImage(mask,0,0,patch.width,patch.height);
-        }
-    }
-    // The two wheel tracks converge on the west landing. Use world coordinates
-    // so their worn edges carry through the cached patches during a walk.
-    if(a.id==='floodbell-road'&&ox<60&&ox+width>38&&oy<=33&&oy+height>30){
-        const ruts=brush.createImageData(mask.width,mask.height);
-        for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-            const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
-            const bend=32.4+.44*Math.sin((wx-58)*.2);
-            const edge=Math.abs(Math.abs(wy-bend)-.64);
-            const end=Math.min(1,(wx-38)/5,(60-wx)/3);
-            ruts.data[(y*mask.width+x)*4+3]=Math.max(0,1-edge/.37)*Math.max(0,end)*(70+85*noise(wx,wy));
-        }
-        blend(9,ruts,'#c4b99b40');
     }
     if(lunchLane){
         // Boots carry pale quarry chips from the steps, past the serving
