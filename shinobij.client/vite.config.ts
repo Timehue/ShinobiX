@@ -528,6 +528,11 @@ export default defineConfig({
                 }
             },
             load(id) {
+                if (id.endsWith('.webp?journey-art')) {
+                    const file = id.slice(0, -'?journey-art'.length);
+                    return 'import url from ' + JSON.stringify(file + '?url&no-inline') +
+                        '; export default [' + JSON.stringify(path.basename(file, '.webp')) + ', url];';
+                }
                 if (!id.startsWith('\0packed-world:')) return;
                 const file = id.slice('\0packed-world:'.length, -'.mjs'.length);
                 this.addWatchFile(file);
