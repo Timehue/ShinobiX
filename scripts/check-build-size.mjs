@@ -1360,8 +1360,8 @@ try {
         (journeyImages.has(rel) || rel.startsWith('scenes/first-pact/') ||
             rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
-    // Floodbell pilot measured 8,249,691 delivered bytes. Reserve 64 KiB for encoder variance.
-    const campaignArtLimit = 8_315_227;
+    // Four regional kits and their roaming species measure 9,920,729 delivered bytes. Reserve 64 KiB for encoder variance.
+    const campaignArtLimit = 9_986_265;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
