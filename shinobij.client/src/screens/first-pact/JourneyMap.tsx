@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
+import { naturalPattern } from './journey-materials';
 import { drawMeadow, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
@@ -322,9 +323,12 @@ export default function JourneyMap(props:Props){
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
             const meadow=a.id==='floodbell-road';
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
+            const biome=['estuary','orchard','estuary','quarry','estuary','pass','orchard'][a.district];
+            const groundKey=biome+'-ground';
+            const regional=(!meadow&&!wharf&&journeyArt[groundKey])?artwork(groundKey):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
             const stepX=wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
-            const size=meadow||wharf?stepX*.77:stepX;
+            const size=meadow||wharf||(!room&&regional)?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -345,7 +349,7 @@ export default function JourneyMap(props:Props){
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
             const figureHeight=stepX*(compactRoom?1.75:2.16);
-            const lights=meadow||wharf?artwork('slipway-light'):null;
+            const lights=meadow||wharf||regional?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
@@ -416,22 +420,40 @@ export default function JourneyMap(props:Props){
                 }
             }
             c.fillStyle='#080d19';c.fillRect(0,0,w,h);
+            if(regional&&room){
+                const exposed=cave||ridge||aboard||isJourneyShore(a.id);
+                const court=exposed?null:artwork(biome+'-court');
+                if(court){
+                    // Keep the yard on the same ground as the threshold while the camera follows the player.
+                    const scale=Math.max((a.width+6)*stepX/court.width,(a.height+6)*size/court.height,w/court.width,h/court.height);
+                    const cw=court.width*scale,ch=court.height*scale;
+                    c.drawImage(court,(a.width/2-left)*stepX-cw/2,(a.height/2-top)*size-ch/2,cw,ch);
+                }else{
+                    c.save();c.translate(-left*stepX,-top*size);
+                    c.fillStyle=naturalPattern(c,regional,aboard||isJourneyShore(a.id)?2:3,2,Math.round(stepX*7));
+                    c.fillRect(left*stepX,top*size,w,h);c.restore();
+                }
+            }
             const objects:{depth:number;draw:()=>void}[]=[];
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
             if(meadow){
                 drawMeadow(c,artwork,restored,left,top,stepX,size,w,h);
-            }else if(terrain&&!room)drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w,h,
+            }else if(terrain&&!room){
+                c.save();c.scale(stepX/size,1);
+                drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
                 a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
-                    a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
+                    a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined,regional??undefined);
+                c.restore();
+            }
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
                 const walk=mask[y*a.width+x]===1,n=noise(x,y);
                 const surface=field.material[y*a.width+x];
                 if(!walk&&surface==='ground'&&n>(district===1?.91:.955)){
                     const rocky=district>=3&&n<.981;
                     const key=rocky?'hatchery-stones':district===5?'snow-pine':district===2?(n>.98?'hatchery-willow':'hatchery-sedge'):
-                        n>.981||district===0?'hatchery-alder':'hatchery-cedar';
+                        n>.981?'hatchery-alder':district===0&&noise(y+11,x)>.68?'hatchery-willow':'hatchery-cedar';
                     const height=stepX*(rocky?1.1:key==='hatchery-sedge'?1.25:3.9)*(1+noise(y,x)*.35);
                     objects.push({depth:y+.35,draw:()=>{
                         if(Math.abs(x-p.x)*size<height*.46&&y>=p.y&&(y-p.y)*size<height)c.globalAlpha=.48;
@@ -468,7 +490,7 @@ export default function JourneyMap(props:Props){
                         c.save();c.translate(-left*stepX,-top*size);c.scale(stepX/32,size/32);
                         drawMailGangway(c,terrain,restored);c.restore();
                     }
-                }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
+                }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null,regional&&!ridge&&!aboard&&!isJourneyShore(a.id)?artwork(biome+'-joinery'):null),-left*size,-top*size,a.width*size,a.height*size);
                 for(const [art,x,y,width,height,state] of plan.props){
                     if(state && (state==='won')!==restored)continue;
                     if(x+width<minX||x-width>maxX||y<minY||y-height>maxY)continue;
@@ -809,16 +831,16 @@ export default function JourneyMap(props:Props){
                         attemptAt=now;stopWalking();live.current.onWild(pet.slot);
                     }
                     const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
-                    const extent=figureHeight*(pet.bird?.82:.76);
+                    const extent=figureHeight*pet.scale;
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
-                    const sheet=artwork(pet.bird?'slipway-heron':'slipway-rabbit');
+                    const sheet=artwork('slipway-'+pet.species);
                     if(!sheet)continue;
                     if(xx>=0&&xx<=w&&yy>=extent&&yy<=h)visible++;
                     objects.push({depth:pet.y,draw:()=>{
                         shade(xx,yy,extent*.65,extent*.22);
                         paintPet(c,sheet,xx,yy,extent,pet.angle,pet.moving,clock+pet.slot*184);
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(pet.alert||selectedWild.current===pet.slot)captions.push({text:(pet.bird?'Reed Heron':'Snow Rabbit')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
+                        if(pet.alert||selectedWild.current===pet.slot)captions.push({text:pet.name+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);

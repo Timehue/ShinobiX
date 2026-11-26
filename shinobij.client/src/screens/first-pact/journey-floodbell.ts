@@ -15,6 +15,14 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     ctx.translate(-(x*res%size),-(y*res%size));
     ctx.fillStyle=ctx.createPattern(source,'repeat')!;
     ctx.fillRect(0,0,res+size,res+size);ctx.restore();
+    if(i===0||i===2){
+        // A second quilt at a different scale keeps neighbouring chunks from repeating in lockstep.
+        const period=Math.round(size*1.43);
+        ctx.save();ctx.globalAlpha=i===0?.26:.16;ctx.scale(period/size,period/size);
+        const u=x*res*size/period,v=y*res*size/period;
+        ctx.translate(-u,-v);ctx.fillStyle=ctx.createPattern(source,'repeat')!;
+        ctx.fillRect(u,v,res*size/period+1,res*size/period+1);ctx.restore();
+    }
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
 export function drawMeadow(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number){
@@ -79,7 +87,7 @@ export function floodbellFlock(){
         if(previous!==mask){previous=mask;actors.length=0;}
         return Array.from({length:5},(_,slot)=>{
             const animal=meadowSlot(area.id,slot)!;
-            const {home,bird,disposition}=animal;
+            const {home,species,name,scale,disposition}=animal;
             const [hx,hy]=home;
             const pet=actors[slot]??={x:hx+slot%2,y:hy,angle:slot,route:[],rest:slot*450,visit:0,intent:0,alert:false};
             const near=Math.hypot(px-pet.x,py-pet.y);
@@ -108,7 +116,7 @@ export function floodbellFlock(){
                 if(dist<=stride){pet.x=next[0];pet.y=next[1];pet.route.shift();}
                 else{pet.x+=dx*stride/dist;pet.y+=dy*stride/dist;}
             }
-            return {slot,x:pet.x,y:pet.y,bird,moving,angle:pet.angle,alert:notice,contact:notice&&pet.intent>=650&&near<=.95};
+            return {slot,x:pet.x,y:pet.y,species,name,scale,moving,angle:pet.angle,alert:notice,contact:notice&&pet.intent>=650&&near<=.95};
         }).filter(pet=>!gone[pet.slot]);
     };
 }

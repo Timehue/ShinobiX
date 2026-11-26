@@ -166,7 +166,7 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
                     const session=(await kv.get<import('../_pet-showdown/engine.js').ShowdownSession>(key))!;
                     const loser=outcome==='win'?session.enemy[0]:session.player[0];loser.hp=1;
                     await kv.set(key,session);
-                    let state:{round:number;finished:boolean;outcome?:string}=session;
+                    let state:{round:number;finished:boolean;outcome?:string|null}=session;
                     for(let round=0;round<24&&!state.finished;round++){
                         const res=await post(wildHandler,{action:'turn',token:t,expectedRound:state.round,
                             commands:[{kind:outcome==='win'?'move':'guard',petId:'owned-fox-001',moveIndex:0}]});

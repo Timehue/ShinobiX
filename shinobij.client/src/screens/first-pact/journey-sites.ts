@@ -28,8 +28,8 @@ function sample(c:CanvasRenderingContext2D,img:HTMLImageElement,columns:number,f
     c.restore();
 }
 export const isJourneyShore=(id:string)=>['fry-pools','letter-steps','gull-rock'].includes(id);
-export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageElement,outside:HTMLImageElement,detail:HTMLImageElement|null){
-    const key=a.id+Number(restored)+Number(!!detail),saved=cache.get(key);if(saved)return saved;
+export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageElement,outside:HTMLImageElement,detail:HTMLImageElement|null,joinery?:HTMLImageElement|null){
+    const key=a.id+Number(restored)+Number(!!detail)+Number(!!joinery),saved=cache.get(key);if(saved)return saved;
     const plan=journeySitePlan(a.id,restored)!,rows=plan.rows;
     const layer=terrainCanvas(a.width*32,a.height*32);
     layer.dataset.journeyTileMap=a.id;
@@ -91,7 +91,26 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
         const px=x*32,py=y*32,below=rows[y+1]?.[x]??' ',above=rows[y-1]?.[x]??' ';
         // The masonry pass paints the quay floors, entrance and both flights.
         if(quay&&('sd:'.includes(tile)||(tile==='|'&&row.includes(':'))))continue;
-        if(quay&&(tile==='~'||tile==='b')){
+        if(joinery&&(tile==='|'||tile==='!')){
+            const cell=joinery.naturalWidth/2;
+            const left=(row[x-1]??' ')===' ',right=(row[x+1]??' ')===' ';
+            if((left||right)&&(above==='|'||below==='|')){
+                // Project the return wall from the floor sill up to the eaves. Each bay meets its neighbour.
+                const sill=left?px+31:px+1,lip=left?-16:16;
+                c.save();c.transform(lip/cell,-21/cell,0,32/cell,sill,py);
+                c.drawImage(joinery,cell,0,cell,cell,0,0,cell,cell);c.restore();
+            }else{
+                const bay=tile==='!'?0:1;
+                const span=tile==='!'?cell:cell/3;
+                c.drawImage(joinery,bay*cell+(bay?x%3*span:0),0,span,cell,px,py-21,32,53);
+            }
+            continue;
+        }
+        if(joinery&&('wsd'.includes(tile))){
+            const wood=tile==='w'||a.id==='home'&&tile==='s'&&y<rows.length-1;
+            c.fillStyle=naturalPattern(c,joinery,wood?2:3,2,wood?170:144);
+            c.fillRect(px,py,32,32);
+        }else if(quay&&(tile==='~'||tile==='b')){
             c.fillStyle=naturalPattern(c,outside,2);
             c.fillRect(px,py,32,32);
             c.fillStyle='#24434480';c.fillRect(px,py,32,32);

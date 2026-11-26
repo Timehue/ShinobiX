@@ -6,6 +6,7 @@ import { createServer as httpServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import sharp from 'sharp';
+import { meadowSpecies } from '../shared/first-pact-meadows';
 
 const root=resolve('shinobij.client/public');
 const output=resolve('shinobij.client/src/assets/first-pact/journey');
@@ -31,7 +32,9 @@ try{
     try{
         const page=await browser.newPage();
         await page.goto('http://127.0.0.1:'+(server.address() as AddressInfo).port);
-        for(const [species,key,cell] of [['standard-1','rabbit',88],['standard-33','heron',144]] as const){
+        for(const [key,{template:species}] of Object.entries(meadowSpecies)){
+            if(process.argv.length>2&&!process.argv.slice(2).includes(key))continue;
+            const cell=key==='rabbit'?88:key==='heron'?144:112;
             const png=await page.evaluate(async ({species,cell})=>{
                 const {loadWildModel}=await import('/model.js');
                 const controller=new AbortController(),paint=await loadWildModel(species,controller.signal);
