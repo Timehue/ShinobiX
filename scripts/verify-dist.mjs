@@ -289,6 +289,26 @@ for (const name of reviewedJourneyArt) {
     }
     journeyArtFiles.add(emitted);
 }
+// Tile packs share the same reviewed allowance as their former full painting.
+// Validate both resolutions and their content-addressed directory, including candidate areas.
+const plateIndex=JSON.parse(readFileSync(join(root,'shinobij.client/src/screens/first-pact/journey-plate-index.json'),'utf8'));
+const expectedTiles=new Set();
+for(const [name,[version,lowWidth,lowHeight,highWidth,highHeight]] of Object.entries(plateIndex)){
+    const hash=createHash('sha256');
+    for(const [tier,[width,height]] of [[lowWidth,lowHeight],[highWidth,highHeight]].entries()){
+        for(let row=0;row<Math.ceil(height/1024);row++)for(let col=0;col<Math.ceil(width/1024);col++){
+            const file=tier+'-'+col+'-'+row+'.webp',path='scenes/first-pact/plates/'+name+'/'+version+'/'+file;
+            if(!existsSync(join(clientDist,path)))fail('Missing journey plate tile '+path);
+            hash.update(file).update(readFileSync(join(clientDist,path)));expectedTiles.add(path);
+            if(reviewedJourneyArt.includes(name))journeyArtFiles.add(path);
+        }
+    }
+    if(hash.digest('hex').slice(0,12)!==version)fail('Journey plate hash differs for '+name);
+}
+for(const file of walkFiles(join(clientDist,'scenes/first-pact/plates'))){
+    const path=relative(clientDist,file).replaceAll('\\','/');
+    if(!expectedTiles.has(path))fail('Stale journey plate tile '+path);
+}
 const reviewedJourneyBytes = [...journeyArtFiles].reduce((bytes, file) => bytes + statSync(join(clientDist, file)).size, 0);
 if (reviewedJourneyBytes > maxReviewedJourneyArtBytes) fail('Reviewed map art exceeds its measured allowance: ' + reviewedJourneyBytes);
 console.log('[verify:dist] Reviewed Floodbell, Lowbank and wildlife art: ' + reviewedJourneyBytes + ' B across ' + journeyArtFiles.size + ' files.');

@@ -52,11 +52,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
             // Grit shows through the compacted snow where traffic crosses town.
             coat(naturalPattern(ink,atlas,15,4,200),.62);
         }
-        if((a.id==='embervault-road'||a.id==='embervault-town')&&source===15){
-            // Pale crushed stone settles into the quarry track. The path mask
-            // carries the same feathered shoulder across terrain patches.
-            coat('rgba(235,210,167,.36)');
-        }
         if(source===9 && (a.id==='moth-orchard'||a.id==='siv-yard'||a.id==='tile-yard')){
             const orchard=a.id!=='tile-yard';
             coat(naturalPattern(ink,atlas,orchard?1:10,4,400),orchard?.56:.38);
@@ -65,20 +60,15 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         ink.restore();
     }
     paint(c,base);
-    const bench=a.id==='embervault-road'?field.props.find(p=>p.art==='echo-cut-bench'):undefined;
-    const nearBench=bench && ox<bench.x+bench.width/2+3 && ox+width>bench.x-bench.width/2-2
-        && oy<bench.y+4 && oy+height>bench.y-1;
-    const lunchLane=a.id==='embervault-town'&&ox<94&&ox+width>48&&oy<55&&oy+height>40;
-    if(layers.size===0&&!nearBench&&!lunchLane)return patch;
+    if(layers.size===0)return patch;
     const gridWidth=width+4,weights=new Uint8Array(gridWidth*(height+4));
     const mask=terrainCanvas(width*samples,height*samples);
     const brush=mask.getContext('2d')!,coverage=brush.createImageData(mask.width,mask.height);
     const layer=terrainCanvas(patch.width,patch.height);
     const ink=layer.getContext('2d')!;
-    function blend(frame:number,alpha:ImageData,wash?:string){
+    function blend(frame:number,alpha:ImageData){
         brush.putImageData(alpha,0,0);
         ink.globalCompositeOperation='source-over';paint(ink,frame);
-        if(wash){ink.fillStyle=wash;ink.fillRect(0,0,layer.width,layer.height);}
         ink.globalCompositeOperation='destination-in';ink.drawImage(mask,0,0,layer.width,layer.height);
         c.drawImage(layer,0,0);
     }
@@ -113,42 +103,6 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         }
         if(gravel)blend(9,gravel);
         blend(frame,coverage);
-    }
-    if(lunchLane){
-        // Boots carry pale quarry chips from the steps, past the serving
-        // shutter, to the market. The heaviest wear follows the outside bend.
-        const chips=brush.createImageData(mask.width,mask.height);
-        const shelf=brush.createImageData(mask.width,mask.height);
-        for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-            const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
-            const bend=Math.max(0,Math.min(1,(wx-66)/13));
-            const middle=50.15+.75*Math.sin((wx-52)*.18)-1.45*bend;
-            const end=Math.max(0,Math.min(1,(wx-48)/4,(83-wx)/3));
-            const k=y*mask.width+x;
-            const spread=1.65+1.1*bend+noise(wx*.33,wy*.45)*.85;
-            chips.data[k*4+3]=end*Math.max(0,1-Math.abs(wy-middle)/spread)*(169+grain[k]*9);
-            const toe=47.9-.17*(wx-81)+noise(wx*.55,19)*.9;
-            const face=Math.min(1,toe-wy,(wy-toe+5.2)*.42,(wx-78)*.44,(94-wx)*.38);
-            shelf.data[k*4+3]=Math.max(0,face)*(175+grain[k]*9);
-        }
-        blend(11,shelf,'#8a837338');
-        blend(9,chips,'#c0ad8850');
-    }
-    if(nearBench){
-        // Pale chips spill farther below the split at the boarded opening.
-        // Sample in world coordinates so the apron continues across cached patches.
-        const chips=brush.createImageData(mask.width,mask.height);
-        for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-            const wx=ox+(x+.5)/samples, wy=oy+(y+.5)/samples;
-            const distance=Math.abs(wx-(bench.x+.5));
-            const endFade=Math.max(0,Math.min(1,(bench.width/2+1-distance)/2.6));
-            const atOpening=Math.max(0,1-Math.abs(wx-15)/3);
-            const toe=bench.y+.82+(noise(wx*.55,8)-.5)*.65;
-            const foot=Math.abs(wy-toe)/(1.05+atOpening*.85);
-            const k=y*mask.width+x;
-            chips.data[4*k+3]=Math.max(0,1-foot)*endFade*(140+grain[k]*9);
-        }
-        blend(9,chips,'#bead8e65');
     }
     // Rim only exposed dock edges. The joints between cells and the ends
     // that meet a trail stay open as the camera crosses a patch boundary.

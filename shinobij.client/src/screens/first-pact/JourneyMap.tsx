@@ -1,3 +1,4 @@
+import {drawJourneyPlate} from './journey-plates';
 import {paintedRooms} from './journey-room-paint';
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
@@ -429,8 +430,8 @@ export default function JourneyMap(props:Props){
             if(fittedField){
                 drawRiverGround(c,artwork,restored&&(!fieldKit||!!journeyArt[fieldKit+'-open']),left,top,stepX,size,w,h,a,fieldKit);
                 if(inset){
-                    const [art,x,y,width,height]=inset,image=artwork(art);
-                    if(image)c.drawImage(image,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
+                    const [art,x,y,width,height]=inset;
+                    drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
@@ -475,11 +476,11 @@ export default function JourneyMap(props:Props){
                 const surface=aboard?'skiff-gunwale':isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
                 const interior=paintedRoom&&artwork(paintedRoom.art);
                 if(interior&&paintedRoom){
-                    c.drawImage(interior,(roomLeft-left)*stepX,(paintedRoom.top-top)*size,roomWidth*stepX,paintedRoom.height*size);
+                    drawJourneyPlate(c,artwork,paintedRoom.art,(roomLeft-left)*stepX,(paintedRoom.top-top)*size,roomWidth*stepX,paintedRoom.height*size);
                     const overlay=paintedRoom.overlay;
                     if(overlay&&overlay[5]===restored){
-                        const [art,x,y,width,height]=overlay,image=artwork(art);
-                        if(image)c.drawImage(image,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
+                        const [art,x,y,width,height]=overlay;
+                        drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                     }
                 }else if(wharf){
                     // The fitted painting carries the street, full-height walls and canal.

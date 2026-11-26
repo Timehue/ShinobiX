@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import {join} from 'node:path';
 import {journeyArea} from '../shared/first-pact-journey-world';
-import {echoPool} from '../shinobij.client/src/screens/first-pact/journey-landscape';
+const echoPool=(x:number,y:number)=>Math.min(Math.hypot((x-56.1)/5.6,(y-43.3)/3.1),Math.hypot((x-95)/8.3,(y-46)/4.3));
 import {fieldMasks,clamp} from './paint-journey-field-masks.mts';
 import {quiltJourneyStudies} from './quilt-journey-studies.mts';
 
