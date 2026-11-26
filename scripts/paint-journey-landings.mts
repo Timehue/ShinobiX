@@ -9,11 +9,13 @@ const scenery=JSON.parse(await readFile(new URL('../shared/first-pact-scenery.js
 const [art,,top,width,height]=scenery[area].groundInset;
 // Each pair pins the walking row to its matching fraction of the source painting.
 const anchors:Record<string,number[][]>={
+    'letter-steps':[[6.95,.37],[10.85,.78],[11.65,.89]],
     'ropewalk':[[8.5,.32],[11.5,.51],[16.5,.83]],
     'siv-yard':[[12.6,.16],[15.5,.56],[19.5,.87]],
 };
 if(!anchors[area])throw Error('Missing ground survey for '+area);
-await fitCourtyard(study,join(directory,art+'.webp'),width,[[top,0],...anchors[area],[top+height,1]],area==='siv-yard'?2.6:1.45);
+await fitCourtyard(study,join(directory,art+'.webp'),width,[[top,0],...anchors[area],[top+height,1]],area==='siv-yard'?2.6:1.45,
+    area==='letter-steps'?x=>clamp((x-8.6)/4)*1.65:undefined);
 
 if(area==='siv-yard'){
     const yard=journeyArea(area)!;

@@ -1,4 +1,8 @@
 {
+  "letter-steps": {
+    "sites": {}, "beds": [], "props": [],
+    "groundInset": ["letter-post-terrace",0.8,2.5,14,11.5]
+  },
   "wick-hollow": {
     "stops": [
       {"id":"to-lanternwood-road","kind":"door","name":"Back to the fork on Lamp Walk","tile":[1,15],"target":{"area":"lanternwood-road","x":38,"y":22}},

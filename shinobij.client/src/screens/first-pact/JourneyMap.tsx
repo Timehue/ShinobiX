@@ -427,6 +427,11 @@ export default function JourneyMap(props:Props){
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
             const inset=fieldScenery[a.id]?.groundInset;
+            function paintInset(){
+                if(!inset)return;
+                const [art,x,y,width,height]=inset;
+                drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
+            }
             if(fittedField){
                 drawRiverGround(c,artwork,restored&&(!fieldKit||!!journeyArt[fieldKit+'-open']),left,top,stepX,size,w,h,a,fieldKit);
             }else if(terrain&&!room){
@@ -437,10 +442,7 @@ export default function JourneyMap(props:Props){
                 c.restore();
             }
             if(!room){
-                if(inset){
-                    const [art,x,y,width,height]=inset;
-                    drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
-                }
+                paintInset();
                 if(a.id==='reedglass-town'&&restored){
                     const x=sx(32),y=sy(49)+size*.44;
                     c.save();c.translate(x,y);c.scale(stepX,size*.29);
@@ -504,6 +506,7 @@ export default function JourneyMap(props:Props){
                         drawMailGangway(c,terrain,restored);c.restore();
                     }
                 }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
+                paintInset();
                 for(const [art,x,y,width,height,state] of plan.props){
                     if(interior&&paintedRoom?.fixtures?.[art]===null)continue;
                     if(state && (state==='won')!==restored)continue;
