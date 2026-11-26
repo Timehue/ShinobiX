@@ -53,6 +53,7 @@ const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
 const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;shutter?:string;fixtures?:Record<string,string>}|undefined>={
+    'siv-kitchen':{art:'siv-pear-kitchen',left:-1,top:-5,width:16,height:16,fixtures:{desk:'siv-pear-table'}},
     'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,shutter:'lanternwood-west-shutter'},
     'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
     'embervault-shrine':{art:'embervault-rescue-gallery',left:-3,top:-4,width:24,height:25},
@@ -780,14 +781,12 @@ export default function JourneyMap(props:Props){
                         if(!room)post();
                     }
                     else if(kitchenTable){
-                        const delivered=j.seenJobs.includes('lanternwood-town');
-                        const tabletop=yy-size*.89;
-                        for(const offset of delivered?[-.39,.31]:[-.39]){
-                            const center=xx+size*offset;
-                            c.fillStyle='#44382b88';c.beginPath();c.ellipse(center+size*.04,tabletop+size*.05,size*.27,size*.09,0,0,2*Math.PI);c.fill();
-                            c.fillStyle=offset<0?'#647c7a':'#a99b79';c.beginPath();c.arc(center,tabletop-size*.06,size*.23,0,Math.PI);c.fill();
-                            c.fillStyle='#f1dfb6';c.beginPath();c.ellipse(center,tabletop-size*.06,size*.23,size*.08,0,0,2*Math.PI);c.fill();
-                            c.fillStyle='#826f55';c.beginPath();c.ellipse(center,tabletop-size*.065,size*.17,size*.045,0,0,2*Math.PI);c.fill();
+                        const bowls=artwork('siv-place-settings');
+                        if(bowls){
+                            const cell=bowls.naturalWidth/2,bw=stepX*.48,bh=bw*bowls.naturalHeight/cell;
+                            const first=j.seenJobs.includes('lanternwood-town')?0:1;
+                            for(let i=first;i<2;i++)c.drawImage(bowls,i*cell,0,cell,bowls.naturalHeight,
+                                xx+(i-.5)*stepX*.72-bw/2,yy-size*1.10-bh,bw,bh);
                         }
                         if(active)hit(size, size*1.3);
                     }

@@ -306,16 +306,16 @@
     "rows": [
       "",
       " |||||||||!||",
-      "|wwwwwwwwwwWw|",
-      "wdwwWwwwwwwww|",
-      "|wtttttwwwwww|",
-      "|wtttttwwWwww|",
+      "|WWWWWWWWWWWW|",
+      "|dwWWWWwWWWWW|",
+      "|wtttttwwwwWw|",
+      "|wtttttwWWWww|",
       "|wtttttwwwwww|",
       "wwwwwwwwwwwwww",
       "wdwwwwwwwwwwdw",
       "wwwwwwwwwwwwww"
     ],
-    "props": [["hearth",4,3,2.6,2.65],["desk",9,5,2.5,1.55],["cabinet",11,2,2,1.7],["lamp",1,1,0.85,1.45]]
+    "props": [["desk",9,5,2.6,1.35]]
   },
   "west-shaft": {
     "ridgeDetail":"west-shaft-cut",
