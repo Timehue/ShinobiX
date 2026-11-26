@@ -576,6 +576,7 @@
     "props": []
   },
   "signal-notch": {
+    "groundInset": ["notch-scout-ledges",-4,-4,54,36],
     "sites": {"flag": [35,7,36,7]},
     "beds": [[35,7],[33,8],[34,8],[35,8]],
     "props": []
