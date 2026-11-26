@@ -18,6 +18,7 @@ export type PetEncounterPointer = {
 };
 
 export type PetAttemptReceipt = {
+    journeyArea?:string;
     version: 1;
     playerName: string;
     requestId: string;
@@ -46,7 +47,7 @@ export function cleanPetAttemptReceipt(raw: unknown): PetAttemptReceipt | null {
     const mintedAt = Math.floor(Number(value.mintedAt));
     if (value.version !== 1 || typeof value.playerName !== 'string'
         || !cleanPetReceiptRequestId(value.requestId) || typeof value.day !== 'string'
-        || !isWildSector(sector) || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
+        || !(isWildSector(sector) || sector===0 && typeof value.journeyArea==='string') || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
     const token = typeof value.token === 'string' && /^[A-Za-z0-9]{16,96}$/.test(value.token) ? value.token : undefined;
     const pet = value.pet && typeof value.pet === 'object' && !Array.isArray(value.pet)
         ? value.pet as Record<string, unknown>
@@ -62,6 +63,7 @@ export function cleanPetAttemptReceipt(raw: unknown): PetAttemptReceipt | null {
         : undefined;
     return {
         version: 1,
+        ...(typeof value.journeyArea==='string'?{journeyArea:value.journeyArea}:{}),
         playerName: value.playerName,
         requestId: value.requestId!,
         day: value.day,
@@ -116,7 +118,7 @@ export function cleanPetEncounterPointer(raw: unknown): PetEncounterPointer | nu
     const sector = Math.floor(Number(value.sector));
     const mintedAt = Math.floor(Number(value.mintedAt));
     if (typeof value.playerName !== 'string' || !requestId || !outcome
-        || !Number.isSafeInteger(sector) || sector < 1 || sector > MAX_WILD_SECTOR
+        || !Number.isSafeInteger(sector) || (sector < 1 && !(sector===0 && typeof value.journeyArea==='string')) || sector > MAX_WILD_SECTOR
         || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
     return {
         playerName: value.playerName,

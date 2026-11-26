@@ -52,6 +52,7 @@ import { journeyCompanionRecords } from './_journey-battle.js';
 import { settleJourneyTraining } from './_journey-training.js';
 import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journey.js';
 
+import {petEncounterActiveKey} from '../pet/_encounter-pointer.js';
 import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
 
 const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
@@ -237,7 +238,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 invitation:await roadInvitation(playerName),sparRoom:current.journey?.spar?.room??null});
         }
         if (action.startsWith('journey-')) {
-            if(action!=='journey-state'&&action!=='journey-enter'&&await kv.get<{journeyArea?:string}>('pet-encounter-active:'+playerName).then(active=>active?.journeyArea))throw new JourneyError('Finish the wild encounter first.');
+            if(action!=='journey-state'&&action!=='journey-enter'&&await kv.get<{journeyArea?:string}>(petEncounterActiveKey(playerName)).then(active=>active?.journeyArea))throw new JourneyError('Finish the wild encounter first.');
             if(action==='journey-invite'||action==='journey-answer'){
                 if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
                 else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true);

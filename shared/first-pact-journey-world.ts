@@ -476,7 +476,7 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
         }
     }
     if(a.kind==='road'){
-        for(const [x,y] of roadMeadows(a.id)) clearing(x,y,7,7);
+        for(const [x,y] of roadMeadows(a.id)) clearing(x,y,6,6);
         const route=traceJourneyTrail(a.trails[0].tiles);
         for(const [n,rx,ry] of [[.09,9,5],[.24,7,5],[.62,10,6],[.86,8,5]]){
             const [x,y]=route[Math.round((route.length-1)*n)];

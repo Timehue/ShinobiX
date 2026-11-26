@@ -196,7 +196,7 @@ function Journey(props:Props){
     },[adopt,character.level,character.name,openShowdown,post,retry]);
     const sparRoom=reply?.progress.journey?.spar?.room;
     const drill=reply?.progress.journey?.drill;
-    useEffect(()=>{onBattleActiveChange?.(Boolean(battle||sparRoom||drill));return()=>onBattleActiveChange?.(false);},[battle,sparRoom,drill,onBattleActiveChange]);
+    useEffect(()=>{onBattleActiveChange?.(Boolean(binding||battle||sparRoom||drill));return()=>onBattleActiveChange?.(false);},[binding,battle,sparRoom,drill,onBattleActiveChange]);
     const act=useCallback(async(action:string,extra:Record<string,unknown>={}):Promise<JourneyProgress|null>=>{
         if(lock.current)return null;
         setFieldReply('');
@@ -532,6 +532,10 @@ function Journey(props:Props){
     const worldNotice=panel==='world'&&!recap&&!drillRecap&&!j.fight&&!showInvitation;
     const roadCue=fieldReply||bowlCue||poolCue||(withinEarshot?'Three knocks come from behind the boards.':
         atLunchBench?'Three knocks from the serving hatch, east of the bench.':'');
+    if(binding)return <main className="journey-screen journey-combat"><Suspense fallback={<p role="status">Preparing the encounter…</p>}><WildPetBinding character={character}
+            sharedImages={sharedImages} pet={binding.pet} token={binding.token}
+            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}
+            onResolved={()=>{setBinding(null);void act('state');}}/></Suspense></main>;
     return <main className="journey-screen">
         <header className="journey-header"><div><small>The Six Shrines</small><h1>{area.name}</h1></div>
             <nav aria-label="Journey"><button onClick={()=>setPanel('atlas')}><img src="/ui/icon-96/map.webp" alt=""/>Atlas</button>
@@ -542,10 +546,6 @@ function Journey(props:Props){
             sharedImages={sharedImages} self={{name:character.name,avatarImage:character.avatarImage,playerModel:character.playerModel,starterWorldModel:readStarterWorldModel(character.starterWorldModel,character.avatarImage)}}
             peers={roster?.area===area.id?roster.travelers:[]}
             onWalk={tiles=>act('walk',{tiles})} onSite={s=>void inspect(s)} onPeer={p=>{setPeer(p.name);setInviteSent('');setPanel('traveler');}}/>
-        {binding&&<Suspense fallback={<p role="status">Preparing the encounter…</p>}><WildPetBinding character={character}
-            sharedImages={sharedImages} pet={binding.pet} token={binding.token}
-            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}
-            onResolved={()=>{setBinding(null);void act('state');}}/></Suspense>}
         {roadCue&&worldNotice&&!activeScene&&<p className="journey-field-reply" role="status">{roadCue}</p>}
         <div className="journey-status"><span>{seals} / 6 seals</span>{j.party.length&&!j.lobbyReturn
             ?<button type="button" className="journey-party-link" onClick={event=>{

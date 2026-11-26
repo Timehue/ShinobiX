@@ -128,7 +128,61 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.equal(save?.character.pets.filter(p=>p.id===binding.pet.id).length,1);
         assert.equal(save?.character.itemStacks.find(s=>s.itemId===attempt.sealId)?.count??0,0);
         await assert.rejects(openMeadowBinding(player,area,slot,1));
+        assert.equal(await kv.get('pet-encounter-active:'+player),null);
+        const {DAILY_WILD_ENCOUNTER_ATTEMPTS}=await import('./_encounter.js');
+        const day=new Date().toISOString().slice(0,10);
+        await kv.set('pet-encounter-attempt:'+player+':'+day,DAILY_WILD_ENCOUNTER_ATTEMPTS-1);
+        await kv.set(key,progress); // Return to a fresh visit after using the last attempt.
+        await assert.rejects(openMeadowBinding(player,area,slot,0),/Daily wild-pet/);
+        assert.equal(await kv.get('pet-encounter-active:'+player),null);
+
     });
+    for(const outcome of ['win','loss','decline','forfeit'] as const){
+        it('releases the meadow after '+outcome+' and recovers the token after reload', async()=>{
+            const {openMeadowBinding}=await import('../first-pact/_journey-binding.js');
+            const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+            const {newJourney}=await import('../../shared/first-pact-journey.js');
+            const {meadowSlot}=await import('../../shared/first-pact-meadows.js');
+            const journeyHandler=(await import('../first-pact/state.js')).default as unknown as Handler;
+            const area='floodbell-road',[x,y]=meadowSlot(area,2)!.home;
+            const journey={...newJourney(),position:{area,x,y},scene:null,party:['owned-fox-001']};
+            const save=await kv.get<{character:Json}>('save:'+player);
+            await kv.set('save:'+player,{character:{...save!.character,level:50}});
+            await kv.del('pet-encounter-active:'+player);
+            await kv.set('first-pact:'+player,{...createFirstPactProgress(),journey});
+            const {binding}=await openMeadowBinding(player,area,2,0);
+            const t=binding.token;
+            if(outcome==='decline'){
+                assert.equal((await post(declineHandler,{token:t})).status,200);
+            }else{
+                const start={action:'start',petId:'owned-fox-001',token:t};
+                assert.equal((await post(wildHandler,start)).status,200);
+                const recovered=await post(journeyHandler,{action:'journey-state'});
+                assert.equal((recovered.body.binding as Json)?.token,t);
+                assert.equal((await post(wildHandler,start)).status,200);
+                if(outcome==='forfeit')assert.equal((await post(wildHandler,{action:'forfeit',token:t})).status,200);
+                else{
+                    const key='pet:wild-binding:'+player+':'+t;
+                    const session=(await kv.get<import('../_pet-showdown/engine.js').ShowdownSession>(key))!;
+                    const loser=outcome==='win'?session.enemy[0]:session.player[0];loser.hp=1;
+                    await kv.set(key,session);
+                    let state:{round:number;finished:boolean;outcome?:string}=session;
+                    for(let round=0;round<24&&!state.finished;round++){
+                        const res=await post(wildHandler,{action:'turn',token:t,expectedRound:state.round,
+                            commands:[{kind:outcome==='win'?'move':'guard',petId:'owned-fox-001',moveIndex:0}]});
+                        assert.equal(res.status,200,JSON.stringify(res.body));
+                        state=res.body.state as typeof state;
+                    }
+                    assert.equal(state.outcome,outcome);
+                }
+            }
+            assert.equal(await kv.get('pet-encounter-active:'+player),null);
+            const after=await post(journeyHandler,{action:'journey-state'});
+            assert.equal(after.body.binding,null);
+            const move=await post(journeyHandler,{action:'journey-walk',revision:1,tiles:[[x+1,y]]});
+            assert.equal(move.status,200,JSON.stringify(move.body));
+        });
+    }
     it('connects a freshly minted discovery to a scaled battle and level-1 capture', async () => {
         const startEncounter = (await import('./encounter-start.js')).default as unknown as Handler;
         const { onlineStore } = await import('../_realtime/online-store.js');

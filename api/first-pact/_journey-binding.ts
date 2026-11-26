@@ -1,4 +1,6 @@
 import {randomBytes, randomInt} from 'node:crypto';
+import {withKvLock} from '../_lock.js';
+import {wildEncounterLimitReached} from '../pet/_encounter-quota.js';
 import {kv} from '../_storage.js';
 import {firstPactStateKey, FIRST_PACT_STATE_TTL_SECONDS} from './_state.js';
 import {JourneyError} from './_journey-party.js';
@@ -17,6 +19,10 @@ export async function pendingMeadowBinding(player:string, progress:FirstPactProg
 }
 
 export async function openMeadowBinding(player:string, area:unknown, rawSlot:unknown, revision:unknown, now=Date.now()) {
+    return withKvLock(petEncounterActiveKey(player),()=>claimMeadowSlot(player,area,rawSlot,revision,now),{failClosed:true});
+}
+
+async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revision:unknown,now:number) {
     const key=firstPactStateKey(player),stored=await kv.get<FirstPactProgress>(key),j=stored?.journey;
     if(!j || area!==j.position.area || typeof rawSlot!=='number')throw new JourneyError('This trail is no longer here.');
     const animal=meadowSlot(j.position.area,rawSlot);
@@ -31,11 +37,13 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
     if(j.revision!==revision || j.scene || j.fight || j.drill || j.spar || j.lastResult || !j.party.length ||
         now-visit.enteredAt<WILD_ARRIVAL_GRACE_MS || !inMeadow(animal.home,j.position.x,j.position.y,3.5))
         throw new JourneyError('Step into the field and approach the animal.');
+    const day=new Date(now).toISOString().slice(0,10);
+    if(await wildEncounterLimitReached(player,day))throw new JourneyError('Daily wild-pet search limit reached. Searches reset at midnight UTC.',429);
     const template=PET_CATALOG[animal.template];
     if(!template || template.rarity!==animal.rarity || template.wildSpawnable===false)throw new JourneyError('That species is unavailable.');
     const token=randomBytes(20).toString('hex'),requestId='pactwild_'+token;
-    const pet={...template,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt)};
-    const proof={playerName:player,token,pet,requestId,sector:1,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot};
+    const pet:Record<string,unknown>={...template,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt)};
+    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot};
     const progress={...stored,journey:{...j,revision:j.revision+1,wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
     const ex=PET_ENCOUNTER_POINTER_TTL_SECONDS;
     if(!kv.compareSetMany)throw new JourneyError('Wild encounters are temporarily unavailable.',503);
@@ -43,7 +51,7 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
         {op:'cas',key,expected:stored,value:progress,ex:FIRST_PACT_STATE_TTL_SECONDS},
         {op:'cas',key:petEncounterActiveKey(player),expected:null,value:{...proof,outcome:'hit'},ex},
         {op:'cas',key:'pet-encounter:'+player+':'+token,expected:null,value:proof,ex},
-        {op:'cas',key:petEncounterRequestKey(player,requestId),expected:null,value:{...proof,version:1,day:new Date(now).toISOString().slice(0,10)},ex},
+        {op:'cas',key:petEncounterRequestKey(player,requestId),expected:null,value:{...proof,version:1,day},ex},
     ]);
     if(!ok)throw new JourneyError('Finish your current encounter or try approaching again.');
     return {progress,binding:{token,pet}};

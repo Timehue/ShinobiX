@@ -1240,8 +1240,14 @@ for (const motion of ['no-preference','reduce'] as const) {
             await expect(page.locator('.showdown-hud')).toBeHidden();
             await expect(page.locator('.journey-battle-tell')).toHaveCount(0);
             const skip=entrance.getByRole('button',{name:'Give orders'});
-            if(info.project.use.isMobile)await skip.tap();
-            else await skip.press('Enter');
+            // The entrance also releases orders automatically after the pair appears.
+            // On a busy renderer that can happen between the visibility check and the input.
+            try {
+                if(info.project.use.isMobile)await skip.tap({timeout:1800});
+                else await skip.press('Enter',{timeout:1800});
+            } catch(error) {
+                if(!(error instanceof Error) || error.name!=='TimeoutError' || await entrance.isVisible())throw error;
+            }
         }
         await expect(guard).toBeEnabled({timeout:45_000});
         await expect(page.locator('.journey-battle-tell')).toHaveText(state.journeyTell!);

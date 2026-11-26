@@ -93,6 +93,7 @@ export default function JourneyMap(props:Props){
     const position=props.journey.position;
     const area=journeyArea(position.area)!;
     const sighting=area.sites.find(s=>s.kind==='animal'||s.style==='turtle');
+    const nearbyWild=useRef<number|undefined>(undefined);
     const selectedWild=useRef<number|undefined>(undefined);
     const template=area.id!=='floodbell-road'&&sighting&&journeySiteDistance(sighting,[position.x,position.y])<32
         ? sighting.style==='turtle'?WICK_GUARDIAN_TEMPLATE:HABITATS[JOURNEY_ROADS[area.district].id].template : undefined;
@@ -242,6 +243,7 @@ export default function JourneyMap(props:Props){
         const a=journeyArea(j.position.area)!,position=approachPosition();
         const site=fieldInteraction(a,j,position,selfLook.current);
         if(site)inspectNearbySite(site);
+        else if(nearbyWild.current!==undefined && !walking.current)live.current.onWild(nearbyWild.current);
     },[approachPosition,inspectNearbySite]);
     useEffect(()=>{
         const keys:Record<string,Facing>={ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowUp:'up',w:'up',ArrowRight:'right',d:'right'};
@@ -795,11 +797,13 @@ export default function JourneyMap(props:Props){
                     if(distance<(watch?7.1:room?1.4:3.1) || !room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance});
                 }});
             }
+            nearbyWild.current=undefined;
             if(a.kind==='road'){
                 const clock=motion.matches?0:now;
                 let visible=0;
                 const awake=!live.current.locked && now-arrived>WILD_ARRIVAL_GRACE_MS && !document.hidden;
                 for(const pet of flock(p.x,p.y,live.current.locked?0:dt,mask,a,awake,j.wildVisit?.slots??{})){
+                    if(awake && Math.hypot(pet.x-p.x,pet.y-p.y)<=1.6)nearbyWild.current=pet.slot;
                     if(pet.contact && walking.current)stopWalking();
                     if(pet.contact&&!walking.current&&!stride&&now-attemptAt>3500){
                         attemptAt=now;stopWalking();live.current.onWild(pet.slot);
@@ -911,7 +915,7 @@ export default function JourneyMap(props:Props){
             }
         }
         frame=requestAnimationFrame(paint);return()=>cancelAnimationFrame(frame);
-    },[faceHandler]);
+    },[faceHandler,stopWalking]);
     const {journey:j}=props,a=journeyArea(j.position.area)!;
     const focus=focusSite&&a.sites.includes(focusSite)?focusSite:undefined;
     const challenger=waitingJourneyEncounter(a,j,[j.position.x,j.position.y]);
