@@ -21,19 +21,19 @@
   },
   "tournament-lobby": {
     "stops":[
-      {"id":"registrar","kind":"desk","name":"Tournament registrar","tile":[6,3]},
+      {"id":"registrar","kind":"desk","name":"Tournament registrar","tile":[6,3],"approach":[6,3],"paint":[7,3]},
       {"id":"return","kind":"tower","name":"Return to the crossing","tile":[6,10]}
     ],
     "rows": [
       "",
       " ||||||||||||",
       "|ssssSSSsssss|",
+      "|ssssppPsssss|",
       "|sssspppsssss|",
-      "|sssspppsssss|",
-      "|tttspppsttTt|",
-      "|tttspppstttt|",
-      "|tttspppstttt|",
-      "|tttspppstttt|",
+      "|TttspppsttTT|",
+      "|TttspppstttT|",
+      "|TttspppstttT|",
+      "|TttspppstttT|",
       "|sssspppsssss|",
       "   |wpppw|",
       "      s"
