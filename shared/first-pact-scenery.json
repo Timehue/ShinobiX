@@ -513,13 +513,15 @@
     ]
   },
   "salt-pans": {
+    "groundInset": ["salt-evaporation-beds",9,6,27,19],
+    "groundPieces": [["salt-loading-apron",25,18,21,9]],
     "sites": {
       "basket": [32,9,33,9],
       "to-saltwake-road": [3,13,3,14]
     },
     "beds": [[32,9]],
     "props": [
-      ["road-landmarks",31,6,2.1,2.1,4],
+      ["salt-weaving-stool",31,6,2.1,2.05],
       ["road-landmarks",8,13,2.7,2.7,4],
       ["ferry-boat",45,21,4.7,4.26,null,"won"]
     ]
