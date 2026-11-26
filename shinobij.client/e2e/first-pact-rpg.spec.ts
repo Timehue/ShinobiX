@@ -2391,12 +2391,33 @@ test("the journal preserves the Court's sealed names and a discovered field note
     await expect(journal).toContainText(JOURNEY_ROADS[0].fieldNote);
     await expect(journal).toContainText(note.text!);
     await expect(journal).toContainText('Rill · Moss · Kite · Bramble');
+    // Focus Skip as soon as the replay mounts, before its opening frame.
+    // The stage's default focus must respect that keyboard choice.
+    await page.evaluate(()=>{
+        const observer=new MutationObserver(()=>{
+            const skip=document.querySelector<HTMLButtonElement>('.cvn-skip');
+            if(!skip)return;
+            observer.disconnect();
+            skip.focus();
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                document.documentElement.dataset.replayKeptFocus=String(document.activeElement===skip);
+            }));
+        });
+        observer.observe(document.body,{childList:true,subtree:true});
+    });
     await journal.getByRole('button',{name:'The boat outside'}).click();
     await expect(journal).toBeHidden();
     const skip=page.getByRole('dialog').getByRole('button',{name:/^Skip(?: visual novel scene)?$/});
-    await skip.focus();
+    await expect(page.locator('html')).toHaveAttribute('data-replay-kept-focus','true');
+    await expect(skip).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(skip).toBeHidden();
+    await expect(journal.getByRole('button',{name:'Back to the road'})).toBeFocused();
+    await journal.getByRole('button',{name:'The boat outside'}).press('Enter');
+    const stage=page.getByRole('dialog',{name:/visual novel scene$/});
+    await expect(stage).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(stage).toBeHidden();
     await expect(journal.getByRole('button',{name:'Back to the road'})).toBeFocused();
 });
 
