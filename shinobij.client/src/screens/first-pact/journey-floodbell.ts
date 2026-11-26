@@ -58,30 +58,31 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
             materials.push(tile);
         }
     }
-    const span=8,res=span*64,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density,extra=patch;
+    const span=8,texels=sx*c.getTransform().a>64?96:64,res=span*texels,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density,extra=patch;
     let built=0;
     for(let y=Math.max(0,Math.floor(top/span));y<Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));y++){
         for(let x=Math.max(0,Math.floor(left/span));x<Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));x++){
             const usePatch=extra&&(x+1)*span>patchX&&x*span<patchX+extra.width/density&&(y+1)*span>patchY&&y*span<patchY+extra.height/(4*density);
-            const key=base.src+','+x+','+y+','+Number(!!usePatch);
+            const key=base.src+','+x+','+y+','+Number(!!usePatch)+','+texels;
             let chunk=ground.get(key);
             if(!chunk){
                 if(built>=1)continue;
                 built++;
                 chunk=canvas(res,res);const dest=chunk.getContext('2d')!,layer=canvas(res,res),brush=layer.getContext('2d')!;
                 for(const i of [0,2,1,3,4]){
-                    brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,materials,tide);
+                    brush.clearRect(0,0,res,res);
+                    brush.save();brush.scale(texels/64,texels/64);paintMaterial(brush,i,x,y,span*64,materials,tide);brush.restore();
                     if(!i&&moss){
                         brush.save();brush.translate(-x*res,-y*res);brush.fillStyle=naturalPattern(brush,moss,2,2,385);brush.globalAlpha=.52;brush.fillRect(x*res,y*res,res,res);brush.restore();
                         if(understory&&x<8&&y<6){
                             // Leaf litter catches the light in pockets before the path and bank masks cut through it.
                             for(const [u,v,idx,width,lit] of [[25.3,23.4,0,2.5,0],[24.3,22.9,2,1.3,0],[33.2,18.9,2,2.4,1],[41.8,18.5,1,2.1,1],[12.1,27.5,0,1.8,1],[45.8,32.4,0,2.5,0],[44.6,31.8,2,1.4,0],[30.5,15.8,1,1.5,1]]){
-                                const cx=(u-x*span)*64,cy=(v-y*span)*64,r=4*64;
+                                const cx=(u-x*span)*texels,cy=(v-y*span)*texels,r=4*texels;
                                 if(cx<-r||cy<-r||cx>res+r||cy>res+r)continue;
                                 const pool=brush.createRadialGradient(cx,cy,0,cx,cy,r);
                                 pool.addColorStop(0,lit?'#e5bc653d':'#20392270');pool.addColorStop(1,'transparent');
                                 brush.fillStyle=pool;brush.fillRect(cx-r,cy-r,2*r,2*r);
-                                const cell=understory.width/3,ww=width*64;
+                                const cell=understory.width/3,ww=width*texels;
                                 brush.save();brush.globalCompositeOperation='multiply';brush.globalAlpha=.81;
                                 brush.drawImage(understory,idx*cell,0,cell,understory.height,cx-ww*.5,cy-ww*.3,ww,ww*.6);brush.restore();
                             }
@@ -101,7 +102,7 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
                     }
                     dest.drawImage(layer,0,0);
                 }
-                if(ground.size>=48)ground.delete(ground.keys().next().value!);
+                while(ground.size>=(texels===96?24:48))ground.delete(ground.keys().next().value!);
                 ground.set(key,chunk);
             }
             const x0=Math.round((x*span-left)*sx),y0=Math.round((y*span-top)*sy);

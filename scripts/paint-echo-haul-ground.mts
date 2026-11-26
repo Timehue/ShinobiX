@@ -20,7 +20,7 @@ for(let i=0;i<3;i++){
 }
 // At 64 px per tile the cart ruts, chalk chips and flooded cut hold up at the closest field zoom.
 const area=journeyArea('embervault-road')!,pit=await readPlate(pitFile),study=await readPlate(join(out,area.id+'-soil.webp'));
-const side=study.info.width/2,left=28,top=26,width=42*64,height=Math.round(32*64*.77),density=8;
+const side=study.info.width/2,left=28,top=26,pixelsPerTile=96,width=42*pixelsPerTile,height=Math.round(32*pixelsPerTile*.77),density=8;
 const wear=roadWear(area,false,density),stride=area.width*density;
 const rgba=Buffer.alloc(width*height*4),route=area.trails[0].tiles;
 function sampleWear(x:number,y:number){
@@ -40,7 +40,7 @@ function wheelDistance(x:number,y:number){
 const distances=new Float32Array(42*32*density*density);
 for(let y=0;y<32*density;y++)for(let x=0;x<42*density;x++)distances[y*42*density+x]=wheelDistance(left+(x+.5)/density,top+(y+.5)/density);
 for(let j=0;j<height;j++)for(let i=0;i<width;i++){
-    const x=left+(i+.5)/64,y=top+(j+.5)*32/height,k=(j*width+i)*4;
+    const x=left+(i+.5)/pixelsPerTile,y=top+(j+.5)*32/height,k=(j*width+i)*4;
     const wav=.25*Math.sin(x*1.58+y)+.13*Math.sin(y*4.7-x*2.3),d=sampleWear(x,y);
     const traffic=clamp(.95-d+wav+.47*Math.sin(x*.37-y*.22)),grain=(Math.sin(x*71.7+y*39.8)*41587)%1;
     const mark=distances[Math.floor((y-top)*density)*42*density+Math.floor((x-left)*density)]+.11*Math.sin(x*1.38+y*.67);
@@ -57,4 +57,4 @@ for(let j=0;j<height;j++)for(let i=0;i<width;i++){
     }
     rgba[k+3]=Math.round(255*outer);
 }
-await sharp(rgba,{raw:{width,height,channels:4}}).webp({quality:84,alphaQuality:91,effort:6}).toFile(join(out,'echo-haul-ground.webp'));
+await sharp(rgba,{raw:{width,height,channels:4}}).webp({quality:79,alphaQuality:91,effort:6}).toFile(join(out,'echo-haul-ground.webp'));

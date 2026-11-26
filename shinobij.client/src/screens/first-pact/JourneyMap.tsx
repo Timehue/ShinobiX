@@ -306,7 +306,7 @@ export default function JourneyMap(props:Props){
             if(document.hidden || motion.matches&&now-last<32)return;
             const dt=Math.min(100,now-last);last=now;
             const {journey:j,peers,self}=live.current,a=journeyArea(j.position.area)!;
-            const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+            const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,w<600?3:2);
             if(w<1||h<1)return;
             const resized=el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr);
             if(resized){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);}
