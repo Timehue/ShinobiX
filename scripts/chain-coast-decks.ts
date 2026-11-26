@@ -15,7 +15,7 @@ export function paintCoastalLandings(patch:HTMLCanvasElement, wood:HTMLImageElem
     const right=ox+patch.width/px,bottom=oy+patch.height/px;
     // Each landing has a shoreward walk and a crosswise head. Their timber
     // courses turn at the joint even where an eight-tile cache patch cuts it.
-    const [west,east,topDeck,lastDeck,head]=area.id==='salt-pans'?[26,44,19,24,22]:ox<48?[21,37,65,71,69]:ox<128?[96,120,66,79,77]:[137,156,66,74,72];
+    const [west,east,topDeck,lastDeck,head]=area.id==='ropewalk'?[44,48,17,19,20]:area.id==='salt-pans'?[26,44,19,24,22]:ox<48?[21,37,65,71,69]:ox<128?[96,120,66,79,77]:[137,156,66,74,72];
     if(right<west-1||ox>east+2||bottom<topDeck-1||oy>lastDeck+2)return;
     const c=patch.getContext('2d')!,ground=landscape(area,restored).material;
     const deck=(x:number,y:number)=>x>=west&&x<=east&&y>=topDeck&&y<=lastDeck&&ground[y*area.width+x]==='deck';

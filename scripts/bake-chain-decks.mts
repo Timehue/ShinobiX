@@ -8,7 +8,7 @@ import scenery from '../shared/first-pact-scenery.json' with {type:'json'};
 const out='shinobij.client/src/assets/first-pact/journey';
 const timber=(await readFile(join(out,'field-ground.webp'))).toString('base64');
 const areaName=process.argv[2]??'saltwake-road';
-if(areaName!=='saltwake-road'&&areaName!=='salt-pans')throw Error('Choose saltwake-road or salt-pans.');
+if(!['saltwake-road','salt-pans','ropewalk'].includes(areaName))throw Error('Choose a mapped coastal landing.');
 const result=await build({stdin:{contents:`
 import {paintCoastalLandings} from './scripts/chain-coast-decks';
 import {journeyArea} from './shared/first-pact-journey-world';

@@ -428,6 +428,8 @@
     ]
   },
   "ropewalk": {
+    "groundInset": ["ropewalk-spinning-run",9.5,3.5,33,15.5],
+    "groundPieces": [["ropewalk-landing",43,16,8,6]],
     "sites": {
       "spinner": [13,9,13,10],
       "to-floodbell-road": [2,13,2,14],
@@ -435,12 +437,6 @@
     },
     "beds": [[13,9],[14,9],[28,17],[29,17],[30,17],[28,18],[29,18],[30,18]],
     "props": [
-      ["road-landmarks",15,8,2.1,2.1,0],
-      ["road-landmarks",20,8,2.1,2.1,0],
-      ["road-landmarks",25,8,2.1,2.1,0],
-      ["road-landmarks",30,8,2.1,2.1,0],
-      ["road-landmarks",35,8,2.1,2.1,0],
-      ["road-landmarks",40,8,2.1,2.1,0],
       ["site-fixtures",29,18,2.35,1.8,7],
       ["ferry-boat",16,6,4.7,4.26,null,"before"],
       ["ferry-boat",45,24,4.7,4.26,null,"won"]

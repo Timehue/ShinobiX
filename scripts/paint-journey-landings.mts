@@ -9,6 +9,7 @@ const scenery=JSON.parse(await readFile(new URL('../shared/first-pact-scenery.js
 const [art,,top,width,height]=scenery[area].groundInset;
 // Each pair pins the walking row to its matching fraction of the source painting.
 const anchors:Record<string,number[][]>={
+    'ropewalk':[[8.5,.32],[11.5,.51],[16.5,.83]],
     'siv-yard':[[12.6,.16],[15.5,.56],[19.5,.87]],
 };
 if(!anchors[area])throw Error('Missing ground survey for '+area);
@@ -24,4 +25,16 @@ if(area==='siv-yard'){
         const earth=clamp(1-terraces/1.4),mulch=clamp(1-treeRing/.57);
         return [lane,Math.max(earth*.7,mulch)*(1-lane),0,earth*.46*(1-lane)];
     },restored,()=>.40,8);
+}
+
+if(area==='ropewalk'){
+    const yard=journeyArea(area)!;
+    await copyFile(join(directory,'slipway-studies.webp'),join(directory,area+'-soil.webp'));
+    await fieldMasks(yard,directory,[[109,116,69],[150,118,78],[129,124,95],[63,102,105],[70,62,50]],(x,y,wear)=>{
+        const shore=23+Math.sin((x-5.5)/5)*.85-Math.max(0,x-36.5)*.45;
+        const d=y-shore+.12*Math.sin(x*2.3+y);
+        const water=clamp(.47+d*2),gravel=clamp(1-Math.abs(d+.5)/1.7);
+        const lane=clamp(.78-wear+.12*Math.sin(x*2.3+y))*(1-water);
+        return [lane,gravel*(1-water),water,clamp(1-Math.abs(d+.11)*2)*.63];
+    },false,()=>.40,8);
 }
