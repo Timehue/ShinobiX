@@ -179,15 +179,15 @@
       "   ||||||||||||",
       "  |RRRSSSSSrrrr|",
       "  |RRRSSSSSrrrr|",
-      "  |rrrsSSSsrrrr|",
+      "  |RRRsSSSsrrrr|",
       " ###rrsssssrrrr|",
-      " ###rrsssssrrrr|",
+      " ###rrsssSsrrrr|",
       " ###rrsssssrrrr|",
       " ###rrrrrrrrrrr|",
-      "  |rrrrrrrrrrrr|",
+      "  |rrrrrrrRrrrr|",
       "   |||||:|||",
       "  |ssssspsss|",
-      "  |ssssspsss|",
+      "  |ssssSpsss|",
       "    ||||:||||",
       "   |rrrrprrrr|",
       "   |rrrrprrrr|",
@@ -195,7 +195,7 @@
       "   |rrrrdrrrr|",
       "     |rrrrr|"
     ],
-    "props": [["hoist",8,3,3.6,3.1],["cart",4,2,2.4,2],["lamp",15,6,1,1.6],["lantern",3,14,0.96,1.44],["lantern",13,14,0.96,1.44,"won"],["hoist",1,4,2,2.1,"won"]],
+    "props": [["embervault-rockfall",1,7,3.9,2.2,"before"],["hoist",8,3,3.6,3.1],["cart",4,3,2.4,2],["lantern",3,14,0.96,1.44],["lantern",13,14,0.96,1.44,"won"],["hoist",1,4,2,2.1,"won"]],
     "onWin": [[1,5,"r"],[2,5,"r"],[3,5,"r"],[1,6,"r"],[2,6,"r"],[3,6,"r"],[1,7,"r"],[2,7,"r"],[3,7,"r"],[1,4,"R"],[2,4,"R"],[3,4,"R"],[1,3,"R"],[2,3,"R"]]
   },
   "saltwake-rest": {

@@ -53,7 +53,8 @@ type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
-const paintedRooms:Record<string,{art:string;top:number;height:number;fixtures?:Record<string,string>}|undefined>={
+const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;fixtures?:Record<string,string>}|undefined>={
+    'embervault-shrine':{art:'embervault-rescue-gallery',left:-3,top:-4,width:24,height:25},
     'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
     'lanternwood-rest':{art:'wickbridge-lamp-ward',fixtures:{cabinet:'wickbridge-wick-chest'},top:-5.91,height:16.58},
     'reedglass-rest':{art:'two-wells-wash-house',top:-3.69,height:13.29},
@@ -333,13 +334,13 @@ export default function JourneyMap(props:Props){
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
             const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town',lampWalk=a.id==='lanternwood-road';
-            const paintedRoom=paintedRooms[a.id];
+            const paintedRoom=paintedRooms[a.id],roomLeft=paintedRoom?.left??-1.5,roomWidth=paintedRoom?.width??15;
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
             const biome=['estuary','orchard','estuary','quarry','estuary','pass','orchard'][a.district];
             const groundKey=biome+'-ground';
             const regional=(!lampWalk&&!meadow&&!lowbank&&!wharf&&journeyArt[groundKey])?artwork(groundKey):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
-            const stepX=paintedRoom?Math.max(baseStep,w/15,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
+            const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
             const size=paintedRoom?stepX*.76:meadow||lowbank||lampWalk||wharf||(!room&&regional)?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
@@ -354,8 +355,8 @@ export default function JourneyMap(props:Props){
             const aimY=camera(focusY,a.height,h,size);
             const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
-            const left=paintedRoom?Math.max(-1.5,Math.min(13.5-w/stepX,cameraX)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
-            const top=paintedRoom?Math.max(paintedRoom.top,Math.min(paintedRoom.top+paintedRoom.height-h/size,p.y+.5-h/size*.77)):wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
+            const left=paintedRoom?Math.max(roomLeft,Math.min(roomLeft+roomWidth-w/stepX,compactRoom?cameraX:p.x+.5-w/stepX/2)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
+            const top=paintedRoom?Math.max(paintedRoom.top,Math.min(paintedRoom.top+paintedRoom.height-h/size,p.y+.5-h/size*(compactRoom?.77:.59))):wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
             view.current={area:a.id,left,top,size,stepX};
             const sx=(x:number)=>(x-left+.5)*stepX,sy=(y:number)=>(y-top+.5)*size;
             // Measure the visible person from the ground contact to the crown.
@@ -501,7 +502,7 @@ export default function JourneyMap(props:Props){
                 const surface=aboard?'skiff-gunwale':isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
                 const interior=paintedRoom&&artwork(paintedRoom.art);
                 if(interior&&paintedRoom){
-                    c.drawImage(interior,(-1.5-left)*stepX,(paintedRoom.top-top)*size,15*stepX,paintedRoom.height*size);
+                    c.drawImage(interior,(roomLeft-left)*stepX,(paintedRoom.top-top)*size,roomWidth*stepX,paintedRoom.height*size);
                 }else if(wharf){
                     // The fitted painting carries the street, full-height walls and canal.
                     // Keep the existing stair mouths and working gangway at their saved tiles.
@@ -526,7 +527,8 @@ export default function JourneyMap(props:Props){
                             prop(art,xx+size*.5,yy+size*.65,width*size,height*size);
                         }else if(frame>=0){
                             shade(xx,yy,width*stepX*.85,height*stepX*.25);
-                            sprite(artwork('site-fixtures'),frame,xx,yy,width*stepX,height*stepX);
+                            const inset=a.id==='embervault-shrine'?(art==='cart'?.15:art==='hoist'?.073:0):0;
+                            sprite(artwork('site-fixtures'),frame,xx,yy+height*stepX*inset,width*stepX,height*stepX);
                             if(wharf&&lights&&art==='lantern')floodbellLight(c,lights,1,xx-stepX*.55,yy-height*stepX*.87,stepX*1.1,stepX*1.1,.56);
                         }
                         else prop(art,xx,yy,width*stepX,height*stepX);

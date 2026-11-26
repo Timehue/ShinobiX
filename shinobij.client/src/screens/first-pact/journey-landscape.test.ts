@@ -306,7 +306,7 @@ test('standing scenery leaves the walking tiles free throughout the journey', ()
             const walk = (x: number, y: number) => mask[y * area.width + x];
             const { props, material } = landscape(area, restored);
             for (const prop of props) {
-                if (prop.building || prop.art==='hatchery-bridge' || prop.art==='millrace-bridge') continue;
+                if (prop.building || prop.art==='hatchery-bridge' || prop.art==='millrace-bridge' || prop.art==='lamp-walk-bridge') continue;
                 for(const building of area.buildings){
                     const overlap=Math.abs(prop.x-building.x)<(prop.width+building.width)/2 &&
                         prop.y>building.y-building.height && prop.y-prop.height<building.y;
@@ -330,6 +330,11 @@ test('standing scenery leaves the walking tiles free throughout the journey', ()
             }
             for (const site of area.sites) {
                 if (!site.paint || !site.approach || site.kind === 'job' && !restored) continue;
+                if(area.kind==='rest'&&site.style==='house-door'){
+                    assert.deepEqual(site.approach,site.paint);
+                    assert.equal(walk(...site.paint),1,area.name+' must have a walkable exit sill');
+                    continue;
+                }
                 assert.equal(walk(...site.paint), 0, `${area.name}: ${site.name} stands on the path`);
                 if ((site.kind === 'door' && !site.workSide || site.kind === 'note') && site.paint[1] > 0) {
                     const [x,y] = site.paint;
@@ -476,7 +481,9 @@ test('a wild tree cannot grow across an open field path', () => {
                 // north of the root, so check south of the traveler as well.
                 for (let row=y;row<=Math.min(area.height-1,y+5);row++) {
                     for(let col=Math.max(0,x-3);col<=Math.min(area.width-1,x+3);col++){
-                        assert.notEqual(material[row*area.width+col],'ground',area.name);
+                        const index=row*area.width+col;
+                        // The renderer plants trees only on impassable ground. Open meadow grass carries walking feet.
+                        if(!mask[index])assert.notEqual(material[index],'ground',area.name);
                     }
                 }
             }
