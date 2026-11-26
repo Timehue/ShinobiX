@@ -526,6 +526,7 @@ export default function JourneyMap(props:Props){
                     if(tracks)c.drawImage(tracks,-left*stepX,-top*size,a.width*stepX,a.height*size);
                 }
                 for(const [art,x,y,width,height,state] of plan.props){
+                    if(inset?.[0]==='shaft-speaking-gallery'&&(art==='hoist'||art==='shaft-lamp'))continue;
                     if(interior&&paintedRoom?.fixtures?.[art]===null)continue;
                     if(state && (state==='won')!==restored)continue;
                     if(x+width<minX||x-width>maxX||y<minY||y-height>maxY)continue;

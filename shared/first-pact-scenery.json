@@ -16,6 +16,10 @@
     "groundInset": ["letter-post-terrace",0.8,2.5,14,11.5],
     "groundPieces": [["letter-mail-jetty",13.35,7.2,14.6,5.9]]
   },
+  "west-shaft": {
+    "sites": {}, "beds": [], "props": [],
+    "groundInset": ["shaft-speaking-gallery",-6,-5,38,28]
+  },
   "wick-hollow": {
     "groundInset": ["wick-dripstone-pool",-3,-3,45,44],
     "stops": [
