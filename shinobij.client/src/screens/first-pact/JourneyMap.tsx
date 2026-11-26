@@ -53,8 +53,8 @@ type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
-const paintedRooms:Record<string,{art:string;top:number;height:number}|undefined>={
-    'floodbell-rest':{art:'lowbank-infirmary',top:-3.1,height:13.7},
+const paintedRooms:Record<string,{art:string;top:number;height:number;fixtures?:Record<string,string>}|undefined>={
+    'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
     'lanternwood-rest':{art:'wickbridge-lamp-ward',top:-5.91,height:16.58},
     'reedglass-rest':{art:'two-wells-wash-house',top:-3.69,height:13.29},
     'embervault-rest':{art:'chalkstep-rescue-ward',top:-2.38,height:11.78},
@@ -519,7 +519,10 @@ export default function JourneyMap(props:Props){
                     if(plan.ridgeDetail&&(bridge||art==='shaft-lamp')&&artwork(plan.ridgeDetail))continue;
                     objects.push({depth:bridge?-1:y+.05,draw:()=>{
                         const frame=fixtureFrames.indexOf(art),xx=sx(x),yy=sy(y)+size*.4;
-                        if(bridge){
+                        const local=paintedRoom?.fixtures?.[art],image=local&&artwork(local);
+                        if(local&&image){
+                            const w=width*stepX;prop(local,xx,yy,w,w*image.naturalHeight/image.naturalWidth);
+                        }else if(bridge){
                             prop(art,xx+size*.5,yy+size*.65,width*size,height*size);
                         }else if(frame>=0){
                             shade(xx,yy,width*stepX*.85,height*stepX*.25);
