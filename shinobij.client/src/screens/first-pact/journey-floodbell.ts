@@ -23,6 +23,18 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
         ctx.translate(-u,-v);ctx.fillStyle=ctx.createPattern(source,'repeat')!;
         ctx.fillRect(u,v,res*size/period+1,res*size/period+1);ctx.restore();
     }
+    if(i===0){
+        // Broad patches of shade cross chunk boundaries on the same bearing as the tree shadows.
+        const span=res*1.3;
+        for(let gy=Math.floor(y*res/span)-1;gy<=Math.ceil((y+1)*res/span);gy++)
+            for(let gx=Math.floor(x*res/span)-1;gx<=Math.ceil((x+1)*res/span);gx++){
+                const a=Math.sin(gx*13.1+gy*47.7),b=Math.cos(gy*27.2-gx*53.1);
+                const cx=(gx+.5+a*.28)*span-x*res,cy=(gy+.5+b*.29)*span-y*res,r=span*(.38+.11*a);
+                const light=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+                light.addColorStop(0,b>0?'#44492c42':'#d5b96e34');light.addColorStop(1,'transparent');
+                ctx.fillStyle=light;ctx.fillRect(cx-r,cy-r,2*r,2*r);
+            }
+    }
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
 export function drawMeadow(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number){

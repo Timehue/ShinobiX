@@ -8,29 +8,31 @@ const [source,output]=process.argv.slice(2);
 const area=journeyArea('floodbell-road')!;
 // Quilt small overlapping pieces of each original study on a torus. The identical
 // opposite borders wrap naturally; stones and flowers never form mirrored pairs.
-const {data,info}=await sharp(source).removeAlpha().raw().toBuffer({resolveWithObject:true});
-const side=640,halfW=Math.floor(info.width/2),halfH=Math.floor(info.height/2);
-const atlas=Buffer.alloc(side*side*12);
-const random=(n:number)=>{const x=Math.sin(n*49.31+8.25)*15731.173;return x-Math.floor(x);};
-for(let m=0;m<4;m++){
-    const color=new Float32Array(side*side*3),weights=new Float32Array(side*side);
-    for(let row=0;row<4;row++)for(let col=0;col<4;col++){
-        const n=row*4+col+1+m*17,extent=228;
-        const left=Math.floor(random(n)*(halfW-extent-4))+2+(m%2)*halfW;
-        const top=Math.floor(random(n+17)*(halfH-extent-4))+2+Math.floor(m/2)*halfH;
-        for(let y=0;y<extent;y++)for(let x=0;x<extent;x++){
-            const to=((row*160+y)%side)*side+(col*160+x)%side,from=((top+y)*info.width+left+x)*3;
-            const weight=Math.min(1,(Math.min(x,y,extent-1-x,extent-1-y)+.5)/28);
-            weights[to]+=weight;for(let c=0;c<3;c++)color[to*3+c]+=data[from+c]*weight;
+if(source!=='--masks-only'){
+    const {data,info}=await sharp(source).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    const side=640,halfW=Math.floor(info.width/2),halfH=Math.floor(info.height/2);
+    const atlas=Buffer.alloc(side*side*12);
+    const random=(n:number)=>{const x=Math.sin(n*49.31+8.25)*15731.173;return x-Math.floor(x);};
+    for(let m=0;m<4;m++){
+        const color=new Float32Array(side*side*3),weights=new Float32Array(side*side);
+        for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+            const n=row*4+col+1+m*17,extent=228;
+            const left=Math.floor(random(n)*(halfW-extent-4))+2+(m%2)*halfW;
+            const top=Math.floor(random(n+17)*(halfH-extent-4))+2+Math.floor(m/2)*halfH;
+            for(let y=0;y<extent;y++)for(let x=0;x<extent;x++){
+                const to=((row*160+y)%side)*side+(col*160+x)%side,from=((top+y)*info.width+left+x)*3;
+                const weight=Math.min(1,(Math.min(x,y,extent-1-x,extent-1-y)+.5)/28);
+                weights[to]+=weight;for(let c=0;c<3;c++)color[to*3+c]+=data[from+c]*weight;
+            }
+        }
+        for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+            const t=y*side+x,i=((y+Math.floor(m/2)*side)*side*2+x+(m%2)*side)*3;
+            for(let c=0;c<3;c++)atlas[i+c]=Math.round(color[t*3+c]/weights[t]);
         }
     }
-    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
-        const t=y*side+x,i=((y+Math.floor(m/2)*side)*side*2+x+(m%2)*side)*3;
-        for(let c=0;c<3;c++)atlas[i+c]=Math.round(color[t*3+c]/weights[t]);
-    }
+    await sharp(atlas,{raw:{width:side*2,height:side*2,channels:3}}).resize(1024,1024)
+        .webp({quality:68,alphaQuality:88}).toFile(join(output,'slipway-studies.webp'));
 }
-await sharp(atlas,{raw:{width:side*2,height:side*2,channels:3}}).resize(1024,1024)
-    .webp({quality:68,alphaQuality:88}).toFile(join(output,'slipway-studies.webp'));
 const pixels=8,width=area.width*pixels,height=area.height*pixels;
 for(const won of [false,true]){
     const material=landscape(area,won).material;
@@ -52,9 +54,9 @@ for(const won of [false,true]){
             const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
             for(let k=0;k<=Math.ceil(length*pixels);k++){
                 const t=k/(Math.ceil(length*pixels)||1),u=a[0]+dx*t,v=a[1]+dy*t;
-                const bend=Math.min(.97,trail.radius*.47)*(Math.sin(u*.24+v*.23)+.25*Math.cos(u*.87-v*.57));
+                const bend=Math.min(1.41,trail.radius*.69)*(Math.sin(u*.24+v*.23)+.25*Math.cos(u*.87-v*.57));
                 const cx=(u-dy/(length||1)*bend)*pixels,cy=(v+dx/(length||1)*bend)*pixels;
-                const radius=(trail.radius>=2?1.16:.82)+.16*Math.cos(u*.42+v*.19);
+                const radius=(trail.radius>=2?1.30:.86)+.33*Math.cos(u*.32+v*.19)+.12*Math.sin(u*.62-v*.21);
                 for(let y=Math.max(0,Math.floor(cy-17));y<Math.min(height,cy+18);y++)for(let x=Math.max(0,Math.floor(cx-17));x<Math.min(width,cx+18);x++){
                     const j=y*width+x;distance[j]=Math.min(distance[j],Math.hypot(x-cx,y-cy)/pixels-radius);
                 }

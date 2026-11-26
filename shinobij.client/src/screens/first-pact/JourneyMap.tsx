@@ -399,7 +399,7 @@ export default function JourneyMap(props:Props){
                 const portrait=custom?((person===self&&self.avatarImage)||sharedAvatarFor(live.current.sharedImages,person.name)):undefined;
                 drawFigure(person.name,custom?'':starterModel('',person.starterWorldModel),x,y,xx,yy,moving,snap,portrait,person===self?selfLook.current:undefined);
             }
-            function prop(key:string,x:number,y:number,width:number,height:number){
+            function prop(key:string,x:number,y:number,width:number,height:number,flip=false){
                 if(lights&&!key.endsWith('-bridge'))shade(x,y,width*.85,Math.max(height*.22,width*.22));
                 if(key==='quarry-steps'){
                     const shelf=artwork('echo-cut-bench'),shaft=artwork('west-shaft-cut'),mouth=artwork('wick-mouth');
@@ -413,7 +413,9 @@ export default function JourneyMap(props:Props){
                 }
                 const closed=key==='shuttered-lamp';
                 const image=artwork(meadow&&key==='hatchery-bridge'?'slipway-bridge':closed?'lamp':key);if(!image)return;
+                if(flip){c.save();c.translate(2*x,0);c.scale(-1,1);}
                 c.drawImage(image,x-width/2,y-height,width,height);
+                if(flip)c.restore();
                 if(closed){
                     c.fillStyle='#383630';c.fillRect(x-width*.18,y-height*.627,width*.36,height*.177);
                     c.fillStyle='#60594b';c.fillRect(x-width*.18,y-height*.485,width*.36,height*.025);
@@ -458,7 +460,7 @@ export default function JourneyMap(props:Props){
                     objects.push({depth:y+.35,draw:()=>{
                         if(Math.abs(x-p.x)*size<height*.46&&y>=p.y&&(y-p.y)*size<height)c.globalAlpha=.48;
                         const img=artwork(key);
-                        if(img)prop(key,sx(x),sy(y)+size*.35,height*img.naturalWidth/img.naturalHeight,height);
+                        if(img)prop(key,sx(x),sy(y)+size*.35,height*img.naturalWidth/img.naturalHeight,height,noise(y+17,x)>.5);
                         c.globalAlpha=1;
                     }});
                 }

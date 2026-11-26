@@ -29,15 +29,15 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
     const width=Math.min(tiles,a.width-ox),height=Math.min(tiles,a.height-oy);
     const base=materialFrame('ground',a);
     const floor=(x:number,y:number)=>material[Math.min(a.height-1,Math.max(0,y))*a.width+Math.min(a.width-1,Math.max(0,x))];
-    const edge=width+4,frames=new Uint8Array(edge*(height+4));
+    const edge=width+6,frames=new Uint8Array(edge*(height+6));
     const layers=new Set<number>();
-    for(let y=-2;y<height+2;y++)for(let x=-2;x<width+2;x++){
+    for(let y=-3;y<height+3;y++)for(let x=-3;x<width+3;x++){
         let m=floor(ox+x,oy+y);
         if(townKit && harbor && m==='deck' && onHarborQuay(ox+x,oy+y,east) && oy+y<54)m='path';
         if(m==='deck')m=a.id==='salt-pans'&&ox+x>11&&ox+x<34&&oy+y>8&&oy+y<23?'brine':
             [0,2,4,6].includes(a.district)?'water':'ledge';
         const frame=materialFrame(m,a)+(m==='ledge'?16:0);
-        frames[(y+2)*edge+x+2]=frame;if(frame!==base)layers.add(frame);
+        frames[(y+3)*edge+x+3]=frame;if(frame!==base)layers.add(frame);
     }
     const patch=terrainCanvas(width*pixels,height*pixels);
     const c=patch.getContext('2d')!;
@@ -60,17 +60,19 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         }else if(regional&&(frame===base||frame===materialFrame('path',a)||frame>=16||source===2||source===7)){
             const swatch=frame>=16?3:source===2||source===7?2:frame===base?0:1;
             // Long strokes carry the direction of the shore. Finer overlapping paint breaks up the field between paths.
-            coat(naturalPattern(ink,regional,swatch,2,swatch===2?377:342));
+            const period=swatch===2?303:swatch===3?256:swatch===1?174:a.district===1?128:193;
+            coat(naturalPattern(ink,regional,swatch,2,period));
+            if(swatch===0||swatch===1)coat(naturalPattern(ink,atlas,source,4,229),swatch===0?.33:.24);
             if(swatch===0){
                 // Scatter overlapping samples across patch boundaries. Each tuft keeps its lighting and grows at its own scale.
-                const cell=136,unit=regional.naturalWidth/2;
+                const cell=108,unit=regional.naturalWidth/2;
                 for(let gy=Math.floor(oy*pixels/cell)-1;gy<=Math.ceil((oy*pixels+patch.height)/cell);gy++){
                     for(let gx=Math.floor(ox*pixels/cell)-1;gx<=Math.ceil((ox*pixels+patch.width)/cell);gx++){
-                        const n=noise(gx*1.61+12,gy*2.13-7),r=cell*(.36+n*.52);
+                        const n=noise(gx*1.61+12,gy*2.13-7),r=cell*(.30+n*.32);
                         const x=(gx+.16+noise(gy+3,gx)*.7)*cell,y=(gy+.2+noise(gx+21,gy)*.62)*cell;
                         const variation=ink.createRadialGradient(x,y,0,x,y,r);
                         variation.addColorStop(0,n>.45?'#4e4e2835':'#e1c48a34');variation.addColorStop(1,'#726e4300');
-                        coat(variation);
+                        ink.fillStyle=variation;ink.fillRect(x-r,y-r,r*2,r*2);
                         ink.save();ink.translate(x,y);ink.globalAlpha=.30+n*.24;
                         const spot=regionalTuft(regional,unit,Math.floor(n*7));
                         ink.drawImage(spot,-r,-r,r*2,r*2);ink.restore();
@@ -109,7 +111,7 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         && oy<bench.y+4 && oy+height>bench.y-1;
     const lunchLane=a.id==='embervault-town'&&ox<94&&ox+width>48&&oy<55&&oy+height>40;
     if(layers.size===0&&!nearBench&&!lunchLane)return patch;
-    const gridWidth=width+2,weights=new Uint8Array(gridWidth*(height+2));
+    const gridWidth=width+4,weights=new Uint8Array(gridWidth*(height+4));
     const mask=terrainCanvas(width*samples,height*samples);
     const brush=mask.getContext('2d')!,coverage=brush.createImageData(mask.width,mask.height);
     const layer=terrainCanvas(patch.width,patch.height);
@@ -121,6 +123,8 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         ink.globalCompositeOperation='destination-in';ink.drawImage(mask,0,0,layer.width,layer.height);
         c.drawImage(layer,0,0);
     }
+    const anchors=[...a.sites.map(s=>s.tile),...field.props.filter(p=>p.art.includes('bridge')).map(p=>[p.x,p.y])].filter(
+        ([x,y])=>x>ox-12&&x<ox+width+12&&y>oy-12&&y<oy+height+12);
     const grain=new Float32Array(mask.width*mask.height);
     for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
         const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
@@ -135,7 +139,7 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         const roadbed=(a.kind==='road'||a.id==='moth-orchard'||a.id==='siv-yard')&&frame===materialFrame('path',a);
         const edgeWeight=gravel?13:roadbed?6:8;
         const opacity=gravel?15:roadbed?17:11;
-        for(let y=0;y<height+2;y++)for(let x=0;x<width+2;x++){
+        for(let y=0;y<height+4;y++)for(let x=0;x<width+4;x++){
             let weight=0;
             for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
                 if(frames[(y+1+dy)*edge+x+1+dx]===frame)weight+=(dx===0?4:1)*(dy===0?4:1);
@@ -143,7 +147,15 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
             weights[y*gridWidth+x]=weight;
         }
         for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-            const gx=.5+(x+.5)/samples,gy=.5+(y+.5)/samples;
+            let gx=1.5+(x+.5)/samples,gy=1.5+(y+.5)/samples;
+            if(roadbed&&regional&&a.kind==='road'&&a.id!=='saltwake-road'){
+                const wx=ox+(x+.5)/samples,wy=oy+(y+.5)/samples;
+                // Hold the painted track to the step at bridges and doors, then let it bend again on open ground.
+                const lock=anchors.reduce((near,p)=>Math.min(near,Math.max(Math.abs(wx-p[0]),Math.abs(wy-p[1]))),12);
+                const drift=Math.min(1,Math.max(0,(lock-4)/6));
+                gx+=drift*.88*Math.sin(wy*.30+wx*.075);
+                gy+=drift*.94*Math.sin(wx*.23-wy*.08);
+            }
             const ix=Math.floor(gx),iy=Math.floor(gy),fx=gx-ix,fy=gy-iy,i=iy*gridWidth+ix;
             const upper=weights[i]+fx*(weights[i+1]-weights[i]);
             const lower=weights[i+gridWidth]+fx*(weights[i+gridWidth+1]-weights[i+gridWidth]);
@@ -247,8 +259,8 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
     restored:boolean,left:number,top:number,size:number,w:number,h:number,townKit?:HTMLImageElement,regional?:HTMLImageElement) {
     // Give neighboring patches the same backing-store edge, even between footsteps.
     // Fractionally painted rectangles can both leave the same pixel partly uncovered.
-    const pixelRatio=ctx.getTransform().a;
-    const edge=(tile:number,camera:number)=>Math.round((tile-camera)*size*pixelRatio)/pixelRatio;
+    const transform=ctx.getTransform();
+    const edge=(tile:number,camera:number,ratio=transform.a)=>Math.round((tile-camera)*size*ratio)/ratio;
     for(let py=Math.max(0,Math.floor(top/tiles));py*tiles<Math.min(a.height,top+h/size);py++){
         for(let px=Math.max(0,Math.floor(left/tiles));px*tiles<Math.min(a.width,left+w/size);px++){
             const key=[a.id,+restored,px,py,+!!townKit,+!!regional].join('/');
@@ -264,8 +276,8 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
                 if(patches.size>=48)patches.delete(patches.keys().next().value!);
             }else patches.delete(key);
             patches.set(key,patch);
-            const x=edge(px*tiles,left),y=edge(py*tiles,top);
-            const right=edge(px*tiles+patch.width/pixels,left),bottom=edge(py*tiles+patch.height/pixels,top);
+            const x=edge(px*tiles,left),y=edge(py*tiles,top,transform.d);
+            const right=edge(px*tiles+patch.width/pixels,left),bottom=edge(py*tiles+patch.height/pixels,top,transform.d);
             ctx.drawImage(patch,x,y,right-x,bottom-y);
         }
     }
