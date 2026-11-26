@@ -325,7 +325,7 @@ export default function JourneyMap(props:Props){
             const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town',lampWalk=a.id==='lanternwood-road', fieldKit=journeyArt[a.id+'-soil']?a.id:undefined;
             const fittedField=meadow||lowbank||lampWalk||fieldKit;
             const paintedRoom=paintedRooms[a.id],roomLeft=paintedRoom?.left??-1.5,roomWidth=paintedRoom?.width??15;
-            const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
+            const wharf=a.id==='floodbell-shrine'?(artwork('floodbell-wharf')??artwork('floodbell-wharf-preview')):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
             const size=paintedRoom?stepX*.76:fittedField||wharf?stepX*.77:stepX;

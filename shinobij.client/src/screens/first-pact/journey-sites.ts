@@ -1,7 +1,6 @@
 import { naturalPattern, terrainCanvas } from './journey-materials';
 import { shoreTerrain } from './journey-shores';
 import { drawBoardingPlank } from './journey-quay-ground';
-import { drawBellQuay } from './journey-bell-quay';
 import { journeySitePlan, siteFloor } from '../../../../shared/first-pact-site-tiles';
 import type { JourneyArea } from '../../../../shared/first-pact-journey-world';
 
@@ -186,7 +185,6 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
         }
     }
     if(quay){
-        drawBellQuay(c,rows,inside);
         drawMailGangway(c,outside,restored);
     }
     if(a.id==='rag-mill')finishMillrace(c,rows,inside,outside,restored);
