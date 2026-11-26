@@ -977,6 +977,12 @@ test('a tap in the kitchen walks up to each sibling and leaves room to talk',asy
     const field=page.locator('.journey-field > canvas'),talk=page.getByRole('dialog',{name:'Talk'});
     for(const id of ['siv','brother']){
         const person=area.sites.find(s=>s.id===id)!;
+        if(isMobile && id==='brother'){
+            // The brother is beyond the right edge when the camera follows Siv.
+            const aisle=await screenTile(page,area.id,[8,4]);
+            await field.tap({position:aisle});
+            await expect.poll(()=>j.position).toEqual({area:area.id,x:8,y:4});
+        }
         const position=await screenTile(page,area.id,person.paint??person.tile);
         if(isMobile)await field.tap({position});else await field.click({position});
         await expect(talk.getByRole('heading',{name:person.name})).toBeVisible();
@@ -990,20 +996,21 @@ test('a tap in the kitchen walks up to each sibling and leaves room to talk',asy
         await expect(talk).toHaveCount(0);
     }
     await field.screenshot({path:info.outputPath('beside-the-kitchen-table.png')});
+    // Walk the aisle, then face the counter. Talking turns the traveler
+    // back toward the brother without moving off his approach tile.
+    for(const [direction,x] of [['Left',9],['Right',10],['Down',10]] as const){
+        if(isMobile)await page.getByRole('button',{name:'Walk '+direction.toLowerCase(),exact:true}).tap();
+        else await page.keyboard.press('Arrow'+direction);
+        await expect.poll(()=>j.position).toEqual({area:area.id,x,y:4});
+    }
+    const actor=page.locator('[data-traveler] .sector-model-figure').first();
+    if(art)await expect(actor).toHaveAttribute('data-facing','0');
+    await page.getByRole('button',{name:/Interact E/}).click();
+    await expect(talk.getByRole('heading',{name:'Siv’s brother'})).toBeVisible();
+    expect(j.position).toEqual({area:area.id,x:10,y:4});
     if(art){
-        // Walk down beside the brother, then turn east to speak without taking a step.
-        for(const [direction,y] of [['Up',3],['Down',4]] as const){
-            if(isMobile)await page.getByRole('button',{name:'Walk '+direction.toLowerCase(),exact:true}).tap();
-            else await page.keyboard.press('Arrow'+direction);
-            await expect.poll(()=>j.position.y).toBe(y);
-        }
-        const actor=page.locator('[data-traveler] .sector-model-figure').first();
-        await expect(actor).toHaveAttribute('data-facing','0');
-        await page.getByRole('button',{name:/Interact E/}).click();
-        await expect(talk.getByRole('heading',{name:'Siv’s brother'})).toBeVisible();
         await expect(actor).toHaveAttribute('data-facing','2');
         await expect(actor).toHaveAttribute('data-clip','idle');
-        expect(j.position).toMatchObject({x:9,y:4});
     }
 });
 

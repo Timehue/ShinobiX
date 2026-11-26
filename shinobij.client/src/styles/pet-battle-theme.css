@@ -164,6 +164,18 @@
     }
 }
 
+@media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+    /* The short-screen deck scrolls. Align its first move with Guard and
+       draw keyboard focus inside the move so the scrollport cannot clip it. */
+    [data-journey-encounter] .pet-native-console .showdown-tech-grid {
+        margin-block-start: 0;
+        padding-block-start: 0;
+    }
+    [data-journey-encounter] .pet-native-console .showdown-tech-pill:focus-visible {
+        outline-offset: -2px;
+    }
+}
+
 @media (max-width: 420px) and (orientation: portrait) {
     [data-journey-encounter] .pet-native-console .showdown-tech-pill {
         display: grid;
