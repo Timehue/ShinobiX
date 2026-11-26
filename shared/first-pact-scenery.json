@@ -17,6 +17,7 @@
     "groundPieces": [["letter-mail-jetty",13.35,7.2,14.6,5.9]]
   },
   "wick-hollow": {
+    "groundInset": ["wick-dripstone-pool",-3,-3,45,44],
     "stops": [
       {"id":"to-lanternwood-road","kind":"door","name":"Back to the fork on Lamp Walk","tile":[1,15],"target":{"area":"lanternwood-road","x":38,"y":22}},
       {"id":"pool-guardian","kind":"battle","name":"Ironback Turtle","tile":[18,29],"encounter":"wick-hollow-guardian","forced":true,"style":"turtle"},

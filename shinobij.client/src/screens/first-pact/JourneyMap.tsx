@@ -10,7 +10,7 @@ import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
 import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
 import { drawFerryLines, drawHarborChain } from './journey-quay-ground';
-import { drawCellarHatch, hollowTerrain } from './journey-cave';
+import { drawCellarHatch } from './journey-cave';
 import { journeySitePlan } from '../../../../shared/first-pact-site-tiles';
 import { drawMailGangway, fixtureFrames, isJourneyShore, passageSizes, shoreMargin, siteTerrain } from './journey-sites';
 import { WICK_GUARDIAN_TEMPLATE, WICK_LAMPS, WICK_ROCK_LEDGES } from '../../../../shared/wick-hollow';
@@ -476,8 +476,7 @@ export default function JourneyMap(props:Props){
                 }
             }
             if(cave){
-                const atlas=artwork('wick-tiles');
-                if(atlas)c.drawImage(hollowTerrain(a,atlas),-left*size,-top*size,a.width*size,a.height*size);
+                paintInset();
                 prop('/underground/cavern-prop-exit-v1.webp',sx(1),sy(15)+size*.4,size*2.3,size*2.8);
                 for(const [x,y] of WICK_ROCK_LEDGES){
                     const height=size*(.85+noise(x,y)*.22);

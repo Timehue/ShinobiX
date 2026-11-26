@@ -7,7 +7,7 @@ const registry='virtual:journey-art-catalog';
 // Retired scenery and regional studies stay in source until a location earns its place.
 const retired=new Set(['atlas','travelers','landmarks','maple','floodbell-market','hawk-perch',
     'home-bank','slipway','slipway-house','room','tournament-lobby','siv-kitchen','west-shaft','rescue-skiff',
-    'letter-steps','gull-rock','rag-mill','sheet-loft','cart-yard','shepherd-steps','fry-pools','signal-notch','signal-notch-cut']);
+    'letter-steps','gull-rock','rag-mill','sheet-loft','cart-yard','shepherd-steps','fry-pools','signal-notch','signal-notch-cut','wick-tiles']);
 
 export function journeyArtCatalog(client:string):Plugin{
     const directory=join(client,'src/assets/first-pact/journey');
