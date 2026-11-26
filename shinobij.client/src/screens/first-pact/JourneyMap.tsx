@@ -59,6 +59,7 @@ const paintedRooms:Record<string,{art:string;top:number;height:number}|undefined
     'reedglass-rest':{art:'two-wells-wash-house',top:-3.69,height:13.29},
     'embervault-rest':{art:'chalkstep-rescue-ward',top:-2.38,height:11.78},
     'saltwake-rest':{art:'salt-quay-dry-berth',top:-3.29,height:12.62},
+    'skyweir-rest':{art:'north-sill-stove-room',top:-3.97,height:14.27},
     home:{art:'slipway-family-room',top:-4.55,height:15.5},
 };
 type Stride=JourneyProgress['position'] & {from:Tile;start:number;duration:number;release?:()=>void};

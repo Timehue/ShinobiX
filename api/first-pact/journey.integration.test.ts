@@ -472,6 +472,8 @@ test('a saved traveler can resume on foot after a millrace or building replaces 
     for(const [area,x,y,landmark] of [
         ['reedglass-town',38,49,'witness'],['reedglass-town',41,50,'witness'],['reedglass-town',33,42,'witness'],
         ['floodbell-town',46,31,'witness'],['reedglass-road',32,38,'stop-1'],
+        ['reedglass-rest',8,2,'healer'],['embervault-rest',7,2,'healer'],
+        ['saltwake-rest',2,2,'healer'],['skyweir-rest',8,2,'healer'],
         ['rag-mill',18,8,'vat'],['rag-mill',15,6,'vat'],
         ['rescue-skiff',15,6,'passenger'],['rescue-skiff',18,6,'mate'],
     ] as const){

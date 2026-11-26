@@ -240,15 +240,15 @@
     "rows": [
       "",
       "   ||!|||||",
-      "  |wwwwwwtt|",
-      "  |wWwwWwTt|",
-      " ||wWwwwwtt|",
+      "  |wwwWWWTT|",
+      "  |wWwwwwTT|",
+      " ||wWwwwwtT|",
       "|wwwwwWwwww|",
       "|WwwwwwwwWw|",
       "|wwwwwwwww|",
       "||||d||||||"
     ],
-    "props": [["hearth",7,3,1.9,1.9],["bed",9,3,2,2.1],["mail",1,6,1.4,1.1],["cabinet",9,6,2,1.7],["bowl-table",6,5,1.7,1.3]]
+    "props": [["mail",1,6,1.4,1.1],["cabinet",9,6,2,1.7],["bowl-table",6,5,1.7,1.3]]
   },
   "skyweir-shrine": {
     "rows": [

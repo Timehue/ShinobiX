@@ -85,6 +85,9 @@
   "saltwake-rest": {
     "sites": { "to-saltwake-town": [4,8,4,8] }
   },
+  "skyweir-rest": {
+    "sites": { "to-skyweir-town": [4,8,4,8] }
+  },
   "floodbell-rest": {
     "sites": { "to-floodbell-town": [4,8,4,8] }
   },
