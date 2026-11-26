@@ -456,6 +456,13 @@
     "props":[["broadleaf",7,12,4,4.2],["broadleaf",6.5,19,3.4,3.6],["broadleaf",19.4,21.6,3.55,3.7],["broadleaf",22,10,3.55,3.7],["lamp",35,11,1,1.5,null,"won"],["lamp",32,16,1,1.5,null,"won"],["lamp",22,13,1,1.5,null,"won"],["bowl-table",25.7,23,1.35,0.95,null,"won"]]
   },
   "moth-orchard": {
+    "groundInset": ["orchard-picking-banks",0,0,39,35],
+    "alignments": [
+      [[19,2],[19,4],[18,6],[15,7],[12,7],[10,8],[8,10],[7,13],[6,16],[7,18],[8,21],[7,23],[9,24],[12,25],[15,25],[18,24],[20,25],[21,27],[24,29],[28,29]],
+      [[18,6],[21,7],[24,8],[27,8],[29,9],[30,12],[31,14],[31,16],[29,18],[26,19],[23,18],[21,17],[19,17],[17,19],[17,22],[18,24]],
+      [[6,16],[9,16],[12,15],[16,15],[18,14],[20,11],[21,9],[21,7]],
+      [[8,24],[3,24]]
+    ],
     "stops": [
       {"id":"to-wick-hollow","kind":"door","name":"Go down the cellar steps","style":"cellar-hatch","tile":[24,28],"paint":[24,27],"approach":[24,28],"target":{"area":"wick-hollow","x":22,"y":32},"text":"Stone steps lead down to the pool. The ring hangs against the open lid."},
       {"id":"to-siv-kitchen","kind":"door","name":"Enter Siv’s pear yard","tile":[3,24],"target":{"area":"siv-yard","x":13,"y":20},"seal":1,"passage":"pear-gate","workSide":true,"paint":[3,22],"approach":[3,23],
@@ -468,18 +475,15 @@
     },
     "beds": [[28,17]],
     "props": [
-      ["orchard-old-pear",34,20,3.55,3.7],
-      ["orchard-propped-pear",34,13,3.55,3.7],
-      ["orchard-old-pear",14.7,21,3.55,3.7],
-      ["orchard-old-pear",11,21,3.55,3.7],
-      ["orchard-propped-pear",26.6,13,3.55,3.7],
-      ["orchard-old-pear",23,13,3.55,3.7],
-      ["orchard-old-pear",15,13,3.55,3.7],
-      ["orchard-propped-pear",11,13,3.55,3.7],
-      ["orchard-old-pear",27,6,3.55,3.7],
-      ["orchard-old-pear",23,6,3.55,3.7],
-      ["orchard-propped-pear",15,6,3.55,3.7],
-      ["orchard-old-pear",11,6,3.55,3.7],
+      ["orchard-lean-pear",11.5,5.1,4.3,3.4],
+      ["orchard-old-pear",24,5.1,3.7,3.15],
+      ["orchard-young-pear",33.6,8.9,2.85,2.55],
+      ["orchard-old-pear",13,13,3.25,2.95],
+      ["orchard-propped-pear",25,14.5,3.65,3.1],
+      ["orchard-lean-return",12.5,21.5,4.6,3.65],
+      ["orchard-old-pear",35,20.2,3.35,3.15],
+      ["orchard-picking-ladder",28,5.5,1.55,2.4],
+      ["orchard-hampers",14.5,18.8,1.3,1],
       ["road-landmarks",4,8,2.65,2.65,1],
       ["orchard-hampers",10,28,1.8,1.25,null,"won"]
     ]
