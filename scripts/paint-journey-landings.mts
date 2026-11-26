@@ -6,7 +6,7 @@ import {fitCourtyard} from './fit-journey-courtyard.mts';
 
 const [area,study,directory]=process.argv.slice(2);
 const scenery=JSON.parse(await readFile(new URL('../shared/first-pact-scenery.json',import.meta.url),'utf8'));
-const [art,,top,width,height]=scenery[area].groundInset;
+const [art,,top,width,height]=area==='siv-yard'?scenery[area].groundPieces[0]:scenery[area].groundInset;
 // Each pair pins the walking row to its matching fraction of the source painting.
 const anchors:Record<string,number[][]>={
     'letter-steps':[[6.95,.37],[10.85,.78],[11.65,.89]],

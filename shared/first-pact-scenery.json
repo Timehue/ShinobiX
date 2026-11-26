@@ -460,7 +460,8 @@
     ]
   },
   "siv-yard": {
-    "groundInset": ["siv-press-yard",5.1,10.6,17,12],
+    "groundInset": ["siv-orchard-floor",-2,-2,68,36],
+    "groundPieces": [["siv-press-yard",5.1,10.6,17,12]],
     "sites": {},
     "beds": [],
     "stops": [
@@ -469,7 +470,12 @@
       {"id":"sill","kind":"sign","name":"The kitchen window","tile":[17,14],"paint":[17,13],"text":"The window is propped open with a spoon. Warm air smells of pear cakes. Someone inside scrapes a pan."},
       {"id":"lunch-table","kind":"sign","style":"fixture","name":"Pear pickers’ table","tile":[27,23],"approach":[27,23],"paint":[26,23],"seal":1,"text":"The little green bowl has salt in it. Someone left a pear core in the big one. Through the trees you can see steam drifting out of Siv’s kitchen window."}
     ],
-    "props":[["broadleaf",7,12,4,4.2],["broadleaf",6.5,19,3.4,3.6],["broadleaf",19.4,21.6,3.55,3.7],["broadleaf",22,10,3.55,3.7],["lamp",35,11,1,1.5,null,"won"],["lamp",32,16,1,1.5,null,"won"],["lamp",22,13,1,1.5,null,"won"],["bowl-table",25.7,23,1.35,0.95,null,"won"]]
+    "props":[["siv-graft-pear",6.1,11.7,4.2,4.9],["siv-espalier",6.7,19.7,4,3.4],
+      ["orchard-lean-return",19.8,21.5,4.8,4.4],["orchard-propped-pear",21.8,10,4.1,4.5],
+      ["orchard-old-pear",29.3,6,4.9,4.8],["siv-espalier",30,13,3.8,3.2],["orchard-lean-pear",35.8,24,5.1,4.6],
+      ["siv-graft-pear",42.6,19.8,3.7,4.35],["orchard-young-pear",46,9.4,3.3,3.6],
+      ["orchard-old-pear",51,16.4,4.2,4.5],["orchard-propped-pear",57,23.2,4.5,4.4],
+      ["orchard-picking-ladder",19.4,10.9,1.25,2.3],["orchard-hampers",25.1,22.8,1.2,0.81,null,"won"],["lamp",35,11,1,1.5,null,"won"],["lamp",32,16,1,1.5,null,"won"],["lamp",22,13,1,1.5,null,"won"],["bowl-table",25.7,23,1.35,0.95,null,"won"]]
   },
   "moth-orchard": {
     "groundInset": ["orchard-picking-banks",0,0,39,35],

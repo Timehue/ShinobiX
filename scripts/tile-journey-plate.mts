@@ -6,14 +6,14 @@ import sharp from 'sharp';
 
 // Keep the native painting outside the client directory. The client ships a tiny preview
 // plus two independently addressable resolutions. Running the same bake twice is idempotent.
-const [name,source,tileCount]=process.argv.slice(2);
-if(!/^[a-z][a-z0-9-]+$/.test(name)||!(Number(tileCount)>0))throw Error('Use a plate name, native source file and width in world tiles.');
+const [name,source,tileCount,lowDensity='64']=process.argv.slice(2);
+if(!/^[a-z][a-z0-9-]+$/.test(name)||!(Number(tileCount)>0)||!(Number(lowDensity)>0))throw Error('Use a plate name, native source file and width in world tiles.');
 const root=resolve('shinobij.client'),art=join(root,'src/assets/first-pact/journey',name+'.webp');
 if(resolve(source)===art)throw Error('Keep the original painting outside the delivery path.');
 const indexFile=join(root,'src/screens/first-pact/journey-plate-index.json');
 const index:Record<string,[string,number,number,number,number]>=existsSync(indexFile)?JSON.parse(await readFile(indexFile,'utf8')):{};
 const {width,height}=await sharp(source).metadata();
-const lowWidth=Math.min(width,64*Number(tileCount)),lowHeight=Math.round(height*lowWidth/width);
+const lowWidth=Math.min(width,Number(lowDensity)*Number(tileCount)),lowHeight=Math.round(height*lowWidth/width);
 const layers=[[lowWidth,lowHeight],[width,height]];
 const hash=createHash('sha256'),files=new Map<string,Buffer>();
 for(const [tier,[w,h]] of layers.entries()){
