@@ -4,12 +4,12 @@ import type { JourneyArea } from '../../../../shared/first-pact-journey-world';
 type Point=[number,number];
 type Pattern=(frame:number)=>CanvasPattern;
 
-function span(c:CanvasRenderingContext2D,rows:string[],wood:CanvasPattern){
+function span(c:CanvasRenderingContext2D,rows:string[],wood:CanvasPattern,mail:boolean){
     const deck:Point[]=[];
     for(const [y,row] of rows.entries())for(let x=0;x<row.length;x++)if(row[x]==='b')deck.push([x,y]);
     if(!deck.length)return;
-    const left=Math.min(...deck.map(p=>p[0]))*32,right=(1+Math.max(...deck.map(p=>p[0])))*32;
-    const top=Math.min(...deck.map(p=>p[1]))*32,bottom=(1+Math.max(...deck.map(p=>p[1])))*32;
+    const left=(Math.min(...deck.map(p=>p[0]))+(mail?.68:0))*32,right=(1+Math.max(...deck.map(p=>p[0]))-(mail?.5:0))*32;
+    const top=(Math.min(...deck.map(p=>p[1]))+(mail?.2:0))*32,bottom=(1+Math.max(...deck.map(p=>p[1]))-(mail?.2:0))*32;
     const w=right-left,h=bottom-top;
     c.fillStyle='#172c2ba6';c.fillRect(left+3,top+8,w,h);
     c.fillStyle='#443422';c.fillRect(left,top,w,h+5);
@@ -51,5 +51,5 @@ export function shoreTerrain(c:CanvasRenderingContext2D,area:JourneyArea,rows:st
             for(let k=0;k<3;k++){c.fillStyle='#574d3e';c.fillRect(px,py+k*11+8,32,3);c.fillStyle='#bcb294';c.fillRect(px,py+k*11+6,32,2);}
         }
     }
-    if(area.id!=='fry-pools')span(c,rows,pattern(3));
+    if(area.id!=='fry-pools')span(c,rows,pattern(3),area.id==='letter-steps');
 }

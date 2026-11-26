@@ -11,7 +11,7 @@ import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
 import { drawFerryLines, drawHarborChain } from './journey-quay-ground';
 import { drawCellarHatch, hollowTerrain } from './journey-cave';
 import { journeySitePlan } from '../../../../shared/first-pact-site-tiles';
-import { drawMailGangway, fixtureFrames, isJourneyShore, passageSizes, siteTerrain } from './journey-sites';
+import { drawMailGangway, fixtureFrames, isJourneyShore, passageSizes, shoreMargin, siteTerrain } from './journey-sites';
 import { WICK_GUARDIAN_TEMPLATE, WICK_LAMPS, WICK_ROCK_LEDGES } from '../../../../shared/wick-hollow';
 import { SectorModelFigure, type SectorModelHandle } from '../../components/SectorModelFigure';
 import { isPlayerModel, starterModel, useSprintStyle } from '../../lib/player-model';
@@ -327,8 +327,9 @@ export default function JourneyMap(props:Props){
             const paintedRoom=paintedRooms[a.id],roomLeft=paintedRoom?.left??-1.5,roomWidth=paintedRoom?.width??15;
             const wharf=a.id==='floodbell-shrine'?(artwork('floodbell-wharf')??artwork('floodbell-wharf-preview')):null;
             const inset=fieldScenery[a.id]?.groundInset;
+            const pad=shoreMargin(a.id);
             const overscan=room&&inset&&inset[1]<0&&inset[2]<0&&inset[3]>a.width&&inset[4]>a.height;
-            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0):fieldSize;
+            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):fieldKit&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
             const size=paintedRoom?stepX*.76:fittedField||wharf?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
@@ -428,6 +429,11 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
+            function paintPieces(){
+                for(const [art,x,y,width,height] of fieldScenery[a.id]?.groundPieces??[]){
+                    drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
+                }
+            }
             function paintInset(){
                 if(!inset)return;
                 const [art,x,y,width,height]=inset;
@@ -438,8 +444,7 @@ export default function JourneyMap(props:Props){
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
                 drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
-                a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
-                    a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
+                a.kind==='city'?artwork('wickbridge-ground')??undefined:undefined);
                 c.restore();
             }
             if(!room){
@@ -451,9 +456,7 @@ export default function JourneyMap(props:Props){
                     wet.addColorStop(0,'#31484399');wet.addColorStop(1,'#47534900');
                     c.fillStyle=wet;c.fillRect(-2,-2,4,4);c.restore();
                 }
-                for(const [art,x,y,width,height] of fieldScenery[a.id]?.groundPieces??[]){
-                    drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
-                }
+                paintPieces();
             }
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
                 const walk=mask[y*a.width+x]===1,n=noise(x,y);
@@ -506,8 +509,12 @@ export default function JourneyMap(props:Props){
                         c.save();c.translate(-left*stepX,-top*size);c.scale(stepX/32,size/32);
                         drawMailGangway(c,terrain,restored);c.restore();
                     }
-                }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
+                }else if(materials&&terrain){
+                    const ground=siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null);
+                    c.drawImage(ground,(-pad-left)*size,(-pad-top)*size,ground.width*size/32,ground.height*size/32);
+                }
                 paintInset();
+                paintPieces();
                 if(inset&&restored&&plan.cartRoute){
                     const tracks=artwork(a.id+'-tracks');
                     if(tracks)c.drawImage(tracks,-left*stepX,-top*size,a.width*stepX,a.height*size);

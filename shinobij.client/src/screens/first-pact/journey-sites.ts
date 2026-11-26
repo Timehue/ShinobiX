@@ -26,11 +26,27 @@ function sample(c:CanvasRenderingContext2D,img:HTMLImageElement,columns:number,f
     c.drawImage(img,u+.5,v+.5,cell/repeat-1,(wall?cell:cell/repeat)-1,0,0,32,32);
     c.restore();
 }
+export const shoreMargin=(id:string)=>id==='letter-steps'?8:0;
+
+// Continue the post road into the west headland. The east opens directly to sea.
+// Only the inner rows belong to the server's walking grid.
+function postHeadland(rows:string[],pad:number){
+    const width=rows[0].length,height=rows.length;
+    return Array.from({length:height+pad*2},(_,row)=>Array.from({length:width+pad*2},(_,col)=>{
+        const x=col-pad,y=row-pad;
+        if(y>=0&&y<height&&x>=0&&x<width)return rows[y][x];
+        const shore=y<0?11.5+.55*y:14-.41*(y-height)+1.7*Math.sin(y*.37);
+        if(x>=width||x>=0&&y>=height&&x>shore||y<0&&x>shore)return '~';
+        if(x<0&&y>19.5+.8*x+1.3*Math.sin(x*.55))return '~';
+        return x<0&&Math.abs(y-11+.25*x)<1.25?'e':'g';
+    }).join(''));
+}
 export const isJourneyShore=(id:string)=>['fry-pools','letter-steps','gull-rock'].includes(id);
 export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageElement,outside:HTMLImageElement,detail:HTMLImageElement|null){
     const key=a.id+Number(restored)+Number(!!detail),saved=cache.get(key);if(saved)return saved;
     const plan=journeySitePlan(a.id,restored)!,rows=plan.rows;
-    const layer=terrainCanvas(a.width*32,a.height*32);
+    const pad=shoreMargin(a.id);
+    const layer=terrainCanvas((a.width+2*pad)*32,(a.height+2*pad)*32);
     layer.dataset.journeyTileMap=a.id;
     const c=layer.getContext('2d')!;
     const outdoorFrames:Record<string,number>={g:0,e:1,'~':2,b:3,n:13,r:6,'#':11,'*':11};
@@ -56,8 +72,9 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
     }
     if(isJourneyShore(a.id)){
         const shoreFrames:Record<number,number>={0:0,1:1,2:3,7:3,9:1,12:2};
-        shoreTerrain(c,a,rows,frame=>detail&&frame in shoreFrames
+        shoreTerrain(c,a,pad?postHeadland(rows,pad):rows,frame=>detail&&frame in shoreFrames
             ?naturalPattern(c,detail,shoreFrames[frame],2):naturalPattern(c,outside,frame),restored);
+        c.translate(pad*32,pad*32);
         for(const [art,x,y,width,height,state] of plan.props){
             if(state && (state==='won')!==restored)continue;
             const bridge=art==='hatchery-bridge';

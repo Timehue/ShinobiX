@@ -3,7 +3,6 @@ import { landscape, materialFrame } from './journey-landscape';
 import { naturalPattern, terrainCanvas } from './journey-materials';
 import { noise } from './journey-shore-ground';
 import { paintPassageApproach } from './journey-passage-ground';
-import { paintTownPaving } from './journey-market-ground';
 
 const tiles=8, pixels=40, samples=8;
 // Sample beyond the patch on all four sides so a shoreline keeps its shape
@@ -34,7 +33,7 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
         }
         if(townKit && a.kind==='city' && source===15){
             coat(naturalPattern(ink,townKit,0,2,175));
-        }else if(townKit && (a.id==='lanternwood-town'||a.kind==='city') && (source===5||source===4)){
+        }else if(townKit && a.kind==='city' && (source===5||source===4)){
             // The same moss, grit and soil continue around the shops and down the lanes.
             coat(naturalPattern(ink,townKit,source===5?2:1,2,source===5?184:207));
         }else coat(naturalPattern(ink,atlas,source,4,a.kind==='city'&&source===15?144:400));
@@ -135,7 +134,6 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
             let patch=patches.get(key);
             if(!patch){
                 patch=groundPatch(atlas,a,restored,px*tiles,py*tiles,townKit);
-                if(townKit&&a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels);
                 paintPassageApproach(patch,atlas,a,px*tiles,py*tiles,pixels);
                 if(patches.size>=48)patches.delete(patches.keys().next().value!);
             }else patches.delete(key);

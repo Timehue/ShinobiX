@@ -13,7 +13,8 @@
   },
   "letter-steps": {
     "sites": {}, "beds": [], "props": [],
-    "groundInset": ["letter-post-terrace",0.8,2.5,14,11.5]
+    "groundInset": ["letter-post-terrace",0.8,2.5,14,11.5],
+    "groundPieces": [["letter-mail-jetty",13.35,7.2,14.6,5.9]]
   },
   "wick-hollow": {
     "stops": [
