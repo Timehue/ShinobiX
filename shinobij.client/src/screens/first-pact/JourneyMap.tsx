@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
-import { drawMeadow, flock, paintPet, floodbellLight, wildDecisions } from './journey-floodbell';
+import { drawMeadow, floodbellFlock, paintPet, floodbellLight, wildDecisions } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
 import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
@@ -268,6 +268,7 @@ export default function JourneyMap(props:Props){
         const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
         let frame=0,last=0,bridgeStep=0,spinnerStep=0,workStep=0,workTime=0;
         let animal=foragingAnimal();
+        const flock=floodbellFlock();
         let previousPassages=live.current.journey.passages, passageStarted=-Infinity;
         let cameraX=0,cameraY=0,previousScale=0;
         let focusJourney:JourneyProgress|undefined,focusAt:JourneyProgress['position']|undefined,focusLook:Tile|undefined;
@@ -401,7 +402,7 @@ export default function JourneyMap(props:Props){
                     return;
                 }
                 const closed=key==='shuttered-lamp';
-                const image=artwork(closed?'lamp':key);if(!image)return;
+                const image=artwork(meadow&&key==='hatchery-bridge'?'slipway-bridge':closed?'lamp':key);if(!image)return;
                 c.drawImage(image,x-width/2,y-height,width,height);
                 if(closed){
                     c.fillStyle='#383630';c.fillRect(x-width*.18,y-height*.627,width*.36,height*.177);
@@ -414,8 +415,7 @@ export default function JourneyMap(props:Props){
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
             if(meadow){
-                if(!drawMeadow(c,artwork,restored,left,top,stepX,size,w,h)&&terrain)
-                    drawFieldGround(groundPatches,c,terrain,a,restored,left,top,stepX,w,h);
+                drawMeadow(c,artwork,restored,left,top,stepX,size,w,h);
             }else if(terrain&&!room)drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w,h,
                 a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
                     a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
@@ -794,9 +794,9 @@ export default function JourneyMap(props:Props){
             if(meadow){
                 const clock=motion.matches?0:now;
                 let visible=0;
-                for(const pet of flock(p.x,p.y,clock,mask,a.width)){
+                for(const pet of flock(p.x,p.y,motion.matches?0:dt,mask,a)){
                     const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
-                    const extent=figureHeight*(pet.bird?.78:.38);
+                    const extent=figureHeight*(pet.bird?.82:.54);
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
                     const sheet=artwork(pet.bird?'slipway-heron':'slipway-rabbit');
                     if(!sheet)continue;

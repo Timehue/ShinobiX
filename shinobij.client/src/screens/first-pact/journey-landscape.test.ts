@@ -599,6 +599,31 @@ test('the low bank carries the rope lane on dry ground above a continuous shorel
     }
 });
 
+test('both painted approaches enter the timber deck on the saved crossing row',async ()=>{
+    const road=journeyArea('floodbell-road')!;
+    const bridge=landscape(road,false).props.find(p=>p.art==='hatchery-bridge')!;
+    const {default:sharp}=await import('sharp');
+    const {fileURLToPath}=await import('node:url');
+    const path=fileURLToPath(new URL('../../assets/first-pact/journey/slipway-meadow.webp',import.meta.url));
+    const {data,info}=await sharp(path).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const scale=info.width/road.width;
+    // In the trimmed bridge painting, the midway plank is 44% down from the rail top.
+    const deck=bridge.y+.88-bridge.height*.56;
+    const [x,row]=road.sites.find(s=>s.forced)!.tile;
+    assert.ok(Math.abs(deck-(row+.92))<.15);
+    for(const side of [-1,1]){
+        for(const setback of [.15,.55]){
+            const col=Math.round((x+.5+side*(bridge.width/2+setback))*scale);
+            let total=0,center=0;
+            for(let y=(row-3)*scale;y<=(row+4)*scale;y++){
+                const weight=data[(y*info.width+col)*4+3];
+                total+=weight;center+=weight*y/scale;
+            }
+            assert.ok(total>0&&Math.abs(center/total-deck)<.22,'dirt misses the open end on side '+side);
+        }
+    }
+});
+
 test('the field bridge spans the stream at Tovin and the upland roads stay on rock', () => {
     const road=journeyArea('floodbell-road')!;
     for(const restored of [false,true]){

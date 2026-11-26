@@ -48,7 +48,7 @@
     },
     "beds": [],
     "props": [
-      ["hatchery-bridge",64,35.55,13.4,6.6],
+      ["hatchery-bridge",64,34.50,11.3,4.4],
       ["slipway-rail",40.9,28.65,3.55,1.92],
       ["slipway-rail",44.05,28.25,3.55,1.92],
       ["slipway-stump",32.3,29.5,1.19,0.8],
