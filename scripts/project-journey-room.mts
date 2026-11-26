@@ -15,11 +15,11 @@ export function color(plate:Awaited<ReturnType<typeof readPlate>>,u:number,v:num
 }
 
 export async function registerGallery(source:string,output:string,columns:number[][],rows:number[][],quality:number,
-    backgroundRow?:(worldX:number,worldY:number,v:number)=>number){
+    backgroundRow?:(worldX:number,worldY:number,v:number)=>number,pixelsPerTile=64){
     const plate=await readPlate(source);
     const [left]=columns[0],[top]=rows[0];
     const across=columns.at(-1)![0]-left,down=rows.at(-1)![0]-top;
-    const width=across*64,height=Math.round(down*64*.76),pixels=Buffer.alloc(width*height*3);
+    const width=across*pixelsPerTile,height=Math.round(down*pixelsPerTile*.76),pixels=Buffer.alloc(width*height*3);
     const u=Array.from({length:width},(_,x)=>sample(columns,left+(x+.5)*across/width));
     for(let y=0;y<height;y++){
         const v=sample(rows,top+(y+.5)*down/height);

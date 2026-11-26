@@ -10,9 +10,9 @@ function coast(x:number,y:number,v:number){
     const blend=t*t*(3-2*t),shore=(y+4)/25;
     return v+(shore-v)*blend;
 }
-await registerGallery(source,out+'/saltwake-pilot-station.webp',columns,rows,74,coast);
+await registerGallery(source,out+'/saltwake-pilot-station.webp',columns,rows,79,coast,120);
 
-const skiff=await readPlate(arrival),width=9*64,height=Math.round(16*64*.76),rgba=Buffer.alloc(width*height*4);
+const skiff=await readPlate(arrival),width=9*120,height=Math.round(16*120*.76),rgba=Buffer.alloc(width*height*4);
 const landing=[[-4,-.4],[1,.18],[3.5,.31],[5.85,.455],[6.85,.527],[7.85,.584],[9,.715],[12,1]];
 for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const wx=12+(x+.5)*9/width,wy=-4+(y+.5)*16/height;
