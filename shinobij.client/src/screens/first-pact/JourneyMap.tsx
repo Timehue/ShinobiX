@@ -53,6 +53,7 @@ const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
 const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;fixtures?:Record<string,string>}|undefined>={
+    'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
     'embervault-shrine':{art:'embervault-rescue-gallery',left:-3,top:-4,width:24,height:25},
     'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
     'lanternwood-rest':{art:'wickbridge-lamp-ward',fixtures:{cabinet:'wickbridge-wick-chest'},top:-5.91,height:16.58},

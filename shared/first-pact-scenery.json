@@ -88,6 +88,9 @@
   "skyweir-rest": {
     "sites": { "to-skyweir-town": [4,8,4,8] }
   },
+  "skyweir-shrine": {
+    "sites": { "lower": [9,11,8,11], "upper": [6,8,7,8], "keeper": [10,6,9,6] }
+  },
   "embervault-shrine": {
     "sites": { "lower": [7,11,8,11], "upper": [10,8,9,8], "keeper": [9,5,8,5] }
   },
