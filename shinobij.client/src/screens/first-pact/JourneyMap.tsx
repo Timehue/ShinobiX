@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
+import { drawMeadow, flock, paintPet, floodbellLight, wildDecisions } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
 import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
@@ -44,7 +45,7 @@ function artwork(key:string){
     return img.complete && img.naturalWidth ? img : null;
 }
 type View={area:string;left:number;top:number;size:number;stepX:number};
-type FigureBounds = {left:number; right:number; top:number; bottom:number; peer?:string; site?:JourneySite};
+type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite};
 type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 type Stride=JourneyProgress['position'] & {from:Tile;start:number;duration:number;release?:()=>void};
@@ -90,7 +91,8 @@ export default function JourneyMap(props:Props){
     const position=props.journey.position;
     const area=journeyArea(position.area)!;
     const sighting=area.sites.find(s=>s.kind==='animal'||s.style==='turtle');
-    const template=sighting&&journeySiteDistance(sighting,[position.x,position.y])<32
+    const selectedWild=useRef<number|undefined>(undefined);
+    const template=area.id!=='floodbell-road'&&sighting&&journeySiteDistance(sighting,[position.x,position.y])<32
         ? sighting.style==='turtle'?WICK_GUARDIAN_TEMPLATE:HABITATS[JOURNEY_ROADS[area.district].id].template : undefined;
     useEffect(()=>{
         if(!template || !window.WebGL2RenderingContext)return;
@@ -311,9 +313,10 @@ export default function JourneyMap(props:Props){
             // Keep the wider view in caves and on long outdoor tile maps.
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
-            const meadow=a.id==='floodbell-road'?artwork('slipway-meadow'):null;
+            const meadow=a.id==='floodbell-road';
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
-            const stepX=room?roomSize*(wideView.current?1:1.4):fieldSize;
+            const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
+            const stepX=wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
             const size=meadow||wharf?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
@@ -328,12 +331,15 @@ export default function JourneyMap(props:Props){
             const aimY=camera(focusY,a.height,h,size);
             const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
-            const left=cameraX,top=cameraY;
+            const left=wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
+            const top=wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
             view.current={area:a.id,left,top,size,stepX};
             const sx=(x:number)=>(x-left+.5)*stepX,sy=(y:number)=>(y-top+.5)*size;
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
-            const figureHeight=size*(compactRoom?1.75:2.16);
+            const figureHeight=stepX*(compactRoom?1.75:2.16);
+            const lights=meadow||wharf?artwork('slipway-light'):null;
+            const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
             const mask=journeyWalkMask(a,restored);
@@ -346,6 +352,7 @@ export default function JourneyMap(props:Props){
                 c.drawImage(image,index%4*cw,Math.floor(index/4)*ch,cw,ch,x-width/2,y-height,width,height);
             }
             function drawFigure(key:string,kind:string,x:number,y:number,xx:number,yy:number,moving:boolean,snap:boolean,portrait?:string,look?:Tile){
+                shade(xx,yy,figureHeight*.69,figureHeight*.23);
                 const model=models.current.get(key);
                 if(model){
                     // The model sees ground travel in its own units. Zoom changes only the final paint.
@@ -382,6 +389,7 @@ export default function JourneyMap(props:Props){
                 drawFigure(person.name,custom?'':starterModel('',person.starterWorldModel),x,y,xx,yy,moving,snap,portrait,person===self?selfLook.current:undefined);
             }
             function prop(key:string,x:number,y:number,width:number,height:number){
+                if(lights&&!key.endsWith('-bridge'))shade(x,y,width*.85,Math.max(height*.22,width*.22));
                 if(key==='quarry-steps'){
                     const shelf=artwork('echo-cut-bench'),shaft=artwork('west-shaft-cut'),mouth=artwork('wick-mouth');
                     if(shelf&&shaft&&mouth)drawQuarrySteps(c,shelf,shaft,mouth,restored,x,y,width,height);
@@ -403,12 +411,11 @@ export default function JourneyMap(props:Props){
             c.fillStyle='#080d19';c.fillRect(0,0,w,h);
             const objects:{depth:number;draw:()=>void}[]=[];
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
-            const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/size)+3);
+            const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
             if(meadow){
-                c.drawImage(meadow,-left*stepX,-top*size,a.width*stepX,a.height*size);
-                const headland=restored&&artwork('slipway-headland');
-                if(headland)c.drawImage(headland,(130-left)*stepX,(19-top)*size,17*stepX,32*size);
+                if(!drawMeadow(c,artwork,restored,left,top,stepX,size,w,h)&&terrain)
+                    drawFieldGround(groundPatches,c,terrain,a,restored,left,top,stepX,w,h);
             }else if(terrain&&!room)drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w,h,
                 a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
                     a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
@@ -419,7 +426,7 @@ export default function JourneyMap(props:Props){
                     const rocky=district>=3&&n<.981;
                     const key=rocky?'hatchery-stones':district===5?'snow-pine':district===2?(n>.98?'hatchery-willow':'hatchery-sedge'):
                         n>.981||district===0?'hatchery-alder':'hatchery-cedar';
-                    const height=size*(rocky?1.1:key==='hatchery-sedge'?1.25:3.9)*(1+noise(y,x)*.35);
+                    const height=stepX*(rocky?1.1:key==='hatchery-sedge'?1.25:3.9)*(1+noise(y,x)*.35);
                     objects.push({depth:y+.35,draw:()=>{
                         if(Math.abs(x-p.x)*size<height*.46&&y>=p.y&&(y-p.y)*size<height)c.globalAlpha=.48;
                         const img=artwork(key);
@@ -449,15 +456,10 @@ export default function JourneyMap(props:Props){
                 if(wharf){
                     // The fitted painting carries the street, full-height walls and canal.
                     // Keep the existing stair mouths and working gangway at their saved tiles.
-                    const x=(-13-left)*stepX,y=(-8-top)*size,ww=45*stepX,hh=33*size;
-                    if(x>0||y>0||x+ww<w||y+hh<h)c.drawImage(wharf,0,0,w,h);
+                    const x=(-4-left)*stepX,y=(-4-top)*size,ww=31*stepX,hh=25*size;
                     c.drawImage(wharf,x,y,ww,hh);
                     if(materials&&terrain){
-                        const floor=siteTerrain(a,restored,materials,terrain,null);
                         c.save();c.translate(-left*stepX,-top*size);c.scale(stepX/32,size/32);
-                        for(const [start,row,length] of [[8,9,3],[4,12,10]]){
-                            c.drawImage(floor,start*32-4,row*32-2,length*32+8,36,start*32-4,row*32-2,length*32+8,36);
-                        }
                         drawMailGangway(c,terrain,restored);c.restore();
                     }
                 }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
@@ -470,8 +472,12 @@ export default function JourneyMap(props:Props){
                         const frame=fixtureFrames.indexOf(art),xx=sx(x),yy=sy(y)+size*.4;
                         if(bridge){
                             prop(art,xx+size*.5,yy+size*.65,width*size,height*size);
-                        }else if(frame>=0)sprite(artwork('site-fixtures'),frame,xx,yy,width*size,height*size);
-                        else prop(art,xx,yy,width*size,height*size);
+                        }else if(frame>=0){
+                            shade(xx,yy,width*stepX*.85,height*stepX*.25);
+                            sprite(artwork('site-fixtures'),frame,xx,yy,width*stepX,height*stepX);
+                            if(wharf&&lights&&art==='lantern')floodbellLight(c,lights,1,xx-stepX*.55,yy-height*stepX*.87,stepX*1.1,stepX*1.1,.56);
+                        }
+                        else prop(art,xx,yy,width*stepX,height*stepX);
                     }});
                 }
             }
@@ -496,8 +502,11 @@ export default function JourneyMap(props:Props){
                         c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
                     }
                     if(object.building&&Math.abs(p.x-object.x)<object.width/2+.25&&p.y<object.y+.1&&p.y>object.y-object.height-.4)c.globalAlpha=.5;
-                    if(object.frame===undefined)prop(object.art,x,y,(bridge?stepX:size)*object.width,size*object.height);
-                    else sprite(artwork(object.art),object.frame,x,y,size*object.width,size*object.height);
+                    if(object.frame===undefined)prop(object.art,x,y,stepX*object.width,(bridge?size:stepX)*object.height);
+                    else {
+                        shade(x,y,stepX*object.width*.82,stepX*object.height*.25);
+                        sprite(artwork(object.art),object.frame,x,y,stepX*object.width,stepX*object.height);
+                    }
                     if(object.entrance){
                         const sill=sx(object.entrance.tile[0]),radius=size*object.width*.145;
                         figures.push({site:object.entrance,left:sill-radius,right:sill+radius,top:y-size*object.height*.40,bottom:y});
@@ -746,7 +755,7 @@ export default function JourneyMap(props:Props){
                     else if(guardian||s.kind==='animal'){
                         const extent=figureHeight*(guardian ? .88 : animalSizes[district]/2.16);
                         if(xx < -extent || xx>w+extent || yy < -extent || yy>h+2*extent)return;
-                        const image=wildlife.current?.(now,animalWalking,animalFacing,motion.matches);
+                        const image=!meadow&&wildlife.current?.(now,animalWalking,animalFacing,motion.matches);
                         const wading=guardian?swimming:field.material[Math.round(actorY)*a.width+Math.round(actorX)]==='water';
                         if(wading){
                             c.save();c.beginPath();c.rect(xx-extent,yy-2*extent,2*extent,2*extent);c.clip();
@@ -756,6 +765,9 @@ export default function JourneyMap(props:Props){
                             c.beginPath();c.ellipse(xx,yy-extent*.035,extent*.26,extent*.075,0,0,Math.PI*2);
                             c.fillStyle='#201e1845';c.fill();
                             c.drawImage(image,xx-extent*.85,yy-extent*1.16,extent*1.7,extent*1.7);
+                        }else if(meadow&&artwork('slipway-rabbit')){
+                            shade(xx,yy,extent*.74,extent*.22);
+                            paintPet(c,artwork('slipway-rabbit')!,xx,yy,extent,animalFacing,animalWalking,motion.matches?0:now);
                         }else prop(guardian?'turtle':['hare','hawk','turtle','fox','heron','hare'][district],xx,yy,extent,extent);
                         if(wading)c.restore();
                         if(active)hit(extent*.65,extent);
@@ -779,6 +791,29 @@ export default function JourneyMap(props:Props){
                     if(distance<(watch?7.1:room?1.4:3.1) || !room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance});
                 }});
             }
+            if(meadow){
+                const clock=motion.matches?0:now;
+                let visible=0;
+                for(const pet of flock(p.x,p.y,clock,mask,a.width)){
+                    const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
+                    const extent=figureHeight*(pet.bird?.78:.38);
+                    if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
+                    const sheet=artwork(pet.bird?'slipway-heron':'slipway-rabbit');
+                    if(!sheet)continue;
+                    if(xx>=0&&xx<=w&&yy>=extent&&yy<=h)visible++;
+                    objects.push({depth:pet.y,draw:()=>{
+                        shade(xx,yy,extent*.65,extent*.22);
+                        paintPet(c,sheet,xx,yy,extent,pet.angle,pet.moving,clock+pet.slot*184);
+                        figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
+                        if(selectedWild.current===pet.slot)captions.push({text:(pet.bird?'Reed Heron':'Snow Rabbit')+' · '+(wildDecisions.level===null?'Level pending':'Lv '+wildDecisions.level),x:xx,y:yy-extent-12,distance:0});
+                    }});
+                }
+                if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
+                if(lights)for(let n=0;n<12;n++){
+                    const x=sx(32+n*3.73)+Math.sin(clock/2600+n)*11,y=sy(30+n%8)+Math.cos(clock/2300+n)*9;
+                    floodbellLight(c,lights,2,x,y,10,10,.65);
+                }
+            }else if(el.dataset.wildCount)delete el.dataset.wildCount;
             for(const name of peerFeet.keys())if(!peers?.some(peer=>peer.name===name))peerFeet.delete(name);
             for(const peer of peers??[]){
                 const goal:Tile=[peer.x,peer.y];
@@ -825,6 +860,10 @@ export default function JourneyMap(props:Props){
                     const rows=[caption.y,...overlaps.flatMap(r=>[r.top-14,r.bottom+14])].sort((a,b)=>Math.abs(a-caption.y)-Math.abs(b-caption.y));
                     const y=rows.find(y=>y>=12&&y<=h-12&&Math.abs(y-caption.y)<=figureHeight+24&&overlaps.every(r=>y+12<r.top||y-12>r.bottom));
                     if(y===undefined)continue;
+                    if(meadow||wharf){
+                        c.lineWidth=3;c.strokeStyle='#322b25';c.strokeText(caption.text,x,y);c.fillStyle='#fff0d4';c.fillText(caption.text,x,y);
+                        occupied.push({left,right,top:y-11,bottom:y+11});break;
+                    }
                     c.fillStyle='#0a1020eb';c.fillRect(left,y-11,width,22);
                     c.strokeStyle='#a98a52';c.strokeRect(left+.5,y-10.5,width-1,21);c.fillStyle='#f5e6bb';c.fillText(caption.text,x,y);
                     occupied.push({left,right,top:y-11,bottom:y+11});break;
@@ -881,7 +920,13 @@ export default function JourneyMap(props:Props){
                 return <span key={key} data-resident={key}><JourneyModel actor={key} register={registerModel} kind={figureKind} artBase={modelBase}/></span>;
             });
         })}</div>}
-        <canvas ref={canvas} tabIndex={0} aria-label={a.name+'. Use arrows or WASD to walk. E interacts.'} aria-description={props.mark?.description} onPointerDown={e=>{
+        <canvas ref={canvas} tabIndex={0} aria-label={a.name+'. Use arrows or WASD to walk. E interacts.'} aria-description={props.mark?.description}
+            onPointerLeave={()=>{selectedWild.current=undefined;}}
+            onPointerMove={e=>{
+                if(e.pointerType!=='mouse'||a.id!=='floodbell-road')return;
+                const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+                selectedWild.current=paintedFigures.current.findLast(f=>f.wild!==undefined&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom)?.wild;
+            }} onPointerDown={e=>{
             if(props.locked||callout)return;const box=e.currentTarget.getBoundingClientRect(),v=view.current;
             if(v.area!==a.id)return;
             // Keep the pointer's default focus change from stealing focus back
@@ -896,6 +941,9 @@ export default function JourneyMap(props:Props){
             if(peer){props.onPeer(peer);return;}
             const site=body?.site??a.sites.find(s=>visibleJourneySite(s,j)&&journeyDistance(s.tile,tile)===0)
                 ??a.sites.find(s=>{const sill=walkingExitTile(a,s);return sill&&siteAvailable(s,j)&&journeyDistance(sill,tile)===0;});
+            const wild=paintedFigures.current.findLast(f=>f.wild!==undefined&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom);
+            selectedWild.current=wild?.wild;
+            if(!site&&wild)return;
             const from=approachPosition();
             if(site&&journeySiteDistance(site,from)<=1){inspectNearbySite(site);return;}
             stopWalking();destination.current=site??null;

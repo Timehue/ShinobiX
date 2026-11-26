@@ -9,15 +9,15 @@ function interpolate(stops, value){
     const [a,u]=stops[i-1],[b,v]=stops[i];
     return u+(v-u)*(value-a)/(b-a);
 }
-const width=1640,height=900;
-const rows=[[-8,0],[-1,.155],[3,.435],[8.9,.727],[10.2,.815],[17.9,.875],[25,1]];
+const width=1536,height=1024;
+const rows=[[-4,0],[3,.285],[8.6,.405],[10,.49],[11.7,.577],[13,.66],[18,.855],[21,1]];
 const pixels=Buffer.alloc(width*height*3);
 for(let y=0;y<height;y++){
-    const ty=-8+33*y/(height-1), v=interpolate(rows,ty);
-    const canal=.674+.096*v*v, far=canal+.153;
-    const cols=[[-13,0],[2.9,.204-.043*v],[8,.333],[11,.516],[13.6,canal-.025],[14,canal],[18,far],[32,1]];
+    const ty=-4+25*y/(height-1), v=interpolate(rows,ty);
+    const canal=.634+.077*v, far=Math.min(.975,.814+.19*v);
+    const cols=[[-4,0],[2.9,.17],[6.6,.315],[8.3,.396],[10.7,.473],[14,canal],[18,far],[27,1]];
     for(let x=0;x<width;x++){
-        const u=interpolate(cols,-13+45*x/(width-1)),sx=Math.min(info.width-1,u*(info.width-1)),sy=v*(info.height-1);
+        const u=interpolate(cols,-4+31*x/(width-1)),sx=Math.min(info.width-1,u*(info.width-1)),sy=v*(info.height-1);
         const ix=Math.floor(sx),iy=Math.floor(sy),dx=sx-ix,dy=sy-iy;
         const i=(iy*info.width+ix)*3,j=(Math.min(info.height-1,iy+1)*info.width+ix)*3;
         const offset=ix+1<info.width?3:0;
@@ -25,4 +25,4 @@ for(let y=0;y<height;y++){
             (data[i+c]*(1-dx)+data[i+c+offset]*dx)*(1-dy)+(data[j+c]*(1-dx)+data[j+c+offset]*dx)*dy);
     }
 }
-await sharp(pixels,{raw:{width,height,channels:3}}).avif({quality:44,effort:5}).toFile(destination);
+await sharp(pixels,{raw:{width,height,channels:3}}).avif({quality:37,effort:5}).toFile(destination);
