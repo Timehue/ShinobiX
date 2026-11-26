@@ -3,7 +3,7 @@ import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors }
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { naturalPattern } from './journey-materials';
-import { drawMeadow, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
+import { drawRiverGround, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
 import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
@@ -321,14 +321,14 @@ export default function JourneyMap(props:Props){
             // Keep the wider view in caves and on long outdoor tile maps.
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
-            const meadow=a.id==='floodbell-road';
+            const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town';
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
             const biome=['estuary','orchard','estuary','quarry','estuary','pass','orchard'][a.district];
             const groundKey=biome+'-ground';
-            const regional=(!meadow&&!wharf&&journeyArt[groundKey])?artwork(groundKey):null;
+            const regional=(!meadow&&!lowbank&&!wharf&&journeyArt[groundKey])?artwork(groundKey):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
             const stepX=wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
-            const size=meadow||wharf||(!room&&regional)?stepX*.77:stepX;
+            const size=meadow||lowbank||wharf||(!room&&regional)?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -349,7 +349,7 @@ export default function JourneyMap(props:Props){
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
             const figureHeight=stepX*(compactRoom?1.75:2.16);
-            const lights=meadow||wharf||regional?artwork('slipway-light'):null;
+            const lights=meadow||lowbank||wharf||regional?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
@@ -440,8 +440,12 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
-            if(meadow){
-                drawMeadow(c,artwork,restored,left,top,stepX,size,w,h);
+            if(meadow||lowbank){
+                drawRiverGround(c,artwork,restored,left,top,stepX,size,w,h,a);
+                if(lowbank){
+                    const shore=artwork('lowbank-quay');
+                    if(shore)c.drawImage(shore,(32-left)*stepX,(43-top)*size,59*stepX,28*size);
+                }
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
                 drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
@@ -514,6 +518,7 @@ export default function JourneyMap(props:Props){
             if(a.id==='saltwake-town')drawHarborChain(c,sx(75.5),sy(59.85),size,restored);
             for(const object of field.props){
                 if(room)break;
+                if(lowbank&&object.art==='site-fixtures')continue; // The fitted landing carries its own coils and baskets.
                 if(object.x+object.width/2<minX||object.x-object.width/2>maxX||object.y+1<minY||object.y-object.height>maxY)continue;
                 if(object.boarding&&!siteAvailable(object.boarding,j))continue;
                 const bridge=object.art.endsWith('-bridge');
@@ -532,7 +537,10 @@ export default function JourneyMap(props:Props){
                         c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
                     }
                     if(object.building&&Math.abs(p.x-object.x)<object.width/2+.25&&p.y<object.y+.1&&p.y>object.y-object.height-.4)c.globalAlpha=.5;
-                    if(object.frame===undefined)prop(object.art,x,y,stepX*object.width,(bridge?size:stepX)*object.height);
+                    if(lowbank&&(object.art==='floodbell-market'||object.art==='rope-shed')){
+                        const stall=object.art==='floodbell-market';
+                        prop(stall?'lowbank-weigh-house':'lowbank-rope-loft',x,y,stepX*object.width,stepX*(stall?5.70:7.35));
+                    }else if(object.frame===undefined)prop(object.art,x,y,stepX*object.width,(bridge?size:stepX)*object.height);
                     else {
                         shade(x,y,stepX*object.width*.82,stepX*object.height*.25);
                         sprite(artwork(object.art),object.frame,x,y,stepX*object.width,stepX*object.height);
@@ -654,7 +662,14 @@ export default function JourneyMap(props:Props){
                             artwork('skiff-gunwale');artwork('site-fixtures');
                         }
                         if(s.style==='packet-berth'){
-                            if(!siteAvailable(s,j)){caption='Packet landing';post();}
+                            if(!siteAvailable(s,j)){
+                                caption='Packet landing';
+                                if(lowbank){
+                                    // Tie the notice to the actual mooring head on the right edge of the narrow jetty.
+                                    prop('waypost',xx-stepX*.70,yy-size*.08,size*.68,size*1.28);
+                                    hit(size*.85,size*1.42);
+                                }else post();
+                            }
                         }else if((s.workSide||s.style==='yard-gate')&&s.passage){
                             const open=!!j.passages?.[s.passage];
                             const progress=open?(motion.matches?1:Math.min(1,(now-passageStarted)/700)):0;

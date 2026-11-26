@@ -8,8 +8,8 @@ const materials:HTMLCanvasElement[]=[];
 function canvas(width:number,height:number){
     const out=document.createElement('canvas');out.width=width;out.height=height;return out;
 }
-function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,res:number){
-    const source=materials[i===4?2:i],size=source.width;
+function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,res:number,tide?:HTMLImageElement|null){
+    const source=i===3&&tide?tide:materials[i===4?2:i],size=source.width;
     ctx.save();
     // Continuous world coordinates keep the river current and shadows on one bearing.
     ctx.translate(-(x*res%size),-(y*res%size));
@@ -37,12 +37,14 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     }
     if(i===4){ctx.fillStyle='rgba(52,36,21,.60)';ctx.fillRect(0,0,res,res);}
 }
-export function drawMeadow(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number){
-    const guide=art('slipway-overview');
-    if(guide)c.drawImage(guide,-left*sx,-top*sy,160*sx,96*sy);
+export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:boolean,left:number,top:number,sx:number,sy:number,w:number,h:number,area:JourneyArea){
+    const town=area.id==='floodbell-town';
+    const guide=art(town?'lowbank-overview':'slipway-overview');
+    if(guide)c.drawImage(guide,-left*sx,-top*sy,area.width*sx,area.height*sy);
     else{c.fillStyle='#79794b';c.fillRect(0,0,w,h);}
-    const atlas=art('slipway-studies'),base=art('slipway-meadow'),patch=restored?art('slipway-headland'):null;
-    if(!base||!atlas)return false;
+    const atlas=art('slipway-studies'),base=art(town?'lowbank-groundmask':'slipway-meadow'),patch=!town&&restored?art('slipway-headland'):null;
+    const tide=town?art('lowbank-tide'):null;
+    if(!base||!atlas||town&&!tide)return false;
     if(!materials.length){
         const cw=Math.floor(atlas.naturalWidth/2),ch=Math.floor(atlas.naturalHeight/2);
         for(let i=0;i<4;i++){
@@ -53,17 +55,17 @@ export function drawMeadow(c:CanvasRenderingContext2D,art:Art,restored:boolean,l
     }
     const span=8,res=span*64,band=base.naturalHeight/4,extra=patch;
     let built=0;
-    for(let y=Math.max(0,Math.floor(top/span));y<Math.min(12,Math.ceil((top+h/sy)/span));y++){
-        for(let x=Math.max(0,Math.floor(left/span));x<Math.min(20,Math.ceil((left+w/sx)/span));x++){
+    for(let y=Math.max(0,Math.floor(top/span));y<Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));y++){
+        for(let x=Math.max(0,Math.floor(left/span));x<Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));x++){
             const usePatch=extra&&x>=16&&x<=18&&y>=2&&y<=6;
-            const key=x+','+y+','+Number(!!usePatch);
+            const key=area.id+','+x+','+y+','+Number(!!usePatch);
             let chunk=ground.get(key);
             if(!chunk){
                 if(built>=1)continue;
                 built++;
                 chunk=canvas(res,res);const dest=chunk.getContext('2d')!,layer=canvas(res,res),brush=layer.getContext('2d')!;
                 for(const i of [0,2,1,3,4]){
-                    brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res);
+                    brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,tide);
                     if(i){
                         brush.globalCompositeOperation='destination-in';
                         if(usePatch){

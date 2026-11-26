@@ -533,9 +533,9 @@ function Journey(props:Props){
     const worldNotice=panel==='world'&&!recap&&!drillRecap&&!j.fight&&!showInvitation;
     const roadCue=fieldReply||bowlCue||poolCue||(withinEarshot?'Three knocks come from behind the boards.':
         atLunchBench?'Three knocks from the serving hatch, east of the bench.':'');
-    if(panel==='seal-shop'&&area.id==='floodbell-town')return <Suspense fallback={<p role="status">Opening the seal box…</p>}>
+    if(panel==='seal-shop'&&area.id==='floodbell-town')return <main className="journey-screen journey-combat"><Suspense fallback={<p role="status">Opening the seal box…</p>}>
         <LowbankSealShop character={character} onBack={()=>setPanel('world')}
-            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}/></Suspense>;
+            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}/></Suspense></main>;
     if(binding)return <main className="journey-screen journey-combat"><Suspense fallback={<p role="status">Preparing the encounter…</p>}><WildPetBinding character={character}
             sharedImages={sharedImages} pet={binding.pet} token={binding.token}
             onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}

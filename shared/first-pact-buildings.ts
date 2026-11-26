@@ -24,7 +24,13 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
             add('quarry-steps',78.3,47);
         }
         else add(a.id==='lanternwood-town'?'wickbridge-workshop':'workshop',x+9,y-4);
-        for(const [hx,hy] of [[8,37],[24,37],[10,48]])add('home',hx,hy);
+        if(a.id==='floodbell-town'){
+            add('home',8,37);
+            add('hatchery-shed',24,37,6.22,8);
+            add('workshop',10,48,5.65,8);
+        }else{
+            for(const [hx,hy] of [[8,37],[24,37],[10,48]])add('home',hx,hy);
+        }
         if(a.district===2)add('mill',35.9,59.4);
         for(const site of a.sites){
             const target=site.target?.area;
