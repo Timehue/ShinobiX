@@ -28,14 +28,6 @@ function span(c:CanvasRenderingContext2D,rows:string[],wood:CanvasPattern,mail:b
 
 export function shoreTerrain(c:CanvasRenderingContext2D,area:JourneyArea,rows:string[],pattern:Pattern,restored:boolean){
     shoreGround(c,rows,pattern,area.id==='fry-pools');
-    if(area.id==='fry-pools'){
-        // The tender's fingerlings gather by the bank, then below the open screen.
-        const x=(restored?20.5:10.6)*32,y=(restored?7.6:6.8)*32;
-        for(const [dx,dy] of [[0,0],[9,-4],[14,3],[-4,8],[5,12],[19,10]]){
-            c.fillStyle='#244943';c.beginPath();c.ellipse(x+dx,y+dy,3.4,1.1,-.5,0,Math.PI*2);c.fill();
-            c.strokeStyle='#b4cfb999';c.lineWidth=.8;c.beginPath();c.arc(x+dx+2,y+dy-1,3.4,4.3,5.7);c.stroke();
-        }
-    }
     // Reeds grow out of the silt at the waterline, clear of landings and doors.
     for(const [y,row] of rows.entries())for(let x=0;x<row.length;x++){
         if(row[x]!=='g'||(x*13+y*7)%4!==0||rows[y+1]?.[x]!=='~')continue;
@@ -52,4 +44,19 @@ export function shoreTerrain(c:CanvasRenderingContext2D,area:JourneyArea,rows:st
         }
     }
     if(area.id!=='fry-pools')span(c,rows,pattern(3),area.id==='letter-steps');
+}
+
+// Units are world tiles. The hatchery screen opens onto the headrace.
+export function drawFingerlings(c:CanvasRenderingContext2D,restored:boolean,time:number){
+    const cx=restored?20.8:12.7,cy=restored?7.3:6.7;
+    c.save();
+    for(const [i,[dx,dy]] of [[0,0],[.36,-.19],[.61,.13],[-.24,.31],[.17,.47],[.79,.42],[-.42,-.24]].entries()){
+        const phase=time*.0012+i*1.9;
+        c.save();c.translate(cx+dx+.065*Math.sin(phase),cy+dy+.045*Math.cos(phase));
+        c.rotate((restored?-1.88:-.48)+.06*Math.sin(phase));
+        c.fillStyle='#254e49ce';c.beginPath();c.ellipse(0,0,.13,.037,0,0,Math.PI*2);c.fill();
+        c.beginPath();c.moveTo(-.086,0);c.lineTo(-.19,-.044);c.lineTo(-.16,.048);c.fill();
+        c.fillStyle='#b3caafab';c.fillRect(.015,-.024,.061,.015);c.restore();
+    }
+    c.restore();
 }

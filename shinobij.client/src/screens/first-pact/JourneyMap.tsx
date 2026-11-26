@@ -3,6 +3,7 @@ import {paintedRooms} from './journey-room-paint';
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
+import {drawFingerlings} from './journey-shores';
 import { fieldScenery, journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { drawRiverGround, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
 import { landscape } from './journey-landscape';
@@ -515,6 +516,10 @@ export default function JourneyMap(props:Props){
                 }
                 paintInset();
                 paintPieces();
+                if(a.id==='fry-pools'){
+                    c.save();c.translate(-left*stepX,-top*size);c.scale(stepX,size);
+                    drawFingerlings(c,restored,motion.matches?0:performance.now());c.restore();
+                }
                 if(inset&&restored&&plan.cartRoute){
                     const tracks=artwork(a.id+'-tracks');
                     if(tracks)c.drawImage(tracks,-left*stepX,-top*size,a.width*stepX,a.height*size);
