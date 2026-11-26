@@ -561,6 +561,14 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
         const [x,y]=resident.paint, spread=resident.name==='Adra and Penn'?1:0;
         for(let column=x-spread;column<=x+spread;column++)mask[y*a.width+column]=0;
     }
+    // The plaza stalls reserve their painted plots. Keep this in step with the
+    // scenery footprint so moving a bench also moves its curb.
+    if(a.id==='tournament')for(const [,cx,cy,width,height] of fieldScenery[a.id]!.props){
+        const feet=cy+.88;
+        for(let y=Math.floor(feet-height);y<feet;y++){
+            for(let x=Math.floor(cx+.5-width/2);x<cx+.5+width/2;x++)mask[y*a.width+x]=0;
+        }
+    }
     if(a.kind!=='town'||restored||a.id==='embervault-town'){
         for(const [x,y] of fieldScenery[a.id]?.beds??[])mask[y*a.width+x]=0;
     }

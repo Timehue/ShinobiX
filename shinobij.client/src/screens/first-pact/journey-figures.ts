@@ -18,7 +18,7 @@ const cast: Record<string, string> = {
     'Rope spinner': 'pilgrim', 'Pear grower': 'elder-sova',
     'Basket weaver': 'elder-mori', 'Tile maker': 'rival-miner', 'Cart driver': 'courier',
     'Dav’s brother': 'rival-miner', 'Siv’s brother': 'courier', Deckhand: 'angler',
-    'Stable groom': 'pet-mentor-tomoe', Hal: 'mapless-ojii',
+    'Stable groom': 'pet-mentor-tomoe', Hal: 'mapless-ojii', Ise: 'elder-sova',
     'Fish porter':'merchant', 'Paper carrier':'chronicle-scribe',
     'Quarry cook':'elder-sova', 'Harbor cobbler':'merchant', 'Brake mender':'rival-miner',
     'South scout': 'kite-harrow', Lookout: 'tracker',

@@ -427,7 +427,9 @@
       {"id":"medic","kind":"refuge","name":"Tournament medic","tile":[28,26]},
       {"id":"groom","kind":"person","name":"Stable groom","tile":[25,48],"text":"Give these two a moment. They’ve just come off the road. Going to the bouts? Head east and take the second left, by the board."},
       {"id":"gate-board","kind":"sign","name":"Arena directions","tile":[58,45],"text":"Tournament — north, through the blue banners. Queue at the ferry rope on the left. Medic to the west. Entries desk to the east."},
-      {"id":"skiff","kind":"person","name":"Neri","tile":[96,72],"scene":"yellow-cuff","text":"There’s tea left. They took theirs up to the rail. Have a cup with me?"}
+      {"id":"skiff","kind":"person","name":"Neri","tile":[96,72],"scene":"yellow-cuff","text":"There’s tea left. They took theirs up to the rail. Have a cup with me?"},
+      {"id":"tea-host","kind":"person","name":"Ise","tile":[54,28],"text":"Mind the kettle. The handle gets hot. There’s a seat by the rail if you want to watch while you drink."},
+      {"id":"ribbon-seller","kind":"person","name":"Toma","tile":[69,28],"text":"Hold out your wrist. There. Pull the short end when you want it off."}
     ],
     "sites": {
       "desk": [92,24,92,25],
@@ -438,10 +440,29 @@
       "to-shepherd-steps": [15,67,16,67],
       "to-skyweir-town": [0,44,0,45],
       "gate-board": [58,44,58,45],
-      "rail": [60,26,61,26]
+      "rail": [60,26,61,26],
+      "tea-host": [53,28,54,28],
+      "ribbon-seller": [70,28,69,28]
     },
-    "beds": [[58,26],[59,26],[60,26],[58,44],[92,23],[92,24],[24,25],[24,26],[25,45],[25,46],[96,69],[96,70],[95,44],[95,45]],
+    "beds": [[58,26],[59,26],[60,26],[58,44],[92,23],[92,24],[24,25],[24,26],[25,45],[25,46],[96,69],[96,70],[95,44],[95,45],[53,28],[70,28]],
     "props": [
+      ["court-plaza-furniture",50,29,3.6,3.65,0],
+      ["court-plaza-furniture",73,31,3.65,3.9,1],
+      ["court-plaza-furniture",58.9,26,2.75,1.72,2],
+      ["court-plaza-furniture",65.7,28,2.75,1.72,2],
+      ["court-plaza-furniture",54.5,31.1,2.65,1.17,3],
+      ["court-plaza-furniture",68.8,32,2.5,1.13,3],
+      ["court-plaza-furniture",57.6,29.4,3.1,1.12,5],
+      ["court-plaza-furniture",66.9,30.4,3.1,1.12,5],
+      ["court-plaza-furniture",50.5,23.2,2.05,1.78,4],
+      ["court-plaza-furniture",71.3,23.2,1.95,1.68,4],
+      ["court-plaza-furniture",23,23,1.7,1.5,4],
+      ["court-plaza-furniture",31.8,27.4,2.6,1.18,3],
+      ["court-plaza-furniture",89.7,29.8,1.85,1.65,4],
+      ["court-plaza-furniture",58,40.6,2.55,1.15,3],
+      ["lamp",55.9,27.6,0.87,1.6],
+      ["lamp",69.5,30.6,0.88,1.58],
+      ["lamp",64.8,41.2,0.97,1.72]
     ]
   },
   "ropewalk": {
