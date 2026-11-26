@@ -1450,7 +1450,14 @@ for(const berth of [
     await expectUiAuditBoot(page,runtime,'firstPact');
     await page.getByRole('heading',{name:area.name,exact:true}).waitFor({timeout:75_000});
     const marker=()=>page.evaluate(()=>(window as Window & {paintedFerry?:{x:number;y:number}}).paintedFerry);
-    await expect.poll(marker).toBeTruthy();
+    if(berth.boat==='coastal packet' && info.project.use.hasTouch){
+        await page.getByRole('button',{name:'Walk right',exact:true}).tap();
+        await expect.poll(()=>journey.position).toEqual({area:area.id,x:berth.start[0]+1,y:berth.start[1]});
+    }
+    await expect.poll(async()=>{
+        const position=await marker(), field=await page.locator('.journey-field > canvas').boundingBox();
+        return !!position && !!field && position.x>=0 && position.x<field.width && position.y>=0 && position.y<field.height;
+    }).toBe(true);
     const canvas=page.locator('.journey-field > canvas'),position=(await marker())!;
     if(info.project.use.hasTouch)await canvas.tap({position});else await canvas.click({position});
     await expect(page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:crossing.name})).toBeVisible();
