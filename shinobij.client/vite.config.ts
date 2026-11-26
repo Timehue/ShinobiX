@@ -29,6 +29,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],
     ['/shared/first-pact-meadows.ts', ['meadowSpecies', 'meadows', 'groups']],
     ['/src/screens/first-pact/journey-figures.ts', ['cast']],
+    ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],
     ['/shared/first-pact-wildlife.ts', ['HABITATS']],
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
@@ -524,6 +525,10 @@ export default defineConfig({
             name: 'sector-runtime-data',
             enforce: 'pre',
             async resolveId(source, importer) {
+                if (source === './journey-plate-index.json' && importer?.replaceAll('\\', '/').endsWith('/first-pact/journey-plates.ts')) {
+                    const resolved = await this.resolve(source, importer, { skipSelf: true });
+                    if (resolved) return '\0packed-world:' + resolved.id + '.mjs';
+                }
                 if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
                 if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {

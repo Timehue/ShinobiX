@@ -177,6 +177,7 @@
     ]
   },
   "lanternwood-town": {
+    "groundInset": ["wickbridge-wick-yard",47,24,16,13],
     "sites": {
       "witness": [54,29,54,30],
       "to-lanternwood-road": [0,37,0,38],
