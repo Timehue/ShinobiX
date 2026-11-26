@@ -15,7 +15,9 @@ export async function fitCourtyard(source:string,destination:string,across:numbe
             const border=Math.min(x,across-x,y,heightInTiles-y);
             const t=Math.min(1,Math.max(0,border/feather+.12*Math.sin(x*1.13+y*1.02)+.08*Math.cos(y*2.35-x*.5)));
             const k=(j*width+i)*4;
-            const row=rise?sample(rows,y+rows[0][0]+rise(x)):v;
+            // Keep both source borders fixed as the approach turns toward the pier.
+            const falloff=Math.min(1,y/2.2,(heightInTiles-y)/2.2);
+            const row=rise?sample(rows,y+rows[0][0]+rise(x)*falloff):v;
             for(let c=0;c<3;c++)pixels[k+c]=color(art,u,row,c);
             pixels[k+3]=Math.round(255*t*t*(3-2*t));
         }
