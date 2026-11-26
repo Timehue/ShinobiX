@@ -1,6 +1,6 @@
 import { naturalPattern, terrainCanvas } from './journey-materials';
 import { shoreTerrain } from './journey-shores';
-import { drawBoardingPlank } from './journey-quay-ground';
+
 import { journeySitePlan, siteFloor } from '../../../../shared/first-pact-site-tiles';
 import type { JourneyArea } from '../../../../shared/first-pact-journey-world';
 
@@ -99,8 +99,6 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
             shade.addColorStop(0,'#27281b59');shade.addColorStop(1,'#27281b00');
             c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
         }
-    }else if(a.id==='rescue-skiff'){
-        finishHull(c,outside,detail);
     }else if(!ridge)for(const [y,row] of rows.entries())for(let x=0;x<row.length;x++){
         const tile=row[x].toLowerCase();
         if(tile===' ')continue;
@@ -296,32 +294,5 @@ function finishMillrace(c:CanvasRenderingContext2D,rows:string[],inside:HTMLImag
             c.fillStyle='#b2956c';c.fillRect(x*32,rail-3,32,2);
         }
     }
-    c.restore();
-}
-
-// Boat-local pixels run from the square stern toward the northeast bow.
-// The benches along either side leave the middle of the collision grid clear.
-function finishHull(c:CanvasRenderingContext2D,atlas:HTMLImageElement,gunwale:HTMLImageElement|null){
-    c.fillStyle=naturalPattern(c,atlas,2,4,320);
-    c.fillRect(0,0,c.canvas.width,c.canvas.height);
-    const wood=naturalPattern(c,atlas,3,4,122);
-    function plank(x:number,y:number,width:number,height:number){
-        c.fillStyle='#423629';c.fillRect(x,y+2,width,height);
-        c.fillStyle=wood;c.fillRect(x,y,width,height-1);
-        c.fillStyle='#d5b98685';c.fillRect(x,y,width,1);
-    }
-    c.save();c.translate(4.3*32,9.55*32);c.rotate(-.588);
-    const floor=new Path2D('M0 -34 Q120 -70 232 -30 L294 0 Q219 54 126 52 Q48 49 0 34 Z');
-    c.fillStyle=wood;c.fill(floor);
-    plank(0,-31,23,62);
-    plank(64,27,78,15);
-    plank(105,-44,74,15);
-    plank(225,-23,16,46);
-    if(gunwale)c.drawImage(gunwale,-7,-70,311,140);
-    c.restore();
-    // The pier head and the short boarding plank meet the hull at its stern.
-    for(let row=0;row<6;row++)plank(-2,7*32+row*10.6,66,10.6);
-    c.save();c.translate(52,8.5*32);c.rotate(.15);c.scale(51,34);
-    drawBoardingPlank(c,atlas);
     c.restore();
 }

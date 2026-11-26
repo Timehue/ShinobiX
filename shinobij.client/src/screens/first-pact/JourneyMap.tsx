@@ -493,7 +493,7 @@ export default function JourneyMap(props:Props){
                 }
             }else if(plan){
                 const materials=aboard?terrain:artwork('site-tiles');
-                const surface=aboard?'skiff-gunwale':isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
+                const surface=isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
                 const interior=paintedRoom&&artwork(paintedRoom.art);
                 if(interior&&paintedRoom){
                     drawJourneyPlate(c,artwork,paintedRoom.art,(roomLeft-left)*stepX,(paintedRoom.top-top)*size,roomWidth*stepX,paintedRoom.height*size);
@@ -511,7 +511,7 @@ export default function JourneyMap(props:Props){
                         c.save();c.translate(-left*stepX,-top*size);c.scale(stepX/32,size/32);
                         drawMailGangway(c,terrain,restored);c.restore();
                     }
-                }else if(materials&&terrain){
+                }else if(!overscan&&materials&&terrain){
                     const ground=siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null);
                     c.drawImage(ground,(-pad-left)*size,(-pad-top)*size,ground.width*size/32,ground.height*size/32);
                 }
@@ -692,9 +692,6 @@ export default function JourneyMap(props:Props){
                     const distance=Math.min(journeySiteDistance(s,[p.x,p.y]),journeyDistance([actorX,actorY],[p.x,p.y]));
                     if(s.kind==='door'){
                         const to=journeyArea(s.target!.area)!;
-                        if(to.id==='rescue-skiff'&&distance<6&&siteAvailable(s,j)){
-                            artwork('skiff-gunwale');artwork('site-fixtures');
-                        }
                         if(s.style==='packet-berth'){
                             if(!siteAvailable(s,j)){
                                 caption='Packet landing';
