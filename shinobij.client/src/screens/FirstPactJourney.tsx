@@ -608,7 +608,7 @@ function Journey(props:Props){
                 })}</>}
                 {roster?.area===area.id&&roster.travelers.length>0&&<><h3>Travelers here</h3>{roster.travelers.map(traveler=><button key={traveler.name}
                     onClick={()=>{setPeer(traveler.name);setInviteSent('');setPanel('traveler');}}>{traveler.name}{traveler.busy?' · Busy':''}</button>)}</>}
-                {!j.lobbyReturn&&<button disabled={busy} onClick={async()=>{if(await act('refuge'))close();}}>{returnLabel}</button>}
+                {!j.lobbyReturn&&<button onClick={()=>void commitAction('refuge')}>{returnLabel}</button>}
                 <h3>Conversations</h3>{j.scenes.map(id=><button key={id} onClick={()=>setReplay({id,page:0})}>{events.get(id)?.name??id}</button>)}</>}
             {panel==='exit'&&<><h2>{j.closed?'Back at the Tower':'The Celestial Tower'}</h2>
                 {j.closed&&j.finalists&&<JourneyTrainingRecord journey={j} grant={character.firstPactJourneyTraining} choices={options}/>}

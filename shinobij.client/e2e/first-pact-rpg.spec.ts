@@ -18,6 +18,7 @@ import { journeySitePlan, siteFloor } from "../../shared/first-pact-site-tiles";
 import { TOWN_ERRANDS, TOWN_WORKERS } from "../../shared/first-pact-town-errands";
 import { ROAD_WALKS } from "../../shared/first-pact-road-walks";
 import { HABITATS } from "../../shared/first-pact-wildlife";
+import {groundRegistration,observeJourneyPaint,screenTile} from './helpers/journey-paint';
 import { journeyFigure } from "../src/screens/first-pact/journey-figures";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
@@ -614,11 +615,11 @@ async function paintedAvatarHeight(page:Page) {
             return await new Promise<number>((resolve,reject) => {
                 const timeout = window.setTimeout(() => reject(new Error('No walking avatar painted')),5000);
                 ctx.ellipse = new Proxy(ellipse,{apply(fn,receiver,args){
-                    feet = {x:args[0],y:args[1]};
+                    if(Math.abs(args[2]/args[3]-.21/.055)<.01)feet = {x:args[0],y:args[1]};
                     return Reflect.apply(fn,receiver,args);
                 }});
                 ctx.drawImage = new Proxy(drawImage,{apply(fn,receiver,args){
-                    if (!feet) return Reflect.apply(fn,receiver,args);
+                    if (!feet || !(args[0] instanceof HTMLImageElement) || !/starter-|\/world-figures\//.test(args[0].currentSrc)) return Reflect.apply(fn,receiver,args);
                     const ratio = field.height/field.clientHeight;
                     const left = Math.max(0,Math.floor((feet.x-80)*ratio)), top = Math.max(0,Math.floor((feet.y-150)*ratio));
                     const width = Math.min(field.width-left,Math.ceil(160*ratio)), height = Math.min(field.height-top,Math.ceil(155*ratio));
@@ -771,6 +772,7 @@ test('Sella confirms the saved blue bowl and recognizes it when a defeated trave
 
 test('the painted bowl table opens the party and the healer remembers which house holds your bowl',async({page,isMobile})=>{
     const save=uiAuditSave();save.character={...save.character,level:50};
+    await observeJourneyPaint(page);
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
     const choices=journeyLoanChoices(),party=choices.map(p=>p.key),progress=createFirstPactProgress();
@@ -782,10 +784,7 @@ test('the painted bowl table opens the party and the healer remembers which hous
     await page.goto('/');
     const field=page.locator('.journey-field > canvas');
     await expect(field).toBeVisible();
-    const box=(await field.boundingBox())!;
-    const size=Math.max(box.width<600?26:38,Math.min(box.width/(room.width+1),box.height/(room.height+1),68));
-    const camera=(at:number,tiles:number,extent:number)=>tiles*size<=extent?(tiles-extent/size)/2:Math.min(tiles-extent/size,Math.max(0,at+.5-extent/size/2));
-    const [bx,by]=table.paint!,position={x:(bx+.5-camera(x,room.width,box.width))*size,y:(by+.25-camera(y,room.height,box.height))*size};
+    const position=await screenTile(page,room.id,table.paint!,.25);
     if(isMobile)await field.tap({position});else await field.click({position});
     await expect(page.getByRole('heading',{name:'Choose your four'})).toBeVisible();
     progress.journey.position={...progress.journey.refuge};
@@ -860,7 +859,7 @@ test('three quick directions carry the traveler around a corner while the first 
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
     const choices=journeyLoanChoices(), progress=createFirstPactProgress();
-    progress.journey={...newJourney(),scene:null,position:{area:'embervault-road',x:29,y:16},party:choices.map(p=>p.key)};
+    progress.journey={...newJourney(),scene:null,position:{area:'embervault-road',x:29,y:17},party:choices.map(p=>p.key)};
     const visited:Tile[]=[];
     let releaseFirst:()=>void=()=>{};
     const firstReply=new Promise<void>(resolve=>{releaseFirst=resolve;});
@@ -889,8 +888,8 @@ test('three quick directions carry the traveler around a corner while the first 
         await press('Down');
         await press('Left');
     }finally{releaseFirst();}
-    await expect.poll(()=>visited).toEqual([[28,16],[28,17],[27,17]]);
-    await expect.poll(()=>progress.journey?.position).toEqual({area:'embervault-road',x:27,y:17});
+    await expect.poll(()=>visited).toEqual([[28,17],[28,18],[27,18]]);
+    await expect.poll(()=>progress.journey?.position).toEqual({area:'embervault-road',x:27,y:18});
 });
 
 test('the last walking step accepts one interaction and waits for the confirmed tile',async({page},info)=>{
@@ -953,6 +952,7 @@ test('the last walking step accepts one interaction and waits for the confirmed 
 test('a tap in the kitchen walks up to each sibling and leaves room to talk',async({page,isMobile},info)=>{
     const save=uiAuditSave(),progress=createFirstPactProgress();
     save.character={...save.character,level:50};
+    await observeJourneyPaint(page);
     await installUiAuditRuntime(page,save);
     const art=process.env.SECTOR_MODEL_TEST_ART_BASE;
     if(art){
@@ -977,14 +977,10 @@ test('a tap in the kitchen walks up to each sibling and leaves room to talk',asy
     const field=page.locator('.journey-field > canvas'),talk=page.getByRole('dialog',{name:'Talk'});
     for(const id of ['siv','brother']){
         const person=area.sites.find(s=>s.id===id)!;
-        const box=(await field.boundingBox())!;
-        const room=journeySitePlan(area.id,false);
-        const size=room?Math.max(box.width<600?26:38,Math.min(box.width/(area.width+1),box.height/(area.height+1),68)):(box.width<600?23:30);
-        const view=(at:number,tiles:number,pixels:number)=>tiles*size<=pixels?(tiles-pixels/size)/2:Math.min(tiles-pixels/size,Math.max(0,at+.5-pixels/size/2));
-        const position={x:(person.tile[0]+.5-view(j.position.x,area.width,box.width))*size,y:(person.tile[1]+.5-view(j.position.y,area.height,box.height))*size};
+        const position=await screenTile(page,area.id,person.paint??person.tile);
         if(isMobile)await field.tap({position});else await field.click({position});
         await expect(talk.getByRole('heading',{name:person.name})).toBeVisible();
-        expect(j.position).toMatchObject({x:person.tile[0]+(id==='siv'?1:-1),y:person.tile[1]});
+        expect(j.position).toEqual({area:area.id,x:person.approach![0],y:person.approach![1]});
         if(art){
             const speaker=page.locator('[data-resident="siv-kitchen/'+id+'"] .sector-model-figure');
             await expect(speaker).toHaveAttribute('data-facing',id==='siv'?'2':'6',{timeout:30_000});
@@ -2091,18 +2087,10 @@ test("six restored places have their own field and replayable conversation",asyn
     test.slow();
     const save=uiAuditSave();
     save.character={...save.character,level:50};
+    await observeJourneyPaint(page);
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>{
         localStorage.setItem('lastScreen.v1','firstPact');
-        const drawn = new Set<string>();
-        Object.assign(window,{tileFields:drawn});
-        const draw = CanvasRenderingContext2D.prototype.drawImage;
-        CanvasRenderingContext2D.prototype.drawImage = new Proxy(draw,{apply(target,context,args){
-            const source = args[0];
-            if(context.canvas.closest('.journey-field') && source instanceof HTMLCanvasElement && source.dataset.journeyTileMap)
-                drawn.add(source.dataset.journeyTileMap);
-            return Reflect.apply(target,context,args);
-        }});
     });
     const progress=createFirstPactProgress(), choices=journeyLoanChoices();
     await page.route('**/api/first-pact/state',route=>json(route,{ok:true,progress,journeyChoices:choices}));
@@ -2116,7 +2104,7 @@ test("six restored places have their own field and replayable conversation",asyn
             cleared:JOURNEY_ROADS.slice(0,sealCount).flatMap(road=>['handler','acolyte-a','acolyte-b','keeper'].map(suffix=>road.id+'-'+suffix))};
         await page.goto('/',{waitUntil:'domcontentloaded'});
         await expect(page.locator('.journey-field canvas').first()).toHaveAttribute('aria-label',new RegExp(area.name));
-        await expect.poll(()=>page.evaluate(key=>(window as Window & {tileFields:Set<string>}).tileFields.has(key),id)).toBe(true);
+        await expect.poll(()=>page.evaluate(key=>!!window.journeyPaint.bounds[key],groundRegistration(id)[0])).toBe(true);
         await page.screenshot({path:info.outputPath(id+'-field.png')});
     }
     for (const entry of ['letter-steps','rag-mill','cart-yard']) await showField(entry,false);
@@ -2144,6 +2132,7 @@ test('road landmarks lead from the fork to six inhabited detours',async({page},i
     test.slow();
     const save=uiAuditSave();
     save.character={...save.character,level:50};
+    await observeJourneyPaint(page);
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>{
         localStorage.setItem('lastScreen.v1','firstPact');
@@ -2171,7 +2160,8 @@ test('road landmarks lead from the fork to six inhabited detours',async({page},i
     await page.route('**/api/first-pact/state',route=>json(route,{ok:true,progress,journeyChoices:choices}));
     for(const [district,road] of JOURNEY_ROADS.entries()){
         const walk=ROAD_WALKS[road.id],roadArea=journeyArea(road.id+'-road')!,place=journeyArea(walk.id)!;
-        for(const [area,site] of [[roadArea,walk.cue],[place,walk.sites[0]]] as const){
+        for(const [area,authored] of [[roadArea,walk.cue],[place,walk.sites[0]]] as const){
+            const site=area.sites.find(s=>s.id===authored.id)!;
             progress.journey={...newJourney(),scene:null,party,members:party.map(key=>({key,level:1+15*district})),
                 position:{area:area.id,x:site.tile[0],y:site.tile[1]},scenes:['wake','doorstep',...(area===place?[walk.id]:[])],
                 cleared:JOURNEY_ROADS.slice(0,district).flatMap(r=>['handler','acolyte-a','acolyte-b','keeper'].map(s=>r.id+'-'+s))};
@@ -2180,10 +2170,10 @@ test('road landmarks lead from the fork to six inhabited detours',async({page},i
             // The fork has the road marker. At the far end the resident is in view,
             // even when the marker is several phone screens behind the player.
             const required=[journeyFigure(site)+'.webp',...(area===roadArea?['marker-'+district]:
-                ['resident-'+site.name,...(place.kind==='visit'?[place.id]:[])])];
+                ['resident-'+site.name,...(place.kind==='visit'?[groundRegistration(place.id)[0]]:[])])];
             await expect.poll(()=>page.evaluate(keys=>{
                 const painted=(window as Window & {roadPaint:Set<string>}).roadPaint;
-                if(!keys.every(key=>painted.has(key)))return false;
+                if(!keys.every(key=>painted.has(key)||window.journeyPaint.frames.has(key.replace('marker-','road-landmarks-'))||!!window.journeyPaint.bounds[key]))return false;
                 const field=document.querySelector<HTMLCanvasElement>('.journey-field > canvas')!;
                 const sample=document.createElement('canvas');
                 sample.width=12;sample.height=12;
@@ -2204,7 +2194,7 @@ test('road landmarks lead from the fork to six inhabited detours',async({page},i
             progress.journey={...current,position:{area:walk.id,x,y},cleared:[...current.cleared,road.id+'-keeper']};
             await page.reload({waitUntil:'domcontentloaded'});
             await expect.poll(()=>page.evaluate(id=>[...(window as Window & {roadPaint:Set<string>}).roadPaint]
-                .some(key=>key===id),walk.id)).toBe(true);
+                .some(key=>key===id)||!!window.journeyPaint.bounds[id],groundRegistration(walk.id)[0])).toBe(true);
             await page.screenshot({path:info.outputPath(walk.id+'-exit.png')});
             await page.getByRole('button',{name:/Interact E/}).click();
             await expect(page.getByRole('dialog').getByRole('button',{name:walk.onward.out,exact:true})).toBeVisible();
@@ -2748,18 +2738,10 @@ for(const id of ['moth-orchard','tile-yard'])test(id+' remembers who opened the 
     test.slow(browserName==='firefox'||browserName==='webkit');
     const save=uiAuditSave(),area=journeyArea(id)!,gate=area.sites.find(s=>s.workSide)!;
     save.character={...save.character,level:50};
+    await observeJourneyPaint(page);
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>{
         localStorage.setItem('lastScreen.v1','firstPact');
-        const draw=CanvasRenderingContext2D.prototype.drawImage;
-        CanvasRenderingContext2D.prototype.drawImage=new Proxy(draw,{apply(fn,context,args){
-            const img=args[0];
-            if(img instanceof HTMLImageElement&&img.currentSrc.includes('/pear-gate-')&&context.canvas.closest('.journey-field')){
-                context.canvas.dataset.pearGate=img.currentSrc.includes('pear-gate-shut')?'shut':'open';
-                context.canvas.dataset.pearFoot=String(Number(args.at(-3))+Number(args.at(-1)));
-            }
-            return Reflect.apply(fn,context,args);
-        }});
     });
     const progress=createFirstPactProgress(), party=JOURNEY_LOANS.map(k=>'loan:'+k);
     const far=journeyArea(gate.target!.area)!, back=far.sites.find(s=>s.passage===gate.passage)!;
@@ -2805,14 +2787,8 @@ for(const id of ['moth-orchard','tile-yard'])test(id+' remembers who opened the 
     await expect(page.getByRole('heading',{name:area.name,exact:true})).toBeVisible();
     const field=page.locator('.journey-field > canvas');
     if(id==='moth-orchard')await expect(field).toHaveAttribute('data-pear-gate','open');
-    const box=(await field.boundingBox())!;
-    const size=box.width<600?23:30;
-    const camera=(at:number,count:number,extent:number)=>count*size<=extent?(count-extent/size)/2:Math.min(count-extent/size,Math.max(0,at+.5-extent/size/2));
     const {x,y}=back.target!,goal={area:id,x:x+2,y:y-1};
-    const fieldY=id==='moth-orchard'
-        ? Number(await field.getAttribute('data-pear-foot'))+(goal.y-gate.paint![1]-.35)*size
-        : (goal.y+.5-camera(y,area.height,box.height))*size;
-    const position={x:(goal.x+.5-camera(x,area.width,box.width))*size,y:fieldY};
+    const position=await screenTile(page,id,[goal.x,goal.y]);
     if(isMobile)await field.tap({position});else await field.click({position});
     await expect.poll(()=>progress.journey?.position).toEqual(goal);
     await page.getByRole('button',{name:'Journal',exact:true}).click();

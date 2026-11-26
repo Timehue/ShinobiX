@@ -5,7 +5,7 @@ const meadows: Record<string, readonly Point[]> = {
     'lanternwood-road': [[37,32],[75,72],[125,30]],
     'reedglass-road': [[37,25],[80,28],[121,60]],
     'embervault-road': [[37,22],[81,52],[115,29]],
-    'saltwake-road': [[38,30],[84,33],[128,42]],
+    'saltwake-road': [[38,31],[84,33],[128,42]],
     'skyweir-road': [[37,33],[77,8],[125,69]],
 };
 // The same template identifies the animal on the field and in the server-sealed binding.
