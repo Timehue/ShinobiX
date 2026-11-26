@@ -1,4 +1,8 @@
 {
+  "cart-yard": {
+    "sites": {}, "beds": [], "props": [],
+    "groundInset": ["cartwright-slate-yard",0,0,30,18]
+  },
   "gull-rock": {
     "sites": {}, "beds": [], "props": [],
     "groundInset": ["gull-rock-shelf",0,0,34,20]

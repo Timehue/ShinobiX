@@ -507,6 +507,10 @@ export default function JourneyMap(props:Props){
                     }
                 }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
                 paintInset();
+                if(inset&&restored&&plan.cartRoute){
+                    const tracks=artwork(a.id+'-tracks');
+                    if(tracks)c.drawImage(tracks,-left*stepX,-top*size,a.width*stepX,a.height*size);
+                }
                 for(const [art,x,y,width,height,state] of plan.props){
                     if(interior&&paintedRoom?.fixtures?.[art]===null)continue;
                     if(state && (state==='won')!==restored)continue;
