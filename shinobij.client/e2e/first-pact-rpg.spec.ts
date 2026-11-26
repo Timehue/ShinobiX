@@ -1200,8 +1200,9 @@ test("Eda names the two opening roles on a retry and follows the player's chosen
     await page.screenshot({path:info.outputPath('eda-opening-pair.png')});
 });
 
-for (const motion of ['no-preference','reduce'] as const) {
-    test(`journey battle entrance and first order with ${motion} motion`,async({page},info)=>{
+for (const release of ['manual','automatic','reduced'] as const) {
+    const motion=release==='reduced'?'reduce':'no-preference';
+    test(`journey battle entrance and first order with ${motion} motion${release==='automatic'?' (automatic release)':''}`,async({page},info)=>{
         test.setTimeout(120_000);
         await page.emulateMedia({reducedMotion:motion});
         const save=uiAuditSave();
@@ -1232,26 +1233,33 @@ for (const motion of ['no-preference','reduce'] as const) {
         });
         await page.goto('/',{waitUntil:'domcontentloaded'});
         await page.getByRole('button',{name:/Interact E/}).click();
-        await page.getByRole('button',{name:'Begin battle'}).click();
+        const begin=page.getByRole('button',{name:'Begin battle'});
+        if(release==='manual'){
+            // Hold the cinematic clock while testing input. The automatic case runs on real time.
+            const start=new Date('2026-01-01T12:00:00Z');
+            await page.clock.install({time:start});
+            await page.clock.pauseAt(new Date(start.getTime()+1000));
+            await begin.press('Enter');
+        }else await begin.click();
         const entrance=page.getByRole('region',{name:'Opponent entrance'});
         const guard=page.getByRole('button',{name:/^Guard\b/}).first();
         if(motion==='no-preference'){
             await expect(entrance).toContainText('Young Direwolf & Ember Ocelot',{timeout:45_000});
             await expect(page.locator('.showdown-hud')).toBeHidden();
             await expect(page.locator('.journey-battle-tell')).toHaveCount(0);
-            const skip=entrance.getByRole('button',{name:'Give orders'});
-            // The entrance also releases orders automatically after the pair appears.
-            // On a busy renderer that can happen between the visibility check and the input.
-            try {
-                if(info.project.use.isMobile)await skip.tap({timeout:1800});
-                else await skip.press('Enter',{timeout:1800});
-            } catch(error) {
-                if(!(error instanceof Error) || error.name!=='TimeoutError' || await entrance.isVisible())throw error;
+            if(release==='manual'){
+                const skip=entrance.getByRole('button',{name:'Give orders'});
+                if(info.project.use.isMobile)await skip.tap();
+                else await skip.press('Enter');
+                await expect(entrance).toHaveCount(0);
+                await page.clock.resume();
             }
         }
         await expect(guard).toBeEnabled({timeout:45_000});
         await expect(page.locator('.journey-battle-tell')).toHaveText(state.journeyTell!);
         if(motion==='reduce')expect(await page.locator('html').getAttribute('data-first-entrance')).toBeNull();
+        await guard.click();
+        await expect(page.getByRole('button',{name:'Undo last order'})).toBeEnabled();
         await page.reload({waitUntil:'domcontentloaded'});
         await expect(guard).toBeEnabled({timeout:45_000});
         expect(await page.locator('html').getAttribute('data-first-entrance')).toBeNull();
