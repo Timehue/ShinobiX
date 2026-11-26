@@ -36,6 +36,7 @@ import { usePriorityNativeModal } from '../lib/use-priority-native-modal';
 import './first-pact/Journey.css';
 
 const Showdown=lazyWithRetry(()=>import('../components/PetShowdownBattle').then(m=>({default:m.PetShowdownBattle})));
+const LowbankSealShop=lazy(()=>import('../components/Shop').then(m=>({default:m.LowbankSealShop})));
 const LiveArena=lazy(()=>import('../components/PetTacticsArena').then(m=>({default:m.PetTacticsArena})));
 const DrillArena=lazyWithRetry(()=>import('./first-pact/JourneyDrill'));
 type Props={character:Character;sharedImages:Record<string,string>;onExit:()=>void;onHospital?:()=>void;onWorldOpponent?:(name:string)=>Promise<void>;onBattleActiveChange?:(active:boolean)=>void;
@@ -44,7 +45,7 @@ type FieldBinding={token:string;pet:import('../types/pet').Pet};
 import {WildPetBinding} from '../lib/wild-pet-binding-loader';
 type Reply={binding?:FieldBinding|null;progress:FirstPactProgress;journeyChoices:JourneyChoice[];character?:Character;_saveVersion?:number;roster?:RoadRoster;exhibition?:FirstPactExhibitionView;previousBattle?:string;
     invitation?:{from:string;expires:number}|null;sparRoom?:string|null};
-type Panel='world'|'atlas'|'journal'|'keepsake'|'companions'|'party'|'formation'|'talk'|'rest'|'desk'|'growth'|'exit'|'traveler';
+type Panel='seal-shop'|'world'|'atlas'|'journal'|'keepsake'|'companions'|'party'|'formation'|'talk'|'rest'|'desk'|'growth'|'exit'|'traveler';
 const titleCase=(s:string)=>s[0].toUpperCase()+s.slice(1);
 async function loadSceneBook(){
     const response=await fetch(sceneBookUrl);
@@ -532,6 +533,9 @@ function Journey(props:Props){
     const worldNotice=panel==='world'&&!recap&&!drillRecap&&!j.fight&&!showInvitation;
     const roadCue=fieldReply||bowlCue||poolCue||(withinEarshot?'Three knocks come from behind the boards.':
         atLunchBench?'Three knocks from the serving hatch, east of the bench.':'');
+    if(panel==='seal-shop'&&area.id==='floodbell-town')return <Suspense fallback={<p role="status">Opening the seal box…</p>}>
+        <LowbankSealShop character={character} onBack={()=>setPanel('world')}
+            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}/></Suspense>;
     if(binding)return <main className="journey-screen journey-combat"><Suspense fallback={<p role="status">Preparing the encounter…</p>}><WildPetBinding character={character}
             sharedImages={sharedImages} pet={binding.pet} token={binding.token}
             onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}
@@ -651,6 +655,9 @@ function Journey(props:Props){
                 {site.kind==='animal'&&candidate?.habitat&&journeyMayFight(j,candidate)&&<>
                     {!j.cleared.includes(candidate.id)&&<p>Win the bout to recruit the {habitat.partner}. It can travel with you right away or wait at a healer house.</p>}
                     <button disabled={busy} onClick={()=>{chooseSolo(familiar?.key??challengers[0]);setPanel('formation');}}>{host?'Practice with '+host.name:j.cleared.includes(candidate.id)?'Spar again':'Try a friendly bout'}</button></>}
+                {area.id==='floodbell-town'&&site.id==='worker'&&<>
+                    <p>“Going up Lamp Walk? I sell Beast Seals. Want a look?”</p>
+                    <button onClick={()=>setPanel('seal-shop')}>Browse Beast Seals</button></>}
                 {canHelp && <button disabled={busy} onClick={()=>void act('interact',{site:site.id})}>{errand.action}</button>}
                 {recordedHere
                     ? <small role="status">Recorded in your field journal</small>

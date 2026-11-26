@@ -9,6 +9,7 @@ import "../styles/index/17-shop-inventory-loadout.css";
  */
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { effectiveItemLevelReq, meetsItemLevelReq } from "../../../shared/item-level-gate";
+import { lowbankSells } from '../../../shared/shop-purchase-contract';
 import { wildBindingSeal } from "../../../shared/wild-binding";
 import { isCraftOnlyPetFood } from "../../../shared/pet-food";
 import { getAllItems } from "../lib/items";
@@ -121,11 +122,11 @@ function ShopItemArtwork({ item }: { item: GameItem }) {
 }
 
 function ShopBase({
-    character, creatorItems, title, subtitle, filterRarities, currency = "ryo", onBack, backLabel, onVersionedCharacter,
+    character, creatorItems, title, subtitle, filterRarities, lowbank = false, currency = "ryo", onBack, backLabel, onVersionedCharacter,
 }: {
     character: Character; creatorItems: GameItem[];
     title: string; subtitle: string; filterRarities: GameItem["rarity"][];
-    currency?: "ryo" | "fateShards"; onBack: () => void; backLabel?: string; onVersionedCharacter: VersionedCharacterCommit;
+    lowbank?: boolean; currency?: "ryo" | "fateShards"; onBack: () => void; backLabel?: string; onVersionedCharacter: VersionedCharacterCommit;
 }) {
     const [selectedItem, setSelectedItem] = useState<GameItem | null>(null);
     // Bulk-buy quantity for capped consumables/throwables/potions. Reset to 1
@@ -177,7 +178,7 @@ function ShopBase({
         const craftOnlyArmor = ARMOR_SHOP_SLOTS.includes(normalizeEquipmentSlot(item.slot)) && item.armorQuality != null && item.rarity === "rare";
         // Drops, crafting materials, and keys ship with cost: 0 because they're
         // earned in-game, not bought. Exclude them from shop listings.
-        return SHOP_SLOTS.includes(item.slot)
+        return (!lowbank || lowbankSells(item.id)) && SHOP_SLOTS.includes(item.slot)
             && !isCraftOnlyPetFood(item.id)
             && item.id !== VILLAGE_TRANSFER_SCROLL_ID
             && item.id !== PROFESSION_CHANGE_APPROVAL_ID
@@ -185,7 +186,7 @@ function ShopBase({
             && !craftOnlyWeapon
             && !craftOnlyArmor
             && item.cost > 0;
-    }), [allItems, filterRarities]);
+    }), [allItems, filterRarities, lowbank]);
     const groupedShopItems = useMemo(() => SHOP_SLOT_GROUPS.map((group) => ({
         group,
         items: shopItems.filter((item) =>
@@ -253,7 +254,7 @@ function ShopBase({
         purchaseBusyRef.current = true;
         setPurchaseBusy(true);
         try {
-            const { response, result } = await purchaseShopItem({ playerName: character.name, itemId: item.id, qty: n, requestId: makeId() });
+            const { response, result } = await purchaseShopItem({ playerName: character.name, itemId: item.id, ...(lowbank ? {merchant:"lowbank" as const} : {qty:n}), requestId: makeId() });
             if (!response.ok || !result?.character) return alert(result?.error || AMBIGUOUS_ACTION_MESSAGE);
             // The server has settled this purchase. A request it settled later (an
             // achievement sync, a settle pushed over the socket) can have its newer
@@ -494,7 +495,7 @@ function ShopBase({
                                         const levelLabel = `Requires Lv. ${effectiveItemLevelReq(selectedItem)}`;
 
                                         // One-off gear: single Buy button, exactly as before.
-                                        if (cap == null) {
+                                        if (cap == null || lowbank) {
                                             return (
                                                 <button
                                                     type="button"
@@ -590,6 +591,15 @@ export function Shop({ character, creatorItems, onBack, onVersionedCharacter, se
             />
         </>
     );
+}
+
+const sealStock:GameItem[]=[];
+export function LowbankSealShop({character,onBack,onVersionedCharacter}:{
+    character:Character;onBack:()=>void;onVersionedCharacter:VersionedCharacterCommit;
+}){
+    return <ShopBase lowbank character={character} creatorItems={sealStock} title="The porter's seal box"
+        subtitle="“Worn ones on the left. Brass clasps on the reinforced ones.”" filterRarities={VILLAGE_SHOP_RARITIES}
+        backLabel="Return to Lowbank" onBack={onBack} onVersionedCharacter={onVersionedCharacter}/>;
 }
 
 export function GrandMarketplace({ character, creatorItems, onBack, onVersionedCharacter }: { character: Character; creatorItems: GameItem[]; onBack: () => void; onVersionedCharacter: VersionedCharacterCommit }) {
