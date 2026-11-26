@@ -197,8 +197,32 @@ const reviewedJourneyArt = [
     'lamp-walk-understory', 'chalkstep-rescue-ward', 'salt-quay-dry-berth',
     'north-sill-stove-room', 'lowbank-punt-bowls', 'wickbridge-wick-chest',
     'embervault-rescue-gallery', 'embervault-rockfall', 'skyweir-weather-hall', 'skyweir-pass-bar', 'skyweir-chart-desk', 'lanternwood-lamp-gallery', 'lanternwood-pear-lamp', 'lanternwood-west-shutter', 'siv-pear-kitchen', 'siv-pear-table', 'siv-place-settings', 'orchard-picker-bunk', 'kiln-night-watch', 'reedglass-sluice-house', 'reedglass-inspection-deck', 'saltwake-pilot-station', 'saltwake-rescue-berth', 'sheet-loft-room', 'kozo-wet', 'kozo-pressed', 'kozo-dry', 'court-register-hall', 'saltwake-town-map', 'saltwake-town-soil', 'saltwake-town-wear', 'salt-quay-bulkhead', 'embervault-road-map', 'embervault-road-open', 'embervault-road-soil', 'embervault-road-wear', 'echo-lamp-cut', 'echo-chalk-bench', 'echo-cut-blocks', 'echo-gorse', 'echo-haul-cart', 'echo-haul-ground', 'echo-spoil', 'millrace-bucket-wheel', 'millrace-headrace', 'reedglass-road-map', 'reedglass-road-open', 'reedglass-road-soil', 'reedglass-road-wear',
+    // Individual field and room reviews through Signal Notch.
+    'cartwright-slate-yard', 'chain-bait-pier', 'chain-packet-pier', 'chain-pan-pier',
+    'chain-shell-bank', 'chalkstep-cut-yard', 'chalkstep-dressed-blocks', 'chalkstep-lintel-frame',
+    'chalkstep-trough', 'chalkstep-verge', 'court-plaza-furniture', 'family-launch-slip',
+    'floodbell-wharf-preview', 'gull-rock-shelf', 'hatchery-nursery-banks', 'home-bank-map',
+    'home-bank-soil', 'home-bank-wear', 'kiln-drying-rack', 'kiln-firing-yard',
+    'lanternwood-town-map', 'lanternwood-town-open', 'lanternwood-town-soil', 'lanternwood-town-wear',
+    'letter-mail-jetty', 'letter-post-terrace', 'moth-orchard-map', 'moth-orchard-open',
+    'moth-orchard-soil', 'moth-orchard-wear', 'north-sill-apron', 'notch-scout-ledges',
+    'orchard-hampers', 'orchard-lean-pear', 'orchard-lean-return', 'orchard-old-pear',
+    'orchard-picking-banks', 'orchard-picking-ladder', 'orchard-propped-pear', 'orchard-young-pear',
+    'rag-mill-vat-house', 'reedglass-town-map', 'reedglass-town-open', 'reedglass-town-soil',
+    'reedglass-town-wear', 'ropewalk-landing', 'ropewalk-map', 'ropewalk-soil',
+    'ropewalk-spinning-run', 'ropewalk-wear', 'salt-evaporation-beds', 'salt-loading-apron',
+    'salt-loading-shed', 'salt-pans-map', 'salt-pans-open', 'salt-pans-soil',
+    'salt-pans-wear', 'salt-weaving-stool', 'saltwake-road-map', 'saltwake-road-open',
+    'saltwake-road-soil', 'saltwake-road-wear', 'shepherd-steps-tracks', 'shepherds-cut-benches',
+    'sill-brake-bench', 'sill-kettle', 'siv-espalier', 'siv-graft-pear',
+    'siv-orchard-floor', 'siv-press-yard', 'siv-yard-map', 'siv-yard-open',
+    'siv-yard-soil', 'siv-yard-wear', 'skyweir-road-map', 'skyweir-road-open',
+    'skyweir-road-soil', 'skyweir-road-wear', 'skyweir-town-map', 'skyweir-town-open',
+    'skyweir-town-soil', 'skyweir-town-wear', 'switchback-sun-shelf', 'tile-oven',
+    'tile-yard-map', 'tile-yard-open', 'tile-yard-soil', 'tile-yard-wear',
+    'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
 ];
-const maxReviewedJourneyArtBytes = 11_351_924 + 64 * 1024;
+const maxReviewedJourneyArtBytes = 30_294_196 + 64 * 1024;
 const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
@@ -311,7 +335,7 @@ for(const file of walkFiles(join(clientDist,'scenes/first-pact/plates'))){
 }
 const reviewedJourneyBytes = [...journeyArtFiles].reduce((bytes, file) => bytes + statSync(join(clientDist, file)).size, 0);
 if (reviewedJourneyBytes > maxReviewedJourneyArtBytes) fail('Reviewed map art exceeds its measured allowance: ' + reviewedJourneyBytes);
-console.log('[verify:dist] Reviewed Floodbell, Lowbank and wildlife art: ' + reviewedJourneyBytes + ' B across ' + journeyArtFiles.size + ' files.');
+console.log('[verify:dist] Reviewed Six Shrines map art: ' + reviewedJourneyBytes + ' B across ' + journeyArtFiles.size + ' files.');
 const shrineBook = clientManifest['../shared/first-pact-scenes.json']?.file;
 if (!shrineBook || !/^assets\/first-pact-scenes-[\w-]+\.json$/.test(shrineBook)) fail('Six Shrines scene book is missing from the client manifest');
 const shrineScenes = JSON.parse(readFileSync(join(clientDist, shrineBook), 'utf8'));
