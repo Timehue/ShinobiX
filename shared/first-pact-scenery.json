@@ -315,8 +315,17 @@
     ]
   },
   "saltwake-road": {
+    "groundInset": ["chain-shell-bank",16,53,31,26],
+    "groundPieces": [
+      ["chain-bait-pier",20,64,19,10],
+      ["chain-pan-pier",95,64,27,18],
+      ["chain-packet-pier",136,64,22,13]
+    ],
+    "alignments": [
+      [[0,54],[8,54],[14,52],[21,51],[26,53],[31,55],[35,54],[39,50],[41,46],[42,40],[46,37],[51,36],[58,35],[62,36],[68,36],[73,37],[76,40],[77,46],[76,52],[78,57],[81,58],[87,59],[95,57],[104,56],[112,57],[119,58],[123,55],[126,51],[131,49],[138,49],[145,50],[151,49],[159,49]]
+    ],
     "stops": [
-      {"id":"bait-sign","kind":"sign","name":"Bait pier","tile":[36,52],"paint":[36,51],"approach":[36,52],"text":"The lower board points south. Someone has chalked a bird with a long beak beside the word BAIT."},
+      {"id":"bait-sign","kind":"sign","name":"Bait pier","tile":[34,51],"paint":[33,51],"approach":[34,51],"text":"The lower board points south. Someone has chalked a bird with a long beak beside the word BAIT."},
       {"id":"bait-hand","kind":"person","name":"Deckhand","tile":[35,65],"paint":[34,65],"approach":[35,65],"text":"The deckhand tears a corner off her lunch. “Watch. She never eats it.” She flicks the crumb onto the water and puts a finger to her lips.","after":"“Look at her feet. Salt all the way up. Out at the pans all morning and she's still here in time for my lunch.”"}
     ],
     "sites": {

@@ -13,6 +13,7 @@ import scenery from './first-pact-scenery.json';
 export type Tile = readonly [number, number];
 type SceneFurniture = {
     alignments?: Tile[][];
+    groundPieces?: [art:string,x:number,y:number,width:number,height:number][];
     groundInset?: [art:string,x:number,y:number,width:number,height:number];
     stops?: JourneySite[];
     /** Object feet followed by the walk-up tile used when its art is tapped. */

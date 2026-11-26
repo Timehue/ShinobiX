@@ -433,6 +433,9 @@ export default function JourneyMap(props:Props){
                     const [art,x,y,width,height]=inset;
                     drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }
+                for(const [art,x,y,width,height] of fieldScenery[a.id]?.groundPieces??[]){
+                    drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
+                }
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
                 drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,

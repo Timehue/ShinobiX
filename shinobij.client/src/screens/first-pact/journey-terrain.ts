@@ -4,7 +4,6 @@ import { naturalPattern, terrainCanvas } from './journey-materials';
 import { noise } from './journey-shore-ground';
 import { paintPassageApproach } from './journey-passage-ground';
 import { paintTownPaving } from './journey-market-ground';
-import { paintCoastalLandings } from './journey-quay-ground';
 
 const tiles=8, pixels=40, samples=8;
 // Sample beyond the patch on all four sides so a shoreline keeps its shape
@@ -136,7 +135,6 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
             let patch=patches.get(key);
             if(!patch){
                 patch=groundPatch(atlas,a,restored,px*tiles,py*tiles,townKit);
-                if(a.id==='saltwake-road')paintCoastalLandings(patch,atlas,a,restored,px*tiles,py*tiles,pixels);
                 if(townKit&&a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels,restored);
                 paintPassageApproach(patch,atlas,a,px*tiles,py*tiles,pixels);
                 if(patches.size>=48)patches.delete(patches.keys().next().value!);
