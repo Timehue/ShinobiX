@@ -46,8 +46,8 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
     else{c.fillStyle='#79794b';c.fillRect(0,0,w,h);}
     const atlas=art('slipway-studies'),base=art(town?'lowbank-groundmask':forest?'lamp-walk-groundmask':'slipway-meadow'),patch=!town&&restored?art(forest?'lamp-walk-side-trail':'slipway-headland'):null;
     const tide=town?art('lowbank-tide'):null;
-    const moss=forest?art('wickbridge-ground'):null;
-    if(!base||!atlas||town&&!tide||forest&&!moss)return false;
+    const moss=forest?art('wickbridge-ground'):null,understory=forest?art('lamp-walk-understory'):null;
+    if(!base||!atlas||town&&!tide||forest&&(!moss||!understory))return false;
     if(!materials.length){
         const cw=Math.floor(atlas.naturalWidth/2),ch=Math.floor(atlas.naturalHeight/2);
         for(let i=0;i<4;i++){
@@ -71,6 +71,19 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
                     brush.clearRect(0,0,res,res);paintMaterial(brush,i,x,y,res,tide);
                     if(!i&&moss){
                         brush.save();brush.translate(-x*res,-y*res);brush.fillStyle=naturalPattern(brush,moss,2,2,385);brush.globalAlpha=.52;brush.fillRect(x*res,y*res,res,res);brush.restore();
+                        if(understory&&x<8&&y<6){
+                            // Leaf litter catches the light in pockets before the path and bank masks cut through it.
+                            for(const [u,v,idx,width,lit] of [[25.3,23.4,0,2.5,0],[24.3,22.9,2,1.3,0],[33.2,18.9,2,2.4,1],[41.8,18.5,1,2.1,1],[12.1,27.5,0,1.8,1],[45.8,32.4,0,2.5,0],[44.6,31.8,2,1.4,0],[30.5,15.8,1,1.5,1]]){
+                                const cx=(u-x*span)*64,cy=(v-y*span)*64,r=4*64;
+                                if(cx<-r||cy<-r||cx>res+r||cy>res+r)continue;
+                                const pool=brush.createRadialGradient(cx,cy,0,cx,cy,r);
+                                pool.addColorStop(0,lit?'#e5bc653d':'#20392270');pool.addColorStop(1,'transparent');
+                                brush.fillStyle=pool;brush.fillRect(cx-r,cy-r,2*r,2*r);
+                                const cell=understory.width/3,ww=width*64;
+                                brush.save();brush.globalCompositeOperation='multiply';brush.globalAlpha=.81;
+                                brush.drawImage(understory,idx*cell,0,cell,understory.height,cx-ww*.5,cy-ww*.3,ww,ww*.6);brush.restore();
+                            }
+                        }
                     }
                     if(i){
                         brush.globalCompositeOperation='destination-in';
