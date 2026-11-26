@@ -2598,7 +2598,8 @@ test('six habitat residents show the companion visiting their own workplace',asy
         await expect(memory).toContainText(habitat.returningPartner);
         const art=memory.locator('img');
         await expect(art).toHaveAttribute('src','/scenes/first-pact/habitats/'+district+'.webp');
-        expect(await art.evaluate(async el=>{const img=el as HTMLImageElement;await img.decode();return img.naturalWidth;})).toBe(623);
+        await readPainting(art);
+        await expect(art).toHaveJSProperty('naturalWidth',623);
     }
 });
 
@@ -2626,7 +2627,9 @@ test('a full owned party can visit with the bout winner and choose the recruit a
     await expect(page.getByRole('dialog')).toContainText('turns over a roof tile for Pip');
     await page.getByRole('button',{name:'Watch the Kiln Fox'}).click();
     await expect(page.getByRole('dialog')).toContainText(habitat.returningPartner);
-    await page.locator('.journey-home-visit img').evaluate(img=>(img as HTMLImageElement).decode());
+    const painting=page.locator('.journey-home-visit img');
+    await expect(painting).toHaveAttribute('src','/scenes/first-pact/habitats/embervault.webp');
+    await readPainting(painting);
     progress.journey.position={area:'embervault-rest',x:5,y:5};
     await page.reload();await page.getByRole('button',{name:/Interact E/}).click();
     const invitation=page.getByRole('group',{name:'Kiln Fox at the bowls'});
