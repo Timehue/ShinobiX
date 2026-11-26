@@ -164,15 +164,15 @@
     "rows": [
       "",
       " ||!|||||||",
-      "|ssssssssss|",
-      "|sSsSssssSs|",
+      "|sSSsssSSSS|",
+      "|sSsSssssss|",
       "|sssSssssss|",
       "|sssssSssss|",
       "|sSssssssSs|",
       "|sssssssss|",
       "||||d||||||"
     ],
-    "props": [["hearth",2,3,2.4,2.1],["bed",9,3,2,2.1],["desk",2,6,2.1,1.5],["cabinet",9,6,2.2,1.8],["bowl-table",6,5,1.7,1.3]]
+    "props": [["desk",2,6,2.1,1.5],["cabinet",9,6,2.2,1.8],["bowl-table",6,5,1.7,1.3]]
   },
   "embervault-shrine": {
     "rows": [
