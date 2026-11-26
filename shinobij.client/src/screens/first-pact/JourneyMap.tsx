@@ -429,6 +429,14 @@ export default function JourneyMap(props:Props){
             const inset=fieldScenery[a.id]?.groundInset;
             if(fittedField){
                 drawRiverGround(c,artwork,restored&&(!fieldKit||!!journeyArt[fieldKit+'-open']),left,top,stepX,size,w,h,a,fieldKit);
+            }else if(terrain&&!room){
+                c.save();c.scale(stepX/size,1);
+                drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
+                a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
+                    a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
+                c.restore();
+            }
+            if(!room){
                 if(inset){
                     const [art,x,y,width,height]=inset;
                     drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
@@ -443,12 +451,6 @@ export default function JourneyMap(props:Props){
                 for(const [art,x,y,width,height] of fieldScenery[a.id]?.groundPieces??[]){
                     drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }
-            }else if(terrain&&!room){
-                c.save();c.scale(stepX/size,1);
-                drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
-                a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
-                    a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
-                c.restore();
             }
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
                 const walk=mask[y*a.width+x]===1,n=noise(x,y);

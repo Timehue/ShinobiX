@@ -403,6 +403,7 @@
     ]
   },
   "tournament": {
+    "groundInset": ["tournament-arrivals",47,19,31,17],
     "stops": [
       {"id":"rail","kind":"battle","name":"Tournament rail","tile":[62,25]},
       {"id":"desk","kind":"desk","name":"Registrar","tile":[92,26]},
