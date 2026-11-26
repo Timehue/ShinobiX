@@ -311,8 +311,9 @@ export default function JourneyMap(props:Props){
             // Keep the wider view in caves and on long outdoor tile maps.
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
-            const size=room?roomSize*(wideView.current?1:1.4):fieldSize;
-            const stepX=size;
+            const meadow=a.id==='floodbell-road'?artwork('slipway-meadow'):null;
+            const stepX=room?roomSize*(wideView.current?1:1.4):fieldSize;
+            const size=meadow?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -403,7 +404,11 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/size)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
-            if(terrain&&!room)drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w,h,
+            if(meadow){
+                c.drawImage(meadow,-left*stepX,-top*size,a.width*stepX,a.height*size);
+                const headland=restored&&artwork('slipway-headland');
+                if(headland)c.drawImage(headland,(130-left)*stepX,(19-top)*size,17*stepX,32*size);
+            }else if(terrain&&!room)drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w,h,
                 a.kind==='city'||a.id==='lanternwood-town'||a.id==='reedglass-town'||a.id==='siv-yard'?artwork('wickbridge-ground')??undefined:
                     a.id==='floodbell-town'||a.id==='saltwake-town'?artwork('hatchery-ground')??undefined:undefined);
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
@@ -476,7 +481,7 @@ export default function JourneyMap(props:Props){
                         c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
                     }
                     if(object.building&&Math.abs(p.x-object.x)<object.width/2+.25&&p.y<object.y+.1&&p.y>object.y-object.height-.4)c.globalAlpha=.5;
-                    if(object.frame===undefined)prop(object.art,x,y,size*object.width,size*object.height);
+                    if(object.frame===undefined)prop(object.art,x,y,(bridge?stepX:size)*object.width,size*object.height);
                     else sprite(artwork(object.art),object.frame,x,y,size*object.width,size*object.height);
                     if(object.entrance){
                         const sill=sx(object.entrance.tile[0]),radius=size*object.width*.145;

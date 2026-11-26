@@ -49,6 +49,8 @@
     "beds": [],
     "props": [
       ["hatchery-bridge",64,35.55,13.4,6.6],
+      ["site-fixtures",42.2,42.6,2.45,1.65,12],
+      ["site-fixtures",44.4,42.3,1.52,1.48,15],
       ["slipway-verge",61.95,28.95,3.55,4.7,0],
       ["slipway-verge",66.3,40.1,2.85,4.4,1],
       ["slipway-verge",53,38.45,5.0,3.0,2],
