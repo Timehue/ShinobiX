@@ -85,6 +85,11 @@ async function settledDiscovery(playerName: string, token: string, character: Re
     if (!active || active.outcome !== 'hit' || active.token !== token
         || !encounter || safeName(String(encounter.playerName ?? '')) !== playerName
         || encounter.battleRequired !== true) return null;
+    if(encounter.journeyArea){
+        const {readFirstPactProgress}=await import('../first-pact/_state.js');
+        const {journey}=await readFirstPactProgress(playerName);
+        return journey?.position.area===encounter.journeyArea && journey?.wildVisit?.slots[String(encounter.journeySlot)]===token ? encounter : null;
+    }
     const exploreReceiptId = typeof encounter.exploreReceiptId === 'string' ? encounter.exploreReceiptId : '';
     const projected = exploreReceiptId && Array.isArray(character.redeemedSectorExplorations)
         && (character.redeemedSectorExplorations as Array<Record<string, unknown>>).some((entry) => entry?.id === exploreReceiptId);

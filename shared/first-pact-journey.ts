@@ -122,6 +122,7 @@ export type JourneyProgress = {
     orchardCellarOpen?:boolean;
     keeperMoments?:Record<string,KeeperMoment>;
     roadNotes?: Record<string,'before'|'after'|'both'>;
+    wildVisit?: {enteredAt:number; slots:Record<string,string>};
     revision: number; position: JourneyPoint; refuge: JourneyPoint; party: string[]; members: JourneyMember[];
     cleared: string[]; notes: string[]; scenes: string[]; scene: { id: string; page: number } | null;
     round: number; fight: JourneyFight | null; lastResult: JourneyResult | null;

@@ -6,6 +6,7 @@ import { hollowTile, hollowWalkable, WICK_HOLLOW_ROWS } from './wick-hollow.js';
 import { journeySitePlan, siteFloor } from './first-pact-site-tiles.js';
 import { insideJourneyBuilding, placeJourneyBuildings, type JourneyBuilding } from './first-pact-buildings.js';
 
+import {roadMeadows} from './first-pact-meadows.js';
 import { HABITATS } from './first-pact-wildlife.js';
 import scenery from './first-pact-scenery.json';
 
@@ -475,6 +476,7 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
         }
     }
     if(a.kind==='road'){
+        for(const [x,y] of roadMeadows(a.id)) clearing(x,y,7,7);
         const route=traceJourneyTrail(a.trails[0].tiles);
         for(const [n,rx,ry] of [[.09,9,5],[.24,7,5],[.62,10,6],[.86,8,5]]){
             const [x,y]=route[Math.round((route.length-1)*n)];

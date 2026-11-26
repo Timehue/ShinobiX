@@ -1,6 +1,8 @@
 import { fieldScenery, inMillrace, millraceRoadSurface, journeyWalkMask, type JourneyArea, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { JOURNEY_ROADS } from '../../../../shared/first-pact-journey';
 
+import {roadMeadows,inMeadow} from '../../../../shared/first-pact-meadows';
+
 type Material = 'ground' | 'path' | 'water' | 'brine' | 'deck' | 'bank' | 'floor' | 'wall' | 'ledge';
 export type FieldProp = { x: number; y: number; art: string; frame?: number; width: number; height: number; building?: boolean; boarding?: JourneySite; entrance?: JourneySite };
 type Landscape = { material: Material[]; props: FieldProp[] };
@@ -138,6 +140,7 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
         const width=(a.kind==='town'||a.kind==='city'?1.8:t.radius>=2?1.45:.93)+wave*.15;
         if (distanceToTrail(x,y,t.tiles) <= width) return 'path';
     }
+    if(roadMeadows(a.id).some(home=>inMeadow(home,x,y,7)))return 'ground';
     return 'bank';
 }
 
@@ -200,7 +203,7 @@ export function landscape(a: JourneyArea, restored: boolean): Landscape {
             for(let y=Math.max(0,top);y<=Math.min(a.height-1,bottom);y++){
                 for(let x=Math.max(0,left);x<=Math.min(a.width-1,right);x++){
                     const i=y*a.width+x;
-                    if(material[i]==='ground')material[i]='bank';
+                    if(material[i]==='ground' && !roadMeadows(a.id).some(home=>inMeadow(home,x,y,3)))material[i]='bank';
                 }
             }
         };

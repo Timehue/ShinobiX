@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import { journeyArea, journeyWalkMask, journeyDistance, journeySiteDistance, journeyWindowScene, visibleJourneySite, entersWalkingExit, waitingJourneyEncounter, walkingExitTile, siteAvailable, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
-import { drawMeadow, floodbellFlock, paintPet, floodbellLight, wildDecisions } from './journey-floodbell';
+import { drawMeadow, floodbellFlock, paintPet, floodbellLight } from './journey-floodbell';
 import { landscape } from './journey-landscape';
 import { drawFieldGround } from './journey-terrain';
 import { drawLunchShed, drawQuarrySteps } from './journey-lunch-shed';
@@ -44,6 +44,8 @@ function artwork(key:string){
     const img=images.get(key)!;
     return img.complete && img.naturalWidth ? img : null;
 }
+import {inMeadow,meadowSlot,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
+
 type View={area:string;left:number;top:number;size:number;stepX:number};
 type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite};
 type Facing='up'|'down'|'left'|'right';
@@ -82,7 +84,7 @@ function JourneyModel({actor,register,...props}:ComponentPropsWithoutRef<typeof 
     return <SectorModelFigure {...props} canvasFrames ref={attach}/>;
 }
 type Props={journey:JourneyProgress;mark?:ReturnType<typeof localAtlasMark>;speaker?:JourneySite;locked:boolean;self:Appearance & {avatarImage?:string};sharedImages:Record<string,string>;peers?:JourneyPeer[];
-    onWalk:(tiles:Tile[])=>Promise<JourneyProgress|null>;onSite:(site:JourneySite)=>void;onPeer:(peer:JourneyPeer)=>void};
+    onWild:(slot:number)=>void;onWalk:(tiles:Tile[])=>Promise<JourneyProgress|null>;onSite:(site:JourneySite)=>void;onPeer:(peer:JourneyPeer)=>void};
 export default function JourneyMap(props:Props){
     const canvas=useRef<HTMLCanvasElement>(null),live=useRef(props),view=useRef<View>({area:'',left:0,top:0,size:32,stepX:32});
     const modelBase=useWorldModelArtBase(),gaits=usePlayerGaits(),style=useSprintStyle();
@@ -269,6 +271,7 @@ export default function JourneyMap(props:Props){
         let frame=0,last=0,bridgeStep=0,spinnerStep=0,workStep=0,workTime=0;
         let animal=foragingAnimal();
         const flock=floodbellFlock();
+        let arrived=performance.now(),attemptAt=-Infinity;
         let previousPassages=live.current.journey.passages, passageStarted=-Infinity;
         let cameraX=0,cameraY=0,previousScale=0;
         let focusJourney:JourneyProgress|undefined,focusAt:JourneyProgress['position']|undefined,focusLook:Tile|undefined;
@@ -289,6 +292,7 @@ export default function JourneyMap(props:Props){
             const changedArea=p.area!==a.id;
             const passage=a.id==='tile-yard'?'tile-hoist':a.id==='moth-orchard'?'pear-gate':null;
             if(changedArea){
+                arrived=now;attemptAt=-Infinity;selectedWild.current=undefined;
                 const at:Tile=[j.position.x,j.position.y];
                 // The saved halt tile restores the meeting, even if the page closed mid-stride.
                 faceHandler(waitingJourneyEncounter(a,j,at),at,-Infinity);
@@ -791,10 +795,15 @@ export default function JourneyMap(props:Props){
                     if(distance<(watch?7.1:room?1.4:3.1) || !room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance});
                 }});
             }
-            if(meadow){
+            if(a.kind==='road'){
                 const clock=motion.matches?0:now;
                 let visible=0;
-                for(const pet of flock(p.x,p.y,motion.matches?0:dt,mask,a)){
+                const awake=!live.current.locked && now-arrived>WILD_ARRIVAL_GRACE_MS && !document.hidden;
+                for(const pet of flock(p.x,p.y,live.current.locked?0:dt,mask,a,awake,j.wildVisit?.slots??{})){
+                    if(pet.contact && walking.current)stopWalking();
+                    if(pet.contact&&!walking.current&&!stride&&now-attemptAt>3500){
+                        attemptAt=now;stopWalking();live.current.onWild(pet.slot);
+                    }
                     const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
                     const extent=figureHeight*(pet.bird?.82:.54);
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
@@ -805,11 +814,11 @@ export default function JourneyMap(props:Props){
                         shade(xx,yy,extent*.65,extent*.22);
                         paintPet(c,sheet,xx,yy,extent,pet.angle,pet.moving,clock+pet.slot*184);
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
-                        if(selectedWild.current===pet.slot)captions.push({text:(pet.bird?'Reed Heron':'Snow Rabbit')+' · '+(wildDecisions.level===null?'Level pending':'Lv '+wildDecisions.level),x:xx,y:yy-extent-12,distance:0});
+                        if(pet.alert||selectedWild.current===pet.slot)captions.push({text:(pet.bird?'Reed Heron':'Snow Rabbit')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
                     }});
                 }
                 if(el.dataset.wildCount!==String(visible))el.dataset.wildCount=String(visible);
-                if(lights)for(let n=0;n<12;n++){
+                if(meadow&&lights)for(let n=0;n<12;n++){
                     const x=sx(32+n*3.73)+Math.sin(clock/2600+n)*11,y=sy(30+n%8)+Math.cos(clock/2300+n)*9;
                     floodbellLight(c,lights,2,x,y,10,10,.65);
                 }
@@ -943,7 +952,12 @@ export default function JourneyMap(props:Props){
                 ??a.sites.find(s=>{const sill=walkingExitTile(a,s);return sill&&siteAvailable(s,j)&&journeyDistance(sill,tile)===0;});
             const wild=paintedFigures.current.findLast(f=>f.wild!==undefined&&x>=f.left&&x<=f.right&&y>=f.top&&y<=f.bottom);
             selectedWild.current=wild?.wild;
-            if(!site&&wild)return;
+            if(!site&&wild?.wild!==undefined){
+                const pet=meadowSlot(a.id,wild.wild);
+                if(pet && !props.locked && inMeadow(pet.home,j.position.x,j.position.y,3.5))props.onWild(wild.wild);
+                else setCallout('Walk into the field to approach.');
+                return;
+            }
             const from=approachPosition();
             if(site&&journeySiteDistance(site,from)<=1){inspectNearbySite(site);return;}
             stopWalking();destination.current=site??null;

@@ -52,6 +52,8 @@ import { journeyCompanionRecords } from './_journey-battle.js';
 import { settleJourneyTraining } from './_journey-training.js';
 import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journey.js';
 
+import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
+
 const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
 
 /**
@@ -225,12 +227,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const {journey}=await readFirstPactProgress(playerName);
             return res.status(200).json({companions:journey?journeyCompanionRecords(journey,character):[]});
         }
+        if(action==='journey-wild'){
+            const result=await openMeadowBinding(playerName,body.area,body.slot,body.revision);
+            return res.status(200).json({...result,journeyChoices:journeyOptions(character,result.progress.journey)});
+        }
         if(action==='journey-heartbeat'){
             const current=await readFirstPactProgress(playerName);
             return res.status(200).json({roster:current.journey?visitJourney(playerName,tab,current.journey,Date.now(),character):null,
                 invitation:await roadInvitation(playerName),sparRoom:current.journey?.spar?.room??null});
         }
         if (action.startsWith('journey-')) {
+            if(action!=='journey-state'&&action!=='journey-enter'&&await kv.get<{journeyArea?:string}>('pet-encounter-active:'+playerName).then(active=>active?.journeyArea))throw new JourneyError('Finish the wild encounter first.');
             if(action==='journey-invite'||action==='journey-answer'){
                 if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
                 else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true);
@@ -395,6 +402,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             progress,
             ...(action.startsWith('journey-') ? { journeyChoices: journeyOptions(grantedCharacter ?? character,progress.journey) } : {}),
             ...(action.startsWith('journey-') && progress.journey && tab ? {roster:visitJourney(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
+            ...(['journey-state','journey-enter'].includes(action)?{binding:await pendingMeadowBinding(playerName,progress)}:{}),
             ...(exhibition ? { exhibition } : {}),
             ...(mainReplayed === undefined && aftermathReplayed === undefined
                 ? {}

@@ -40,7 +40,9 @@ const LiveArena=lazy(()=>import('../components/PetTacticsArena').then(m=>({defau
 const DrillArena=lazyWithRetry(()=>import('./first-pact/JourneyDrill'));
 type Props={character:Character;sharedImages:Record<string,string>;onExit:()=>void;onHospital?:()=>void;onWorldOpponent?:(name:string)=>Promise<void>;onBattleActiveChange?:(active:boolean)=>void;
     onFullscreenActiveChange?:(active:boolean)=>void;onVersionedCharacter?:(c:Character,version:number)=>boolean};
-type Reply={progress:FirstPactProgress;journeyChoices:JourneyChoice[];character?:Character;_saveVersion?:number;roster?:RoadRoster;exhibition?:FirstPactExhibitionView;previousBattle?:string;
+type FieldBinding={token:string;pet:import('../types/pet').Pet};
+import {WildPetBinding} from '../lib/wild-pet-binding-loader';
+type Reply={binding?:FieldBinding|null;progress:FirstPactProgress;journeyChoices:JourneyChoice[];character?:Character;_saveVersion?:number;roster?:RoadRoster;exhibition?:FirstPactExhibitionView;previousBattle?:string;
     invitation?:{from:string;expires:number}|null;sparRoom?:string|null};
 type Panel='world'|'atlas'|'journal'|'keepsake'|'companions'|'party'|'formation'|'talk'|'rest'|'desk'|'growth'|'exit'|'traveler';
 const titleCase=(s:string)=>s[0].toUpperCase()+s.slice(1);
@@ -126,6 +128,7 @@ function Journey(props:Props){
     const [replay,setReplay]=useState<{id:string;page:number}|null>(null);
     const conceding=useRef(false),[concession,setConcession]=useState<{pending:boolean;error:string|null}>({pending:false,error:null});
     const [retry,setRetry]=useState(0),[line,setLine]=useState(0);
+    const [binding,setBinding]=useState<FieldBinding|null>(null);
     const apply=useRef(onVersionedCharacter);
     const carriedPets=useRef(character.pets);
     useEffect(()=>{carriedPets.current=character.pets;},[character.pets]);
@@ -141,6 +144,7 @@ function Journey(props:Props){
     const adopt=useCallback((data:Reply)=>{
         if(!alive.current)return;
         if(data.character&&data.character.name===character.name&&data._saveVersion)apply.current?.(data.character,data._saveVersion);
+        if(data.binding!==undefined)setBinding(data.binding);
         latest.current=data;setReply(data);if(data.roster)setRoster(data.roster);
     },[character.name]);
     const post=useCallback((action:string,extra:Record<string,unknown>={})=>request<Reply>('/api/first-pact/state',{
@@ -533,11 +537,15 @@ function Journey(props:Props){
             <nav aria-label="Journey"><button onClick={()=>setPanel('atlas')}><img src="/ui/icon-96/map.webp" alt=""/>Atlas</button>
             <button onClick={()=>setPanel('journal')}><img src="/ui/icon-96/scroll.webp" alt=""/>Journal</button>
             <button onClick={()=>setPanel('exit')}><img src="/ui/icon-96/gate.webp" alt=""/>Tower</button></nav></header>
-        <JourneyMap journey={j} mark={localAtlasMark(j,marked)} locked={Boolean(j.scene||replay||battle||drill||drillRecap||sparRoom||invitation||panel!=='world'||recap||j.fight)}
+        <JourneyMap journey={j} mark={localAtlasMark(j,marked)} onWild={slot=>{if(!lock.current&&!binding)void act('wild',{slot,area:area.id});}} locked={Boolean(binding||j.scene||replay||battle||drill||drillRecap||sparRoom||invitation||panel!=='world'||recap||j.fight)}
             speaker={panel==='talk'||panel==='rest'||panel==='formation'?site??undefined:undefined}
             sharedImages={sharedImages} self={{name:character.name,avatarImage:character.avatarImage,playerModel:character.playerModel,starterWorldModel:readStarterWorldModel(character.starterWorldModel,character.avatarImage)}}
             peers={roster?.area===area.id?roster.travelers:[]}
             onWalk={tiles=>act('walk',{tiles})} onSite={s=>void inspect(s)} onPeer={p=>{setPeer(p.name);setInviteSent('');setPanel('traveler');}}/>
+        {binding&&<Suspense fallback={<p role="status">Preparing the encounter…</p>}><WildPetBinding character={character}
+            sharedImages={sharedImages} pet={binding.pet} token={binding.token}
+            onVersionedCharacter={(next,version)=>onVersionedCharacter?.(next,Number(version))??false}
+            onResolved={()=>{setBinding(null);void act('state');}}/></Suspense>}
         {roadCue&&worldNotice&&!activeScene&&<p className="journey-field-reply" role="status">{roadCue}</p>}
         <div className="journey-status"><span>{seals} / 6 seals</span>{j.party.length&&!j.lobbyReturn
             ?<button type="button" className="journey-party-link" onClick={event=>{

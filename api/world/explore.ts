@@ -213,6 +213,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (activeDungeon?.entry === 'free' && activeDungeon.token && !activeDungeon.exploreReceiptId) {
                     return { ok: false as const, status: 409, error: 'pending-dungeon-discovery' };
                 }
+                if(activePet?.journeyArea)return {ok:false as const,status:409,error:'Finish the wild encounter in the Six Shrines.'};
                 if (activePet && activePet.playerName.toLowerCase() === playerName.toLowerCase()) {
                     if (activePet.outcome === 'miss') {
                         if (activePet.requestId !== requestId

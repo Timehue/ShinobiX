@@ -7,6 +7,7 @@ export const PET_ENCOUNTER_POINTER_TTL_SECONDS = 32 * 24 * 60 * 60;
 export type PetEncounterPointer = {
     playerName: string;
     requestId: string;
+    journeyArea?:string;
     outcome: 'hit' | 'miss';
     token?: string;
     pet?: Record<string, unknown>;
@@ -121,6 +122,7 @@ export function cleanPetEncounterPointer(raw: unknown): PetEncounterPointer | nu
         playerName: value.playerName,
         requestId,
         outcome,
+        ...(typeof value.journeyArea==='string'?{journeyArea:value.journeyArea}:{}),
         ...(outcome === 'hit' ? { token, pet: pet! } : {}),
         sector,
         mintedAt,

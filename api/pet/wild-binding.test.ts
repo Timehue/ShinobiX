@@ -98,6 +98,37 @@ async function post(handler: Handler, body: Json, headers: Record<string, string
 }
 
 describe('server-authoritative wild binding', { concurrency: false }, () => {
+    it('opens a meadow slot through normal binding, spends a Beast Seal and stores the capture once',async()=>{
+        const {openMeadowBinding}=await import('../first-pact/_journey-binding.js');
+        const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+        const {newJourney}=await import('../../shared/first-pact-journey.js');
+        const {meadowSlot}=await import('../../shared/first-pact-meadows.js');
+        const area='floodbell-road',slot=2,animal=meadowSlot(area,slot)!;
+        const [x,y]=animal.home,journey={...newJourney(),position:{area,x,y},scene:null,party:['owned-fox-001']};
+        const progress={...createFirstPactProgress(),journey},key='first-pact:'+player;
+        await kv.del('pet-encounter-active:'+player);
+        await kv.set(key,progress);
+        await assert.rejects(openMeadowBinding(player,area,5,0));
+        await kv.set(key,{...progress,journey:{...journey,position:{area,x:x+8,y}}});
+        await assert.rejects(openMeadowBinding(player,area,slot,0));
+        await kv.set(key,progress);
+        const {binding}=await openMeadowBinding(player,area,slot,0);
+        assert.equal(binding.pet.name,catalog[animal.template].name);
+        assert.equal((await openMeadowBinding(player,area,slot,0)).binding.token,binding.token);
+        const stale=await kv.get(key);
+        await kv.set(key,progress);
+        assert.equal((await post(wildHandler,{action:'start',token:binding.token})).status,409);
+        await kv.set(key,stale);
+        const started=await post(wildHandler,{action:'start',petId:'owned-fox-001',token:binding.token});
+        assert.equal(started.status,200,JSON.stringify(started.body));
+        const attempt={action:'capture',sealId:'beast-seal-reinforced',attemptId:'meadow_bind_once',token:binding.token};
+        assert.equal((await post(wildHandler,attempt)).status,200);
+        await post(wildHandler,attempt);
+        const save=await kv.get<{character:{pets:Json[];itemStacks:Json[]}}>('save:'+player);
+        assert.equal(save?.character.pets.filter(p=>p.id===binding.pet.id).length,1);
+        assert.equal(save?.character.itemStacks.find(s=>s.itemId===attempt.sealId)?.count??0,0);
+        await assert.rejects(openMeadowBinding(player,area,slot,1));
+    });
     it('connects a freshly minted discovery to a scaled battle and level-1 capture', async () => {
         const startEncounter = (await import('./encounter-start.js')).default as unknown as Handler;
         const { onlineStore } = await import('../_realtime/online-store.js');

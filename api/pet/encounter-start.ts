@@ -106,6 +106,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { error: 'These tracks have gone cold.', status: 409, reason: 'trail-cold' };
             }
             const active = cleanPetEncounterPointer(await kv.get(activeKey));
+            if(active?.journeyArea)return {error:'Finish the wild encounter in the Six Shrines.',status:409};
             if ((caravanRunId || trackerTrailId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
             if (active && active.playerName.toLowerCase() === playerName.toLowerCase()) {
                 let activeReceipt: PetAttemptReceipt = cleanReceipt(await kv.get(

@@ -1,3 +1,4 @@
+import {inMeadow,meadowSlot} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
 import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-world';
 // The mask carries the road and banks. The paint retains its native brushwork as the player zooms.
@@ -70,53 +71,45 @@ export function floodbellLight(c:CanvasRenderingContext2D,img:HTMLImageElement,i
     const unit=img.naturalWidth/2;
     c.save();c.globalAlpha*=strength;c.drawImage(img,i%2*unit,Math.floor(i/2)*unit,unit,unit,x,y,w,h);c.restore();
 }
-export const wildDecisions={level:null,captureOdds:null,respawnMs:null,holdingLimit:null};
-const feedingGrounds=[[29,30,43,40],[55,29,73,35],[88,53,107,65]];
-type Forager={x:number;y:number;angle:number;route:Tile[];rest:number;visit:number};
+type Forager={x:number;y:number;angle:number;route:Tile[];rest:number;visit:number;intent:number;alert:boolean};
 export function floodbellFlock(){
     const actors:Forager[]=[];
     let previous:Uint8Array|undefined;
-    let zones:Tile[][]=[];
-    return (px:number,py:number,dt:number,mask:Uint8Array,area:JourneyArea)=>{
-        if(previous!==mask){
-            previous=mask;actors.length=0;
-            zones=feedingGrounds.map(([left,top,right,bottom])=>{
-                const tiles:Tile[]=[];
-                for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)if(mask[y*area.width+x])tiles.push([x,y]);
-                return tiles;
-            });
-        }
-        return Array.from({length:10},(_,slot)=>{
-            const group=slot<4?0:slot<7?1:2,zone=zones[group],bird=group===1||slot===9;
-            const pick=(visit:number)=>{
-                const hash=Math.sin(slot*63.9+visit*81.7+.36)*43758.5;
-                return zone[Math.floor((hash-Math.floor(hash))*zone.length)];
-            };
-            const start=pick(0),pet=actors[slot]??={x:start[0],y:start[1],angle:slot,rest:slot*120,route:[],visit:0};
+    return (px:number,py:number,dt:number,mask:Uint8Array,area:JourneyArea,awake:boolean,gone:Record<string,string>)=>{
+        if(previous!==mask){previous=mask;actors.length=0;}
+        return Array.from({length:5},(_,slot)=>{
+            const animal=meadowSlot(area.id,slot)!;
+            const {home,bird,disposition}=animal;
+            const [hx,hy]=home;
+            const pet=actors[slot]??={x:hx+slot%2,y:hy,angle:slot,route:[],rest:slot*450,visit:0,intent:0,alert:false};
             const near=Math.hypot(px-pet.x,py-pet.y);
+            const notice=awake && disposition==='territorial' && (pet.alert?inMeadow(home,px,py,6):near<=3);
+            if(notice!==pet.alert){pet.route=[];pet.rest=0;pet.intent=0;pet.alert=notice;}
+            if(notice){pet.intent+=dt;pet.angle=Math.atan2(px-pet.x,py-pet.y);}
             pet.rest=Math.max(0,pet.rest-dt);
-            if(dt&&!pet.route.length&&(!pet.rest||!bird&&near<1.3)){
+            if(dt && !pet.route.length && !pet.rest && (!notice||pet.intent>=650)){
                 const from:Tile=[Math.round(pet.x),Math.round(pet.y)];
-                let to=pick(++pet.visit);
-                if(!bird&&near<1.8){
-                    for(let k=0;k<3;k++){
-                        const next=pick(++pet.visit);
-                        if(Math.hypot(next[0]-px,next[1]-py)>Math.hypot(to[0]-px,to[1]-py))to=next;
-                    }
+                const cells:Tile[]=[];
+                for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++){
+                    if(inMeadow(home,x,y,2)&&mask[y*area.width+x])cells.push([x,y]);
                 }
-                const [l,t,r,b]=feedingGrounds[group];
-                pet.route=journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>x<l||x>r||y<t||y>b);
-                pet.rest=2100+slot*143;
+                let to=cells[(++pet.visit*7+slot*3)%cells.length]??home;
+                if(notice||disposition==='wary'&&near<2.2){
+                    const sign=notice?1:-1;
+                    to=cells.sort((a,b)=>sign*(Math.hypot(a[0]-px,a[1]-py)-Math.hypot(b[0]-px,b[1]-py)))[0]??home;
+                }
+                pet.route=journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>!inMeadow(home,x,y,2));
+                pet.rest=notice?120:1600+slot*190;
             }
-            const next=pet.route[0],moving=!!next&&dt>0&&(!bird||near>1.35);
-            if(moving){
-                const dx=next[0]-pet.x,dy=next[1]-pet.y,d=Math.hypot(dx,dy),stride=dt*(bird?.00165:.00215);
-                if(d>.001)pet.angle=Math.atan2(dx,dy);
-                if(d<=stride){pet.x=next[0];pet.y=next[1];pet.route.shift();}
-                else{pet.x+=dx*stride/d;pet.y+=dy*stride/d;}
-            }else if(bird&&near<1.8)pet.angle=Math.atan2(px-pet.x,py-pet.y);
-            return {slot,x:pet.x,y:pet.y,bird,moving,angle:pet.angle};
-        });
+            const next=pet.route[0],moving=Boolean(next && dt>0);
+            if(next && moving){
+                const dx=next[0]-pet.x,dy=next[1]-pet.y,dist=Math.hypot(dx,dy),stride=dt*(notice?.003:.0018);
+                if(dist>.001)pet.angle=Math.atan2(dx,dy);
+                if(dist<=stride){pet.x=next[0];pet.y=next[1];pet.route.shift();}
+                else{pet.x+=dx*stride/dist;pet.y+=dy*stride/dist;}
+            }
+            return {slot,x:pet.x,y:pet.y,bird,moving,angle:pet.angle,alert:notice,contact:notice&&pet.intent>=650&&near<=.95};
+        }).filter(pet=>!gone[pet.slot]);
     };
 }
 export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number){

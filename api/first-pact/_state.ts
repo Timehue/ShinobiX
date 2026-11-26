@@ -27,7 +27,7 @@ import {
     type FirstPactWorldPosition,
 } from "../../shared/first-pact-contract.js";
 
-const FIRST_PACT_STATE_TTL_SECONDS = 5 * 365 * 24 * 60 * 60;
+export const FIRST_PACT_STATE_TTL_SECONDS = 5 * 365 * 24 * 60 * 60;
 
 export const firstPactStateKey = (playerName: string) => `first-pact:${playerName}`;
 export const standingCourtReceiptKey = (playerName: string, proofId: string) =>
@@ -92,6 +92,9 @@ export async function updateFirstPactProgress(
                 ? createFirstPactProgress(now)
                 : normalizeFirstPactProgress(stored, now);
             const next = normalizeFirstPactProgress(update(current), now);
+            if(next.journey && next.journey.position.area !== current.journey?.position.area) {
+                next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{}}};
+            }
             if (await kv.compareSet(key, stored, next, { ex: FIRST_PACT_STATE_TTL_SECONDS })) {
                 return next;
             }
