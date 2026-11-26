@@ -197,7 +197,7 @@ const reviewedJourneyArt = [
     'lamp-walk-understory', 'chalkstep-rescue-ward', 'salt-quay-dry-berth',
     'north-sill-stove-room', 'lowbank-punt-bowls', 'wickbridge-wick-chest',
     'embervault-rescue-gallery', 'embervault-rockfall', 'skyweir-weather-hall', 'skyweir-pass-bar', 'skyweir-chart-desk', 'lanternwood-lamp-gallery', 'lanternwood-pear-lamp', 'lanternwood-west-shutter', 'siv-pear-kitchen', 'siv-pear-table', 'siv-place-settings', 'orchard-picker-bunk', 'kiln-night-watch', 'reedglass-sluice-house', 'reedglass-inspection-deck', 'saltwake-pilot-station', 'saltwake-rescue-berth', 'sheet-loft-room', 'kozo-wet', 'kozo-pressed', 'kozo-dry', 'court-register-hall', 'saltwake-town-map', 'saltwake-town-soil', 'saltwake-town-wear', 'salt-quay-bulkhead', 'embervault-road-map', 'embervault-road-open', 'embervault-road-soil', 'embervault-road-wear', 'echo-lamp-cut', 'echo-chalk-bench', 'echo-cut-blocks', 'echo-gorse', 'echo-haul-cart', 'echo-haul-ground', 'echo-spoil', 'millrace-bucket-wheel', 'millrace-headrace', 'reedglass-road-map', 'reedglass-road-open', 'reedglass-road-soil', 'reedglass-road-wear',
-    // Individual field and room reviews through Signal Notch.
+    // Individually reviewed fields and rooms.
     'cartwright-slate-yard', 'chain-bait-pier', 'chain-packet-pier', 'chain-pan-pier',
     'chain-shell-bank', 'chalkstep-cut-yard', 'chalkstep-dressed-blocks', 'chalkstep-lintel-frame',
     'chalkstep-trough', 'chalkstep-verge', 'court-plaza-furniture', 'family-launch-slip',
@@ -221,8 +221,9 @@ const reviewedJourneyArt = [
     'skyweir-town-soil', 'skyweir-town-wear', 'switchback-sun-shelf', 'tile-oven',
     'tile-yard-map', 'tile-yard-open', 'tile-yard-soil', 'tile-yard-wear',
     'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
+    'wick-dripstone-pool', 'shaft-speaking-gallery', 'salt-quay-rescue-deck',
 ];
-const maxReviewedJourneyArtBytes = 30_294_196 + 64 * 1024;
+const maxReviewedJourneyArtBytes = 31_377_138 + 64 * 1024;
 const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
