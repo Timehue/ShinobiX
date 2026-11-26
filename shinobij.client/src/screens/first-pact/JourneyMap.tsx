@@ -805,7 +805,7 @@ export default function JourneyMap(props:Props){
                         attemptAt=now;stopWalking();live.current.onWild(pet.slot);
                     }
                     const xx=sx(pet.x),yy=sy(pet.y)+size*.34;
-                    const extent=figureHeight*(pet.bird?.82:.54);
+                    const extent=figureHeight*(pet.bird?.82:.76);
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
                     const sheet=artwork(pet.bird?'slipway-heron':'slipway-rabbit');
                     if(!sheet)continue;
