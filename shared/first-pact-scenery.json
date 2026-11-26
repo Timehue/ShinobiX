@@ -447,6 +447,7 @@
     ]
   },
   "siv-yard": {
+    "groundInset": ["siv-press-yard",5.1,10.6,17,12],
     "sites": {},
     "beds": [],
     "stops": [
