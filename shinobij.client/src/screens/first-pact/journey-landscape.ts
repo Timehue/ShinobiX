@@ -1,6 +1,7 @@
 import { fieldScenery, inMillrace, millraceRoadSurface, journeyWalkMask, type JourneyArea, type JourneySite, type Tile } from '../../../../shared/first-pact-journey-world';
 import { JOURNEY_ROADS } from '../../../../shared/first-pact-journey';
 
+import {saltPanCoast} from '../../../../shared/first-pact-salt-shore';
 import {roadMeadows,inMeadow} from '../../../../shared/first-pact-meadows';
 
 type Material = 'ground' | 'path' | 'water' | 'brine' | 'deck' | 'bank' | 'floor' | 'wall' | 'ledge';
@@ -64,7 +65,7 @@ function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored
                 if(walk && x>=26 && y>=22)return 'deck';
                 if(walk)break;
                 if(x>=13 && x<=32 && y>=10 && y<=21)return 'brine';
-                water = y>24 || x>35 && y>7 || x<10 && y>18+wave*.4;
+                water = y>24 || x+.5>saltPanCoast(y+.5) && y>7 || x<10 && y>18+wave*.4;
                 break;
             }
         }

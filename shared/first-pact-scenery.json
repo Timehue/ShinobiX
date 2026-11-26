@@ -513,7 +513,7 @@
     ]
   },
   "salt-pans": {
-    "groundInset": ["salt-evaporation-beds",9,6,27,19],
+    "groundInset": ["salt-evaporation-beds",9,6,38,19],
     "groundPieces": [["salt-loading-apron",25,18,21,9]],
     "sites": {
       "basket": [32,9,33,9],
