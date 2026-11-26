@@ -26,7 +26,7 @@ function span(c:CanvasRenderingContext2D,rows:string[],wood:CanvasPattern,mail:b
     }
 }
 
-export function shoreTerrain(c:CanvasRenderingContext2D,area:JourneyArea,rows:string[],pattern:Pattern,restored:boolean){
+export function shoreTerrain(c:CanvasRenderingContext2D,area:JourneyArea,rows:string[],pattern:Pattern){
     shoreGround(c,rows,pattern,area.id==='fry-pools');
     // Reeds grow out of the silt at the waterline, clear of landings and doors.
     for(const [y,row] of rows.entries())for(let x=0;x<row.length;x++){

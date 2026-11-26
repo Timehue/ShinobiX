@@ -73,7 +73,7 @@ export function siteTerrain(a:JourneyArea,restored:boolean,inside:HTMLImageEleme
     if(isJourneyShore(a.id)){
         const shoreFrames:Record<number,number>={0:0,1:1,2:3,7:3,9:1,12:2};
         shoreTerrain(c,a,pad?postHeadland(rows,pad):rows,frame=>detail&&frame in shoreFrames
-            ?naturalPattern(c,detail,shoreFrames[frame],2):naturalPattern(c,outside,frame),restored);
+            ?naturalPattern(c,detail,shoreFrames[frame],2):naturalPattern(c,outside,frame));
         c.translate(pad*32,pad*32);
         for(const [art,x,y,width,height,state] of plan.props){
             if(state && (state==='won')!==restored)continue;
