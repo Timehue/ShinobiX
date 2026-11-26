@@ -11,6 +11,10 @@ import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
  *  Lazy chunks only: packed data gzips worse, so startup modules stay literal. */
 const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]> = [
     // The journal, mission lists and walkable map landmarks are opened on demand.
+    ['/src/lib/hollow-rifts.ts', ['REPEAT_REPORTS', 'FIRST_CLEAR_REACTIONS']],
+    ['/src/lib/vn-presentation.ts', ['ASHEN_CHAPTER']],
+    ['/src/lib/hunt-encounter.ts', ['SIGNS']],
+    ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
     ['/src/lib/coast-journal-art.ts', ['rewards']],
     ['/src/data/missions.ts', ['builtinFetchMissions', 'builtinHuntMissions']],
     ['/src/lib/first-pact-world.ts', ['FIRST_PACT_ARCHITECTURE', 'FIRST_PACT_KENNEL_STRUCTURES', 'FIRST_PACT_NPCS']],
