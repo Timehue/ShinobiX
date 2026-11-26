@@ -489,21 +489,27 @@
     ]
   },
   "tile-yard": {
+    "groundInset": ["kiln-firing-yard",0,0,35,24],
+    "alignments": [
+      [[3,14],[7,14],[10,13],[12,10],[14,8],[18,7],[22,7],[25,8],[25,11],[24,15],[25,18],[27,20],[31,20]],
+      [[10,13],[11,16],[12,19],[11,22],[12,24],[16,24],[19,23],[21,21],[21,18],[23,16],[25,16]],
+      [[12,24],[5,24]]
+    ],
     "stops": [
       {"id":"to-west-shaft","kind":"door","name":"Take the tile steps to the west shaft","tile":[5,24],"target":{"area":"west-shaft","x":4,"y":3},"seal":3,"passage":"tile-hoist","workSide":true,"paint":[5,22],"approach":[5,23],
        "text":"A sling of roof tiles hangs over the steps. The brake cord is too far from the handle for you to reach both.","after":"The sling rests on its blocks. There’s room to walk down the steps beside it."}
     ],
     "sites": {
       "potter": [26,8,25,8],
-      "kiln-bed": [27,17,27,18],
+      "kiln-bed": [28,17,28,18],
       "to-embervault-road": [3,12,3,13]
     },
     "beds": [[26,8]],
     "props": [
       ["road-landmarks",7,10,2.45,2.45,3],
-      ["road-landmarks",29,9,2.45,2.45,3],
-      ["road-landmarks",30,12,2.45,2.45,3],
-      ["road-landmarks",24,24,2.45,2.45,3,"before"]
+      ["kiln-drying-rack",29,9,2.8,1.9],
+      ["kiln-drying-rack",30.5,12,2.35,1.6],
+      ["kiln-drying-rack",24,24,2.45,1.67,null,"before"]
     ]
   },
   "salt-pans": {

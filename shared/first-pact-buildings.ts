@@ -5,7 +5,7 @@ const sizes = {
     home:[8,6.22], workshop:[8.3,5.65], market:[6.5,4.52], healer:[7.7,5.79],
     mill:[8.8,6.65], shrine:[8,7.67], arena:[15.4,8.54], 'rope-shed':[10.2,5.8], 'wick-mouth':[6.6,4.4],
     'siv-house':[8,6.16], 'wickbridge-workshop':[8.3,5.92], 'hatchery-shed':[7.7,6.25], 'lunch-shed':[7.8,4.95],
-    'quarry-steps':[8.45,3.95], 'saltwake-market':[6.5,5.15],
+    'tile-oven':[8.3,5.65], 'quarry-steps':[8.45,3.95], 'saltwake-market':[6.5,5.15],
 } as const;
 export type JourneyBuilding = {art:keyof typeof sizes; x:number; y:number; width:number; height:number; entrance?:JourneySite};
 
@@ -57,7 +57,7 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
             add('home',29.2,28);
             add('siv-house',2.85,18.35,4.05,5.25);
             break;
-        case 'tile-yard': add('workshop',15,6);add('home',32,18.8);break;
+        case 'tile-yard': add('tile-oven',15,6);add('home',32,18.8);break;
         case 'salt-pans': add('workshop',29.5,21.35,4.42,6.5);break;
         case 'tournament':
             add('arena',62,23.9);add('workshop',22,44);add('saltwake-market',99,68);
