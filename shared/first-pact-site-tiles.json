@@ -277,12 +277,12 @@
   },
   "picking-shed": {
     "rows": [
-      "  ||||!|||||", " |wwwwwwwww|", " |wwwwwwWWW|", " |wTTwwwWWW|", " |wTTwwwwww|",
-      " |wttwwwWww|", " |wttwwwwww|", " |wwwwwwwww|", " |||||d|||||", ""
+      "  ||||!|||||", " |WWWWWWWWW|", " |WWWwwwWWW|", " |WWWwwwWWW|", " |WWWwwwwww|",
+      " |WWWwwwWww|", " |WWWwwwwww|", " |WWWwwwwww|", " |||||d|||||", ""
     ],
-    "props":[["bed",3,4,2.15,2.45],["rack",9,2,3,2],["mail",8,3,1.35,1.2]],
+    "props":[["bed",4,5,2.15,2.45]],
     "stops":[
-      {"id":"bunk","kind":"refuge","style":"cot","name":"Quilt by the window","tile":[3,5],"approach":[3,5],"paint":[3,4],"text":"Someone has sewn a square of flour sack over the worn part of the quilt. There’s an empty bowl peg by the bed.","after":"Your bowl hangs by the bed. The window is open a crack."},
+      {"id":"bunk","kind":"refuge","style":"cot","name":"Quilt by the window","tile":[5,5],"approach":[5,5],"paint":[4,5],"text":"Someone has sewn a square of flour sack over the worn part of the quilt. There’s an empty bowl peg by the bed.","after":"Your bowl hangs by the bed. The window is open a crack."},
       {"id":"picker","kind":"person","name":"Pear picker","tile":[8,6],"approach":[8,6],"paint":[8,5],"text":"“Have a pear. The little holes are from moths. See that low branch outside? That’s where the hawk waits for them.”","after":"“Siv brought my basket back. Took her half the usual time. Go west along the last row and you’ll see her gate.”"}
     ]
   },

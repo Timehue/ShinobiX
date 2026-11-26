@@ -52,7 +52,8 @@ type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
-const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;shutter?:string;fixtures?:Record<string,string>}|undefined>={
+const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;shutter?:string;peg?:[number,number];fixtures?:Record<string,string|null>}|undefined>={
+    'picking-shed':{art:'orchard-picker-bunk',left:-2,top:-5,width:17,height:16,peg:[4.42,.29],fixtures:{bed:null}},
     'siv-kitchen':{art:'siv-pear-kitchen',left:-1,top:-5,width:16,height:16,fixtures:{desk:'siv-pear-table'}},
     'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,shutter:'lanternwood-west-shutter'},
     'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
@@ -501,6 +502,7 @@ export default function JourneyMap(props:Props){
                     }
                 }else if(materials&&terrain)c.drawImage(siteTerrain(a,restored,materials,terrain,surface?artwork(surface):null),-left*size,-top*size,a.width*size,a.height*size);
                 for(const [art,x,y,width,height,state] of plan.props){
+                    if(interior&&paintedRoom?.fixtures?.[art]===null)continue;
                     if(state && (state==='won')!==restored)continue;
                     if(x+width<minX||x-width>maxX||y<minY||y-height>maxY)continue;
                     const bridge=art==='hatchery-bridge';
@@ -825,7 +827,15 @@ export default function JourneyMap(props:Props){
                         if(wading)c.restore();
                         if(active)hit(extent*.65,extent);
                     }
-                    else if(s.style==='cot'){hit(size*1.08,size*2.45);captionY=yy-size*2.6;}
+                    else if(s.style==='cot'){
+                        const peg=paintedRoom?.peg;
+                        const bowls=peg&&j.refuge.area===a.id&&artwork('siv-place-settings');
+                        if(peg&&bowls){
+                            const cell=bowls.naturalWidth/2,bw=stepX*.43,bh=bw*bowls.height/cell;
+                            c.drawImage(bowls,cell,0,cell,bowls.height,sx(peg[0])-bw/2,sy(peg[1])-bh,bw,bh);
+                        }
+                        hit(size*1.08,size*2.45);captionY=yy-size*2.6;
+                    }
                     else if(s.id==='bed'){caption='Rest at home';}
                     else{
                         const kind=journeyFigure(s);
