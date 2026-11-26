@@ -112,7 +112,7 @@ const FROZEN = {
         // Echoes of War campaign record — non-combat bookkeeping.
         'echoesOfWar', 'keeperPath', 'echoesWitnessChoices', 'eraJourneys',
         // First Pact Aura Stone payout stamp (first-pact/state), 2026-10-26.
-        'firstPactAuraPaid',
+        'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
         'rankedWins', 'rankedLosses', 'rankedSeasonSettlementReceipts', 'pvpRewardSettlementReceipts',
         'petRankedSettlementStamp', 'playerRankedSettlementStamp', 'vanguardRewardSettlementStamp', 'warDeclarationFundingReceipts', 'warMercenaryHireReceipts',
         'aiFightRewardSettlements', 'combatMissionClaimSettlements',
@@ -246,7 +246,7 @@ const FROZEN = {
         'riftFirstClears', 'riftQuestBossReceipt',
         // First Pact Aura Stone payout stamp: only first-pact/state writes it,
         // in the same save write as the stones (2026-10-26).
-        'firstPactAuraPaid',
+        'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
     ],
     PROGRESSION_ENTITLEMENT_CHARACTER_FIELDS: [
         'auraSphereLevel', 'redeemedAuraFeeds', 'battleTowerAscension', 'rankedSeasonsWon',

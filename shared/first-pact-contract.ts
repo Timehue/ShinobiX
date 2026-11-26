@@ -7,11 +7,13 @@
  * world UI and the authoritative battle entry from drifting apart.
  */
 
-export const FIRST_PACT_MIN_LEVEL = 100;
+import type { JourneyProgress } from './first-pact-journey.js';
+
+export { FIRST_PACT_MIN_LEVEL } from './first-pact-entry.js';
 export const FIRST_PACT_FIELD_SIZE = 2;
 export const FIRST_PACT_RESERVE_SIZE = 2;
 export const FIRST_PACT_TEAM_SIZE = FIRST_PACT_FIELD_SIZE + FIRST_PACT_RESERVE_SIZE;
-export const FIRST_PACT_PROGRESS_VERSION = 9;
+export const FIRST_PACT_PROGRESS_VERSION = 10;
 export const FIRST_PACT_WORLD_WIDTH = 84;
 export const FIRST_PACT_WORLD_HEIGHT = 56;
 
@@ -518,6 +520,7 @@ export type FirstPactAftermathId = typeof FIRST_PACT_AFTERMATH_IDS[number];
 
 export type FirstPactProgress = {
     version: typeof FIRST_PACT_PROGRESS_VERSION;
+    journey?: JourneyProgress;
     enteredAt: number;
     lastVisitedAt: number;
     chapter: 0 | 1 | 2 | 3 | 4;
@@ -703,6 +706,8 @@ export function normalizeFirstPactProgress(value: unknown, now = Date.now()): Fi
     return {
         version: FIRST_PACT_PROGRESS_VERSION,
         enteredAt: finiteInt(source.enteredAt, now, 0, Number.MAX_SAFE_INTEGER),
+        ...(source.version === 10 && source.journey && typeof source.journey === 'object'
+            ? { journey: source.journey as JourneyProgress } : {}),
         lastVisitedAt: finiteInt(source.lastVisitedAt, now, 0, Number.MAX_SAFE_INTEGER),
         chapter: finiteInt(source.chapter, 0, 0, 4) as 0 | 1 | 2 | 3 | 4,
         mainStep,
@@ -828,15 +833,17 @@ export function firstPactWritOpen(progress: FirstPactProgress, id: unknown): boo
  * being trusted to award any of it.
  */
 export function firstPactEarnedTitleKeys(progress: FirstPactProgress): string[] {
-    if (progress.mainStep !== "complete") return [];
+    if (!firstPactStandingCourtOpen(progress)) return [];
     const keys = ["complete"];
     if (progress.mainQuest.pactVow) keys.push(progress.mainQuest.pactVow);
     const everyWrit = FIRST_PACT_DISTRICT_WRITS.every((writ) => progress.writs.includes(writ.id));
     if (everyWrit && progress.stableQuest.status === "complete") keys.push("thorough");
     if (progress.standingCourt.clears > 0) keys.push("standing");
     if (progress.exhibition.clears > 0) keys.push("exhibition");
-    if (progress.replays.unbrokenClears > 0) keys.push("unbent");
-    if (progress.replays.hardUnbrokenClears > 0) keys.push("iron-docket");
+    // All seven Six Shrines Unbroken encounters use their Hard rematch formations.
+    const clearedShrinesUnbroken = (progress.journey?.unbrokenClears ?? 0) > 0;
+    if (clearedShrinesUnbroken || progress.replays.unbrokenClears > 0) keys.push("unbent");
+    if (clearedShrinesUnbroken || progress.replays.hardUnbrokenClears > 0) keys.push("iron-docket");
     return keys;
 }
 
@@ -1122,7 +1129,7 @@ export function firstPactStandingCourtRound(id: unknown): FirstPactStandingCourt
 
 /** The Court will not sit again for a claimant who never closed the crossing. */
 export function firstPactStandingCourtOpen(progress: FirstPactProgress): boolean {
-    return progress.mainStep === "complete";
+    return progress.mainStep === "complete" || progress.journey?.closed===true || progress.journey?.veteran===true;
 }
 
 export function expectedFirstPactStandingCourtRound(progress: FirstPactProgress): FirstPactStandingCourtRound | null {
@@ -1200,7 +1207,7 @@ export function settleFirstPactStandingCourtRound(
             lastVisitedAt: now,
             ...(finished
                 ? {
-                    courtStanding: Math.min(10_000, progress.courtStanding + FIRST_PACT_STANDING_COURT_STANDING),
+                    courtStanding: progress.journey ? progress.courtStanding : Math.min(10_000, progress.courtStanding + FIRST_PACT_STANDING_COURT_STANDING),
                     flags: [...new Set([...progress.flags, "answered-standing-court"])],
                 }
                 : {}),
@@ -1474,7 +1481,7 @@ export function firstPactExhibitionRound(id: unknown): FirstPactExhibitionRound 
 
 /** The Exhibition opens with the postgame, once the crossing is closed. */
 export function firstPactExhibitionOpen(progress: FirstPactProgress): boolean {
-    return progress.mainStep === "complete";
+    return firstPactStandingCourtOpen(progress);
 }
 
 function utcDay(now: number): string {
@@ -1515,7 +1522,7 @@ export function settleFirstPactExhibitionSummary(
     const rounds = Math.max(0, Math.min(FIRST_PACT_EXHIBITION_LENGTH, Math.floor(reached)));
     const finished = outcome === "win" && rounds >= FIRST_PACT_EXHIBITION_LENGTH;
     const day = utcDay(now);
-    const pays = finished && progress.exhibition.paidDay !== day;
+    const pays = !progress.journey && finished && progress.exhibition.paidDay !== day;
     const standingPaid = pays ? Math.min(FIRST_PACT_EXHIBITION_STANDING, 10_000 - progress.courtStanding) : 0;
     return {
         progress: {

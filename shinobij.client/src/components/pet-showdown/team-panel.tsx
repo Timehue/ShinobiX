@@ -77,7 +77,7 @@ function Num({ cur, max, pct }: { cur: number; max: number; pct?: boolean }) {
  *  Plates are READOUTS, not the primary controls — you target by clicking the
  *  creature itself. The plate is still focusable while it is a legal target so
  *  keyboard players keep a path to the same choice. */
-function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hintElement, art, hovered }: {
+function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hintElement, art, hovered, threatened, willGuard }: {
     pet: ShowdownPetView;
     d: DisplayEntry;
     side: "player" | "enemy";
@@ -88,6 +88,8 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
     hintElement?: string;
     art?: string;
     hovered: boolean;
+    threatened?: boolean;
+    willGuard?: boolean;
 }) {
     const hpPct = Math.max(0, (d.hp / Math.max(1, pet.maxHp)) * 100);
     const stPct = Math.max(0, (d.stamina / Math.max(1, pet.maxStamina)) * 100);
@@ -151,6 +153,8 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
                     <span style={{ width: `${Math.max(0, Math.min(100, d.meter))}%` }} />
                 </span>
                 <span className="showdown-plate-tags">
+                    {threatened && !d.ko && !benched && <span className="journey-threat-tag"><ShowdownIcon name="mark" size={12} />Targeted</span>}
+                    {willGuard && !d.ko && !benched && <span className="showdown-guard-tag"><ShowdownIcon name="brace" size={11} />Will guard</span>}
                     {!d.ko && !benched && <span className={`showdown-charge-tag ${d.meter >= 100 ? "full" : ""}`} title="Signature charge — fill the meter to unlock your finisher">
                         <ShowdownIcon name="signature" size={11} />{d.meter >= 100 ? "SIG FULL" : `SIG ${Math.round(d.meter)}%`}
                     </span>}
@@ -198,7 +202,7 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
     );
 }
 
-function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, hintElement, art, benchedIds, benchPicking, onPickBench, hoveredId }: {
+function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, hintElement, art, benchedIds, benchPicking, onPickBench, hoveredId, threats, guardId }: {
     side: "player" | "enemy";
     pets: ShowdownPetView[];
     display: Record<string, DisplayEntry>;
@@ -216,6 +220,8 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
     onPickBench?: (petId: string) => void;
     /** Mirrors the creature the pointer is over in the 3D scene. */
     hoveredId?: string | null;
+    threats?: readonly string[];
+    guardId?: string;
 }) {
     // The bench stays OFF the field until the Switch flow asks for it. A
     // standing row of reserve plates was chrome the stage paid for every
@@ -244,6 +250,8 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
                         hintElement={hintElement}
                         art={art?.[pet.id]}
                         hovered={hoveredId === pet.id}
+                        threatened={threats?.includes(pet.id)}
+                        willGuard={pet.id===guardId}
                     />
                 );
             })}

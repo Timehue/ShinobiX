@@ -1,0 +1,29 @@
+[
+  {
+    "name":"Fen and the ferry crew",
+    "intro":"Remember when I had to sit on the rope? I can hold it myself now.",
+    "reunion":{"after":"floodbell-spur-b","intro":"Remember our bout on the point? I’m watching both your leads this time."},
+    "win":"Mum! Did you see me get the second one in?",
+    "loss":"I could see you watching my hand that time."
+  },
+  {
+    "name":"Siv and Penn",
+    "intro":"Penn’s got the far lamp. Let me know when you can see us both.",
+    "reunion":{"after":"siv-kitchen","intro":"My brother sent cakes for the bout. He counted them before he let me carry the tin."},
+    "win":"We should take that path together more often.",
+    "loss":"Penn saw your reserve from his side of the rail."
+  },
+  {
+    "name":"Neri and the rescue crew",
+    "intro":"The folks from the skiff are over there. They’ve never seen a match.",
+    "reunion":{"after":"yellow-cuff","intro":"There’s the yellow sleeve. I told him to wave if he got a seat. Looks like he found two."},
+    "win":"They’re still clapping. I think it’s for both of us.",
+    "loss":"We drill that turn with a full boat."
+  },
+  {
+    "name":"Avatar of the Hollow Gate",
+    "intro":"Then bring your team forward. My first one will hold its ground.",
+    "win":"Take your seals. The orders are yours.",
+    "loss":"Come back with your four. I’ll be here."
+  }
+]

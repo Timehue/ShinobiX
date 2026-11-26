@@ -37,6 +37,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // A finished Sector War garrison assault is settled on sight (a no-op
         // for every other encounter, and for one already settled).
         await settleTerminalGarrisonFight(session);
+        if(session.status==='done'&&session.encounter.kind==='first-pact-drill'){
+            await (await import('../first-pact/_journey-drill.js')).recordTerminalDrill(session);
+        }
         // F08: an ACTIVE session past its gameplay expiry is terminalized from
         // its own evidence (the abandon rule at the HP it lapsed with) and its
         // physical consequence settled BEFORE the client learns it expired.

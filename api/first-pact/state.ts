@@ -13,6 +13,7 @@ import {
     firstPactAuraStonesOwed,
     firstPactDistrictAt,
     firstPactEarnedTitleKeys,
+    firstPactExhibitionOpen,
     firstPactWritEncounter,
     type FirstPactAuraParts,
     type FirstPactMainBeat,
@@ -43,6 +44,13 @@ import {
     swapExhibition,
 } from "./_exhibition.js";
 import { settlePendingRunBattle } from "./_pending-run-battle.js";
+import { actJourney, previousCourtBattle } from './_journey-world.js';
+import { leaveJourney, visitJourney } from './_journey-presence.js';
+import { answerRoadInvite, inviteOnRoad, roadInvitation } from './_journey-spar.js';
+import { JourneyError, journeyOptions, requireCourtRegistrar } from './_journey-party.js';
+import { journeyCompanionRecords } from './_journey-battle.js';
+import { settleJourneyTraining } from './_journey-training.js';
+import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journey.js';
 
 const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
 
@@ -83,19 +91,21 @@ function storedAuraPaid(
     character: Record<string, unknown>,
     vault: readonly string[],
     progress: FirstPactProgress,
-): { paid: AuraPaid; stamped: boolean } {
+): { paid: AuraPaid; stamped: boolean; optionalHeld: boolean } {
     const raw = character.firstPactAuraPaid;
     if (raw && typeof raw === "object" && !Array.isArray(raw)) {
         const record = raw as Record<string, unknown>;
-        return { paid: { base: record.base === true, writs: record.writs === true, stable: record.stable === true }, stamped: true };
+        return { paid: { base: record.base === true, writs: record.writs === true, stable: record.stable === true }, stamped: true,
+            optionalHeld: record.optionalHeld === true };
     }
     // A crossing closed before the stamp existed. What was paid then cannot be
     // proven, and the owner ruled no backfill: every part already earned counts
     // as paid, and only parts earned from here on pay.
     if (FIRST_PACT_TITLES.complete && vault.includes(FIRST_PACT_TITLES.complete)) {
-        return { paid: firstPactAuraStoneParts(progress), stamped: false };
+        return { paid: { ...firstPactAuraStoneParts(progress), base: true }, stamped: false,
+            optionalHeld: progress.journey?.veteran === true && progress.mainStep !== 'complete' };
     }
-    return { paid: { base: false, writs: false, stable: false }, stamped: false };
+    return { paid: { base: false, writs: false, stable: false }, stamped: false, optionalHeld:false };
 }
 
 async function grantFirstPactCompletion(
@@ -109,23 +119,35 @@ async function grantFirstPactCompletion(
         .map((key) => FIRST_PACT_TITLES[key])
         .filter((title): title is string => typeof title === "string" && title.length > 0);
     const parts = firstPactAuraStoneParts(progress);
-    if (!earned.length || !playerName) return { ok: false };
+    const j = progress.journey;
+    if (j) {
+        parts.base ||= j.closed;
+        parts.writs ||= hasAllJourneyNotes(j);
+        parts.stable ||= JOURNEY_ROADS.every(r => ['-spur-a','-spur-b'].some(suffix=>j.cleared.includes(r.id+suffix)));
+        if (j.closed && !earned.includes(FIRST_PACT_TITLES.complete)) earned.push(FIRST_PACT_TITLES.complete);
+    }
+    if ((!earned.length && !parts.writs && !parts.stable) || !playerName) return { ok: false };
     try {
         const mutation = await mutatePlayerSave<{ titles: string[]; auraStones: number }>(playerName, ({ character }) => {
             const vault = Array.isArray(character.serverTitles)
                 ? (character.serverTitles as unknown[]).filter((t): t is string => typeof t === "string")
                 : [];
             const fresh = earned.filter((title) => !vault.includes(title));
-            const { paid, stamped } = storedAuraPaid(character, vault, progress);
-            const payStones = Math.max(0, Math.floor(firstPactAuraStonesOwed(parts, paid)));
-            const nextPaid: AuraPaid = {
-                base: paid.base || parts.base,
-                writs: paid.writs || parts.writs,
-                stable: paid.stable || parts.stable,
+            const { paid, stamped, optionalHeld } = storedAuraPaid(character, vault, progress);
+            // A title-only record cannot establish which optional parts already paid.
+            // Keep these bits available for reconciliation against the original ledger.
+            const payable = optionalHeld ? { ...parts, writs:false, stable:false } : parts;
+            const payStones = Math.max(0, Math.floor(firstPactAuraStonesOwed(payable, paid)));
+            const nextPaid = {
+                base: paid.base || payable.base,
+                writs: paid.writs || payable.writs,
+                stable: paid.stable || payable.stable,
+                ...(optionalHeld ? { optionalHeld:true } : {}),
             };
             const stampChanged = !stamped
                 || nextPaid.base !== paid.base || nextPaid.writs !== paid.writs || nextPaid.stable !== paid.stable;
-            if (!fresh.length && !payStones && !stampChanged) {
+            const trained = settleJourneyTraining(character,j?.closed && j.finalists && j.finalProof ? { proof:j.finalProof,finalists:j.finalists } : undefined);
+            if (!fresh.length && !payStones && !stampChanged && trained === character) {
                 return { ok: true, character, value: { titles: [], auraStones: 0 }, write: false };
             }
             const held = Number(character.auraStones);
@@ -133,7 +155,7 @@ async function grantFirstPactCompletion(
                 ok: true,
                 value: { titles: fresh, auraStones: payStones },
                 character: {
-                    ...character,
+                    ...trained,
                     serverTitles: [...vault, ...fresh],
                     firstPactAuraPaid: nextPaid,
                     ...(payStones ? { auraStones: (Number.isFinite(held) ? held : 0) + payStones } : {}),
@@ -173,7 +195,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && identity.name !== playerName) {
             return res.status(403).json({ error: "Can only enter your own Celestial crossing." });
         }
-        if (!identity.admin && !(await enforceRateLimitKv(req, res, "first-pact-state", 40, 60_000, identity.name))) return;
+        if (!identity.admin && !(await enforceRateLimitKv(req, res, body.action === 'journey-walk' ? 'first-pact-walk' : 'first-pact-state',
+            body.action === 'journey-walk' ? 300 : String(body.action).startsWith('journey-') ? 180 : 40, 60_000, identity.name))) return;
 
         const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
         const character = save?.character as Record<string, unknown> | undefined;
@@ -196,7 +219,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let aftermathReplayed: boolean | undefined;
         let mainReplayed: boolean | undefined;
         let repairCompletionGrant = false;
-        if (action === "state") {
+        const tab=typeof body.tab==='string'?body.tab.slice(0,80):'';
+        if(action==='journey-leave'){leaveJourney(playerName,tab);return res.status(200).json({ok:true});}
+        if(action==='journey-companions'){
+            const {journey}=await readFirstPactProgress(playerName);
+            return res.status(200).json({companions:journey?journeyCompanionRecords(journey,character):[]});
+        }
+        if(action==='journey-heartbeat'){
+            const current=await readFirstPactProgress(playerName);
+            return res.status(200).json({roster:current.journey?visitJourney(playerName,tab,current.journey,Date.now(),character):null,
+                invitation:await roadInvitation(playerName),sparRoom:current.journey?.spar?.room??null});
+        }
+        if (action.startsWith('journey-')) {
+            if(action==='journey-invite'||action==='journey-answer'){
+                if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
+                else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true);
+                const current=await readFirstPactProgress(playerName);
+                return res.status(200).json({ok:true,progress:current,journeyChoices:journeyOptions(character,current.journey),invitation:await roadInvitation(playerName)});
+            }
+            if(action==='journey-state'||action==='journey-enter'){
+                const previousBattle=await previousCourtBattle(playerName);
+                if(previousBattle){
+                    const current=await readFirstPactProgress(playerName);
+                    return res.status(200).json({ok:true,previousBattle,progress:current,journeyChoices:journeyOptions(character,current.journey)});
+                }
+            }
+            progress = await actJourney(playerName,character,body);
+            const j=progress.journey;
+            if(action==='journey-state'&&j?.drillResult&&!j.drill){
+                const refreshed=await kv.get<{character:Record<string,unknown>;_saveVersion:number}>('save:'+playerName);
+                if(refreshed){grantedCharacter=refreshed.character;grantedSaveVersion=refreshed._saveVersion;}
+            }
+            repairCompletionGrant = action!=='journey-walk' && Boolean(j && (j.closed || hasAllJourneyNotes(j) || JOURNEY_ROADS.every(r=>j.cleared.includes(r.id+'-spur-a')||j.cleared.includes(r.id+'-spur-b'))))
+                || ((progress.mainStep==='complete'||j?.veteran===true) && (action==='journey-enter' || action==='journey-state'));
+        } else if (action === "state") {
             progress = await readFirstPactProgress(playerName);
             repairCompletionGrant = progress.mainStep === "complete";
         } else if (action === "enter") {
@@ -262,8 +318,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // the server's own run record; the browser only names ids from it.
             // A round walked away from settles first, so a fresh draft or a
             // withdrawal cannot bury a loss the run already took.
-            if (action === "exhibition-start" || action === "exhibition-abandon") await settlePendingRunBattle(playerName);
-            const current = await readFirstPactProgress(playerName);
+            let current = await readFirstPactProgress(playerName);
+            if (current.journey) requireCourtRegistrar(current.journey);
+            if ((action === "exhibition-start" || action === "exhibition-abandon") && await settlePendingRunBattle(playerName)) {
+                current = await readFirstPactProgress(playerName);
+            }
             try {
                 if (action === "exhibition-start") await startExhibition(playerName, current);
                 else if (action === "exhibition-draft") await draftExhibition(playerName, body.petIds);
@@ -282,8 +341,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             progress = current;
         } else if (action === "replay-unbroken-start" || action === "replay-unbroken-abandon") {
             // Settled against the attempt it belongs to, before a new one begins.
-            await settlePendingRunBattle(playerName);
             const current = await readFirstPactProgress(playerName);
+            if (current.journey) {
+                if (action === "replay-unbroken-start") throw new JourneyError("Start a Six Shrines Unbroken run at the tournament registrar.");
+                requireCourtRegistrar(current.journey);
+            }
+            await settlePendingRunBattle(playerName);
             if (current.mainStep !== "complete") {
                 return res.status(409).json({ error: "The Court replays its arguments only after the crossing is closed.", progress: current });
             }
@@ -324,12 +387,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // The postgame run rides along once the crossing is closed, so the
         // screen never shows a stale draft, trade or round.
-        const exhibition = progress.mainStep === "complete" ? exhibitionView(await readExhibition(playerName)) : null;
+        const exhibition = firstPactExhibitionOpen(progress) && action!=='journey-walk' ? exhibitionView(await readExhibition(playerName)) : null;
 
         res.setHeader("Cache-Control", "private, no-store");
         return res.status(200).json({
             ok: true,
             progress,
+            ...(action.startsWith('journey-') ? { journeyChoices: journeyOptions(grantedCharacter ?? character,progress.journey) } : {}),
+            ...(action.startsWith('journey-') && progress.journey && tab ? {roster:visitJourney(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
             ...(exhibition ? { exhibition } : {}),
             ...(mainReplayed === undefined && aftermathReplayed === undefined
                 ? {}
@@ -340,6 +405,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ...(grantedSaveVersion === undefined ? {} : { _saveVersion: grantedSaveVersion }),
         });
     } catch (error) {
+        if (error instanceof JourneyError) return res.status(error.status).json({ error: error.message });
         console.error("[first-pact/state]", error);
         return res.status(500).json({ error: "The Celestial crossing could not be recorded." });
     }

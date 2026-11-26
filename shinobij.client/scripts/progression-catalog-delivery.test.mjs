@@ -68,6 +68,20 @@ test('packed URL registries preserve all paths, Unicode and frozen lookup contra
     assert(Object.isFrozen(result.catalog));
 });
 
+test('delivered companion skins retain each model repair revision', async () => {
+    const source = readFileSync(new URL('../src/generated/pet-skin-repair-revisions.ts', import.meta.url), 'utf8');
+    const original = await moduleFrom(source);
+    const packed = await moduleFrom(packStaticCatalogLiteral(source, 'PET_SKIN_REPAIR_REVISIONS'));
+    assert.deepEqual(packed.PET_SKIN_REPAIR_REVISIONS, original.PET_SKIN_REPAIR_REVISIONS);
+});
+
+test('packed battle model rows retain every model URL and triangle count', async () => {
+    const source = readFileSync(new URL('../src/generated/pet-warfront-lod-manifest.ts', import.meta.url), 'utf8');
+    const original = await moduleFrom(source);
+    const packed = await moduleFrom(packStaticCatalogLiteral(source, 'modelRows'));
+    assert.deepEqual(packed.WARFRONT_PET_LOD_MANIFEST, original.WARFRONT_PET_LOD_MANIFEST);
+});
+
 test('literal packing refuses executable expressions and leaves unrelated modules alone', () => {
     assert.throws(() => staticCatalogValue('const data = {get value(){return 1}};', 'data'), /Non-literal/);
     assert.throws(() => staticCatalogValue('const data = execute();', 'data'), /Non-literal/);
@@ -147,7 +161,8 @@ test('pet identities and legacy technique rows pack exactly with safe scalar con
         assert.deepEqual((await moduleFrom(packed))[name], original);
         assert(isolated.length - packed.length > minimum);
         const transformed = progressionCatalogDelivery().transform(source, relative.replace('../src/', '/src/').replace('../../shared/', '/shared/'));
-        assert.ok(transformed?.code.includes('JSON.parse('));
+        assert.ok(transformed?.code.includes(PACKED_DATA_IMPORT));
+        assert.ok(transformed.code.includes('__unpackWorldData('));
     }
     const source = 'const fixed = "S Rank"; const alias = fixed; export const data = [{rank:alias, cooldown:0, signature:false}];';
     assert.deepEqual((await moduleFrom(packStaticCatalogLiteral(source, 'data'))).data, (await moduleFrom(source)).data);

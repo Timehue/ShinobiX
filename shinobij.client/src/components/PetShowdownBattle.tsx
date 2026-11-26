@@ -1,6 +1,7 @@
 import { describeShowdownBeat } from "../lib/showdown-event-text";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import { type DisplayEntry, TeamPanel } from './pet-showdown/team-panel';
+import { journeyBattlePlace, type JourneyBattlePlace } from '../lib/journey-battle-place';
 import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './pet-showdown/presentation-tokens';
 /*
  * PetShowdownBattle — the cinematic playback layer for Pet Showdown.
@@ -489,30 +490,37 @@ function SuperLightRig({ beatRef }: { beatRef: React.MutableRefObject<SceneBeat>
     );
 }
 
-function StageEnvironment({ stage, beatRef, fxRef, quality, reduced }: {
+function StageEnvironment({ stage, place, beatRef, fxRef, quality, reduced }: {
     stage: StageKey;
+    place?: JourneyBattlePlace;
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     quality: PetVisualQualityConfig;
     reduced: boolean;
 }) {
-    const art = STAGES[stage];
+    const art = place ?? STAGES[stage];
+    const wallRadius = place ? 23 : 19;
     const textures = useMemo(() => {
         const loader = new THREE.TextureLoader();
         const floor = loader.load(art.floor);
         floor.colorSpace = THREE.SRGBColorSpace;
+        if (place && place.id !== "tournament") {
+            floor.wrapS = floor.wrapT = THREE.MirroredRepeatWrapping;
+            floor.repeat.set(3, 3);
+        }
         const backdrop = loader.load(art.bg);
         backdrop.colorSpace = THREE.SRGBColorSpace;
-        backdrop.wrapS = THREE.MirroredRepeatWrapping;
-        // 2.5 tiles over the now-FULL ring keeps the painted arches at the same
-        // apparent width the old 1.6π arc had at 2 tiles.
-        backdrop.repeat.set(BACKDROP_REPEAT, 1);
+        // Each district painting includes the reverse view for action-camera cuts.
+        backdrop.wrapS = place ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
+        const repeat = place ? 1 : BACKDROP_REPEAT;
+        backdrop.repeat.set(repeat, place ? 2.1 : 1);
+        if (place) backdrop.offset.y = -.42;
         // Every source image has a centred landmark, but the broadcast camera
         // is deliberately off-axis. Align that landmark with the floor seal and
         // the centre of play instead of leaving it a quarter-screen to the left.
-        backdrop.offset.x = showdownBackdropOffset(WIDE_POS[0], WIDE_POS[2], BACKDROP_REPEAT);
+        backdrop.offset.x = showdownBackdropOffset(WIDE_POS[0], WIDE_POS[2], repeat);
         return { floor, backdrop };
-    }, [art]);
+    }, [art, place]);
     useEffect(() => () => { textures.floor.dispose(); textures.backdrop.dispose(); }, [textures]);
     const ambient = useRef<THREE.AmbientLight>(null);
     const sun = useRef<THREE.DirectionalLight>(null);
@@ -578,20 +586,20 @@ function StageEnvironment({ stage, beatRef, fxRef, quality, reduced }: {
                 of the frame went black mid-beat. MirroredRepeat makes the extra
                 arc seamless; the cap closes the sky the low shots tilt into. */}
             <mesh position={[0, 6.0, 0]}>
-                <cylinderGeometry args={[19, 19, 21, 60, 1, true]} />
+                <cylinderGeometry args={[wallRadius, wallRadius, 21, 60, 1, true]} />
                 <meshBasicMaterial map={textures.backdrop} side={THREE.BackSide} toneMapped={false} fog={false} />
             </mesh>
             <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 16.4, 0]}>
-                <circleGeometry args={[19.2, 48]} />
-                <meshBasicMaterial color="#0b0704" toneMapped={false} fog={false} />
+                <circleGeometry args={[wallRadius + 0.2, 48]} />
+                <meshBasicMaterial color={place?.sky ?? '#0b0704'} toneMapped={false} fog={false} />
             </mesh>
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
-                <circleGeometry args={[14, 64]} />
+                <circleGeometry args={[place ? wallRadius + 0.2 : 14, 64]} />
                 <meshStandardMaterial map={textures.floor} roughness={0.95} />
             </mesh>
             {/* Stage-tinted drifting motes — living air (embers/spores/snow). */}
-            <StageSparkles count={quality.ambientParticles} color={art.ember} />
-            <StageAmbient stage={stage} particleCount={quality.ambientParticles} />
+            {!place && <StageSparkles count={quality.ambientParticles} color={art.ember} />}
+            {(!place || !reduced) && <StageAmbient stage={stage} particleCount={quality.ambientParticles} />}
             <CrowdEruption fxRef={fxRef} ember={art.ember} />
             {!reduced && quality.id !== "low" && <SuperLightRig beatRef={beatRef} />}
         </group>
@@ -1187,7 +1195,17 @@ function CameraDirector({ beatRef, fxRef, posRef, lineup, reduced, wildBinding, 
 
 interface PopupEntry { key: number; petId: string; text: string; cls: string }
 
-function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, introActive, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
+// A suspended model and its siblings commit together. Notify the entrance
+// once this opponent can be drawn on the field.
+function ArrivalReady({ id, notify }: { id: string; notify: (id: string) => void }) {
+    const frames = useRef(0);
+    useFrame(() => {
+        if (++frames.current === 2) notify(id);
+    });
+    return null;
+}
+
+function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
     info: FighterSlotInfo;
     displayHp: number;
     ko: boolean;
@@ -1195,6 +1213,8 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
     statuses: readonly { kind: string }[];
     victorious: boolean;
     introActive: boolean;
+    journeyArrival?: boolean;
+    onArrival?: (id: string) => void;
     beatRef: React.MutableRefObject<SceneBeat>;
     fxRef: React.MutableRefObject<SceneFx>;
     /** petId → assigned home position (field slot or bench row). A pet with no
@@ -1411,7 +1431,9 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
         f.contactPose = true;
         f.performanceVariant = performanceVariant;
         f.signature = signature;
-        if (!introActive) {
+        if (journeyArrival === false) {
+            f.entranceProgress = 1;
+        } else if (journeyArrival || !introActive) {
             if (entranceAt.current === null) entranceAt.current = timeline.current;
             f.entranceProgress = Math.min(1, (timeline.current - entranceAt.current) / 0.92);
         } else {
@@ -1687,11 +1709,13 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                             {!ko && info.collarId && <PetCollarAura collarId={info.collarId} timeline={timeline} haloVisible={quality.id !== 'low'} />}
                         </group>
                         </PetSummon3D>
+                        {onArrival && <ArrivalReady id={info.view.id} notify={onArrival} />}
                     </Suspense>
                 </PetModelBoundary>
             ) : (
                 // The battle sprite stands in when the model is unavailable.
                 <PetSummon3D dynamicLight={quality.dynamicPetLight} enabled={info.side === 'player'} summonOnMount={introActive && !info.view.benched && !ko} presence={cardPresence} reducedMotion={reduced} onRecallComplete={() => { cardGone.current = ko; }}><Billboard lockX lockZ>
+                    {onArrival && <ArrivalReady id={info.view.id} notify={onArrival} />}
                     <mesh position={[0, 1.05, 0]}>
                         <planeGeometry args={[2.0, 2.0]} />
                         <meshBasicMaterial map={fallbackTexture} {...TRANSPARENT_UNLIT_PROPS} alphaTest={0.06} />
@@ -2216,8 +2240,9 @@ const SR_ONLY: React.CSSProperties = {
 };
 
 export const PetShowdownBattle = withPetSceneRecall(PetShowdownBattleView, ['onExit', 'onRematch', 'onForfeit']);
-function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline }: {
+function PetShowdownBattleView({ initialState, resumed = false, playerPets, sharedImages, submitTurn, onForfeit, forfeitStatus, onFinished, onExit, onRematch, resultNote, resultTitle, exitLabel = "Leave the Showdown", hideRematch = false, eventLabel, spectator = false, reducedMotion: motionPreference, wildBinding, onRenderMode, onCommandReady, inputLocked = false, externalControls, hidePlayerHud = false, onRoundPresented, turnDeadline: hostTurnDeadline }: {
     eventLabel?: string;
+    resumed?: boolean;
     initialState: ShowdownStateView;
     /** The player's real roster Pets (for 3D model + art resolution). */
     playerPets: Pet[];
@@ -2359,6 +2384,15 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
     const [announcement, setAnnouncement] = useState("");
     const takeoverRef = useRef<HTMLDivElement>(null);
     const hasExternalControls = !!externalControls;
+    const reducedMotion = motionPreference ?? prefersReducedMotion();
+    const journeyBattle = Boolean(initialState.journeyEncounterId);
+    const journeyArrival = journeyBattle ? !resumed && !reducedMotion && initialState.round === 0 && !initialState.finished : undefined;
+    const [intro, setIntro] = useState(journeyArrival ?? true);
+    const [arrived, setArrived] = useState<string[]>([]);
+    const seeOpponent = useCallback((id: string) => setArrived(ids => ids.includes(id) ? ids : [...ids, id]), []);
+    const waitingForPair = journeyBattle && intro && webGlAvailable &&
+        initialState.enemy.some(p => !p.benched && !p.ko && !arrived.includes(p.id));
+    const journeyEntrance = journeyBattle && intro;
     useEffect(() => {
         const root = takeoverRef.current;
         if (!root) return;
@@ -2375,13 +2409,13 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
         if (menu) observer.observe(menu);
         measure();
         return () => { observer.disconnect(); cancelAnimationFrame(frame); root.style.removeProperty('--showdown-command-height'); };
-    }, [hasExternalControls, phase]);
-    // VS intro card over the opening seconds.
-    const [intro, setIntro] = useState(true);
+    }, [hasExternalControls, phase, journeyEntrance]);
+    // Give the pair time on screen. A stalled download also releases the orders.
     useEffect(() => {
-        const timer = window.setTimeout(() => setIntro(false), 2600);
+        if (!intro) return;
+        const timer = window.setTimeout(() => setIntro(false), waitingForPair ? 8000 : 2600);
         return () => window.clearTimeout(timer);
-    }, []);
+    }, [intro, waitingForPair]);
     useEffect(() => {
         onCommandReady?.(phase === "command" && !intro && !expired && !failedOrders && !stateView.finished && !spectator);
     }, [phase, intro, expired, failedOrders, stateView.finished, spectator, onCommandReady]);
@@ -2424,7 +2458,6 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
         superFocus: false,
         crowdBurstAt: 0, crowdBurstKind: "super",
     });
-    const reducedMotion = motionPreference ?? prefersReducedMotion();
     const pillarDrive = useRef<PillarDrive>({ activeUntil: 0, startedAt: 0, x: 0, z: 0, color: "#fbbf24" });
 
     // Lineup changes assign field slots and reserve parks. Pets ease to a new
@@ -2440,7 +2473,8 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
         benchedRef.current = new Set([...lineup.playerBench, ...lineup.enemyBench]);
     }, [lineup]);
 
-    const stage = useMemo(() => stageForSession(initialState.sessionId), [initialState.sessionId]);
+    const place = journeyBattlePlace(initialState.journeyEncounterId);
+    const stage = useMemo(() => place?.weather ?? stageForSession(initialState.sessionId), [place, initialState.sessionId]);
 
     // ── Fullscreen overlay + body scroll lock + music ───────────────────────
     useFullScaleViewport();
@@ -3320,7 +3354,7 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
     // Rules live in lib/showdown-turn.ts so the EMPTY case is testable — see
     // the soft-lock guard below.
     const promptable = promptablePets(livingPlayer, livingBench.length);
-    const commander = phase === "command" && !spectator ? promptable[draft.length] ?? null : null;
+    const commander = phase === "command" && !journeyEntrance && !spectator ? promptable[draft.length] ?? null : null;
     const commanderMustSwitch = !!commander && commander.skipsNextAction;
     const commanderDisplay = commander ? display[commander.id] : null;
     // SOFT-LOCK GUARD. `promptable` can legitimately come back EMPTY — every
@@ -3695,6 +3729,7 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
             ref={takeoverRef}
             className={`pet-combat-takeover showdown-takeover pet-battle-theme pta-hud ${hasExternalControls ? '' : 'pet-native-hud'}`}
             data-testid="pet-showdown-root"
+            data-journey-encounter={initialState.journeyEncounterId}
             data-pet-visual-audit={visualAudit}
             data-wild-binding={wildBinding ? "active" : undefined}
             inert={recalling || inputLocked && !externalControls}
@@ -3704,6 +3739,9 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
             aria-label={`${hasExternalControls ? 'Pet Arena' : 'Pet Showdown'} — your team against ${stateView.enemyTeamName}`}
             tabIndex={-1}
         >
+            {!journeyEntrance && stateView.journeyTell && phase === "command" && (
+                <aside className="journey-battle-tell" role="status">{stateView.journeyTell}</aside>
+            )}
             {/* The whole fight, in words. Polite and atomic: a beat replaces the
                 last one rather than queuing behind it, which is what keeps the
                 readout with the battle instead of minutes behind it. */}
@@ -3726,8 +3764,8 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
                 camera={{ fov: 48, position: [...WIDE_POS], near: 0.1, far: 80 }}
             >
                 <RendererRetirement />
-                <StageEnvironment stage={stage} beatRef={beatRef} fxRef={fxRef} quality={renderQuality} reduced={reducedMotion} />
-                <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding} framedCommands={hasExternalControls || (phase === 'command' && !spectator)} />
+                <StageEnvironment stage={stage} place={place} beatRef={beatRef} fxRef={fxRef} quality={renderQuality} reduced={reducedMotion} />
+                <CameraDirector beatRef={beatRef} fxRef={fxRef} posRef={posRef} lineup={lineup} reduced={reducedMotion} wildBinding={wildBinding} framedCommands={hasExternalControls || (phase === 'command' && !journeyEntrance && !spectator)} />
                 {wildBinding && <WildBindingArenaFx
                     cinematic={wildBinding}
                     player={slots.get(wildBinding.playerId)?.basePos ?? [0, FLOOR_Y, PLAYER_Z]}
@@ -3772,6 +3810,8 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
                         // used to stand in a plain idle for the whole victory beat.
                         victorious={(endOutcome ?? (phase === "finished" ? outcome : null)) === (info.side === "player" ? "win" : "loss")}
                         introActive={intro}
+                        journeyArrival={journeyArrival}
+                        onArrival={waitingForPair && info.side === 'enemy' && !info.view.benched && !info.view.ko ? seeOpponent : undefined}
                         beatRef={beatRef}
                         fxRef={fxRef}
                         posRef={posRef}
@@ -3799,7 +3839,8 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
                 <div
                     data-testid="pet-showdown-render-fallback"
                     role="status"
-                    style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", gap: 12, padding: 16, textAlign: "center", color: "#e8dcc6", pointerEvents: "none" }}
+                    style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", gap: 12, padding: 16, textAlign: "center", color: "#e8dcc6", pointerEvents: "none",
+                        ...(place && { background: `linear-gradient(#10141c66, #10141cd9), url("${place.bg}") center / cover` }) }}
                 >
                     <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 20 }}>
                         {[stateView.player[0], stateView.enemy[0]].map((pet) => pet && panelArt[pet.id] ? (
@@ -3853,7 +3894,14 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
             )}
 
             {/* Opening VS card. */}
-            {intro && (
+            {waitingForPair && <div className="showdown-arrival-landscape" aria-hidden="true"
+                style={{backgroundImage: `url("${(place || STAGES[stage]).bg}")`}} />}
+            {journeyEntrance && <section className="showdown-journey-entry" aria-label="Opponent entrance">
+                <div><h2>{stateView.enemyTeamName}</h2>
+                    <p>{stateView.enemy.filter(p=>!p.benched && !p.ko).map(p=>p.name).join(' & ')}</p></div>
+                <button type="button" autoFocus onClick={()=>setIntro(false)}>Give orders</button>
+            </section>}
+            {intro && !journeyBattle && (
                 <div className="showdown-vs-intro">
                     <div className="showdown-vs-side mine">
                         {stateView.player.map((p) => panelArt[p.id] && <img key={p.id} src={panelArt[p.id]} alt={p.name} />)}
@@ -3868,11 +3916,12 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
             )}
 
             {/* ── HUD ── */}
-            <div className="showdown-hud">
+            <div className="showdown-hud" hidden={journeyEntrance}>
                 <div className="showdown-topbar" inert={Boolean(panel)}>
                     <TeamPanel
                         side="enemy"
                         pets={stateView.enemy}
+                        guardId={phase==='command' ? stateView.journeyGuardId : undefined}
                         display={display}
                         targeting={!!pendingMove && !targetingAllies}
                         onPickTarget={pickTarget}
@@ -3927,6 +3976,7 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
                     <TeamPanel
                         side="player"
                         pets={stateView.player}
+                        threats={phase==='command' ? stateView.journeyThreats : undefined}
                         display={display}
                         targeting={!!pendingMove && targetingAllies}
                         onPickTarget={pickTarget}
@@ -4002,6 +4052,7 @@ function PetShowdownBattleView({ initialState, playerPets, sharedImages, submitT
                             <div className="pet-native-layout">
                             <aside className="pet-native-team" aria-label="Your squad resources">
                                 <TeamPanel side="player" pets={stateView.player} display={display}
+                                    threats={stateView.journeyThreats}
                                     targeting={!!pendingMove && targetingAllies} onPickTarget={pickTarget}
                                     commanderId={commander.id} art={panelArt} benchedIds={playerBenchedIds}
                                     hoveredId={activeHover} />

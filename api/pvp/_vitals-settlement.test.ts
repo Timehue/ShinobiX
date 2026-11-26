@@ -8,6 +8,7 @@
  */
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
+import {dischargeJourneyAdmission,dischargedJourneySession} from '../../shared/first-pact-recovery.js';
 import {
     PVP_HOSPITAL_DURATION_MS,
     applyPvpVitalsToCharacter,
@@ -127,6 +128,17 @@ describe('pvpFighterIsHospitalized', () => {
 });
 
 describe('applyPvpVitalsToCharacter', () => {
+    it('returns a road-duel loser to the crossing only for that admission',()=>{
+        const duel=session({firstPactRoad:true,winner:'p1'});
+        const patient=applyPvpVitalsToCharacter(save().character,duel,'p2',NOW);
+        const dischargedAt=NOW+60_000;
+        const returned={...patient,...dischargeJourneyAdmission(patient,dischargedAt),lastDischargeAt:dischargedAt};
+        assert.equal(dischargedJourneySession(returned),duel.battleId);
+        const ordinary=applyPvpVitalsToCharacter(returned,{...duel,firstPactRoad:undefined},'p2',NOW+180_000);
+        const nextDischarge=NOW+240_000;
+        assert.equal(dischargedJourneySession({...dischargeJourneyAdmission(ordinary,nextDischarge),lastDischargeAt:nextDischarge}),undefined);
+        assert.equal(applyPvpVitalsToCharacter(save().character,duel,'p1',NOW).firstPactHospitalReturn,undefined);
+    });
     it('carries the survivor out at the vitals the fight left them', () => {
         const s = session({ p1: fighter('Rill', { hp: 37, chakra: 12, stamina: 5 }), winner: 'p1' });
         const next = applyPvpVitalsToCharacter(save().character, s, 'p1', NOW);

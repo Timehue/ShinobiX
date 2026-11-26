@@ -15,5 +15,5 @@ export function unpackWorldData(encoded, size) {
     }
     const bytes = inflateSync(compressed, { out: new Uint8Array(size) });
     if (bytes.length !== size) throw new Error('Invalid world data length');
-    return new TextDecoder().decode(bytes);
+    return JSON.parse(new TextDecoder().decode(bytes));
 }

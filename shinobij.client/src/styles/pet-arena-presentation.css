@@ -1,5 +1,94 @@
 /* pta: private PetTacticsArena UI namespace. */
 /* Pet Arena material and illustration layer; command geometry lives in pet-tactics.css. */
+.pet-tactics.pta-muster {
+    --brass:#d7b574; --cream:#f7efdc; --muted:#b6bfce; --rule:#b8a17b55;
+    min-height:100%; padding:clamp(16px,3.5vw,54px); border-radius:0;
+    color:var(--cream); background-color:#0a111d;
+    background-image:linear-gradient(180deg,#060d1a40,#09101bbf 43%,#090f1a 83%),linear-gradient(92deg,#091020da 0%,#10172430 52%,#0a101bad 100%),url('/arena-backdrop.webp');
+    background-size:cover; background-position:center 45%; font-family:var(--font-body,Inter,sans-serif);
+}
+.muster-board {width:min(1216px,100%);margin:auto;}
+.muster-intro {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:5px 0 clamp(18px,2.3vw,34px);border-bottom:1px solid var(--rule);}
+.muster-context,.muster-selection small,.muster-rank,.muster-section-title>span {color:var(--brass);text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:700;}
+.muster-context {display:flex;align-items:center;gap:10px;}
+.muster-context::before {content:"";width:25px;height:2px;background:var(--brass);}
+.pta-muster h1 {font:500 clamp(35px,4.3vw,64px)/1.06 var(--font-display,Georgia),serif;letter-spacing:-.035em;color:var(--cream);margin:10px 0 5px;}
+.pta-muster .muster-intro p {margin:0;color:#d1d6db;font-size:15px;}
+.muster-clock {display:grid;align-content:center;justify-items:center;flex:0 0 auto;width:80px;height:80px;border:1px solid var(--brass);border-radius:50%;
+    background:#101725e8;box-shadow:inset 0 0 0 4px #111928,inset 0 0 0 5px #ad946355;font-variant-numeric:tabular-nums;}
+.muster-clock strong {font:500 35px/.95 var(--font-display,Georgia),serif;color:var(--cream);}
+.muster-clock small {font-size:9px;letter-spacing:.1em;text-transform:uppercase;margin-top:3px;color:var(--brass);}
+.muster-clock.is-urgent {border-color:#f09c80;}.muster-clock.is-urgent strong {color:#ffc2ac;}
+.muster-lineup {display:grid;grid-template-columns:minmax(0,2.65fr) minmax(230px,1fr);gap:clamp(20px,2.7vw,44px);padding:clamp(20px,2.2vw,34px) 0;}
+.muster-section-title {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:14px;}
+.pta-muster .muster-section-title h2 {font:500 clamp(21px,2vw,30px)/1.13 var(--font-display,Georgia),serif;margin:0;color:var(--cream);letter-spacing:-.015em;}
+.muster-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1vw,16px);}
+.pta-muster button.muster-card {display:flex;flex-direction:column;min-width:0;padding:0;text-align:left;border:1px solid #6e79805c;border-radius:3px;
+    background:#131c2a;color:var(--cream);overflow:hidden;box-shadow:0 6px 18px #0004;}
+.pta-muster button.muster-card[aria-pressed=true] {border-color:#e2c17c;background:#1d222b;box-shadow:0 0 0 1px #c19e6166,0 6px 18px #0004;}
+.pta-muster button.muster-card:disabled {opacity:.9;}
+.muster-art {display:block;position:relative;width:100%;aspect-ratio:0.88;overflow:hidden;background:#172232;}
+.muster-art::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 61%,#10182488);}
+.muster-art img {display:block;width:100%;height:100%;object-fit:cover;}
+.muster-rank {position:absolute;z-index:1;left:7px;top:7px;padding:5px 8px;color:#e4e8eb;background:#09121eee;
+    border:1px solid #a5adb477;font-size:9px;line-height:1.15;}
+.muster-card[aria-pressed=true] .muster-rank {background:#e5c382;border-color:#f5dda9;color:#222024;}
+.muster-card-copy {flex:1;min-width:0;width:100%;padding:13px 12px 14px;display:flex;flex-direction:column;align-items:start;}
+.muster-card-copy small,.muster-rivals li small {font-size:11px;color:var(--muted);text-transform:capitalize;font-weight:500;}
+.muster-card-copy strong {font:500 clamp(17px,1.55vw,24px)/1.12 var(--font-display,Georgia),serif;margin:5px 0 12px;color:var(--cream);overflow-wrap:anywhere;}
+.muster-element {display:inline-flex;align-items:center;gap:6px;margin-top:auto;color:#d1d6da;font:500 12px/1.3 var(--font-body,Inter,sans-serif);}
+.muster-rivals {align-self:start;min-width:0;border-left:1px solid var(--rule);padding-left:clamp(16px,1.75vw,26px);}
+.muster-rivals .muster-section-title {margin-bottom:3px;}
+.pta-muster .muster-opponent {margin:0 0 8px;color:var(--brass);font-weight:600;font-size:13px;overflow-wrap:anywhere;}
+.muster-rivals ul {list-style:none;margin:0;padding:0;}
+.muster-rivals li {display:flex;gap:12px;padding:7px 0;border-top:1px solid #96a3ba30;align-items:center;}
+.muster-rivals li>img {width:52px;height:52px;object-fit:cover;border:1px solid #ab95705a;border-radius:2px;}
+.muster-rivals li>div {min-width:0;display:grid;gap:2px;}
+.muster-rivals li strong {font-size:14px;color:var(--cream);overflow-wrap:anywhere;}
+.muster-stats {display:flex;align-items:center;gap:7px;font-size:11px;font-variant-numeric:tabular-nums;color:#d2c7b3;}
+.muster-stats i {width:2px;height:2px;background:var(--brass);}
+.muster-rivals details {font-size:12px;border-top:1px solid #96a3ba30;}
+.muster-rivals summary {min-height:36px;padding:10px 0;color:var(--brass);cursor:pointer;}
+.muster-rivals details p {margin:2px 0 9px;text-transform:capitalize;}
+.muster-orders {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-block:1px solid var(--rule);}
+.muster-selection {display:grid;gap:4px;min-width:0;}
+.muster-selection strong {font:500 clamp(17px,1.5vw,23px)/1.15 var(--font-display,Georgia),serif;color:var(--cream);}
+.muster-buttons {display:flex;align-items:center;gap:10px;}
+.pta-muster .muster-concede {background:transparent;border-color:transparent;color:#c2cad4;font-size:13px;}
+.pta-muster .muster-lock {display:flex;justify-content:center;align-items:center;gap:18px;background:linear-gradient(#f0d69d,#d9b578);color:#201d1b;border:1px solid #f4dba6;border-radius:3px;text-shadow:none;padding:12px 20px;font-size:15px;}
+@media (hover: hover) {
+    .pta-muster .muster-lock:enabled:hover {background:#f7dda0;color:#201d1b;}
+}
+.pta-muster .muster-lock span {font-size:19px;line-height:1;}
+.pta-muster .muster-rule {margin:9px 0 0;color:var(--muted);font-size:12px;}
+@media (max-width:850px) {
+    .muster-lineup {display:flex;flex-direction:column;gap:18px;}
+    .muster-rivals {width:100%;border:0;padding:0;}
+    .muster-rivals ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;}
+    .muster-rivals li>img {width:44px;height:44px;}
+}
+@media (max-width:540px) {
+    .pet-tactics.pta-muster {padding:16px 12px max(12px,env(safe-area-inset-bottom));background-size:auto 85dvh;background-position:center top;background-repeat:no-repeat;}
+    .muster-intro {padding:0 0 13px;gap:8px;}
+    .muster-context {font-size:9px;letter-spacing:.1em;}
+    .muster-context::before {width:12px;}
+    .pta-muster h1 {font-size:32px;margin:7px 0 3px;}
+    .pta-muster .muster-intro p {font-size:12px;line-height:1.35;}
+    .muster-clock {height:56px;width:56px;}.muster-clock strong {font-size:25px;}.muster-clock small {font-size:7px;}
+    .muster-lineup {padding:14px 0 8px;gap:15px;}
+    .muster-section-title {margin-bottom:8px;}.muster-section-title>span {font-size:9px;}
+    .muster-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .muster-art {aspect-ratio:1.95;}.muster-art img {object-position:50% 40%;}
+    .muster-card-copy {padding:6px 8px 8px;}.muster-card-copy strong {margin:2px 0 4px;font-size:17px;}
+    .muster-element {font-size:10px;}.muster-element svg {width:13px;height:13px;}
+    .muster-rank {left:4px;top:4px;padding:3px 5px;font-size:8px;}
+    .muster-rivals li {gap:6px;padding:5px 0;}.muster-rivals li>img {width:38px;height:38px;}
+    .muster-rivals li strong {font-size:12px;}.muster-rivals li small,.muster-stats {font-size:10px;}
+    .muster-orders {position:sticky;bottom:0;z-index:2;flex-wrap:wrap;gap:5px;padding:7px 0 max(7px,env(safe-area-inset-bottom));background:#0b131ff5;}
+    .muster-selection {width:100%;display:flex;align-items:baseline;gap:6px;}.muster-selection small {font-size:8px;}.muster-selection strong {font-size:14px;}
+    .muster-buttons {width:100%;justify-content:space-between;gap:3px;}.pta-muster .muster-buttons button {font-size:12px;padding:8px;}
+    .pta-muster .muster-lock {flex:1;max-width:210px;}
+}
 .pta-console {
     --arena-art: url('../assets/pet-arena/command-ink-v2.webp');
     --tactics-ink: var(--sj-text-primary, #f0ede5);

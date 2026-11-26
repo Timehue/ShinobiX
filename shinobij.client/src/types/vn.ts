@@ -82,6 +82,8 @@ export type CreatorEvent = {
         // for the line count and for older code paths, so existing VNs (which
         // have no `lines`) are unaffected.
         lines?: { speaker: string; text: string; image?: string; cinematic?: VnCinematicDirection }[];
+        /** Keep the speaker's name and dialogue over an uninterrupted view of the scene. */
+        offscreenVoices?: boolean;
         image?: string;
         cinematic?: VnCinematicDirection;
         leftName?: string;

@@ -1,4 +1,4 @@
-import { deflateRawSync } from 'node:zlib';
+import { constants, deflateRawSync } from 'node:zlib';
 import { digits } from './packed-data-runtime.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -8,7 +8,15 @@ export const PACKED_DATA_IMPORT = `import { unpackWorldData as __unpackWorldData
 /** Lossless, synchronous delivery for world geometry and static catalogs. */
 export function packedDataExpression(source) {
     const bytes = Buffer.from(JSON.stringify(JSON.parse(source)));
-    const compressed = deflateRawSync(bytes, { level: 9 });
+    // Large scenery tables and short conversations favor different DEFLATE block sizes.
+    let compressed = deflateRawSync(bytes, { level: 9 });
+    for (const memLevel of [4, 5, 6]) {
+        const candidate = deflateRawSync(bytes, { level: 9, memLevel });
+        if (candidate.length < compressed.length) compressed = candidate;
+    }
+    // The short coordinate runs in the floor layouts compress better with filtered matching.
+    const filtered = deflateRawSync(bytes, { level: 9, memLevel: 4, strategy: constants.Z_FILTERED });
+    if (filtered.length < compressed.length) compressed = filtered;
     let packed = '';
     for (let i=0; i<compressed.length; i+=4) {
         let word=0, group='';
@@ -19,7 +27,8 @@ export function packedDataExpression(source) {
         }
         packed+=group.slice(0,Math.min(5,compressed.length-i+1));
     }
-    return `JSON.parse(__unpackWorldData(${JSON.stringify(packed)},${bytes.length}))`;
+    // A table has no side effects. Unused exports should carry no payload.
+    return `/* @__PURE__ */ __unpackWorldData(${JSON.stringify(packed)},${bytes.length})`;
 }
 
 export function packedWorldData(source) {

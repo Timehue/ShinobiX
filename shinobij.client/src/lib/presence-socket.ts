@@ -85,6 +85,8 @@ const joinHandlers = new Set<PlayerHandler>();
 const updateHandlers = new Set<PlayerHandler>();
 const moveHandlers = new Set<MoveHandler>();
 const worldMoveHandlers = new Set<WorldMoveHandler>();
+type RoadHandler=(snapshot:import('../../../shared/first-pact-travelers').RoadRoster)=>void;
+const roadHandlers=new Set<RoadHandler>();
 const goneHandlers = new Set<GoneHandler>();
 const kickHandlers = new Set<KickHandler>();
 const towerKickHandlers = new Set<TowerKickHandler>();
@@ -225,6 +227,9 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
     socket.on('presence:kick', (data: { reason?: string } | null) => {
         kickHandlers.forEach((h) => h(data?.reason ?? ''));
     });
+    socket.on('first-pact:travelers',(data:Parameters<RoadHandler>[0])=>{
+        if(data&&typeof data.area==='string'&&Array.isArray(data.travelers))roadHandlers.forEach(h=>h(data));
+    });
     socket.on('tower:kick', (data: TowerRealtimeKick | null) => {
         if (!data || typeof data.channel !== 'string') return;
         towerKickHandlers.forEach((handler) => handler(data));
@@ -341,6 +346,9 @@ export function onKick(fn: KickHandler): () => void {
 export function onTowerKick(fn: TowerKickHandler): () => void {
     towerKickHandlers.add(fn);
     return () => { towerKickHandlers.delete(fn); };
+}
+export function onRoadRoster(fn:RoadHandler):()=>void{
+    roadHandlers.add(fn);return ()=>{roadHandlers.delete(fn);};
 }
 /** Subscribe before or after the shared socket connects; handlers survive reconnects. */
 export function onSectorChat(fn: SectorChatHandler): () => void {

@@ -83,6 +83,11 @@ export function petTacticsAbilityUnlockLevel(abilityId: string, signature = fals
     return null;
 }
 
+const authoredMoveFields = [
+    'id','name','power','kind','signature','cooldown','currentCooldown','rounds',
+    'element','cls','target','cost','priority','hold','effect','affinity','range','aoe','synergyElement',
+] as const satisfies readonly (keyof AuthoredPetAbility)[];
+
 function materialize<T extends AuthoredPetAbility>(
     source: T, baseAbilityId: string, tier: PetAbilityTier, unlockLevel: number,
     upgrade?: PetAbilityUpgrade,
@@ -91,25 +96,9 @@ function materialize<T extends AuthoredPetAbility>(
     // metadata (including every mastery/upgrade spelling) cannot enter a sealed
     // ability. Preserve optional field presence and every authored/Tactics axis.
     const authored: AuthoredPetAbility = {};
-    if (Object.hasOwn(source, 'id')) authored.id = source.id;
-    if (Object.hasOwn(source, 'name')) authored.name = source.name;
-    if (Object.hasOwn(source, 'power')) authored.power = source.power;
-    if (Object.hasOwn(source, 'kind')) authored.kind = source.kind;
-    if (Object.hasOwn(source, 'signature')) authored.signature = source.signature;
-    if (Object.hasOwn(source, 'cooldown')) authored.cooldown = source.cooldown;
-    if (Object.hasOwn(source, 'currentCooldown')) authored.currentCooldown = source.currentCooldown;
-    if (Object.hasOwn(source, 'rounds')) authored.rounds = source.rounds;
-    if (Object.hasOwn(source, 'element')) authored.element = source.element;
-    if (Object.hasOwn(source, 'cls')) authored.cls = source.cls;
-    if (Object.hasOwn(source, 'target')) authored.target = source.target;
-    if (Object.hasOwn(source, 'cost')) authored.cost = source.cost;
-    if (Object.hasOwn(source, 'priority')) authored.priority = source.priority;
-    if (Object.hasOwn(source, 'hold')) authored.hold = source.hold;
-    if (Object.hasOwn(source, 'effect')) authored.effect = source.effect;
-    if (Object.hasOwn(source, 'affinity')) authored.affinity = source.affinity;
-    if (Object.hasOwn(source, 'range')) authored.range = source.range;
-    if (Object.hasOwn(source, 'aoe')) authored.aoe = source.aoe;
-    if (Object.hasOwn(source, 'synergyElement')) authored.synergyElement = source.synergyElement;
+    for (const key of authoredMoveFields) {
+        if (Object.hasOwn(source,key)) authored[key] = source[key];
+    }
     return {
         ...authored,
         abilityId: baseAbilityId + ':' + tier + (upgrade ? ':mastery-' + unlockLevel : ''),

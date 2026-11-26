@@ -625,6 +625,7 @@ export function MissionArenaFight({
         ?? session.actors.find(a => a.side === "squad" && !isCompanion(a)) ?? null;
     const companion = session.actors.find(a => a.side === "squad" && isCompanion(a)) ?? null;
     const enemy = session.actors.find(a => a.side === "enemy") ?? null;
+    const enemyCompanion = session.actors.find(a => a.id === "enemyCompanion" && a.hp > 0);
     const myTurn = session.status === "active" && !!activeActor && activeActor.ai === false && ownedByMe(activeActor.ownerSlug) && activeActor.hp > 0;
     const enemyActive = !!activeActor && activeActor.side === "enemy";
 
@@ -962,6 +963,7 @@ export function MissionArenaFight({
     const clearCd = Number(myActor?.cooldowns?.clear ?? 0);
     const cleanseCd = Number(myActor?.cooldowns?.cleanse ?? 0);
     const enemyInMelee = myPos >= 0 && enemyPos >= 0 && towerHexDistance(myPos, enemyPos, w) <= 1;
+    const petInMelee = !!enemyCompanion && myPos >= 0 && towerHexDistance(myPos, enemyCompanion.pos, w) <= 1;
     const canCastJutsu = myJutsu.some(j =>
         myAp >= adjustedActionAp(Number(j.ap ?? 0))
         && myChakra >= Number(j.chakraCost ?? 0) && myStamina >= Number(j.staminaCost ?? 0)
@@ -1192,6 +1194,10 @@ export function MissionArenaFight({
 
     function onTileClick(tile: number) {
         if (!myTurn || busy) return;
+        if (mode === "attack" && enemyCompanion?.pos === tile) {
+            if (petInMelee) void send({ type: "attack", targetId: enemyCompanion.id });
+            return;
+        }
         if (mode === "move" && moveTiles.has(tile)) { void send({ type: "move", tile }); return; }
         // Movement jutsu resolve through the canonical jutsu action with their
         // validated open destination; they are not the basic Move command.
@@ -1267,6 +1273,7 @@ export function MissionArenaFight({
     const unavailableCompanionCopy = unavailableCompanionSummonCopy(activePet);
     const companionSprites = companion && petSummonBattleArt(companionPet, companionPetId, companion.character?.companionSpecies, sharedImages);
     const companionRoundsLeft = Number(companion?.character?.companionRoundsLeft ?? 0);
+    const enemyPetArt = enemyCompanion && petSummonBattleArt(undefined, String(enemyCompanion.character?.visual ?? ""), enemyCompanion.character?.companionSpecies, sharedImages);
 
     // The sealed session strips jutsu art (combat fields only), so card thumbnails
     // come from the player's OWN catalog by id — the same source the Arena's cards
@@ -1300,6 +1307,7 @@ export function MissionArenaFight({
     // The armed-action hint line under the action bar.
     const targetingHint = !myTurn ? "" :
         mode === "move" ? (moveTiles.size > 0 ? "Click a highlighted tile to move." : "No open adjacent tile. Choose another action.") :
+        mode === "attack" && petInMelee ? (enemyInMelee ? `Choose ${enemyName} or ${enemyCompanion!.name} to strike.` : `Choose ${enemyCompanion!.name} to strike.`) :
         mode === "attack" ? (enemyInMelee ? `Click ${enemyName} to strike.` : `Move next to ${enemyName} to strike.`) :
         mode === "weapon" ? `Click ${enemyName} if in range.` :
         mode === "clear" ? `Click ${enemyName} within ${BASIC_CLEAR_RANGE} tiles.` :
@@ -1559,6 +1567,20 @@ export function MissionArenaFight({
                                     const { left, top } = towerHexPixel(companion.pos, w);
                                     return <FighterHpBadge key="pet-hp" left={left + HEX_W / 2 - ORB / 2} top={top + HEX_H * 0.85 - ORB - 16 - battlefieldSpriteHeadroom(ORB, companionSprites.sprite)} width={ORB} hp={companion.hp} maxHp={companion.maxHp} side="pet" caption={`${companion.name} · ${companionRoundsLeft}⟳`} />;
                                 })()}
+                                {enemyCompanion && enemyPetArt && (() => {
+                                    const { left, top } = towerHexPixel(enemyCompanion.pos, w);
+                                    const x = left + HEX_W / 2 - ORB / 2;
+                                    const y = top + HEX_H * 0.85 - ORB;
+                                    return <>
+                                        <BattlefieldActor actorId={enemyCompanion.id} side="enemy" label={enemyCompanion.name} summon
+                                            sprite={enemyPetArt.sprite} fallbackSprite={enemyPetArt.fallback}
+                                            facing={battlefieldFacingTowardNearest(enemyCompanion, session.actors, w)} className="pet-summon-orb"
+                                            style={{position:"absolute",left:x,top:y,width:ORB,height:ORB,zIndex:9,pointerEvents:"none",transition:"left 280ms ease, top 280ms ease"}} />
+                                        <FighterHpBadge left={x} top={y - 16 - battlefieldSpriteHeadroom(ORB, enemyPetArt.sprite)}
+                                            width={ORB} hp={enemyCompanion.hp} maxHp={enemyCompanion.maxHp} side="enemy"
+                                            caption={`${enemyCompanion.name} · ${enemyCompanion.character?.companionRoundsLeft ?? 0}⟳`} />
+                                    </>;
+                                })()}
                                 {enemy && (() => {
                                     const { left, top } = towerHexPixel(displayEnemyPos, w);
                                     const spriteFacing = enemyBattleSprite
@@ -1603,6 +1625,7 @@ export function MissionArenaFight({
                                     const isGroundTile = mode === "jutsu" && selJutsu?.target === "EMPTY_GROUND" && !isMoveJutsu(selJutsu) && tileTargets.has(i);
                                     const isFlickerTile = mode === "jutsu" && isMoveJutsu(selJutsu) && rangeTiles.has(i);
                                     const isEnemyTarget = enemy != null && i === enemyPos && enemyInRange && (mode === "attack" || mode === "weapon" || mode === "clear" || (mode === "jutsu" && !isSelfCastJutsu(selJutsu) && selJutsu?.target !== "EMPTY_GROUND" && !isMoveJutsu(selJutsu)));
+                                    const isPetTarget = mode === "attack" && petInMelee && i === enemyCompanion?.pos;
                                     const isSelfTarget = i === myPos && (mode === "heal" || mode === "cleanse" || mode === "item" || mode === "summon" || (mode === "jutsu" && isSelfCastJutsu(selJutsu)));
                                     // Blast footprint of the tile being considered, and — for touch,
                                     // where nothing is ever hovered — which legal centres would land
@@ -1622,8 +1645,8 @@ export function MissionArenaFight({
                                                     ? `${enemyName} position`
                                                     : companion && i === companion.pos
                                                         ? `${companion.name} position`
-                                                        : "empty";
-                                    const tilePurpose = isEnemyTarget || isSelfTarget
+                                                        : enemyCompanion?.pos === i ? `${enemyCompanion.name}, enemy companion` : "empty";
+                                    const tilePurpose = isEnemyTarget || isPetTarget || isSelfTarget
                                         ? "target"
                                         : isFlickerTile
                                             ? `jutsu move destination${isHittingTarget ? ", blast catches the enemy" : ""}`
@@ -1644,7 +1667,7 @@ export function MissionArenaFight({
                                         (isMoveTile || isFlickerTile) ? "dash-target-tile" : "",
                                         isRangeTile ? "jutsu-range-tile" : "",
                                         isGroundTile ? "ground-target-tile" : "",
-                                        isEnemyTarget ? "jutsu-target-tile" : "",
+                                        isEnemyTarget || isPetTarget ? "jutsu-target-tile" : "",
                                         isSelfTarget ? "jutsu-target-tile jutsu-self-target-tile" : "",
                                         activeGroundZone ? `mission-ground-zone-tile mission-ground-zone-${activeGroundZone.tone}` : "",
                                         isFootprintTile ? `ground-affected-tile mission-ground-preview-tile${armedBuffTile ? " mission-ground-preview-sanctuary" : ""}` : "",
@@ -1716,7 +1739,7 @@ export function MissionArenaFight({
                             <CombatHotkeyButton action="attack" onClick={() => armBasicAction("attack")} aria-pressed={mode === "attack"}
                                 data-academy-action="attack"
                                 disabled={busy || !myTurn || outOfActions || myAp < attackAp || myStamina < 10 || !enemy || enemy.hp <= 0}
-                                title={!enemyInMelee ? `Move next to ${enemyName} first` : undefined}
+                                title={!enemyInMelee && !petInMelee ? `Move next to ${enemyName} first` : undefined}
                                 className={mode === "attack" ? "selected-action" : ""}><i className="cmd-icon" aria-hidden="true"><GiCrossedSwords /></i><span>Attack</span><small>{attackAp} AP<span className="cmd-detail"> | 10 SP | R1</span></small></CombatHotkeyButton>
                             <CombatHotkeyButton action="move" aria-pressed={mode === "move"} className={mode === "move" ? "selected-action" : ""}
                                 data-academy-action="move"

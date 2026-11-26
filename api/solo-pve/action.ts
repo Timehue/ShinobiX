@@ -22,6 +22,7 @@ function parseAction(body: Record<string, unknown>): SoloPveAction | null {
     if ((type === 'weapon' || type === 'item') && typeof body.itemId === 'string' && body.itemId) {
         return { type, itemId: body.itemId.slice(0, 128) };
     }
+    if(type==='basicAttack'&&body.target!==undefined)return body.target==='enemyCompanion'?{type,target:'enemyCompanion'}:null;
     if (type === 'basicAttack' || type === 'basicHeal' || type === 'clear' || type === 'cleanse' || type === 'summon' || type === 'wait' || type === 'flee' || type === 'abandon') {
         return { type };
     }
@@ -58,6 +59,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // A Sector War garrison assault settles the moment it ends — never
             // only when (or if) the attacker's client gets round to reporting it.
             await settleTerminalGarrisonFight(terminal);
+            if(terminal.status==='done'&&terminal.encounter.kind==='first-pact-drill'){
+                await (await import('../first-pact/_journey-drill.js')).recordTerminalDrill(terminal);
+            }
         }
         return res.status(result.status).json(result.body);
     } catch (error) {

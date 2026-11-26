@@ -30,7 +30,7 @@ export const SOLO_PVE_EVENT_HISTORY = 80;
 const MAX_SAFE_ROUND_BUDGET = 25;
 
 export type SoloPveSide = 'player' | 'enemy';
-export type SoloPveActor = SoloPveSide | 'companion';
+export type SoloPveActor = SoloPveSide | 'companion' | 'enemyCompanion';
 export type SoloPveWinner = SoloPveSide | 'draw' | null;
 export type SoloPveOutcome = 'win' | 'loss' | 'fled' | 'draw' | null;
 export type SoloPveSettlementState = 'pending' | 'settled';
@@ -128,6 +128,7 @@ export type SoloPveEventSnapshot = {
     player: SoloPveFighterEventState;
     enemy: SoloPveFighterEventState;
     companion?: SoloPveFighterEventState & { roundsLeft: number; cooldowns: Record<string, number>; signatureActionsRemaining?: number };
+    enemyCompanion?: SoloPveFighterEventState & { roundsLeft: number; cooldowns: Record<string, number>; signatureActionsRemaining?: number };
     ap: Record<SoloPveSide, number>;
     cooldowns: Record<SoloPveSide, Record<string, number>>;
     groundEffects: PvpGroundEffect[];
@@ -205,6 +206,8 @@ export type SoloPveSession = {
     cooldowns: Record<SoloPveSide, Record<string, number>>;
     groundEffects: PvpGroundEffect[];
     pendingCompanion?: CompanionSeal;
+    pendingEnemyCompanion?: CompanionSeal;
+    enemyCompanion?: SoloPveCompanion;
     companion?: SoloPveCompanion;
     companionUsage?: SoloPveCompanionUsage;
     itemCharges: Record<string, number>;
@@ -402,7 +405,7 @@ export type SoloPveItem = CombatItem;
 export type SoloPveAction =
     | { type: 'huntAction'; action: import('../../shared/hunt-combat.js').HuntCombatAction }
     | { type: 'move'; tile: number }
-    | { type: 'basicAttack' }
+    | { type: 'basicAttack'; target?: 'companion'|'enemyCompanion' }
     | { type: 'basicHeal' }
     | { type: 'clear' }
     | { type: 'cleanse' }

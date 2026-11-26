@@ -48,6 +48,7 @@ export type SoloPveGroundEffect = {
 export type SoloPveEventSnapshot = {
     player: Pick<SoloPveFighter, 'hp' | 'unlimitedHealth' | 'damageReceived' | 'maxHp' | 'chakra' | 'stamina' | 'shield' | 'pos' | 'statuses'>;
     enemy: Pick<SoloPveFighter, 'hp' | 'unlimitedHealth' | 'damageReceived' | 'maxHp' | 'chakra' | 'stamina' | 'shield' | 'pos' | 'statuses'>;
+    enemyCompanion?: SoloPveEventSnapshot['companion'];
     companion?: Pick<SoloPveFighter, 'hp' | 'unlimitedHealth' | 'damageReceived' | 'maxHp' | 'chakra' | 'stamina' | 'shield' | 'pos' | 'statuses'> & { roundsLeft: number; cooldowns: Record<string, number> };
     ap: { player: number; enemy: number };
     cooldowns: { player: Record<string, number>; enemy: Record<string, number> };
@@ -65,14 +66,14 @@ export type AuthoritativeCombatEvent = {
     sessionId: string;
     sequence: number | null;
     round: { before: number; after: number };
-    actor: 'player' | 'enemy' | 'companion';
-    target: 'player' | 'enemy' | 'companion' | 'tile' | null;
+    actor: 'player' | 'enemy' | 'companion' | 'enemyCompanion';
+    target: 'player' | 'enemy' | 'companion' | 'enemyCompanion' | 'tile' | null;
     action: { type: string; id?: string; tile?: number };
     applied: boolean;
     rejectionReason?: string;
     actorSpend: { ap: number; hp: number; chakra: number; stamina: number };
     actors: Array<{
-        role: 'player' | 'enemy' | 'companion';
+        role: 'player' | 'enemy' | 'companion' | 'enemyCompanion';
         presentBefore: boolean;
         presentAfter: boolean;
         before?: { hp: number; maxHp: number; chakra: number; stamina: number; shield: number; pos: number };
@@ -87,7 +88,7 @@ export type AuthoritativeCombatEvent = {
         staminaDelta?: number;
         movement?: { from: number; to: number };
     }>;
-    statusChanges: Array<{ role: 'player' | 'enemy' | 'companion'; before: SoloPveStatus[]; after: SoloPveStatus[] }>;
+    statusChanges: Array<{ role: 'player' | 'enemy' | 'companion' | 'enemyCompanion'; before: SoloPveStatus[]; after: SoloPveStatus[] }>;
     groundEffects: {
         added: SoloPveGroundEffect[];
         removed: SoloPveGroundEffect[];
@@ -106,8 +107,8 @@ export type SoloPveCombatEvent = {
     terminalReason?: SoloPveTerminalReason;
     seq: number;
     round: number;
-    actor: 'player' | 'enemy' | 'companion';
-    target: 'player' | 'enemy' | 'companion' | 'tile' | null;
+    actor: 'player' | 'enemy' | 'companion' | 'enemyCompanion';
+    target: 'player' | 'enemy' | 'companion' | 'enemyCompanion' | 'tile' | null;
     action: SoloPveActionInput['type'] | 'companionMove' | 'companionWait' | 'roundEnd';
     actionId?: string;
     actionName?: string;
@@ -117,7 +118,7 @@ export type SoloPveCombatEvent = {
     log: string[];
     vfx: Array<{
         key: string;
-        target: 'player' | 'enemy' | 'companion' | 'tile' | 'area';
+        target: 'player' | 'enemy' | 'companion' | 'enemyCompanion' | 'tile' | 'area';
         anchor: 'caster' | 'target' | 'tile' | 'area';
         tiles?: number[];
         persistent?: boolean;
@@ -180,6 +181,7 @@ export type SoloPveSession = {
         pveGearId: string;
         consumableId?: string;
     };
+    enemyCompanion?: SoloPveSession['companion'];
     companion?: SoloPveFighter & {
         petId: string;
         baseDamage: number;
@@ -231,7 +233,7 @@ export type SoloPveSession = {
 export type SoloPveActionInput =
     | { type: 'huntAction'; action: import('../../../shared/hunt-combat').HuntCombatAction }
     | { type: 'move'; tile: number }
-    | { type: 'basicAttack' }
+    | { type: 'basicAttack'; target?: 'companion'|'enemyCompanion' }
     | { type: 'basicHeal' }
     | { type: 'clear' }
     | { type: 'cleanse' }

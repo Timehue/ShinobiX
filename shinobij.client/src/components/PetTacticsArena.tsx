@@ -29,8 +29,8 @@ function viewPortrait(pet: ShowdownPetView, images: Record<string, string>): str
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'The arena could not answer.';
 const SQUAD_SLOTS = ['Lead 1', 'Lead 2', 'Bench 1', 'Bench 2'];
 
-export function PetTacticsArena({ playerName, character, sharedImages = {}, onExit, onActiveChange, onFullscreenChange, ranked = false, rankedEligible = true, onVersionedCharacter }: {
-    playerName: string; sharedImages?: Record<string, string>; onExit: () => void;
+export function PetTacticsArena({ playerName, character, sharedImages = {}, onExit, onActiveChange, onFullscreenChange, ranked = false, rankedEligible = true, onVersionedCharacter, journeyRoom, journeyAreaName }: {
+    playerName: string; sharedImages?: Record<string, string>; onExit: () => void; journeyRoom?:string; journeyAreaName?:string;
     onActiveChange?: (active: boolean) => void; onFullscreenChange?: (active: boolean) => void;
     character?: Character; ranked?: boolean; rankedEligible?: boolean; onVersionedCharacter?: (character: Character, version: number) => boolean;
 }) {
@@ -102,9 +102,10 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
             if (action === 'queue-poll' && queue.state === 'idle') throw new Error('You are no longer in the ranked queue. One of your companions may be away or in storage. Choose four ready companions and queue again.');
             return null;
         }
-        const next = await petTacticsRequest(action, { ...(live.current ? { roomId: live.current.roomId } : {}), ...payload });
+        const next = await petTacticsRequest(journeyRoom && action==='recover'?'poll':action, {
+            ...(live.current ? { roomId: live.current.roomId } : {}), ...payload, ...(journeyRoom?{roomId:journeyRoom}:{}) });
         ingest(next); return next;
-    }, [ingest, ranked, playerName]);
+    }, [ingest, ranked, playerName,journeyRoom]);
     useEffect(() => {
         alive.current = true;
         const timer = window.setTimeout(() => {
@@ -236,6 +237,7 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
         return () => window.clearTimeout(timer);
     }, [rankedToken, finished, settlement, recordRanked]);
     const leaveResult = async () => {
+        if(journeyRoom){onExit();return;}
         if (view?.ranked) {
             if (settlement !== 'recorded') { await recordRanked(); return; }
             try { await petRankedQueue('acknowledge', playerName, view.ranked.matchToken); } catch (e) { setError(errorMessage(e)); return; }
@@ -260,7 +262,7 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
             turnDeadline={commandReady ? view.deadline - offset - 1000 : undefined}
             onRoundPresented={acknowledge} onForfeit={async () => { await run('concede'); }} onExit={leaveResult}
             onFinished={() => setTerminalPresented(true)} onRematch={leaveResult} hideRematch
-            exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : 'Back to Pet Arena'} eventLabel={`Pet Arena · ${view.opponent}`}
+            exitLabel={view.ranked && settlement !== 'recorded' ? 'Record ranked result' : journeyRoom?'Return to the road':'Back to Pet Arena'} eventLabel={`Pet Arena · ${view.opponent}`}
             resultTitle={() => view.result === 'draw' ? 'DRAW' : view.result === 'win' ? 'VICTORY' : 'DEFEAT'}
             resultNote={() => `${view.ranked ? settlement === 'recorded' ? 'Pet Elo recorded' : 'Recording Pet Elo' : 'Unrated sparring'} · ${view.reason ?? 'Battle complete'} · ${view.round} rounds`}
             externalControls={terminalPresented && !error || commandReady && !error ? undefined : <div className="pta-console">
@@ -285,18 +287,22 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
                     : <div className="pta-wait" role="status">{view.phase === 'finished' ? 'Playing the confirmed battle result…' : presented < view.round ? 'Round resolving' : 'Waiting for both players to finish playback'}<small>Both players share the same planning clock.</small></div>}
             </div> : null} />;
     }
+    if(view?.phase==='preview' && view.engine==='showdown-v1')return <section className="pet-tactics pta-muster" aria-label="Opening formation">
+        {network}
+        <ArenaPreview key={view.roomId} view={view} seconds={seconds} images={sharedImages} busy={busy}
+            context={journeyAreaName ? `${journeyAreaName} / Road challenge` : ranked?'Pet Colosseum / Ranked match':'Pet Arena / Sparring'}
+            onLock={leads=>void run('leads',{leads})} onConcede={()=>void run('concede')} onBack={!ranked&&!journeyRoom?onExit:undefined}/>
+    </section>;
     return <section className="pet-tactics" aria-label="Pet Arena">
-        <header className="pta-heading"><div><span className="pta-kicker">{ranked ? 'Ranked Pet Colosseum · player controlled' : 'Live PvP · sparring'}</span><h1>Pet Arena</h1><p>Two players. Four companions each. Every order matters.</p></div>{!ranked && <button type="button" onClick={onExit}>Back to Pet Arena</button>}</header>
+        <header className="pta-heading"><div><span className="pta-kicker">{ranked ? 'Ranked Pet Colosseum · player controlled' : 'Live PvP · sparring'}</span><h1>{journeyRoom?'Road challenge':'Pet Arena'}</h1><p>{journeyRoom?'Choose two leads from your traveling party.':'Two players. Four companions each. Every order matters.'}</p></div>{!ranked && !journeyRoom && <button type="button" onClick={onExit}>Back to Pet Arena</button>}</header>
         {network}
         {recovering ? <p role="status">Recovering your arena session…</p> : queued && !view ? <div className="pta-invite"><h2>Finding a ranked opponent</h2><p role="status">Your four companions are set for this match. Both players choose their own orders each round.</p><button type="button" disabled={busy} onClick={() => void run('queue-leave')}>Cancel ranked search</button></div> : view?.phase === 'waiting' ? <div className="pta-invite">
             <span className="pta-kicker">Your squad is locked in</span><h2>Bring a challenger</h2><p>Give this code to another player. They join with their own account and companions.</p>
             <strong className="pta-room-code" aria-label="Arena room code">{view.roomId.toUpperCase()}</strong>
             <p>Room closes in {seconds}s. Your companions and rating are unaffected.</p>
             <button type="button" disabled={busy} onClick={() => void run('concede')}>Close room</button>
-        </div> : view?.phase === 'preview' ? view.engine === 'showdown-v1'
-            ? <ArenaPreview view={view} seconds={seconds} images={sharedImages} busy={busy} onLock={leads => void run('leads', { leads })} onConcede={() => void run('concede')} />
-            : <Preview view={view} seconds={seconds} images={sharedImages} busy={busy} onLock={leads => void run('leads', { leads })} onConcede={() => void run('concede')} />
-            : <>
+        </div> : view?.phase === 'preview' ? <Preview view={view} seconds={seconds} images={sharedImages} busy={busy} onLock={leads => void run('leads', { leads })} onConcede={() => void run('concede')} />
+            : journeyRoom ? <button type="button" onClick={onExit}>Return to the road</button> : <>
                 <div className="pta-rules"><span>Your own companions</span><span>Real level, gear and trait</span><span>2 active + 2 on the bench</span><span>45s simultaneous orders</span></div>
                 <div className="pta-builder-layout"><div>
                     <h2>Choose four companions <small>{squad.length}/4 selected</small></h2>
@@ -346,26 +352,43 @@ function Preview({ view, seconds, images, busy, onLock, onConcede }: { view: Tac
     </div>;
 }
 
-function ArenaSquadSheet({ pets, label, images }: { pets: ShowdownPetView[]; label: string; images: Record<string, string> }) {
-    return <details className="pta-sheet" open><summary>{label}</summary><div className="pta-sheet-grid">{pets.map(p => <article key={p.id}>
-        <img src={viewPortrait(p, images)} alt="" /><strong>{p.name}</strong><small>Lv {p.level} · {p.rarity} · {p.element} · {p.role}</small>
-        <dl><div><dt>HP</dt><dd>{p.maxHp}</dd></div><div><dt>Speed</dt><dd>{p.speed}</dd></div></dl>
-        {p.trait && <p>Trait: {p.trait}</p>}{p.gearName && <p>Gear: {p.gearName}</p>}
-    </article>)}</div></details>;
-}
-/** Coliseum rooms: both squads are the players' real companions. */
-function ArenaPreview({ view, seconds, images, busy, onLock, onConcede }: { view: TacticsView; seconds: number; images: Record<string, string>; busy: boolean; onLock: (leads: number[]) => void; onConcede: () => void }) {
+function ArenaPreview({ view, seconds, images, busy, context, onLock, onConcede, onBack }: { view: TacticsView; seconds: number; images: Record<string, string>; busy: boolean; context:string; onLock: (leads: number[]) => void; onConcede: () => void; onBack?:()=>void }) {
     const [draftLeads, setLeads] = useState<number[]>(() => view.ownLeads ?? [0, 1]);
     const leads = view.ownLeads ?? draftLeads;
-    return <div className="pta-preview"><div className="pta-preview-title"><span className="pta-kicker">{view.opponent} has entered</span><h2>Read their squad. Choose your opening.</h2><strong>{seconds}s</strong></div>
-        <ArenaSquadSheet pets={view.battle.enemy} label={`${view.opponent ?? 'Challenger'}’s companions`} images={images} />
-        <div className="pta-leads">{view.battle.player.map((pet, index) => <button type="button" aria-pressed={leads.includes(index)} disabled={busy || view.ready.own}
-            key={pet.id} onClick={() => setLeads(old => old.includes(index) ? old.filter(i => i !== index) : old.length < 2 ? [...old, index] : [old[1], index])}>
-            <img src={viewPortrait(pet, images)} alt="" /><strong>{pet.name}</strong><small>Lv {pet.level} · {pet.element}</small><b>{leads.includes(index) ? `Lead ${leads.indexOf(index) + 1}` : 'Bench'}</b>
-        </button>)}</div>
-        <p>Lead selections stay private until both sides lock. At the deadline, unlocked selections use your first two companions.</p>
-        <button className="pta-primary" type="button" disabled={busy || view.ready.own || leads.length !== 2} onClick={() => onLock(leads)}>{view.ready.own ? 'Leads locked · waiting for challenger' : 'Lock opening pair'}</button>
-        <button type="button" onClick={onConcede} disabled={busy}>Concede</button>
+    const opponent=view.opponent??'Challenger';
+    return <div className="muster-board">
+        <header className="muster-intro"><div><span className="muster-context">{context}</span>
+            <h1>Opening formation</h1><p>Choose the two companions who take the field first.</p></div>
+            <div className={'muster-clock'+(seconds<=10?' is-urgent':'')} role="timer" aria-label={seconds+' seconds remaining'}>
+                <strong>{seconds}</strong><small>seconds</small>
+            </div></header>
+        <div className="muster-lineup">
+            <section className="muster-allies" aria-label="Your companions"><div className="muster-section-title"><h2>Your companions</h2><span>{leads.length} / 2 leads</span></div>
+                <div className="muster-cards">{view.battle.player.map((pet,index)=>{
+                    const slot=leads.indexOf(index);
+                    return <button className="muster-card" type="button" key={pet.id} aria-pressed={slot>=0} disabled={busy||view.ready.own}
+                        onClick={()=>setLeads(old=>old.includes(index)?old.filter(i=>i!==index):[...old.slice(-1),index])}>
+                        <span className="muster-art"><img src={viewPortrait(pet,images)} alt=""/><b className="muster-rank">{slot>=0?'Lead '+(slot+1):'Reserve'}</b></span>
+                        <span className="muster-card-copy"><small>Lv {pet.level} · {pet.role}</small><strong>{pet.name}</strong>
+                            <span className="muster-element"><ShowdownIcon name={elementCrest(pet.element)} size={17}/>{pet.element}</span></span>
+                    </button>;
+                })}</div>
+            </section>
+            <section className="muster-rivals" aria-label={opponent+'’s companions'}>
+                <div className="muster-section-title"><h2>Opposing squad</h2></div><p className="muster-opponent">{opponent}</p>
+                <ul>{view.battle.enemy.map(p=><li key={p.id}><img src={viewPortrait(p,images)} alt=""/>
+                    <div><strong>{p.name}</strong><small>Lv {p.level} · {p.element} · {p.role}</small>
+                    <span className="muster-stats">{p.maxHp} HP <i/> {p.speed} Speed</span></div></li>)}</ul>
+                <details><summary>Full scouting report</summary>{view.battle.enemy.map(p=><p key={p.id}><strong>{p.name}</strong><br/>{p.rarity}{p.trait?' · '+p.trait:''}{p.gearName?' · '+p.gearName:''}</p>)}</details>
+            </section>
+        </div>
+        <footer className="muster-orders"><div className="muster-selection" role="status"><small>Opening pair</small>
+            <strong>{leads.length?leads.map(i=>view.battle.player[i].name).join('  +  '):'Select two companions'}</strong></div>
+            <div className="muster-buttons">{onBack&&<button type="button" onClick={onBack}>Back to Pet Arena</button>}
+                <button type="button" className="muster-concede" onClick={onConcede} disabled={busy}>Concede</button>
+                <button type="button" className="muster-lock" disabled={busy||view.ready.own||leads.length!==2} onClick={()=>onLock(leads)}>
+                    {view.ready.own?'Pair locked · waiting':'Lock opening pair'} <span aria-hidden="true">→</span></button></div>
+        </footer><p className="muster-rule">Both pairs stay hidden until locked. If time runs out, your first two companions lead.</p>
     </div>;
 }
 

@@ -23,6 +23,7 @@ import { strongholdLocation } from '../_stronghold-presence.js';
 import { villageCampaignStronghold } from '../_village-war-campaign.js';
 import { sealEspionageBattleEvidence, type EspionageBattleEvidence } from '../_village-war-field-operations.js';
 import { sessionOpponentBlock, worldInteractionBlock, isBelowAttackableFloor, ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
+import { journeyChallengeLocation } from '../first-pact/_journey-presence.js';
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from '../../shared/ranked-eligibility.js';
 import {
     consumeRankedMatchTokenForBattle,
@@ -239,6 +240,7 @@ export type PvpSession = {
     // World raids bind the authenticated session creator as the attacker.
     // Fighter ordering is presentation input and cannot establish raid credit.
     worldAttacker?: { side: 'p1' | 'p2'; name: string; village?: string; clan?: string };
+    firstPactRoad?:boolean;
     /** Server-sealed territory target and damage evidence at battle creation. */
     worldTerritoryEvidence?: {
         version: 1;
@@ -2265,6 +2267,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return isPvpSessionPublicationCapability(capability) ? capability : null;
             };
 
+            let firstPactRoad=false;
             if (!identity.admin) {
                 const me = identity.name;
                 if (me !== p1Norm && me !== p2Norm) {
@@ -2374,7 +2377,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // own presence not being ready yet is worth another try.
                     if (requireWorldCoLocation === true) {
                         const actorPresence = onlineStore.get(me);
-                        const locationBlock = worldInteractionBlock(actorPresence, opponentPresence);
+                        const road=journeyChallengeLocation(me,opponentNorm);
+                        if(road&&road!=='allowed')return res.status(409).json({error:road,errorCode:PVP_OPPONENT_UNAVAILABLE});
+                        firstPactRoad=road==='allowed';
+                        const locationBlock = road?null:worldInteractionBlock(actorPresence, opponentPresence);
                         if (locationBlock) {
                             return res.status(locationBlock.status).json({
                                 error: locationBlock.error,
@@ -3095,6 +3101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             );
             const spawns = combatSpawnPositions(randomUUID(), { mirrored: true });
             const session: PvpSession = {
+                ...(firstPactRoad && rewardAuthority==='world' ? {firstPactRoad:true} : {}),
                 ...(rewardAuthority === 'world' ? { villageWarEspionage: (await Promise.all([
                     sealEspionageBattleEvidence(safeName(p1Name), String(finalP2Character.village ?? ''), safeName(p2Name)),
                     sealEspionageBattleEvidence(safeName(p2Name), String(finalP1Character.village ?? ''), safeName(p1Name)),

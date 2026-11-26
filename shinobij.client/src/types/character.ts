@@ -765,6 +765,8 @@ export type Character = {
     // players). Kept in sync server-side; the client never re-stamps them.
     hospitalizedUntil?: number;
     hospitalizedAt?: number;
+    lastDischargeAt?:number;
+    firstPactHospitalReturn?:import('../../../shared/first-pact-recovery').FirstPactHospitalReturn|null;
     villageUpgrades: VillageUpgrades;
     // Snapshot of the player's clan's upgrade-building levels, refreshed when the
     // Clan Hall loads clan data. Lets the per-character bonus helpers apply clan
@@ -863,6 +865,7 @@ export type Character = {
     // Achievement ids earned by finishing a tier of a coast region's Rounds.
     // Server-owned: written only at the quest-line claim.
     coastBadges?: string[];
+    firstPactJourneyTraining?: import('../../../shared/first-pact-journey').JourneyTrainingGrant;
     eraJourneys?: import('../../../shared/era-chapters').EraJourneys;
     // Custom-title cosmetics (paid, cosmetic-only). Server allowlists both:
     // style ∈ TITLE_STYLES ids, icon ∈ TITLE_ICONS (lib/legacy.ts).

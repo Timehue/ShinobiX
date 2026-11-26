@@ -1,0 +1,256 @@
+import scenes from '../../shared/first-pact-scenes.json';
+import { TOWN_ERRANDS } from '../../shared/first-pact-town-errands.js';
+import { JOURNEY_ROADS, journeyEncounter, journeyHasSeal, journeyMayFight, journeyRoadNote, newJourney, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { COURT_LOBBY, journeyArea, journeyDistance, journeySiteDistance, journeyWindowScene, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, waitingJourneyEncounter, walkableJourneyTile, type JourneySite, type Tile } from '../../shared/first-pact-journey-world.js';
+import { allocateJourneyGrowth, chooseJourneyParty, JourneyError, journeyOptions } from './_journey-party.js';
+import { updateFirstPactProgress, readFirstPactProgress } from './_state.js';
+import { kv } from '../_storage.js';
+import { isIncapacitated } from '../_elapsed-state.js';
+import { dischargedJourneySession } from '../../shared/first-pact-recovery.js';
+import { recordJourneyResult } from '../../shared/first-pact-journey.js';
+import type { ShowdownSession } from '../_pet-showdown/engine.js';
+import { battleStateKey, type BattleStateProjection } from '../_realtime/battle-projection.js';
+import { clearPendingRunBattle, pendingRunBattleKey, type PendingRunBattle, settleBoundCourtOutcome, settlePendingRunBattle } from './_pending-run-battle.js';
+import { recoverJourneySpar } from './_journey-spar.js';
+import { recoverJourneyDrill, startJourneyDrill } from './_journey-drill.js';
+
+const pageCounts = new Map(scenes.map(scene => [scene.id.slice('first-pact-'.length), scene.vnPages.length]));
+export async function previousCourtBattle(name:string):Promise<string|undefined>{
+    const [pending,projection,progress]=await Promise.all([
+        kv.get<PendingRunBattle>(pendingRunBattleKey(name)),
+        kv.get<BattleStateProjection>(battleStateKey(name)),
+        readFirstPactProgress(name),
+    ]);
+    const prefix='sd-fp:'+name+':';
+    // A finishing turn can retire presence just before its campaign write.
+    // Only the initial cutover needs to look up retained bindings by owner.
+    const bindings=progress.journey?[]:await kv.keys(prefix+'*');
+    const candidates=new Set([pending?.sessionId,projection?.kind==='pet-showdown'?projection.sessionId:undefined,
+        ...bindings.map(key=>key.slice(prefix.length))]);
+    let live:string|undefined;
+    for(const id of candidates){
+        if(!id)continue;
+        const [session,binding]=await Promise.all([
+            kv.get<ShowdownSession>('pet:showdown:'+name+':'+id),
+            kv.get<Omit<PendingRunBattle,'sessionId'>>(prefix+id),
+        ]);
+        if(!session){
+            if(pending?.sessionId===id)await settlePendingRunBattle(name,id);
+            continue;
+        }
+        if(session.bindingKind!=='first-pact'&&(session.bindingKind||!binding))continue;
+        if(!session.finished){live??=id;continue;}
+        const sealed=binding??(pending?.sessionId===id?pending:null);
+        if(!sealed||!session.outcome)throw new JourneyError('Restoring the original Court battle record. Try the crossing again.',503);
+        await settleBoundCourtOutcome(name,{...sealed,sessionId:id},session.outcome,session.player.map(pet=>pet.id));
+        await clearPendingRunBattle(name,id);
+    }
+    return live;
+}
+function play(j: JourneyProgress, id: string): JourneyProgress {
+    if (j.scenes.includes(id) || !pageCounts.has(id)) return j;
+    return { ...j, scene: { id, page: 0 } };
+}
+function siteInReach(j: JourneyProgress, id: unknown): JourneySite {
+    const a = journeyArea(j.position.area);
+    const stopped = a && waitingJourneyEncounter(a,j,[j.position.x,j.position.y]);
+    if(stopped?.watch){
+        if(stopped.id===id)return stopped;
+        throw new JourneyError(stopped.name+' is waiting for your party.');
+    }
+    const site = a?.sites.find(s => s.id === id);
+    if (!site || journeySiteDistance(site,[j.position.x,j.position.y]) > 1) throw new JourneyError('Walk up to that spot first.');
+    return site;
+}
+export function nearbyJourneySite(j: JourneyProgress, id: unknown): JourneySite {
+    const site=siteInReach(j,id);
+    if (!siteAvailable(site,j)) throw new JourneyError(siteLockText(site,j));
+    return site;
+}
+function walk(j: JourneyProgress, raw: unknown, now: number): JourneyProgress {
+    if (!Array.isArray(raw) || !raw.length || raw.length > 24) throw new JourneyError('Invalid walking path.',400);
+    const a = journeyArea(j.position.area)!;
+    const restored = journeyHasSeal(j,a.district);
+    const creditAt = Math.max(now - 4000,j.travelCreditAt);
+    if (creditAt + 140 * raw.length > now + 140) throw new JourneyError('Your position is catching up. Try again.');
+    let last: Tile = [j.position.x,j.position.y], steps=0;
+    const choke = (p: Tile) => waitingJourneyEncounter(a,j,p);
+    for (const tile of raw) {
+        const blocker=choke(last);
+        if (blocker) throw new JourneyError(blocker.style==='turtle'?'The turtle blocks the stones. Interact to face it or retreat to your refuge.':'A handler is waiting. Choose your formation or return to your refuge.');
+        if (!Array.isArray(tile) || tile.length!==2) throw new JourneyError('Invalid walking tile.',400);
+        const next: Tile = [tile[0],tile[1]];
+        if (!walkableJourneyTile(a,restored,next) || journeyDistance(last,next)!==1) throw new JourneyError('The path is blocked here.');
+        last=next; steps++;
+        if (choke(last)) break;
+    }
+    return { ...j, position: {area:a.id,x:last[0],y:last[1]},travelCreditAt:creditAt+steps*140 };
+}
+function interact(j: JourneyProgress, body:Record<string,unknown>, character:Record<string,unknown>): JourneyProgress {
+    const a=journeyArea(j.position.area)!, site=nearbyJourneySite(j,body.site);
+    if(j.lobbyReturn){
+        if(site.id==='return'){
+            const {lobbyReturn,...road}=j;
+            return {...road,position:lobbyReturn.position,scene:lobbyReturn.scene,lastResult:lobbyReturn.lastResult??null};
+        }
+        return j;
+    }
+    if(site.kind==='door' && site.target){
+        if(a.id==='home-bank' && site.target.area.endsWith('-road') && j.party.length!==4) throw new JourneyError('Choose four companions at the bowls first.');
+        const target=journeyArea(site.target.area)!;
+        let next={...j,position:{...site.target}};
+        if(site.style==='cellar-stairs')next.orchardCellarOpen=true;
+        if(target.arrivalScene) return play(next,target.arrivalScene);
+        if(target.kind==='bank') next=play(next,'doorstep');
+        if(target.kind==='shrine') next=play(next,JOURNEY_ROADS[target.district].id+'-entry');
+        if(target.kind==='town' && target.district>0) next=play(next,JOURNEY_ROADS[target.district].id+'-arrival');
+        if(a.id==='floodbell-town' && target.id==='lanternwood-road') next=play(next,'ferry');
+        if(a.id==='reedglass-town' && target.id==='embervault-road') next=play(next,'reedglass-orders');
+        if(target.kind==='city') next=play(next,'tournament-arrival');
+        return next;
+    }
+    if(site.kind==='refuge')return {...j,refuge:{area:a.id,x:site.tile[0],y:site.tile[1]}};
+    if(site.kind==='animal'){
+        if(j.wildlife?.[a.id])return j;
+        const key=body.companion===undefined?j.party[0]:body.companion;
+        if(!key&&!j.party.length)return j;
+        const observer=journeyOptions(character,j).find(c=>c.key===key&&!c.disabled);
+        if(!observer||!j.party.includes(observer.key))
+            throw new JourneyError('Choose a traveling companion who is ready to watch with you.');
+        return {...j,wildlife:{...j.wildlife,[a.id]:observer.key},observerNames:{...j.observerNames,[a.id]:observer.name}};
+    }
+    if(site.kind==='note'){
+        const district=JOURNEY_ROADS[a.district].id, previous=journeyRoadNote(j,district);
+        const notes=[...new Set([...j.notes,district])];
+        if(a.id==='wick-hollow')return {...j,notes,sawKitchenWindow:true,
+            roadNotes:previous?{...j.roadNotes,[district]:previous}:j.roadNotes};
+        const version=journeyHasSeal(j,a.district)?'after':'before';
+        return {...j,notes,roadNotes:{...j.roadNotes,[district]:previous&&previous!==version?'both':version}};
+    }
+    if(site.kind==='window' && site.scene) return play(j,journeyWindowScene(site,j)!);
+    if(site.kind==='window' && j.finalists) return play(j,'homecoming');
+    if(site.kind==='tower' && j.finalists) return play(j,'tower-return');
+    if(site.kind==='desk' && j.closed) return play(j,'postgame');
+    if (site.kind === 'job') {
+        const road = JOURNEY_ROADS[a.district], town = road.id+'-town';
+        if (j.seenJobs.includes(town)) return j;
+        const step = j.townErrands?.[town] ?? 0;
+        if (site.errandStep !== step) throw new JourneyError('Return to the errand recorded in your journal.');
+        const stops = TOWN_ERRANDS[road.id];
+        const townErrands = { ...j.townErrands };
+        if (step + 1 < stops.length) {
+            townErrands[town] = step + 1;
+            return { ...j, townErrands };
+        }
+        delete townErrands[town];
+        return { ...j, townErrands, seenJobs: [...j.seenJobs, town] };
+    }
+    if(site.kind==='person' && site.scene)return play(j,site.scene);
+    if(site.kind==='battle' && site.scene){
+        const e=journeyEncounter(siteEncounter(site,j)??'');
+        if(e && !j.cleared.includes(e.id) && journeyMayFight(j,e))return play(j,site.scene);
+    }
+    return j;
+}
+export async function recoverJourney(playerName: string) {
+    let progress = await readFirstPactProgress(playerName);
+    if(progress.journey?.drill)progress=await recoverJourneyDrill(playerName,progress);
+    if(progress.journey?.spar)progress=await recoverJourneySpar(playerName,progress);
+    const fight = progress.journey?.fight;
+    if (!fight) return progress;
+    const key='pet:showdown:'+playerName+':'+fight.sessionId;
+    const session=await kv.get<ShowdownSession>(key);
+    if (session && !session.finished) return progress;
+    return updateFirstPactProgress(playerName,p => p.journey ? {...p,journey:recordJourneyResult(p.journey,fight.sessionId,session?.outcome==='win',session?.keeperMoment??session?.wickMoment)} : p);
+}
+export async function actJourney(playerName: string, character: Record<string,unknown>, body: Record<string,unknown>, now=Date.now()){
+    const action=String(body.action);
+    if (action==='journey-state') {
+        const p=await recoverJourney(playerName);
+        const id=!isIncapacitated(character)&&dischargedJourneySession(character);
+        if(!id||!p.journey||p.journey.returnedFromHospital===id)return p;
+        return updateFirstPactProgress(playerName,latest=>{
+            const j=latest.journey;
+            if(!j||j.returnedFromHospital===id)return latest;
+            return {...latest,journey:{...j,revision:j.revision+1,position:{...j.refuge},returnedFromHospital:id}};
+        });
+    }
+    if (action==='journey-drill') return startJourneyDrill(playerName,body.revision,body.site);
+    return updateFirstPactProgress(playerName,p=>{
+        if(action==='journey-enter'){
+            const veteran=p.mainStep==='complete'||Array.isArray(character.serverTitles)&&character.serverTitles.includes('Pactbound');
+            return p.journey?p:{...p,journey:{...newJourney(),veteran}};
+        }
+        const j=p.journey;
+        if(!j)throw new JourneyError('Enter the crossing first.');
+        if(j.revision!==body.revision)throw new JourneyError('Your journey was updated. Restoring your latest position.');
+        if(j.fight||j.spar||j.drill)throw new JourneyError('Finish your current battle first.');
+        if(isIncapacitated(character))throw new JourneyError('Recover at the hospital before returning to your refuge.');
+        let next=j;
+        if(action==='journey-ack-result'){
+            if(body.restingKey!==undefined){
+                const recruit=waitingFieldRecruit(j);
+                if(!recruit||j.lastResult?.sessionId!==body.sessionId){
+                    throw new JourneyError('Choose a new field partner at the end of its first bout.');
+                }
+                if(typeof body.restingKey!=='string'||!j.party.includes(body.restingKey)||j.party.includes(recruit))
+                    throw new JourneyError('Choose which traveling companion will rest at the bowls.');
+                const party=j.party.map(key=>key===body.restingKey?recruit:key);
+                next={...chooseJourneyParty(j,party,journeyOptions(character,j)),lastResult:null};
+            }else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};
+            else if(j.lastResult && j.lastResult.sessionId===body.sessionId)next={...j,lastResult:null};
+        }else if(action==='journey-visit-lobby'){
+            if(!j.veteran||j.lobbyReturn)throw new JourneyError('The registrar needs a completed Court record.');
+            next={...j,veteranEntryChosen:true,lobbyReturn:{position:j.position,scene:j.scene,lastResult:j.lastResult},position:{...COURT_LOBBY},scene:null,lastResult:null};
+        }else if(action==='journey-resume-road'&&j.lobbyReturn){
+            if(j.position.area!==COURT_LOBBY.area)throw new JourneyError('Return through the tournament lobby.');
+            const {lobbyReturn,...road}=j;
+            next={...road,position:lobbyReturn.position,scene:lobbyReturn.scene,lastResult:lobbyReturn.lastResult??null};
+        }else if(action==='journey-begin-road'&&j.veteran&&!j.veteranEntryChosen){
+            next={...j,veteranEntryChosen:true};
+        }else if(j.lobbyReturn&&action!=='journey-walk'&&action!=='journey-interact'){
+            throw new JourneyError('Use the lobby threshold to return to your journey.');
+        }else if(action==='journey-page'){
+            const scene=j.scene;
+            if(!scene || body.scene!==scene.id || body.page!==scene.page)throw new JourneyError('This conversation has already moved on.');
+            const done=body.skip===true || scene.page+1>=pageCounts.get(scene.id)!;
+            next=body.previous===true ? {...j,scene:{...scene,page:Math.max(0,scene.page-1)}}
+                : done ? {...j,scene:null,scenes:[...new Set([...j.scenes,scene.id])],closed:j.closed||scene.id==='tower-return'}
+                : {...j,scene:{...scene,page:scene.page+1}};
+        }else{
+            if(j.scene)throw new JourneyError('Finish the conversation first.');
+            if(action==='journey-walk')next=walk(j,body.tiles,now);
+            else if(action==='journey-interact')next=interact(j,body,character);
+            else if(action==='journey-swap'){
+                const {first,second}=body;
+                if(j.party.length!==4||new Set(j.party).size!==4||typeof first!=='string'||typeof second!=='string'
+                    ||first===second||!j.party.includes(first)||!j.party.includes(second))
+                    throw new JourneyError('Choose two different traveling companions.');
+                const ready=journeyOptions(character,j).filter(option=>!option.disabled);
+                if(![first,second].every(key=>ready.some(option=>option.key===key)))
+                    throw new JourneyError('A companion is unavailable. Visit the bowls to change your party.');
+                const party=[...j.party],a=party.indexOf(first),b=party.indexOf(second);
+                [party[a],party[b]]=[party[b],party[a]];
+                next={...j,party};
+            }
+            else if(action==='journey-open-passage'){
+                const site=siteInReach(j,body.site);
+                if(!site.workSide || !site.passage || site.seal===undefined || !journeyHasSeal(j,site.seal))
+                    throw new JourneyError('Find the working end of the passage after restoring its shrine.');
+                const helper=journeyOptions(character,j).find(p=>p.key===body.helper&&!p.disabled&&j.party.includes(p.key));
+                if(!helper || j.party.length!==4)throw new JourneyError('Choose an available companion in your traveling party.');
+                if(!j.passages?.[site.passage])next={...j,passages:{...j.passages,[site.passage]:{key:helper.key,name:helper.name}}};
+            }
+            else if(action==='journey-refuge')next={...j,position:{...j.refuge}};
+            else if(action==='journey-party' || action==='journey-growth'){
+                const site=nearbyJourneySite(j,body.site);
+                if(site.kind!=='refuge' && site.kind!=='party')throw new JourneyError('Change companions at home or a healer house.');
+                if(!j.scenes.includes('doorstep'))throw new JourneyError('Talk to Mara at the slipway first.');
+                next=action==='journey-party'?chooseJourneyParty(j,body.party,journeyOptions(character,j)):allocateJourneyGrowth(j,body.key,body.allocation,character);
+                const a=journeyArea(j.position.area)!;
+                if(a.kind==='rest')next={...next,refuge:{area:a.id,x:4,y:5}};
+            }else throw new JourneyError('Unknown journey action.',400);
+        }
+        return next===j?p:{...p,journey:{...next,revision:j.revision+1}};
+    },now);
+}

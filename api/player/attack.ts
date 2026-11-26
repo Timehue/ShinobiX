@@ -6,6 +6,7 @@ import { cors, parseJsonBody, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { journeyChallengeLocation } from '../first-pact/_journey-presence.js';
 import { attackBlock, worldInteractionBlock, isBelowAttackableFloor, ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
 import type { OnlinePlayer } from '../_realtime/types.js';
 import { kickPlayer } from '../_realtime/notify.js';
@@ -67,7 +68,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // / in-battle (409) gates.
         const targetPresence = onlineStore.get(targetName);
         if (!identity.admin) {
-            const locationBlock = worldInteractionBlock(onlineStore.get(identity.name), targetPresence);
+            const road=journeyChallengeLocation(identity.name,targetName);
+            if(road && road!=='allowed')return res.status(409).json({error:road});
+            const locationBlock = road ? null : worldInteractionBlock(onlineStore.get(identity.name), targetPresence);
             if (locationBlock) return res.status(locationBlock.status).json({ error: locationBlock.error });
         }
         // The presence `level` is whatever the target's own client last sent, so a

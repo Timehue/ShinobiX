@@ -180,6 +180,11 @@ const maxCoastPortraitArtBytes = 2_817_854 + 315_864 + 370_930;
 // achievements/art". The eight files total 208,432 bytes.
 // See output/coast/CODEX-BADGE-PASS.md.
 const maxCoastQuestBadgeBytes = 208_432;
+// The 20 new backdrops named in the Six Shrines scene book are part of the
+// owner's 8,000,000-byte campaign art allowance (2026-11-22). Only their
+// delivered bytes get a separate partition. The map, portraits, sounds and
+// scripts still count against the existing general limit.
+const maxSixShrinesBackdropBytes = 2_401_960;
 const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
@@ -210,7 +215,7 @@ const CAVERN_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', '
 const maxCavernArtBytes = 8839476;
 // The independently capped bootstrap is 75,463 B with the complete roster.
 // Sprite pages remain on the art host, outside this browser bootstrap.
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxPetPortraitBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -257,6 +262,23 @@ function walkFiles(dir) {
 }
 
 const clientFiles = walkFiles(clientDist);
+const clientManifest = JSON.parse(readFileSync(join(clientDist, '.vite', 'manifest.json'), 'utf8'));
+const shrineBook = clientManifest['../shared/first-pact-scenes.json']?.file;
+if (!shrineBook || !/^assets\/first-pact-scenes-[\w-]+\.json$/.test(shrineBook)) fail('Six Shrines scene book is missing from the client manifest');
+const shrineScenes = JSON.parse(readFileSync(join(clientDist, shrineBook), 'utf8'));
+const shrineBackdrops = new Set(shrineScenes.flatMap(scene => [scene, ...scene.vnPages])
+    .map(page => page.image).filter(url => typeof url === 'string' && /^\/scenes\/story\/first-pact-[a-z0-9-]+\.webp$/.test(url)));
+let shrineBackdropBytes = 0;
+for (const url of shrineBackdrops) {
+    const rel = url.slice(1);
+    const delivered = join(clientDist, rel);
+    if (!existsSync(delivered)) fail(`Six Shrines scene backdrop missing: ${rel}`);
+    const painting = readFileSync(delivered);
+    if (!painting.equals(readFileSync(join(root, 'shinobij.client', 'public', rel)))) fail(`Six Shrines backdrop differs from source: ${rel}`);
+    shrineBackdropBytes += painting.length;
+}
+if (shrineBackdropBytes > maxSixShrinesBackdropBytes) fail(`Six Shrines scene backdrops total ${shrineBackdropBytes} B; limit ${maxSixShrinesBackdropBytes} B`);
+console.log(`[verify:dist] Six Shrines: ${shrineBackdrops.size} scene backdrops / ${shrineBackdropBytes} B of ${maxSixShrinesBackdropBytes} B.`);
 try {
     assertNoRetiredPetUi(clientFiles);
 } catch (error) {
@@ -476,9 +498,9 @@ const chronicleArtBytes = clientFiles
 if (chronicleArtBytes > maxChronicleArtBytes) {
     fail(`Chronicle art is ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; ceiling is ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
-const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - sectorBuildingArtBytes - cavernArtBytes - sectorSpriteDelivery.bytes;
+const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - sectorBuildingArtBytes - cavernArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes;
 if (otherClientBytes > maxOtherClientBytes) {
-    fail(`client excluding Chronicle art and scenic companions is ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
+    fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }
 console.log(`[verify:dist] Chronicle art ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} / ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; other runtime assets ${otherClientBytes} / ${maxOtherClientBytes} B.`);
 if (clientArtifactBytes > maxClientArtifactBytes) {

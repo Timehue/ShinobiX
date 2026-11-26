@@ -1,0 +1,396 @@
+{
+  "wick-hollow": {
+    "stops": [
+      {"id":"to-lanternwood-road","kind":"door","name":"Back to the fork on Lamp Walk","tile":[1,15],"target":{"area":"lanternwood-road","x":38,"y":22}},
+      {"id":"pool-guardian","kind":"battle","name":"Ironback Turtle","tile":[18,29],"encounter":"wick-hollow-guardian","forced":true,"style":"turtle"},
+      {"id":"pool-medic","kind":"refuge","name":"Pool medic","tile":[11,21],"paint":[12,21],"approach":[11,21],"text":"I keep dry wraps here for the pear pickers. There’s a spare blanket on this ledge. Leave your bowl by the lamp if you want to rest here.","after":"I’ve got your bowl. Take your time on those stones."},
+      {"id":"to-moth-orchard","kind":"door","name":"Climb to the picking shed","style":"cellar-stairs","tile":[22,32],"target":{"area":"moth-orchard","x":24,"y":28},"text":"Pear leaves poke through a gap in the boards overhead. The bolt is on your side."},
+      {"id":"shutter","kind":"note","name":"Bowl in the red shutter","tile":[30,7],"approach":[30,6],"paint":[30,5],"text":"Across the gap, a boy picks a pear out of a white bowl. “Can you tell Siv I saved her the big one?” He holds it up until you wave.","after":"The red shutter is wide open. From the sill you hear a spoon tap twice against a bowl."},
+      {"id":"lamp-tag","kind":"sign","name":"Siv’s note","tile":[5,11],"approach":[5,11],"paint":[5,10],"text":"“Take the east passage and climb the steps. You can see our kitchen from up there. Going south? You can rest with the medic by the lamp. For Gran’s shed, turn at the middle stone in the pool. One of them bit my shoe. — Siv”"}
+    ],
+    "sites": {},
+    "beds": [[12,21]],
+    "props": []
+  },
+  "rescue-skiff": {
+    "sites": {"to-salt-pans":[11,4,10,4]},
+    "beds": [],
+    "props": []
+  },
+  "home-bank": {
+    "stops": [
+      {"id":"bowls","name":"Choose four companions","kind":"party","tile":[24,33],"text":"Mara has set out four bowls.","after":"The path follows the scrape the keel made."},
+      {"id":"mara","name":"Mara","kind":"person","tile":[23,34],"text":"Follow the scrape the keel made. That path will take you up to Eda.","after":"I could hear Fen laughing halfway across the inlet."},
+      {"id":"fen","name":"Fen","kind":"person","tile":[24,36],"text":"We slid it on those logs. See the marks?","after":"Mum let me take the first boat out."}
+    ],
+    "sites": {
+      "bowls": [26,29,26,30],
+      "to-floodbell-road": [95,29,95,30]
+    },
+    "beds": [],
+    "props": [
+      ["ferry-boat",13.2,34,4.7,4.26,null,"before"],
+      ["site-fixtures",14,29,2.8,2.2,15],
+      ["site-fixtures",26,27,2.6,1.9,11],
+      ["road-landmarks",21.5,43,1.35,1.55,0],
+      ["road-landmarks",26.5,43,1.35,1.55,0],
+      ["ferry-boat",32,43,4.7,4.26,null,"won"]
+    ]
+  },
+  "floodbell-road": {
+    "sites": {
+      "stop-1": [33,40,34,40],
+      "to-floodbell-town": [159,45,159,46],
+      "stop-5": [147,45,147,46],
+      "field-note": [22,25,23,25],
+      "to-home-bank": [0,45,0,46],
+      "to-ropewalk": [97,58,97,59]
+    },
+    "beds": [],
+    "props": [
+      ["hatchery-bridge",64,35.55,13.4,6.6],
+      ["slipway-verge",61.95,28.95,3.55,4.7,0],
+      ["slipway-verge",66.3,40.1,2.85,4.4,1],
+      ["slipway-verge",53,38.45,5.0,3.0,2],
+      ["slipway-verge",72.9,28.5,4.8,2.85,2],
+      ["slipway-verge",56.7,27.8,5.45,6.2,3],
+      ["hatchery-sedge",59.55,38.9,1.85,1.05],
+      ["hatchery-sedge",69,27.9,1.4,0.92],
+      ["hatchery-stones",59.15,38.45,2.1,0.98],
+      ["hatchery-stones",59.5,28.8,2.5,1.02],
+      ["road-landmarks",31.5,41.5,2.05,2.05,0],
+      ["road-landmarks",90,48,2.1,2.1,0],
+      ["road-landmarks",98,66,2.1,2.1,0],
+      ["road-landmarks",95,64,2.1,2.1,0]
+    ]
+  },
+  "floodbell-town": {
+    "sites": {
+      "witness": [53,53,52,53],
+      "drill": [48,35,47,35],
+      "to-floodbell-road": [0,37,0,38],
+      "job": [56,52,56,53],
+      "job-1": [78,59,78,60],
+      "to-letter-steps": [68,51,68,52],
+      "to-reedglass-road": [40,51,40,52],
+      "to-saltwake-road": [70,60,69,60]
+    },
+    "beds": [[55,49],[56,49],[57,49],[55,50],[56,50],[57,50],[55,51],[56,51],[57,51],[55,52],[56,52],[57,52],[78,57],[79,57],[78,58],[79,58],[78,59],[79,59]],
+    "props": [
+      ["ferry-boat",76,51,4.7,4.26,null,"before"],
+      ["site-fixtures",46.5,60.1,2.15,1.82,14],
+      ["site-fixtures",61.85,60.05,1.54,1.35,8],
+      ["ferry-boat",85,64,4.7,4.26,null,"won"]
+    ]
+  },
+  "lanternwood-road": {
+    "sites": {
+      "stop-1": [27,33,26,33],
+      "to-lanternwood-town": [159,34,159,35],
+      "stop-4": [105,39,106,39],
+      "stop-5": [146,34,146,35],
+      "field-note": [29,22,30,22],
+      "to-wick-hollow": [38,19,38,20],
+      "to-moth-orchard": [6,23,7,23],
+      "to-floodbell-town": [1,7,1,8]
+    },
+    "beds": [],
+    "props": [
+      ["lamp",7,6,0.94,1.88],
+      ["lamp",28,32,0.94,1.88],
+      ["lamp",34,26,0.94,1.88],
+      ["road-landmarks",146,34,1.8,1.8,1],
+      ["road-landmarks",147,33,1.7,1.7,1,"before"],
+      ["road-landmarks",12,6,2.65,2.65,1],
+      ["road-landmarks",23,27,2.65,2.65,1],
+      ["road-landmarks",4,24,2.65,2.65,1],
+      ["road-landmarks",9,16,2.1,2.1,1],
+      ["town-errands",5.4,18,1.65,1.65,2],
+      ["lamp",114,26,0.94,1.88,null,"won"],
+      ["lamp",114,33,0.94,1.88,null,"won"],
+      ["lamp",154,33,0.94,1.88,null,"won"]
+    ]
+  },
+  "lanternwood-town": {
+    "sites": {
+      "witness": [54,29,54,30],
+      "to-lanternwood-road": [0,37,0,38],
+      "job": [56,30,56,31],
+      "to-reedglass-road": [95,13,95,14]
+    },
+    "beds": [[55,29],[56,29],[57,29],[55,30],[56,30],[57,30]],
+    "props": [
+      ["wickbridge-garden-wall",54.3,24.35,9,2.96],
+      ["lamp",52,25,0.94,1.88],
+      ["shuttered-lamp",57,25,0.94,1.88,null,"before"],
+      ["lamp",57,25,0.94,1.88,null,"won"]
+    ]
+  },
+  "reedglass-road": {
+    "sites": {
+      "stop-1": [33,39,34,39],
+      "to-reedglass-town": [159,37,159,38],
+      "stop-5": [147,37,147,38],
+      "field-note": [24,63,25,63],
+      "to-fry-pools": [106,32,106,33],
+      "to-lanternwood-town": [0,44,0,45],
+      "to-floodbell-town": [159,16,159,17]
+    },
+    "beds": [],
+    "props": [
+      ["millrace-bridge",36,40.98,5.85,5.66],
+      ["millrace-bridge",74,38.98,5.85,5.66],
+      ["millrace-bridge",100,39.98,3.65,5.66],
+      ["millrace-bridge",116,40.98,3.65,5.66],
+      ["millrace-bridge",138,33.98,3.65,5.66,null,"won"],
+      ["road-landmarks",89,45,1.9,1.9,2],
+      ["road-landmarks",113,48,1.9,1.9,2],
+      ["road-landmarks",104,32,1.9,1.9,2]
+    ]
+  },
+  "reedglass-town": {
+    "sites": {
+      "witness": [52,56,52,55],
+      "to-reedglass-road": [0,37,0,38],
+      "job": [54,50,54,51],
+      "job-1": [32,49,32,50],
+      "to-embervault-road": [95,21,95,22]
+    },
+    "beds": [[53,49],[54,49],[55,49],[53,50],[54,50],[55,50]],
+    "props": [
+      ["hatchery-bridge",33,40.4,8,3.05],["hatchery-bridge",41,53.4,7.8,3.05],
+      ["site-fixtures",33,63.25,2.55,2.05,10],
+      ["site-fixtures",36.2,63.25,2.55,2.05,11,"won"]
+    ]
+  },
+  "embervault-road": {
+    "sites": {
+      "stop-1": [35,39,36,39],
+      "to-embervault-town": [159,44,159,45],
+      "stop-3": [81,31,81,32],
+      "stop-5": [146,44,146,45],
+      "field-note": [15,16,16,16],
+      "to-west-shaft": [123,63,124,63],
+      "to-tile-yard": [19,43,19,44],
+      "spur-0": [25,19,25,18],
+      "to-reedglass-town": [0,28,0,29]
+    },
+    "beds": [],
+    "props": [
+      ["echo-cut-bench",23,15.10,28,6.74],
+      ["road-landmarks",4,28,2.45,2.45,3],
+      ["road-landmarks",29,28,2.45,2.45,3],
+      ["road-landmarks",17,43,2.45,2.45,3],
+      ["lamp",64,52,0.85,1.25]
+    ]
+  },
+  "embervault-town": {
+    "sites": {
+      "witness": [60,48,60,49],
+      "drill": [37,37,37,38],
+      "to-embervault-road": [0,37,0,38],
+      "job": [62,48,62,49],
+      "job-1": [71,49,71,50],
+      "to-west-shaft": [77,47,77,48],
+      "to-saltwake-road": [92,54,93,54]
+    },
+    "beds": [[61,46],[62,46],[63,46],[64,46],[65,46],[61,47],[62,47],[63,47],[64,47],[65,47],[61,48],[62,48],[63,48],[64,48],[65,48],[72,47],[70,48],[71,48],[72,48],[70,49],[71,49],[72,49]],
+    "props": [
+    ]
+  },
+  "saltwake-road": {
+    "stops": [
+      {"id":"bait-sign","kind":"sign","name":"Bait pier","tile":[36,52],"paint":[36,51],"approach":[36,52],"text":"The lower board points south. Someone has chalked a bird with a long beak beside the word BAIT."},
+      {"id":"bait-hand","kind":"person","name":"Deckhand","tile":[35,65],"paint":[34,65],"approach":[35,65],"text":"The deckhand tears a corner off her lunch. “Watch. She never eats it.” She flicks the crumb onto the water and puts a finger to her lips.","after":"“Look at her feet. Salt all the way up. Out at the pans all morning and she's still here in time for my lunch.”"}
+    ],
+    "sites": {
+      "stop-1": [34,66,35,66],
+      "to-saltwake-town": [159,46,159,47],
+      "stop-4": [117,65,118,65],
+      "stop-5": [147,46,147,47],
+      "field-note": [22,70,23,70],
+      "to-salt-pans": [111,76,111,77],
+      "to-embervault-town": [0,51,0,52],
+      "to-floodbell-town": [156,73,155,73]
+    },
+    "beds": [],
+    "props": [
+      ["road-landmarks",96,53,2.1,2.1,4],
+      ["road-landmarks",116.55,65,1.8,1.8,0],
+      ["road-landmarks",109,66,2.1,2.1,4]
+    ]
+  },
+  "saltwake-town": {
+    "sites": {
+      "witness": [55,53,55,54],
+      "to-saltwake-road": [0,37,0,38],
+      "job": [58,52,58,53],
+      "job-1": [70,51,70,52],
+      "to-rescue-skiff": [79,58,78,58],
+      "to-skyweir-road": [95,15,95,16]
+    },
+    "beds": [[57,51],[58,51],[59,51],[57,52],[58,52],[59,52]],
+    "props": [
+      ["road-landmarks",48,60.1,1.85,1.7,0],
+      ["road-landmarks",64,60.1,1.85,1.7,0],
+      ["site-fixtures",59,47.8,2.6,2.1,13],
+      ["ferry-boat",81.4,64.85,4.7,4.26,null,"before"],
+      ["ferry-boat",81,60.55,4.7,4.26,null,"won"]
+    ]
+  },
+  "skyweir-road": {
+    "sites": {
+      "stop-1": [31,47,32,47],
+      "to-skyweir-town": [159,44,159,45],
+      "stop-5": [146,44,146,45],
+      "field-note": [10,76,11,76],
+      "to-signal-notch": [138,65,138,66],
+      "to-saltwake-town": [0,58,0,59]
+    },
+    "beds": [],
+    "props": [
+      ["road-landmarks",29.5,49,2.85,2.85,5],
+      ["road-landmarks",120,43,3.2,3.2,5],
+      ["road-landmarks",143,44,3.2,3.2,5],
+      ["road-landmarks",135,65,3.2,3.2,5]
+    ]
+  },
+  "skyweir-town": {
+    "sites": {
+      "witness": [53,29,53,30],
+      "drill": [36,37,36,38],
+      "to-skyweir-road": [0,37,0,38],
+      "job": [62,31,62,32],
+      "job-1": [75,20,75,21],
+      "job-2": [68,29,68,30],
+      "to-cart-yard": [65,37,65,38],
+      "to-tournament": [92,36,93,36]
+    },
+    "beds": [[61,29],[61,30],[62,30],[63,30],[61,31],[62,31],[63,31],[74,18],[75,18],[74,19],[75,19],[76,19],[74,20],[75,20],[76,20]],
+    "props": [
+    ]
+  },
+  "tournament": {
+    "stops": [
+      {"id":"rail","kind":"battle","name":"Tournament rail","tile":[62,25]},
+      {"id":"desk","kind":"desk","name":"Registrar","tile":[92,26]},
+      {"id":"medic","kind":"refuge","name":"Tournament medic","tile":[28,26]},
+      {"id":"groom","kind":"person","name":"Stable groom","tile":[25,48],"text":"Give these two a moment. They’ve just come off the road. Going to the bouts? Head east and take the second left, by the board."},
+      {"id":"gate-board","kind":"sign","name":"Arena directions","tile":[58,45],"text":"Tournament — north, through the blue banners. Queue at the ferry rope on the left. Medic to the west. Entries desk to the east."},
+      {"id":"skiff","kind":"person","name":"Neri","tile":[96,72],"scene":"yellow-cuff","text":"There’s tea left. They took theirs up to the rail. Have a cup with me?"}
+    ],
+    "sites": {
+      "desk": [92,24,92,25],
+      "medic": [24,26,25,26],
+      "groom": [25,46,25,47],
+      "skiff": [96,70,96,71],
+      "drill": [95,45,95,46],
+      "to-shepherd-steps": [15,67,16,67],
+      "to-skyweir-town": [0,44,0,45],
+      "gate-board": [58,44,58,45],
+      "rail": [60,26,61,26]
+    },
+    "beds": [[58,26],[59,26],[60,26],[58,44],[92,23],[92,24],[24,25],[24,26],[25,45],[25,46],[96,69],[96,70],[95,44],[95,45]],
+    "props": [
+    ]
+  },
+  "ropewalk": {
+    "sites": {
+      "spinner": [13,9,13,10],
+      "to-floodbell-road": [2,13,2,14],
+      "to-letter-steps": [47,16,47,17]
+    },
+    "beds": [[13,9],[14,9],[28,17],[29,17],[30,17],[28,18],[29,18],[30,18]],
+    "props": [
+      ["road-landmarks",15,8,2.1,2.1,0],
+      ["road-landmarks",20,8,2.1,2.1,0],
+      ["road-landmarks",25,8,2.1,2.1,0],
+      ["road-landmarks",30,8,2.1,2.1,0],
+      ["road-landmarks",35,8,2.1,2.1,0],
+      ["road-landmarks",40,8,2.1,2.1,0],
+      ["site-fixtures",29,18,2.35,1.8,7],
+      ["ferry-boat",16,6,4.7,4.26,null,"before"],
+      ["ferry-boat",45,24,4.7,4.26,null,"won"]
+    ]
+  },
+  "siv-yard": {
+    "sites": {},
+    "beds": [],
+    "stops": [
+      {"id":"to-moth-orchard","kind":"door","name":"Return to the orchard","style":"yard-gate","tile":[13,20],"paint":[13,22],"passage":"pear-gate","seal":1,"target":{"area":"moth-orchard","x":3,"y":24},"text":"The latch is on the orchard side. You can see the rope loop through the slats."},
+      {"id":"to-siv-kitchen","kind":"door","name":"Open Siv’s blue door","style":"house-door","tile":[13,13],"target":{"area":"siv-kitchen","x":1,"y":3}},
+      {"id":"sill","kind":"sign","name":"The kitchen window","tile":[17,14],"paint":[17,13],"text":"The window is propped open with a spoon. Warm air smells of pear cakes. Someone inside scrapes a pan."},
+      {"id":"lunch-table","kind":"sign","style":"fixture","name":"Pear pickers’ table","tile":[27,23],"approach":[27,23],"paint":[26,23],"seal":1,"text":"The little green bowl has salt in it. Someone left a pear core in the big one. Through the trees you can see steam drifting out of Siv’s kitchen window."}
+    ],
+    "props":[["broadleaf",7,12,4,4.2],["broadleaf",6.5,19,3.4,3.6],["broadleaf",19.4,21.6,3.55,3.7],["broadleaf",22,10,3.55,3.7],["lamp",35,11,1,1.5,null,"won"],["lamp",32,16,1,1.5,null,"won"],["lamp",22,13,1,1.5,null,"won"],["bowl-table",25.7,23,1.35,0.95,null,"won"]]
+  },
+  "moth-orchard": {
+    "stops": [
+      {"id":"to-wick-hollow","kind":"door","name":"Go down the cellar steps","style":"cellar-hatch","tile":[24,28],"paint":[24,27],"approach":[24,28],"target":{"area":"wick-hollow","x":22,"y":32},"text":"Stone steps lead down to the pool. The ring hangs against the open lid."},
+      {"id":"to-siv-kitchen","kind":"door","name":"Enter Siv’s pear yard","tile":[3,24],"target":{"area":"siv-yard","x":13,"y":20},"seal":1,"passage":"pear-gate","workSide":true,"paint":[3,22],"approach":[3,23],
+       "text":"A loop of rope pokes through the slats. If someone holds it tight, you can lift the latch.","after":"The latch rests on its hook. There’s flour on the little gate where Siv pushes it open."}
+    ],
+    "sites": {
+      "fruit": [28,17,29,17],
+      "bunk": [23,25,23,26],
+      "to-lanternwood-road": [17,2,18,2]
+    },
+    "beds": [[28,17]],
+    "props": [
+      ["broadleaf",34,20,3.55,3.7],
+      ["broadleaf",34,13,3.55,3.7],
+      ["broadleaf",14.7,21,3.55,3.7],
+      ["broadleaf",11,21,3.55,3.7],
+      ["broadleaf",26.6,13,3.55,3.7],
+      ["broadleaf",23,13,3.55,3.7],
+      ["broadleaf",15,13,3.55,3.7],
+      ["broadleaf",11,13,3.55,3.7],
+      ["broadleaf",27,6,3.55,3.7],
+      ["broadleaf",23,6,3.55,3.7],
+      ["broadleaf",15,6,3.55,3.7],
+      ["broadleaf",11,6,3.55,3.7],
+      ["road-landmarks",4,8,2.65,2.65,1],
+      ["road-landmarks",10,28,2.65,2.65,1,"won"]
+    ]
+  },
+  "tile-yard": {
+    "stops": [
+      {"id":"to-west-shaft","kind":"door","name":"Take the tile steps to the west shaft","tile":[5,24],"target":{"area":"west-shaft","x":4,"y":3},"seal":3,"passage":"tile-hoist","workSide":true,"paint":[5,22],"approach":[5,23],
+       "text":"A sling of roof tiles hangs over the steps. The brake cord is too far from the handle for you to reach both.","after":"The sling rests on its blocks. There’s room to walk down the steps beside it."}
+    ],
+    "sites": {
+      "potter": [26,8,25,8],
+      "kiln-bed": [27,17,27,18],
+      "to-embervault-road": [3,12,3,13]
+    },
+    "beds": [[26,8]],
+    "props": [
+      ["road-landmarks",7,10,2.45,2.45,3],
+      ["road-landmarks",29,9,2.45,2.45,3],
+      ["road-landmarks",30,12,2.45,2.45,3],
+      ["road-landmarks",24,24,2.45,2.45,3,"before"]
+    ]
+  },
+  "salt-pans": {
+    "sites": {
+      "basket": [32,9,33,9],
+      "to-saltwake-road": [3,13,3,14]
+    },
+    "beds": [[32,9]],
+    "props": [
+      ["road-landmarks",31,6,2.1,2.1,4],
+      ["road-landmarks",8,13,2.7,2.7,4],
+      ["ferry-boat",45,21,4.7,4.26,null,"won"]
+    ]
+  },
+  "fry-pools": {
+    "sites": {"fingerlings": [7,7,8,7]},
+    "beds": [[7,7]],
+    "props": []
+  },
+  "signal-notch": {
+    "sites": {"flag": [35,7,36,7]},
+    "beds": [[35,7],[33,8],[34,8],[35,8]],
+    "props": []
+  }
+}

@@ -11,7 +11,7 @@
 
 export const AUTHORITATIVE_COMBAT_EVENT_SCHEMA_VERSION = 1 as const;
 
-export type CombatEventActor = 'player' | 'enemy' | 'companion';
+export type CombatEventActor = 'player' | 'enemy' | 'companion' | 'enemyCompanion';
 export type CombatEventTarget = CombatEventActor | 'tile' | null;
 
 export type CombatEventStatus = {
@@ -53,6 +53,7 @@ export type CombatProjectionSnapshot = {
     player: CombatEventFighterState;
     enemy: CombatEventFighterState;
     companion?: CombatEventFighterState;
+    enemyCompanion?: CombatEventFighterState;
     ap: { player: number; enemy: number };
     groundEffects: CombatEventGroundEffect[];
     itemCharges: Record<string, number>;
@@ -337,13 +338,15 @@ export function projectAuthoritativeCombatEvent(input: ProjectAuthoritativeComba
         player: fighterState(input.before.player),
         enemy: fighterState(input.before.enemy),
         ...(input.before.companion ? { companion: fighterState(input.before.companion) } : {}),
+        ...(input.before.enemyCompanion ? { enemyCompanion: fighterState(input.before.enemyCompanion) } : {}),
     };
     const after = {
         player: fighterState(input.after.player),
         enemy: fighterState(input.after.enemy),
         ...(input.after.companion ? { companion: fighterState(input.after.companion) } : {}),
+        ...(input.after.enemyCompanion ? { enemyCompanion: fighterState(input.after.enemyCompanion) } : {}),
     };
-    const roles: CombatEventActor[] = ['player', 'enemy', 'companion'];
+    const roles: CombatEventActor[] = ['player', 'enemy', 'companion', 'enemyCompanion'];
     const beforeZones = groundEffects(input.before.groundEffects);
     const afterZones = groundEffects(input.after.groundEffects);
     const beforeZoneMap = new Map(beforeZones.map((effect) => [effect.id, effect]));
@@ -354,9 +357,7 @@ export function projectAuthoritativeCombatEvent(input: ProjectAuthoritativeComba
         .filter((role) => before[role] || after[role])
         .map((role) => actorDelta(role, before[role], after[role]));
     const resolution = input.resolution ?? {};
-    const primaryTarget = input.target === 'player' || input.target === 'enemy' || input.target === 'companion'
-        ? input.target
-        : null;
+    const primaryTarget = input.target === 'tile' ? null : input.target;
     const damage = actorDeltas.flatMap((delta) => {
         const toHp = delta.damageToHp ?? 0;
         const toShield = delta.damageToShield ?? 0;

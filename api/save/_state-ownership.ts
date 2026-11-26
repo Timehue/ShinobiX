@@ -440,6 +440,8 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('serverTitles', 'character', 'server-owned', 'titles', [], 'era grants; stored copy always wins'),
     f('coastBadges', 'character', 'server-owned', 'quest-lines', [], 'achievement ids earned by finishing a Rounds tier; written only at the quest-line claim (api/quests/_engine.ts); the coast achievement rules read nothing else'),
     f('firstPactAuraPaid', 'character', 'server-payout-stamp', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'which First Pact Aura Stone parts (crossing, every writ, Vale Stable) first-pact/state has paid; written with the payout'),
+    f('firstPactJourneyTraining', 'character', 'server-payout-stamp', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Winning owned companions, deferred Sanctuary training, and settled per-pet level receipts.'),
+    f('firstPactHospitalReturn', 'character', 'server-owned', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Admitting road battle and its matching hospital discharge.'),
     f('legacy', 'character', 'server-owned', 'legacy', [], 'legacy endpoints only; stored copy always wins'),
     f('customTitleStyle', 'character', 'cosmetic-ref', 'titles', [], 'allowlisted when legacy live; non-first saves frozen to stored'),
     f('customTitleIcon', 'character', 'cosmetic-ref', 'titles', [], 'same as customTitleStyle'),

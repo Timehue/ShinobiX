@@ -538,6 +538,11 @@ export interface ShowdownPetView {
 }
 
 export interface ShowdownStateView {
+    journeyTell?: string;
+    journeyThreats?: string[];
+    /** Opponent committed to Guard on the upcoming order. */
+    journeyGuardId?: string;
+    journeyEncounterId?: string;
     rulesetVersion?: 'progression-v3' | 'legacy-v2';
     /** Present when the role partner bonds apply (SHOWDOWN_PARTNER_BONDS). */
     partnerRules?: boolean;

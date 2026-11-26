@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { hospitalDischargeRestoresHpOnly } from '../_release-flags.js';
+import { dischargeJourneyAdmission } from '../../shared/first-pact-recovery.js';
 import { kv } from '../_storage.js';
 import { safeName, cors } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
@@ -278,6 +279,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Cafeteria. Nothing is TAKEN on defeat: this only stops defeat
                 // being a reward. (MMORPG behavior audit F1.)
                 const restoresHpOnly = hospitalDischargeRestoresHpOnly();
+                const dischargedAt=Date.now();
                 return {
                     ok: true,
                     character: {
@@ -294,7 +296,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         // inside its grace window, a stale in-flight `hospitalized:true`
                         // autosave racing this discharge is ignored instead of
                         // re-admitting the player with a fresh timer.
-                        lastDischargeAt: Date.now(),
+                        lastDischargeAt: dischargedAt,
+                        ...dischargeJourneyAdmission(freshChar,dischargedAt),
                         ryo: Math.max(0, Number(freshChar.ryo ?? 0) - freshChargedRyo),
                     },
                     value: { status: 200, body: { ok: true, kind: 'self', chargedRyo: freshChargedRyo }, withSave: true },

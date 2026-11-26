@@ -1,6 +1,6 @@
 import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
 import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
-import { sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
+import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
@@ -13,7 +13,36 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     // The journal, mission lists and walkable map landmarks are opened on demand.
     ['/src/lib/coast-journal-art.ts', ['rewards']],
     ['/src/data/missions.ts', ['builtinFetchMissions', 'builtinHuntMissions']],
-    ['/src/lib/first-pact-world.ts', ['FIRST_PACT_ARCHITECTURE', 'FIRST_PACT_NPCS']],
+    ['/src/lib/first-pact-world.ts', ['FIRST_PACT_ARCHITECTURE', 'FIRST_PACT_KENNEL_STRUCTURES', 'FIRST_PACT_NPCS']],
+    ['/shared/era-chapters.ts', ['ERA_CHAPTERS']],
+    ['/src/lib/legacy-emissaries.ts', ['EMISSARY_DEFS']],
+    ['/src/lib/pet-signature-performance.ts', ['FAMILY_DIRECTION']],
+    ['/src/lib/pet-projectile-vfx.ts', ['ELEMENT_BASE']],
+    ['/src/lib/pet-combat-family.ts', ['FAMILY_PRESENTATION']],
+    ['/shared/first-pact-drills.ts', ['FIRST_PACT_DRILLS']],
+    ['/shared/first-pact-contract.ts', ['FIRST_PACT_DISTRICT_WRITS', 'FIRST_PACT_MAIN_ENCOUNTERS', 'EXHIBITION_ROUNDS', 'FIRST_PACT_TOURNAMENT', 'FIRST_PACT_VOWS']],
+    ['/src/screens/first-pact/journey-figures.ts', ['cast']],
+    ['/shared/first-pact-wildlife.ts', ['HABITATS']],
+    ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
+    ['/src/lib/vn-retired-portraits.ts', ['groups']],
+    ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
+    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS']],
+    ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
+    ['/shared/pet-tactics-kits.ts', ['PET_TACTICS_KITS']],
+    ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
+    ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
+    ['/src/lib/pet-moves.ts', ['KIND_SPECS', 'BATTLE_STATUS_DEFS']],
+    ['/src/lib/pet-gauntlet.ts', ['GAUNTLET_RELICS', 'GAUNTLET_ITEMS']],
+    ['/src/lib/pet-breeding-api.ts', ['BREEDING_ERROR_COPY']],
+    ['/src/components/pet-showdown/team-panel.tsx', ['STATUS_TITLE']],
+    ['/src/components/pet-showdown/presentation-tokens.ts', ['KIND_FAMILY']],
+    ['/shared/first-pact-road-walks.ts', ['ROAD_WALKS']],
+    ['/src/screens/first-pact/JourneyAtlas.tsx', ['tracks']],
+    ['/src/screens/first-pact/JourneyMap.tsx', ['fieldNotes']],
+    ['/src/generated/pet-skin-repair-revisions.ts', ['PET_SKIN_REPAIR_REVISIONS']],
+    ['/src/generated/pet-warfront-lod-manifest.ts', ['modelRows']],
+    ['/shared/first-pact-journey-world.ts', ['towns']],
+    ['/shared/first-pact-town-errands.ts', ['TOWN_WORKERS', 'TOWN_ERRANDS']],
     ['/shared/resource-nodes.ts', ['placements']],
     ['/src/data/sector-structure-placements.ts', ['STRONGHOLD_BY_ART', 'RIFT_BY_ART']],
 ];
@@ -479,7 +508,7 @@ export default defineConfig({
             name: 'sector-runtime-data',
             enforce: 'pre',
             async resolveId(source, importer) {
-                if (!/\/(?:sector-floor-layout-data|continuous-world-layout)\.json$/.test(source)) return;
+                if (!/\/(?:sector-floor-layout-data|continuous-world-layout|first-pact-roads|first-pact-site-tiles|first-pact-scenery|first-pact-scenes|first-pact-sittings)\.json$/.test(source)) return;
                 const resolved = await this.resolve(source, importer, { skipSelf: true });
                 if (resolved && path.dirname(path.resolve(resolved.id)) === path.resolve(CLIENT_ROOT, '../shared')) {
                     return '\0packed-world:' + resolved.id + '.mjs';
@@ -489,8 +518,10 @@ export default defineConfig({
                 if (!id.startsWith('\0packed-world:')) return;
                 const file = id.slice('\0packed-world:'.length, -'.mjs'.length);
                 this.addWatchFile(file);
-                const source = fs.readFileSync(file, 'utf8');
-                return packedWorldData(file.endsWith('sector-floor-layout-data.json') ? sectorRuntimeData(source) : source);
+                let source = fs.readFileSync(file, 'utf8');
+                if (file.endsWith('sector-floor-layout-data.json')) source = sectorRuntimeData(source);
+                if (file.endsWith('first-pact-roads.json')) source = journeyRoadRuntimeData(source);
+                return packedWorldData(source);
             },
             transform(source, id) {
                 const file = id.split('?')[0].replace(/\\/g, '/');
@@ -1415,8 +1446,9 @@ export default defineConfig({
                         return /\.(?:png|webp|jpe?g|avif|svg|gif)$/i.test(source) && (
                             (/\/assets\/(?:combat-actors|fx)\//.test(source) && !/(?:^|\/)builtin-ai-/.test(source))
                             || /\/assets\/first-pact\/.*(?:atlas|key-art|architecture)/.test(source)
+                            || /\/assets\/first-pact\/journey\/(?!ferry-boat\.|siv-house\.)/.test(source)
                             // These scenery and facility URLs are resolved by imports at build time.
-                            || /\/assets\/(?:facilities|village-upgrades|towers\/thumbs|first-pact\/[^/]+-v\d+)\//.test(source)
+                            || /\/assets\/(?:facilities|village-upgrades|towers|first-pact\/[^/]+-v\d+)\//.test(source)
                             || /\/assets\/coliseum\/arena-mode-/.test(source)
                         );
                     })

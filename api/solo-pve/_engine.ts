@@ -154,11 +154,11 @@ function setFighter(session: SoloPveSession, side: SoloPveSide, value: PvpFighte
     else session.enemy = settled.fighter;
 }
 
-function syncCompanionGroundStatuses(session: SoloPveSession): void {
-    const companion = session.companion;
+function syncCompanionGroundStatuses(session: SoloPveSession, owner: SoloPveSide = 'player'): void {
+    const companion = owner === 'player' ? session.companion : session.enemyCompanion;
     if (!companion) return;
     const settled = settleOccupantGroundStatuses(
-        reconcileGroundStatuses(companion, session.groundEffects, 'p1'),
+        reconcileGroundStatuses(companion, session.groundEffects, owner==='player'?'p1':'p2'),
         session.groundEffects,
         session.round,
     );
@@ -221,17 +221,22 @@ function fighterEventState(value: PvpFighter) {
     };
 }
 
+function companionEventState(companion: SoloPveCompanion) {
+    return {
+        ...fighterEventState(companion),
+        roundsLeft: companion.roundsLeft,
+        cooldowns: { ...companion.cooldowns },
+        ...(companion.signatureReadyAfter !== undefined ? { signatureActionsRemaining: Math.max(0,
+            companion.signatureReadyAfter - (companion.ordinaryActions ?? 0)) } : {}),
+    };
+}
+
 function eventSnapshot(session: SoloPveSession): SoloPveEventSnapshot {
     return {
         player: fighterEventState(session.player),
         enemy: fighterEventState(session.enemy),
-        ...(session.companion ? { companion: {
-            ...fighterEventState(session.companion),
-            roundsLeft: session.companion.roundsLeft,
-            cooldowns: { ...session.companion.cooldowns },
-            ...(session.companion.signatureReadyAfter !== undefined ? { signatureActionsRemaining: Math.max(0,
-                session.companion.signatureReadyAfter - (session.companion.ordinaryActions ?? 0)) } : {}),
-        } } : {}),
+        ...(session.companion ? { companion: companionEventState(session.companion) } : {}),
+        ...(session.enemyCompanion ? { enemyCompanion: companionEventState(session.enemyCompanion) } : {}),
         ap: { ...session.ap },
         cooldowns: structuredClone(session.cooldowns),
         groundEffects: structuredClone(session.groundEffects),
@@ -246,8 +251,8 @@ function projectSoloCombatEvent(params: {
     after: SoloPveEventSnapshot;
     sequence: number | null;
     roundBefore: number;
-    actor: 'player' | 'enemy' | 'companion';
-    target: 'player' | 'enemy' | 'companion' | 'tile' | null;
+    actor: SoloPveCombatEvent['actor'];
+    target: SoloPveCombatEvent['target'];
     actionType: string;
     actionId?: string;
     tile?: number;
@@ -279,6 +284,7 @@ function projectSoloCombatEvent(params: {
 }
 
 function actionIdentity(session: SoloPveSession, side: SoloPveSide, action: SoloPveAction): { actionId?: string; actionName?: string } {
+    if(action.type==='basicAttack'&&action.target)return {actionId:'basic-attack',actionName:'Basic Attack'};
     if (action.type === 'jutsu') {
         const jutsu = jutsuList(fighter(session, side)).find((entry) => entry.id === action.jutsuId);
         return { actionId: action.jutsuId, actionName: jutsu?.name };
@@ -287,11 +293,15 @@ function actionIdentity(session: SoloPveSession, side: SoloPveSide, action: Solo
         const item = equippedItem(fighter(session, side), action.itemId);
         return { actionId: action.itemId, actionName: item?.name };
     }
-    if (action.type === 'summon') return { actionId: session.pendingCompanion?.petId, actionName: session.pendingCompanion?.name };
+    if (action.type === 'summon') {
+        const sealed = side === 'player' ? session.pendingCompanion : session.pendingEnemyCompanion;
+        return { actionId: sealed?.petId, actionName: sealed?.name };
+    }
     return { actionId: action.type, actionName: action.type };
 }
 
-function eventTarget(session: SoloPveSession, side: SoloPveSide, action: SoloPveAction): SoloPveSide | 'tile' | null {
+function eventTarget(session: SoloPveSession, side: SoloPveSide, action: SoloPveAction): SoloPveCombatEvent['target'] {
+    if(action.type==='basicAttack'&&action.target)return action.target;
     if (action.type === 'move') return 'tile';
     if (action.type === 'jutsu') {
         const jutsu = jutsuList(fighter(session, side)).find((entry) => entry.id === action.jutsuId);
@@ -318,7 +328,7 @@ function normalizedMethod(jutsu: SoloPveJutsu): string {
 
 function jutsuVfx(session: SoloPveSession, side: SoloPveSide, action: SoloPveAction, ko = false): SoloPveVfxEvent[] {
     if (action.type === 'move') return [{ key: 'move', target: 'tile', anchor: 'tile', tiles: [action.tile] }];
-    if (action.type === 'basicAttack') return [{ key: 'impact', target: otherSide(side), anchor: 'target' }];
+    if (action.type === 'basicAttack') return [{ key: 'impact', target: action.target??otherSide(side), anchor: 'target' }];
     if (action.type === 'basicHeal') return [{ key: 'heal', target: side, anchor: 'caster' }];
     if (action.type === 'clear' || action.type === 'cleanse') return [{ key: 'cleanse', target: action.type === 'cleanse' ? side : otherSide(side), anchor: 'target' }];
     if (action.type === 'weapon') return [{ key: 'weapon', target: otherSide(side), anchor: 'target' }];
@@ -372,7 +382,7 @@ function barrierTiles(session: SoloPveSession): number[] {
 function tileBlocked(session: SoloPveSession, tile: number): boolean {
     return session.environment.blockedTiles.includes(tile)
         || barrierTiles(session).includes(tile)
-        || session.companion?.pos === tile;
+        || session.companion?.pos === tile || session.enemyCompanion?.pos === tile;
 }
 
 function validOpenTile(session: SoloPveSession, side: SoloPveSide, tile: number, range: number, allowCurrent = false): boolean {
@@ -615,9 +625,9 @@ function startTurn(session: SoloPveSession, side: SoloPveSide): void {
     if (side === 'player' && session.status === 'active') sealHollowGateTelegraph(session);
 }
 
-function companionRoll(session: SoloPveSession): number {
+function companionRoll(session: SoloPveSession, companion = session.companion): number {
     let hash = 2166136261;
-    const input = `${session.sessionId}:${session.round}:${session.eventSeq}:${session.companion?.petId ?? ''}`;
+    const input = `${session.sessionId}:${session.round}:${session.eventSeq}:${companion?.petId ?? ''}`;
     for (let index = 0; index < input.length; index++) {
         hash ^= input.charCodeAt(index);
         hash = Math.imul(hash, 16777619);
@@ -635,9 +645,10 @@ function appendCompanionEvent(
     logStart: number,
     action: 'companionMove' | 'companionWait',
     actionName: string,
-    target: 'companion' | 'enemy' | 'tile' | null,
+    target: SoloPveCombatEvent['target'],
     tile?: number,
     resolution?: CombatResolutionFacts,
+    actor: 'companion'|'enemyCompanion' = 'companion',
 ): void {
     const after = eventSnapshot(session);
     const sequence = session.eventSeq + 1;
@@ -645,7 +656,7 @@ function appendCompanionEvent(
         kind: 'action',
         seq: sequence,
         round: session.round,
-        actor: 'companion',
+        actor,
         target,
         action,
         actionId: actionName,
@@ -655,9 +666,9 @@ function appendCompanionEvent(
         after,
         log: session.log.slice(logStart),
         vfx: [{
-            key: target === 'companion' ? 'buff' : target === 'tile' ? 'move' : 'impact',
-            target: target ?? 'companion',
-            anchor: target === 'tile' ? 'tile' : target === 'companion' ? 'caster' : 'target',
+            key: target === actor ? 'buff' : target === 'tile' ? 'move' : 'impact',
+            target: target ?? actor,
+            anchor: target === 'tile' ? 'tile' : target === actor ? 'caster' : 'target',
             ...(tile === undefined ? {} : { tiles: [tile] }),
         }],
         status: session.status,
@@ -666,7 +677,7 @@ function appendCompanionEvent(
         ...(session.terminalReason ? { terminalReason: session.terminalReason } : {}),
         combat: projectSoloCombatEvent({
             session, before, after, sequence, roundBefore: session.round,
-            actor: 'companion', target, actionType: action, actionId: actionName,
+            actor, target, actionType: action, actionId: actionName,
             ...(tile === undefined ? {} : { tile }), applied: true,
             ...(resolution ? { resolution } : {}),
         }),
@@ -674,39 +685,41 @@ function appendCompanionEvent(
     appendSoloPveCombatEvent(session, event);
 }
 
-function companionDealDamage(session: SoloPveSession, companion: SoloPveCompanion, move: CompanionMove | null): CombatResolutionFacts & { dealt: number } {
+function companionDealDamage(session: SoloPveSession, companion: SoloPveCompanion, move: CompanionMove | null, owner: SoloPveSide): CombatResolutionFacts & { dealt: number } {
+    const target = otherSide(owner);
     // Companion strikes have their own flat-damage path, so honor the field
     // smoke and the target's pill before applying HP loss.
-    if ([session.player, session.enemy].some(combatant => activeStatuses(combatant, session.round)
+    if ([session[owner], session[target]].some(combatant => activeStatuses(combatant, session.round)
         .some(status => status.source === 'item-smoke-bomb'))) {
         return { dealt: 0, rawDamage: 0, resolvedDamage: 0 };
     }
     const inc = activeStatuses(companion, session.round)
         .filter((status) => status.name === 'Increase Damage Given')
         .reduce((sum, status) => sum + Number(status.percent ?? 0), 0);
-    const enemyHpPct = session.enemy.hp / Math.max(1, session.enemy.maxHp) * 100;
-    const ownerHpPct = session.player.hp / Math.max(1, session.player.maxHp) * 100;
+    const enemyHpPct = session[target].hp / Math.max(1, session[target].maxHp) * 100;
+    const ownerHpPct = session[owner].hp / Math.max(1, session[owner].maxHp) * 100;
     const raw = companionMoveDamage(companion.baseDamage, move)
         * (1 + Math.min(60, inc) / 100)
         * companionGearDamageMult(companion.pveGearId, enemyHpPct, ownerHpPct);
     if (raw <= 0) return { dealt: 0, rawDamage: 0, resolvedDamage: 0 };
-    const cap = Math.max(1, Math.floor(session.enemy.maxHp * COMPANION_MAX_DAMAGE_FRAC));
-    const uncapped = Math.max(0, Math.floor(raw * soloPveDamageMultiplier(session, 'player')));
-    const blockedByDefensePill = activeStatuses(session.enemy, session.round)
+    const cap = Math.max(1, Math.floor(session[target].maxHp * COMPANION_MAX_DAMAGE_FRAC));
+    const uncapped = Math.max(0, Math.floor(raw * soloPveDamageMultiplier(session, owner)));
+    const blockedByDefensePill = activeStatuses(session[target], session.round)
         .some(status => status.source === 'item-defense-pill');
     const dealt = Math.floor(Math.min(uncapped, cap) * (blockedByDefensePill ? 0.85 : 1));
-    session.enemy = damageCombatHealth(session.enemy, dealt);
+    session[target] = damageCombatHealth(session[target], dealt);
     const lifestealPct = companionOwnerLifestealPct(companion.pveGearId);
-    if (dealt > 0 && lifestealPct > 0 && session.player.hp > 0) {
+    if (dealt > 0 && lifestealPct > 0 && session[owner].hp > 0) {
         const heal = Math.max(1, Math.floor(dealt * lifestealPct / 100));
-        const restored = Math.min(heal, Math.max(0, session.player.maxHp - session.player.hp));
-        session.player.hp = Math.min(session.player.maxHp, session.player.hp + heal);
-        session.log.push(`${session.player.name} restores ${restored} HP through ${companion.name}'s Lifesteal.`);
+        const restored = Math.min(heal, Math.max(0, session[owner].maxHp - session[owner].hp));
+        session[owner].hp = Math.min(session[owner].maxHp, session[owner].hp + heal);
+        session.log.push(`${session[owner].name} restores ${restored} HP through ${companion.name}'s Lifesteal.`);
     }
     return { dealt, rawDamage: uncapped, resolvedDamage: dealt };
 }
 
-function companionCast(session: SoloPveSession, companion: SoloPveCompanion, move: CompanionMove | null): CombatResolutionFacts | undefined {
+function companionCast(session: SoloPveSession, companion: SoloPveCompanion, move: CompanionMove | null, owner: SoloPveSide): CombatResolutionFacts | undefined {
+    const target = otherSide(owner);
     const progression = companion.signatureReadyAfter !== undefined;
     const mastery = petSignatureMastery(move, progression && move?.signature === true);
     if (move) companion.cooldowns[companionCooldownKey(move)] = Math.max(1, move.cooldown);
@@ -742,49 +755,49 @@ function companionCast(session: SoloPveSession, companion: SoloPveCompanion, mov
         session.log.push(`${companion.name}${label} and ${kind === 'absorb' ? 'gains Absorb to restore HP after taking damage' : kind === 'taunt' ? 'takes less damage' : 'deals more damage'} for ${duration} rounds.`);
         return undefined;
     }
-    const resolution = companionDealDamage(session, companion, move);
+    const resolution = companionDealDamage(session, companion, move, owner);
     const dealt = resolution.dealt;
-    session.log.push(`${companion.name}${label}, dealing ${dealt} damage to ${session.enemy.name}.`);
+    session.log.push(`${companion.name}${label}, dealing ${dealt} damage to ${session[target].name}.`);
     // The companion acts after the enemy's turn has already started (its AP is set). A
     // Stun or Wound therefore starts next round, like any jutsu status; applied at once,
     // the Stun was aged away at the end of this same enemy turn without ever costing AP.
     switch (kind) {
         case 'stun': case 'freeze': case 'movelock':
-            if (progression && Number(session.enemy.character.companionControlImmuneUntil ?? 0) > session.round) {
-                session.log.push(session.enemy.name + ' resists repeated companion control.'); break;
+            if (progression && Number(session[target].character.companionControlImmuneUntil ?? 0) > session.round) {
+                session.log.push(session[target].name + ' resists repeated companion control.'); break;
             }
-            if (progression) session.enemy.character.companionControlImmuneUntil = session.round + 3;
-            addCompanionStatus(session.enemy, { name: 'Stun', rounds: 1, kind: 'negative', activeRound: session.round + 1 }); break;
+            if (progression) session[target].character.companionControlImmuneUntil = session.round + 3;
+            addCompanionStatus(session[target], { name: 'Stun', rounds: 1, kind: 'negative', activeRound: session.round + 1 }); break;
         case 'wound':
-            addCompanionStatus(session.enemy, { name: 'Wound', rounds, amount: Math.max(1, Math.floor(dealt * 0.4)), kind: 'negative', activeRound: session.round + 1 }); break;
+            addCompanionStatus(session[target], { name: 'Wound', rounds, amount: Math.max(1, Math.floor(dealt * 0.4)), kind: 'negative', activeRound: session.round + 1 }); break;
         case 'dot': case 'burn':
-            addCompanionStatus(session.enemy, { name: 'Poison', rounds: progression ? Math.min(2, rounds) : rounds, percent: progression ? 4 : 8, kind: 'negative' });
-            if (kind === 'burn') addCompanionStatus(session.enemy, { name: 'Decrease Damage Given', rounds, percent: 15, kind: 'negative' });
+            addCompanionStatus(session[target], { name: 'Poison', rounds: progression ? Math.min(2, rounds) : rounds, percent: progression ? 4 : 8, kind: 'negative' });
+            if (kind === 'burn') addCompanionStatus(session[target], { name: 'Decrease Damage Given', rounds, percent: 15, kind: 'negative' });
             break;
         case 'crush': case 'confuse': case 'debuff': case 'slow':
-            addCompanionStatus(session.enemy, { name: 'Decrease Damage Given', rounds, percent: kind === 'confuse' ? 40 : 25, kind: 'negative' }); break;
+            addCompanionStatus(session[target], { name: 'Decrease Damage Given', rounds, percent: kind === 'confuse' ? 40 : 25, kind: 'negative' }); break;
         case 'mark':
-            addCompanionStatus(session.enemy, { name: 'Increase Damage Taken', rounds, percent: 20, kind: 'negative' }); break;
+            addCompanionStatus(session[target], { name: 'Increase Damage Taken', rounds, percent: 20, kind: 'negative' }); break;
         case 'lifesteal':
             if (dealt > 0) companion.hp = Math.min(companion.maxHp, companion.hp + Math.max(1, Math.floor(dealt * (progression ? .25 : .5))));
             break;
         case 'push': {
-            const choices = hexNeighbors(session.enemy.pos)
-                .filter((tile) => tile !== companion.pos && tile !== session.player.pos && !tileBlocked(session, tile))
+            const choices = hexNeighbors(session[target].pos)
+                .filter((tile) => tile !== companion.pos && tile !== session[owner].pos && !tileBlocked(session, tile))
                 .sort((a, b) => hexDistance(b, companion.pos) - hexDistance(a, companion.pos) || a - b);
             if (choices[0] !== undefined) {
-                session.enemy.pos = choices[0];
-                setFighter(session, 'enemy', session.enemy);
+                session[target].pos = choices[0];
+                setFighter(session, target, session[target]);
             }
             break;
         }
         case 'pull': {
-            const choices = hexNeighbors(session.enemy.pos)
-                .filter((tile) => tile !== companion.pos && tile !== session.player.pos && !tileBlocked(session, tile))
+            const choices = hexNeighbors(session[target].pos)
+                .filter((tile) => tile !== companion.pos && tile !== session[owner].pos && !tileBlocked(session, tile))
                 .sort((a, b) => hexDistance(a, companion.pos) - hexDistance(b, companion.pos) || a - b);
-            if (choices[0] !== undefined && hexDistance(choices[0], companion.pos) < hexDistance(session.enemy.pos, companion.pos)) {
-                session.enemy.pos = choices[0];
-                setFighter(session, 'enemy', session.enemy);
+            if (choices[0] !== undefined && hexDistance(choices[0], companion.pos) < hexDistance(session[target].pos, companion.pos)) {
+                session[target].pos = choices[0];
+                setFighter(session, target, session[target]);
             }
             break;
         }
@@ -801,35 +814,37 @@ function reviveSoloCompanion(session: SoloPveSession, companion: SoloPveCompanio
     session.log.push(`${companion.name} revives through Alpha Bond with ${companion.hp} HP.`);
 }
 
-function runSoloPveCompanionPhase(session: SoloPveSession): void {
-    const companion = session.companion;
+function runSoloPveCompanionPhase(session: SoloPveSession, owner: SoloPveSide = 'player'): void {
+    const actor=owner==='player'?'companion':'enemyCompanion';
+    const target=otherSide(owner);
+    const companion=session[actor];
     if (!companion || companion.hp <= 0 || session.status !== 'active') return;
     const effectsBefore = eventSnapshot(session);
     const effectsLogStart = session.log.length;
     for (const effect of session.groundEffects) {
         if (effect.kind === 'occupant') continue;
-        if (effect.owner !== 'p2' || !effect.tiles.includes(companion.pos)) continue;
+        if (effect.owner !== (owner==='player'?'p2':'p1') || !effect.tiles.includes(companion.pos)) continue;
         const applied = applyGroundEffectToFighter(companion, effect, session.round);
-        session.companion = Object.assign(companion, applied.fighter);
+        session[actor] = Object.assign(companion, applied.fighter);
         session.log.push(...applied.lines);
     }
     const dots = applyDoTs(companion, session.round);
-    session.companion = Object.assign(companion, dots.fighter);
+    session[actor] = Object.assign(companion, dots.fighter);
     session.log.push(...dots.lines);
     reviveSoloCompanion(session, companion);
     if (session.log.length > effectsLogStart || companion.hp <= 0) {
         if (companion.hp <= 0) session.log.push(`${companion.name} is knocked out. The fight continues.`);
-        appendCompanionEvent(session, effectsBefore, effectsLogStart, 'companionWait', 'Ongoing Effects', 'companion');
+        appendCompanionEvent(session, effectsBefore, effectsLogStart, 'companionWait', 'Ongoing Effects', actor, undefined, undefined, actor);
         if (companion.hp <= 0) {
-            session.companion = undefined;
+            session[actor] = undefined;
             return;
         }
     }
-    if (!companionObeys(companion.happiness, companion.loyal, companionRoll(session))) {
+    if (!companionObeys(companion.happiness, companion.loyal, companionRoll(session, companion))) {
         const before = eventSnapshot(session);
         const logStart = session.log.length;
         session.log.push(`${companion.name} ignores your command and holds its position.`);
-        appendCompanionEvent(session, before, logStart, 'companionWait', 'Disobey', null);
+        appendCompanionEvent(session, before, logStart, 'companionWait', 'Disobey', null, undefined, undefined, actor);
     } else {
         let ap = 100;
         let actions = 0;
@@ -839,26 +854,26 @@ function runSoloPveCompanionPhase(session: SoloPveSession): void {
                 companion.statuses.some(status => status.kind === 'negative' && !isGroundCombatStatus(status)),
                 companion.signatureReadyAfter === undefined ? undefined : { ordinaryActions: companion.ordinaryActions ?? 0, requiredActions: companion.signatureReadyAfter });
             const selfCast = isCompanionSupportMove(move);
-            if (!selfCast && hexDistance(companion.pos, session.enemy.pos) > COMPANION_RANGE) {
+            if (!selfCast && hexDistance(companion.pos, session[target].pos) > COMPANION_RANGE) {
                 const candidates = hexNeighbors(companion.pos)
-                    .filter((tile) => tile !== session.player.pos && tile !== session.enemy.pos && !tileBlocked(session, tile))
-                    .sort((a, b) => hexDistance(a, session.enemy.pos) - hexDistance(b, session.enemy.pos) || a - b);
-                const tile = candidates.find((candidate) => hexDistance(candidate, session.enemy.pos) < hexDistance(companion.pos, session.enemy.pos));
+                    .filter((tile) => tile !== session[owner].pos && tile !== session[target].pos && !tileBlocked(session, tile))
+                    .sort((a, b) => hexDistance(a, session[target].pos) - hexDistance(b, session[target].pos) || a - b);
+                const tile = candidates.find((candidate) => hexDistance(candidate, session[target].pos) < hexDistance(companion.pos, session[target].pos));
                 if (tile === undefined) break;
                 const before = eventSnapshot(session);
                 const logStart = session.log.length;
                 companion.pos = tile;
-                syncCompanionGroundStatuses(session);
-                session.log.push(`${companion.name} closes in on ${session.enemy.name}.`);
+                syncCompanionGroundStatuses(session,owner);
+                session.log.push(`${companion.name} closes in on ${session[target].name}.`);
                 ap -= moveAp;
                 actions += 1;
-                appendCompanionEvent(session, before, logStart, 'companionMove', 'Move', 'tile', tile);
+                appendCompanionEvent(session, before, logStart, 'companionMove', 'Move', 'tile', tile, undefined, actor);
                 continue;
             }
             if (ap < BASIC_ATTACK_AP) break;
             const before = eventSnapshot(session);
             const logStart = session.log.length;
-            const resolution = companionCast(session, companion, move);
+            const resolution = companionCast(session, companion, move, owner);
             if (!move?.signature && companion.signatureReadyAfter !== undefined) companion.ordinaryActions = (companion.ordinaryActions ?? 0) + 1;
             ap -= BASIC_ATTACK_AP;
             actions += 1;
@@ -868,9 +883,9 @@ function runSoloPveCompanionPhase(session: SoloPveSession): void {
                 logStart,
                 'companionMove',
                 move?.name ?? 'Basic Strike',
-                isCompanionSupportMove(move) ? 'companion' : 'enemy',
+                isCompanionSupportMove(move) ? actor : target,
                 undefined,
-                resolution,
+                resolution, actor,
             );
         }
     }
@@ -881,9 +896,9 @@ function runSoloPveCompanionPhase(session: SoloPveSession): void {
     companion.roundsLeft -= 1;
     if (companion.roundsLeft <= 0 || companion.hp <= 0) {
         session.log.push(`${companion.name} returns to its scroll.`);
-        session.companion = undefined;
+        session[actor] = undefined;
     }
-    appendCompanionEvent(session, phaseEndBefore, phaseEndLogStart, 'companionWait', 'Phase End', 'companion');
+    appendCompanionEvent(session, phaseEndBefore, phaseEndLogStart, 'companionWait', 'Phase End', actor, undefined, undefined, actor);
 }
 
 export function endSoloPveTurn(session: SoloPveSession): void {
@@ -1278,17 +1293,19 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
     if (session.activeSide !== side) return { applied: false, reason: 'not-your-turn' };
 
     if (action.type === 'summon') {
-        if (side !== 'player') return { applied: false, reason: 'enemy-cannot-summon' };
-        const seal = session.pendingCompanion;
-        if (!seal) return { applied: false, reason: session.companion ? 'already-summoned' : 'no-companion' };
+        const field=side==='player'?'companion':'enemyCompanion';
+        const pending=side==='player'?'pendingCompanion':'pendingEnemyCompanion';
+        if(side==='enemy'&&!session[pending])return {applied:false,reason:'enemy-cannot-summon'};
+        const seal=session[pending];
+        if (!seal) return { applied: false, reason: session[field] ? 'already-summoned' : 'no-companion' };
         const summonAp = sealedPetSummonApCost(seal, self.character);
-        if (session.ap.player < summonAp) return { applied: false, reason: 'insufficient-ap' };
+        if (session.ap[side] < summonAp) return { applied: false, reason: 'insufficient-ap' };
         const spot = hexNeighbors(self.pos)
             .sort((a, b) => a - b)
             .find((tile) => tile !== opponent.pos && !tileBlocked(session, tile));
         if (spot === undefined) return { applied: false, reason: 'no-space' };
-        session.ap.player -= summonAp;
-        session.companion = {
+        session.ap[side] -= summonAp;
+        session[field] = {
             name: seal.name,
             hp: seal.hp,
             maxHp: seal.hp,
@@ -1317,8 +1334,8 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
             roundsLeft: COMPANION_FIELD_ROUNDS,
             pveGearId: seal.pveGearId,
         };
-        session.pendingCompanion = undefined;
-        session.companionUsage = {
+        session[pending] = undefined;
+        if(side==='player')session.companionUsage = {
             petId: seal.petId,
             ...(seal.pveGearId ? { pveGearId: seal.pveGearId } : {}),
             ...(seal.consumableId ? { consumableId: seal.consumableId } : {}),
@@ -1349,6 +1366,7 @@ function resolveDirectAction(session: SoloPveSession, side: SoloPveSide, action:
         return { applied: true };
     }
     if (action.type === 'basicAttack') {
+        if(action.target)return strikeFieldCompanion(session,side,action.target);
         if (!canAct(session, side, BASIC_ATTACK_AP)) return { applied: false, reason: 'cannot-act' };
         if (hexDistance(self.pos, opponent.pos) > 1) return { applied: false, reason: 'out-of-range' };
         if (self.stamina < BASIC_ATTACK_STAMINA) return { applied: false, reason: 'no-stamina' };
@@ -2106,14 +2124,20 @@ function enemyActsOnCompanion(session: SoloPveSession): boolean {
         return tile === undefined ? false : directAction(session, 'enemy', { type: 'move', tile }, {}).applied;
     }
 
-    const before = eventSnapshot(session);
-    const logStart = session.log.length;
-    const level = Number(session.enemy.character.level ?? 1);
+    return directAction(session,'enemy',{type:'basicAttack',target:'companion'},{}).applied;
+}
+
+function strikeFieldCompanion(session:SoloPveSession,side:SoloPveSide,target:'companion'|'enemyCompanion'):DirectActionResult {
+    const attacker=fighter(session,side),companion=session[target];
+    if(target!==(side==='player'?'enemyCompanion':'companion')||!companion||companion.hp<=0)return {applied:false,reason:'invalid-target'};
+    if(!canAct(session,side,BASIC_ATTACK_AP))return {applied:false,reason:'cannot-act'};
+    if(hexDistance(attacker.pos,companion.pos)>1)return {applied:false,reason:'out-of-range'};
+    const level = Number(attacker.character.level ?? 1);
     const fraction = level >= 80 ? 0.3 : level >= 40 ? 0.26 : 0.22;
     let damage = companion.defense === undefined
         ? Math.max(1, Math.floor(companion.maxHp * fraction))
         : companionIncomingDamage(companion.referenceHp ?? companion.maxHp, companion.defense, fraction);
-    const enemyStatuses = activeStatuses(session.enemy, session.round);
+    const enemyStatuses = activeStatuses(attacker, session.round);
     if (enemyStatuses.some(status => status.source === 'item-smoke-bomb')) damage = 0;
     else if (enemyStatuses.some(status => status.source === 'item-attack-pill')) damage = Math.floor(damage * 1.15);
     const ddt = activeStatuses(companion, session.round)
@@ -2129,40 +2153,14 @@ function enemyActsOnCompanion(session: SoloPveSession): boolean {
     companion.shield -= blocked;
     damage -= blocked;
     companion.hp = Math.max(0, companion.hp - damage);
-    spendAction(session, 'enemy', BASIC_ATTACK_AP);
-    session.log.push(`${session.enemy.name} attacks ${companion.name} for ${damage} damage${blocked ? ` (${blocked} blocked)` : ''}.`);
+    spendAction(session, side, BASIC_ATTACK_AP);
+    session.log.push(`${attacker.name} attacks ${companion.name} for ${damage} damage${blocked ? ` (${blocked} blocked)` : ''}.`);
     reviveSoloCompanion(session, companion);
     if (companion.hp <= 0) {
         session.log.push(`${companion.name} is knocked out. The fight continues.`);
-        session.companion = undefined;
+        session[target] = undefined;
     }
-    const after = eventSnapshot(session);
-    const sequence = session.eventSeq + 1;
-    const event: SoloPveCombatEvent = {
-        kind: 'action',
-        seq: sequence,
-        round: session.round,
-        actor: 'enemy',
-        target: 'companion',
-        action: 'basicAttack',
-        actionId: 'basic-attack',
-        actionName: 'Basic Attack',
-        before,
-        after,
-        log: session.log.slice(logStart),
-        vfx: [{ key: 'impact', target: 'companion', anchor: 'target' }],
-        status: session.status,
-        winner: session.winner,
-        outcome: session.outcome,
-        ...(session.terminalReason ? { terminalReason: session.terminalReason } : {}),
-        combat: projectSoloCombatEvent({
-            session, before, after, sequence, roundBefore: session.round,
-            actor: 'enemy', target: 'companion', actionType: 'basicAttack', actionId: 'basic-attack', applied: true,
-            resolution: { rawDamage: resolvedDamage, resolvedDamage },
-        }),
-    };
-    appendSoloPveCombatEvent(session, event);
-    return true;
+    return {applied:true,resolution:{rawDamage:resolvedDamage,resolvedDamage}};
 }
 
 // ── Standard-PvE enemy turn (docs/pve-ai.md, ./_ai-turn-policy.ts) ────────
@@ -2613,6 +2611,12 @@ export function runStandardPveEnemyTurnForTest(session: SoloPveSession, policy: 
 }
 
 export function runSoloPveAiUntilPlayer(session: SoloPveSession): void {
+    if(session.pendingEnemyCompanion&&session.activeSide==='enemy'&&session.status==='active'){
+        const cue=session.encounter.metadata?.summonCue;
+        if(cue==='opening'||cue==='exchange'&&session.round>1||cue==='answer'&&session.companion||cue==='wounded'&&session.enemy.hp*2<=session.enemy.maxHp){
+            directAction(session,'enemy',{type:'summon'},{});
+        }
+    }
     if (standardPvePlannerApplies({
         policy: session.enemy.character.aiTurnPolicy,
         kind: session.encounter.kind,
@@ -2695,6 +2699,7 @@ export function applySoloPveAction(
     }
     if (result.applied && session.status === 'active' && session.activeSide === 'enemy') {
         runSoloPveAiUntilPlayer(session);
+        if((session.activeSide as SoloPveSide)==='player'&&session.status==='active'&&session.enemyCompanion)runSoloPveCompanionPhase(session,'enemy');
     }
     return { ...result, session };
 }
