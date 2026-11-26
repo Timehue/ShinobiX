@@ -55,7 +55,7 @@ const keyHoldMs=350;
 // keep using the same site tiles and server positions.
 const paintedRooms:Record<string,{art:string;top:number;height:number;fixtures?:Record<string,string>}|undefined>={
     'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
-    'lanternwood-rest':{art:'wickbridge-lamp-ward',top:-5.91,height:16.58},
+    'lanternwood-rest':{art:'wickbridge-lamp-ward',fixtures:{cabinet:'wickbridge-wick-chest'},top:-5.91,height:16.58},
     'reedglass-rest':{art:'two-wells-wash-house',top:-3.69,height:13.29},
     'embervault-rest':{art:'chalkstep-rescue-ward',top:-2.38,height:11.78},
     'saltwake-rest':{art:'salt-quay-dry-berth',top:-3.29,height:12.62},
