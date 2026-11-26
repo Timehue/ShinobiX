@@ -55,6 +55,7 @@ const keyHoldMs=350;
 // keep using the same site tiles and server positions.
 const paintedRooms:Record<string,{art:string;top:number;height:number}|undefined>={
     'floodbell-rest':{art:'lowbank-infirmary',top:-3.1,height:13.7},
+    'lanternwood-rest':{art:'wickbridge-lamp-ward',top:-5.91,height:16.58},
     home:{art:'slipway-family-room',top:-4.55,height:15.5},
 };
 type Stride=JourneyProgress['position'] & {from:Tile;start:number;duration:number;release?:()=>void};
