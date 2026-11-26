@@ -52,15 +52,17 @@ type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
+const galleryBounds={left:-3,top:-4,width:24,height:25};
 const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;overlay?:[art:string,left:number,top:number,width:number,height:number,restored:boolean];peg?:[number,number];fixtures?:Record<string,string|null>}|undefined>={
+    'sheet-loft':{art:'sheet-loft-room',left:0,top:-5,width:26,height:22,fixtures:{desk:null,hoist:null,mail:null}},
     'kiln-hut':{art:'kiln-night-watch',left:-2,top:-5,width:17,height:16,peg:[9.34,-.63],fixtures:{bed:null}},
     'picking-shed':{art:'orchard-picker-bunk',left:-2,top:-5,width:17,height:16,peg:[4.42,.29],fixtures:{bed:null}},
     'siv-kitchen':{art:'siv-pear-kitchen',left:-1,top:-5,width:16,height:16,fixtures:{desk:'siv-pear-table'}},
-    'saltwake-shrine':{art:'saltwake-pilot-station',left:-3,top:-4,width:24,height:25,overlay:['saltwake-rescue-berth',12,-4,9,16,true]},
-    'reedglass-shrine':{art:'reedglass-sluice-house',left:-3,top:-4,width:24,height:25,overlay:['reedglass-inspection-deck',12,0,7,11,true]},
-    'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,overlay:['lanternwood-west-shutter',0,0,6,8,false]},
-    'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
-    'embervault-shrine':{art:'embervault-rescue-gallery',left:-3,top:-4,width:24,height:25},
+    'saltwake-shrine':{art:'saltwake-pilot-station',...galleryBounds,overlay:['saltwake-rescue-berth',12,-4,9,16,true]},
+    'reedglass-shrine':{art:'reedglass-sluice-house',...galleryBounds,overlay:['reedglass-inspection-deck',12,0,7,11,true]},
+    'lanternwood-shrine':{art:'lanternwood-lamp-gallery',...galleryBounds,overlay:['lanternwood-west-shutter',0,0,6,8,false]},
+    'skyweir-shrine':{art:'skyweir-weather-hall',...galleryBounds},
+    'embervault-shrine':{art:'embervault-rescue-gallery',...galleryBounds},
     'floodbell-rest':{art:'lowbank-infirmary',fixtures:{'bowl-table':'lowbank-punt-bowls'},top:-3.1,height:13.7},
     'lanternwood-rest':{art:'wickbridge-lamp-ward',fixtures:{cabinet:'wickbridge-wick-chest'},top:-5.91,height:16.58},
     'reedglass-rest':{art:'two-wells-wash-house',top:-3.69,height:13.29},
