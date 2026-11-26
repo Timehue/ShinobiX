@@ -1,7 +1,7 @@
 import {journeyDisplayProfile} from './journey-display-profile';
 import {clearJourneyPlates,drawJourneyPlate} from './journey-plates';
 import {paintedRooms} from './journey-room-paint';
-import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
 import { JOURNEY_ROADS, journeyHasSeal, type JourneyProgress } from '../../../../shared/first-pact-journey';
 import {drawFingerlings} from './journey-shores';
@@ -153,8 +153,9 @@ export default function JourneyMap(props:Props){
     const [wide,setWide]=useState(()=>{try{return localStorage.getItem('firstPact.wideView')!=='off';}catch{return true;}});
     const wideView=useRef(wide);
     useEffect(()=>{wideView.current=wide;try{localStorage.setItem('firstPact.wideView',wide?'on':'off');}catch{/* Keep this session's view. */}},[wide]);
-    useEffect(()=>{live.current=props;if(props.locked)stopWalking();},[props,stopWalking]);
-    useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;stopWalking();};},[stopWalking]);
+    // A sheet can close and expose the walking controls before passive effects run.
+    useLayoutEffect(()=>{live.current=props;if(props.locked)stopWalking();},[props,stopWalking]);
+    useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;stopWalking();};},[stopWalking]);
     const step=useCallback(async()=>{
         if(walking.current||live.current.locked)return;
         walking.current=true;
@@ -249,7 +250,7 @@ export default function JourneyMap(props:Props){
         if(site)inspectNearbySite(site);
         else if(nearbyWild.current!==undefined && !walking.current)live.current.onWild(nearbyWild.current);
     },[approachPosition,inspectNearbySite]);
-    useEffect(()=>{
+    useLayoutEffect(()=>{
         const keys:Record<string,Facing>={ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowUp:'up',w:'up',ArrowRight:'right',d:'right'};
         let pressed='';
         function down(event:KeyboardEvent){

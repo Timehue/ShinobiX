@@ -2778,7 +2778,10 @@ test('the Orchard Hawk can take a borrowed place at the Wickbridge bowls',async(
     await expect(page.getByRole('list',{name:'Your formation'}).getByRole('listitem').nth(2)).toContainText('Orchard Hawk');
 });
 
-for(const id of ['moth-orchard','tile-yard'])test(id+' remembers who opened the service lane after crossing and reload',async({page,isMobile,browserName})=>{
+for(const {id,firstKey} of [{id:'moth-orchard'},{id:'tile-yard'},{id:'tile-yard',firstKey:true}])test(
+    firstKey?'the first keyboard step crosses the kiln sill as soon as the tiles are lowered'
+        :id+' remembers who opened the service lane after crossing and reload',async({page,isMobile,browserName})=>{
+    test.skip(firstKey&&(browserName!=='webkit'||isMobile),'desktop WebKit keyboard timing');
     // The round trip includes a cold reload inside the kitchen or yard.
     test.slow(browserName==='firefox'||browserName==='webkit');
     const save=uiAuditSave(),area=journeyArea(id)!,gate=area.sites.find(s=>s.workSide)!;
@@ -2820,12 +2823,27 @@ for(const id of ['moth-orchard','tile-yard'])test(id+' remembers who opened the 
     const interact=page.getByRole('button',{name:/Interact E/});
     if(id==='moth-orchard')await expect(page.locator('.journey-field > canvas')).toHaveAttribute('data-pear-gate','shut');
     await interact.click();
+    if(firstKey)await page.evaluate(()=>{
+        // Deliver one key at the first DOM commit in which the road is usable.
+        const observer=new MutationObserver(()=>{
+            const message=document.querySelector('.journey-field-reply')?.textContent;
+            if(!message||!document.querySelector('.journey-talk:enabled')||document.querySelector('dialog[open]'))return;
+            observer.disconnect();
+            document.documentElement.dataset.kilnReply=message;
+            const target=document.activeElement??document.body;
+            for(const type of ['keydown','keyup'])target.dispatchEvent(new KeyboardEvent(type,{key:'ArrowUp',bubbles:true,cancelable:true}));
+        });
+        observer.observe(document.body,{childList:true,subtree:true,attributes:true});
+    });
     await page.getByRole('button',{name:helper.name,exact:true}).click();
-    await expect(page.locator('.journey-field-reply')).toContainText(helper.name);
-    if(id==='moth-orchard')await expect(page.locator('.journey-field > canvas')).toHaveAttribute('data-pear-gate','open');
-    const up=page.getByRole('button',{name:'Walk up',exact:true});
-    if(await up.isVisible())await up.click();
-    else await page.keyboard.press('ArrowUp');
+    if(firstKey)await expect(page.locator('html')).toHaveAttribute('data-kiln-reply',helper.name+' holds the brake. You lower the tiles onto their blocks.');
+    else{
+        await expect(page.locator('.journey-field-reply')).toContainText(helper.name);
+        if(id==='moth-orchard')await expect(page.locator('.journey-field > canvas')).toHaveAttribute('data-pear-gate','open');
+        const up=page.getByRole('button',{name:'Walk up',exact:true});
+        if(await up.isVisible())await up.click();
+        else await page.keyboard.press('ArrowUp');
+    }
     await expect(page.getByRole('heading',{name:far.name,exact:true})).toBeVisible();
     await page.reload({waitUntil:'domcontentloaded'});
     await interact.click();
