@@ -326,7 +326,9 @@ export default function JourneyMap(props:Props){
             const fittedField=meadow||lowbank||lampWalk||fieldKit;
             const paintedRoom=paintedRooms[a.id],roomLeft=paintedRoom?.left??-1.5,roomWidth=paintedRoom?.width??15;
             const wharf=a.id==='floodbell-shrine'?(artwork('floodbell-wharf')??artwork('floodbell-wharf-preview')):null;
-            const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
+            const inset=fieldScenery[a.id]?.groundInset;
+            const overscan=room&&inset&&inset[1]<0&&inset[2]<0&&inset[3]>a.width&&inset[4]>a.height;
+            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):fieldKit&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
             const size=paintedRoom?stepX*.76:fittedField||wharf?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
@@ -426,7 +428,6 @@ export default function JourneyMap(props:Props){
             const sites=a.sites.filter(s=>visibleJourneySite(s,j));
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
-            const inset=fieldScenery[a.id]?.groundInset;
             function paintInset(){
                 if(!inset)return;
                 const [art,x,y,width,height]=inset;

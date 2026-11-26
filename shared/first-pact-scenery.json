@@ -1,4 +1,8 @@
 {
+  "shepherd-steps": {
+    "sites": {}, "beds": [], "props": [],
+    "groundInset": ["shepherds-cut-benches",-6,-4,44,26]
+  },
   "cart-yard": {
     "sites": {}, "beds": [], "props": [],
     "groundInset": ["cartwright-slate-yard",0,0,30,18]
