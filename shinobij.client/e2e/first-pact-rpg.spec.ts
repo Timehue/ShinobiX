@@ -1237,7 +1237,10 @@ for (const release of ['manual','automatic','reduced'] as const) {
         await page.goto('/',{waitUntil:'domcontentloaded'});
         await page.getByRole('button',{name:/Interact E/}).click();
         const begin=page.getByRole('button',{name:'Begin battle'});
+        let sealRequest:Route|undefined;
         if(release==='manual'){
+            // A cold visual effect must not replace live order controls.
+            await page.route('**/items/beast-seal-reinforced.webp',route=>{sealRequest=route;},{times:1});
             // Hold the cinematic clock while testing input. The automatic case runs on real time.
             const start=new Date('2026-01-01T12:00:00Z');
             await page.clock.install({time:start});
@@ -1261,8 +1264,12 @@ for (const release of ['manual','automatic','reduced'] as const) {
         await expect(guard).toBeEnabled({timeout:45_000});
         await expect(page.locator('.journey-battle-tell')).toHaveText(state.journeyTell!);
         if(motion==='reduce')expect(await page.locator('html').getAttribute('data-first-entrance')).toBeNull();
+        if(release==='manual' && await page.locator('.showdown-scene-viewport canvas').count()){
+            await expect.poll(()=>!!sealRequest).toBe(true);
+        }
         await guard.click();
         await expect(page.getByRole('button',{name:'Undo last order'})).toBeEnabled();
+        await sealRequest?.continue();
         await page.reload({waitUntil:'domcontentloaded'});
         await expect(guard).toBeEnabled({timeout:45_000});
         expect(await page.locator('html').getAttribute('data-first-entrance')).toBeNull();

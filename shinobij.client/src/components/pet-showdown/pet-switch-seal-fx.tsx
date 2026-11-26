@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SceneBeat } from "../PetShowdownBattle";
@@ -10,10 +10,7 @@ const smooth = (value: number) => {
     return t * t * (3 - 2 * t);
 };
 
-/** Two physical Beast Seals make the switch legible: one draws the outgoing
- *  companion into its paper, then a second arrives and releases the reserve
- *  into that exact field mark. The server switch remains authoritative. */
-export function PetSwitchSealFx({ beatRef, entrance, recall, reducedMotion, lightRef, dynamicLight = true }: {
+type SealFxProps = {
     beatRef?: React.MutableRefObject<SceneBeat>;
     /** Opening summon shares the reinforcement's incoming-card sequence. */
     entrance?: React.RefObject<number>;
@@ -22,7 +19,15 @@ export function PetSwitchSealFx({ beatRef, entrance, recall, reducedMotion, ligh
     reducedMotion: boolean;
     lightRef?: React.RefObject<THREE.PointLight | null>;
     dynamicLight?: boolean;
-}) {
+};
+
+/** A cold seal texture can suspend the effect while the battle accepts orders. */
+export function PetSwitchSealFx(props: SealFxProps) {
+    return <Suspense fallback={null}><SealAnimation {...props} /></Suspense>;
+}
+
+/** One Beast Seal recalls the outgoing companion and another releases the reserve. */
+function SealAnimation({ beatRef, entrance, recall, reducedMotion, lightRef, dynamicLight = true }: SealFxProps) {
     const root = useRef<THREE.Group>(null);
     const outgoingScroll = useRef<THREE.Sprite>(null);
     const outgoingMaterial = useRef<THREE.SpriteMaterial>(null);
