@@ -468,20 +468,20 @@
     },
     "beds": [[28,17]],
     "props": [
-      ["broadleaf",34,20,3.55,3.7],
-      ["broadleaf",34,13,3.55,3.7],
-      ["broadleaf",14.7,21,3.55,3.7],
-      ["broadleaf",11,21,3.55,3.7],
-      ["broadleaf",26.6,13,3.55,3.7],
-      ["broadleaf",23,13,3.55,3.7],
-      ["broadleaf",15,13,3.55,3.7],
-      ["broadleaf",11,13,3.55,3.7],
-      ["broadleaf",27,6,3.55,3.7],
-      ["broadleaf",23,6,3.55,3.7],
-      ["broadleaf",15,6,3.55,3.7],
-      ["broadleaf",11,6,3.55,3.7],
+      ["orchard-old-pear",34,20,3.55,3.7],
+      ["orchard-propped-pear",34,13,3.55,3.7],
+      ["orchard-old-pear",14.7,21,3.55,3.7],
+      ["orchard-old-pear",11,21,3.55,3.7],
+      ["orchard-propped-pear",26.6,13,3.55,3.7],
+      ["orchard-old-pear",23,13,3.55,3.7],
+      ["orchard-old-pear",15,13,3.55,3.7],
+      ["orchard-propped-pear",11,13,3.55,3.7],
+      ["orchard-old-pear",27,6,3.55,3.7],
+      ["orchard-old-pear",23,6,3.55,3.7],
+      ["orchard-propped-pear",15,6,3.55,3.7],
+      ["orchard-old-pear",11,6,3.55,3.7],
       ["road-landmarks",4,8,2.65,2.65,1],
-      ["road-landmarks",10,28,2.65,2.65,1,"won"]
+      ["orchard-hampers",10,28,1.8,1.25,null,"won"]
     ]
   },
   "tile-yard": {
