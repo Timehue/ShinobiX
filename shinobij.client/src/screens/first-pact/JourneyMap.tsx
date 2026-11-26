@@ -1050,7 +1050,12 @@ export default function JourneyMap(props:Props){
         }}/>
         {callout&&<strong className="journey-field-reply" role="status">{callout}</strong>}
         <span className="journey-key-hint">WASD or arrow keys to walk</span>
-        <div className="journey-pad" aria-label="Walking controls">{(['up','left','down','right'] as const).map(dir=><button key={dir} aria-label={'Walk '+dir} disabled={props.locked||!!callout}
+        <div className="journey-pad" aria-label="Walking controls"
+            onTouchEnd={event=>{
+                // Movement starts on pointerdown. A formation can open before
+                // the finger lifts, directly over a different action button.
+                event.preventDefault();
+            }}>{(['up','left','down','right'] as const).map(dir=><button key={dir} aria-label={'Walk '+dir} disabled={props.locked||!!callout}
             onPointerDown={e=>{
                 e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);padPointer.current=e.pointerId;
                 clearTimeout(repeatTimer.current);destination.current=null;pending.current=[];
