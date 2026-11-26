@@ -1,4 +1,5 @@
-import {drawJourneyPlate} from './journey-plates';
+import {journeyDisplayProfile} from './journey-display-profile';
+import {clearJourneyPlates,drawJourneyPlate} from './journey-plates';
 import {paintedRooms} from './journey-room-paint';
 import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { journeyPath as pathTo, localWalkBarrier, walkingDirections as vectors } from '../../../../shared/first-pact-path';
@@ -287,7 +288,7 @@ export default function JourneyMap(props:Props){
             if(document.hidden || motion.matches&&now-last<32)return;
             const dt=Math.min(100,now-last);last=now;
             const {journey:j,peers,self}=live.current,a=journeyArea(j.position.area)!;
-            const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,w<600?3:2);
+            const w=el.clientWidth,h=el.clientHeight,dpr=journeyDisplayProfile(w,window.devicePixelRatio).dpr;
             if(w<1||h<1)return;
             const resized=el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr);
             if(resized){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);}
@@ -297,6 +298,7 @@ export default function JourneyMap(props:Props){
             const changedArea=p.area!==a.id;
             const passage=a.id==='tile-yard'?'tile-hoist':a.id==='moth-orchard'?'pear-gate':null;
             if(changedArea){
+                clearJourneyPlates();
                 arrived=now;attemptAt=-Infinity;selectedWild.current=undefined;
                 const at:Tile=[j.position.x,j.position.y];
                 // The saved halt tile restores the meeting, even if the page closed mid-stride.
@@ -993,7 +995,7 @@ export default function JourneyMap(props:Props){
                 c.restore();
             }
         }
-        frame=requestAnimationFrame(paint);return()=>cancelAnimationFrame(frame);
+        frame=requestAnimationFrame(paint);return()=>{cancelAnimationFrame(frame);clearJourneyPlates();};
     },[faceHandler,stopWalking]);
     const {journey:j}=props,a=journeyArea(j.position.area)!;
     const focus=focusSite&&a.sites.includes(focusSite)?focusSite:undefined;
