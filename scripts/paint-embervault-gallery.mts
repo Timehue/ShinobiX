@@ -7,7 +7,7 @@ const [source,foreground,output]=process.argv.slice(2);
 const columns=[[-3,0],[1,.117],[3,.205],[8.5,.477],[15.8,.818],[21,1]];
 const rows=[[-4,0],[1,.338],[4.7,.413],[8.8,.475],[10.1,.537],[11.92,.613],[13.12,.671],[16.8,.855],[18,.903],[21,1]];
 const [gallery,apron]=await Promise.all([readPlate(source),readPlate(foreground)]);
-const w=24*64,h=Math.round(w*25*.76/24),rgb=Buffer.alloc(w*h*3);
+const w=24*120,h=Math.round(w*25*.76/24),rgb=Buffer.alloc(w*h*3);
 for(let y=0;y<h;y++){
     const wy=-4+(y+.5)/h*25,sy=sample(rows,wy);
     for(let x=0;x<w;x++){
@@ -22,4 +22,4 @@ for(let y=0;y<h;y++){
         }
     }
 }
-await sharp(rgb,{raw:{width:w,height:h,channels:3}}).webp({quality:73,effort:6,smartSubsample:true}).toFile(output);
+await sharp(rgb,{raw:{width:w,height:h,channels:3}}).sharpen({sigma:.65}).webp({quality:79,effort:6,smartSubsample:true}).toFile(output);
