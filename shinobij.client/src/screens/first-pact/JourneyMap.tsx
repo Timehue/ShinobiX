@@ -322,13 +322,14 @@ export default function JourneyMap(props:Props){
             const compactRoom=plan && a.height<=12;
             const roomSize=aboard?Math.max(w/a.width,h/a.height):Math.max(compactRoom?44:w<600?26:38,Math.min(w/(a.width+1),h/(a.height+1),68));
             const meadow=a.id==='floodbell-road',lowbank=a.id==='floodbell-town';
+            const infirmary=a.id==='floodbell-rest';
             const wharf=a.id==='floodbell-shrine'?artwork('floodbell-wharf'):null;
             const biome=['estuary','orchard','estuary','quarry','estuary','pass','orchard'][a.district];
             const groundKey=biome+'-ground';
             const regional=(!meadow&&!lowbank&&!wharf&&journeyArt[groundKey])?artwork(groundKey):null;
             const baseStep=room?roomSize*(wideView.current?1:1.4):fieldSize;
-            const stepX=wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
-            const size=meadow||lowbank||wharf||(!room&&regional)?stepX*.77:stepX;
+            const stepX=infirmary?Math.max(baseStep,w/15,h/(13.7*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):baseStep;
+            const size=infirmary?stepX*.76:meadow||lowbank||wharf||(!room&&regional)?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -342,14 +343,14 @@ export default function JourneyMap(props:Props){
             const aimY=camera(focusY,a.height,h,size);
             const follow=room||motion.matches||teleport||resized||previousScale!==size?1:1-Math.exp(-dt/55);
             cameraX+=(aimX-cameraX)*follow;cameraY+=(aimY-cameraY)*follow;previousScale=size;
-            const left=wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
-            const top=wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
+            const left=infirmary?Math.max(-1.5,Math.min(13.5-w/stepX,cameraX)):wharf?Math.max(-4,Math.min(27-w/stepX,cameraX)):cameraX;
+            const top=infirmary?Math.max(-3.1,Math.min(10.6-h/size,p.y+.5-h/size*.77)):wharf?Math.max(-4,Math.min(21-h/size,cameraY)):cameraY;
             view.current={area:a.id,left,top,size,stepX};
             const sx=(x:number)=>(x-left+.5)*stepX,sy=(y:number)=>(y-top+.5)*size;
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
             const figureHeight=stepX*(compactRoom?1.75:2.16);
-            const lights=meadow||lowbank||wharf||regional?artwork('slipway-light'):null;
+            const lights=infirmary||meadow||lowbank||wharf||regional?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
@@ -487,7 +488,11 @@ export default function JourneyMap(props:Props){
             }else if(plan){
                 const materials=aboard?terrain:artwork('site-tiles');
                 const surface=aboard?'skiff-gunwale':isJourneyShore(a.id)?'hatchery-ground':plan.ridgeDetail??(restored&&plan.cartRoute?a.id+'-tracks':null);
-                if(wharf){
+                const healerRoom=infirmary?artwork('lowbank-infirmary'):null;
+                if(healerRoom){
+                    // The sill and the worn approach stones meet the live doorway at x=4.
+                    c.drawImage(healerRoom,(-1.5-left)*stepX,(-3.1-top)*size,15*stepX,13.7*size);
+                }else if(wharf){
                     // The fitted painting carries the street, full-height walls and canal.
                     // Keep the existing stair mouths and working gangway at their saved tiles.
                     const x=(-4-left)*stepX,y=(-4-top)*size,ww=31*stepX,hh=25*size;

@@ -24,7 +24,8 @@
     padding:24px clamp(16px,4vw,52px);background:#101622 center/cover;color:#f2d8a5;
 }
 .journey-arena-loading strong {font:500 clamp(26px,4vw,50px)/1.1 var(--font-display,Georgia),serif;}
-.journey-admission { background: linear-gradient(#080d1970,#080d19b0),url('../../assets/first-pact/journey/tournament-lobby.webp') center/cover; }
+.journey-admission { background: linear-gradient(#080d1970,#080d19b0),url('/scenes/story/first-pact-slipway-dawn-v1.webp') center/cover; }
+.journey-admission.journey-infirmary { background-image: linear-gradient(#080d1970,#080d19b0),url('../../assets/first-pact/journey/lowbank-infirmary.webp'); }
 .journey-admission h1 { color:#faf1d9; font-family:var(--font-display,Georgia),serif; }
 .journey-header, .journey-status {
     z-index: 2;

@@ -8,6 +8,22 @@ import { journeySitePlan } from './first-pact-site-tiles.js';
 import { journeyPath, localWalkBarrier } from './first-pact-path.js';
 
 const keys = ['owned:a','owned:b','loan:rare-24','loan:rare-10'];
+test('the Lowbank healer receives the player inside and the next southward step crosses the sill',()=>{
+    const house=journeyArea('floodbell-rest')!;
+    const town=journeyArea('floodbell-town')!;
+    const porch=town.sites.find(site=>site.target?.area===house.id)!;
+    const door=house.sites.find(site=>site.target?.area===town.id)!;
+    assert.deepEqual(porch.target,{area:house.id,x:4,y:7});
+    assert.deepEqual(door.paint,[4,8]);
+    for(const restored of [false,true]){
+        const floor=journeyWalkMask(house,restored);
+        assert.equal(floor[8*house.width+4],1);
+        assert.equal(entersWalkingExit(house,door,[4,6],[4,7]),false);
+        assert.equal(entersWalkingExit(house,door,[4,7],[4,8]),true);
+        assert.equal(entersWalkingExit(house,door,[4,8],[4,7]),false);
+    }
+});
+
 test('each road handler recognizes an unfinished challenge after a loss and reconnect',()=>{
     for(const road of JOURNEY_ROADS){
         const encounter=JOURNEY_ENCOUNTERS.find(e=>e.id===road.id+'-handler')!;
@@ -356,8 +372,9 @@ test('every healer receives a returning traveler beside the healer and within re
         const [x,y]=porch.tile, [dx,dy]=door.tile;
         assert.equal(entersWalkingExit(town,porch,[x,y+1],[x,y]),true);
         assert.equal(entersWalkingExit(town,porch,[x+1,y],[x,y]),false);
-        assert.equal(entersWalkingExit(room,door,[dx,dy-1],[dx,dy]),true);
-        assert.equal(entersWalkingExit(room,door,[dx,dy+1],[dx,dy]),false);
+        const [sx,sy]=door.approach??door.tile;
+        assert.equal(entersWalkingExit(room,door,[sx,sy-1],[sx,sy]),true);
+        assert.equal(entersWalkingExit(room,door,[sx,sy+1],[sx,sy]),false);
         const healer=room.sites.find(s=>s.kind==='refuge')!, bowls=room.sites.find(s=>s.kind==='party')!;
         const {props,rows}=journeySitePlan(room.id,false)!;
         const table=props.find(([art])=>art==='bowl-table')!;

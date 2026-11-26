@@ -358,7 +358,7 @@ function Journey(props:Props){
         finally{lock.current=false;setBusy(false);}
     }
     if(character.level<FIRST_PACT_MIN_LEVEL)return <main className="journey-screen"><h1>The Six Shrines</h1><p>Opens at character level {FIRST_PACT_MIN_LEVEL}.</p><button onClick={onExit}>Return to the Tower</button></main>;
-    if(character.hospitalized&&props.onHospital)return <main className="journey-screen journey-admission"><section className="journey-sheet">
+    if(character.hospitalized&&props.onHospital)return <main className="journey-screen journey-admission journey-infirmary"><section className="journey-sheet">
         <h1>Hospital recovery</h1><p>The ward has your admission. The medic can tell you when you can leave.</p>
         <button onClick={props.onHospital}>Go to the hospital</button></section></main>;
     const loadingPlace=journeyBattlePlace(battle?.journeyEncounterId);
