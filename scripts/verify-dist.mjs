@@ -190,12 +190,12 @@ const reviewedJourneyArt = [
     'floodbell-wharf',
     'slipway-bridge', 'slipway-casks', 'slipway-headland', 'slipway-light',
     'slipway-meadow', 'slipway-overview', 'slipway-rail', 'slipway-reeds',
-    'slipway-studies', 'slipway-stump', 'slipway-heron', 'slipway-rabbit',
+    'slipway-studies', 'slipway-stump', 'slipway-heron', 'slipway-rabbit', 'slipway-family-room',
     'slipway-crow', 'slipway-fox', 'slipway-hawk', 'slipway-otter', 'slipway-turtle',
     'lowbank-groundmask', 'lowbank-overview', 'lowbank-quay', 'lowbank-rope-loft',
     'lowbank-tide', 'lowbank-weigh-house', 'lowbank-infirmary',
 ];
-const maxReviewedJourneyArtBytes = 1_576_086 + 63_868;
+const maxReviewedJourneyArtBytes = 1_576_086 + 63_868 + 64_070;
 const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
