@@ -53,6 +53,7 @@ const keyHoldMs=350;
 // World extents of the fitted paintings. The playable floor, fixtures and people
 // keep using the same site tiles and server positions.
 const paintedRooms:Record<string,{art:string;top:number;height:number;left?:number;width?:number;shutter?:string;peg?:[number,number];fixtures?:Record<string,string|null>}|undefined>={
+    'kiln-hut':{art:'kiln-night-watch',left:-2,top:-5,width:17,height:16,peg:[9.34,-.63],fixtures:{bed:null}},
     'picking-shed':{art:'orchard-picker-bunk',left:-2,top:-5,width:17,height:16,peg:[4.42,.29],fixtures:{bed:null}},
     'siv-kitchen':{art:'siv-pear-kitchen',left:-1,top:-5,width:16,height:16,fixtures:{desk:'siv-pear-table'}},
     'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,shutter:'lanternwood-west-shutter'},

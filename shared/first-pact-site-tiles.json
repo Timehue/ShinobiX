@@ -288,12 +288,12 @@
   },
   "kiln-hut": {
     "rows": [
-      " ||||||!||||", " |wwwwwwwww|", " |wWWwwwwww|", " |wWWwwwwWW|", " |wwwwwwwWW|",
-      " |wwWwwwwww|", " |wwwwwwwww|", " |wwwwwwwww|", " |||||d|||||", ""
+      " ||||||!||||", " |WWWWWWWWW|", " |WWWwwwwWW|", " |WWWwwwwWW|", " |WWWwwwwWW|",
+      " |wwWwwwwWW|", " |wwwwwwwww|", " |wwwwwwwww|", " |||||d|||||", ""
     ],
-    "props":[["hearth",3,3,2.4,2.1],["bed",9,4,2.15,2.45],["lantern",2,0,0.8,1.25]],
+    "props":[["bed",9,5,2.15,2.45]],
     "stops":[
-      {"id":"kiln-bed","kind":"refuge","style":"cot","name":"Night watch bunk","tile":[9,5],"approach":[9,5],"paint":[9,4],"text":"The blanket is warm on the side facing the stove. There’s a peg above the pillow for your bowl.","after":"Your bowl is on the peg. Someone has tucked the blanket in again."},
+      {"id":"kiln-bed","kind":"refuge","style":"cot","name":"Night watch bunk","tile":[8,5],"approach":[8,5],"paint":[9,5],"text":"The blanket is warm on the side facing the stove. There’s a peg above the pillow for your bowl.","after":"Your bowl is on the peg. Someone has tucked the blanket in again."},
       {"id":"tender","kind":"person","name":"Fire tender","tile":[4,6],"approach":[4,6],"paint":[4,5],"text":"“Feel that heat? So can the fox. I put a cracked tile behind the drying racks for her. Come from the south and you can see her paws.”","after":"“Dav’s brother took the last good tiles to the lunch shed. Follow the racks down to the hoist. You can go and see him.”"}
     ]
   },
