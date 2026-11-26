@@ -8,14 +8,19 @@ import {readPlate,color,sample} from './project-journey-room.mts';
 const [studies,shelf,out,masters]=process.argv.slice(2),a=journeyArea('skyweir-road')!;
 await quiltJourneyStudies(studies,join(out,a.id+'-soil.webp'));
 const footing=(x:number,y:number)=>clamp(Math.max(37-x,x-68,29-y,y-51)/4);
+// Snow survives on the leeward side of rock shelves. Keep the exposed road bare.
+const drifts=[[13,57,5,1.4],[25,67,7,1.7],[32,33,6,1.4],[48,24,8,2.1],
+    [61,55,5,1.6],[73,17,8,1.8],[84,30,5,1.5],[98,14,8,2],[110,34,4,1.2],
+    [126,53,7,1.6],[140,26,6,1.4],[151,40,4,1.3]];
 for(const won of [false,true])await fieldMasks(a,out,[[136,114,79],[140,128,108],[125,120,115],[202,209,217],[86,79,68]],(x,y,wear)=>{
     const grit=.17*Math.sin(x*3.8-y*1.4)+.12*Math.cos(y*4.3+x*.9);
     const fold=y+4*Math.sin(x*.095)+1.4*Math.cos(x*.37+y*.09);
     const outcrop=Math.min(Math.abs(fold-33),Math.abs(fold-58.5));
-    const lee=.40+.34*Math.sin(x*.15+y*.11)+.19*Math.cos(y*.38-x*.1);
-    const snow=clamp((lee-.35)*3+grit*.5+clamp((23-y)/10)*.85);
+    const margin=Math.min(...drifts.map(([cx,cy,rx,ry])=>Math.hypot((x-cx)/rx,(y-cy+.24*(x-cx))/ry)-1));
+    const lip=margin+.045*Math.sin(1.9*x+y*.6)+grit*.13;
+    const snow=clamp(.48-lip*20),toe=clamp(1-Math.abs(lip-.085)*13);
     const lane=clamp(.8-wear+grit);
-    return [lane,clamp(1-outcrop/4.1)*(1-lane),snow*(1-lane*.96),clamp(1-outcrop/.86)*.55*(1-lane)*(1-snow)];
+    return [lane,clamp(1-outcrop/4.1)*(1-lane),snow*(1-lane*.96),Math.max(clamp(1-outcrop/.86)*.55,toe*.64)*(1-lane)*(1-snow)];
 },won,footing,8);
 const plate=await readPlate(shelf),width=31*96,height=Math.round(22*96*.77),pixels=Buffer.alloc(width*height*4);
 const ridge=a.trails[0].tiles.filter(([x])=>x>=36&&x<=69).map(([x,y])=>[x+.5,y+.5]);
