@@ -91,6 +91,9 @@
   "siv-kitchen": {
     "sites": { "siv": [5,3,5,4], "brother": [11,4,10,4] }
   },
+  "saltwake-shrine": {
+    "sites": { "lower": [6,11,7,11], "upper": [10,8,9,8], "keeper": [9,5,8,5] }
+  },
   "reedglass-shrine": {
     "sites": { "lower": [10,11,9,11], "upper": [6,8,7,8], "keeper": [9,5,8,5] }
   },

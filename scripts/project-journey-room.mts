@@ -14,7 +14,8 @@ export function color(plate:Awaited<ReturnType<typeof readPlate>>,u:number,v:num
     return (data[n]*(1-fx)+data[n+3]*fx)*(1-fy)+(data[n+row]*(1-fx)+data[n+row+3]*fx)*fy;
 }
 
-export async function registerGallery(source:string,output:string,columns:number[][],rows:number[][],quality:number){
+export async function registerGallery(source:string,output:string,columns:number[][],rows:number[][],quality:number,
+    backgroundRow?:(worldX:number,worldY:number,v:number)=>number){
     const plate=await readPlate(source);
     const [left]=columns[0],[top]=rows[0];
     const across=columns.at(-1)![0]-left,down=rows.at(-1)![0]-top;
@@ -22,8 +23,9 @@ export async function registerGallery(source:string,output:string,columns:number
     const u=Array.from({length:width},(_,x)=>sample(columns,left+(x+.5)*across/width));
     for(let y=0;y<height;y++){
         const v=sample(rows,top+(y+.5)*down/height);
-        for(let x=0;x<width;x++)for(let k=0;k<3;k++){
-            pixels[(y*width+x)*3+k]=Math.round(color(plate,u[x],v,k));
+        for(let x=0;x<width;x++){
+            const sy=backgroundRow?backgroundRow(left+(x+.5)*across/width,top+(y+.5)*down/height,v):v;
+            for(let k=0;k<3;k++)pixels[(y*width+x)*3+k]=Math.round(color(plate,u[x],sy,k));
         }
     }
     await sharp(pixels,{raw:{width,height,channels:3}}).webp({quality,effort:6,smartSubsample:true}).toFile(output);

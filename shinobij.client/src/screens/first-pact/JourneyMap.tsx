@@ -56,6 +56,7 @@ const paintedRooms:Record<string,{art:string;top:number;height:number;left?:numb
     'kiln-hut':{art:'kiln-night-watch',left:-2,top:-5,width:17,height:16,peg:[9.34,-.63],fixtures:{bed:null}},
     'picking-shed':{art:'orchard-picker-bunk',left:-2,top:-5,width:17,height:16,peg:[4.42,.29],fixtures:{bed:null}},
     'siv-kitchen':{art:'siv-pear-kitchen',left:-1,top:-5,width:16,height:16,fixtures:{desk:'siv-pear-table'}},
+    'saltwake-shrine':{art:'saltwake-pilot-station',left:-3,top:-4,width:24,height:25,overlay:['saltwake-rescue-berth',12,-4,9,16,true]},
     'reedglass-shrine':{art:'reedglass-sluice-house',left:-3,top:-4,width:24,height:25,overlay:['reedglass-inspection-deck',12,0,7,11,true]},
     'lanternwood-shrine':{art:'lanternwood-lamp-gallery',left:-3,top:-4,width:24,height:25,overlay:['lanternwood-west-shutter',0,0,6,8,false]},
     'skyweir-shrine':{art:'skyweir-weather-hall',left:-3,top:-4,width:24,height:25},
