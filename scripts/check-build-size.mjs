@@ -1360,8 +1360,8 @@ try {
         (journeyImages.has(rel) || rel.startsWith('scenes/first-pact/') ||
             rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
-    // Reviewed campaign art through the Two Wells healer house, plus 64 KiB of margin.
-    const campaignArtLimit = 9_355_877 + 64 * 1024;
+    // Reviewed campaign art through all six healer houses, plus 64 KiB of margin.
+    const campaignArtLimit = 9_554_557 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
