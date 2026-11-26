@@ -447,7 +447,11 @@ export default function JourneyMap(props:Props){
             const minX=Math.max(0,Math.floor(left)-3),maxX=Math.min(a.width-1,Math.ceil(left+w/stepX)+3);
             const minY=Math.max(0,Math.floor(top)-2),maxY=Math.min(a.height-1,Math.ceil(top+h/size)+6);
             if(fittedField){
-                drawRiverGround(c,artwork,restored,left,top,stepX,size,w,h,a,fieldKit);
+                drawRiverGround(c,artwork,restored&&(!fieldKit||!!journeyArt[fieldKit+'-open']),left,top,stepX,size,w,h,a,fieldKit);
+                if(a.id==='saltwake-town'){
+                    const quay=artwork('salt-quay-bulkhead');
+                    if(quay)c.drawImage(quay,(36-left)*stepX,(49-top)*size,59*stepX,18*size);
+                }
                 if(lowbank){
                     const shore=artwork('lowbank-quay');
                     if(shore)c.drawImage(shore,(32-left)*stepX,(43-top)*size,59*stepX,28*size);
