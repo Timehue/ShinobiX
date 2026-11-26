@@ -433,6 +433,13 @@ export default function JourneyMap(props:Props){
                     const [art,x,y,width,height]=inset;
                     drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }
+                if(a.id==='reedglass-town'&&restored){
+                    const x=sx(32),y=sy(49)+size*.44;
+                    c.save();c.translate(x,y);c.scale(stepX,size*.29);
+                    const wet=c.createRadialGradient(0,0,.3,0,0,1.8);
+                    wet.addColorStop(0,'#31484399');wet.addColorStop(1,'#47534900');
+                    c.fillStyle=wet;c.fillRect(-2,-2,4,4);c.restore();
+                }
                 for(const [art,x,y,width,height] of fieldScenery[a.id]?.groundPieces??[]){
                     drawJourneyPlate(c,artwork,art,(x-left)*stepX,(y-top)*size,width*stepX,height*size);
                 }

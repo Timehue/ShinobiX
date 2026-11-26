@@ -25,8 +25,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/pet-combat-family.ts', ['FAMILY_PRESENTATION']],
     ['/shared/first-pact-drills.ts', ['FIRST_PACT_DRILLS']],
     ['/shared/first-pact-contract.ts', ['FIRST_PACT_DISTRICT_WRITS', 'FIRST_PACT_MAIN_ENCOUNTERS', 'EXHIBITION_ROUNDS', 'FIRST_PACT_TOURNAMENT', 'FIRST_PACT_VOWS']],
-    ['/src/screens/first-pact/journey-market-ground.ts', ['court', 'eastLanding', 'millYard']],
-    ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],
     ['/shared/first-pact-meadows.ts', ['meadowSpecies', 'meadows', 'groups']],
     ['/src/screens/first-pact/journey-figures.ts', ['cast']],
     ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],

@@ -135,7 +135,7 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
             let patch=patches.get(key);
             if(!patch){
                 patch=groundPatch(atlas,a,restored,px*tiles,py*tiles,townKit);
-                if(townKit&&a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels,restored);
+                if(townKit&&a.kind!=='city')paintTownPaving(patch,townKit,a,px*tiles,py*tiles,pixels);
                 paintPassageApproach(patch,atlas,a,px*tiles,py*tiles,pixels);
                 if(patches.size>=48)patches.delete(patches.keys().next().value!);
             }else patches.delete(key);

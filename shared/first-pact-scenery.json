@@ -220,6 +220,7 @@
     ]
   },
   "reedglass-town": {
+    "groundInset": ["two-wells-paper-bank",27,48,30,16],
     "sites": {
       "witness": [52,56,52,55],
       "to-reedglass-road": [0,37,0,38],

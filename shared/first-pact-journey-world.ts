@@ -441,8 +441,11 @@ export function journeySiteDistance(site: JourneySite, position: Tile) {
     return original;
 }
 const masks=new Map<string,Uint8Array>();
+export function millraceWestBank(y:number) {
+    return 31 + Math.min(8,Math.max(0,y-46)*2);
+}
 export function inMillrace(x:number,y:number) {
-    const bank = 31 + Math.min(8,Math.max(0,y-46)*2);
+    const bank = millraceWestBank(y);
     return x>=bank && x<bank+5;
 }
 // The headrace runs beneath the two road bridges, two footbridges on the
