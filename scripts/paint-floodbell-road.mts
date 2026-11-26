@@ -29,8 +29,8 @@ for(let m=0;m<4;m++){
         for(let c=0;c<3;c++)atlas[i+c]=Math.round(color[t*3+c]/weights[t]);
     }
 }
-const study=await sharp(atlas,{raw:{width:side*2,height:side*2,channels:3}}).resize(1024,1024).webp({quality:40,effort:6}).toBuffer();
-await sharp(study).blur(.45).webp({quality:35,alphaQuality:33,effort:6}).toFile(join(output,'slipway-studies.webp'));
+await sharp(atlas,{raw:{width:side*2,height:side*2,channels:3}}).resize(1024,1024)
+    .webp({quality:68,alphaQuality:88}).toFile(join(output,'slipway-studies.webp'));
 const pixels=8,width=area.width*pixels,height=area.height*pixels;
 for(const won of [false,true]){
     const material=landscape(area,won).material;

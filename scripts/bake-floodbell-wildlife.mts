@@ -50,8 +50,7 @@ try{
             },{species,cell});
             const data=Buffer.from(png,'base64'),raw=await sharp(data).ensureAlpha().raw().toBuffer();
             if(!raw.some((v,i)=>i%4===3&&v>200))throw Error('Transparent '+key+' sheet');
-            const baked=await sharp(data).webp({quality:38,alphaQuality:45,effort:6}).toBuffer();
-            await sharp(baked).blur(.45).webp({quality:35,alphaQuality:33,effort:6}).toFile(resolve(output,'slipway-'+key+'.webp'));
+            await sharp(data).webp({quality:68,alphaQuality:88}).toFile(resolve(output,'slipway-'+key+'.webp'));
             console.log(key,cell+' px cells, eight headings, four idle and four walking frames');
         }
     }finally{await browser.close();}

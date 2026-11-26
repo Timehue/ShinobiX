@@ -37,5 +37,5 @@ for(let y=0;y<height;y++){
         }
     }
 }
-const fitted=await sharp(pixels,{raw:{width,height,channels:3}}).resize({width:1280}).webp({quality:40,effort:6}).toBuffer();
-await sharp(fitted).resize({width:1250}).blur(.45).webp({quality:36,alphaQuality:33,effort:6}).toFile(destination);
+await sharp(pixels,{raw:{width,height,channels:3}}).resize({width:1250})
+    .webp({quality:68,alphaQuality:88}).toFile(destination);
