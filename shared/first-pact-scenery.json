@@ -5,7 +5,7 @@
   },
   "cart-yard": {
     "sites": {}, "beds": [], "props": [],
-    "groundInset": ["cartwright-slate-yard",0,0,30,18]
+    "groundInset": ["cartwright-slate-yard",-8,-6,46,30]
   },
   "gull-rock": {
     "sites": {}, "beds": [], "props": [],
