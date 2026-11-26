@@ -82,6 +82,9 @@
   "embervault-rest": {
     "sites": { "to-embervault-town": [4,8,4,8] }
   },
+  "saltwake-rest": {
+    "sites": { "to-saltwake-town": [4,8,4,8] }
+  },
   "floodbell-rest": {
     "sites": { "to-floodbell-town": [4,8,4,8] }
   },
