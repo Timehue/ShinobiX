@@ -2,6 +2,7 @@ import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
 import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
 import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
+import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
 import { packStaticCatalog, packStaticCatalogLiteral } from './scripts/pack-static-catalog.mjs';
@@ -519,6 +520,7 @@ export default defineConfig({
     plugins: [
         sectorModelPins(CLIENT_ROOT),
         jutsuFxFrames(CLIENT_ROOT),
+        journeyArtCatalog(CLIENT_ROOT),
         {
             name: 'sector-runtime-data',
             enforce: 'pre',
@@ -534,11 +536,6 @@ export default defineConfig({
                 }
             },
             load(id) {
-                if (id.endsWith('.webp?journey-art')) {
-                    const file = id.slice(0, -'?journey-art'.length);
-                    return 'import url from ' + JSON.stringify(file + '?url&no-inline') +
-                        '; export default [' + JSON.stringify(path.basename(file, '.webp')) + ', url];';
-                }
                 if (!id.startsWith('\0packed-world:')) return;
                 const file = id.slice('\0packed-world:'.length, -'.mjs'.length);
                 this.addWatchFile(file);
