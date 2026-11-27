@@ -3,7 +3,7 @@ import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { firstPactStateKey, updateFirstPactProgress } from './_state.js';
 import { firstPactMirrorRoster, normalizeFirstPactProgress } from '../../shared/first-pact-contract.js';
-import { JOURNEY_REPLAYS, journeyEncounter, journeyMayFight, recordJourneyResult, winningJourneyLevels, type JourneyArtGain, type JourneyEncounter, type JourneyFight, type JourneyProgress, type JourneyTrainingNews, type WickMoment } from '../../shared/first-pact-journey.js';
+import { JOURNEY_REPLAYS, journeyBattleFormat, journeyEncounter, journeyMayFight, recordJourneyResult, winningJourneyLevels, type JourneyArtGain, type JourneyEncounter, type JourneyFight, type JourneyProgress, type JourneyTrainingNews, type WickMoment } from '../../shared/first-pact-journey.js';
 import { PET_ABILITY_MILESTONES } from '../../shared/pet-ability-progression.js';
 import { siteEncounter } from '../../shared/first-pact-journey-world.js';
 import { HABITATS } from '../../shared/first-pact-wildlife.js';
@@ -76,8 +76,9 @@ export function createJourneyShowdown(encounter:JourneyEncounter, team:Pet[], pl
     if(host && host===entrants[0])throw new JourneyError('Choose another companion to spar with '+host.name+'.');
     const opponents=host?[host]:journeyOpponents(encounter,entrants,seed,replay);
     const tier=replay?'champion':encounter.tier;
-    const session = createShowdownSession({sessionId,playerName,format:habitat?'1v1':'2v2',tier,seed,playerPets:entrants,enemyPets:opponents,
-        enemyTeamName:encounter.name,rewardEligible:false,rulesetVersion:'progression-v3',partnerRules:!habitat});
+    const format=journeyBattleFormat(encounter);
+    const session = createShowdownSession({sessionId,playerName,format,tier,seed,playerPets:entrants,enemyPets:opponents,
+        enemyTeamName:encounter.name,rewardEligible:false,rulesetVersion:'progression-v3',partnerRules:format==='2v2'});
     session.bindingKind='journey';
     session.journeyEncounterId=encounter.id;
     return session;

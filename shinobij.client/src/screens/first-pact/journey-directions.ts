@@ -108,8 +108,8 @@ export function rematchDestination(j:JourneyProgress) {
 export function currentDestination(j: JourneyProgress): Destination {
     if (j.lobbyReturn) return { title:'Tournament registrar', action:'The registrar keeps the event book at the north counter. The south threshold returns you to your place on the road.', area:'tournament-lobby', site:'registrar' };
     if (j.closed) return { title:'The open court', action:'Your crossing is recorded. Visit the registrar for another sitting, or revisit the towns whose seals you carry.', area:'tournament', site:'desk' };
-    if (j.finalists) return { title:'Back to the slipway', action:'Bring your four finalists home. Look through the window, then close the crossing at the Tower threshold.', area:'home', site:j.scenes.includes('homecoming') ? 'tower' : 'window' };
-    if (j.party.length < 4) return { title:'Four bowls at the slipway', action:'Meet Mara outside the house and choose the four companions who will travel with you.', area:'home-bank', site:'bowls' };
+    if (j.finalists) return { title:'Back to the slipway', action:'Bring your winning party home. Look through the window, then close the crossing at the Tower threshold.', area:'home', site:j.scenes.includes('homecoming') ? 'tower' : 'window' };
+    if (!j.party.length) return { title:'Four bowls at the slipway', action:'Meet Mara outside the house and choose the companions who will travel with you.', area:'home-bank', site:'bowls' };
     const pending = JOURNEY_ROADS.findIndex((_, i) => !journeyHasSeal(j, i));
     const road = JOURNEY_ROADS[pending];
     const here = journeyArea(j.position.area)!;
@@ -150,7 +150,7 @@ export function openItinerary(j: JourneyProgress, destination: string): Leg[] | 
         for (const exit of from.sites) {
             const next = exit.target && journeyArea(exit.target.area);
             if (!next || visited.has(next.id) || !siteAvailable(exit, j)) continue;
-            if (from.kind === 'bank' && next.kind === 'road' && j.party.length !== 4) continue;
+            if (from.kind === 'bank' && next.kind === 'road' && !j.party.length) continue;
             const crossing=from.id==='siv-yard'||next.id==='siv-yard'?1:2;
             queue.push({from:next,cost:cost+crossing,firstWalk:legs.length?firstWalk:journeySiteDistance(exit,[j.position.x,j.position.y]),legs:[...legs,{from,exit}]});
         }

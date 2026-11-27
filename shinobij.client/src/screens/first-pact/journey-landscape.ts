@@ -2,7 +2,7 @@ import { fieldScenery, inMillrace, millraceRoadSurface, journeyWalkMask, type Jo
 import { JOURNEY_ROADS } from '../../../../shared/first-pact-journey';
 
 import {saltPanCoast} from '../../../../shared/first-pact-salt-shore';
-import {roadMeadows,inMeadow} from '../../../../shared/first-pact-meadows';
+import {roadMeadows,inMeadow,meadowSlot} from '../../../../shared/first-pact-meadows';
 
 type Material = 'ground' | 'path' | 'water' | 'brine' | 'deck' | 'bank' | 'floor' | 'wall' | 'ledge';
 export type FieldProp = { x: number; y: number; art: string; frame?: number; width: number; height: number; building?: boolean; boarding?: JourneySite; entrance?: JourneySite };
@@ -215,6 +215,31 @@ export function landscape(a: JourneyArea, restored: boolean): Landscape {
         }
         for(const o of props)trim(Math.floor(o.x-o.width/2)-2,Math.floor(o.y-o.height),Math.ceil(o.x+o.width/2)+2,Math.ceil(o.y)+5);
         for(const s of a.sites){const [x,y]=s.paint??s.tile;trim(x-3,y-2,x+3,y+5);}
+    }
+    // A few trunks at the back of a woodland clearing frame the feeding ground.
+    // Keep them on unwalkable shoulders, away from the trail and its landmarks.
+    if(a.kind==='road'){
+        for(const first of [0,2,4]){
+            const patch=meadowSlot(a.id,first);
+            if(patch?.terrain!=='forest')continue;
+            const [cx,cy]=patch.center;
+            for(const [dx,dy,art,height] of [[-4,-5,'hatchery-cedar',3.7],[1,-7,'hatchery-alder',4.4],[5,-4,'hatchery-cedar',3.25]] as const){
+                for(let back=0;back<5;back++){
+                    const x=cx+dx,y=cy+dy-back,i=y*a.width+x;
+                    if(y<2||mask[i]||!['ground','bank'].includes(material[i]))continue;
+                    const width=height*.78,feet=y+.88;
+                    const left=Math.floor(x+.5-width/2),right=Math.ceil(x+.5+width/2);
+                    const top=Math.floor(feet-height);
+                    if(top<0||left<0||right>a.width)continue;
+                    let clear=true;
+                    for(let row=top;row<feet&&clear;row++)clear=!mask.subarray(row*a.width+left,row*a.width+right).some(Boolean);
+                    if(!clear||a.buildings.some(b=>Math.abs(x-b.x)<(width+b.width)/2&&y>b.y-b.height&&y-height<b.y))continue;
+                    if(a.sites.some(s=>Math.hypot(s.tile[0]-x,s.tile[1]-y)<4)||props.some(p=>Math.hypot(p.x-x,p.y-y)<3))continue;
+                    props.push({x,y,art:a.district===5?'snow-pine':art,height,width});
+                    break;
+                }
+            }
+        }
     }
     const value={ material, props };cache.set(key,value);return value;
 }

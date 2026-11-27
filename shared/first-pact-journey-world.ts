@@ -411,7 +411,7 @@ export function siteLockText(site: JourneySite, j: JourneyProgress) {
 export function journeyDistance(a: Tile,b: Tile){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);}
 export function journeyEncounterTiles(area: JourneyArea,j: JourneyProgress,site: JourneySite): Tile[] {
     if((!site.forced&&!site.watch)||!site.encounter||j.cleared.includes(site.encounter)||!siteAvailable(site,j))return [];
-    if(!site.watch||(j.party.length!==4&&area.kind!=='shrine'))return site.forced?[site.tile]:[];
+    if(!site.watch||(!j.party.length&&area.kind!=='shrine'))return site.forced?[site.tile]:[];
     const tiles=[site.tile], [x,y]=site.tile, [dx,dy]=site.watch;
     const ground=journeyWalkMask(area,journeyHasSeal(j,area.district));
     // Leave room to step inside and regroup between the two shrine landings.

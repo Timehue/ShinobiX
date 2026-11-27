@@ -10,10 +10,10 @@ test.use({contextOptions:{reducedMotion:process.env.FIRST_PACT_FERRY_MOTION==='f
 
 test('a first-time player takes the ferry without directions',async({page,request,context,headless},info)=>{
     test.skip(!roster,'Moderator-operated ferry playtest');
-    if(roster!=='loans'&&roster!=='mixed'&&roster!=='owned')throw new Error('Choose loans, mixed or owned.');
+    if(roster!=='solo'&&roster!=='pair'&&roster!=='owned')throw new Error('Choose solo, pair or owned.');
     if(headless)throw new Error('A participant needs the visible game window. Launch with --headed.');
     test.setTimeout(90*60_000);
-    const owned=roster==='loans'?0:roster==='mixed'?2:4;
+    const owned=roster==='solo'?1:roster==='pair'?2:4;
     await prepareAtTower(page,request,context,{owned});
     const root=path.resolve(__dirname,'../../.ci-evidence/first-pact-ferry-observations');
     await mkdir(root,{recursive:true});

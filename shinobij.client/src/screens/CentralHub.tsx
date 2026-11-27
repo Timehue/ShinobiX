@@ -1117,7 +1117,7 @@ export function CentralHub({
                             >
                                 <span className="celestial-option-icon"><GiTempleGate /></span>
                                 <strong>The First Pact</strong>
-                                <small>{character.level < FIRST_PACT_MIN_LEVEL ? `Opens at character level ${FIRST_PACT_MIN_LEVEL}.` : "Travel into the past with four companions. Restore the six shrines and reach the tournament."}</small>
+                                <small>{character.level < FIRST_PACT_MIN_LEVEL ? `Opens at character level ${FIRST_PACT_MIN_LEVEL}.` : "Travel into the past with four companions or a smaller team of your own. Restore the six shrines and reach the tournament."}</small>
                             </button>
                             <button className="celestial-option-btn celestial-endless-btn" onClick={() => { setShowCelestialPanel(false); setScreen("endlessTower"); }}>
                                 <span className="celestial-option-icon"><GiStoneTower /></span>

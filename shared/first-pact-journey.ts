@@ -1,3 +1,4 @@
+import { FIRST_PACT_TEAM_SIZE } from './first-pact-contract.js';
 import roads from './first-pact-roads.json';
 import sittings from './first-pact-sittings.json';
 import { HABITATS } from './first-pact-wildlife.js';
@@ -66,27 +67,24 @@ export const JOURNEY_ENCOUNTERS: JourneyEncounter[] = [
     ...JOURNEY_ROUNDS,
 ];
 const byId = new Map(JOURNEY_ENCOUNTERS.map(e => [e.id, e]));
+export function journeyBattleFormat(encounter:JourneyEncounter) {
+    return encounter.habitat || encounter.id==='reedglass-spur-a' ? '1v1' : '2v2';
+}
 export function journeyEncounter(id: string) { return byId.get(id); }
 export type JourneyPoint = { area: string; x: number; y: number };
 export const JOURNEY_BED: JourneyPoint = { area: 'home', x: 3, y: 4 };
 export type JourneyMember = { key: string; level: number; allocation?: Record<string, number> };
 export type JourneyChoice = { key: string; species: string; name: string; image?: string; rarity?:string; battleStyle?:string; owned: boolean; disabled?: string; realLevel?: number; cap?: number; training?:Pick<JourneyTrainingReceipt,'from'|'to'|'points'> };
-export function journeyLoanPlaces(choices:JourneyChoice[]) {
-    return Math.max(0,4-choices.filter(choice=>choice.owned && !choice.disabled).length);
-}
-export function isJourneyStableLoan(key:string) {
-    return key.startsWith('loan:') && !key.startsWith('loan:habitat-');
+export function validJourneyPartySize(size:number) {
+    return size >= 1 && size <= FIRST_PACT_TEAM_SIZE;
 }
 export function resolveJourneyParty(keys: unknown, choices: JourneyChoice[]): JourneyChoice[] | string {
-    if (!Array.isArray(keys) || keys.length !== 4 || new Set(keys).size !== 4) return 'Choose four different companions.';
+    if (!Array.isArray(keys) || !validJourneyPartySize(keys.length) || new Set(keys).size !== keys.length) return 'Choose one to four different companions.';
     const selected: JourneyChoice[] = [];
     for (const key of keys) {
         const choice = choices.find(option => option.key === key && !option.disabled);
-        if (!choice) return 'Remove the unavailable companion and choose a replacement.';
+        if (!choice) return 'Remove the unavailable companion to continue.';
         selected.push(choice);
-    }
-    if (selected.filter(option => isJourneyStableLoan(option.key)).length > journeyLoanPlaces(choices)) {
-        return 'Choose a ready owned companion or a field partner for this place.';
     }
     return selected;
 }
@@ -122,7 +120,7 @@ export type JourneyProgress = {
     orchardCellarOpen?:boolean;
     keeperMoments?:Record<string,KeeperMoment>;
     roadNotes?: Record<string,'before'|'after'|'both'>;
-    wildVisit?: {enteredAt:number; slots:Record<string,string>};
+    wildVisit?: {enteredAt:number; slots:Record<string,string>; rareSlots?:number[]; templates?:string[]};
     revision: number; position: JourneyPoint; refuge: JourneyPoint; party: string[]; members: JourneyMember[];
     cleared: string[]; notes: string[]; scenes: string[]; scene: { id: string; page: number } | null;
     round: number; fight: JourneyFight | null; lastResult: JourneyResult | null;
@@ -163,7 +161,7 @@ export function journeyRoadNote(journey: JourneyProgress, district: string) {
         (district!=='lanternwood'||!journey.sawKitchenWindow) ? 'before' : undefined);
 }
 export function journeyMayFight(j: JourneyProgress, e: JourneyEncounter) {
-    if (j.party.length !== 4 || j.fight || j.scene) return false;
+    if (!validJourneyPartySize(j.party.length) || j.fight || j.scene) return false;
     if (e.kind === 'round') return !j.finalists && journeyHasSeal(j, 5) && JOURNEY_ROUNDS[j.round]?.id === e.id;
     if (e.district > 0 && !journeyHasSeal(j, e.district - 1)) return false;
     if (e.habitat) {

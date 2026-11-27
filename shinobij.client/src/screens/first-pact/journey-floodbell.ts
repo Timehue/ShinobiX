@@ -1,5 +1,5 @@
 import {naturalPattern} from './journey-materials';
-import {inMeadow,meadowSlot} from '../../../../shared/first-pact-meadows';
+import {canApproachWild,inMeadow,meadowSlot,WILD_SLOTS} from '../../../../shared/first-pact-meadows';
 import { journeyPath } from '../../../../shared/first-pact-path';
 import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-world';
 // The mask carries the road and banks. The paint retains its native brushwork as the player zooms.
@@ -119,15 +119,17 @@ type Forager={x:number;y:number;angle:number;route:Tile[];rest:number;visit:numb
 export function floodbellFlock(){
     const actors:Forager[]=[];
     let previous:Uint8Array|undefined;
-    return (px:number,py:number,dt:number,mask:Uint8Array,area:JourneyArea,awake:boolean,gone:Record<string,string>)=>{
-        if(previous!==mask){previous=mask;actors.length=0;}
-        return Array.from({length:5},(_,slot)=>{
-            const animal=meadowSlot(area.id,slot)!;
-            const {home,species,name,scale,disposition}=animal;
-            const [hx,hy]=home;
+    let lastVisit:number|undefined;
+    return (px:number,py:number,dt:number,mask:Uint8Array,area:JourneyArea,awake:boolean,gone:Record<string,string>,rareSlots:readonly number[]=[],enteredAt?:number,templates?:readonly string[])=>{
+        if(previous!==mask||enteredAt!==lastVisit){previous=mask;lastVisit=enteredAt;actors.length=0;}
+        return Array.from({length:WILD_SLOTS},(_,slot)=>{
+            const animal=meadowSlot(area.id,slot,rareSlots,templates)!;
+            const {center,disposition}=animal;
+            const water=animal.terrain==='water';
+            const [hx,hy]=center;
             const pet=actors[slot]??={x:hx+slot%2,y:hy,angle:slot,route:[],rest:slot*450,visit:0,intent:0,alert:false};
             const near=Math.hypot(px-pet.x,py-pet.y);
-            const notice=awake && disposition==='territorial' && (pet.alert?inMeadow(home,px,py,6):near<=3);
+            const notice=awake && disposition==='territorial' && (water?canApproachWild(animal,px,py):pet.alert?inMeadow(center,px,py,6):near<=3);
             if(notice!==pet.alert){pet.route=[];pet.rest=0;pet.intent=0;pet.alert=notice;}
             if(notice){pet.intent+=dt;pet.angle=Math.atan2(px-pet.x,py-pet.y);}
             pet.rest=Math.max(0,pet.rest-dt);
@@ -135,14 +137,15 @@ export function floodbellFlock(){
                 const from:Tile=[Math.round(pet.x),Math.round(pet.y)];
                 const cells:Tile[]=[];
                 for(let y=hy-2;y<=hy+2;y++)for(let x=hx-2;x<=hx+2;x++){
-                    if(inMeadow(home,x,y,2)&&mask[y*area.width+x])cells.push([x,y]);
+                    if(water ? y===hy : inMeadow(center,x,y,2)&&mask[y*area.width+x])cells.push([x,y]);
                 }
-                let to=cells[(++pet.visit*7+slot*3)%cells.length]??home;
+                let to=cells[(++pet.visit*7+slot*3)%cells.length]??center;
                 if(notice||disposition==='wary'&&near<2.2){
                     const sign=notice?1:-1;
-                    to=cells.sort((a,b)=>sign*(Math.hypot(a[0]-px,a[1]-py)-Math.hypot(b[0]-px,b[1]-py)))[0]??home;
+                    to=cells.sort((a,b)=>sign*(Math.hypot(a[0]-px,a[1]-py)-Math.hypot(b[0]-px,b[1]-py)))[0]??center;
                 }
-                pet.route=journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>!inMeadow(home,x,y,2));
+                // Swimmers follow a continuous run parallel to the bank. The traveler stays on dry land.
+                pet.route=water ? [[to[0],to[1]]] : journeyPath(area,mask,from,to,(_cell,_from,[x,y])=>!inMeadow(center,x,y,2));
                 pet.rest=notice?120:1600+slot*190;
             }
             const next=pet.route[0],moving=Boolean(next && dt>0);
@@ -152,7 +155,8 @@ export function floodbellFlock(){
                 if(dist<=stride){pet.x=next[0];pet.y=next[1];pet.route.shift();}
                 else{pet.x+=dx*stride/dist;pet.y+=dy*stride/dist;}
             }
-            return {slot,x:pet.x,y:pet.y,species,name,scale,moving,angle:pet.angle,alert:notice,contact:notice&&pet.intent>=650&&near<=.95};
+            return {...animal,x:pet.x,y:pet.y,moving,angle:pet.angle,alert:notice,
+                contact:notice&&pet.intent>=650&&(water?Math.abs(px-pet.x)<=1.1:near<=.95)};
         }).filter(pet=>!gone[pet.slot]);
     };
 }

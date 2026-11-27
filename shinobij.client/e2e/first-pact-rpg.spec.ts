@@ -786,7 +786,7 @@ test('the painted bowl table opens the party and the healer remembers which hous
     await expect(field).toBeVisible();
     const position=await screenTile(page,room.id,table.paint!,.25);
     if(isMobile)await field.tap({position});else await field.click({position});
-    await expect(page.getByRole('heading',{name:'Choose your four'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Choose your companions'})).toBeVisible();
     progress.journey.position={...progress.journey.refuge};
     await page.reload();
     await page.getByRole('button',{name:/Interact E/}).click();
@@ -1335,7 +1335,7 @@ test("the registrar offers a returning player's unfinished Court round with the 
     progress.journey = {...home, veteran:true, veteranEntryChosen:true, scene:null,
         lobbyReturn:{position:home.position,scene:home.scene}, position:{area:'tournament-lobby',x:6,y:4}};
     progress.replays.run = {hard:true,round:2};
-    await page.route('**/api/first-pact/state', route=>json(route,{ok:true,progress,journeyChoices:journeyOptions(save.character)}));
+    await page.route('**/api/first-pact/state', route=>json(route,{ok:true,progress,journeyChoices:journeyOptions(save.character,progress.journey)}));
     await page.route('**/api/pet/showdown', route=>json(route,{error:'Court formation recorded.'},409));
     await page.goto('/',{waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:/Interact E/}).click();
@@ -1379,16 +1379,55 @@ test('the tournament rail reopens a previously won sitting after elimination', a
     await expect(page.getByLabel(/your team against Fen and the ferry crew/)).toBeVisible({timeout:45000});
 });
 
+for(const visitor of [
+    {name:'Tide Otter',id:'rare-4',rare:true,legacy:true},
+    {name:'Brook Newt',id:'standard-30',rare:false,legacy:false},
+])test('a '+(visitor.rare?'rare ':'')+visitor.name+' can be approached from the millrace bank after a reload', async({page},info)=>{
+    test.skip(!['chromium-desktop','chromium-mobile'].includes(info.project.name),'Field controls on keyboard and touch');
+    const save=uiAuditSave(), own=createOwnedPet('standard-0',{origin:'wild',instanceId:'bank-fox'});
+    save.character={...save.character,level:50,pets:[own]};
+    await installUiAuditRuntime(page,save);
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    const progress=createFirstPactProgress();
+    const area='reedglass-road',key='owned:'+own.id;
+    progress.journey={...newJourney(),scene:null,party:[key],members:[{key,level:32}],
+        position:{area,x:80,y:34},cleared:['floodbell-keeper','lanternwood-keeper'],
+        wildVisit:{enteredAt:1,rareSlots:visitor.rare?[0]:[],slots:{1:'previously-claimed'},
+            templates:visitor.legacy?undefined:[visitor.id,'standard-4','standard-8','standard-33','standard-5']}};
+    let claimed=false;
+    await page.route('**/api/first-pact/state',route=>{
+        const body=route.request().postDataJSON();
+        if(body.action==='journey-wild'){
+            expect(body).toMatchObject({area,slot:0});
+            claimed=true;
+            return json(route,{ok:true,progress,binding:{pet:{...canonicalPetTemplate(visitor.id),id:visitor.id+'-field'},token:'bank-encounter'}});
+        }
+        return json(route,{ok:true,progress,journeyChoices:journeyOptions(save.character,progress.journey)});
+    });
+    await page.goto('/');
+    const approach=page.getByRole('button',{name:new RegExp((visitor.rare?'Rare · ':'')+visitor.name)});
+    await expect(approach).toBeVisible();
+    await page.reload();
+    await expect(approach).toBeVisible();
+    await expect.poll(()=>page.evaluate(id=>performance.getEntriesByType('resource').some(e=>e.name.includes('/pet-rally/'+id+'.webp')),visitor.id)).toBe(true);
+    await page.screenshot({path:info.outputPath(visitor.id+'-at-the-bank.png')});
+    if(info.project.name==='chromium-mobile')await approach.tap();
+    else await page.keyboard.press('e');
+    await expect(page.getByRole('region',{name:'Wild companion encounter'})).toContainText(visitor.name);
+    expect(claimed).toBe(true);
+});
+
 test("the Avatar's formation previews each finalist’s training and can recover a missing pet at the rail", async ({page}, info) => {
     test.skip(!['chromium-desktop','chromium-mobile'].includes(info.project.name),'Final training on keyboard and touch');
     const save=uiAuditSave();
     const pets=[21,97,100].map((level,i)=>({...createOwnedPet('standard-'+i,{origin:'wild',instanceId:'finalist-'+i}),level}));
     save.character={...save.character,level:50,pets};
-    let choices=journeyOptions(save.character);
-    const party=choices.slice(0,4).map(p=>p.key);
+    const cleared=['floodbell-habitat'];
+    let choices=journeyOptions(save.character,{...newJourney(),cleared});
+    const party=choices.map(p=>p.key);
     const progress=createFirstPactProgress();
     progress.journey={...newJourney(),scene:null,round:3,party,scenes:['avatar-challenge'],
-        cleared:[...JOURNEY_ROADS.map(r=>r.id+'-keeper'),'sitting-1','sitting-2','sitting-3'],
+        cleared:[...cleared,...JOURNEY_ROADS.map(r=>r.id+'-keeper'),'sitting-1','sitting-2','sitting-3'],
         members:party.map(key=>({key,level:97})),position:{area:'tournament',x:62,y:26}};
     await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
@@ -1634,8 +1673,8 @@ test('the local healer marks road practice and the handler shows which reserve c
     await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
     const progress=createFirstPactProgress();
     const cleared=[...JOURNEY_ROADS.slice(0,3).flatMap(r=>['handler','acolyte-a','acolyte-b','keeper'].map(s=>r.id+'-'+s)),'reedglass-habitat'];
-    const choices=journeyOptions(save.character,{...newJourney(),cleared});
     const party=[...JOURNEY_LOANS.slice(0,3).map(id=>'loan:'+id),'loan:habitat-reedglass'];
+    const choices=journeyOptions(save.character,{...newJourney(),cleared,party});
     const j=progress.journey={...newJourney(),party,scene:null,
         cleared,
         members:party.map((key,i)=>({key,level:i===3?1:46})),position:{area:'reedglass-rest',x:4,y:5}};
@@ -1651,7 +1690,7 @@ test('the local healer marks road practice and the handler shows which reserve c
     const interact=page.getByRole('button',{name:/Interact E/});
     j.position={area:'reedglass-rest',x:5,y:5};
     await page.goto('/');await interact.click();
-    await expect(page.getByRole('heading',{name:'Choose your four'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Choose your companions'})).toBeVisible();
     await expect(page.getByText(/brings your lower-level companions up to journey level 46/)).toBeVisible();
     await page.locator('.journey-roster-picker summary').click();
     await expect(page.getByRole('group',{name:'Available companions'}).getByRole('button',{name:/Young Direwolf/})).toContainText('Journey Lv 46');
@@ -1683,7 +1722,7 @@ test('the local healer marks road practice and the handler shows which reserve c
     await expect(formation.getByRole('button',{name:'Begin practice'})).toBeEnabled();
     await page.screenshot({path:info.outputPath('millrace-practice.png')});
     j.members[3].level=46;await page.reload();await interact.click();
-    await expect(formation).toContainText('Your four are caught up');
+    await expect(formation).toContainText('Your companions are caught up');
     await expect(formation.getByText('On a win · Lv 46')).toHaveCount(0);
     j.finalists=party;j.closed=true;j.finalistNames=Object.fromEntries(choices.map(p=>[p.key,p.name]));
     await page.reload();await page.getByRole('button',{name:'Journal',exact:true}).click();
@@ -2552,7 +2591,7 @@ test('watching at the orchard records the lead companion and survives reload', a
     const progress=createFirstPactProgress();
     const party=JOURNEY_LOANS.map(species=>'loan:'+species);
     progress.journey={...newJourney(),party,scene:null,position:{area:area.id,x:habitat.tile[0],y:habitat.tile[1]}};
-    const choices=journeyOptions(save.character);
+    const choices=journeyOptions(save.character,progress.journey);
     const lead=choices.find(p=>p.key===party[0])!.name;
     await page.route('**/api/first-pact/state',route=>{
         const body=route.request().postDataJSON();
@@ -2879,7 +2918,7 @@ test('turning at the Two Wells counter selects the bowls or the healer without t
     else await field.press('ArrowRight');
     await expect(interact).toContainText('Change companions');
     if(isMobile)await interact.tap();else await field.press('e');
-    await expect(page.getByRole('heading',{name:'Choose your four'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Choose your companions'})).toBeVisible();
     await page.getByRole('button',{name:'Back to the road'}).click();
     if(isMobile)await page.getByRole('button',{name:'Walk left',exact:true}).tap();
     else await field.press('ArrowLeft');

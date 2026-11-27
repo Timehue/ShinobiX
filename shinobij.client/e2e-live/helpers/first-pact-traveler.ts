@@ -5,14 +5,14 @@ import {uiAuditSave} from '../../e2e/helpers/ui-audit-runtime';
 import {LATEST_PATCH_NOTE} from '../../src/data/patch-notes';
 import {uniquePlayerName} from './player-names';
 
-export async function prepareAtTower(page:Page,request:APIRequestContext,context:BrowserContext,{veteran=false,starter='starter-one',owned=0}:{veteran?:boolean;starter?:'starter-one'|'starter-two';owned?:0|2|4}={}){
+export async function prepareAtTower(page:Page,request:APIRequestContext,context:BrowserContext,{veteran=false,starter='starter-one',owned=0}:{veteran?:boolean;starter?:'starter-one'|'starter-two';owned?:0|1|2|3|4}={}){
     const name=uniquePlayerName(stamp=>'pact'+stamp);
     const registered=await request.post('/api/player-auth',{data:{action:'register',name,password:'CrossingTest!123456'}});
     expect(registered.status(),await registered.text()).toBe(200);
     const token=String((await registered.json()).token),headers={'x-player-token':token,'x-player-name':name};
     const save=uiAuditSave();
     const pets=Array.from({length:owned},(_,i)=>{
-        const pet=createOwnedPet('standard-'+i,{origin:'wild',instanceId:name+'-pet-'+i});
+        const pet=createOwnedPet(['rare-24','rare-10','rare-33','rare-35'][i],{origin:'wild',instanceId:name+'-pet-'+i});
         const level=(i+1)*12;
         return gainServerPetXp(pet,50*level*(level-1));
     });

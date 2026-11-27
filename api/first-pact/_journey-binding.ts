@@ -5,7 +5,7 @@ import {kv} from '../_storage.js';
 import {firstPactStateKey, FIRST_PACT_STATE_TTL_SECONDS} from './_state.js';
 import {JourneyError} from './_journey-party.js';
 import type {FirstPactProgress} from '../../shared/first-pact-contract.js';
-import {meadowSlot, inMeadow, WILD_ARRIVAL_GRACE_MS} from '../../shared/first-pact-meadows.js';
+import {meadowSlot, canApproachWild, WILD_ARRIVAL_GRACE_MS} from '../../shared/first-pact-meadows.js';
 import {PET_CATALOG} from '../pet/_catalog.js';
 import {rollOwnedPetTrait} from '../pet/_owned-pet.js';
 import {petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS} from '../pet/_encounter-pointer.js';
@@ -25,7 +25,7 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
 async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revision:unknown,now:number) {
     const key=firstPactStateKey(player),stored=await kv.get<FirstPactProgress>(key),j=stored?.journey;
     if(!j || area!==j.position.area || typeof rawSlot!=='number')throw new JourneyError('This trail is no longer here.');
-    const animal=meadowSlot(j.position.area,rawSlot);
+    const animal=meadowSlot(j.position.area,rawSlot,j.wildVisit?.rareSlots,j.wildVisit?.templates);
     if(!animal)throw new JourneyError('There is no wild pet at that spot.');
     const visit=j.wildVisit??{enteredAt:0,slots:{}};
     const prior=visit.slots[rawSlot];
@@ -35,8 +35,8 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
         throw new JourneyError('That animal has already left the field.');
     }
     if(j.revision!==revision || j.scene || j.fight || j.drill || j.spar || j.lastResult || !j.party.length ||
-        now-visit.enteredAt<WILD_ARRIVAL_GRACE_MS || !inMeadow(animal.home,j.position.x,j.position.y,3.5))
-        throw new JourneyError('Step into the field and approach the animal.');
+        now-visit.enteredAt<WILD_ARRIVAL_GRACE_MS || !canApproachWild(animal,j.position.x,j.position.y))
+        throw new JourneyError(animal.terrain==='water'?'Approach the animal from its bank.':'Step into the field and approach the animal.');
     const day=new Date(now).toISOString().slice(0,10);
     if(await wildEncounterLimitReached(player,day))throw new JourneyError('Daily wild-pet search limit reached. Searches reset at midnight UTC.',429);
     const template=PET_CATALOG[animal.template];

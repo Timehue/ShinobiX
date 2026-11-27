@@ -66,7 +66,7 @@ export function JourneyCompanions({journey,choices,portrait,load,busy,swap,child
                 <h3>{name(key)}</h3><p>Journey Lv {record?.level??member?.level??1}</p>
                 {record&&<p className="journey-companion-role">{record.element} · {record.role}</p>}
             </div></header>
-            {journey.party.length===4&&!journey.lobbyReturn&&option(key)&&!option(key)?.disabled&&<div className="journey-field-order">
+            {journey.party.length>1&&!journey.lobbyReturn&&option(key)&&!option(key)?.disabled&&<div className="journey-field-order">
                 <button type="button" aria-expanded={changing} disabled={busy} onClick={()=>{setChanging(!changing);setReceipt('');}}>
                     {slot(key)} · Switch places</button>
                 {changing&&<fieldset className="journey-options" disabled={busy}><legend>Swap {name(key)} with</legend>

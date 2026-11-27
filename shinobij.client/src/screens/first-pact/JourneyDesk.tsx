@@ -38,6 +38,7 @@ export function JourneyDesk({progress,character,choices,exhibition:run,busy,mana
     }
     const defaults=mode==='chronicle'?options.slice(0,4).map(p=>p.id):mode!=='exhibition'?courtParty:run?.team.map(o=>o.id)??[];
     const selection=fields??defaults;
+    const courtReady = selection.length > 0 && selection.length === courtParty.length;
     return <div><h2>Tournament registrar</h2>
         <nav aria-label="Tournament events">{(['standing','exhibition','replay'] as const).map((m,i)=><button key={m}
             aria-pressed={mode===m} onClick={()=>{setMode(m);setOrdered(null);}}>{['Standing Court','Stable Exhibition','Keeper replays'][i]}</button>)}
@@ -51,8 +52,8 @@ export function JourneyDesk({progress,character,choices,exhibition:run,busy,mana
             <button disabled={busy||selection.length!==4} onClick={()=>void fight(formerRound.id,selection,'chronicle')}>Resume Court round</button>
         </>}
         {mode==='standing'&&standing&&<><h3>Sitting {progress.standingCourt.round+1} of 5 · {standing.opponent}</h3>
-            <p>Choose your two leads and two reserves. A loss sends the sitting back to round one.</p>
-            {team(defaults)}<button disabled={busy||selection.length!==4} onClick={()=>void fight(standing.id,selection)}>Enter the sitting</button></>}
+            <p>Choose the order your companions will enter. A loss sends the sitting back to round one.</p>
+            {team(defaults)}<button disabled={busy||!courtReady} onClick={()=>void fight(standing.id,selection)}>Enter the sitting</button></>}
         {mode==='exhibition'&&<>
             {(!run||run.status==='won'||run.status==='lost')&&<><p>{run?'Your last run ended after '+run.round+' victories.':'Draft four of the stable’s six rentals. After a win, you may take one companion from the opposing stable.'}</p>
                 <button disabled={busy} onClick={()=>{setOrdered(null);void manage('exhibition-start');}}>Start a draft</button></>}
@@ -67,7 +68,7 @@ export function JourneyDesk({progress,character,choices,exhibition:run,busy,mana
         </>}
         {mode==='replay'&&<><h3>Keepers and the Avatar</h3><p>Hard opponents field level-100 teams. In Unbroken, one defeat resets the seven-battle sequence.</p>
             {team(defaults)}<label>Hard opponent <select value={hardId} onChange={e=>hard(e.target.value)}>{JOURNEY_REPLAYS.map(id=><option key={id} value={id}>{journeyEncounter(id)?.name}{j.hardWins?.includes(id)?' · cleared':''}</option>)}</select></label>
-            <button disabled={busy||selection.length!==4} onClick={()=>void fight(hardId,selection,'hard')}>Begin Hard replay</button>
-            <button disabled={busy||selection.length!==4} onClick={()=>void fight(JOURNEY_REPLAYS[j.unbrokenRound??0],selection,'unbroken')}>Unbroken · round {(j.unbrokenRound??0)+1} of 7</button></>}
+            <button disabled={busy||!courtReady} onClick={()=>void fight(hardId,selection,'hard')}>Begin Hard replay</button>
+            <button disabled={busy||!courtReady} onClick={()=>void fight(JOURNEY_REPLAYS[j.unbrokenRound??0],selection,'unbroken')}>Unbroken · round {(j.unbrokenRound??0)+1} of 7</button></>}
     </div>;
 }

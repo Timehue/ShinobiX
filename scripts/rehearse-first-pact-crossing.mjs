@@ -16,7 +16,7 @@ const {issuePlayerToken}=require('./api/_auth.js');
 const {createOwnedPet}=require('./api/pet/_owned-pet.js');
 const {gainServerPetXp}=require('./api/pet/_progress.js');
 const {chooseShowdownAiCommands}=require('./api/_pet-showdown/ai.js');
-const {JOURNEY_ROADS,JOURNEY_LOANS,earnedJourneyLevel,encounterGreeting,journeyEncounter,journeyHasSeal}=require('./shared/first-pact-journey.js');
+const {JOURNEY_ROADS,earnedJourneyLevel,encounterGreeting,journeyEncounter,journeyHasSeal}=require('./shared/first-pact-journey.js');
 const {journeyArea,journeyWalkMask,journeyEncounterTiles,journeySiteDistance,siteAvailable}=require('./shared/first-pact-journey-world.js');
 const {journeyPath,localWalkBarrier}=require('./shared/first-pact-path.js');
 const {HABITATS,habitatHomecoming}=require('./shared/first-pact-wildlife.js');
@@ -32,11 +32,11 @@ assert.ok(!mode || earlyOrchard || mode==='--recruit' && JOURNEY_ROADS.some(road
     'Usage: node scripts/rehearse-first-pact-crossing.mjs [--recruit district | --early-orchard | --cellar-orchard] [--second-trails]');
 const recruit=mode?HABITATS[recruitDistrict]:undefined;
 const recruitKey='loan:habitat-'+recruitDistrict;
-const startingLevels=recruit?[23,96,42]:[23,96];
+const startingLevels=[23,96,42,12];
 const pets=startingLevels.map((level,i)=>gainServerPetXp(createOwnedPet('standard-'+i,{
     origin:'wild',instanceId:'traveler-'+i,secureInt:min=>min,
 }),50*level*(level-1)+35));
-const party=[...pets.map(p=>'owned:'+p.id),...JOURNEY_LOANS.slice(pets.length).map(id=>'loan:'+id)];
+const party=pets.map(p=>'owned:'+p.id);
 const pairs=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
 const defeats=new Map();
 let journey, steps=0, battles=0, turns=0;
@@ -110,7 +110,7 @@ async function fight(area,siteId,encounterId,concede=false,firstLead){
     const losses=defeats.get(encounterId)??0;
     assert.ok(losses<24,'No clear after 24 losses at '+encounterId);
     const party=journey.party;
-    const leads=pairs[losses%pairs.length].map(i=>party[i]);
+    const leads=pairs[losses%pairs.length].filter(i=>i<party.length).map(i=>party[i]);
     const petIds=[...new Set([...(firstLead?[firstLead]:[]),...leads,...party])];
     const begin=await post(showdownHandler,'first-pact',{journey:true,site:siteId,encounterId,petIds,revision:journey.revision});
     const sessionId=begin.state.sessionId;
@@ -177,7 +177,7 @@ try{
     await visit('to-home-bank');
     await approach('bowls');
     await act('party',{site:'bowls',party});
-    assert.deepEqual(journey.members.map(m=>m.level),[1,1,1,1]);
+    assert.deepEqual(journey.members.map(m=>m.level),party.map(()=>1));
     for(const [i,{id}] of JOURNEY_ROADS.entries()){
         const road=id+'-road',rest=id+'-rest',shrine=id+'-shrine';
         const orchardFirst=earlyOrchard && id===recruitDistrict;
@@ -266,11 +266,11 @@ try{
     assert.ok(testedReset);
     assert.equal(journey.cleared.length,34+Number(!!recruit)+Number(cellarRoute));
     assert.equal(journey.notes.length,6);
-    assert.deepEqual(journey.finalists.map(key=>journey.members.find(m=>m.key===key).level),[100,100,100,100]);
+    assert.deepEqual(journey.finalists.map(key=>journey.members.find(m=>m.key===key).level),journey.party.map(()=>100));
     const finalists=[...journey.finalists];
     if(recruit){
         assert.equal(journey.finalistNames[recruitKey],recruit.partner);
-        // Bring the rested pet back before homecoming. Only the four who won the final are owed training.
+        // Bring the rested pet back before homecoming. Only the companions who won the final are owed training.
         await travel(recruitDistrict+'-rest');
         await approach('healer');
         await act('party',{site:'healer',party});
@@ -316,17 +316,18 @@ try{
     assert.deepEqual(character.firstPactJourneyTraining,settled.firstPactJourneyTraining);
     assert.equal(character.auraStones,25);
     assert.ok(character.serverTitles.includes('Pactbound'));
-    assert.deepEqual(character.pets.map(p=>p.level),recruit?[33,100,42]:[33,100]);
+    assert.deepEqual(character.pets.map(p=>p.level),recruit?[33,100,42,22]:[33,100,52,22]);
     if(recruit)assert.deepEqual(character.pets[2],pets[2]);
     const grant=character.firstPactJourneyTraining;
     assert.equal(grant.proof,journey.finalProof);
     assert.deepEqual(grant.owed,[]);
-    for(const [i,pet] of pets.slice(0,2).entries()){
+    for(const [i,pet] of pets.entries()){
+        if (!finalists.includes('owned:'+pet.id)) continue;
         const receipt=grant.receipts.find(r=>r.petId===pet.id);
         const after=character.pets[i];
         assert.equal(receipt.points,3*(after.level-pet.level));
         for(const stat of ['hp','attack','defense','speed'])assert.equal(receipt.statGains[stat],after[stat]-pet[stat]);
     }
-    assert.equal(grant.receipts.length,2);
-    console.log(steps+' tile steps, '+battles+' campaign battles, '+turns+' submitted turns and one registrar rematch. Four journey level-100 finalists, two permanent training receipts and 25 Aura Stones.');
+    assert.equal(grant.receipts.length,recruit?3:4);
+    console.log(steps+' tile steps, '+battles+' campaign battles, '+turns+' submitted turns and one registrar rematch. Four journey level-100 finalists, '+grant.receipts.length+' permanent training receipts and 25 Aura Stones.');
 }finally{mock.timers.reset();}

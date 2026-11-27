@@ -693,7 +693,7 @@
     "dialogue": ["You open Mara’s parcel on the Tower desk. It’s the heel of the loaf, wrapped in your tournament slip."],
     "vnPages": [
       {"id":"first-pact-tower-return-1","speaker":"Narrator","dialogue":["You open Mara’s parcel on the Tower desk. It’s the heel of the loaf, wrapped in your tournament slip."],"cinematic":{"shot":"wide"}},
-      {"id":"first-pact-tower-return-2","speaker":"Player","dialogue":["All four names. I’m keeping the paper."],"cinematic":{"shot":"medium"}}
+      {"id":"first-pact-tower-return-2","speaker":"Player","dialogue":["I’m keeping this. We earned it."],"cinematic":{"shot":"medium"}}
     ]
   },
   {

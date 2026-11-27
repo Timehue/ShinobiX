@@ -5,7 +5,7 @@ import { PET_CATALOG } from '../pet/_catalog.js';
 import { gainServerPetXp } from '../pet/_progress.js';
 import { applyGrowthAllocation, normalizePetGrowth } from '../pet/_growth.js';
 import { showdownBusyIssue } from '../pet/_showdown-readiness.js';
-import { courtPartyKeys, JOURNEY_LOANS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, resolveJourneyParty, type JourneyChoice, type JourneyMember, type JourneyProgress } from '../../shared/first-pact-journey.js';
+import { courtPartyKeys, JOURNEY_LOANS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, resolveJourneyParty, validJourneyPartySize, type JourneyChoice, type JourneyMember, type JourneyProgress } from '../../shared/first-pact-journey.js';
 import { journeyArea, journeySiteDistance } from '../../shared/first-pact-journey-world.js';
 import { journeyTrainingPreview } from './_journey-training.js';
 import { HABITATS } from '../../shared/first-pact-wildlife.js';
@@ -25,7 +25,10 @@ export function journeyOptions(character: SavePet, journey?: JourneyProgress): J
             owned: true, rarity:String(pet.rarity), realLevel: Number(pet.level) || 1, cap: Number(pet.maxLevel) || 100, training:journeyTrainingPreview(pet),
             ...(disabled ? { disabled } : {}) });
     }
+    // Retain previously sealed loans and the veteran practice team on existing saves.
+    const retained = journey ? new Set([...journey.party, ...courtPartyKeys(journey)]) : new Set<string>();
     for (const species of JOURNEY_LOANS) {
+        if (!retained.has('loan:' + species)) continue;
         const pet = PET_CATALOG[species];
         options.push({ key: 'loan:' + species, species, name: String(pet.name), image: String(pet.image || ''), rarity:String(pet.rarity), owned: false });
     }
@@ -69,8 +72,8 @@ export function buildJourneyMember(choice: JourneyChoice, member: JourneyMember,
     return normalizePetGrowth({ ...grown, growthAllocation: member.allocation ?? {} }) as Pet;
 }
 export function journeyTeam(j: JourneyProgress, order: unknown, character: SavePet): Pet[] {
-    if (!Array.isArray(order) || order.length !== 4 || new Set(order).size !== 4 || order.some(id => !j.party.includes(id))) {
-        throw new JourneyError('Arrange the four companions in your saved party.');
+    if (!Array.isArray(order) || !validJourneyPartySize(order.length) || order.length !== j.party.length || new Set(order).size !== order.length || order.some(id => !j.party.includes(id))) {
+        throw new JourneyError('Arrange all the companions in your saved party.');
     }
     const options = journeyOptions(character,j);
     return order.map(key => {

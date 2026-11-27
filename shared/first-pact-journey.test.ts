@@ -108,22 +108,17 @@ test('all six roads lead back to a changed field note and give their residents a
         }
     }
 });
-test('party selection accepts any four ready owned pets and loans only for unfilled places',()=>{
-    const owned:JourneyChoice[]=['a','b','c','d','e'].map(id=>({key:'owned:'+id,name:id,species:id,owned:true}));
-    const loans:JourneyChoice[]=['r','s','t','u'].map(id=>({key:'loan:'+id,name:id,species:id,owned:false}));
-    const options=[...owned,...loans];
-    const chosen=[owned[4],owned[1],owned[0],owned[2]];
-    assert.deepEqual(resolveJourneyParty(chosen.map(p=>p.key),options),chosen);
-    const mixed=[owned[0],loans[1],owned[1],loans[0]];
-    const selected=mixed.map(p=>p.key);
-    assert.equal(typeof resolveJourneyParty(selected,options),'string');
-    const restricted=options.map(p=>p.owned&&!mixed.includes(p)?{...p,disabled:'On expedition'}:p);
-    assert.deepEqual(resolveJourneyParty(selected,restricted),mixed);
-    for(const invalid of [null,selected.slice(1),[selected[0],...selected.slice(0,3)],
-        [owned[4].key,...selected.slice(1)],['owned:departed',...selected.slice(1)]]) {
-        assert.equal(typeof resolveJourneyParty(invalid,restricted),'string');
+test('party selection accepts one to four available companions in the selected order',()=>{
+    const options:JourneyChoice[]=['a','b','c','d','e'].map(id=>({key:'owned:'+id,name:id,species:id,owned:true}));
+    const picks=[options[4],options[2],options[0],options[1]];
+    for(let size=1;size<=4;size++){
+        const party=picks.slice(0,size);
+        assert.deepEqual(resolveJourneyParty(party.map(o=>o.key),options),party);
     }
-    assert.deepEqual(resolveJourneyParty(loans.map(p=>p.key),loans),loans);
+    const busy=options.map(o=>({...o,disabled:'Away'}));
+    for(const invalid of [[],null,options.map(o=>o.key),['owned:a','owned:a'],['loan:rare-24'],['owned:missing']])
+        assert.equal(typeof resolveJourneyParty(invalid,options),'string');
+    assert.equal(typeof resolveJourneyParty(['owned:a'],busy),'string');
 });
 function start(): JourneyProgress {
     return {...newJourney(),scene:null,party:keys,members:keys.map(key=>({key,level:1}))};

@@ -21,10 +21,9 @@ before(async()=>{
     ({kv}=await import('../_storage.js'));
 });
 
-function journeyWalker(name: string, initial: JourneyProgress) {
+function journeyWalker(name: string, initial: JourneyProgress, character:Record<string,unknown>={name,level:50}) {
     let journey = initial;
     let now = Math.max(Date.now(), initial.travelCreditAt);
-    const character = {name,level:50};
     async function act(action: string, fields: Record<string,unknown> = {}) {
         const next = await world.actJourney(name, character, {action:'journey-'+action, revision:journey.revision,...fields}, now += 4000);
         assert.ok(next.journey);
@@ -273,7 +272,7 @@ test('a healer can exchange a full owned party member for an earned field partne
     await kv.set(key,{...createFirstPactProgress(),journey});
     const choose=(keys:string[],revision:number)=>world.actJourney(name,character,{action:'journey-party',party:keys,site:bowls.id,revision});
     await assert.rejects(choose([...party.slice(0,3),'loan:habitat-reedglass'],journey.revision),/unavailable/);
-    await assert.rejects(choose([...party.slice(0,3),'loan:'+JOURNEY_LOANS[0]],journey.revision),/ready owned/);
+    await assert.rejects(choose([...party.slice(0,3),'loan:'+JOURNEY_LOANS[0]],journey.revision),/unavailable/);
     const seated=(await choose(chosen,journey.revision)).journey!;
     assert.deepEqual(seated.party,chosen);
     assert.equal(journeyTeam(seated,chosen,character)[3].name,HABITATS.embervault.partner);
@@ -961,11 +960,13 @@ test('each restored town errand requires its actual stops, resumes after refresh
 
 test('the slipway opening leads through defeat, the healer retry, restoration and the return ferry', async () => {
     const {chooseShowdownAiCommands} = await import('../_pet-showdown/ai.js');
-    const name = 'floodbellcrossingtest', character = {name,level:50,pets:[]};
+    const {canonicalPetTemplate}=await import('../pet/_owned-pet.js');
+    const pets=JOURNEY_LOANS.map(species=>({...canonicalPetTemplate(species),id:'traveler-'+species,templateId:species}));
+    const name = 'floodbellcrossingtest', character = {name,level:50,pets};
     await kv.set('save:'+name,{_saveVersion:1,character});
     const progress = await world.actJourney(name,character,{action:'journey-enter'});
-    const walk = journeyWalker(name,progress.journey!);
-    const party = JOURNEY_LOANS.map(id=>'loan:'+id);
+    const walk = journeyWalker(name,progress.journey!,character);
+    const party = pets.map(p=>'owned:'+p.id);
     async function finishScene(id: string) {
         assert.equal(walk.current.scene?.id,id);
         await walk.act('page',{scene:id,page:0,skip:true});
@@ -995,7 +996,13 @@ test('the slipway opening leads through defeat, the healer retry, restoration an
     await walk.walkTo([24,33]);
     await walk.act('party',{site:'bowls',party});
     await walk.visit('to-floodbell-road');
+    const animals=walk.current.wildVisit!;
+    assert.equal(animals.templates?.length,5);
+    animals.templates!.forEach((id,slot)=>assert.ok(id.startsWith(animals.rareSlots!.includes(slot)?'rare-':'standard-')));
+    await walk.act('state');
+    assert.deepEqual(walk.current.wildVisit,animals);
     await walk.visit('field-note');
+    assert.deepEqual(walk.current.wildVisit,animals);
     await walk.walkTo([60,32]);
     await fight('stop-2','floodbell-handler');
     const promised=walk.current.lastResult!.levels.map(row=>row.upcoming);
@@ -1268,8 +1275,9 @@ test('each side-trail handler stops queued movement, waits through reconnect and
     }
 });
 
-test('authenticated journey actions preserve footsteps, forced encounter, four loan seals and defeat recovery',async()=>{
-    const name='pactwalktest',character={name,level:50,pets:[]};
+test('authenticated journey actions preserve footsteps, forced encounter, a short owned party and defeat recovery',async()=>{
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const name='pactwalktest',character={name,level:50,pets:[createOwnedPet('standard-0',{origin:'wild',instanceId:'walker'})]};
     await kv.set('save:'+name,{character,_saveVersion:1});
     let now=Date.now(),j=(await world.actJourney(name,character,{action:'journey-enter'},now)).journey!;
     async function act(action:string,body:Record<string,unknown>={}){
@@ -1283,7 +1291,8 @@ test('authenticated journey actions preserve footsteps, forced encounter, four l
     await act('page',{scene:'wake',page:0,skip:true});
     await walk([[3,4],[6,4],[6,8]]);await act('interact',{site:'to-home-bank'});
     await act('page',{scene:'doorstep',page:0,skip:true});await walk([[20,32],[24,32]]);
-    const party=JOURNEY_LOANS.map(id=>'loan:'+id);
+    const party=['owned:walker'];
+    await assert.rejects(act('party',{site:'bowls',party:[...party,'loan:rare-24']}),/unavailable/);
     await act('party',{site:'bowls',party});
     await walk([[24,32],[95,32]]);await act('interact',{site:'to-floodbell-road'});
     await walk([[0,48],[36,48],[36,32],[64,32]]);
@@ -1291,8 +1300,9 @@ test('authenticated journey actions preserve footsteps, forced encounter, four l
     const body={site:'stop-2',encounterId:'floodbell-handler',petIds:[...party].reverse(),revision:j.revision};
     const fight=await battle.beginJourneyFight(name,body,3600);
     assert.equal(fight.journeyEncounterId,body.encounterId);
-    assert.deepEqual(fight.player.map(p=>p.level),[1,1,1,1]);
+    assert.deepEqual(fight.player.map(p=>p.level),[1]);
     assert.deepEqual(fight.player.map(p=>p.id),body.petIds);
+    assert.equal(fight.enemy.length,4);
     assert.equal((await battle.beginJourneyFight(name,body,3600)).sessionId,fight.sessionId);
     assert.equal((await world.recoverJourney(name)).journey?.fight?.sessionId,fight.sessionId);
     await kv.set('pet:showdown:'+name+':'+fight.sessionId,{...fight,finished:true,outcome:'loss'});

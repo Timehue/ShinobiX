@@ -7,15 +7,15 @@ import { readStarterWorldModel } from '../../../shared/player-model-ref';
 import type { CreatorEvent } from '../types/vn';
 import { TriggeredVisualNovel } from '../components/TriggeredVisualNovel';
 import { recoverShowdownSession, submitShowdownTurn, forfeitFirstPactShowdown, type ShowdownStateView } from '../lib/pet-showdown-api';
+import { FIRST_PACT_TEAM_SIZE, type FirstPactProgress } from '../../../shared/first-pact-contract';
 import { FIRST_PACT_MIN_LEVEL } from '../../../shared/first-pact-entry';
 import { journeyDrill } from '../../../shared/first-pact-drills';
 import { sivKitchenGreeting, TOWN_ERRANDS, TOWN_WORKERS } from '../../../shared/first-pact-town-errands';
 import { petScenicPortraitImage } from '../lib/pet-scenic-portrait';
 import { journeyBattlePlace } from '../lib/journey-battle-place';
 import { PET_SCENIC_PORTRAITS } from '../lib/pet-portrait-assets.generated';
-import { JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, WICK_HOLLOW_COPY, earnedJourneyLevel, encounterGreeting, hasAllJourneyNotes, journeyEncounter, journeyHasSeal, isJourneyStableLoan, journeyLoanPlaces, journeyMayFight, journeyRoadNote, keeperMemory, resolveJourneyParty, winningJourneyLevels, type JourneyChoice, type JourneyProgress } from '../../../shared/first-pact-journey';
+import { JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, WICK_HOLLOW_COPY, earnedJourneyLevel, encounterGreeting, hasAllJourneyNotes, journeyBattleFormat, journeyEncounter, journeyHasSeal, validJourneyPartySize, journeyMayFight, journeyRoadNote, keeperMemory, resolveJourneyParty, winningJourneyLevels, type JourneyChoice, type JourneyProgress } from '../../../shared/first-pact-journey';
 import { fieldCompanionHome, journeyArea, journeyWindowScene, offeredJourneyDrill, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, walkingExitTile, type JourneySite } from '../../../shared/first-pact-journey-world';
-import type { FirstPactProgress } from '../../../shared/first-pact-contract';
 import sceneBookUrl from '../../../shared/first-pact-scenes.json?url&no-inline';
 import JourneyMap from './first-pact/JourneyMap';
 import { JourneyAtlas } from './first-pact/JourneyAtlas';
@@ -266,7 +266,7 @@ function Journey(props:Props){
     const result=j?.lastResult,recap=result&&!j?.scene&&panel==='world';
     function prepareParty(p:JourneyProgress){
         const available=latest.current?.journeyChoices.filter(o=>!o.disabled)??[];
-        const defaults=[...available.filter(o=>o.owned),...available.filter(o=>!o.owned)].slice(0,4).map(o=>o.key);
+        const defaults=available.filter(o=>o.owned).slice(0,FIRST_PACT_TEAM_SIZE).map(o=>o.key);
         setOrder(p.party.length?p.party:defaults);setPanel('party');
     }
     async function inspect(s:JourneySite){
@@ -401,9 +401,8 @@ function Journey(props:Props){
         return home?'Field companion · '+home:key.startsWith('loan:')?'Borrowed':'Owned';
     };
     const partyDraft=panel==='party'?resolveJourneyParty(order,options):null;
-    const loanPlaces=panel==='party'?journeyLoanPlaces(options):0;
-    const canAddLoan=panel==='party' && order.filter(isJourneyStableLoan).length<loanPlaces;
     const soloBout=panel==='formation'&&!!candidate?.habitat;
+    const leadCount=panel==='formation' && candidate && journeyBattleFormat(candidate)==='1v1'?1:2;
     const projectedLevels=panel==='formation'&&candidate
         ? winningJourneyLevels(j,candidate,soloBout?order.slice(0,1):order) : [];
     const battleBackdrop=panel==='formation' && journeyBattlePlace(candidate?.id);
@@ -618,7 +617,7 @@ function Journey(props:Props){
                 <button onClick={onExit}>Leave the journey</button></>}
             {panel==='desk'&&(j.closed||j.veteran||reply.progress.mainStep==='complete'?<JourneyDesk progress={reply.progress} character={character} choices={options} exhibition={reply.exhibition}
                 busy={busy} manage={deskAction} fight={deskFight}/>:<><h2>Tournament registrar</h2><p>{j.finalists
-                    ? '“I have all four names. Go on home. Your family’s waiting at the slipway.”'
+                    ? '“I’ve recorded the result. Go on home. Your family’s waiting at the slipway.”'
                     : seals===6 && JOURNEY_ROUNDS[j.round]
                         ? '“You’re up against '+JOURNEY_ROUNDS[j.round].name+'. See the rail west of here? That’s where you meet.”'
                         : '“You need all six seals to take a place at the rail.”'}</p></>)}
@@ -654,7 +653,7 @@ function Journey(props:Props){
                         </details>}</>)}
                 {site.kind==='animal'&&candidate?.habitat&&journeyMayFight(j,candidate)&&<>
                     {!j.cleared.includes(candidate.id)&&<p>Win the bout to recruit the {habitat.partner}. It can travel with you right away or wait at a healer house.</p>}
-                    <button disabled={busy} onClick={()=>{chooseSolo(familiar?.key??challengers[0]);setPanel('formation');}}>{host?'Practice with '+host.name:j.cleared.includes(candidate.id)?'Spar again':'Try a friendly bout'}</button></>}
+                    <button disabled={busy||!challengers.length} onClick={()=>{chooseSolo(familiar?.key??challengers[0]);setPanel('formation');}}>{host?'Practice with '+host.name:j.cleared.includes(candidate.id)?'Spar again':'Try a friendly bout'}</button></>}
                 {area.id==='floodbell-town'&&site.id==='worker'&&<>
                     <p>“Going up Lamp Walk? I sell Beast Seals. Want a look?”</p>
                     <button onClick={()=>setPanel('seal-shop')}>Browse Beast Seals</button></>}
@@ -679,12 +678,16 @@ function Journey(props:Props){
                     {siteMarked?'Remove atlas mark':'Mark in atlas'}
                 </button>}
             {battleBackdrop && <link rel="preload" as="image" href={battleBackdrop.bg} />}
-            {(panel==='party'||panel==='formation')&&<><small>{panel==='party'?'At the bowls':soloBout?'Opponent Lv '+(host?(member(host.key)?.level??1):candidate.level):'Before the fight'}</small><h2>{panel==='party'?'Choose your four':candidate?.name}</h2>
-                <p className={soloBout&&host?'journey-wildlife-heading':undefined}>{soloBout&&host&&<img src={companionPortrait(host)} width="60" height="60" alt=""/>}{panel==='party'?'All four earn journey levels in team battles. Borrow a companion for each empty place.':roadPractice
+            {(panel==='party'||panel==='formation')&&<><small>{panel==='party'?'At the bowls':soloBout?'Opponent Lv '+(host?(member(host.key)?.level??1):candidate.level):'Before the fight'}</small><h2>{panel==='party'?'Choose your companions':candidate?.name}</h2>
+                <p className={soloBout&&host?'journey-wildlife-heading':undefined}>{soloBout&&host&&<img src={companionPortrait(host)} width="60" height="60" alt=""/>}{panel==='party'?'Bring up to four companions. The first pet leads in singles and the first two lead in doubles. The others wait in reserve. You can leave with one.':roadPractice
                     ? district.handlers[0][journeyHasSeal(j,area.district)?'restoredPractice':'practice']
                     : soloBout&&host?practiceGreeting:soloBout&&familiar&&order[0]===familiar.key?habitat.recognition.replace('{companion}',()=>familiar.name):keeperOpening}</p>
-                {roadPractice&&<p>{needsPractice?'These companions can catch up to journey level '+practiceLevel+' on a win.':'Your four are caught up. You can still try another formation.'}</p>}
+                {roadPractice&&<p>{needsPractice?'These companions can catch up to journey level '+practiceLevel+' on a win.':'Your companions are caught up. You can still try another formation.'}</p>}
+                {panel==='party'&&<div className="journey-party-confirm"><span>{order.length} of {FIRST_PACT_TEAM_SIZE} selected</span>
+                    <button disabled={busy||typeof partyDraft==='string'} onClick={()=>void commitAction('party',{site:site?.id,party:order})}>Confirm companions</button>
+                </div>}
                 {panel==='party'&&practiceHint}
+                {panel==='formation'&&!soloBout&&<p>{leadCount===1?'Singles · One pet fights at a time. Switch with a reserve between attacks.':'Doubles · Two opposing leads and two reserves.'} {leadCount===2&&order.length===1?'Your companion will face both leads alone.':''}</p>}
                 {panel==='formation'&&candidate?.kind==='round'&&j.cleared.includes(candidate.id)&&<p>You’ve won this round before. Win again to advance.</p>}
                 {panel === 'formation' && candidate && ['floodbell-handler','floodbell-keeper'].includes(candidate.id) &&
                     <section className="journey-keeper-opening" aria-label={candidate.name+'’s opening pair'}>
@@ -697,16 +700,15 @@ function Journey(props:Props){
                 {panel==='party'&&area.id===district.id+'-rest'&&<JourneyPartnerAtBowls district={district.id}
                     journey={j} choices={options} order={order} setOrder={setOrder} busy={busy}/>}
                 {panel==='party'&&<details className="journey-roster-picker"><summary>Change companions</summary>
-                    <p>Select a chosen companion to free a place, then select another to fill it.</p>
-                    {!loanPlaces&&<p>Choose from your owned companions and the field partners you’ve befriended.</p>}
+                    <p>Select the companions you want to bring. Select one again to leave it at the bowls.</p>
+                    {!options.some(o=>!o.disabled)&&<p>Carry an available pet to get started. You can return to the Tower from the slipway house.</p>}
                     {options.some(o=>o.rarity==='standard')&&<p>Standard companions start with {JOURNEY_STANDARD_BASE_BONUS_PERCENT}% more base HP, attack, defense and speed.</p>}
                     <div className="journey-options" role="group" aria-label="Available companions">{options.map(o=>{
                     const selected=order.includes(o.key);
                     const ownership=o.realLevel===undefined?'Owned':'Owned · Real-world Lv '+o.realLevel;
-                    const loan=selected||fieldCompanionHome(o.key)?companionOrigin(o.key):'Borrow for this journey';
-                    return <button key={o.key} disabled={!selected&&(!!o.disabled||order.length===4||isJourneyStableLoan(o.key)&&!canAddLoan)} aria-pressed={selected}
+                    return <button key={o.key} disabled={!selected&&(!!o.disabled||order.length>=FIRST_PACT_TEAM_SIZE)} aria-pressed={selected}
                         onClick={()=>setOrder(selected?order.filter(k=>k!==o.key):[...order,o.key])}>
-                        <strong>{o.name}</strong><small>{o.disabled??(o.owned?ownership:loan)}</small>
+                        <strong>{o.name}</strong><small>{o.disabled??(o.owned?ownership:companionOrigin(o.key))}</small>
                         {!o.disabled&&<small>{o.battleStyle && o.battleStyle+' · '}Journey Lv {member(o.key)?.level??1}</small>}
                     </button>;
                 })}</div></details>}
@@ -719,7 +721,7 @@ function Journey(props:Props){
                         </button>;
                     })}</div>
                     {projectedLevels[0]&&<small role="status">{choice(projectedLevels[0].key)?.name} on a win · Lv {projectedLevels[0].to}</small>}
-                </fieldset> : <ol className="journey-team" aria-label="Your formation">{order.map((key,i)=>{const o=choice(key),portrait=companionPortrait(o),gain=projectedLevels.find(row=>row.key===key);return <li key={key}>{portrait&&<img src={portrait} alt=""/>}<div><strong>{o?.name??'Unavailable companion'}</strong><small>{i<2?'Lead '+(i+1):'Reserve '+(i-1)} · Journey Lv {member(key)?.level??1} · {o?companionOrigin(key):'Unavailable'}</small>
+                </fieldset> : <ol className="journey-team" aria-label="Your formation">{order.map((key,i)=>{const o=choice(key),portrait=companionPortrait(o),gain=projectedLevels.find(row=>row.key===key);return <li key={key}>{portrait&&<img src={portrait} alt=""/>}<div><strong>{o?.name??'Unavailable companion'}</strong><small>{i<leadCount?'Lead '+(i+1):'Reserve '+(i-leadCount+1)} · Journey Lv {member(key)?.level??1} · {o?companionOrigin(key):'Unavailable'}</small>
                 {o?.battleStyle&&<small>{o.battleStyle}</small>}
                 {gain&&<small>On a win · Lv {gain.to}</small>}
                 {panel==='party'&&o?.owned&&o.realLevel!==undefined&&<small>Real-world Lv {o.realLevel}</small>}
@@ -727,10 +729,10 @@ function Journey(props:Props){
                 {firstFinal&&o&&<small>{!o.owned?'Journey only':o.training?<JourneyTrainingLevels training={o.training}/>:o.realLevel!==undefined?'Real-world Lv '+o.realLevel:'Owned companion'}</small>}</div>
                 {panel==='party'&&(!o||o.disabled)?<button aria-label={'Remove '+(o?.name??'unavailable companion')} onClick={()=>setOrder(order.filter(k=>k!==key))}>Remove</button>:
                     <><button aria-label={'Move '+o?.name+' earlier'} disabled={!i} onClick={()=>reorder(i,-1)}>↑</button><button aria-label={'Move '+o?.name+' later'} disabled={i===order.length-1} onClick={()=>reorder(i,1)}>↓</button></>}</li>;})}</ol>}
-                {((panel==='party'&&!j.closed&&!j.finalists)||firstFinal)&&<p>First completion trains the owned pets in your winning four by up to ten real-world levels.</p>}
-                {typeof partyDraft==='string'&&<p role="status">{partyDraft}</p>}
+                {((panel==='party'&&!j.closed&&!j.finalists)||firstFinal)&&<p>First completion trains the owned pets in your winning party by up to ten real-world levels.</p>}
+                {typeof partyDraft==='string'&&<p role="status">{options.some(o=>!o.disabled)?partyDraft:'Carry an available pet, then return to the bowls.'}</p>}
                 {formationNeedsRefuge&&<p role="status">A companion is unavailable. Return to your refuge to change party.</p>}
-                <button disabled={busy||order.length!==4||typeof partyDraft==='string'||formationNeedsRefuge} onClick={()=>void (panel==='formation'?startBattle():commitAction('party',{site:site?.id,party:order}))}>{panel==='party'?'Confirm companions':soloBout?'Begin bout':roadPractice?'Begin practice':'Begin battle'}</button>
+                {panel==='formation'&&<button disabled={busy||!validJourneyPartySize(order.length)||formationNeedsRefuge} onClick={()=>void startBattle()}>{soloBout?'Begin bout':roadPractice?'Begin practice':'Begin battle'}</button>}
                 {panel==='party'&&practiceRoad&&typeof partyDraft!=='string'&&<button disabled={busy} onClick={async()=>{
                     if(await commitAction('party',{site:site?.id,party:order}))findPractice();
                 }}>Confirm and find {practiceRoad.handlers[0].name}</button>}

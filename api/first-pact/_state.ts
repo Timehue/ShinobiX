@@ -1,3 +1,6 @@
+import { randomInt } from 'node:crypto';
+import { roadMeadows } from '../../shared/first-pact-meadows.js';
+import { rollMeadowVisit } from './_wild-roster.js';
 import { kv } from "../_storage.js";
 import { withKvLock } from "../_lock.js";
 import { JourneyError } from "./_journey-party.js";
@@ -93,7 +96,8 @@ export async function updateFirstPactProgress(
                 : normalizeFirstPactProgress(stored, now);
             const next = normalizeFirstPactProgress(update(current), now);
             if(next.journey && next.journey.position.area !== current.journey?.position.area) {
-                next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{}}};
+                const animals=roadMeadows(next.journey.position.area).length ? rollMeadowVisit(next.journey.position.area,randomInt) : undefined;
+                next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{},...animals}};
             }
             if (await kv.compareSet(key, stored, next, { ex: FIRST_PACT_STATE_TTL_SECONDS })) {
                 return next;

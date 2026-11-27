@@ -150,7 +150,7 @@ test('two travelers meet on one road, recover the same challenge, and return to 
                 return Reflect.apply(original,this,[image,...coordinates]);
             };
         });
-        const [left,right]=await Promise.all([enterFromTower(page,request,context),enterFromTower(other,request,second,{starter:'starter-two'})]);
+        const [left,right]=await Promise.all([enterFromTower(page,request,context,{owned:4}),enterFromTower(other,request,second,{starter:'starter-two',owned:4})]);
         await reachSlipwayRoad(request,left);
         await page.reload({waitUntil:'domcontentloaded'});
         await expect(page.getByRole('heading',{name:'Slipway Road',exact:true})).toBeVisible();
@@ -280,7 +280,7 @@ test('the Tower opens the historical map, walks on input and restores the same t
     }
     for(const direction of ['right','right','down','down','down','down'])await step(direction);
     await page.getByRole('button',{name:/Interact/}).click();
-    await page.getByRole('button',{name:'Open the front door'}).click();
+    await page.getByRole('dialog',{name:'Talk'}).getByRole('button',{name:'Open the front door',exact:true}).click();
     await expect(skip).toBeVisible();await skip.click();await expect(skip).toBeHidden();
     await expect(page.getByRole('heading',{name:'Home Bank'})).toBeVisible();
     const harbor=await canvas.boundingBox();
@@ -293,13 +293,12 @@ test('the Tower opens the historical map, walks on input and restores the same t
     const selection=page.getByRole('dialog',{name:'Party',exact:true});
     const slots=selection.getByRole('list',{name:'Your formation'}).getByRole('listitem');
     const commit=selection.getByRole('button',{name:'Confirm companions'});
-    await expect(slots).toHaveCount(4);
+    await expect(slots).toHaveCount(owned);
     await expect(commit).toBeEnabled();
     await recordEntryCosts(page,info,'bowls-to-party');
-    for(const [index,label] of ['Lead 1','Lead 2','Reserve 1','Reserve 2'].entries()){
+    for(const [index,label] of ['Lead 1','Lead 2','Reserve 1','Reserve 2'].slice(0,owned).entries()){
         await expect(slots.nth(index)).toContainText(label+' · Journey Lv 1');
-        if(index<owned)await expect(slots.nth(index)).toContainText('Real-world Lv '+((index+1)*12));
-        else await expect(slots.nth(index)).toContainText('Borrowed');
+        await expect(slots.nth(index)).toContainText('Real-world Lv '+((index+1)*12));
     }
     const commitBox=(await commit.boundingBox())!;
     expect(commitBox.y+commitBox.height).toBeLessThanOrEqual(viewport.height);
@@ -309,24 +308,17 @@ test('the Tower opens the historical map, walks on input and restores the same t
     const options=selection.getByRole('group',{name:'Available companions'});
     const pick=(name:string)=>options.getByRole('button').filter({has:page.getByText(name,{exact:true})});
     const oldName=await slots.last().locator('strong').innerText();
-    const newName=await options.locator('button[aria-pressed="false"] strong').first().innerText();
+    await expect(options.getByRole('button')).toHaveCount(owned);
     await pick(oldName).click();
-    await expect(commit).toBeDisabled();
-    if(owned===4){
-        await expect(pick(newName)).toBeDisabled();
-    }else{
-        await pick(newName).click();
-        await expect(slots.last()).toContainText(newName);
-        await expect(commit).toBeEnabled();
-        await pick(newName).click();
-    }
+    await expect(slots).toHaveCount(owned-1);
+    await expect(commit).toBeEnabled();
     await pick(oldName).click();
     await change.click();
     await commit.click();
     await expect(page.getByRole('status').filter({hasText:'Mara · The path follows the scrape the keel made.'})).toBeVisible();
     const firstParty:JourneyProgress=await state();
     expect(firstParty.party.filter(key=>key.startsWith('owned:'))).toHaveLength(owned);
-    expect(firstParty.members.map(m=>m.level)).toEqual([1,1,1,1]);
+    expect(firstParty.members.map(m=>m.level)).toEqual(Array(owned).fill(1));
     const movedKey=firstParty.party[0];
     const transfer=await request.post('/api/pet/sanctuary/transfer',{headers,
         data:{playerName:name,action:'to-sanctuary',petId:movedKey.slice('owned:'.length)}});
@@ -334,18 +326,17 @@ test('the Tower opens the historical map, walks on input and restores the same t
     await page.reload({waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:/Interact/}).click();
     await expect(commit).toBeDisabled();
-    await expect(selection.getByRole('status')).toHaveText('Remove the unavailable companion and choose a replacement.');
+    await expect(selection.getByRole('status')).toHaveText('Remove the unavailable companion to continue.');
     await selection.getByRole('button',{name:'Remove unavailable companion'}).click();
-    await expect(slots).toHaveCount(3);
+    await expect(slots).toHaveCount(owned-1);
     expect((await state()).party).toEqual(firstParty.party);
     await change.click();
-    await options.getByRole('button',{name:/Borrow for this journey/}).first().click();
+    await expect(options.getByText(/Borrow for this journey/)).toHaveCount(0);
     await expect(commit).toBeEnabled();
     await commit.click();
     await expect(selection).toBeHidden();
     const repaired:JourneyProgress=await state();
-    expect(repaired.party.slice(0,3)).toEqual(firstParty.party.slice(1));
-    expect(repaired.party[3]).toMatch(/^loan:/);
+    expect(repaired.party).toEqual(firstParty.party.slice(1));
     expect(repaired.members.find(member=>member.key===movedKey)).toEqual(firstParty.members[0]);
     await expect(page.getByRole('button',{name:/Interact/})).toBeEnabled();
     const right=page.getByRole('button',{name:'Walk right',exact:true});
@@ -380,7 +371,7 @@ test('the Tower opens the historical map, walks on input and restores the same t
         playerName:name,action:'to-sanctuary',petId:repaired.party[0].slice('owned:'.length)}});
     expect(stored.status(),await stored.text()).toBe(200);
     await page.reload({waitUntil:'domcontentloaded'});
-    await page.getByRole('button',{name:/Interact/}).click();
+    await page.getByRole('button',{name:/Face Tovin/}).click();
     const formation=page.getByRole('dialog',{name:'Formation'});
     await expect(formation.getByRole('button',{name:'Begin battle'})).toBeDisabled();
     await expect(formation.getByRole('status')).toHaveText('A companion is unavailable. Return to your refuge to change party.');

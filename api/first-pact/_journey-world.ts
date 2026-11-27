@@ -96,7 +96,7 @@ function interact(j: JourneyProgress, body:Record<string,unknown>, character:Rec
         return j;
     }
     if(site.kind==='door' && site.target){
-        if(a.id==='home-bank' && site.target.area.endsWith('-road') && j.party.length!==4) throw new JourneyError('Choose four companions at the bowls first.');
+        if(a.id==='home-bank' && site.target.area.endsWith('-road') && !j.party.length) throw new JourneyError('Choose at least one companion at the bowls first.');
         const target=journeyArea(site.target.area)!;
         let next={...j,position:{...site.target}};
         if(site.style==='cellar-stairs')next.orchardCellarOpen=true;
@@ -223,7 +223,7 @@ export async function actJourney(playerName: string, character: Record<string,un
             else if(action==='journey-interact')next=interact(j,body,character);
             else if(action==='journey-swap'){
                 const {first,second}=body;
-                if(j.party.length!==4||new Set(j.party).size!==4||typeof first!=='string'||typeof second!=='string'
+                if(typeof first!=='string'||typeof second!=='string'
                     ||first===second||!j.party.includes(first)||!j.party.includes(second))
                     throw new JourneyError('Choose two different traveling companions.');
                 const ready=journeyOptions(character,j).filter(option=>!option.disabled);
@@ -238,7 +238,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 if(!site.workSide || !site.passage || site.seal===undefined || !journeyHasSeal(j,site.seal))
                     throw new JourneyError('Find the working end of the passage after restoring its shrine.');
                 const helper=journeyOptions(character,j).find(p=>p.key===body.helper&&!p.disabled&&j.party.includes(p.key));
-                if(!helper || j.party.length!==4)throw new JourneyError('Choose an available companion in your traveling party.');
+                if(!helper)throw new JourneyError('Choose an available companion in your traveling party.');
                 if(!j.passages?.[site.passage])next={...j,passages:{...j.passages,[site.passage]:{key:helper.key,name:helper.name}}};
             }
             else if(action==='journey-refuge')next={...j,position:{...j.refuge}};

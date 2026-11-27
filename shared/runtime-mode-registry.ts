@@ -953,7 +953,7 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
             mountedRoute('/pet/showdown', 'pet/showdown', ['start', 'action', 'state', 'settlement']),
         ],
         participantModel: 'solo', rewardPolicy: 'server-progression', replayKind: 'durable-campaign-plus-expiring-showdown-turn-script', status: 'match',
-        statusDetail: 'Character level 50 opens the historical Sunken Court. The server tracks each tile, refuge and shrine, seals the four journey companions and resolves Showdown battles. Journey pets grow from level 1 to 100. First completion trains the owned pets in the winning four by up to ten real-world levels.',
+        statusDetail: 'Character level 50 opens the historical Sunken Court. The server tracks each tile, refuge and shrine, seals the selected journey companions and resolves Showdown battles. Journey pets grow from level 1 to 100. First completion trains the owned pets in the winning party by up to ten real-world levels.',
     }),
 ]);
 

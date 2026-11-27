@@ -89,6 +89,7 @@
 .journey-party-link b {font-size:20px;}
 .journey-companion-picker,.journey-companion-stats {display:grid;gap:5px;margin:12px 0;}
 .journey-companion-picker {grid-template-columns:repeat(2,minmax(0,1fr));}
+.journey-party-confirm {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
 .journey-sheet.journey-companions {width:min(730px,calc(100% - 24px));}
 .journey-companions>.journey-back {float:right;margin:0 0 8px 8px;}
 .journey-companions>h2 {padding-block:5px;}

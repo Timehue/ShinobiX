@@ -1,4 +1,4 @@
-/** Run with node --import tsx scripts/playtest-first-pact-campaign.mjs [loans|mixed|owned|detours|newcomer|field-partners|postgame].
+/** Run with node --import tsx scripts/playtest-first-pact-campaign.mjs [owned|detours|newcomer|field-partners|postgame].
  * Each run starts a fresh party. The order driver spends only earned points
  * and settles every defeat, including the four-round tournament reset.
  */
@@ -31,7 +31,7 @@ const runs = 16;
 const pairs = [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
 
 function formationAfter(party, defeats) {
-    const leads = pairs[defeats%pairs.length].map(i=>party[i]);
+    const leads = pairs[defeats%pairs.length].filter(i=>i<party.length).map(i=>party[i]);
     return [...leads,...party.filter(key=>!leads.includes(key))];
 }
 
@@ -81,7 +81,7 @@ function playParty(name, count) {
     const character = makeCharacter(count);
     const choices = journeyOptions(character);
     const owned = choices.filter(p => p.owned && !p.disabled).slice(0,4).map(p => p.key);
-    const original = [...owned, ...JOURNEY_LOANS.slice(owned.length).map(id => 'loan:' + id)];
+    const original = owned;
     assert.equal(owned.length, Math.min(4,count));
     const route=routeFor(name),tournamentStart=route.findIndex(e=>e.kind==='round');
     assert.equal(route.length,name==='detours'?47:name==='newcomer'?29:name==='field-partners'?40:28);
@@ -163,7 +163,7 @@ function playParty(name, count) {
         if (index<route.length) console.table(ledger);
         assert.equal(index,route.length,name+' run '+run+' stopped at '+route[index]?.id);
         assert.deepEqual([...journey.finalists].sort(),[...party].sort());
-        assert.deepEqual(journey.members.filter(m=>party.includes(m.key)).map(m=>m.level),[100,100,100,100]);
+        assert.deepEqual(journey.members.filter(m=>party.includes(m.key)).map(m=>m.level),party.map(()=>100));
         if(name==='newcomer')assert.equal(journey.members.find(m=>m.key===original[3]).level,46);
         verifyTraining(character,journey);
     }
@@ -175,7 +175,7 @@ function playParty(name, count) {
         console.log('First shrine battles in which each recruit landed a hit (out of '+runs+')');
         console.table(Object.fromEntries(recruitActions));
     }
-    console.log(runs+' complete journeys, four level-100 finalists and correct permanent training for each.');
+    console.log(runs+' complete journeys, level-100 finalists and correct permanent training for each.');
 }
 
 function playVeteran() {
@@ -249,7 +249,7 @@ function playStandingCourt(journey, party) {
     console.log('Standing Court cleared with the registrar’s practice party in ' + attempts + ' battles.');
 }
 
-const cases = {loans:0, mixed:2, owned:5, detours:2, newcomer:5, 'field-partners':2};
+const cases = {owned:5, detours:4, newcomer:5, 'field-partners':4};
 const requested = process.argv[2];
 if (requested && requested!=='postgame' && !Object.hasOwn(cases,requested)) throw new Error('Choose '+Object.keys(cases).join(', ')+' or postgame.');
 for (const [name,count] of Object.entries(cases)) if (!requested || requested===name) playParty(name,count);

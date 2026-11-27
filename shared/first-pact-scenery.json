@@ -43,7 +43,7 @@
   "home-bank": {
     "groundInset": ["family-launch-slip",8.5,27,32,21],
     "stops": [
-      {"id":"bowls","name":"Choose four companions","kind":"party","tile":[24,33],"text":"Mara has set out four bowls.","after":"The path follows the scrape the keel made."},
+      {"id":"bowls","name":"Choose traveling companions","kind":"party","tile":[24,33],"text":"Mara has set out four bowls.","after":"The path follows the scrape the keel made."},
       {"id":"mara","name":"Mara","kind":"person","tile":[23,34],"text":"Follow the scrape the keel made. That path will take you up to Eda.","after":"I could hear Fen laughing halfway across the inlet."},
       {"id":"fen","name":"Fen","kind":"person","tile":[24,36],"text":"We slid it on those logs. See the marks?","after":"Mum let me take the first boat out."}
     ],

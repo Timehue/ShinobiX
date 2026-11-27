@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JOURNEY_LOANS, journeyEncounter, newJourney, recordJourneyResult } from '../../shared/first-pact-journey.js';
-import { journeyTeam } from './_journey-party.js';
+import { chooseJourneyParty, journeyOptions, journeyTeam } from './_journey-party.js';
 import { createJourneyShowdown, journeyCompanionRecords, journeyOrderPlan, journeyTrainingNews, resolveJourneyRound } from './_journey-battle.js';
 import { showdownStateView, type ShowdownSession } from '../_pet-showdown/engine.js';
 import { sivKitchenGreeting } from '../../shared/first-pact-town-errands.js';
@@ -13,6 +13,28 @@ function enter(id:string, seed=32, formation=[0,1,2,3]) {
     const members=party.map(key=>({key,level:encounter.level}));
     return createJourneyShowdown(encounter,journeyTeam({...newJourney(),party,members},formation.map(i=>party[i]),{}),'journeytest',id,seed);
 }
+test('opening parties use only chosen owned pets and keep each opponent’s field and bench',()=>{
+    for(const size of [1,2,3,4]){
+        const character={pets:Array.from({length:size},(_,i)=>createOwnedPet('standard-'+i,{origin:'wild',instanceId:'road-'+i}))};
+        const choices=journeyOptions(character,newJourney());
+        assert.equal(choices.length,size);
+        assert.ok(choices.every(c=>c.owned));
+        const keys=choices.map(c=>c.key).reverse();
+        const journey=chooseJourneyParty(newJourney(),keys,choices);
+        assert.deepEqual(journey.members,keys.map(key=>({key,level:1})));
+        assert.throws(()=>journeyTeam(journey,keys.slice(1),character));
+        const team=journeyTeam(journey,keys,character);
+        for(const [id,leads] of [['reedglass-spur-a',1],['floodbell-handler',2],['sitting-4',2]] as const){
+            const fight=createJourneyShowdown(journeyEncounter(id)!,team,'traveler',id,103);
+            assert.equal(fight.format,leads===1?'1v1':'2v2');
+            assert.deepEqual(fight.player.map(p=>p.id),keys);
+            assert.deepEqual(fight.player.filter(p=>p.benched).map(p=>p.id),keys.slice(leads));
+            assert.equal(fight.enemy.length,4);
+            assert.equal(fight.enemy.filter(p=>!p.benched).length,leads);
+        }
+    }
+});
+
 function play(s:ShowdownSession) {
     const plan=journeyOrderPlan(s)!;
     assert.deepEqual(journeyOrderPlan(s),plan,'reading the preview twice must preserve the orders');

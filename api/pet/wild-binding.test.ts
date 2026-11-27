@@ -98,13 +98,17 @@ async function post(handler: Handler, body: Json, headers: Record<string, string
 }
 
 describe('server-authoritative wild binding', { concurrency: false }, () => {
-    it('opens a meadow slot through normal binding, spends a Beast Seal and stores the capture once',async()=>{
+    for(const rare of [false,true])it('binds a '+(rare?'rare swimmer from the bank':'standard clearing pet')+' once with a Beast Seal',async()=>{
         const {openMeadowBinding}=await import('../first-pact/_journey-binding.js');
         const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
         const {newJourney}=await import('../../shared/first-pact-journey.js');
         const {meadowSlot}=await import('../../shared/first-pact-meadows.js');
-        const area='floodbell-road',slot=2,animal=meadowSlot(area,slot)!;
-        const [x,y]=animal.home,journey={...newJourney(),position:{area,x,y},scene:null,party:['owned-fox-001']};
+        const area=rare?'reedglass-road':'floodbell-road',slot=rare?0:2;
+        const rareSlots=rare?[slot]:[];
+        const templates=rare?['rare-30','standard-4','standard-8','standard-33','standard-5']:['standard-16','standard-35','standard-9','standard-3','standard-46'];
+        const animal=meadowSlot(area,slot,rareSlots,templates)!;
+        const [x,y]=animal.home,journey={...newJourney(),position:{area,x,y},scene:null,party:['owned-fox-001'],
+            wildVisit:{enteredAt:0,slots:{},rareSlots,templates}};
         const progress={...createFirstPactProgress(),journey},key='first-pact:'+player;
         await kv.del('pet-encounter-active:'+player);
         await kv.set(key,progress);
@@ -114,6 +118,7 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         await kv.set(key,progress);
         const {binding}=await openMeadowBinding(player,area,slot,0);
         assert.equal(binding.pet.name,catalog[animal.template].name);
+        assert.equal(binding.pet.rarity,rare?'rare':'standard');
         assert.equal((await openMeadowBinding(player,area,slot,0)).binding.token,binding.token);
         const stale=await kv.get(key);
         await kv.set(key,progress);
