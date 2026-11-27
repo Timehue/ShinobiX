@@ -43,7 +43,7 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     if(!template || template.rarity!==animal.rarity || template.wildSpawnable===false)throw new JourneyError('That species is unavailable.');
     const token=randomBytes(20).toString('hex'),requestId='pactwild_'+token;
     const pet:Record<string,unknown>={...template,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt)};
-    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot};
+    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot,journeyHabitat:animal.terrain};
     const progress={...stored,journey:{...j,revision:j.revision+1,wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
     const ex=PET_ENCOUNTER_POINTER_TTL_SECONDS;
     if(!kv.compareSetMany)throw new JourneyError('Wild encounters are temporarily unavailable.',503);

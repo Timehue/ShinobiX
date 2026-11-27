@@ -126,6 +126,8 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         await kv.set(key,stale);
         const started=await post(wildHandler,{action:'start',petId:'owned-fox-001',token:binding.token});
         assert.equal(started.status,200,JSON.stringify(started.body));
+        const resumed=await post(wildHandler,{action:'state',token:binding.token});
+        for(const response of [started,resumed])assert.deepEqual((response.body.state as Json).journeyWildPlace,{area,habitat:animal.terrain});
         const attempt={action:'capture',sealId:'beast-seal-reinforced',attemptId:'meadow_bind_once',token:binding.token};
         assert.equal((await post(wildHandler,attempt)).status,200);
         await post(wildHandler,attempt);

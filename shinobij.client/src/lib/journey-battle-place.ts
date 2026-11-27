@@ -1,3 +1,4 @@
+import type { ShowdownStateView } from '../../../shared/pet-showdown-contract';
 const districts = ['floodbell', 'lanternwood', 'reedglass', 'embervault', 'saltwake', 'skyweir'] as const;
 type Place = typeof districts[number] | 'wick-hollow' | 'tournament';
 
@@ -17,6 +18,19 @@ const grounds = {
     tournament: ground('tournament', '#e8d7b4', '#e3b566', '#bfcfdb'),
 };
 
+const meadow = { ...grounds.reedglass, id: 'meadow' as const,
+    bg: '/assets/harvesting/kama-meadow.webp', weather: 'grove' as const };
+
+export function journeyWildBattlePlace(place: ShowdownStateView['journeyWildPlace']) {
+    if (!place) return;
+    switch (place.habitat) {
+        case 'water': return place.area === 'saltwake-road' ? grounds.saltwake : grounds.reedglass;
+        case 'forest': return grounds.lanternwood;
+        case 'scree': return place.area === 'saltwake-road' ? grounds.saltwake : grounds.embervault;
+        case 'meadow': return place.area === 'skyweir-road' ? grounds.skyweir : meadow;
+    }
+}
+
 /** The journey session carries its encounter through a loss, rematch or reload. */
 export function journeyBattlePlace(encounter?: string) {
     if (encounter === 'wick-hollow-guardian') return grounds['wick-hollow'];
@@ -25,4 +39,4 @@ export function journeyBattlePlace(encounter?: string) {
     return district && grounds[district];
 }
 
-export type JourneyBattlePlace = NonNullable<ReturnType<typeof journeyBattlePlace>>;
+export type JourneyBattlePlace = NonNullable<ReturnType<typeof journeyBattlePlace | typeof journeyWildBattlePlace>>;

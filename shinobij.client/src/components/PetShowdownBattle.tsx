@@ -1,7 +1,7 @@
 import { describeShowdownBeat } from "../lib/showdown-event-text";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import { type DisplayEntry, TeamPanel } from './pet-showdown/team-panel';
-import { journeyBattlePlace, type JourneyBattlePlace } from '../lib/journey-battle-place';
+import { journeyWildBattlePlace, journeyBattlePlace, type JourneyBattlePlace } from '../lib/journey-battle-place';
 import { ELEMENT_TINT, elementCrest, KIND_FAMILY } from './pet-showdown/presentation-tokens';
 /*
  * PetShowdownBattle — the cinematic playback layer for Pet Showdown.
@@ -2473,7 +2473,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         benchedRef.current = new Set([...lineup.playerBench, ...lineup.enemyBench]);
     }, [lineup]);
 
-    const place = journeyBattlePlace(initialState.journeyEncounterId);
+    const place = journeyWildBattlePlace(initialState.journeyWildPlace) ?? journeyBattlePlace(initialState.journeyEncounterId);
     const stage = useMemo(() => place?.weather ?? stageForSession(initialState.sessionId), [place, initialState.sessionId]);
 
     // ── Fullscreen overlay + body scroll lock + music ───────────────────────
@@ -3729,6 +3729,8 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             ref={takeoverRef}
             className={`pet-combat-takeover showdown-takeover pet-battle-theme pta-hud ${hasExternalControls ? '' : 'pet-native-hud'}`}
             data-testid="pet-showdown-root"
+            data-wild-habitat={initialState.journeyWildPlace?.habitat}
+            data-battle-place={place?.id}
             data-journey-encounter={initialState.journeyEncounterId}
             data-pet-visual-audit={visualAudit}
             data-wild-binding={wildBinding ? "active" : undefined}
