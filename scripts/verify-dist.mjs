@@ -223,7 +223,8 @@ const reviewedJourneyArt = [
     'tournament-arrivals', 'two-wells-paper-bank', 'wickbridge-wick-yard',
     'wick-dripstone-pool', 'shaft-speaking-gallery', 'salt-quay-rescue-deck',
 ];
-const maxReviewedJourneyArtBytes = 31_377_138 + 64 * 1024;
+// 85 directional field sheets replace seven pilot sheets (5,855,698 - 611,964 bytes).
+const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
 const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
@@ -303,7 +304,9 @@ function walkFiles(dir) {
 const clientFiles = walkFiles(clientDist);
 const clientManifest = JSON.parse(readFileSync(join(clientDist, '.vite', 'manifest.json'), 'utf8'));
 const journeyArtFiles = new Set();
-for (const name of reviewedJourneyArt) {
+const wildSheets = readdirSync(join(root,'shinobij.client/src/assets/first-pact/journey'))
+    .filter(name=>/^wild-(?:standard|rare)-\d+\.webp$/.test(name)).map(name=>name.slice(0,-5));
+for (const name of [...reviewedJourneyArt,...wildSheets]) {
     const source = 'src/assets/first-pact/journey/' + name + '.webp';
     const emitted = clientManifest[source]?.file;
     if (!emitted || !emitted.startsWith('assets/') || !existsSync(join(clientDist, emitted))) {

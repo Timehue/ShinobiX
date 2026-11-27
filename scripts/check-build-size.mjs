@@ -1357,11 +1357,11 @@ try {
     const journeyImages = new Set(entries.filter(([source]) => source.startsWith('src/assets/first-pact/journey/'))
         .map(([, asset]) => asset.file));
     const campaignArt = withRel.filter(({rel}) => /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i.test(rel) &&
-        (journeyImages.has(rel) || rel.startsWith('scenes/first-pact/') ||
+        (journeyImages.has(rel) || rel.startsWith('assets/field/') || rel.startsWith('scenes/first-pact/') ||
             rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
-    // Owner-approved total for both tile tiers in .ci-evidence/world-finish/areas/campaign-art-after.md.
-    const campaignArtLimit = 38_697_475 + 64 * 1024;
+    // Both regional tile tiers plus 85 visit-loaded wildlife sheets, with the usual 64 KiB margin.
+    const campaignArtLimit = 43_941_209 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
