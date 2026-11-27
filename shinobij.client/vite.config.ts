@@ -3,6 +3,7 @@ import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
 import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
+import { incrementalPreloads } from './scripts/journey-preload.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
 import { packStaticCatalog, packStaticCatalogLiteral } from './scripts/pack-static-catalog.mjs';
@@ -532,6 +533,7 @@ setInterval(() => {
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
+        incrementalPreloads(),
         sectorModelPins(CLIENT_ROOT),
         jutsuFxFrames(CLIENT_ROOT),
         journeyArtCatalog(CLIENT_ROOT),
