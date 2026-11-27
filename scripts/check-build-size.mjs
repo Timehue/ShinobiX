@@ -1360,8 +1360,8 @@ try {
         (journeyImages.has(rel) || rel.startsWith('scenes/first-pact/') ||
             rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
     const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
-    // All reviewed campaign areas, including both delivery densities, plus 64 KiB of margin.
-    const campaignArtLimit = 38_726_947 + 64 * 1024;
+    // Owner-approved total for both tile tiers in .ci-evidence/world-finish/areas/campaign-art-after.md.
+    const campaignArtLimit = 38_697_475 + 64 * 1024;
     console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
     if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
