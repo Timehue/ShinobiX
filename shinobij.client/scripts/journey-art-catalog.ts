@@ -46,6 +46,16 @@ export function journeyArtCatalog(client:string):Plugin{
                 return [name,file];
             });
         },
+        generateBundle(_options,bundle){
+            // Every reviewed source name needs a manifest entry, including
+            // aliases for paintings with identical pixels.
+            for(const [name,file] of scenery){
+                const asset=bundle['assets/field/scenery/'+file+'.webp'];
+                if(asset?.type!=='asset')throw new Error('Missing journey scenery: '+name);
+                const source='src/assets/first-pact/journey/'+name+'.webp';
+                if(!asset.originalFileNames.includes(source))asset.originalFileNames=[...asset.originalFileNames,source];
+            }
+        },
         name:'journey-art-catalog',
         resolveId(id){if(id===registry)return '\0'+id;},
         load(id){
