@@ -1,5 +1,5 @@
 import { questItem } from "../../../shared/quest-items";
-import { COAST_MIN_LEVEL } from "../../../shared/world-maps";
+import { COAST_MIN_LEVEL, isCoastSector } from "../../../shared/world-maps";
 import { coastStoryArt, coastRewardArt } from "../lib/coast-journal-art";
 /*
  * Quest lines: the long one-time quests (api/quests/lines.ts).
@@ -21,7 +21,7 @@ import {
     loadQuestLines, questLineAction, questRefusal,
     type QuestAction, type QuestLine, type QuestLinesList, type QuestRecipe,
 } from "../lib/quest-lines-api";
-import { castPortrait, coastSceneEvent, coastSceneSeen, markCoastSceneSeen } from "../lib/coast-quest-scene";
+import { castPortrait, coastSceneEvent, coastSceneSeen, markCoastSceneSeen, OFFER_TAKE } from "../lib/coast-quest-scene";
 import { CoastQuestScene } from "./CoastQuestScene";
 import "./QuestLinesPanel.css";
 
@@ -99,7 +99,16 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
         const reply = await questLineAction(playerName, action, line.id, extra);
         if (!alive.current) return reply.ok;
         if (reply.character) onVersionedCharacter(reply.character, reply._saveVersion);
-        if (!reply.ok) setNote({ id: line.id, text: questRefusal(reply), reason: reply.reason });
+        if (!reply.ok) {
+            const stage = line.stage;
+            const place = extra.stageKey ? line.remake?.place : stage?.place;
+            const siteAction = action === "make" || (action === "advance" && (stage?.kind === "enter" || stage?.kind === "deliver"));
+            const atNamedCoastSite = place?.name && here(place, sector) && isCoastSector(place.sector);
+            const text = reply.reason === "wrong-place" && siteAction && atNamedCoastSite
+                ? `Open ${place.name} from Places, then use the quest action there.`
+                : questRefusal(reply);
+            setNote({ id: line.id, text, reason: reply.reason });
+        }
         else if (action === "claim" && !reply.replayed) setNote({ id: line.id, good: true, text: typeof reply.earned === "string" ? reply.earned : "The quest is finished." });
         await reload();
         if (alive.current) setBusy(null);
@@ -134,7 +143,8 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
         if (playing.current) return;
         if (!hasScene(line)) return void then();
         const key = sceneKey(line);
-        const pick = !!line.stage?.choice;
+        // An offer ends on "Take the quest" or "Not now" (coastSceneEvent): leaving it takes nothing.
+        const pick = !!line.stage?.choice || line.state === "open";
         if (pick) markCoastSceneSeen(key);
         playing.current = {
             event: coastSceneEvent(line, playerName, line.stage?.choice?.place || placeLine(line.stage?.place ?? line.offerAt) || line.title), pick,
@@ -149,6 +159,14 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
         setScene(null);
         if (ended && (optionKey || !ended.pick)) ended.then(optionKey);
     }
+    /** An offer: its scene asks, and only "Take the quest" takes it. Once heard, the card's own button takes it. */
+    const offer = (line: QuestLine) => play(line, key => key === undefined || key === OFFER_TAKE ? act(line, "accept") : false);
+    // The Wandering Sage tells his offer as a scene the moment he is spoken to (it plays once per device).
+    const heard = useRef(false);
+    useEffect(() => {
+        const line = mode === "sage" && !heard.current ? list?.lines.find(entry => entry.state === "open" && entry.giver === "wandering-sage") : undefined;
+        if (line && hasScene(line)) { heard.current = true; offer(line); }
+    });
 
     /** A finished quest told again from its first line (the server's `recall`). It asks nothing and changes nothing. */
     async function recall(line: QuestLine) {
@@ -188,6 +206,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                     const painting = mode === "journal" && coastStoryArt(line.art);
                     // While a scene is open its card stays put behind it; in the classic reader the buttons there are still focusable.
                     const stage = line.stage, waiting = busy === line.id || !!scene, atStage = here(stage?.place, sector);
+                    const materialTarget = stage?.deliveryReservation?.target ?? stage?.need?.count ?? 1;
                     const foe = stage?.fight;
                     const holds = foe?.hold ? [foe.hold, ...(foe.thenHolds ?? [])] : [];
                     return (
@@ -197,16 +216,16 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 <strong>{line.title}</strong>
                                 {line.state === "active" && stage && <span className="mh-fetch-meta">Step {stage.index + 1} of {line.stages}</span>}
                                 {/* Where the quest stands when it is not under way, worded by the server (questStateNote). */}
-                                {line.note && <span className="mh-fetch-meta">{line.note}</span>}
-                                {line.talk?.map((say, i) => <span key={i} className="mh-fetch-meta quest-line-text">{say.speaker && <b>{say.speaker}: </b>}{say.text}</span>)}
+                                {line.note && mode !== "sage" && <span className="mh-fetch-meta">{line.note}</span>}
+                                {!(line.state === "open" && hasScene(line)) && line.talk?.map((say, i) => <span key={i} className="mh-fetch-meta quest-line-text">{say.speaker && <b>{say.speaker}: </b>}{say.text}</span>)}
                                 {stage && <span className="mh-fetch-meta quest-line-text">{stage.choice?.prompt ?? stage.text}</span>}
                                 {stage?.place && !atStage && <span className="mh-fetch-meta">Where: {placeLine(stage.place)}</span>}
                             </div>
 
                             {stage?.need && (
                                 <div className="mh-fetch-progress-wrap">
-                                    <div className="mh-fetch-progress-label"><span><QuestIcon id={stage.need.itemId} /> {Math.min(stage.need.have, stage.need.count)} / {stage.need.count} {stage.need.name}</span></div>
-                                    <div className="mission-progress"><span style={{ width: `${Math.min(100, (stage.need.have / Math.max(1, stage.need.count)) * 100)}%` }} /></div>
+                                    <div className="mh-fetch-progress-label"><span><QuestIcon id={stage.need.itemId} /> {Math.min(stage.need.have, materialTarget)} / {materialTarget} {stage.need.name}</span></div>
+                                    <div className="mission-progress"><span style={{ width: `${Math.min(100, (stage.need.have / Math.max(1, materialTarget)) * 100)}%` }} /></div>
                                 </div>
                             )}
                             {mode === "journal" && !!line.gearChance && <span className="mh-fetch-meta">{line.gearChance}% chance of a gear piece</span>}
@@ -222,10 +241,11 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                     {here(line.remake.place, sector) && <Recipe recipe={line.remake} />}
                                 </>
                             )}
+                            {stage?.deliveryReservation && note?.id !== line.id && <p className="hint">{stage.deliveryReservation.message}</p>}
                             {note?.id === line.id && <p role="status" className={note.good ? "quest-line-note is-good" : "quest-line-note"}>{note.text}</p>}
 
                             <div className="quest-line-actions">
-                                {line.state === "open" && (mode === "sage" || here(line.offerAt, sector)) && <button type="button" disabled={waiting} onClick={() => play(line, () => act(line, "accept"))}>Take the quest</button>}
+                                {line.state === "open" && (mode === "sage" || here(line.offerAt, sector)) && <button type="button" disabled={waiting} onClick={() => offer(line)}>{hasScene(line) ? "Talk to " + line.giverName : "Take the quest"}</button>}
                                 {line.state === "ready" && <button type="button" disabled={waiting} onClick={() => play(line, () => act(line, "claim"))}>Claim reward</button>}
                                 {line.state === "done" && mode === "journal" && character && line.talk && <button type="button" disabled={waiting} onClick={() => void recall(line)}>Hear it again</button>}
                                 {stage?.kind === "choice" && stage.choice && hasScene(line)

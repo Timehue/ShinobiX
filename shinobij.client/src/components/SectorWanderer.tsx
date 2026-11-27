@@ -32,6 +32,7 @@ import { lifeActorPosition,lifeActivityAt,lifeActivityAtPosition } from '../../.
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { useSectorModelPins } from '../lib/sector-model-pins';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { RoadBeastFigure } from './RoadBeastFigure';
 import { sectorTrackerAway } from '../lib/sector-life-art';
 import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
 import {useSectorServiceRoutine} from '../lib/sector-service-routine';
@@ -41,6 +42,9 @@ import {GroundWorkTool} from './GroundWorkTool';
 import {paintGroundWorkTool} from '../lib/ground-work-tool';
 import {groundWorkPresentation} from '../lib/ground-work-surface';
 import {inNpcLayer,layerNpcByDepth,npcBoard,useSectorNpcLayer} from '../lib/sector-npc-layer';
+import { NpcQuestMarker } from './NpcQuestMarker';
+import type { NpcMarker } from '../lib/npc-quest-marker';
+import { speechBubbleLine } from '../lib/speech-bubble-line';
 
 const GRID_W = 12;
 const GRID_H = 12;
@@ -118,7 +122,10 @@ export function SectorWanderer({
     biome,
     onEngage,
     routine:suppliedRoutine,
+    markerFor,
 }: {
+    /** The "!" this NPC wears, or null for none. The owner decides (it knows the player's quests); no marker is drawn without it. */
+    markerFor?: (w: Wanderer) => NpcMarker | null;
     wanderer: Wanderer;
     sector?: number;
     playerIndex: number;
@@ -176,7 +183,7 @@ export function SectorWanderer({
         const now = performance.now();
         if (now < activeRoadSpeechUntil) return;
         activeRoadSpeechUntil = now + 3600;
-        setBubble(line);
+        setBubble(speechBubbleLine(line));
         window.clearTimeout(bubbleTimer.current);
         bubbleTimer.current = window.setTimeout(() => setBubble(null), 3600);
     }
@@ -188,7 +195,7 @@ export function SectorWanderer({
     const fittedTravel = useRef(false);
     useLayoutEffect(() => { fittedTravel.current = worldPlayer !== null && playerGaits; }, [worldPlayer,playerGaits]);
     const img = wanderer.avatarImage || wandererAvatar(wanderer.avatarKey);
-    const modelKind = portraitModels.get(img);
+    const modelKind = wanderer.roadBeastArt ? undefined : portraitModels.get(img);
     const standingKind = modelKind ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
         ?? (wanderer.avatarKey === 'beast' ? 'ember-fox' : wanderer.avatarKey === 'riftspawn' ? 'riftspawn' : 'patrol');
     const modelWalking = useRef(false);
@@ -451,6 +458,7 @@ export function SectorWanderer({
     // Authored life already shares the batched collision packer. Start its names
     // near their owners rather than adding a second static vertical offset.
     const labelLane = routine ? 0 : labelLaneFor(wanderer.id);
+    const questMarker = markerFor?.(wanderer) ?? null;
 
     return inNpcLayer(npcLayer, (
         <div className="sector-wanderer-overlay" ref={wrapRef} aria-hidden={routine ? undefined : true}>
@@ -468,10 +476,9 @@ export function SectorWanderer({
                 ref={figRef}
                 role="button"
                 tabIndex={routine ? 0 : -1}
-                aria-label={routine ? `${routine.name}: ${presentation!.activity}. Talk` : undefined}
+                aria-label={routine ? `${routine.name}: ${presentation!.activity}. Talk` : wanderer.name}
                 data-life-resident={routine?.id}
                 onKeyDown={routine ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}
-                title={routine?`${routine.name} · ${presentation!.activity}`:`${wanderer.name} · Lv ${wanderer.level} · ${wanderer.verb === "petDuel" ? "Wild beast" : "Wandering shinobi"}`}
                 onClick={handleClick}
                 style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: wanderer.tellTint,
                     visibility:nativeWork&&service===null?'hidden':undefined } as CSSProperties}
@@ -482,12 +489,15 @@ export function SectorWanderer({
                 <span className="sector-avatar-aura" style={{ ["--aura"]: AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
-                        <WorldStandingFigure kind={standingKind} name={wanderer.name} />
+                        {wanderer.roadBeastArt
+                            ? <RoadBeastFigure key={wanderer.roadBeastArt.speciesId} art={wanderer.roadBeastArt} name={wanderer.name} />
+                            : <WorldStandingFigure kind={standingKind} name={wanderer.name} />}
                     </span>
                 </span>
                 <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane } as CSSProperties}>
                     {wanderer.name}
                 </span>
+                {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
             </div>
 
         </div>

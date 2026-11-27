@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import art from './coast-art.json';
 import settlementArt from './coast-settlement-art.json';
+import trailArt from './coast-trail-art.json';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 
 /*
@@ -41,8 +42,16 @@ test('every open coast sector has exactly one admitted floor painting', () => {
 });
 
 test('the art folder holds exactly the admitted files, and nothing else', () => {
-    const expected = [...OPEN_COAST_SECTOR_IDS.map(sector => `s${sector}.webp`), ...Object.keys(manifest.files), ...Object.keys(settlementArt)].sort();
+    const expected = [...OPEN_COAST_SECTOR_IDS.map(sector => `s${sector}.webp`), ...Object.keys(manifest.files), ...Object.keys(settlementArt), ...Object.keys(trailArt)].sort();
     assert.deepEqual(filesOnDisk().sort(), expected);
+});
+
+test('the bridge and five regional trail sets match the reviewed delivery', () => {
+    const expected = ['trail-bridge.webp', ...[1, 2, 3, 4, 5].flatMap(region =>
+        ['straight', 'corner', 'relief'].map(kind => `trail-${kind}-${region}.webp`))].sort();
+    assert.deepEqual(Object.keys(trailArt).sort(), expected);
+    const total = Object.entries(trailArt).reduce((sum, [path, entry]) => sum + assertMatches(path, entry), 0);
+    assert.ok(total <= 143_406, 'trail paintings must fit their measured share of the existing client ceiling');
 });
 
 test('each file on disk is the one that was admitted, within its size limit', () => {
@@ -87,8 +96,8 @@ test('every painting a coast site names was admitted', () => {
     assert.ok(named > 100, 'the coast names its art');
     assert.ok(Object.hasOwn(manifest.files, 'atlas/hushstone-basin-v2.webp'), 'the world map is admitted');
     assert.deepEqual(Object.keys(manifest.files).filter(path => path.startsWith('boats/')).sort(), [
-        'boats/shard-crossing-v1.webp', 'boats/shuttered-boat-coast-v1.webp', 'boats/shuttered-boat-home-v1.webp',
-    ], 'both boats and the shard-lit crossing are admitted');
+        'boats/reedwatch-skiff-v1.webp', 'boats/shard-crossing-v1.webp', 'boats/shuttered-boat-coast-v1.webp', 'boats/shuttered-boat-home-v1.webp',
+    ], 'the watch skiff, ferry paintings and shard-lit crossing are admitted');
 });
 
 test('the byte allowances are exactly what was admitted', () => {
@@ -101,7 +110,9 @@ test('the byte allowances are exactly what was admitted', () => {
     const houses = sector.sites['saltstair-houses-105'];
     const settlement = [sector.floor!, houses.sprite!, houses.scene!, houses.floors[0].art!]
         .reduce((sum, ref) => sum + manifest.files[ref].bytes, 0);
-    for (const [name, total] of [['maxCoastFloorArtBytes', manifest.floorBytes], ['maxCoastSiteArtBytes', manifest.siteBytes - settlement], ['maxCoastSettlementArtBytes', settlement], ['maxCoastTownArtBytes', townBytes], ['maxCoastStreetAndHallsArtBytes', streetBytes]] as const) {
+    // The two shared starter poses release 7,340 bytes. The four admitted masks
+    // use 5,956. Keep the remaining 1,384 bytes unspent under the owner's allowance.
+    for (const [name, total] of [['maxCoastFloorArtBytes', manifest.floorBytes], ['maxCoastSiteArtBytes', manifest.siteBytes - settlement], ['maxCoastSettlementArtBytes', settlement], ['maxCoastTownArtBytes', townBytes], ['maxCoastStreetAndHallsArtBytes', streetBytes + 1_384]] as const) {
         const declared = new RegExp(`const ${name} = ([\\d_]+(?: \\+ [\\d_]+)*);`).exec(source);
         assert.ok(declared, `scripts/verify-dist.mjs declares ${name}`);
         assert.equal(declared[1].split(' + ').reduce((sum, term) => sum + Number(term.replaceAll('_', '')), 0), total,

@@ -60,14 +60,24 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/screens/first-pact/JourneyAtlas.tsx', ['tracks']],
     ['/src/screens/first-pact/JourneyMap.tsx', ['fieldNotes']],
     ['/src/generated/pet-skin-repair-revisions.ts', ['PET_SKIN_REPAIR_REVISIONS']],
-    ['/src/generated/pet-warfront-lod-manifest.ts', ['modelRows']],
     ['/shared/first-pact-journey-world.ts', ['towns']],
     ['/shared/first-pact-town-errands.ts', ['TOWN_WORKERS', 'TOWN_ERRANDS']],
     ['/shared/resource-nodes.ts', ['placements']],
+    ['/shared/coast-resource-nodes.ts', ['placements']],
+    ['/shared/sector-geo.ts', ['SECTOR_PLACES']],
+    ['/shared/sector-links.ts', ['SECTOR_POINTS', 'SECTOR_ROAD_PAIRS']],
+    ['/shared/sector-life-standing.ts', ['LIFE_STANDING_CODES']],
+    ['/shared/resource-node-terrain.ts', ['RESOURCE_MEADOW_TILES', 'RESOURCE_ROCK_TILES']],
+    ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
+    ['/src/components/OutpostResourcePanel.tsx', ['PANEL']],
+    ['/src/data/professions.ts', ['PROFESSION_INFO']],
+    ['/src/lib/hunt-encounter.ts', ['SIGNS']],
+    ['/src/lib/wanderers.ts', ['WANDERER_QUEST_CATALOG']],
     ['/src/data/sector-structure-placements.ts', ['STRONGHOLD_BY_ART', 'RIFT_BY_ART']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
+import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -557,7 +567,7 @@ export default defineConfig({
                 if (literalTables) return { code: literalTables[1].reduce((code, name) => packStaticCatalogLiteral(code, name), source), map: null };
             },
         },
-        progressionCatalogDelivery(),
+        progressionCatalogDelivery(SUPPORT_CARDS),
         plugin(),
         runtimePublicAssetsPlugin(),
         ViteImageOptimizer({
@@ -1388,7 +1398,7 @@ export default defineConfig({
         }
     },
     worker: {
-        plugins: () => [progressionCatalogDelivery(), packedPoseDecoder()],
+        plugins: () => [progressionCatalogDelivery(SUPPORT_CARDS), packedPoseDecoder()],
     },
     build: {
         // 2026-09-02 Railway parity drain: production-length public build args
@@ -1567,6 +1577,15 @@ export default defineConfig({
                         // (2026-11-11: +1 startup file, +1,245 B total).
                         '/src/lib/shared-avatar.ts',
                         '/src/lib/own-avatar.ts',
+                        // The shell already loads these character rules and reward
+                        // helpers. Share their existing startup chunk with field
+                        // screens so every visit avoids the extra module requests.
+                        '/shared/story-combat-identity.ts',
+                        '/src/lib/profession-mastery.ts',
+                        '/src/lib/gear-drop-watch.ts',
+                        '/src/lib/gear-drop-store.ts',
+                        '/src/lib/single-flight.ts',
+                        '/src/lib/ambiguous-action.ts',
                     ].some((modulePath) => normalizedId.endsWith(modulePath))) {
                         return 'world-authority';
                     }

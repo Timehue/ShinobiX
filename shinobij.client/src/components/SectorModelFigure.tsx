@@ -6,6 +6,7 @@ import { advanceSectorStride, fitSectorStride, sectorClipGait, sectorStartEntry,
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
 import { loadSectorModel as loadModel, sectorModelFolder, type SectorModel as Model } from "../lib/sector-model-manifest";
+import { peerStandingKind } from "../lib/peer-standing-kind";
 import { createPosePrerequisite } from "../lib/sector-pose-prerequisite";
 import { missingSectorModelFeature, reportSectorModelUnavailable, reportSectorModelUnsupported, type SectorModelStage } from "../lib/sector-model-health";
 
@@ -46,16 +47,16 @@ const loadPoseDelivery = () => import("../lib/sector-pose-delivery");
 export type FrontIdleDetail = { revision: string; src: string; bounds: [number, number, number, number] };
 
 export const SectorModelFigure = forwardRef<SectorModelHandle, {
-    kind: string; artBase: string; equipped?: PlayerModel; style?: SprintStyle;
+    kind: string; artBase: string; equipped?: PlayerModel; style?: SprintStyle; accountName?: string;
     /** The player's own figure: its pages decode ahead of every other figure's. */
     self?: boolean;
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, frontIdleDetail, canvasFrames = false }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, frontIdleDetail, accountName = "", canvasFrames = false }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions} = useSectorModelPins();
-        const revision = equipped?.version ?? revisions[kind];
+        const revision = equipped?.version ?? revisions[peerStandingKind(accountName, kind)];
         const folder = sectorModelFolder(artBase, kind, equipped?.assetId);
         const element = useRef<HTMLSpanElement>(null);
         const canvasFrame=useRef<{image:HTMLImageElement;sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
@@ -180,6 +181,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             const startArt=createPosePrerequisite<SheetImage>();
             const startReleaseArt=createPosePrerequisite<SheetImage>();
             const releaseArt=createPosePrerequisite<SheetImage>();
+            // The loop's braking page, held while its start clip plays: moving on into the
+            // loop needs it (releaseReady), and it used to be asked for only on that frame.
+            const loopReleaseArt=createPosePrerequisite<SheetImage>();
             const changeArt=createPosePrerequisite<SheetImage>();
             const changeReleaseArt=createPosePrerequisite<SheetImage>();
             // One moving page per facing, held while the actor walks, so a turn
@@ -427,8 +431,15 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 if (!poseReady || !releaseReady) return waitForArt();
                 if (desired) releaseWarmStarts();
                 if (!afterBrake) { startArt.clear(); startReleaseArt.clear(); }
-                if (desired && pose.page==="start-"+desired) prepareNext(bank[desired]);
-                if (desired && pose.page===desired) warmTurns(desired);
+                if (desired && pose.page==="start-"+desired) {
+                    prepareNext(bank[desired]);
+                    retainPage(loopReleaseArt, brakePage(bank, desired));
+                }
+                if (desired && pose.page===desired) {
+                    // releaseArt now holds the loop's braking page.
+                    loopReleaseArt.clear();
+                    warmTurns(desired);
+                }
                 if (desired && (pose.page===desired || pose.page==="start-"+desired)) prepareGaitChange(bank, desired);
                 if (desired && pose.page.startsWith("change-")) {
                     prepareNext(bank[desired]);
@@ -445,6 +456,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 stride = pose;
                 if(pose.page==="idle") {
                     releaseArt.clear();
+                    loopReleaseArt.clear();
                     changeArt.clear();
                     changeReleaseArt.clear();
                     releaseTurns();
@@ -612,6 +624,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 startArt.dispose();
                 startReleaseArt.dispose();
                 releaseArt.dispose();
+                loopReleaseArt.dispose();
                 changeArt.dispose();
                 changeReleaseArt.dispose();
                 for (const slot of [...turnArt, ...turnReleaseArt]) slot.dispose();

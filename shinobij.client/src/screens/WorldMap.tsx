@@ -71,6 +71,7 @@ import { stepSectorTile, useSectorTileGrounding } from "../lib/sector-obstacles"
 import { warmSectorArrival } from "../lib/sector-arrival-warm";
 import { getSprintStyle, isPlayerModel, starterModel } from "../lib/player-model";
 import { WorldSectorOverlayLayer } from "../components/WorldSectorOverlayLayer";
+import { npcMarkerResolver } from "../lib/npc-marker-resolver";
 import { ModalDialogScrim } from "../components/ModalDialogScrim";
 import { WorldWandererDialog, type WorldWandererDialogState } from "../components/WorldWandererDialog";
 import {
@@ -139,7 +140,7 @@ import { storyReckoningActionFailure } from "../lib/story-reckoning-feedback";
 const HushVaultRaid = lazy(() => import("../features/hushInfiltration/HushVaultRaid").then(m => ({ default: m.HushVaultRaid }))); const WorldBossQueueHost = lazy(() => import("../components/WorldBossQueueHost").then(m => ({ default: m.WorldBossQueueHost })));
 const CoastCrossing = lazy(() => import("./world-map/CoastCrossing"));
 const QuestLinesPanel = lazy(() => import("../components/QuestLinesPanel")); const CoastWorld = lazy(() => import("./world-map/CoastWorld")); // the Unmapped Coast (lazy)
-import { useQuestLines, questStepHere, mooredBoatToast, BOAT_LANDMARK } from "../lib/use-quest-lines"; import { isCoastSector, COAST_LANDING_SECTOR, COAST_MIN_LEVEL } from "../../../shared/world-maps";
+import { useQuestLines, questStepHere, mooredBoatToast, BOAT_LANDMARK, coastSageWaiting } from "../lib/use-quest-lines"; import { isCoastSector, COAST_LANDING_SECTOR, COAST_MIN_LEVEL } from "../../../shared/world-maps";
 import { SceneCritters } from "../components/SceneCritters";
 import { DayNightSky } from "../components/DayNightSky";
 import { HollowGateAttunement } from "../components/HollowGateAttunement";
@@ -733,7 +734,11 @@ function WorldMapContent({
     // A beast is per player: it locks onto one of your ready pets and is a wild
     // pet of that rarity, the same rule the server fields (lib/road-beast.ts).
     // Dressing it here gives the billboard, the dialog and the duel one name.
-    const roadBeastPets = useMemo(() => roadBeastReadyPets(character), [character]);
+    // A completed hatchery timer releases its parents without a save update.
+    // Refresh at that boundary on the map's existing visible clock.
+    const hatcheryDeadline = character.petBreeding?.readyAt ?? 0;
+    const releasedAt = serverNow() >= hatcheryDeadline ? hatcheryDeadline : undefined;
+    const roadBeastPets = useMemo(() => roadBeastReadyPets(character, releasedAt), [character, releasedAt]);
     const roadCast = useRoadCast(selectedSector, naturalWanderers, character); // + angler/miner, rift creature, Kagero; patrols answer to the road's village
     const sectorWanderers = useMemo(
         () => roadCast.map((wanderer) => withRoadBeastIdentity(withOrdinaryPvePreview(wanderer, character.level, selectedSector), roadBeastPets, sharedImages)),
@@ -1031,10 +1036,13 @@ function WorldMapContent({
         });
         return () => { alive = false; };
     }, [legacyAvailable, character.name, character.level]);
+    // He stands where his Legacy offer spawned, and in every home field sector while he carries the coast's first quest.
+    const sageLegacyHere = !!(legacyAvailable && sageOffer && sageOffer.status === "spawned" && selectedSector === sageOffer.sector);
+    const openSageVn = () => { if (sageOffer) { setWandererDialog(null); setSageVnPage(0); setSageVnLine(0); setSageVnEvent(buildSageVnEvent(sageOffer, character.name)); } };
     const sageWanderers = useMemo(
-        () => (legacyAvailable && sageOffer && sageOffer.status === "spawned" && selectedSector === sageOffer.sector
-            ? [synthSageWanderer(sageOffer.sector)] : []),
-        [legacyAvailable, sageOffer, selectedSector],
+        () => (selectedSector != null && (sageLegacyHere || (isWildSector(selectedSector) && coastSageWaiting(questList)))
+            ? [synthSageWanderer(selectedSector)] : []),
+        [sageLegacyHere, questList, selectedSector],
     );
     // Legacy Emissaries — the eight roaming quest-givers (lib/legacy-emissaries).
     // Spawn is deterministic per (player, 6h window), like the natural roster;
@@ -1084,6 +1092,7 @@ function WorldMapContent({
         if (!wandererPresenceGate(`road#${event.id}#${selectedSector}#${bucket}`, QUEST_GIVER_PRESENCE.road)) return [];
         return [synthRoadWanderer(event, selectedSector)];
     }, [character.level, character.storyProgress, character.storyTraits, character.name, selectedSector]);
+    const npcMarkerFor = npcMarkerResolver(character); // the "!" / "?" over quest givers (lib/npc-marker-resolver)
     // Named story reckonings: current-canon characters stand at their own
     // village outskirts and offer one-shot server-sealed follow-up tasks.
     const storyReckoningWanderers = useMemo(() => {
@@ -1932,13 +1941,10 @@ function WorldMapContent({
         rememberWanderer(w);
         // A directly closed rift VN can leave a giver verdict; retire it for this scene.
         if (isRoamingGiverEventId(w.id)) giverAcceptedRef.current = null;
-        // The Wandering Sage opens his Legacy-offer VN instead of the dialog.
+        // The Wandering Sage opens his Legacy-offer VN, or, while he carries the coast's first quest, his dialog with both.
         if (w.id === LEGACY_SAGE_WANDERER_ID) {
-            if (legacyAvailable && sageOffer) {
-                setSageVnPage(0);
-                setSageVnLine(0);
-                setSageVnEvent(buildSageVnEvent(sageOffer, character.name));
-            }
+            if (coastSageWaiting(questList)) setWandererDialog({ w });
+            else if (legacyAvailable) openSageVn();
             return;
         }
         // Story road events open their VN directly and remain available until a choice.
@@ -2134,8 +2140,10 @@ function WorldMapContent({
     }
     function startWandererPetDuel(w: Wanderer) {
         // Keep the challenge on the road when there is no team to field.
-        if (!character.pets.length) {
-            setWandererDialog({ w, msg: `The beast waits for a challenger that never comes. You have no pet to send out. Tame one first, and it will still be prowling this road.` });
+        if (!roadBeastReadyPets(character).length) {
+            setWandererDialog({ w, msg: character.pets.length
+                ? "None of your carried pets can answer yet. Return when a companion is ready."
+                : "The beast waits for a challenger that never comes. You have no pet to send out. Tame one first, and it will still be prowling this road." });
             return;
         }
         if (selectedSector == null || !isWildSector(selectedSector)) return;
@@ -4516,6 +4524,10 @@ function WorldMapContent({
             const definition = shrineForSector(selectedSector);
             return definition ? { definition, tier: sectorTraces?.shrine?.tier ?? 0 } : null;
         })();
+        const currentBeast = wandererDialog?.w.verb === "petDuel" && !wandererDialog.msg
+            ? sectorWanderers.find(w => w.id === wandererDialog.w.id)
+            : undefined;
+        const encounterDialog = currentBeast && wandererDialog ? { ...wandererDialog, w: currentBeast } : wandererDialog;
         const wandererDialogEmissary = !wandererDialog?.msg && wandererDialog?.w.verb === "legacyQuest"
             ? EMISSARY_BY_SLUG.get(wandererDialog.w.archetype as EmissarySlug)
             : undefined;
@@ -4624,6 +4636,7 @@ function WorldMapContent({
                                     onOpen: () => setFieldScene({ questId: fieldObjective.questId, pointId: fieldObjective.pointId! }),
                                 } : null}
                                 onEngageWanderer={handleWandererEngage}
+                                markerFor={npcMarkerFor}
                                 onOpenTrace={(signId) => openSectorTraces({ view: "signs", focusSignId: signId })}
                                 onOpenShrine={handleOpenSectorShrine}
                             />}
@@ -4773,15 +4786,16 @@ function WorldMapContent({
                                     onClose={() => setWhisper(null)}
                                 />
                             )}
-                            {wandererDialog && createPortal(
-                                <ModalDialogScrim label={`${wandererDialog.w.name} — encounter`} onBackdrop={handleWandererBackdropClick} onEscape={dismissWandererDialog}>
+                            {encounterDialog && createPortal(
+                                <ModalDialogScrim label={`${encounterDialog.w.name} — encounter`} onBackdrop={handleWandererBackdropClick} onEscape={dismissWandererDialog}>
                                     <WorldWandererDialog
-                                        wandererDialog={wandererDialog}
+                                        wandererDialog={encounterDialog}
                                         character={character}
                                         now={wandererDialogNow}
                                         emissaryDayBucket={wandererDialogDayBucket}
                                         atWar={wandererDialogAtWar}
                                         legacyTrial={wandererLegacyTrial} sageOffer={questLines("sage")}
+                                        sageLegacy={sageLegacyHere ? openSageVn : undefined}
                                         closeWandererDialog={() => setWandererDialog(null)}
                                         dismissWandererDialog={dismissWandererDialog}
                                         startWandererAttack={startWandererAttack}

@@ -11,6 +11,7 @@ import {
   monsterAttack,
   monsterDefense,
   previewChronicleBattle,
+  chronicleAttacksBlocked,
   projectMatchForViewer,
   tributeCountForLevel,
   type ChronicleActionIntent,
@@ -50,6 +51,8 @@ export interface AiMatchSession {
   opponentDeckName?: string;
   /** Keeper's Path: the run and node this duel was sealed for at ai-start. */
   keeperRun?: { runId: string; nodeId: string };
+  /** Hall Ladder: the bout this duel was sealed for at ai-start. */
+  hallLadder?: { bout: number };
 }
 
 export type AiMatchProjection = ChronicleProjection & {
@@ -57,6 +60,8 @@ export type AiMatchProjection = ChronicleProjection & {
   aiDifficulty: ChronicleAiDifficulty;
   aiDeckName: string;
   winnerResult?: AiMatchResult;
+  /** The Hall Ladder bout this duel was sealed for, if any. */
+  hallLadderBout?: number;
 };
 
 /** Captures the committed player action and each individual AI reply so the
@@ -833,6 +838,7 @@ function knownBattleMargin(
  *  unused attacker into a known-favorable or unknown target, or straight in on
  *  an empty field), then the end of the Battle Phase. */
 function battleFallbacks(state: ChronicleMatch, refused: ChronicleActionIntent): ChronicleActionIntent[] {
+  if (chronicleAttacksBlocked(state)) return [{ action: "enter-main-2" }];
   const view = projectMatchForViewer(state, "p2");
   const targets = state.p1.monsterZones.flatMap((monster, index) => (monster ? [index] : []));
   const attacks = state.p2.monsterZones.flatMap((monster, attackerZoneIndex): ChronicleActionIntent[] => {
@@ -853,6 +859,7 @@ function chooseBattleAction(
   state: ChronicleMatch,
   difficulty: ChronicleAiDifficulty,
 ): ChronicleActionIntent {
+  if (chronicleAttacksBlocked(state)) return { action: "enter-main-2" };
   const attackers = state.p2.monsterZones.flatMap((monster, index) =>
     monster?.faceUp &&
     monster.position === "attack" &&
@@ -1063,5 +1070,8 @@ export function projectAiMatch(session: AiMatchSession): AiMatchProjection {
       CHRONICLE_AI_DIFFICULTY_DETAILS[session.difficulty].deckName,
     ...projectMatchForViewer(session.state, "p1"),
     winnerResult: resultFor(session.state),
+    // A resumed Hall Ladder duel still knows its bout (display only: the
+    // settle reads the sealed session, never this).
+    ...(session.hallLadder ? { hallLadderBout: session.hallLadder.bout } : {}),
   };
 }

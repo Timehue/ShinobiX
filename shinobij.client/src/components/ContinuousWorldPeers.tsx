@@ -6,6 +6,7 @@ import { playerNameTile } from '../lib/sector-tile';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
 import { isPlayerModel, starterModel, type PlayerModel } from '../lib/player-model';
+import { residentStrideFile } from '../lib/peer-standing-kind';
 import { WorldStandingFigure } from './WorldStandingFigure';
 import type { WorldPosition } from '../../../shared/world-position';
 import type { PlayerRecord } from '../types/character';
@@ -19,7 +20,7 @@ const peerGait = (rate: number) => rate !== playerGaitTilesPerSecond.walk && rat
 
 // `peer` is the record last reconciled; `element`/`x`/`y` the transform last written.
 type Motion = { cursor: WorldPosition; point: PeerWaypoint; points: PeerWaypoint[]; sequence: number;
-    peer: PlayerRecord; updated:number; lastMovementAt?: number; element?: HTMLDivElement; x?: number; y?: number };
+    peer: PlayerRecord; updated:number; strideDistance?: number; lastMovementAt?: number; element?: HTMLDivElement; x?: number; y?: number };
 type PeerFigure = { name: string; level: PlayerRecord['level']; sleeping: boolean; local: boolean; starter: ReturnType<typeof starterModel>;
     model?: PlayerModel; style?: NonNullable<PlayerRecord['gaitPresentation']>['style'] };
 // A poll reply is plain JSON, so equal text means equal records.
@@ -34,10 +35,12 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
     return <>{figures.map(({ name, level, sleeping, local, model, starter, style }) => <div key={name}
         ref={node => { if (node) elements.current.set(name, node); else elements.current.delete(name); }}
         className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
-        {artBase && local && !sleeping && <SectorModelFigure kind={starter} equipped={model} style={style} artBase={artBase}
+        {artBase && local && !sleeping && <SectorModelFigure kind={starter} accountName={name} equipped={model} style={style} artBase={artBase}
             ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
+        {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
+            <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}
         <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-            <WorldStandingFigure kind={starter} /></span></span><span className="sector-peer-label">{name}{sleeping && <> <GameIcon name="moon" size={12} title="Sleeping" /></>}</span>
+            <WorldStandingFigure kind={starter} accountName={name} /></span></span><span className="sector-peer-label">{name}{sleeping && <> <GameIcon name="moon" size={12} title="Sleeping" /></>}</span>
     </div>)}</>;
 }, (a, b) => a.artBase === b.artBase && a.models === b.models && a.elements === b.elements && sameFigures(a.figures, b.figures));
 /**
@@ -47,7 +50,7 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
  * and the poll arrive through this component's own store subscription and
  * state, which re-render it regardless of the memo.
  */
-export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector, selfName, sharedImages, sleepers }: ContinuousWorldPeersProps) {
+export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, sector, selfName, sharedImages, sleepers }: ContinuousWorldPeersProps) {
     const live = useLiveSectorPlayers();
     const artBase=useWorldModelArtBase(), gaits=usePlayerGaits();
     const models=useRef(new Map<string,SectorModelHandle>());
@@ -69,7 +72,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector,
     // Mounted by name, not in the server's nearest-first order: that order changes
     // as anyone moves, and two peers on one tile then swapped in front every poll.
     const figures = [...peers].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((peer): PeerFigure => ({ name: peer.name, level: peer.level,
-        local: peer.currentSector===sector, style: peer.gaitPresentation?.style,
+        local: Boolean(space) || peer.currentSector===sector, style: peer.gaitPresentation?.style,
         starter: starterModel(peer.character?.avatarImage || sharedAvatarFor(sharedImages, peer.name) || '', peer.character?.starterWorldModel),
         model: isPlayerModel(peer.character?.playerModel) ? peer.character.playerModel : undefined,
         sleeping: peer.sleeping === true }));
@@ -89,7 +92,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector,
             wake.current?.();
         }) : null;
         if (parent) resize?.observe(parent);
-        void loadContinuousWorld().then(world => {
+        void loadContinuousWorld(space).then(world => {
             if (!alive) return;
             const chunk = world.space.chunks.find(c => c.sector === sector)!;
             const tick = (now: number) => {
@@ -131,6 +134,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector,
                     }
                     present.add(peer.name);
                     const sprite=models.current.get(peer.name), previous=item.point;
+                    const routeRate = item.points[1]?.rate;
                     item.point = advanceTimedPeerPath(item.points, dt, sprite ? undefined : 8) ?? previous;
                     const element = elements.current.get(peer.name);
                     if (!element) continue;
@@ -149,6 +153,32 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector,
                             peerGait(item.point.rate ?? sectorGaitTilesPerSecond.walk),true);
                         if (sprite && (moving || sprite.stop())) animating = true;
                     }
+                    // A cold streamed pose can take longer than a short server route. Draw the
+                    // same resident's native stride until the full loop paints for this heading.
+                    if (routeRate !== undefined || element.classList.contains('has-resident-stride')) {
+                        const strip = element.querySelector<HTMLElement>('.resident-stride');
+                        const image = strip?.firstElementChild as HTMLImageElement | null;
+                        if (strip && image) {
+                            const dx = item.point.x - previous.x, dy = item.point.y - previous.y;
+                            const distance = Math.hypot(dx, dy) * 90;
+                            const gait = peerGait(routeRate ?? sectorGaitTilesPerSecond.walk);
+                            const facing = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
+                            const model = element.querySelector<HTMLElement>('.sector-model-figure');
+                            const native = distance > 0 && !reduced.matches && image.complete && image.naturalWidth > 0 &&
+                                !(element.classList.contains('has-sector-model') && model?.dataset.clip === gait && Number(model.dataset.facing) === facing);
+                            strip.hidden = !native;
+                            element.classList.toggle('has-resident-stride', native);
+                            if (distance) item.strideDistance = (item.strideDistance ?? 0) + distance;
+                            if (native) {
+                                const phase = Math.floor((item.strideDistance ?? 0) * 8 / (gait === 'walk' ? 32.6 : 72)) % 8;
+                                strip.style.width = (width * 96 / 1080) + 'px';
+                                strip.style.height = (width * 104 / 1080) + 'px';
+                                image.style.transform = 'translate(' + (-phase * 12.5) + '%, ' + (-(facing * 2 + Number(gait === 'run')) * 6.25) + '%)';
+                                if (strip.dataset.clip !== gait) strip.dataset.clip = gait;
+                                animating = true;
+                            } else if (strip.dataset.clip) delete strip.dataset.clip;
+                        }
+                    }
                     // A standing peer would be handed the very same transform string again.
                     if (element === item.element && x === item.x && y === item.y) continue;
                     element.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
@@ -165,7 +195,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ sector,
             if (latest.current.length) wake.current();
         }).catch(() => { /* The terrain connection shows its own retry state. */ });
         return () => { alive = false; wake.current = null; cancelAnimationFrame(frame); resize?.disconnect(); };
-    }, [sector]);
+    }, [sector, space]);
     return <div className="continuous-world-peers" ref={root} aria-hidden="true"><PeerFigures figures={figures} elements={elements} models={models} artBase={gaits && artBase || ''} />
         {allPeers.length > peers.length && <div className="sector-peers-overflow">+{allPeers.length - peers.length} more here</div>}</div>;
 }, sameContinuousWorldPeersProps);

@@ -1,4 +1,4 @@
-import { test,expect,type Page } from '@playwright/test';
+import { test,expect,type Locator,type Page } from '@playwright/test';
 import { visiblePageSize } from './helpers/visible-page-size';
 import { mkdirSync,writeFileSync } from 'node:fs';
 import { installUiAuditRuntime,uiAuditSave } from './helpers/ui-audit-runtime';
@@ -365,7 +365,7 @@ for(const result of ['bound','unbound'] as const)test(`world tracking ${result}:
     await page.route('**/api/sector/life**',async route=>{const now=await page.evaluate(()=>Date.now());await route.fulfill({json:{ok:true,view:lifeSceneView(sector,state,now,'clear'),serverNow:now}});});
     await page.goto('/#/worldMap');const back=page.getByRole('button',{name:`Return to Sector ${sector}`,exact:false});await expect.poll(async()=>await back.isVisible()||await page.locator('.continuous-world-map').isVisible(),{timeout:60_000}).toBe(true);if(await back.isVisible())await back.click();
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy','false');const hunter=page.locator(`[data-life-resident="hunter:${sector}"]`);await expect(hunter).toHaveAttribute('data-activity','Resting after the animal trail');
-    const original=page.locator(`.sector-wanderer-figure:not([data-life-resident])[title^="${tracker.name}"]`);await expect(original).toHaveCount(1);await expect(original).toBeHidden();
+    const original=page.locator(`.sector-wanderer-figure:not([data-life-resident])[aria-label^="${tracker.name}"]`);await expect(original).toHaveCount(1);await expect(original).toBeHidden();
     await page.clock.runFor(700);await page.locator('.continuous-world-map').screenshot({path:`${evidence}/${info.project.name}-tracking-${result}-party-returned.png`});
     await hunter.click();await expect(page.getByRole('dialog')).toContainText('back at the stop after following the animal trail');
 });
@@ -651,7 +651,7 @@ for(const visitor of ['Ashen Leaf Village','Frostfang Village'])test(`village re
     const back=page.getByRole('button',{name:'Return to Sector 31',exact:false});
     await expect.poll(async()=>await back.isVisible()||await page.locator('.continuous-world-map').isVisible(),{timeout:60_000}).toBe(true);
     if(await back.isVisible())await back.click();
-    const patrol=page.locator('.sector-wanderer-figure[title^="Frostfang Village Patrol"]');
+    const patrol=page.locator('.sector-wanderer-figure[aria-label^="Frostfang Village Patrol"]');
     await expect(patrol).toBeVisible();await patrol.click();
     const dialog=page.getByRole('dialog'),rival=visitor==='Ashen Leaf Village';
     await expect(dialog).toContainText(rival?'Leaf Rat. Keep walking.':/one of ours|friendly face|Safe travels/);
@@ -666,10 +666,21 @@ for(const visitor of ['Ashen Leaf Village','Frostfang Village'])test(`village re
     await expect(dialog).toContainText('checking the blankets');
     await dialog.screenshot({path:`${evidence}/${info.project.name}-frostfang-${rival?'rival':'home'}-quartermaster.png`});
 });
+/** A life point rides on its resident, who may still be walking, and a phone camera eases toward
+ *  residents nearby, so the point can drift for seconds. A player's tap lands on it anyway, but
+ *  Playwright's click waits for two identical frames, which a slow drift never gives (sector 42 on
+ *  the phone timed out this way in CI). Wait until it moves under 3 px between checks, then tap
+ *  where it is; walkUntilOnMap has already made it the top thing under its centre. */
+async function clickDrifting(target:Locator) {
+    let last=await target.boundingBox();
+    await expect.poll(async()=>{const box=await target.boundingBox(),moved=box&&last?Math.hypot(box.x-last.x,box.y-last.y):Infinity;last=box;return moved;},
+        {timeout:15_000,intervals:[200]}).toBeLessThan(3);
+    await target.click({force:true});
+}
 async function doRoadWork(page:Page,view:ReturnType<typeof lifeEventView>,clocked=false,target=page.locator('.sector-life-point')) {
     const {action,tile}=view;
     await walkUntilOnMap(page,target,clocked?ms=>page.clock.runFor(ms):undefined);
-    await target.click();
+    await clickDrifting(target);
     const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
     const walk=dialog.getByRole('button',{name:'Walk to the work point',exact:true});
     if(await walk.isVisible()) {
@@ -681,7 +692,7 @@ async function doRoadWork(page:Page,view:ReturnType<typeof lifeEventView>,clocke
             if(!me||!goal)return Infinity;
             return Math.hypot(goal.x+goal.width/2-me.x-me.width/2,goal.y+goal.height/2-me.y-me.height)/goal.width;
         },{timeout:30_000,intervals:[1000]}).toBeLessThan(1.5);
-        await target.click();
+        await clickDrifting(target);
     }
     await page.getByRole('dialog').getByRole('button',{name:action,exact:true}).click();
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();

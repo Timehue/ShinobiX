@@ -35,6 +35,7 @@ import sharp from 'sharp';
 import { OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
 import { coastRegionOf } from '../shared/world-maps.ts';
 import settlementArt from '../shared/coast-settlement-art.json' with { type: 'json' };
+import trailArt from '../shared/coast-trail-art.json' with { type: 'json' };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(ROOT, 'output', 'coast');
@@ -127,6 +128,9 @@ for (const name of readdirSync(join(SOURCE, 'boats')).filter(file => file.endsWi
     await admit(`boats/${name}`, join(SOURCE, 'boats', name));
 }
 
+// The working skiff ships from the reviewed WebP in public.
+await admit('boats/reedwatch-skiff-v1.webp', join(PUBLIC_DIR, 'boats/reedwatch-skiff-v1.webp'));
+
 const states: { kind: 'pin' | 'stand' | 'scene'; file: string }[] = JSON.parse(readFileSync(join(ROOT, 'shinobij.client/art-source/coast-states-v1/paintings.json'), 'utf8'));
 for (const state of states) {
     const ref = state.file.slice('coast-map/'.length);
@@ -141,19 +145,20 @@ if (problems.length) {
     process.exit(1);
 }
 
-// Settlement artwork ships directly from public. Verify its separate receipt before pruning stale files.
-for (const [ref, entry] of Object.entries(settlementArt)) {
+// Settlement and trail paintings ship directly from public. Verify their receipts before pruning stale files.
+const publicArt = { ...settlementArt, ...trailArt };
+for (const [ref, entry] of Object.entries(publicArt)) {
     const bytes = readFileSync(join(PUBLIC_DIR, ref));
-    if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) throw Error('Settlement art changed: ' + ref);
+    if (bytes.length !== entry.bytes || createHash('sha256').update(bytes).digest('hex') !== entry.sha256) throw Error('Coast art changed: ' + ref);
 }
-const retained = new Set([...pending.map(file => file.to), ...Object.keys(settlementArt).map(ref => join(PUBLIC_DIR, ref))]);
+const retained = new Set([...pending.map(file => file.to), ...Object.keys(publicArt).map(ref => join(PUBLIC_DIR, ref))]);
 for (const file of readdirSync(PUBLIC_DIR, { recursive: true, withFileTypes: true })) {
     const candidate = join(file.parentPath, file.name);
     if (file.isFile() && !retained.has(candidate)) rmSync(candidate);
 }
 for (const { from, to } of pending) {
     mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(from, to);
+    if (from !== to) copyFileSync(from, to);
 }
 const total = (entries: Record<string, Entry>) => Object.values(entries).reduce((sum, entry) => sum + entry.bytes, 0);
 const sortedFiles = Object.fromEntries(Object.keys(files).sort().map(ref => [ref, files[ref]]));

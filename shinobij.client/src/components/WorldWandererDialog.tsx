@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { GameArtIcon } from "./GameArtIcon";
+import { RoadBeastPreview } from "./RoadBeastPreview";
 import type { Character } from "../types/character";
 import {
     QUEST_BOSSES,
@@ -68,8 +69,10 @@ export type WorldWandererDialogProps = Readonly<{
     emissaryDayBucket: number;
     atWar: boolean;
     legacyTrial: ReactNode;
-    /** What a Wandering Sage has noticed for this player: the quest lines he offers. */
+    /** What a Wandering Sage has noticed for this player: the quest lines he offers. Only the sage shows it. */
     sageOffer?: ReactNode;
+    /** Opens the sage's Legacy offer, when it waits in this sector too. */
+    sageLegacy?: () => void;
     closeWandererDialog: () => void;
     dismissWandererDialog: () => void;
     startWandererAttack: (wanderer: Wanderer, nemesis?: boolean) => ActionResult;
@@ -101,6 +104,7 @@ export type WorldWandererDialogProps = Readonly<{
 
 function memoryLine(character: Character, wanderer: Wanderer): string | null {
     const met = character.wandererMemories?.[wanderer.archetype] ?? 0;
+    if (wanderer.verb === "petDuel") return met >= 1 ? "You recognize the stance from an earlier encounter." : null;
     if (met >= 3) return "You've dealt with several wanderers who do this kind of work.";
     if (met >= 1) return "You've met this kind of wanderer before.";
     return null;
@@ -121,6 +125,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
         atWar,
         legacyTrial,
         sageOffer,
+        sageLegacy,
         closeWandererDialog,
         dismissWandererDialog,
         startWandererAttack,
@@ -149,12 +154,10 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
     const toll = offersBanditToll(wandererDialog);
 
     return (
-        <div className="card world-wanderer-dialog" style={{ maxWidth: 360, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 16 }} onClick={(event) => event.stopPropagation()}>
-            <img
-                src={w.avatarImage || wandererAvatar(w.avatarKey)}
-                alt={w.name}
-                style={{ width: 96, height: 96, objectFit: "contain", borderRadius: "50%", border: `2px solid ${w.tellTint}`, margin: "0 auto 8px" }}
-            />
+        <div className="card world-wanderer-dialog" style={{ "--wanderer-tint": w.tellTint, maxWidth: 360, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 16 } as CSSProperties} onClick={(event) => event.stopPropagation()}>
+            {w.roadBeastArt
+                ? <RoadBeastPreview key={w.roadBeastArt.speciesId} speciesId={w.roadBeastArt.speciesId} name={w.name} portraitUrl={w.avatarImage} />
+                : <img className="world-wanderer-portrait" src={w.avatarImage || wandererAvatar(w.avatarKey)} alt={w.name} />}
             <h3 style={{ margin: "0 0 2px" }}>{w.name}</h3>
             {wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
             <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
@@ -183,7 +186,11 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                 <div style={wrappingChoiceRow}>
                     {ordinary.map((item,index)=><button key={index} disabled={item.disabled} onClick={item.run} style={item.muted?mutedAction:undefined}>{item.label}</button>)}
                 </div>
-            ) : !msg && w.verb === "quest" ? <>{sageOffer}{(() => {
+            ) : !msg && w.archetype === "wanderingSage" ? <>
+                {/* The sage has two topics: the coast's first quest, and his Legacy offer when it waits here too. */}
+                {sageOffer}
+                <div style={choiceRow}>{sageLegacy && <button onClick={sageLegacy}>Ask about your Legacy</button>}{leaveButton}</div>
+            </> : !msg && w.verb === "quest" ? <>{(() => {
                 const epic = character.activeQuestbook;
                 if (epic) {
                     const entry = questbookEntry(epic.id);
