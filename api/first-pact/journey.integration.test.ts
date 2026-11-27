@@ -1248,7 +1248,6 @@ test('the packet waits for the Chain seal and returns a reconnected traveler to 
 });
 
 test('each side-trail handler stops queued movement, waits through reconnect and opens their own battle',async()=>{
-    const {arriveInWildArea}=await import('./_state.js');
     for(const {id:district} of JOURNEY_ROADS){
         const area=journeyArea(district+'-road')!,post=area.sites.find(s=>s.id.startsWith('spur-')&&s.watch)!;
         const [dx,dy]=post.watch!,[x,y]=post.tile,name=district+'watcher',party=JOURNEY_LOANS.map(id=>'loan:'+id);
@@ -1258,8 +1257,8 @@ test('each side-trail handler stops queued movement, waits through reconnect and
         const step=(n:number,side=0)=>[x+n*dx+side*dy,y+n*dy+side*dx];
         const [sx,sy]=step(5,lane);
         const character={name,level:50,pets:[]};
-        const start=arriveInWildArea(undefined,{...newJourney(),scene:null,scenes:['doorstep'],party,members:party.map(key=>({key,level:65})),
-            cleared:JOURNEY_ROADS.slice(0,area.district).map(r=>r.id+'-keeper'),position:{area:area.id,x:sx,y:sy}},Date.now());
+        const start={...newJourney(),scene:null,scenes:['doorstep'],party,members:party.map(key=>({key,level:65})),
+            cleared:JOURNEY_ROADS.slice(0,area.district).map(r=>r.id+'-keeper'),position:{area:area.id,x:sx,y:sy}};
         await kv.set('save:'+name,{character});
         await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:start});
         const walk=journeyWalker(name,start);
@@ -1362,6 +1361,23 @@ test('each road retains its roster and spent slots until UTC midnight across are
     const nextDay=(await move('floodbell-road',noon+86400000)).journey!;
     assert.deepEqual(nextDay.wildVisit!.slots,{});
     assert.deepEqual(Object.keys(nextDay.meadowDay!.areas),['floodbell-road']);
+});
+
+test('an older habitat roll keeps its rare animal and spent slot when the player reconnects',async()=>{
+    const {meadowSlot}=await import('../../shared/first-pact-meadows.js');
+    const area='reedglass-road', player='oldriverbank', now=Date.now();
+    const wildVisit={enteredAt:now-12000,slots:{1:'claimed-token'},rareSlots:[1]};
+    const legacy={...newJourney(),revision:7,scene:null,position:{area,x:80,y:34},wildVisit};
+    await kv.set('first-pact:'+player,{...createFirstPactProgress(),journey:legacy});
+    const recovered=(await world.actJourney(player,{},{action:'journey-state'},now)).journey!;
+    assert.equal(recovered.revision,legacy.revision);
+    assert.equal(recovered.wildVisit?.enteredAt,wildVisit.enteredAt);
+    assert.deepEqual(recovered.wildVisit?.slots,wildVisit.slots);
+    assert.equal(recovered.wildVisit?.templates?.[1],meadowSlot(area,1,[1])!.template);
+    assert.equal(recovered.wildVisit?.templates?.[0],meadowSlot(area,0,[])!.template);
+    const tomorrow=(await world.actJourney(player,{},{action:'journey-state'},now+86400000)).journey!;
+    assert.equal(tomorrow.revision,8);
+    assert.deepEqual(tomorrow.wildVisit?.slots,{});
 });
 
 test('a pending binding blocks a handler fight and a refuge save releases its orphaned encounter',async()=>{

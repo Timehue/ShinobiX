@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { roadMeadows } from '../../shared/first-pact-meadows.js';
+import { meadowSlot, roadMeadows, WILD_SLOTS } from '../../shared/first-pact-meadows.js';
 import { rollMeadowVisit } from './_wild-roster.js';
 import {GROVE_AREA, groveDay, rollGroveVisitor} from '../../shared/first-pact-grove.js';
 import type {JourneyProgress} from '../../shared/first-pact-journey.js';
@@ -90,14 +90,23 @@ export function arriveInWildArea(previous:JourneyProgress|undefined, next:Journe
     const day=groveDay(now);
     const areas={...(previous?.meadowDay?.day===day ? previous.meadowDay.areas : {})};
     const prior=previous?.wildVisit;
-    if(previous && prior?.templates && groveDay(prior.enteredAt)===day && roadMeadows(previous.position.area).length){
-        areas[previous.position.area]=prior;
+    if(previous && roadMeadows(previous.position.area).length){
+        const oldArea=previous.position.area;
+        const sameDay=previous.meadowDay ? previous.meadowDay.day===day : !prior?.enteredAt || groveDay(prior.enteredAt)===day;
+        if(sameDay){
+            // Older saves displayed a fixed habitat pair when no species IDs were stored.
+            // Materialize exactly what was on screen, including any claimed slot.
+            areas[oldArea]={
+                enteredAt:prior?.enteredAt??0,slots:prior?.slots??{},rareSlots:prior?.rareSlots??[],
+                templates:prior?.templates??Array.from({length:WILD_SLOTS},(_,slot)=>meadowSlot(oldArea,slot,prior?.rareSlots)!.template),
+            };
+        }
     }
     const area=next.position.area;
     if(area===GROVE_AREA)return visitGrove({...next,meadowDay:{day,areas}},now);
     if(!roadMeadows(area).length)return {...next,meadowDay:{day,areas},wildVisit:{enteredAt:now,slots:{}}};
     const visit=areas[area] ?? {slots:{},...rollMeadowVisit(area,randomInt)};
-    const wildVisit={...visit,enteredAt:now};
+    const wildVisit={...visit,enteredAt:previous?.position.area===area && areas[area] ? areas[area].enteredAt : now};
     areas[area]=wildVisit;
     return {...next,meadowDay:{day,areas},wildVisit};
 }

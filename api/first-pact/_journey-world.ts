@@ -177,7 +177,9 @@ export async function actJourney(playerName: string, character: Record<string,un
             p=await updateFirstPactProgress(playerName,latest=>{
                 const j=latest.journey;
                 if(!j || j.position.area!==prior.position.area || j.revision!==prior.revision)return latest;
-                return {...latest,journey:arriveInWildArea(j,{...j,revision:j.revision+1},now)};
+                const migratedInPlace=j.position.area!==GROVE_AREA && !j.meadowDay &&
+                    (!j.wildVisit?.enteredAt || groveDay(j.wildVisit.enteredAt)===today);
+                return {...latest,journey:arriveInWildArea(j,{...j,revision:j.revision+(migratedInPlace?0:1)},now)};
             },now);
         }
         const id=!isIncapacitated(character)&&dischargedJourneySession(character);
