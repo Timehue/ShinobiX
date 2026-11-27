@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { MutableRefObject } from "react";
 import type { Character } from "../types/character";
 import { presenceCharacter } from "./presence-character";
+import { journeyTab } from './journey-tab';
 import type { PresenceFrame } from "./presence-socket";
 import {
     getLocalSectorTile,
@@ -42,6 +43,7 @@ export function isRealtimePresenceLive(): boolean {
 }
 
 type UsePresenceSocketOptions = {
+    screenRef: MutableRefObject<string>;
     characterName?: string;
     characterRef: MutableRefObject<Character | null>;
     currentSectorRef: MutableRefObject<number>;
@@ -51,6 +53,7 @@ type UsePresenceSocketOptions = {
 };
 
 export function usePresenceSocket({
+    screenRef,
     characterName,
     characterRef,
     currentSectorRef,
@@ -70,6 +73,7 @@ export function usePresenceSocket({
         if (!char) return;
 
         const initialFrame: PresenceFrame = {
+            journeyTab: journeyTab(screenRef.current),
             sector: currentSectorRef.current,
             enterTown: false, // Connecting observes position; the heartbeat sends navigation intent.
             character: presenceCharacter(char),
@@ -127,5 +131,5 @@ export function usePresenceSocket({
             resetLiveSectorPlayers();
             setSocketConnected(false);
         };
-    }, [characterName, characterRef, currentSectorRef, heartbeatRef, setSocketConnected]);
+    }, [characterName, characterRef, currentSectorRef, heartbeatRef, screenRef, setSocketConnected]);
 }

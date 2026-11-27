@@ -70,6 +70,7 @@ import { imageCategoriesForScreen } from "./lib/screen-image-categories";
 import { useImageCategoryHydration } from "./lib/image-category-hydration";
 import { STUDIO_SCREEN_PRESENTATION } from "./lib/studio-screen-presentation";
 import { isRealtimePresenceLive, updateRealtimePresence, usePresenceSocket } from "./lib/use-presence-socket";
+import { journeyTab } from "./lib/journey-tab";
 import { observeRoadPosition, useRoadPositionHeartbeat } from "./lib/road-position-confirmation";
 import { heartbeatRosterFields } from "./lib/heartbeat-roster";
 import { useViewportContract } from "./lib/use-viewport-contract";
@@ -1823,6 +1824,7 @@ export default function App() {
             // presence row's sector/inBattle/travel flags, not this character; combat
             // hydrates opponents from save:<name>.
             const presenceBody = {
+                journeyTab: journeyTab(screenRef.current),
                 name: char.name,
                 sector: currentSector,
                 enterTown: screenResetsSector(screenRef.current, atTownStop(townStop.current, screenRef.current, char, currentSector)),
@@ -1836,6 +1838,7 @@ export default function App() {
             // effect and fires heartbeat() immediately, the move propagates to
             // sector-mates instantly; the 20s+ keepalive ping rides along too.
             updateRealtimePresence({
+                journeyTab: presenceBody.journeyTab,
                 sector: currentSector,
                 enterTown: presenceBody.enterTown,
                 character: presenceBody.character,
@@ -1982,6 +1985,7 @@ export default function App() {
     ]);
 
     usePresenceSocket({
+        screenRef,
         characterName: gameplayViewOpen ? character?.name : undefined,
         characterRef,
         currentSectorRef,

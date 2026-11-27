@@ -13,11 +13,14 @@ function currentVisit(name:string,now:number){
     const key=safeName(name), visit=visits.get(key);
     if(!visit)return undefined;
     const world=onlineStore.get(key,now);
-    if(visit.lastSeen+timeout<now || (world && world.lastSeenAt>=visit.lastSeen)){
+    if(visit.lastSeen+timeout<now || (world && (world.lastWorldSeenAt??world.lastSeenAt)>=visit.lastSeen)){
         visits.delete(key);
         return undefined;
     }
     return visit;
+}
+export function isJourneyKeepalive(name:string,tab:unknown,now:number){
+    return typeof tab==='string' && tab.length>0 && currentVisit(name,now)?.tab===tab;
 }
 export function journeyOccupied(j:JourneyProgress):boolean{
     if(j.scene||j.fight||j.drill||j.spar)return true;

@@ -1,4 +1,5 @@
 import { HABITATS, habitatHomecoming, hasCompleteWildlifeJournal } from '../../../shared/first-pact-wildlife';
+import {journeyTab} from '../lib/journey-tab';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { lazyWithRetry, retryDynamicImport } from '../lib/lazyWithRetry';
@@ -141,7 +142,7 @@ function Journey(props:Props){
         await warm?.warmShowdownModels(state,state.journeyEncounterId?pets.map(p=>({...p,id:'owned:'+p.id})):pets).catch(()=>undefined);
         if(alive.current&&stillCurrent()){setConcession({pending:false,error:null});setBattle({state,resumed});}
     },[]);
-    const [tab]=useState(()=>crypto.randomUUID()),[roster,setRoster]=useState<RoadRoster|null>(null);
+    const tab=journeyTab('firstPact'),[roster,setRoster]=useState<RoadRoster|null>(null);
     const [peer,setPeer]=useState(''),[invitation,setInvitation]=useState<Reply['invitation']>(null),[inviteSent,setInviteSent]=useState('');
     useEffect(()=>{apply.current=onVersionedCharacter;},[onVersionedCharacter]);
     const adopt=useCallback((data:Reply)=>{
@@ -159,7 +160,7 @@ function Journey(props:Props){
         let timer:ReturnType<typeof setTimeout>;
         async function heartbeat(){
             try{
-                if(latest.current?.progress.journey){
+                if(!document.hidden && latest.current?.progress.journey){
                     const result=await post('heartbeat');
                     if(active&&result.roster?.area===latest.current?.progress.journey?.position.area)setRoster(result.roster??null);
                     if(active){
@@ -175,7 +176,10 @@ function Journey(props:Props){
             if(active)timer=setTimeout(heartbeat,isRealtimeConnected()?12_000:2500);
         }
         timer=setTimeout(heartbeat,2500);
-        return()=>{active=false;clearTimeout(timer);cancel();if(latest.current?.progress.journey)void post('leave').catch(()=>{});};
+        const resume=()=>{if(!document.hidden && latest.current?.progress.journey && !lock.current)setRetry(n=>n+1);};
+        document.addEventListener('visibilitychange',resume);
+        return()=>{active=false;clearTimeout(timer);cancel();document.removeEventListener('visibilitychange',resume);
+            if(latest.current?.progress.journey)void post('leave').catch(()=>{});};
     },[post]);
     useEffect(()=>{
         alive.current=true;let current=true;

@@ -1338,6 +1338,10 @@ test('world arrival takes precedence over a hidden journey tab until the travele
     assert.equal(presence.journeyChallengeLocation(player,rival,now+100),null);
     presence.visitJourney(player,'foreground',road,now+200);
     presence.visitJourney(rival,'other',road,now+200);
+    assert.equal(presence.isJourneyKeepalive(player,'hidden',now+250),false);
+    const shellBeat=onlineStore.upsert({name:player,sector:1,character:{name:player},
+        journeyKeepalive:presence.isJourneyKeepalive(player,'foreground',now+250)});
+    assert.equal(shellBeat.lastWorldSeenAt,now);
     assert.equal(presence.journeyChallengeLocation(player,rival,now+300),'allowed');
     presence.heartbeatJourney(player,'hidden',road,now+44000,{});
     assert.equal(presence.journeyChallengeLocation(player,rival,now+46000),null);

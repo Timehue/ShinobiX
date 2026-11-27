@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isJourneyKeepalive } from '../first-pact/_journey-presence.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
 import { cors, parseJsonBody, safeName } from '../_utils.js';
@@ -326,6 +327,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // stamp the verified visitor IP for anti-alt overlap checks (player-ip:{name}:v2:{ip},
         // 7-day TTL, idempotent).
         let stored = onlineStore.upsert({
+            journeyKeepalive: isJourneyKeepalive(name,body.journeyTab,Date.now()),
             name,
             sector: superseded ? existing!.sector : presenceSector,
             character: slimChar as Record<string, unknown> | null,

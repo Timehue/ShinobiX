@@ -34,6 +34,7 @@ import type { PlayerRecord } from '../types/character';
 import type { WorldPosition } from '../../../shared/world-position';
 
 export type PresenceFrame = {
+    journeyTab?: string;
     sector: number;
     /** Explicit navigation intent; a stale sector-0 report is not town entry. */
     enterTown?: boolean;
