@@ -21,7 +21,7 @@ import { usePlayerGaits, useWorldModelArtBase } from '../../lib/sector-obstacles
 import { sharedAvatarFor } from '../../lib/shared-avatar';
 import { journeyFigure, journeyStepMs, pennFigure } from './journey-figures';
 
-import { journeyArt } from './journey-art';
+import { journeyArt,wildlifeDirectory } from './journey-art';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import type { loadWildModel } from './journey-wild-model';
 import { foragingAnimal, wildPose } from './journey-wild-motion';
@@ -285,7 +285,7 @@ export default function JourneyMap(props:Props){
             let image=fieldAtlases.get(template);
             if(!image){
                 if(fieldAtlases.size>=5)fieldAtlases.delete(fieldAtlases.keys().next().value!);
-                image=new Image();image.src=journeyArt[template];fieldAtlases.set(template,image);
+                image=new Image();image.src=journeyArt[template]??wildlifeDirectory+template+'.webp';fieldAtlases.set(template,image);
             }
             return image.complete&&image.naturalWidth?image:null;
         }

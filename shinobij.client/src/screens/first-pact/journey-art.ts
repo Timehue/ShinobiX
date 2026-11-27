@@ -1,1 +1,1 @@
-export {default as journeyArt} from 'virtual:journey-art-catalog';
+export {default as journeyArt,wildlifeDirectory} from 'virtual:journey-art-catalog';

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
+import { previewRootFor } from '../e2e-ports';
 import { wildSheetName } from '../../shared/first-pact-meadows';
 import { createRequire } from 'node:module';
 import starterTwoPin from '../src/data/sector-models/starter-two.json';
@@ -1410,7 +1411,8 @@ for(const visitor of [
     await expect(approach).toBeVisible();
     await page.reload();
     await expect(approach).toBeVisible();
-    const manifest=JSON.parse(await readFile(new URL('../dist/.vite/manifest.json',import.meta.url),'utf8'));
+    const preview=previewRootFor(new URL(page.url()).port);
+    const manifest=JSON.parse(await readFile(new URL('../'+preview+'/.vite/manifest.json',import.meta.url),'utf8'));
     const url=manifest['src/assets/first-pact/journey/'+wildSheetName(visitor.id)+'.webp'].file;
     await expect.poll(()=>page.evaluate(file=>performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname.endsWith('/'+file)),url)).toBe(true);
     await page.screenshot({path:info.outputPath(visitor.id+'-at-the-bank.png')});
