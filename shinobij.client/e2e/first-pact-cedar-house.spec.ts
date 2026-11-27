@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test';
 import {createFirstPactProgress} from '../../shared/first-pact-contract';
-import {newJourney} from '../../shared/first-pact-journey';
+import {JOURNEY_ROADS,newJourney} from '../../shared/first-pact-journey';
 import {GROVE_AREA} from '../../shared/first-pact-grove';
 import {installUiAuditRuntime,uiAuditSave} from './helpers/ui-audit-runtime';
 
@@ -14,6 +14,7 @@ test('the keeper admits the winner and the daily visitor can be approached from 
     j.scene=null;
     j.position={area:'tournament',x:111,y:48};
     j.party=['owned:test-fox'];
+    j.cleared=JOURNEY_ROADS.map(road=>`${road.id}-keeper`);
     await page.route('**/api/first-pact/state',async r=>{
         const body=r.request().postDataJSON();
         if(body.action==='journey-interact'&&j.finalists&&body.site==='to-'+GROVE_AREA){

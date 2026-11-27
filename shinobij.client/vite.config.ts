@@ -29,7 +29,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/first-pact-meadows.ts', ['meadowSpecies', 'scaleByName', 'meadows', 'habitats']],
     ['/src/screens/first-pact/journey-figures.ts', ['cast']],
     ['/src/screens/first-pact/journey-room-paint.ts', ['paintedRooms']],
-    ['/shared/first-pact-wildlife.ts', ['HABITATS']],
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],

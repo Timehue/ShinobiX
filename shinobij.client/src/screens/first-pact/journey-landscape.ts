@@ -41,6 +41,7 @@ function distanceToTrail(x: number, y: number, vertices: readonly Tile[]) {
 }
 
 function terrainAt(a: JourneyArea, x: number, y: number, walk: boolean, restored: boolean): Material {
+    if(a.id==='cedar-house'&&!walk)return 'bank';
     if (a.kind === 'home' || a.kind === 'rest' || a.kind === 'shrine') return walk ? 'floor' : 'wall';
     const wave = meanders(x,y);
     let water = false, ledge = false;
@@ -185,19 +186,20 @@ export function landscape(a: JourneyArea, restored: boolean): Landscape {
     if(a.id==='cedar-house'){
         // Stagger the trunks around the walking mask. Allow for the canopy
         // reaching toward the camera so the clearing and its visitor stay visible.
-        for(let row=1;row<a.height+3;row+=3)for(let col=0;col<a.width+2;col+=3){
+        for(let row=3;row<a.height;row+=3)for(let col=1;col<a.width;col+=3){
             const n=Math.sin(col*17+row*31), x=col+.9*n+(row%2), y=row+.7*Math.cos(col+row*7);
             const h=4.2+1.4*n, w=h*.81;
+            const feet=y+.88,top=Math.floor(feet-h),end=Math.ceil(feet),left=Math.floor(x+.5-w/2),right=Math.ceil(x+.5+w/2);
+            if(top<0||end>a.height||left<0||right>a.width)continue;
             let clear=true;
-            for(let ty=Math.max(0,Math.floor(y-h));ty<=Math.min(a.height-1,Math.ceil(y));ty++){
-                const start=ty*a.width;
-                if(mask.subarray(start+Math.max(0,Math.floor(x-w/2)),start+Math.min(a.width,Math.ceil(x+w/2)+1)).some(Boolean)){clear=false;break;}
+            for(let ty=top;ty<end;ty++){
+                if(mask.subarray(ty*a.width+left,ty*a.width+right).some(Boolean)){clear=false;break;}
             }
             if(clear)props.push({art:n>.45?'hatchery-alder':'hatchery-cedar',x,y,height:h,width:w});
         }
-        props.push({art:'lamp',x:10.2,y:22,width:.8,height:1.6},
-            {art:'hatchery-stones',x:24.8,y:9,width:2.1,height:.98},
-            {art:'hatchery-sedge',x:13.4,y:10.3,width:1.7,height:1.1});
+        props.push({art:'lamp',x:9,y:22,width:.8,height:1.6},
+            {art:'hatchery-stones',x:27,y:9,width:2.1,height:.98},
+            {art:'hatchery-sedge',x:11,y:10,width:1.7,height:1.1});
     }
     for(const [art,x,y,width,height,frame,state] of furniture?.props??[]){
         if(!state||restored===(state==='won'))props.push({art,x,y,width,height,frame:frame??undefined});

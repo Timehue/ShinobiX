@@ -14,6 +14,7 @@ export function journeyArtCatalog(client:string):Plugin{
     const directory=join(client,'src/assets/first-pact/journey');
     let wildlifeDirectory='/src/assets/first-pact/journey/';
     let production=false;
+    let scenery:Array<[name:string,file:string]>=[];
     return {
         configResolved(config){production=config.command==='build';},
         buildStart(){
@@ -29,15 +30,31 @@ export function journeyArtCatalog(client:string):Plugin{
             wildlifeDirectory='/'+folder;
             for(const {name,source} of sheets)this.emitFile({type:'asset',name,source,
                 fileName:folder+name,originalFileName:'src/assets/first-pact/journey/'+name});
+            // Keep each painted prop independently cacheable. Ship the small name/hash
+            // index once instead of repeating every name inside a second table of URLs.
+            const emitted=new Set<string>();
+            // The infirmary is also a CSS background. Let Vite resolve both references
+            // to its normal hashed URL so the browser reuses the same response.
+            scenery=sceneryNames().filter(name=>name!=='lowbank-infirmary').map(name=>{
+                const filename=name+'.webp',source=readFileSync(join(directory,filename));
+                const digest=createHash('sha256').update(source).digest('hex');
+                const file=digest.slice(0,12);
+                if(emitted.has(digest))return [name,file];
+                emitted.add(digest);
+                this.emitFile({type:'asset',name:filename,source,fileName:'assets/field/scenery/'+file+'.webp',
+                    originalFileName:'src/assets/first-pact/journey/'+filename});
+                return [name,file];
+            });
         },
         name:'journey-art-catalog',
         resolveId(id){if(id===registry)return '\0'+id;},
         load(id){
             if(id!=='\0'+registry)return;
-            const names=readdirSync(directory,{withFileTypes:true})
-                .filter(file=>file.isFile()&&file.name.endsWith('.webp'))
-                .map(file=>file.name.slice(0,-5))
-                .filter(name=>!name.startsWith('wild-')&&!retired.has(name)&&!name.startsWith('atlas.')&&!/^(estuary|orchard|quarry|pass)-(court|ground|joinery)$/.test(name)).sort();
+            if(production)return [PACKED_DATA_IMPORT,"import infirmary from '/src/assets/first-pact/journey/lowbank-infirmary.webp?url&no-inline';",
+                'export const wildlifeDirectory='+JSON.stringify(wildlifeDirectory)+';',
+                'const scenery='+packedDataExpression(JSON.stringify(scenery))+';',
+                "export default Object.fromEntries([['lowbank-infirmary',infirmary],...scenery.map(([name,file])=>[name,'/assets/field/scenery/'+file+'.webp'])]);"].join('\n');
+            const names=sceneryNames();
             const urls=names.map((_,i)=>'art'+i);
             const imports=names.map((name,i)=>'import '+urls[i]+' from '+JSON.stringify('/src/assets/first-pact/journey/'+name+'.webp?url&no-inline')+';');
             // File URLs are resolved by Vite. Only the compact names ship in the lazy map chunk.
@@ -46,4 +63,10 @@ export function journeyArtCatalog(client:string):Plugin{
                 'export default Object.fromEntries(names.map((name,i)=>[name,urls[i]]));'].join('\n');
         },
     };
+    function sceneryNames(){
+        return readdirSync(directory,{withFileTypes:true})
+            .filter(file=>file.isFile()&&file.name.endsWith('.webp'))
+            .map(file=>file.name.slice(0,-5))
+            .filter(name=>!name.startsWith('wild-')&&!retired.has(name)&&!name.startsWith('atlas.')&&!/^(estuary|orchard|quarry|pass)-(court|ground|joinery)$/.test(name)).sort();
+    }
 }
