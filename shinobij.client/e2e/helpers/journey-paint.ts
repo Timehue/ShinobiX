@@ -1,4 +1,3 @@
-import {readFile} from 'node:fs/promises';
 import {expect,type Page} from '@playwright/test';
 import {fieldScenery,type Tile} from '../../../shared/first-pact-journey-world';
 import {paintedRooms} from '../../src/screens/first-pact/journey-room-paint';
@@ -13,8 +12,11 @@ declare global {
 
 /** Observe draws into the visible field. A request or decoded asset alone does not count. */
 export async function observeJourneyPaint(page:Page){
-    const manifest=JSON.parse(await readFile(new URL('../../dist/.vite/manifest.json',import.meta.url),'utf8')) as
-        Record<string,{file:string}>;
+    // The runner serves an immutable build. A later build in the same checkout
+    // may already use different filenames while this browser is still walking.
+    const response=await page.request.get('/.vite/manifest.json');
+    expect(response.ok()).toBe(true);
+    const manifest=await response.json() as Record<string,{file:string}>;
     const names=Object.fromEntries(Object.entries(manifest).filter(([src])=>src.startsWith('src/assets/first-pact/journey/'))
         .map(([src,v])=>['/'+v.file,src.split('/').pop()!.replace(/\.webp$/,'')]));
     await page.addInitScript(({names,sets})=>{
