@@ -54,6 +54,7 @@ import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journ
 
 import {petEncounterActiveKey} from '../pet/_encounter-pointer.js';
 import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
+import {GROVE_AREA, groveDay} from '../../shared/first-pact-grove.js';
 
 const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
 
@@ -235,6 +236,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if(action==='journey-heartbeat'){
             const current=await readFirstPactProgress(playerName);
             return res.status(200).json({roster:current.journey?visitJourney(playerName,tab,current.journey,Date.now(),character):null,
+                ...(current.journey?.position.area===GROVE_AREA && {groveDay:groveDay(Date.now())}),
                 invitation:await roadInvitation(playerName),sparRoom:current.journey?.spar?.room??null});
         }
         if (action.startsWith('journey-')) {

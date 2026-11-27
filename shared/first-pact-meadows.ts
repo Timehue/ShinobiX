@@ -76,6 +76,7 @@ export const scaleByName:Record<string,number>={
     'Terra Porcupine':.62,'Bramble Capybara':.84,
 };
 const nameByTemplate = new Map(PET_TACTICS_IDENTITIES.map(([id,name])=>[id,name]));
+export const wildSpeciesName=(template:string)=>nameByTemplate.get(template);
 const templateByName = new Map(PET_TACTICS_IDENTITIES.map(([id,name])=>[name,id]));
 export const wildSheetName=(template:string)=>meadowSpecies[template]??'wild-'+template;
 const waders = new Set(['White Crane','Reed Heron','Pearl Crane']);

@@ -72,6 +72,7 @@ export function JourneyAtlas({ journey, marked, mark }: AtlasProps) {
             {places.map((p,i)=><option key={p.name} value={i}>{p.name}{current===i?' · here':''}</option>)}
         </select></label>
         <h3>{region.name} · {region.region}</h3>
+        {selected===6&&journey.finalists?.length && <p>Cedar House is at the east end of the market lane. The keeper opens it to tournament winners. One wild pet visits each day.</p>}
         <p>{road ? passed(selected)?road.after:reached(selected)?road.before:'Beyond the next crossing.' :
             reached(6)?'The stable yard opens onto the tournament rail. The medic waits on the west side of the green.':'The tournament roof rises above the central basin.'}</p>
         {road&&reached(selected)&&<p>{road.road} · Healer house · {road.keeper}’s shrine</p>}

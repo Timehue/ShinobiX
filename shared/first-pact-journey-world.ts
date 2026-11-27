@@ -7,6 +7,7 @@ import { journeySitePlan, siteFloor } from './first-pact-site-tiles.js';
 import { insideJourneyBuilding, placeJourneyBuildings, type JourneyBuilding } from './first-pact-buildings.js';
 
 import {roadMeadows} from './first-pact-meadows.js';
+import {GROVE_AREA, GROVE_CLEARING} from './first-pact-grove.js';
 import { HABITATS } from './first-pact-wildlife.js';
 import scenery from './first-pact-scenery.json';
 
@@ -296,6 +297,14 @@ for(const [district,tile] of [[2,[40,54]],[4,[68,60]]] as const){
     }
 }
 addVisitStops(city);
+const grove = area(GROVE_AREA, 'Cedar House', 'wayside', 6, 36, 29, [
+    trail([[12,23],[12,20],[15,18],[15,16],[18,14],[19,12]], 1),
+]);
+const [groveGate] = pair(city,[111,47],grove,[12,23],'Enter Cedar House','Return to the east lane');
+groveGate.style='grove-keeper';
+groveGate.text='“I heard the last bell from here. Well fought. Come in quietly. There’s a clearing just past the cedars.”';
+grove.sites.push({id:'visitor',name:'Forest clearing',kind:'sign',tile:GROVE_CLEARING,
+    text:'There are fresh tracks in the moss.'});
 addPracticeSite(city,[92,48]);
 for (const [i, road] of JOURNEY_ROADS.entries()) {
     TOWN_ERRANDS[road.id].forEach((stop, step) => {
@@ -360,6 +369,7 @@ export function journeyWindowScene(site: JourneySite, j: JourneyProgress) {
     return site.scene;
 }
 export function siteAvailable(site: JourneySite,j: JourneyProgress) {
+    if(site.style==='grove-keeper')return !!j.finalists?.length;
     if(site.style==='cellar-hatch')return !!j.orchardCellarOpen;
     if(site.style==='cellar-stairs')return j.cleared.includes('wick-hollow-guardian');
     return (!site.requiresScene||j.scenes.includes(site.requiresScene)) && (site.seal===undefined || journeyHasSeal(j,site.seal)) && (!site.passage || !!j.passages?.[site.passage]);
@@ -394,6 +404,7 @@ export function entersWalkingExit(area: JourneyArea, site: JourneySite, from: Ti
     return journeyDistance(threshold,to) === 0;
 }
 export function siteLockText(site: JourneySite, j: JourneyProgress) {
+    if(site.style==='grove-keeper')return 'The keeper rests a hand on the latch. “This is where the animals come to rest. Come see me when you’ve beaten the Avatar in the final bout.”';
     if(site.style==='packet-berth')return 'The landing board says “Lowbank — Chain Coast.” Someone has chalked a line through the sailing time. The pilot is still holding ships at Salt Quay.';
     if(site.style==='cellar-hatch')return WICK_HOLLOW_COPY.hatch;
     if(site.style==='cellar-stairs')return WICK_HOLLOW_COPY.stairs;
@@ -496,6 +507,7 @@ export function journeyWalkMask(a: JourneyArea, restored: boolean) {
         // Widen the actual walking mask where people work, so visitors can cross
         // the yard, circle the racks or stand alongside the signal keeper.
         switch(a.id){
+            case GROVE_AREA: clearing(...GROVE_CLEARING,6,4);break;
             case 'ropewalk': clearing(27,13,18,5);break;
             case 'moth-orchard': clearing(27,21,5,4);clearing(26,28,5,3);break;
             case 'tile-yard': clearing(18,13,10,6);clearing(29,20,4,3);break;

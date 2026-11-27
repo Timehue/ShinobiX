@@ -48,7 +48,9 @@ function artwork(key:string){
     const img=images.get(key)!;
     return img.complete && img.naturalWidth ? img : null;
 }
-import {canApproachWild,meadowSlot,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
+import {canApproachWild,meadowSlot,wildSpeciesName,WILD_ARRIVAL_GRACE_MS} from '../../../../shared/first-pact-meadows';
+import {GROVE_AREA} from '../../../../shared/first-pact-grove';
+import {paintGroveVisitor} from './journey-grove';
 
 type View={area:string;left:number;top:number;size:number;stepX:number};
 type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite};
@@ -285,7 +287,7 @@ export default function JourneyMap(props:Props){
             let image=fieldAtlases.get(template);
             if(!image){
                 if(fieldAtlases.size>=5)fieldAtlases.delete(fieldAtlases.keys().next().value!);
-                image=new Image();image.src=journeyArt[template]??wildlifeDirectory+template+'.webp';fieldAtlases.set(template,image);
+                image=new Image();image.src=template.startsWith('/')?template:journeyArt[template]??wildlifeDirectory+template+'.webp';fieldAtlases.set(template,image);
             }
             return image.complete&&image.naturalWidth?image:null;
         }
@@ -345,9 +347,10 @@ export default function JourneyMap(props:Props){
             const inset=fieldScenery[a.id]?.groundInset;
             const pad=shoreMargin(a.id);
             const overscan=room&&inset&&inset[1]<0&&inset[2]<0&&inset[3]>a.width&&inset[4]>a.height;
-            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):fieldSize;
+            const grove=a.id===GROVE_AREA;
+            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):grove?Math.max(fieldSize,w/a.width,h/(a.height*.77)):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):fieldKit&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
-            const size=paintedRoom?stepX*.76:fittedField||wharf?stepX*.77:stepX;
+            const size=paintedRoom?stepX*.76:fittedField||wharf||grove?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
             const aimX=camera(p.x,a.width,w,stepX);
             // On entering the garden, keep the roof and the person at the gate in the same shot.
@@ -368,7 +371,7 @@ export default function JourneyMap(props:Props){
             // Measure the visible person from the ground contact to the crown.
             // Furnished rooms use a closer camera than the routes and town streets.
             const figureHeight=stepX*(compactRoom?1.75:2.16);
-            const lights=paintedRoom||fittedField||wharf?artwork('slipway-light'):null;
+            const lights=paintedRoom||fittedField||wharf||grove?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
             const captions:{text:string;x:number;y:number;distance:number}[]=[];
@@ -460,7 +463,7 @@ export default function JourneyMap(props:Props){
             }else if(terrain&&!room){
                 c.save();c.scale(stepX/size,1);
                 drawFieldGround(groundPatches,c,terrain,a,restored,left,top,size,w*size/stepX,h,
-                a.kind==='city'?artwork('wickbridge-ground')??undefined:undefined);
+                a.kind==='city'||grove?artwork('wickbridge-ground')??undefined:undefined);
                 c.restore();
             }
             if(!room){
@@ -477,7 +480,7 @@ export default function JourneyMap(props:Props){
             for(let y=minY;!room&&y<=maxY;y++)for(let x=minX;x<=maxX;x++){
                 const walk=mask[y*a.width+x]===1,n=noise(x,y);
                 const surface=field.material[y*a.width+x];
-                if(!walk&&surface==='ground'&&!(inset&&x>inset[1]+1&&x<inset[1]+inset[3]-1&&y>inset[2]+1&&y<inset[2]+inset[4]-1)&&n>(district===1?.91:.955)){
+                if(!grove&&!walk&&surface==='ground'&&!(inset&&x>inset[1]+1&&x<inset[1]+inset[3]-1&&y>inset[2]+1&&y<inset[2]+inset[4]-1)&&n>(district===1?.91:.955)){
                     const rocky=district>=3&&n<.981;
                     const key=rocky?'hatchery-stones':district===5?'snow-pine':district===2?(n>.98?'hatchery-willow':'hatchery-sedge'):
                         n>.981?'hatchery-alder':district===0&&noise(y+11,x)>.68?'hatchery-willow':'hatchery-cedar';
@@ -628,6 +631,7 @@ export default function JourneyMap(props:Props){
                 if(!active&&!swimming&&!(restored&&s.kind==='job'))continue;
                 const [x,y]=swimming?[19.8,31]:s.paint??s.tile;if(x<minX-3||x>maxX+3||y<minY-3||y>maxY+3)continue;
                 let actorX=x,actorY=y,npcMoving=false;
+                if(s.style==='grove-keeper'&&siteAvailable(s,j))actorX+=1.35;
                 const home=s.kind==='animal'?HABITATS[JOURNEY_ROADS[district].id]:undefined;
                 let animalFacing=0,animalWalking=false;
                 if(swimming){
@@ -705,7 +709,10 @@ export default function JourneyMap(props:Props){
                     const distance=Math.min(journeySiteDistance(s,[p.x,p.y]),journeyDistance([actorX,actorY],[p.x,p.y]));
                     if(s.kind==='door'){
                         const to=journeyArea(s.target!.area)!;
-                        if(s.style==='packet-berth'){
+                        if(s.style==='grove-keeper'){
+                            drawFigure(a.id+'/'+s.id,'patrol',actorX,actorY,xx,yy,false,changedArea,undefined,[p.x-actorX,p.y-actorY]);
+                            hit(figureHeight*.35,figureHeight);caption='Cedar House keeper';captionY=yy-figureHeight-10;
+                        }else if(s.style==='packet-berth'){
                             if(!siteAvailable(s,j)){
                                 caption='Packet landing';
                                 if(lowbank){
@@ -759,6 +766,13 @@ export default function JourneyMap(props:Props){
                         }
                         else if(!room && s.style!=='shelter-door' && to.kind!=='rest' && to.kind!=='shrine' && to.kind!=='home' &&
                             !['rag-mill','siv-kitchen','rescue-skiff','wick-hollow'].includes(to.id))post();
+                    }else if(grove&&s.id==='visitor'){
+                        const visit=j.groveVisitor;
+                        if(visit&&!visit.token){
+                            shade(xx,yy,figureHeight*.65,figureHeight*.2);
+                            const extent=paintGroveVisitor(c,visit.template,xx,yy,figureHeight,motion.matches?0:now,Math.atan2(p.x-x,p.y-y),fieldAtlas);
+                            hit(extent*.55,extent);caption=wildSpeciesName(visit.template)??s.name;captionY=yy-extent-10;
+                        }else caption='Quiet clearing';
                     }else if(a.id==='siv-yard'&&s.id==='sill'){
                         hit(size*.8,size*2.5);captionY=yy-size*2.5;
                     }else if(s.style==='fixture'){

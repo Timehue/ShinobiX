@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { roadMeadows } from '../../shared/first-pact-meadows.js';
 import { rollMeadowVisit } from './_wild-roster.js';
+import {GROVE_AREA, groveDay, rollGroveVisitor} from '../../shared/first-pact-grove.js';
+import type {JourneyProgress} from '../../shared/first-pact-journey.js';
 import { kv } from "../_storage.js";
 import { withKvLock } from "../_lock.js";
 import { JourneyError } from "./_journey-party.js";
@@ -77,6 +79,12 @@ export async function readFirstPactProgress(playerName: string, now = Date.now()
     return normalizeFirstPactProgress(stored, now);
 }
 
+export function visitGrove(j:JourneyProgress, now:number): JourneyProgress {
+    const day=groveDay(now);
+    const visitor=j.groveVisitor?.day===day ? j.groveVisitor : {day,template:rollGroveVisitor(randomInt)};
+    return {...j,groveVisitor:visitor,wildVisit:{enteredAt:now,slots:visitor.token?{0:visitor.token}:{}}};
+}
+
 export async function updateFirstPactProgress(
     playerName: string,
     update: (current: FirstPactProgress) => FirstPactProgress,
@@ -96,8 +104,11 @@ export async function updateFirstPactProgress(
                 : normalizeFirstPactProgress(stored, now);
             const next = normalizeFirstPactProgress(update(current), now);
             if(next.journey && next.journey.position.area !== current.journey?.position.area) {
-                const animals=roadMeadows(next.journey.position.area).length ? rollMeadowVisit(next.journey.position.area,randomInt) : undefined;
-                next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{},...animals}};
+                if(next.journey.position.area===GROVE_AREA)next.journey=visitGrove(next.journey,now);
+                else {
+                    const animals=roadMeadows(next.journey.position.area).length ? rollMeadowVisit(next.journey.position.area,randomInt) : undefined;
+                    next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{},...animals}};
+                }
             }
             if (await kv.compareSet(key, stored, next, { ex: FIRST_PACT_STATE_TTL_SECONDS })) {
                 return next;

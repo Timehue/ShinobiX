@@ -31,7 +31,9 @@ function groundPatch(atlas:HTMLImageElement,a:JourneyArea,restored:boolean,ox:nu
             ink.fillStyle=fill;
             ink.fillRect(ox*pixels,oy*pixels,patch.width,patch.height);
         }
-        if(townKit && a.kind==='city' && source===15){
+        if(townKit && a.id==='cedar-house'){
+            coat(naturalPattern(ink,townKit,source===5?2:1,2,source===5?230:180));
+        }else if(townKit && a.kind==='city' && source===15){
             coat(naturalPattern(ink,townKit,0,2,175));
         }else if(townKit && a.kind==='city' && (source===5||source===4)){
             // The same moss, grit and soil continue around the shops and down the lanes.

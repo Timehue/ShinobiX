@@ -57,6 +57,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/components/pet-showdown/team-panel.tsx', ['STATUS_TITLE']],
     ['/src/components/pet-showdown/presentation-tokens.ts', ['KIND_FAMILY']],
     ['/shared/first-pact-road-walks.ts', ['ROAD_WALKS']],
+    ['/shared/first-pact-wildlife.ts', ['HABITATS']],
     ['/src/screens/first-pact/JourneyAtlas.tsx', ['tracks']],
     ['/src/screens/first-pact/JourneyMap.tsx', ['fieldNotes']],
     ['/src/generated/pet-skin-repair-revisions.ts', ['PET_SKIN_REPAIR_REVISIONS']],

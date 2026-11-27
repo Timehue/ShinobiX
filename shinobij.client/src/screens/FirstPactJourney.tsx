@@ -43,8 +43,10 @@ type Props={character:Character;sharedImages:Record<string,string>;onExit:()=>vo
     onFullscreenActiveChange?:(active:boolean)=>void;onVersionedCharacter?:(c:Character,version:number)=>boolean};
 type FieldBinding={token:string;pet:import('../types/pet').Pet};
 import {WildPetBinding} from '../lib/wild-pet-binding-loader';
+import {GROVE_AREA} from '../../../shared/first-pact-grove';
+import {wildSpeciesName} from '../../../shared/first-pact-meadows';
 type Reply={binding?:FieldBinding|null;progress:FirstPactProgress;journeyChoices:JourneyChoice[];character?:Character;_saveVersion?:number;roster?:RoadRoster;exhibition?:FirstPactExhibitionView;previousBattle?:string;
-    invitation?:{from:string;expires:number}|null;sparRoom?:string|null};
+    invitation?:{from:string;expires:number}|null;sparRoom?:string|null;groveDay?:string};
 type Panel='seal-shop'|'world'|'atlas'|'journal'|'keepsake'|'companions'|'party'|'formation'|'talk'|'rest'|'desk'|'growth'|'exit'|'traveler';
 const titleCase=(s:string)=>s[0].toUpperCase()+s.slice(1);
 async function loadSceneBook(){
@@ -162,6 +164,9 @@ function Journey(props:Props){
                     if(active&&result.roster?.area===latest.current?.progress.journey?.position.area)setRoster(result.roster??null);
                     if(active){
                         setInvitation(result.invitation);
+                        const j=latest.current?.progress.journey;
+                        if(result.groveDay && j?.position.area===GROVE_AREA && j.groveVisitor?.day!==result.groveDay
+                            && !latest.current?.binding && !lock.current)setRetry(n=>n+1);
                         if(result.sparRoom!==undefined&&result.sparRoom!==(latest.current?.progress.journey?.spar?.room??null))setRetry(n=>n+1);
                     }
                 }
@@ -514,8 +519,12 @@ function Journey(props:Props){
     const homeVisit = habitat && area.id===habitat.area && site?.id===habitat.resident
         ? habitatHomecoming(j,district.id,options) : undefined;
     const roadRecord=site?.id==='field-note'?journeyRoadNote(j,district.id):undefined;
+    const clearing=area.id===GROVE_AREA && site?.id==='visitor';
+    const grovePet=clearing?j.groveVisitor:undefined;
     const recordedHere=roadRecord==='both'||roadRecord===(journeyHasSeal(j,area.district)?'after':'before');
     const message=site&&(site.kind==='battle'&&candidate?j.cleared.includes(candidate.id)?revisitLine:keeperOpening
+        :clearing ? grovePet&&!grovePet.token ? 'The '+wildSpeciesName(grovePet.template)+' is resting in the moss. You get one encounter today. If you need Beast Seals, it will wait here until midnight UTC.'
+            : 'The visitor has gone. Another pet comes to this clearing at midnight UTC.'
         :site.kind==='animal'&&j.wildlife?.[area.id]?(area.kind==='road'?HABITATS[district.id].trail:HABITATS[district.id].sighting)
         :site.returnLine&&j.scenes.includes(site.returnLine[0])?site.returnLine[1]
         :area.id==='moth-orchard'&&site.id==='fruit'&&j.passages?.['pear-gate']?'The grower wipes flour off the latch. “Siv’s been through again. There were three cakes here when I left.”'
@@ -622,6 +631,7 @@ function Journey(props:Props){
                         ? '“You’re up against '+JOURNEY_ROUNDS[j.round].name+'. See the rail west of here? That’s where you meet.”'
                         : '“You need all six seals to take a place at the rail.”'}</p></>)}
             {panel==='talk'&&site&&<><small>{area.name}</small><h2>{site.name}</h2><p>{!siteAvailable(site,j)?(area.id==='floodbell-town'&&site.seal===0?'The boat is still uphill. Fen waits for Eda to let a tide pass.':siteLockText(site,j)):message??(site.kind==='door'?'The road continues here.':district.landmark)}</p>
+                {grovePet&&!grovePet.token&&<button disabled={busy} onClick={()=>void commitAction('wild',{area:GROVE_AREA,slot:0})}>Approach {wildSpeciesName(grovePet.template)}</button>}
                 {remembered&&<details className="journey-directions"><summary>Remember our first match?</summary><p>{remembered.reply??remembered.line}</p></details>}
                 {witnessErrand&&<details className="journey-directions">
                     <summary>{witnessErrand.step===0?'Can I give you a hand?':'Where do I go next?'}</summary>

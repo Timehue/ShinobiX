@@ -60,6 +60,7 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
         case 'tile-yard': add('tile-oven',15,6);add('home',32,18.8);break;
         case 'salt-pans': add('salt-loading-shed',29.5,21.35);break;
         case 'tournament':
+            add('siv-house',112.1,46.1);
             add('arena',62,23.9);add('workshop',22,44);add('saltwake-market',99,68);
             add('healer',29,24.8);add('market',88,24.6);
             add('home',45,22.4);add('workshop',77,22.4);

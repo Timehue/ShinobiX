@@ -461,6 +461,12 @@ The owner approved **25 Aura Stones per character across both campaigns combined
 
 No encounter pays arena currency. The level-50 gate and pet-level reward are decided. The owner approved the 15 / 5 / 5 Aura schedule, including equivalent legacy payments. A veteran with `base=true, writs=true, stable=false` keeps 20 previously paid stones. The new finale and notes add zero stones. Qualifying in all six handler regions adds five and one ledger credit, even with two simultaneous claims.
 
+### Cedar House
+
+The keeper on Tournament City’s east lane opens the house after the player’s first victory over the Avatar of the Hollow Gate. Inside, a path through the cedars leads to one mossy clearing. One pet visits each player per UTC day. Its chance to appear is 68.99% standard, 30% rare, 1% legendary and 0.01% mythic. The server chooses a woodland species within that tier. Road encounters keep their existing pools.
+
+The player can inspect the visitor, leave for Beast Seals and come back before midnight to find the same pet. Choosing **Approach** starts that day’s Wild Pet Binding encounter. A refresh resumes the encounter. Once it ends, the clearing stays empty for the rest of the day. An encounter in progress at midnight can finish before the new visitor appears. [Spawn table](../shared/first-pact-grove.ts) · [Binding and daily reset tests](../api/pet/wild-binding.test.ts)
+
 ### Delivery and asset budget
 
 The Slipway Road build ships **114 campaign images totaling 7,628,589 bytes**, leaving **371,411 bytes** of the approved artwork allowance. The five Millrace crossings share a 26,102-byte bridge painting. The forest hawk’s low pear bough uses 14,032 bytes. The orchard trees share a 174-pixel canopy image. The Passenger’s pose with the repaired coat adds 43,586 bytes. The size check counts emitted journey map images, campaign portraits, story illustrations, field notes, habitats and battle settings. The two Wickbridge sibling portraits account for 186,454 bytes. The eight battle horizons ship as WebP and both field-note sheets ship as JPEG. At their original dimensions, the ten files save 594,673 bytes. [Release size check](../scripts/check-build-size.mjs)

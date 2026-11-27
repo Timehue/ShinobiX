@@ -98,6 +98,54 @@ async function post(handler: Handler, body: Json, headers: Record<string, string
 }
 
 describe('server-authoritative wild binding', { concurrency: false }, () => {
+    it('admits an Avatar winner and keeps one bindable grove visitor through re-entry, midnight and replay',async()=>{
+        const {actJourney}=await import('../first-pact/_journey-world.js');
+        const {openMeadowBinding}=await import('../first-pact/_journey-binding.js');
+        const {GROVE_AREA,groveDay}=await import('../../shared/first-pact-grove.js');
+        const {newJourney}=await import('../../shared/first-pact-journey.js');
+        const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+        const now=Date.UTC(2026,10,27,23,59),tomorrow=now+60_000,key='first-pact:'+player;
+        const gate={area:'tournament',x:111,y:47};
+        const journey={...newJourney(),position:gate,refuge:gate,scene:null,scenes:['tournament-arrival'],party:['owned:owned-fox-001']};
+        const base={...createFirstPactProgress(now),journey};
+        await kv.del('pet-encounter-active:'+player);
+        await kv.set(key,base);
+        const enter={action:'journey-interact',revision:0,site:'to-'+GROVE_AREA};
+        await assert.rejects(actJourney(player,{},enter,now),/beaten the Avatar/);
+        await kv.set(key,{...base,journey:{...journey,finalists:journey.party}});
+        const arrived=(await actJourney(player,{},enter,now)).journey!;
+        const visitor=arrived.groveVisitor!;
+        assert.equal(visitor.day,groveDay(now));
+        await assert.rejects(openMeadowBinding(player,GROVE_AREA,0,arrived.revision,now+5000),/Step into the field/);
+        const left=(await actJourney(player,{},{action:'journey-interact',site:'to-tournament',revision:arrived.revision},now)).journey!;
+        const again=(await actJourney(player,{},{...enter,revision:left.revision},now)).journey!;
+        assert.deepEqual(again.groveVisitor,visitor);
+        // Seed the one-in-ten-thousand outcome and approach it on the server's walking grid.
+        await kv.set(key,{...base,journey:{...again,groveVisitor:{...visitor,template:'mythic-3'},position:{area:GROVE_AREA,x:19,y:11}}});
+        await assert.rejects(openMeadowBinding(player,GROVE_AREA,1,again.revision,now+5000));
+        const [a,b]=await Promise.all([1,2].map(()=>openMeadowBinding(player,GROVE_AREA,0,again.revision,now+5000)));
+        assert.equal(a.binding.token,b.binding.token);
+        assert.equal(a.binding.pet.name,'Solar Stag');
+        const state=()=>actJourney(player,{},{action:'journey-state'},tomorrow);
+        assert.equal((await state()).journey!.groveVisitor?.day,groveDay(now),'a pending encounter survives midnight');
+        const start=await post(wildHandler,{action:'start',token:a.binding.token,petId:'owned-fox-001'});
+        assert.equal(start.status,200);
+        assert.deepEqual((start.body.state as Json).journeyWildPlace,{area:GROVE_AREA,habitat:'forest'});
+        const capture={action:'capture',token:a.binding.token,sealId:'beast-seal-reinforced',attemptId:'cedar_binding_once'};
+        assert.equal((await post(wildHandler,capture)).status,200);
+        await post(wildHandler,capture);
+        await assert.rejects(openMeadowBinding(player,GROVE_AREA,0,a.progress.journey!.revision,now+7000),/already left/);
+        const saved=await kv.get<{character:{pets:Json[]}}>('save:'+player);
+        assert.equal(saved!.character.pets.filter(p=>p.id===a.binding.pet.id).length,1);
+        const back=(await actJourney(player,{},{action:'journey-refuge',revision:a.progress.journey!.revision},now+8000)).journey!;
+        const spent=(await actJourney(player,{},{...enter,revision:back.revision},now+9000)).journey!;
+        assert.equal(spent.groveVisitor?.token,a.binding.token);
+        await assert.rejects(openMeadowBinding(player,GROVE_AREA,0,spent.revision,now+15000),/already left/);
+        const fresh=(await state()).journey!;
+        assert.equal(fresh.groveVisitor?.day,groveDay(tomorrow));
+        assert.equal(fresh.groveVisitor?.token,undefined);
+        assert.deepEqual((await state()).journey!.groveVisitor,fresh.groveVisitor);
+    });
     for(const rare of [false,true])it('binds a '+(rare?'rare swimmer from the bank':'standard clearing pet')+' once with a Beast Seal',async()=>{
         const {openMeadowBinding}=await import('../first-pact/_journey-binding.js');
         const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');

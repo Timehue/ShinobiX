@@ -7,6 +7,7 @@ import {JourneyError} from './_journey-party.js';
 import type {FirstPactProgress} from '../../shared/first-pact-contract.js';
 import {meadowSlot, canApproachWild, WILD_ARRIVAL_GRACE_MS} from '../../shared/first-pact-meadows.js';
 import {PET_CATALOG} from '../pet/_catalog.js';
+import {GROVE_AREA, GROVE_CLEARING, groveDay} from '../../shared/first-pact-grove.js';
 import {rollOwnedPetTrait} from '../pet/_owned-pet.js';
 import {petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS} from '../pet/_encounter-pointer.js';
 
@@ -25,26 +26,33 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
 async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revision:unknown,now:number) {
     const key=firstPactStateKey(player),stored=await kv.get<FirstPactProgress>(key),j=stored?.journey;
     if(!j || area!==j.position.area || typeof rawSlot!=='number')throw new JourneyError('This trail is no longer here.');
+    const grove=area===GROVE_AREA;
+    if(grove && (!j.finalists?.length || rawSlot!==0 || !j.groveVisitor))throw new JourneyError('The keeper has closed the gate.');
     const animal=meadowSlot(j.position.area,rawSlot,j.wildVisit?.rareSlots,j.wildVisit?.templates);
-    if(!animal)throw new JourneyError('There is no wild pet at that spot.');
+    if(!grove&&!animal)throw new JourneyError('There is no wild pet at that spot.');
     const visit=j.wildVisit??{enteredAt:0,slots:{}};
-    const prior=visit.slots[rawSlot];
+    const prior=grove?j.groveVisitor?.token:visit.slots[rawSlot];
     if(prior){
         const binding=await pendingMeadowBinding(player,stored);
         if(binding?.token===prior)return {progress:stored,binding};
         throw new JourneyError('That animal has already left the field.');
     }
+    const day=groveDay(now);
+    if(grove && j.groveVisitor?.day!==day)throw new JourneyError('A new day has begun in the clearing. Check the tracks again.');
+    const habitat=animal?.terrain??'forest';
+    const inReach=animal?canApproachWild(animal,j.position.x,j.position.y)
+        :Math.abs(j.position.x-GROVE_CLEARING[0])+Math.abs(j.position.y-GROVE_CLEARING[1])<=1;
     if(j.revision!==revision || j.scene || j.fight || j.drill || j.spar || j.lastResult || !j.party.length ||
-        now-visit.enteredAt<WILD_ARRIVAL_GRACE_MS || !canApproachWild(animal,j.position.x,j.position.y))
-        throw new JourneyError(animal.terrain==='water'?'Approach the animal from its bank.':'Step into the field and approach the animal.');
-    const day=new Date(now).toISOString().slice(0,10);
+        now-visit.enteredAt<WILD_ARRIVAL_GRACE_MS || !inReach)
+        throw new JourneyError(habitat==='water'?'Approach the animal from its bank.':'Step into the field and approach the animal.');
     if(await wildEncounterLimitReached(player,day))throw new JourneyError('Daily wild-pet search limit reached. Searches reset at midnight UTC.',429);
-    const template=PET_CATALOG[animal.template];
-    if(!template || template.rarity!==animal.rarity || template.wildSpawnable===false)throw new JourneyError('That species is unavailable.');
+    const template=PET_CATALOG[grove?j.groveVisitor!.template:animal!.template];
+    if(!template || animal&&template.rarity!==animal.rarity || template.wildSpawnable===false)throw new JourneyError('That species is unavailable.');
     const token=randomBytes(20).toString('hex'),requestId='pactwild_'+token;
     const pet:Record<string,unknown>={...template,id:template.id+'-'+now,trait:rollOwnedPetTrait(template.rarity,randomInt)};
-    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot,journeyHabitat:animal.terrain};
-    const progress={...stored,journey:{...j,revision:j.revision+1,wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
+    const proof={playerName:player,token,pet,requestId,sector:0,mintedAt:now,battleRequired:true,journeyArea:area,journeySlot:rawSlot,journeyHabitat:habitat};
+    const progress={...stored,journey:{...j,revision:j.revision+1,...(grove&&{groveVisitor:{...j.groveVisitor!,token}}),
+        wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
     const ex=PET_ENCOUNTER_POINTER_TTL_SECONDS;
     if(!kv.compareSetMany)throw new JourneyError('Wild encounters are temporarily unavailable.',503);
     const ok=await kv.compareSetMany([

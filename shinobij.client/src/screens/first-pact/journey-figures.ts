@@ -27,6 +27,7 @@ const scenery = new Set(['Tournament rail','Siv’s front door','Shared wick','L
     'Well rope','Empty berth','Two posts','Two weather slips','Bell tower slit']);
 
 export function journeyFigure(site: JourneySite): string | undefined {
+    if(site.style==='grove-keeper')return 'patrol';
     if(site.style==='turtle'||site.style==='practice-post')return;
     if (scenery.has(site.name) || ['bed','shelter','bunk','kiln-bed'].includes(site.id)) return;
     if (site.kind === 'desk') return 'chronicle-scribe';
