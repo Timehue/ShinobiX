@@ -6,7 +6,8 @@ import { createServer as httpServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import sharp from 'sharp';
-import { meadowSpecies } from '../shared/first-pact-meadows';
+import { scaleByName, wildSheetName } from '../shared/first-pact-meadows';
+import { PET_TACTICS_IDENTITIES } from '../shared/pet-tactics-catalog';
 
 const root=resolve('shinobij.client/public');
 const output=resolve('shinobij.client/src/assets/first-pact/journey');
@@ -31,30 +32,53 @@ try{
     const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
     try{
         const page=await browser.newPage();
+        await page.addInitScript('globalThis.__name = fn => fn');
         await page.goto('http://127.0.0.1:'+(server.address() as AddressInfo).port);
-        for(const [key,{template:species}] of Object.entries(meadowSpecies)){
-            if(process.argv.length>2&&!process.argv.slice(2).includes(key))continue;
-            const cell=key==='rabbit'?88:key==='heron'?144:112;
+        for(const [species,name] of PET_TACTICS_IDENTITIES){
+            if(!Object.hasOwn(scaleByName,name))continue;
+            const key=wildSheetName(species);
+            if(process.argv.length>2&&!process.argv.slice(2).some(arg=>arg===key||arg===species))continue;
+            const cell=Math.ceil((scaleByName[name]*82+12)/4)*4;
             const png=await page.evaluate(async ({species,cell})=>{
                 const {loadWildModel}=await import('/model.js');
-                const controller=new AbortController(),paint=await loadWildModel(species,controller.signal);
+                const controller=new AbortController(),pixels=320;
+                const paint=await loadWildModel(species,controller.signal,pixels);
                 const sheet=document.createElement('canvas');sheet.width=sheet.height=8*cell;
-                const c=sheet.getContext('2d')!;
+                const out=sheet.getContext('2d')!;
+                out.imageSmoothingQuality='high';
+                const scratch=document.createElement('canvas');scratch.width=scratch.height=pixels;
+                const ctx=scratch.getContext('2d',{willReadFrequently:true})!;
+                const bounds=Array.from({length:8},()=>({l:pixels,t:pixels,r:0,b:0}));
                 let now=0;
+                function pose(face:number,row:number){
+                    const frame=paint(now+=125,row>=4,face*Math.PI/4,false,(row%4)/4);
+                    if(!frame)throw Error('Missing model frame for '+species);
+                    return frame;
+                }
                 try{
+                    // Find the visible animal, including its whole gait, independently for each heading.
+                    // One common pixel scale keeps it from growing as it turns or breathing at every step.
                     for(let face=0;face<8;face++)for(let row=0;row<8;row++){
-                        now+=125;
-                        const frame=paint(now,row>=4,face*Math.PI/4,false);
-                        if(!frame)throw Error('The roster model returned an empty frame');
-                        c.drawImage(frame,face*cell,row*cell,cell,cell);
+                        ctx.clearRect(0,0,pixels,pixels);ctx.drawImage(pose(face,row),0,0);
+                        const rgba=ctx.getImageData(0,0,pixels,pixels).data,b=bounds[face];
+                        let ink=0;
+                        for(let y=0;y<pixels;y++)for(let x=0;x<pixels;x++){
+                            if(rgba[(y*pixels+x)*4+3]<24)continue;
+                            b.l=Math.min(b.l,x);b.r=Math.max(b.r,x);b.t=Math.min(b.t,y);b.b=Math.max(b.b,y);ink++;
+                        }
+                        if(!ink)throw Error('Empty silhouette '+species+' '+face+'/'+row);
+                    }
+                    const span=Math.max(...bounds.map(b=>Math.max(b.r-b.l+1,b.b-b.t+1)));
+                    const ratio=(cell-4)/span;
+                    for(let face=0;face<8;face++)for(let row=0;row<8;row++){
+                        const b=bounds[face],w=b.r-b.l+1,h=b.b-b.t+1;
+                        out.drawImage(pose(face,row),b.l,b.t,w,h,(face+.5)*cell-w*ratio/2,(row+1)*cell-2-h*ratio,w*ratio,h*ratio);
                     }
                 }finally{controller.abort();}
                 return sheet.toDataURL('image/png').split(',')[1];
             },{species,cell});
-            const data=Buffer.from(png,'base64'),raw=await sharp(data).ensureAlpha().raw().toBuffer();
-            if(!raw.some((v,i)=>i%4===3&&v>200))throw Error('Transparent '+key+' sheet');
-            await sharp(data).webp({quality:68,alphaQuality:88}).toFile(resolve(output,'slipway-'+key+'.webp'));
-            console.log(key,cell+' px cells, eight headings, four idle and four walking frames');
+            const {size}=await sharp(Buffer.from(png,'base64')).webp({quality:72,alphaQuality:92}).toFile(resolve(output,key+'.webp'));
+            console.log(key,cell+' px cells',size+' installed bytes');
         }
     }finally{await browser.close();}
 }finally{server.closeAllConnections();server.close();}

@@ -162,6 +162,7 @@ export function floodbellFlock(){
 }
 export function paintPet(c:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,extent:number,angle:number,walk:boolean,now:number){
     const unit=img.naturalWidth/8,face=(Math.round(angle*4/Math.PI)+8)%8,frame=(walk?4:0)+Math.floor(now/(walk?155:290))%4;
-    c.drawImage(img,unit*face,unit*frame,unit,unit,x-extent*.85,y-extent*1.16,extent*1.7,extent*1.7);
+    const side=extent*unit/(unit-4), inset=2*side/unit;
+    c.drawImage(img,unit*face,unit*frame,unit,unit,x-side/2,y-side+inset,side,side);
 }
 

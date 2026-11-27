@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
+import { wildSheetName } from '../../shared/first-pact-meadows';
 import { createRequire } from 'node:module';
 import starterTwoPin from '../src/data/sector-models/starter-two.json';
 import {
@@ -1409,7 +1410,9 @@ for(const visitor of [
     await expect(approach).toBeVisible();
     await page.reload();
     await expect(approach).toBeVisible();
-    await expect.poll(()=>page.evaluate(id=>performance.getEntriesByType('resource').some(e=>e.name.includes('/pet-rally/'+id+'.webp')),visitor.id)).toBe(true);
+    const manifest=JSON.parse(await readFile(new URL('../dist/.vite/manifest.json',import.meta.url),'utf8'));
+    const url=manifest['src/assets/first-pact/journey/'+wildSheetName(visitor.id)+'.webp'].file;
+    await expect.poll(()=>page.evaluate(file=>performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname.endsWith('/'+file)),url)).toBe(true);
     await page.screenshot({path:info.outputPath(visitor.id+'-at-the-bank.png')});
     if(info.project.name==='chromium-mobile')await approach.tap();
     else await page.keyboard.press('e');

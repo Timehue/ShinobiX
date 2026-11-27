@@ -1,13 +1,24 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
+import sharp from 'sharp';
+import {fileURLToPath} from 'node:url';
 import {existsSync} from 'node:fs';
 import {PET_CATALOG} from '../../../../api/pet/_catalog';
 import {journeyAreas,journeyWalkMask} from '../../../../shared/first-pact-journey-world';
 import {journeyPath} from '../../../../shared/first-pact-path';
-import {canApproachWild,meadowSlot,inMeadow,rollRareSlots,WILD_RARE_PERCENT} from '../../../../shared/first-pact-meadows';
+import {canApproachWild,meadowSlot,inMeadow,scaleByName,rollRareSlots,WILD_RARE_PERCENT} from '../../../../shared/first-pact-meadows';
 import {rollMeadowVisit} from '../../../../api/first-pact/_wild-roster';
-import {floodbellFlock} from './journey-floodbell';
+import {floodbellFlock,paintPet} from './journey-floodbell';
 import {landscape} from './journey-landscape';
+
+it('draws two animals from one sheet with independent headings, actions and grounded body size',()=>{
+    const draws:number[][]=[];
+    const ctx={drawImage:(_image:unknown,...args:number[])=>draws.push(args)} as unknown as CanvasRenderingContext2D;
+    const atlas={naturalWidth:384} as HTMLImageElement;
+    paintPet(ctx,atlas,30,50,44,Math.PI/2,true,155);
+    paintPet(ctx,atlas,70,90,44,-Math.PI/2,false,0);
+    assert.deepEqual(draws,[[96,240,48,48,6,4,48,48],[288,0,48,48,46,44,48,48]]);
+});
 
 it('rolls each slot independently with four rare outcomes out of a hundred',()=>{
     assert.equal(WILD_RARE_PERCENT,4);
@@ -17,7 +28,7 @@ it('rolls each slot independently with four rare outcomes out of a hundred',()=>
     for(let roll=0;roll<100;roll++)assert.equal(rollRareSlots(()=>roll).length,roll<4?5:0);
 });
 
-it('every local pool rolls its exact catalog identity, with an available model and atlas',()=>{
+it('every local pool rolls its exact catalog identity with calibrated directional art',async()=>{
     const found=new Set<string>();
     for(const area of journeyAreas().filter(a=>a.kind==='road')){
         for(const percent of [3,4]){
@@ -39,6 +50,24 @@ it('every local pool rolls its exact catalog identity, with an available model a
                     assert.notEqual(definition.wildSpawnable,false);
                     if(found.has(id))continue;
                     found.add(id);
+                    assert.ok(Object.hasOwn(scaleByName,pet.name)&&Number.isFinite(pet.scale),pet.name);
+                    const file=new URL('../../assets/first-pact/journey/'+pet.sheet+'.webp',import.meta.url);
+                    const {data,info}=await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+                    const cell=info.width/8;
+                    assert.ok(Number.isInteger(cell)&&info.height===info.width,pet.name);
+                    let span=0;
+                    for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+                        let left=cell,top=cell,right=-1,bottom=-1;
+                        for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
+                            if(data[((row*cell+y)*info.width+col*cell+x)*4+3]<24)continue;
+                            left=Math.min(left,x);right=Math.max(right,x);
+                            top=Math.min(top,y);bottom=Math.max(bottom,y);
+                        }
+                        assert.ok(right>=left&&bottom>=top,pet.name+' missing pose '+col+'/'+row);
+                        span=Math.max(span,right-left+1,bottom-top+1);
+                    }
+                    assert.ok(span>=.88*(cell-4)&&span<=cell,pet.name+' visible span '+span+'/'+cell);
+
                     for(const asset of ['pet-models/roster/'+id+'.glb','pet-rally/'+id+'.webp']){
                         assert.ok(existsSync(new URL('../../../public/'+asset,import.meta.url)),asset);
                     }
@@ -46,6 +75,9 @@ it('every local pool rolls its exact catalog identity, with an available model a
             }
         }
     }
+    assert.equal(scaleByName['Tide Otter'],scaleByName['River Otter']);
+    assert.equal(scaleByName['Ironback Turtle'],scaleByName['Stone Turtle']);
+    assert.equal(found.size,Object.keys(scaleByName).length);
     // These catalog animals need terrain or buildings outside the authored road habitats.
     const outside=new Set(['Black Cat','Sand Snake','Temple Gecko','Ember Mole','Scorch Skink','Magma Pup','Dune Armadillo',
         'Dune Viper','Shrine Salamander','Magma Hyena','Scoria Mongoose','Frost Seal','Coral Serval','Glacier Marten','Static Meerkat']);

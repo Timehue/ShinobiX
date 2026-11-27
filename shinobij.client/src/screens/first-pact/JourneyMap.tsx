@@ -279,23 +279,13 @@ export default function JourneyMap(props:Props){
         let frame=0,last=0,bridgeStep=0,spinnerStep=0,workStep=0,workTime=0;
         let animal=foragingAnimal();
         const flock=floodbellFlock();
-        let fieldTemplate:string|undefined, fieldModelRequest:AbortController|undefined;
-        let fieldModelFrame:Awaited<ReturnType<typeof loadWildModel>>;
-        function showFieldModel(template?:string){
-            if(template===fieldTemplate)return;
-            fieldModelRequest?.abort();fieldModelFrame=undefined;fieldTemplate=template;
-            if(!template)return;
-            const request=new AbortController();fieldModelRequest=request;
-            void import('./journey-wild-model').then(m=>request.signal.aborted?undefined:m.loadWildModel(template,request.signal))
-                .then(frame=>{if(!request.signal.aborted)fieldModelFrame=frame;}).catch(()=>{/* Use this species' baked model atlas. */});
-        }
-        // Retain at most one visit's worth of decoded fallback atlases on small devices.
+        // Only decode sheets encountered on this visit. Each actor supplies its own pose.
         const fieldAtlases=new Map<string,HTMLImageElement>();
         function fieldAtlas(template:string){
             let image=fieldAtlases.get(template);
             if(!image){
                 if(fieldAtlases.size>=5)fieldAtlases.delete(fieldAtlases.keys().next().value!);
-                image=new Image();image.src='/pet-rally/'+template+'.webp';fieldAtlases.set(template,image);
+                image=new Image();image.src=journeyArt[template];fieldAtlases.set(template,image);
             }
             return image.complete&&image.naturalWidth?image:null;
         }
@@ -321,7 +311,7 @@ export default function JourneyMap(props:Props){
             const changedArea=p.area!==a.id;
             const passage=a.id==='tile-yard'?'tile-hoist':a.id==='moth-orchard'?'pear-gate':null;
             if(changedArea){
-                clearJourneyPlates();showFieldModel();fieldAtlases.clear();
+                clearJourneyPlates();fieldAtlases.clear();
                 arrived=now;attemptAt=-Infinity;selectedWild.current=undefined;
                 const at:Tile=[j.position.x,j.position.y];
                 // The saved halt tile restores the meeting, even if the page closed mid-stride.
@@ -905,9 +895,6 @@ export default function JourneyMap(props:Props){
                 let visible=0;
                 const awake=!live.current.locked && now-arrived>WILD_ARRIVAL_GRACE_MS && !document.hidden;
                 const animals=flock(p.x,p.y,live.current.locked?0:dt,mask,a,awake,j.wildVisit?.slots??{},j.wildVisit?.rareSlots,j.wildVisit?.enteredAt,j.wildVisit?.templates);
-                const modelActors=animals.filter(pet=>!pet.sheet&&sx(pet.x)>=0&&sx(pet.x)<=w&&sy(pet.y)>=0&&sy(pet.y)<=h);
-                const model=modelActors.find(pet=>pet.rarity==='rare')??modelActors.find(pet=>pet.template===fieldTemplate)??modelActors[0];
-                showFieldModel(window.WebGL2RenderingContext&&!journeyDisplayProfile(w,window.devicePixelRatio).lowTierOnly?model?.template:undefined);
                 let closest=Infinity;
                 for(const pet of animals){
                     const swimming=pet.terrain==='water',near=Math.hypot(pet.x-p.x,pet.y-p.y);
@@ -922,24 +909,16 @@ export default function JourneyMap(props:Props){
                     const extent=figureHeight*pet.scale;
                     if(xx < -extent || xx>w+extent || yy<0 || yy>h+extent)continue;
                     const rare=pet.rarity==='rare';
-                    const sheet=pet.sheet?artwork('slipway-'+pet.sheet):fieldAtlas(pet.template);
-                    if(!sheet&&!(fieldModelFrame&&fieldTemplate===pet.template))continue;
+                    const sheet=fieldAtlas(pet.sheet);
+                    if(!sheet)continue;
                     if(xx>=0&&xx<=w&&yy>=extent&&yy<=h)visible++;
                     objects.push({depth:pet.y,draw:()=>{
-                        const frame=fieldTemplate===pet.template?fieldModelFrame?.(now,pet.moving,pet.angle,motion.matches):undefined;
                         c.save();
                         if(swimming){
-                            const swell=motion.matches?1:1+.12*Math.sin(now/480+pet.slot);
-                            c.strokeStyle='#c8e3d8aa';c.lineWidth=Math.max(1,size*.032);
-                            c.beginPath();c.ellipse(xx,yy,extent*.36*swell,extent*.085*swell,0,0,Math.PI*2);c.stroke();
                             c.beginPath();c.rect(xx-extent,yy-extent*2,extent*2,extent*2);c.clip();
                         }else shade(xx,yy,extent*.65,extent*.22);
                         const feet=yy+(swimming?extent*(pet.wades?.12:.28):0);
-                        if(frame)c.drawImage(frame,xx-extent*.85,feet-extent*1.16,extent*1.7,extent*1.7);
-                        else if(sheet&&!pet.sheet){
-                            const cell=sheet.naturalHeight,pose=pet.moving?Math.floor(clock/155+pet.slot)%4:4;
-                            c.drawImage(sheet,pose*cell,0,cell,cell,xx-extent*.52,feet-extent,extent*1.04,extent);
-                        }else if(sheet)paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving,clock+pet.slot*184);
+                        paintPet(c,sheet,xx,feet,extent,pet.angle,pet.moving,clock+pet.slot*184);
                         c.restore();
                         figures.push({wild:pet.slot,left:xx-extent*.5,right:xx+extent*.5,top:yy-extent,bottom:yy+3});
                         if(pet.alert||selectedWild.current===pet.slot||rare&&near<5)captions.push({text:pet.name+(rare?' · Rare':'')+(pet.alert?' · On guard':''),x:xx,y:yy-extent-12,distance:0});
@@ -1041,7 +1020,7 @@ export default function JourneyMap(props:Props){
                 c.restore();
             }
         }
-        frame=requestAnimationFrame(paint);return()=>{cancelAnimationFrame(frame);showFieldModel();clearJourneyPlates();};
+        frame=requestAnimationFrame(paint);return()=>{cancelAnimationFrame(frame);clearJourneyPlates();};
     },[faceHandler,stopWalking]);
     const {journey:j}=props,a=journeyArea(j.position.area)!;
     const focus=focusSite&&a.sites.includes(focusSite)?focusSite:undefined;

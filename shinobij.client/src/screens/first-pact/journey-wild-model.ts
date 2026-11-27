@@ -4,7 +4,7 @@ import { WARFRONT_PET_LOD_MANIFEST } from '../../generated/pet-warfront-lod-mani
 import { stablePetModelPresentationBounds } from '../../lib/pet-model-bounds';
 
 /** One transparent model frame is composited with the map's ordinary depth-sorted actors. */
-export async function loadWildModel(template:string, signal:AbortSignal){
+export async function loadWildModel(template:string, signal:AbortSignal,pixels=160){
     const source='/pet-models/roster/'+template+'.glb';
     const entry=WARFRONT_PET_LOD_MANIFEST[source as keyof typeof WARFRONT_PET_LOD_MANIFEST];
     const response=await fetch(entry?.lodUrl??source,{signal});
@@ -35,7 +35,7 @@ export async function loadWildModel(template:string, signal:AbortSignal){
     if(signal.aborted){dispose();return;}
     try{
         renderer=new WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:true});
-        renderer.setSize(160,160,false);
+        renderer.setSize(pixels,pixels,false);
         renderer.setClearColor(0,0);
         const scene=new Scene(),pivot=new Group();
         const {fit,groundY}=stablePetModelPresentationBounds(model);
@@ -57,13 +57,14 @@ export async function loadWildModel(template:string, signal:AbortSignal){
         let previous=-Infinity,previousPose='';
         const canvas=renderer.domElement;
         signal.addEventListener('abort',dispose,{once:true});
-        return (now:number,moving:boolean,facing:number,still:boolean)=>{
+        return (now:number,moving:boolean,facing:number,still:boolean,phase?:number)=>{
             if(!renderer || renderer.getContext().isContextLost())return;
             const pose=moving&&walk?walk:idle;
             if(pose && previousPose!==pose.name){mixer.stopAllAction();mixer.clipAction(pose).reset().play();previousPose=pose.name;}
             if(now-previous>=80 && (!still || previous===-Infinity || pivot.rotation.y!==facing)){
                 pivot.rotation.y=facing;
-                mixer.update(still?0:Math.min(.1,(now-previous)/1000));
+                if(phase!==undefined&&pose)mixer.setTime(phase*pose.duration);
+                else mixer.update(still?0:Math.min(.1,(now-previous)/1000));
                 renderer.render(scene,camera);previous=now;
             }
             return canvas;
