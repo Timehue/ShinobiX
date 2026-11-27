@@ -10,13 +10,23 @@ declare global {
     }
 }
 
-/** Observe draws into the visible field. A request or decoded asset alone does not count. */
-export async function observeJourneyPaint(page:Page){
+async function previewManifest(page:Page){
     // The runner serves an immutable build. A later build in the same checkout
     // may already use different filenames while this browser is still walking.
     const response=await page.request.get('/.vite/manifest.json');
     expect(response.ok()).toBe(true);
-    const manifest=await response.json() as Record<string,{file:string}>;
+    return await response.json() as Record<string,{file:string}>;
+}
+
+export async function journeySceneryPath(page:Page,name:string){
+    const manifest=await previewManifest(page), source='src/assets/first-pact/journey/'+name+'.webp';
+    expect(manifest[source],source+' is present in the preview manifest').toBeDefined();
+    return '/'+manifest[source].file;
+}
+
+/** Observe draws into the visible field. A request or decoded asset alone does not count. */
+export async function observeJourneyPaint(page:Page){
+    const manifest=await previewManifest(page);
     const names=Object.fromEntries(Object.entries(manifest).filter(([src])=>src.startsWith('src/assets/first-pact/journey/'))
         .map(([src,v])=>['/'+v.file,src.split('/').pop()!.replace(/\.webp$/,'')]));
     await page.addInitScript(({names,sets})=>{

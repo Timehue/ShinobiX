@@ -20,7 +20,7 @@ import { journeySitePlan, siteFloor } from "../../shared/first-pact-site-tiles";
 import { TOWN_ERRANDS, TOWN_WORKERS } from "../../shared/first-pact-town-errands";
 import { ROAD_WALKS } from "../../shared/first-pact-road-walks";
 import { HABITATS } from "../../shared/first-pact-wildlife";
-import {groundRegistration,observeJourneyPaint,screenTile} from './helpers/journey-paint';
+import {groundRegistration,journeySceneryPath,observeJourneyPaint,screenTile} from './helpers/journey-paint';
 import { journeyFigure } from "../src/screens/first-pact/journey-figures";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
@@ -76,7 +76,7 @@ test('both wheels can travel from the opened cart bay down the switchback',async
 test('the blue kitchen door is visible from the lane and names itself within reach',async({page,isMobile},info)=>{
     const save=uiAuditSave();save.character={...save.character,level:50};
     await installUiAuditRuntime(page,save);
-    await page.addInitScript(()=>{
+    await page.addInitScript(housePath=>{
         localStorage.setItem('lastScreen.v1','firstPact');
         const paint={door:false,house:false};
         Object.assign(window,{wickbridgePaint:paint});
@@ -86,14 +86,14 @@ test('the blue kitchen door is visible from the lane and names itself within rea
             return Reflect.apply(fn,ctx,args);
         }});
         proto.drawImage=new Proxy(proto.drawImage,{apply(fn,ctx,args){
-            if(ctx.canvas.closest('.journey-field')&&args[0] instanceof HTMLImageElement&&args[0].src.includes('siv-house')){
+            if(ctx.canvas.closest('.journey-field')&&args[0] instanceof HTMLImageElement&&new URL(args[0].currentSrc).pathname===housePath){
                 paint.house=true;
                 const [,left,top,width,height]=args;
                 Object.assign(window,{blueDoor:{x:left+width*.36,y:top+height*.75}});
             }
             return Reflect.apply(fn,ctx,args);
         }});
-    });
+    },await journeySceneryPath(page,'siv-house'));
     const progress=createFirstPactProgress();
     const journey=progress.journey={...newJourney(),scene:null,cleared:['floodbell-keeper','lanternwood-keeper'],
         position:{area:'lanternwood-town',x:48,y:44},party:JOURNEY_LOANS.map(id=>'loan:'+id)};
@@ -1473,18 +1473,18 @@ for(const berth of [
     test.slow();
     const save=uiAuditSave();save.character={...save.character,level:50};
     const runtime=await installUiAuditRuntime(page,save);
-    await page.addInitScript(()=>{
+    await page.addInitScript(ferryPath=>{
         localStorage.setItem('lastScreen.v1','firstPact');
         const draw=CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage=new Proxy(draw,{apply(fn,ctx,args){
             const [image,x,y,w,h]=args;
-            if(ctx.canvas.closest('.journey-field')&&image instanceof HTMLImageElement&&image.src.includes('ferry-boat')&&args.length===5){
+            if(ctx.canvas.closest('.journey-field')&&image instanceof HTMLImageElement&&new URL(image.currentSrc).pathname===ferryPath&&args.length===5){
                 const p=ctx.getTransform().transformPoint({x:x+w*.5,y:y+h*.52});
                 Object.assign(window,{paintedFerry:{x:p.x*ctx.canvas.clientWidth/ctx.canvas.width,y:p.y*ctx.canvas.clientHeight/ctx.canvas.height}});
             }
             return Reflect.apply(fn,ctx,args);
         }});
-    });
+    },await journeySceneryPath(page,'ferry-boat'));
     const progress=createFirstPactProgress(),area=journeyArea(berth.area)!;
     const crossing=area.sites.find(s=>s.target?.area===berth.destination)!;
     const journey=progress.journey={...newJourney(),scene:null,cleared:[berth.district+'-keeper'],party:JOURNEY_LOANS.map(id=>'loan:'+id),
