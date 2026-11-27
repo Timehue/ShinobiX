@@ -160,7 +160,9 @@ export function lockTacticsLeads(session: TacticsSession, seat: TacticsSeat, val
         throw new TacticsError('Your lead selection is already locked.', 409);
     }
     if (session.phase !== 'preview' || now >= session.deadline) throw new TacticsError('Lead selection is closed.', 409);
-    if (!Array.isArray(value) || value.length !== 2 || value.some(v => !Number.isSafeInteger(v) || v < 0 || v > 3) || new Set(value).size !== 2) throw new TacticsError('Choose two distinct leads.');
+    const teamSize=isArena(session) ? session.arenaTeams![seat]!.length : 4;
+    const required=Math.min(2,teamSize);
+    if (!Array.isArray(value) || value.length !== required || value.some(v => !Number.isSafeInteger(v) || v < 0 || v >= teamSize) || new Set(value).size !== required) throw new TacticsError(required===1?'Choose your lead.':'Choose two distinct leads.');
     session.leads[seat] = [...value];
     advanceTacticsSession(session, now);
 }

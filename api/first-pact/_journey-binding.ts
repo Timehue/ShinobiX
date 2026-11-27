@@ -10,11 +10,12 @@ import {PET_CATALOG} from '../pet/_catalog.js';
 import {GROVE_AREA, GROVE_CLEARING, groveDay} from '../../shared/first-pact-grove.js';
 import {rollOwnedPetTrait} from '../pet/_owned-pet.js';
 import {petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS} from '../pet/_encounter-pointer.js';
+import {readActivePetEncounter} from '../pet/_active-encounter.js';
 
 export async function pendingMeadowBinding(player:string, progress:FirstPactProgress) {
     const slots=progress.journey?.wildVisit?.slots;
     if(!slots || !Object.keys(slots).length)return null;
-    const active=await kv.get<{token?:string;pet?:Record<string,unknown>}>(petEncounterActiveKey(player));
+    const active=await readActivePetEncounter(player);
     if(!active?.token || !active.pet || !Object.values(slots).includes(active.token))return null;
     return {token:active.token,pet:active.pet};
 }
@@ -39,6 +40,7 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     }
     const day=groveDay(now);
     if(grove && j.groveVisitor?.day!==day)throw new JourneyError('A new day has begun in the clearing. Check the tracks again.');
+    if(!grove && j.meadowDay && j.meadowDay.day!==day)throw new JourneyError('A new day has begun. Check the field again.');
     const habitat=animal?.terrain??'forest';
     const inReach=animal?canApproachWild(animal,j.position.x,j.position.y)
         :Math.abs(j.position.x-GROVE_CLEARING[0])+Math.abs(j.position.y-GROVE_CLEARING[1])<=1;
@@ -54,6 +56,7 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     const progress={...stored,journey:{...j,revision:j.revision+1,...(grove&&{groveVisitor:{...j.groveVisitor!,token}}),
         wildVisit:{...visit,slots:{...visit.slots,[rawSlot]:token}}}};
     const ex=PET_ENCOUNTER_POINTER_TTL_SECONDS;
+    if(await readActivePetEncounter(player))throw new JourneyError('Finish your current encounter or try approaching again.');
     if(!kv.compareSetMany)throw new JourneyError('Wild encounters are temporarily unavailable.',503);
     const ok=await kv.compareSetMany([
         {op:'cas',key,expected:stored,value:progress,ex:FIRST_PACT_STATE_TTL_SECONDS},

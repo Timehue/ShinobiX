@@ -1,3 +1,4 @@
+import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import { MAX_PENDING_FINDS, pendingGatherFinds } from '../../shared/gathering.js';
 import { sealGatherFind } from './_gather.js';
 import { gatherGroundOrigin } from './_harvest-ground.js';
@@ -158,7 +159,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const receipts = Array.isArray(character.redeemedSectorExplorations)
                 ? (character.redeemedSectorExplorations as Array<Record<string, unknown>>).filter((entry) => entry && typeof entry.id === 'string')
                 : [];
-            const activePet = cleanPetEncounterPointer(await kv.get(activePetKey));
+            const activePet = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
             const pendingDungeonMiss = unresolvedFreeDungeonMiss(character);
             const savedFind = pendingGatherFinds(character).find((entry) => entry.id === requestId);
             const prior = receipts.find((entry) => entry.id === requestId) ?? (savedFind ? {

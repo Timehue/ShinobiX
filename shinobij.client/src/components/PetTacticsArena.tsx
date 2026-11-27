@@ -353,17 +353,18 @@ function Preview({ view, seconds, images, busy, onLock, onConcede }: { view: Tac
 }
 
 function ArenaPreview({ view, seconds, images, busy, context, onLock, onConcede, onBack }: { view: TacticsView; seconds: number; images: Record<string, string>; busy: boolean; context:string; onLock: (leads: number[]) => void; onConcede: () => void; onBack?:()=>void }) {
-    const [draftLeads, setLeads] = useState<number[]>(() => view.ownLeads ?? [0, 1]);
+    const leadCount=Math.min(2,view.battle.player.length);
+    const [draftLeads, setLeads] = useState<number[]>(() => view.ownLeads ?? [0, 1].slice(0,leadCount));
     const leads = view.ownLeads ?? draftLeads;
     const opponent=view.opponent??'Challenger';
     return <div className="muster-board">
         <header className="muster-intro"><div><span className="muster-context">{context}</span>
-            <h1>Opening formation</h1><p>Choose the two companions who take the field first.</p></div>
+            <h1>Opening formation</h1><p>{leadCount===1?'Confirm your companion to take the field.':'Choose the two companions who take the field first.'}</p></div>
             <div className={'muster-clock'+(seconds<=10?' is-urgent':'')} role="timer" aria-label={seconds+' seconds remaining'}>
                 <strong>{seconds}</strong><small>seconds</small>
             </div></header>
         <div className="muster-lineup">
-            <section className="muster-allies" aria-label="Your companions"><div className="muster-section-title"><h2>Your companions</h2><span>{leads.length} / 2 leads</span></div>
+            <section className="muster-allies" aria-label="Your companions"><div className="muster-section-title"><h2>Your companions</h2><span>{leads.length} / {leadCount} {leadCount===1?'lead':'leads'}</span></div>
                 <div className="muster-cards">{view.battle.player.map((pet,index)=>{
                     const slot=leads.indexOf(index);
                     return <button className="muster-card" type="button" key={pet.id} aria-pressed={slot>=0} disabled={busy||view.ready.own}
@@ -382,13 +383,13 @@ function ArenaPreview({ view, seconds, images, busy, context, onLock, onConcede,
                 <details><summary>Full scouting report</summary>{view.battle.enemy.map(p=><p key={p.id}><strong>{p.name}</strong><br/>{p.rarity}{p.trait?' · '+p.trait:''}{p.gearName?' · '+p.gearName:''}</p>)}</details>
             </section>
         </div>
-        <footer className="muster-orders"><div className="muster-selection" role="status"><small>Opening pair</small>
-            <strong>{leads.length?leads.map(i=>view.battle.player[i].name).join('  +  '):'Select two companions'}</strong></div>
+        <footer className="muster-orders"><div className="muster-selection" role="status"><small>{leadCount===1?'Opening lead':'Opening pair'}</small>
+            <strong>{leads.length?leads.map(i=>view.battle.player[i].name).join('  +  '):leadCount===1?'Select your companion':'Select two companions'}</strong></div>
             <div className="muster-buttons">{onBack&&<button type="button" onClick={onBack}>Back to Pet Arena</button>}
                 <button type="button" className="muster-concede" onClick={onConcede} disabled={busy}>Concede</button>
-                <button type="button" className="muster-lock" disabled={busy||view.ready.own||leads.length!==2} onClick={()=>onLock(leads)}>
-                    {view.ready.own?'Pair locked · waiting':'Lock opening pair'} <span aria-hidden="true">→</span></button></div>
-        </footer><p className="muster-rule">Both pairs stay hidden until locked. If time runs out, your first two companions lead.</p>
+                <button type="button" className="muster-lock" disabled={busy||view.ready.own||leads.length!==leadCount} onClick={()=>onLock(leads)}>
+                    {view.ready.own?(leadCount===1?'Lead locked · waiting':'Pair locked · waiting'):(leadCount===1?'Lock opening lead':'Lock opening pair')} <span aria-hidden="true">→</span></button></div>
+        </footer><p className="muster-rule">{leadCount===1?'Your companion takes the field when time runs out.':'Both pairs stay hidden until locked. If time runs out, your first two companions lead.'}</p>
     </div>;
 }
 

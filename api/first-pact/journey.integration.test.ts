@@ -1248,6 +1248,7 @@ test('the packet waits for the Chain seal and returns a reconnected traveler to 
 });
 
 test('each side-trail handler stops queued movement, waits through reconnect and opens their own battle',async()=>{
+    const {arriveInWildArea}=await import('./_state.js');
     for(const {id:district} of JOURNEY_ROADS){
         const area=journeyArea(district+'-road')!,post=area.sites.find(s=>s.id.startsWith('spur-')&&s.watch)!;
         const [dx,dy]=post.watch!,[x,y]=post.tile,name=district+'watcher',party=JOURNEY_LOANS.map(id=>'loan:'+id);
@@ -1257,8 +1258,8 @@ test('each side-trail handler stops queued movement, waits through reconnect and
         const step=(n:number,side=0)=>[x+n*dx+side*dy,y+n*dy+side*dx];
         const [sx,sy]=step(5,lane);
         const character={name,level:50,pets:[]};
-        const start={...newJourney(),scene:null,scenes:['doorstep'],party,members:party.map(key=>({key,level:65})),
-            cleared:JOURNEY_ROADS.slice(0,area.district).map(r=>r.id+'-keeper'),position:{area:area.id,x:sx,y:sy}};
+        const start=arriveInWildArea(undefined,{...newJourney(),scene:null,scenes:['doorstep'],party,members:party.map(key=>({key,level:65})),
+            cleared:JOURNEY_ROADS.slice(0,area.district).map(r=>r.id+'-keeper'),position:{area:area.id,x:sx,y:sy}},Date.now());
         await kv.set('save:'+name,{character});
         await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:start});
         const walk=journeyWalker(name,start);
@@ -1326,6 +1327,91 @@ test('two occupied road tiles share travelers and interiors isolate them immedia
     assert.match(presence.journeyChallengeLocation('pactalice','pactben',1200)!,/same First Pact road/);
     presence.leaveJourney('pactben','two',1200);presence.leaveJourney('pactalice','one',1200);
     assert.equal(presence.journeyChallengeLocation('pactalice','pactben',1200),null);
+});
+
+test('world arrival takes precedence over a hidden journey tab until the traveler re-enters',async()=>{
+    const {onlineStore}=await import('../_realtime/online-store.js');
+    const player='worldreturner', rival='worldneighbor';
+    const road={...newJourney(),scene:null,position:{area:'floodbell-road',x:58,y:32}};
+    presence.visitJourney(player,'hidden',road,Date.now()-2000);
+    const now=onlineStore.upsert({name:player,sector:1,character:{name:player}}).lastSeenAt;
+    presence.heartbeatJourney(player,'hidden',road,now+100,{});
+    assert.equal(presence.journeyChallengeLocation(player,rival,now+100),null);
+    presence.visitJourney(player,'foreground',road,now+200);
+    presence.visitJourney(rival,'other',road,now+200);
+    assert.equal(presence.journeyChallengeLocation(player,rival,now+300),'allowed');
+    presence.heartbeatJourney(player,'hidden',road,now+44000,{});
+    assert.equal(presence.journeyChallengeLocation(player,rival,now+46000),null);
+});
+
+test('each road retains its roster and spent slots until UTC midnight across area changes',async()=>{
+    const {WILD_SLOTS}=await import('../../shared/first-pact-meadows.js');
+    const {updateFirstPactProgress}=await import('./_state.js');
+    const player='dailyroadvisitor', noon=Date.UTC(2026,9,22,12);
+    const move=(area:string,now:number)=>updateFirstPactProgress(player,p=>({...p,journey:{
+        ...(p.journey??newJourney()),scene:null,position:{area,x:58,y:32}
+    }}),now);
+    const first=(await move('floodbell-road',noon)).journey!.wildVisit!;
+    assert.equal(first.templates?.length,WILD_SLOTS);
+    await updateFirstPactProgress(player,p=>({...p,journey:{...p.journey!,wildVisit:{...first,slots:{0:'spent-token'}}}}),noon+1);
+    const second=(await move('reedglass-road',noon+2)).journey!.wildVisit!;
+    await move('floodbell-rest',noon+3);
+    const again=(await move('floodbell-road',noon+4)).journey!.wildVisit!;
+    assert.deepEqual(again,{...first,enteredAt:noon+4,slots:{0:'spent-token'}});
+    assert.deepEqual((await move('reedglass-road',noon+5)).journey!.wildVisit,{...second,enteredAt:noon+5});
+    const nextDay=(await move('floodbell-road',noon+86400000)).journey!;
+    assert.deepEqual(nextDay.wildVisit!.slots,{});
+    assert.deepEqual(Object.keys(nextDay.meadowDay!.areas),['floodbell-road']);
+});
+
+test('a pending binding blocks a handler fight and a refuge save releases its orphaned encounter',async()=>{
+    const {readActivePetEncounter}=await import('../pet/_active-encounter.js');
+    const {petEncounterActiveKey,petEncounterRequestKey}=await import('../pet/_encounter-pointer.js');
+    const player='refugevisitor', token='aaaabbbbccccdddd', requestId='refugerequest';
+    const active={playerName:player,token,requestId,outcome:'hit',journeyArea:'floodbell-road',sector:0,mintedAt:Date.now(),pet:{id:'standard-0'}};
+    const j={...newJourney(),scene:null,position:{area:active.journeyArea,x:58,y:32},wildVisit:{enteredAt:Date.now(),slots:{0:token}}};
+    const progress={...createFirstPactProgress(),journey:j};
+    const pointerKey=petEncounterActiveKey(player), receiptKey=petEncounterRequestKey(player,requestId);
+    const proofKey='pet-encounter:'+player+':'+token;
+    await kv.set('first-pact:'+player,progress);
+    await kv.set(pointerKey,active);
+    await kv.set(receiptKey,{...active,version:1});
+    await kv.set(proofKey,{token});
+    await assert.rejects(battle.beginJourneyFight(player,{revision:j.revision},60),/Finish the wild encounter/);
+    assert.deepEqual(await readActivePetEncounter(player),active);
+    await kv.set('first-pact:'+player,{...progress,journey:{...j,position:j.refuge,wildVisit:{enteredAt:Date.now(),slots:{}}}});
+    assert.equal(await readActivePetEncounter(player),null);
+    assert.equal(await kv.get(pointerKey),null);
+    assert.equal(await kv.get(proofKey),null);
+    assert.equal((await kv.get<{resolution:string}>(receiptKey))?.resolution,'expired');
+    await kv.set(pointerKey,{...active,journeyArea:undefined,sector:1});
+    assert.equal((await readActivePetEncounter(player))?.token,token);
+});
+
+for(const size of [1,2])test('a road spar accepts an owned party of '+size,async()=>{
+    const {inviteOnRoad,answerRoadInvite}=await import('./_journey-spar.js');
+    const {tacticsRoomKey,lockTacticsLeads}=await import('../_pet-tactics/session.js');
+    const {canonicalPetTemplate}=await import('../pet/_owned-pet.js');
+    const names=['smallwest'+size,'smalleast'+size];
+    const pets=JOURNEY_LOANS.slice(0,size).map((species,i)=>({...canonicalPetTemplate(species),id:'travel'+i,templateId:species}));
+    const party=pets.map(p=>'owned:'+p.id);
+    for(const [i,name] of names.entries()){
+        const j={...newJourney(),scene:null,party,members:party.map(key=>({key,level:16})),position:{area:'floodbell-road',x:58+i,y:32}};
+        await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:j});
+        await kv.set('save:'+name,{character:{name,level:50,pets},_saveVersion:1});
+        presence.visitJourney(name,'road',j);
+    }
+    await inviteOnRoad(names[0],names[1]);
+    await answerRoadInvite(names[1],names[0],true);
+    const first=(await world.recoverJourney(names[0])).journey!;
+    const room=await kv.get<import('../_pet-tactics/session.js').TacticsSession>(tacticsRoomKey(first.spar!.room));
+    assert(room);
+    for(const seat of ['a','b'] as const)lockTacticsLeads(room,seat,pets.map((_,i)=>i),Date.now());
+    assert.equal(room.phase,'planning');
+    for(const team of [room.arena!.player,room.arena!.enemy]){
+        assert.equal(team.length,size);
+        assert.equal(team.filter(p=>!p.benched).length,size);
+    }
 });
 
 test('the winning four carry their capped stat growth and deferred training through duplicate settlement',async()=>{

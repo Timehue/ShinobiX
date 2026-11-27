@@ -3,7 +3,8 @@ import { TOWN_ERRANDS } from '../../shared/first-pact-town-errands.js';
 import { JOURNEY_ROADS, journeyEncounter, journeyHasSeal, journeyMayFight, journeyRoadNote, newJourney, type JourneyProgress } from '../../shared/first-pact-journey.js';
 import { COURT_LOBBY, journeyArea, journeyDistance, journeySiteDistance, journeyWindowScene, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, waitingJourneyEncounter, walkableJourneyTile, type JourneySite, type Tile } from '../../shared/first-pact-journey-world.js';
 import { allocateJourneyGrowth, chooseJourneyParty, JourneyError, journeyOptions } from './_journey-party.js';
-import { updateFirstPactProgress, readFirstPactProgress, visitGrove } from './_state.js';
+import { arriveInWildArea, updateFirstPactProgress, readFirstPactProgress } from './_state.js';
+import {roadMeadows} from '../../shared/first-pact-meadows.js';
 import {GROVE_AREA, groveDay} from '../../shared/first-pact-grove.js';
 import {pendingMeadowBinding} from './_journey-binding.js';
 import { kv } from '../_storage.js';
@@ -169,12 +170,14 @@ export async function actJourney(playerName: string, character: Record<string,un
     const action=String(body.action);
     if (action==='journey-state') {
         let p=await recoverJourney(playerName);
-        const today=groveDay(now), prior=p.journey?.groveVisitor;
-        if(p.journey?.position.area===GROVE_AREA && prior?.day!==today && !await pendingMeadowBinding(playerName,p)){
+        const today=groveDay(now), prior=p.journey;
+        const needsRoll=prior && (prior.position.area===GROVE_AREA ? prior.groveVisitor?.day!==today :
+            roadMeadows(prior.position.area).length>0 && prior.meadowDay?.day!==today);
+        if(needsRoll && !await pendingMeadowBinding(playerName,p)){
             p=await updateFirstPactProgress(playerName,latest=>{
                 const j=latest.journey;
-                if(j?.position.area!==GROVE_AREA || j.groveVisitor?.day===today || j.groveVisitor?.token!==prior?.token)return latest;
-                return {...latest,journey:visitGrove({...j,revision:j.revision+1},now)};
+                if(!j || j.position.area!==prior.position.area || j.revision!==prior.revision)return latest;
+                return {...latest,journey:arriveInWildArea(j,{...j,revision:j.revision+1},now)};
             },now);
         }
         const id=!isIncapacitated(character)&&dischargedJourneySession(character);

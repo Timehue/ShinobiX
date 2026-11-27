@@ -9,6 +9,16 @@ import { isPlayerModel, readStarterWorldModel } from '../../shared/player-model-
 type Visit={ area:string; revision:number; lastSeen:number; traveler:RoadTraveler; tab:string };
 const visits=new Map<string,Visit>();
 const timeout=45_000;
+function currentVisit(name:string,now:number){
+    const key=safeName(name), visit=visits.get(key);
+    if(!visit)return undefined;
+    const world=onlineStore.get(key,now);
+    if(visit.lastSeen+timeout<now || (world && world.lastSeenAt>=visit.lastSeen)){
+        visits.delete(key);
+        return undefined;
+    }
+    return visit;
+}
 export function journeyOccupied(j:JourneyProgress):boolean{
     if(j.scene||j.fight||j.drill||j.spar)return true;
     const {area,x,y}=j.position,map=journeyArea(area);
@@ -17,7 +27,7 @@ export function journeyOccupied(j:JourneyProgress):boolean{
 function roster(name:string,area:string,now:number):RoadRoster {
     const travelers:RoadTraveler[]=[];
     for(const [other,v] of visits){
-        if(v.lastSeen+timeout<now){visits.delete(other);continue;}
+        if(!currentVisit(other,now))continue;
         if(other!==name&&v.area===area)travelers.push(v.traveler);
     }
     return {area,travelers};
@@ -31,6 +41,12 @@ export function leaveJourney(name:string,tab:string,now=Date.now()){
     const key=safeName(name),visit=visits.get(key);
     if(!visit||visit.tab!==tab)return;
     visits.delete(key);broadcast(visit.area,key,now);
+}
+/** A keepalive can extend only the same tab's current visit. */
+export function heartbeatJourney(name:string,tab:string,j:JourneyProgress,now:number,character:Record<string,unknown>){
+    const visit=currentVisit(name,now);
+    if(!visit || visit.tab!==tab)return {area:j.position.area,travelers:[]};
+    return visitJourney(name,tab,j,now,character);
 }
 export function visitJourney(name:string,tab:string,j:JourneyProgress,now=Date.now(),character?:Record<string,unknown>):RoadRoster{
     const key=safeName(name),old=visits.get(key),{area,x,y}=j.position;
@@ -51,8 +67,7 @@ export function visitJourney(name:string,tab:string,j:JourneyProgress,now=Date.n
 }
 /** Null delegates both modern players to normal world admission. */
 export function journeyChallengeLocation(a:string,b:string,now=Date.now()):'allowed'|string|null{
-    function fresh(key:string){const v=visits.get(safeName(key));return v&&v.lastSeen+timeout>=now?v:undefined;}
-    const left=fresh(a),right=fresh(b);
+    const left=currentVisit(a,now),right=currentVisit(b,now);
     if(!left&&!right)return null;
     if(!left||!right||left.area!==right.area)return 'Meet on the same First Pact road first.';
     if(journeyArea(left.area)?.kind!=='road')return 'This part of the crossing is safe.';

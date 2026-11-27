@@ -2,9 +2,10 @@ import { randomInt,randomBytes } from 'node:crypto';
 import { kv, type KvCasOp } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
-import { firstPactStateKey, readFirstPactProgress } from './_state.js';
+import { arriveInWildArea, firstPactStateKey, readFirstPactProgress } from './_state.js';
 import { normalizeFirstPactProgress, type FirstPactProgress } from '../../shared/first-pact-contract.js';
 import { journeyChallengeLocation, journeyOccupied } from './_journey-presence.js';
+import { validJourneyPartySize } from '../../shared/first-pact-journey.js';
 import { JourneyError, journeyTeam } from './_journey-party.js';
 import { sealArenaTeam } from '../_pet-tactics/arena-showdown.js';
 import { advanceTacticsSession,createArenaSession,joinArenaSession,tacticsRoomKey,tacticsPlayerKey,TACTICS_SESSION_TTL_SECONDS,
@@ -26,8 +27,8 @@ export async function inviteOnRoad(from:string,raw:unknown){
     if(!to||from===to||journeyChallengeLocation(from,to)!=='allowed')throw new JourneyError('Meet an available traveler on the same road.');
     const states=await Promise.all([readFirstPactProgress(from),readFirstPactProgress(to)]);
     const journeys=states.map(p=>p.journey);
-    if(journeys.some(j=>!j||j.party.length!==4||journeyOccupied(j))||journeys[0]!.position.area!==journeys[1]!.position.area)
-        throw new JourneyError('Both travelers need four ready companions on the same road.');
+    if(journeys.some(j=>!j||!validJourneyPartySize(j.party.length)||journeyOccupied(j))||journeys[0]!.position.area!==journeys[1]!.position.area)
+        throw new JourneyError('Both travelers need ready companions on the same road.');
     const expires=Date.now()+45_000;
     if(!await kv.set(invitationKey(to),{from,to,area:journeys[0]!.position.area,revisions:journeys.map(j=>j!.revision),expires},{nx:true,ex:45}))
         throw new JourneyError('That traveler is considering another invitation.');
@@ -83,8 +84,9 @@ export async function recoverJourneySpar(name:string,progress:FirstPactProgress)
             if(!j||j.spar?.room!==spar.room)continue;
             const result=room?.arenaResult,seat=room?.names.a===player?'a':'b';
             const outcome=!result||result==='draw'?'draw':result===seat?'win':'loss';
-            ops.push({op:'cas',key:stateKey,expected:stored,value:{...p,journey:{...j,revision:j.revision+1,spar:undefined,
-                position:outcome==='loss'?j.refuge:j.position,sparResult:{room:spar.room,rival:j.spar.rival,outcome}}},ex:life});
+            const position=outcome==='loss'?j.refuge:j.position;
+            const next={...j,revision:j.revision+1,spar:undefined,position,sparResult:{room:spar.room,rival:j.spar.rival,outcome}} satisfies typeof j;
+            ops.push({op:'cas',key:stateKey,expected:stored,value:{...p,journey:position.area===j.position.area?next:arriveInWildArea(j,next,Date.now())},ex:life});
         }
         if(ops.length)await commit(ops);
     },{failClosed:true});

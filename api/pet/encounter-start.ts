@@ -1,3 +1,4 @@
+import {readActivePetEncounter} from './_active-encounter.js';
 import {wildEncounterLimitReached} from './_encounter-quota.js';
 import { safeLogValue } from '../_safe-log.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -106,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (trackerTrailId && !trackerTrailCanFlush(trackerTrail, trackerTrailId, stableRequestId, sector)) {
                 return { error: 'These tracks have gone cold.', status: 409, reason: 'trail-cold' };
             }
-            const active = cleanPetEncounterPointer(await kv.get(activeKey));
+            const active = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
             if(active?.journeyArea)return {error:'Finish the wild encounter in the Six Shrines.',status:409};
             if ((caravanRunId || trackerTrailId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
             if (active && active.playerName.toLowerCase() === playerName.toLowerCase()) {

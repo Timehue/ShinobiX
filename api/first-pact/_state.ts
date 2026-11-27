@@ -85,6 +85,23 @@ export function visitGrove(j:JourneyProgress, now:number): JourneyProgress {
     return {...j,groveVisitor:visitor,wildVisit:{enteredAt:now,slots:visitor.token?{0:visitor.token}:{}}};
 }
 
+/** Keep the animals and their spent slots when a traveler leaves and returns today. */
+export function arriveInWildArea(previous:JourneyProgress|undefined, next:JourneyProgress, now:number):JourneyProgress {
+    const day=groveDay(now);
+    const areas={...(previous?.meadowDay?.day===day ? previous.meadowDay.areas : {})};
+    const prior=previous?.wildVisit;
+    if(previous && prior?.templates && groveDay(prior.enteredAt)===day && roadMeadows(previous.position.area).length){
+        areas[previous.position.area]=prior;
+    }
+    const area=next.position.area;
+    if(area===GROVE_AREA)return visitGrove({...next,meadowDay:{day,areas}},now);
+    if(!roadMeadows(area).length)return {...next,meadowDay:{day,areas},wildVisit:{enteredAt:now,slots:{}}};
+    const visit=areas[area] ?? {slots:{},...rollMeadowVisit(area,randomInt)};
+    const wildVisit={...visit,enteredAt:now};
+    areas[area]=wildVisit;
+    return {...next,meadowDay:{day,areas},wildVisit};
+}
+
 export async function updateFirstPactProgress(
     playerName: string,
     update: (current: FirstPactProgress) => FirstPactProgress,
@@ -104,11 +121,7 @@ export async function updateFirstPactProgress(
                 : normalizeFirstPactProgress(stored, now);
             const next = normalizeFirstPactProgress(update(current), now);
             if(next.journey && next.journey.position.area !== current.journey?.position.area) {
-                if(next.journey.position.area===GROVE_AREA)next.journey=visitGrove(next.journey,now);
-                else {
-                    const animals=roadMeadows(next.journey.position.area).length ? rollMeadowVisit(next.journey.position.area,randomInt) : undefined;
-                    next.journey={...next.journey,wildVisit:{enteredAt:now,slots:{},...animals}};
-                }
+                next.journey=arriveInWildArea(current.journey,next.journey,now);
             }
             if (await kv.compareSet(key, stored, next, { ex: FIRST_PACT_STATE_TTL_SECONDS })) {
                 return next;

@@ -16,6 +16,8 @@ import { SHOWDOWN_GUARD_COST, SHOWDOWN_METER_MAX, SHOWDOWN_PRIORITY_HEAVY, type 
 import { buildJourneyMember, courtTeam, JourneyError, journeyOptions, journeyTeam } from './_journey-party.js';
 import type { JourneyCompanionRecord } from '../../shared/first-pact-journey.js';
 import { nearbyJourneySite } from './_journey-world.js';
+import {readActivePetEncounter} from '../pet/_active-encounter.js';
+import {petEncounterActiveKey,petEncounterRequestKey,petEncounterPointerIsResolved} from '../pet/_encounter-pointer.js';
 
 // Keep a keeper's formation reproducible while combat rolls vary on each visit.
 const keeperFormations: Record<string, {seed:number; hardScale:number}> = {
@@ -141,6 +143,9 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
             throw new JourneyError('Restore your current battle first.');
         }
         if(j.spar)throw new JourneyError('Finish your companion challenge first.');
+        const active=await readActivePetEncounter(playerName);
+        if(active?.outcome==='hit' && !petEncounterPointerIsResolved(active,await kv.get(petEncounterRequestKey(playerName,active.requestId))))
+            throw new JourneyError('Finish the wild encounter first.');
         if(j.revision!==body.revision)throw new JourneyError('Your formation has changed. Open it again.');
         const veteran=j.veteran||progress.mainStep==='complete';
         const site=replay?undefined:nearbyJourneySite(j,body.site);
@@ -164,7 +169,7 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
         })};
         const next={...progress,journey:{...j,revision:j.revision+1,fight}};
         if(!kv.compareSetMany)throw new JourneyError('Battle admission is temporarily unavailable.',503);
-        if(!await kv.compareSetMany([{op:'assert',key:saveKey,expected:save},{op:'cas',key,expected:raw,value:next,ex:5*365*86400},
+        if(!await kv.compareSetMany([{op:'assert',key:petEncounterActiveKey(playerName),expected:active},{op:'assert',key:saveKey,expected:save},{op:'cas',key,expected:raw,value:next,ex:5*365*86400},
             {op:'cas',key:'pet:showdown:'+playerName+':'+sessionId,expected:null,value:session,ex:ttl}]))throw new JourneyError('Your party was updated. Check it before fighting.');
         return session;
     },{failClosed:true});

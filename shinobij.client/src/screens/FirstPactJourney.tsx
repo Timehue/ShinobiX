@@ -46,7 +46,7 @@ import {WildPetBinding} from '../lib/wild-pet-binding-loader';
 import {GROVE_AREA} from '../../../shared/first-pact-grove';
 import {wildSpeciesName} from '../../../shared/first-pact-meadows';
 type Reply={binding?:FieldBinding|null;progress:FirstPactProgress;journeyChoices:JourneyChoice[];character?:Character;_saveVersion?:number;roster?:RoadRoster;exhibition?:FirstPactExhibitionView;previousBattle?:string;
-    invitation?:{from:string;expires:number}|null;sparRoom?:string|null;groveDay?:string};
+    invitation?:{from:string;expires:number}|null;sparRoom?:string|null;groveDay?:string;meadowDay?:string};
 type Panel='seal-shop'|'world'|'atlas'|'journal'|'keepsake'|'companions'|'party'|'formation'|'talk'|'rest'|'desk'|'growth'|'exit'|'traveler';
 const titleCase=(s:string)=>s[0].toUpperCase()+s.slice(1);
 async function loadSceneBook(){
@@ -165,7 +165,8 @@ function Journey(props:Props){
                     if(active){
                         setInvitation(result.invitation);
                         const j=latest.current?.progress.journey;
-                        if(result.groveDay && j?.position.area===GROVE_AREA && j.groveVisitor?.day!==result.groveDay
+                        if(((result.groveDay && j?.position.area===GROVE_AREA && j.groveVisitor?.day!==result.groveDay)
+                            || (result.meadowDay && j?.wildVisit?.templates && j.meadowDay?.day!==result.meadowDay))
                             && !latest.current?.binding && !lock.current)setRetry(n=>n+1);
                         if(result.sparRoom!==undefined&&result.sparRoom!==(latest.current?.progress.journey?.spar?.room??null))setRetry(n=>n+1);
                     }

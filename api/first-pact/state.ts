@@ -45,14 +45,14 @@ import {
 } from "./_exhibition.js";
 import { settlePendingRunBattle } from "./_pending-run-battle.js";
 import { actJourney, previousCourtBattle } from './_journey-world.js';
-import { leaveJourney, visitJourney } from './_journey-presence.js';
+import { heartbeatJourney, leaveJourney, visitJourney } from './_journey-presence.js';
 import { answerRoadInvite, inviteOnRoad, roadInvitation } from './_journey-spar.js';
 import { JourneyError, journeyOptions, requireCourtRegistrar } from './_journey-party.js';
 import { journeyCompanionRecords } from './_journey-battle.js';
 import { settleJourneyTraining } from './_journey-training.js';
 import { hasAllJourneyNotes, JOURNEY_ROADS } from '../../shared/first-pact-journey.js';
 
-import {petEncounterActiveKey} from '../pet/_encounter-pointer.js';
+import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
 import {GROVE_AREA, groveDay} from '../../shared/first-pact-grove.js';
 
@@ -235,12 +235,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         if(action==='journey-heartbeat'){
             const current=await readFirstPactProgress(playerName);
-            return res.status(200).json({roster:current.journey?visitJourney(playerName,tab,current.journey,Date.now(),character):null,
+            return res.status(200).json({roster:current.journey?heartbeatJourney(playerName,tab,current.journey,Date.now(),character):null,
                 ...(current.journey?.position.area===GROVE_AREA && {groveDay:groveDay(Date.now())}),
+                ...(current.journey?.wildVisit?.templates && {meadowDay:groveDay(Date.now())}),
                 invitation:await roadInvitation(playerName),sparRoom:current.journey?.spar?.room??null});
         }
         if (action.startsWith('journey-')) {
-            if(action!=='journey-state'&&action!=='journey-enter'&&await kv.get<{journeyArea?:string}>(petEncounterActiveKey(playerName)).then(active=>active?.journeyArea))throw new JourneyError('Finish the wild encounter first.');
+            if(action!=='journey-state'&&action!=='journey-enter'&&(await readActivePetEncounter(playerName))?.journeyArea)throw new JourneyError('Finish the wild encounter first.');
             if(action==='journey-invite'||action==='journey-answer'){
                 if(action==='journey-invite')await inviteOnRoad(playerName,body.target);
                 else await answerRoadInvite(playerName,safeName(String(body.from??'')),body.accept===true);
