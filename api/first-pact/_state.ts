@@ -113,7 +113,7 @@ export function arriveInWildArea(previous:JourneyProgress|undefined, next:Journe
 
 export async function updateFirstPactProgress(
     playerName: string,
-    update: (current: FirstPactProgress) => FirstPactProgress,
+    update: (current: FirstPactProgress) => FirstPactProgress | Promise<FirstPactProgress>,
     now = Date.now(),
 ): Promise<FirstPactProgress> {
     const key = firstPactStateKey(playerName);
@@ -128,7 +128,7 @@ export async function updateFirstPactProgress(
             const current = stored == null
                 ? createFirstPactProgress(now)
                 : normalizeFirstPactProgress(stored, now);
-            const next = normalizeFirstPactProgress(update(current), now);
+            const next = normalizeFirstPactProgress(await update(current), now);
             if(next.journey && next.journey.position.area !== current.journey?.position.area) {
                 next.journey=arriveInWildArea(current.journey,next.journey,now);
             }

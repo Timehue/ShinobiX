@@ -7,7 +7,7 @@ import { journeyPath } from '../../shared/first-pact-path.js';
 import { ROAD_WALKS } from '../../shared/first-pact-road-walks.js';
 import { TOWN_ERRANDS } from '../../shared/first-pact-town-errands.js';
 import { HABITATS, habitatHomecoming } from '../../shared/first-pact-wildlife.js';
-import { chooseJourneyParty, journeyOptions, journeyTeam } from './_journey-party.js';
+import { chooseJourneyParty, choosePlayerJourneyParty, journeyOptions, journeyTeam } from './_journey-party.js';
 
 process.env.NODE_ENV='test';
 process.env.SHINOBIX_QA_MEMORY_KV='1';
@@ -1361,13 +1361,21 @@ test('journey saves survive later progress envelope versions', async()=>{
     assert.equal(normalizeFirstPactProgress({...original,version:9}).journey,undefined);
 });
 
-test('changing the party keeps earned levels for owned and finalist pets and drops departed pets',()=>{
-    const choice={key:'owned:active',owned:true,species:'standard-0',name:'Active',image:''};
+test('changing the party keeps earned levels for owned and finalist pets and drops departed pets',async()=>{
+    const {storePetInSanctuary,removePetFromSanctuary}=await import('../pet/_sanctuary.js');
+    const {canonicalPetTemplate}=await import('../pet/_owned-pet.js');
+    const player='partyarchive';
+    const pet={...canonicalPetTemplate('rare-10'),id:'active',templateId:'rare-10'};
+    const character={name:player,level:50,pets:[pet]};
     const keys=['owned:active','owned:resting','owned:former','owned:finalist'];
     const journey={...newJourney(),members:keys.map(key=>({key,level:37})),finalists:['owned:finalist']};
-    const next=chooseJourneyParty(journey,[choice.key],[choice],[{id:'active'},{id:'resting'}]);
+    await storePetInSanctuary(player,{...pet,id:'resting'},'roster');
+    const change=(j:JourneyProgress)=>choosePlayerJourneyParty(player,j,['owned:active'],character);
+    const next=await change(journey);
     assert.deepEqual(next.members,journey.members.filter(m=>m.key!=='owned:former'));
-    assert.deepEqual(chooseJourneyParty(next,[choice.key],[choice],[{id:'active'},{id:'resting'}]).members,next.members);
+    assert.deepEqual((await change(next)).members,next.members);
+    await removePetFromSanctuary(player,'resting');
+    assert.deepEqual((await change(next)).members,next.members.filter(m=>m.key!=='owned:resting'));
 });
 
 test('each road retains its roster and spent slots until UTC midnight across area changes',async()=>{

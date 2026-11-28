@@ -2,7 +2,7 @@ import scenes from '../../shared/first-pact-scenes.json';
 import { TOWN_ERRANDS } from '../../shared/first-pact-town-errands.js';
 import { JOURNEY_ROADS, journeyEncounter, journeyHasSeal, journeyMayFight, journeyRoadNote, newJourney, type JourneyProgress } from '../../shared/first-pact-journey.js';
 import { COURT_LOBBY, journeyArea, journeyDistance, journeySiteDistance, journeyWindowScene, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, waitingJourneyEncounter, walkableJourneyTile, type JourneySite, type Tile } from '../../shared/first-pact-journey-world.js';
-import { allocateJourneyGrowth, chooseJourneyParty, JourneyError, journeyOptions } from './_journey-party.js';
+import { allocateJourneyGrowth, choosePlayerJourneyParty, JourneyError, journeyOptions } from './_journey-party.js';
 import { arriveInWildArea, updateFirstPactProgress, readFirstPactProgress } from './_state.js';
 import {roadMeadows} from '../../shared/first-pact-meadows.js';
 import {GROVE_AREA, groveDay} from '../../shared/first-pact-grove.js';
@@ -192,7 +192,7 @@ export async function actJourney(playerName: string, character: Record<string,un
         });
     }
     if (action==='journey-drill') return startJourneyDrill(playerName,body.revision,body.site);
-    return updateFirstPactProgress(playerName,p=>{
+    return updateFirstPactProgress(playerName,async p=>{
         if(action==='journey-enter'){
             const veteran=p.mainStep==='complete'||Array.isArray(character.serverTitles)&&character.serverTitles.includes('Pactbound');
             return p.journey?p:{...p,journey:{...newJourney(),veteran}};
@@ -212,7 +212,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 if(typeof body.restingKey!=='string'||!j.party.includes(body.restingKey)||j.party.includes(recruit))
                     throw new JourneyError('Choose which traveling companion will rest at the bowls.');
                 const party=j.party.map(key=>key===body.restingKey?recruit:key);
-                next={...chooseJourneyParty(j,party,journeyOptions(character,j),character.pets),lastResult:null};
+                next={...await choosePlayerJourneyParty(playerName,j,party,character),lastResult:null};
             }else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};
             else if(j.lastResult && j.lastResult.sessionId===body.sessionId)next={...j,lastResult:null};
         }else if(action==='journey-visit-lobby'){
@@ -262,7 +262,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 const site=nearbyJourneySite(j,body.site);
                 if(site.kind!=='refuge' && site.kind!=='party')throw new JourneyError('Change companions at home or a healer house.');
                 if(!j.scenes.includes('doorstep'))throw new JourneyError('Talk to Mara at the slipway first.');
-                next=action==='journey-party'?chooseJourneyParty(j,body.party,journeyOptions(character,j),character.pets):allocateJourneyGrowth(j,body.key,body.allocation,character);
+                next=action==='journey-party'?await choosePlayerJourneyParty(playerName,j,body.party,character):allocateJourneyGrowth(j,body.key,body.allocation,character);
                 const a=journeyArea(j.position.area)!;
                 if(a.kind==='rest')next={...next,refuge:{area:a.id,x:4,y:5}};
             }else throw new JourneyError('Unknown journey action.',400);

@@ -2,6 +2,7 @@ import { activeCarriedPets } from '../_entitlements.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 import { canonicalPetTemplate, projectCurrentPetSpecies, resolvePetTemplateId } from '../pet/_owned-pet.js';
 import { PET_CATALOG } from '../pet/_catalog.js';
+import { storedSanctuaryPetIds } from '../pet/_sanctuary.js';
 import { gainServerPetXp } from '../pet/_progress.js';
 import { applyGrowthAllocation, normalizePetGrowth } from '../pet/_growth.js';
 import { showdownBusyIssue } from '../pet/_showdown-readiness.js';
@@ -47,17 +48,24 @@ export function journeyOptions(character: SavePet, journey?: JourneyProgress): J
     }
     return options;
 }
-export function chooseJourneyParty(j: JourneyProgress, keys: unknown, choices: JourneyChoice[], ownedPets: unknown = []) {
+export function chooseJourneyParty(j: JourneyProgress, keys: unknown, choices: JourneyChoice[], ownedKeys: Iterable<string> = []) {
     const selected = resolveJourneyParty(keys, choices);
     if (typeof selected === 'string') throw new JourneyError(selected);
     const party = selected.map(p => p.key);
-    const retained = new Set([...choices.map(choice => choice.key), ...(j.finalists ?? [])]);
-    if (Array.isArray(ownedPets)) for (const pet of ownedPets) {
-        if (typeof pet?.id === 'string') retained.add('owned:' + pet.id);
-    }
+    const retained = new Set([...choices.map(choice => choice.key), ...ownedKeys, ...(j.finalists ?? [])]);
     const members = new Map(j.members.filter(member => retained.has(member.key)).map(member => [member.key, member]));
     for (const key of party) if (!members.has(key)) members.set(key, { key, level: 1 });
     return { ...j, party, members: [...members.values()] };
+}
+export async function choosePlayerJourneyParty(playerName: string, j: JourneyProgress, keys: unknown, character: SavePet) {
+    const owned = new Set<string>();
+    if (Array.isArray(character.pets)) for (const pet of character.pets) {
+        if (typeof pet?.id === 'string') owned.add('owned:' + pet.id);
+    }
+    const resting = new Set(j.members.map(member => member.key).filter(key => key.startsWith('owned:') && !owned.has(key)));
+    const stored = await storedSanctuaryPetIds(playerName, [...resting].map(key => key.slice('owned:'.length)));
+    for (const id of stored) owned.add('owned:' + id);
+    return chooseJourneyParty(j, keys, journeyOptions(character, j), owned);
 }
 export function buildJourneyMember(choice: JourneyChoice, member: JourneyMember, character: SavePet): Pet {
     const template = canonicalPetTemplate(choice.species);

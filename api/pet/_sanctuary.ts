@@ -337,6 +337,16 @@ export async function getPetFromSanctuary(playerName: string, petId: string): Pr
     return getPetFromSanctuaryCore(kv, playerName, petId);
 }
 
+export async function storedSanctuaryPetIds(playerName: string, ids: string[]): Promise<string[]> {
+    const found: string[] = [];
+    for (let offset = 0; offset < ids.length; offset += PET_SANCTUARY_LIST_MAX_LIMIT) {
+        const page = ids.slice(offset, offset + PET_SANCTUARY_LIST_MAX_LIMIT);
+        const records = await kv.mget<[PetSanctuaryItem]>(...page.map(id => petSanctuaryItemKey(playerName, id)));
+        found.push(...page.filter((id, index) => records[index]?.pet.id === id));
+    }
+    return found;
+}
+
 export async function removePetFromSanctuary(playerNameRaw: string, petId: string): Promise<PetSanctuaryItem | null> {
     const playerName = safeName(playerNameRaw);
     if (!playerName) return null;
