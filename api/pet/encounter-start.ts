@@ -1,3 +1,5 @@
+import {readActivePetEncounter} from './_active-encounter.js';
+import {wildEncounterLimitReached} from './_encounter-quota.js';
 import { safeLogValue } from '../_safe-log.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
@@ -5,7 +7,7 @@ import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
-import { DAILY_WILD_ENCOUNTER_ATTEMPTS, rollWildPet } from './_encounter.js';
+import { rollWildPet } from './_encounter.js';
 import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { isWildSector, sectorBiomeOf } from '../../shared/sector-geo.js';
 import { resolveSectorWeather, type SectorWeatherOverride } from '../../shared/sector-weather.js';
@@ -105,7 +107,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (trackerTrailId && !trackerTrailCanFlush(trackerTrail, trackerTrailId, stableRequestId, sector)) {
                 return { error: 'These tracks have gone cold.', status: 409, reason: 'trail-cold' };
             }
-            const active = cleanPetEncounterPointer(await kv.get(activeKey));
+            const active = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
+            if(active?.journeyArea)return {error:'Finish the wild encounter in the Six Shrines.',status:409};
             if ((caravanRunId || trackerTrailId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
             if (active && active.playerName.toLowerCase() === playerName.toLowerCase()) {
                 let activeReceipt: PetAttemptReceipt = cleanReceipt(await kv.get(
@@ -185,11 +188,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             }
             const day = new Date().toISOString().slice(0, 10);
-            const keys = await kv.keys(`pet-encounter-request:${playerName}:*`);
-            const rows = keys.length ? await kv.mget<Array<unknown>>(...keys) : [];
-            const durableAttempts = rows.map(cleanReceipt).filter((row) => row?.day === day).length;
-            const legacyAttempts = Math.max(0, Math.floor(Number(await kv.get(`pet-encounter-attempt:${playerName}:${day}`)) || 0));
-            if (!identity.admin && legacyAttempts + durableAttempts >= DAILY_WILD_ENCOUNTER_ATTEMPTS) {
+            if (!identity.admin && await wildEncounterLimitReached(playerName,day)) {
                 return {
                     error: 'Daily wild-pet search limit reached. Searches reset at midnight UTC.',
                     status: 429,

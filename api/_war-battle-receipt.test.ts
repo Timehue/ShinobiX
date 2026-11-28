@@ -98,6 +98,10 @@ describe('validateWarBattle — the exploit this closes', () => {
     });
 
     it('accepts exactly the sanctioned reward-authority set', () => {
+        for (const authority of [{rewardAuthority:'road'}, {rewardAuthority:'world',firstPactRoad:true}]) {
+            const r=validateWarBattle(args({battle:battle(authority)}));
+            assert.equal(!r.ok && r.reason, 'battle-unsanctioned');
+        }
         for (const rewardAuthority of ['challenge', 'clan-war', 'ranked', 'world', 'admin'] as const) {
             const r = validateWarBattle(args({ battle: battle({ rewardAuthority }) }));
             assert.equal(r.ok, true, rewardAuthority);

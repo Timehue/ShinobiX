@@ -19,7 +19,8 @@ import {
 import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { kv } from '../_storage.js';
 import { LockContendedError } from '../_lock.js';
-import { cleanPetEncounterPointer, petEncounterActiveKey, petEncounterRequestKey, petEncounterPointerIsResolved } from '../pet/_encounter-pointer.js';
+import { cleanPetEncounterPointer, petEncounterRequestKey, petEncounterPointerIsResolved } from '../pet/_encounter-pointer.js';
+import { readActivePetEncounter } from '../pet/_active-encounter.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req); if (req.method === 'OPTIONS') return res.status(200).end(); if (req.method !== 'POST') return res.status(405).end();
@@ -42,7 +43,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const priorProbe = action === 'probe-free' ? freeDungeonProbeReceipt(character, requestId) : null;
             const pendingMiss = action === 'probe-free' ? unresolvedFreeDungeonMiss(character) : null;
             const activePet = action === 'probe-free'
-                ? cleanPetEncounterPointer(await kv.get(petEncounterActiveKey(playerName)))
+                ? cleanPetEncounterPointer(await readActivePetEncounter(playerName))
                 : null;
             const petResolved = activePet && petEncounterPointerIsResolved(activePet,
                 await kv.get(petEncounterRequestKey(playerName, activePet.requestId)));

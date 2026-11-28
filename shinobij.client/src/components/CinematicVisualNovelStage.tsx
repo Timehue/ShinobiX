@@ -233,7 +233,10 @@ export function CinematicVisualNovelStage({
     useEffect(() => {
         if (!immersive) return;
         const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const animationFrame = window.requestAnimationFrame(() => rootRef.current?.focus());
+        const animationFrame = window.requestAnimationFrame(() => {
+            const stage = rootRef.current;
+            if (stage && !stage.contains(document.activeElement)) stage.focus({ preventScroll: true });
+        });
         return () => {
             window.cancelAnimationFrame(animationFrame);
             previousFocus?.focus();

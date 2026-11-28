@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { packedWorldData, PACKED_DATA_IMPORT, PACKED_DATA_RUNTIME } from './packed-world-data.mjs';
-import { sectorRuntimeData } from './sector-runtime-data.mjs';
+import { transformSync } from 'esbuild';
+import { packedDataExpression, packedWorldData, PACKED_DATA_IMPORT, PACKED_DATA_RUNTIME } from './packed-world-data.mjs';
+import { journeyRoadRuntimeData, sectorRuntimeData } from './sector-runtime-data.mjs';
 
 const unpack = async source => (await import(`data:text/javascript;base64,${Buffer.from(packedWorldData(source).replace(PACKED_DATA_IMPORT, `import { unpackWorldData as __unpackWorldData } from ${JSON.stringify(PACKED_DATA_RUNTIME.href)};`)).toString('base64')}`)).default;
 
@@ -21,4 +22,30 @@ test('delivery preserves Unicode, escapes, overlapping runs and unknown future f
     for (const value of [{ text: '忍者 🌊 é \\ "\n'.repeat(600), futureField: [null, false, 1.2345678901234567] }, {}, { text: 'a'.repeat(10000) }]) {
         assert.deepEqual(await unpack(JSON.stringify(value)), value);
     }
+});
+
+test('the field client receives each authored encounter and return conversation', async () => {
+    const source=readFileSync(new URL('../../shared/first-pact-roads.json',import.meta.url),'utf8');
+    const roads=JSON.parse(source), delivered=await unpack(journeyRoadRuntimeData(source));
+    for(const [i,road] of delivered.entries()){
+        assert.ok(!('returnJob' in road));
+        road.returnJob=roads[i].returnJob;
+        assert.ok(!('ground' in road));
+        road.ground=roads[i].ground;
+        for(const [j,path] of road.paths.entries()){
+            assert.ok(!('name' in path));
+            path.name=roads[i].paths[j].name;
+        }
+        for(const [j,handler] of road.handlers.entries()){
+            assert.ok(!('site' in handler || 'lesson' in handler));
+            Object.assign(handler,{site:roads[i].handlers[j].site,lesson:roads[i].handlers[j].lesson});
+        }
+    }
+    assert.deepEqual(delivered,roads);
+});
+
+test('a module with an unused map table ships none of its decoding work',()=>{
+    const table=packedDataExpression(JSON.stringify({landmarks:['Ropewalk','Signal Notch']}));
+    const output=transformSync('const retired='+table+'; export const current=1;', {treeShaking:true,format:'esm'}).code;
+    assert.doesNotMatch(output,/__unpackWorldData|JSON\.parse/);
 });

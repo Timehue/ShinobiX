@@ -245,7 +245,13 @@ export interface ShowdownSession {
     rewardEligible: boolean;
     /** Server-only parent marker. The public state projection never exposes it;
      * it lets the endpoint renew only the sidecar this session actually owns. */
-    bindingKind?: 'hollow-gate' | 'world-crisis-80' | 'first-pact';
+    bindingKind?: 'hollow-gate' | 'world-crisis-80' | 'first-pact' | 'journey';
+    journeyEncounterId?: string;
+    wickMoment?: import('../../shared/first-pact-journey.js').WickMoment;
+    keeperMoment?: import('../../shared/first-pact-journey.js').KeeperMoment;
+    /** Road signals survive a reload between the warning and the next order. */
+    journeyLampTarget?: string;
+    journeyIncomingId?: string;
     /** Sealed at start: a live player-vs-player session. Turns the endpoint's
      *  45s command timer on (SHOWDOWN_PVP_TURN_SECONDS) — the engine itself
      *  never reads a clock, so the deadline bookkeeping lives endpoint-side
@@ -2770,7 +2776,7 @@ export function sanitizeCommand(session: ShowdownSession, pet: ShowdownPet, comm
 
 // ─── Public view ─────────────────────────────────────────────────────────────
 
-function petView(pet: ShowdownPet): ShowdownPetView {
+export function showdownPetView(pet: ShowdownPet): ShowdownPetView {
     const progression = pet.rulesetVersion === 'progression-v3';
     const metadata = (move: ShowdownMove) => progression ? {
         abilityId: move.abilityId, unlockLevel: move.unlockLevel, upgrade: move.upgrade,
@@ -2852,8 +2858,8 @@ export function showdownStateView(session: ShowdownSession): ShowdownStateView {
         turnCap: SHOWDOWN_TURN_CAP,
         finished: session.finished,
         outcome: session.outcome,
-        player: session.player.map(petView),
-        enemy: session.enemy.map(petView),
+        player: session.player.map(showdownPetView),
+        enemy: session.enemy.map(showdownPetView),
         enemyTeamName: session.enemyTeamName,
         // The standing board state both sides are fighting over — the HUD chip
         // and the arena's visual climate read from this.

@@ -27,6 +27,8 @@
  * shared store (Phase 9); consumers don't change.
  */
 import type { Server as HttpServer } from 'node:http';
+import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
+import { isAccountOnlyPresence } from '../../shared/account-presence.js';
 // TYPE-ONLY import — erased at compile time. The socket.io VALUE is loaded via a
 // dynamic import() inside attachSocketServer so that merely importing this module
 // (server.ts does, on every target including cPanel/Passenger) never hard-requires
@@ -251,7 +253,7 @@ function wireRealtime(io: IOServer): void {
         const applyPresence = async (payload: unknown): Promise<void> => {
             const p = (payload ?? {}) as {
                 sector?: unknown; character?: unknown; travelingUntil?: number;
-                inBattle?: boolean; displayName?: unknown; tile?: unknown; continuousWorld?: boolean;
+                inBattle?: boolean; displayName?: unknown; tile?: unknown; continuousWorld?: boolean; journeyTab?: unknown;
                 enterTown?: boolean;
             };
             const prevSector: number = socket.data.sector;
@@ -294,7 +296,10 @@ function wireRealtime(io: IOServer): void {
             // observer in presence-broadcast.ts).
             const previousSignature = presenceBroadcastSignature(previous);
             // NAME is the authed socket identity — never the client body. No spoofing.
+            const accountOnly = isAccountOnlyPresence(p);
+            if (!accountOnly) endJourneyForWorldAction(name,'presence');
             let stored = onlineStore.upsert({
+                accountOnly,
                 name: displayName,
                 sector: superseded ? previous!.sector : requestedSector,
                 character: slim as Record<string, unknown> | null,

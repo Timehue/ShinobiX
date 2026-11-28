@@ -1,5 +1,10 @@
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
+import { dischargedJourneySession } from "../../../shared/first-pact-recovery";
+
+export function hospitalDestination(character:Character):Screen {
+    return dischargedJourneySession(character) ? "firstPact" : "village";
+}
 
 export type HospitalDischargeResponse = {
     character?: Character;
@@ -19,11 +24,11 @@ export function hospitalDischargeMessage(response: HospitalDischargeResponse): s
 export function adoptHealerSnapshot(
     response: HospitalDischargeResponse,
     commit: VersionedCharacterCommit,
-    onDischarged: () => void,
+    onDischarged: (character:Character) => void,
 ): boolean {
     const next = response.character;
     if (!next || !commit(next, response._saveVersion)) return false;
-    if (next.hospitalized !== true && next.hp > 0) onDischarged();
+    if (next.hospitalized !== true && next.hp > 0) onDischarged(next);
     return true;
 }
 
@@ -32,7 +37,7 @@ export async function reconcileHealerSnapshot(
     accountKey: string,
     isCurrent: () => boolean,
     commit: VersionedCharacterCommit,
-    onDischarged: () => void,
+    onDischarged: (character:Character) => void,
 ): Promise<boolean> {
     if (!isCurrent()) return false;
     const response = await fetch(`/api/save/${encodeURIComponent(accountKey)}`, { signal: AbortSignal.timeout(12000) });
@@ -51,6 +56,6 @@ export function adoptHospitalDischarge(
     const next = response.character;
     if (!next || next.hospitalized === true) return false;
     if (!commit(next, response._saveVersion)) return false;
-    navigate("village", next);
+    navigate(hospitalDestination(next), next);
     return true;
 }

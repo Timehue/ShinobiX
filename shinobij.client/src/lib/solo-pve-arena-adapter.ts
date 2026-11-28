@@ -49,14 +49,14 @@ function fighterActor(id: "player" | "enemy", session: SoloPveSession): ServerAr
     };
 }
 
-function companionActor(session: SoloPveSession): ServerArenaActor | null {
-    const companion = session.companion;
+function companionActor(session: SoloPveSession, id: "companion" | "enemyCompanion"): ServerArenaActor | null {
+    const companion = session[id];
     if (!companion) return null;
     return {
-        id: "companion",
-        side: "squad",
+        id,
+        side: id === "companion" ? "squad" : "enemy",
         name: companion.name,
-        ownerSlug: session.ownerSlug,
+        ownerSlug: id === "companion" ? session.ownerSlug : null,
         ai: true,
         hp: companion.hp,
         maxHp: companion.maxHp,
@@ -105,7 +105,7 @@ export function soloPveVfxStream(session: SoloPveSession): ServerArenaVfxEvent[]
  * cosmetically while continuing to use the final snapshot for combat authority.
  */
 export function soloPveMovementStream(session: SoloPveSession): ServerArenaMovementEvent[] {
-    const roles = ["player", "enemy", "companion"] as const;
+    const roles = ["player", "enemy", "companion", "enemyCompanion"] as const;
     return (session.events ?? []).flatMap((event) => roles.flatMap((role) => {
         const before = event.before?.[role];
         const after = event.after?.[role];
@@ -122,7 +122,7 @@ export function soloPveMovementStream(session: SoloPveSession): ServerArenaMovem
  * Cosmetic only — the final session snapshot remains the sole authority.
  */
 export function soloPveBeatStream(session: SoloPveSession): ServerArenaBeat[] {
-    const roles = ["player", "enemy", "companion"] as const;
+    const roles = ["player", "enemy", "companion", "enemyCompanion"] as const;
     return (session.events ?? []).map((event) => {
         const positions: Record<string, number> = {};
         const maxHp: Record<string, number> = {};
@@ -151,7 +151,7 @@ export function soloPveBeatStream(session: SoloPveSession): ServerArenaBeat[] {
                 if (true_ > hit.amount) hit.amount = true_;
             }
         }
-        const target = event.target === "player" || event.target === "enemy" || event.target === "companion" ? event.target : null;
+        const target = event.target === "player" || event.target === "enemy" || event.target === "companion" || event.target === "enemyCompanion" ? event.target : null;
         return {
             seq: event.seq,
             actorId: event.actor,
@@ -167,7 +167,7 @@ export function soloPveBeatStream(session: SoloPveSession): ServerArenaBeat[] {
 }
 
 export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSession {
-    const companion = companionActor(session);
+    const companion=companionActor(session,'companion'),enemyCompanion=companionActor(session,'enemyCompanion');
     const roundLimit = hollowGateShinobiRoundLimit(session);
     const locationLabel = session.encounter.metadata?.locationLabel;
     return {
@@ -180,7 +180,7 @@ export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSess
         terminalReason: session.terminalReason,
         runtimeVersion: session.version,
         map: { width: 12, height: 10, biome: session.environment.biome, blockedTiles: session.environment.blockedTiles },
-        actors: [fighterActor("player", session), ...(companion ? [companion] : []), fighterActor("enemy", session)],
+        actors: [fighterActor("player", session), ...(companion?[companion]:[]), fighterActor("enemy", session), ...(enemyCompanion?[enemyCompanion]:[])],
         turnQueue: [session.activeSide],
         activeIndex: 0,
         round: session.round,
@@ -223,7 +223,7 @@ export function soloPveSessionForArena(session: SoloPveSession): ServerArenaSess
 
 function soloAction(action: ServerArenaAction): SoloPveActionInput {
     switch (action.type) {
-        case "attack": return { type: "basicAttack" };
+        case "attack": return action.targetId==='enemyCompanion'?{type:'basicAttack',target:'enemyCompanion'}:{type:'basicAttack'};
         case "heal": return { type: "basicHeal" };
         case "move": return action;
         case "jutsu": return { type: "jutsu", jutsuId: action.jutsuId, ...(action.tile !== undefined ? { tile: action.tile } : {}) };

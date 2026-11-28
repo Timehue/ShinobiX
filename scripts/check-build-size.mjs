@@ -1236,6 +1236,13 @@ const storyRoadContentAssets = withRel.filter((file) => STORY_ROAD_CONTENT_RE.te
 const storyRoadContentGzip = storyRoadContentAssets.map((file) => ({ ...file, gzip: gzipSync(readFileSync(file.path), { level: 9 }).length }));
 const storyRoadContentRawTotal = storyRoadContentGzip.reduce((sum, file) => sum + file.size, 0);
 const storyRoadContentGzipTotal = storyRoadContentGzip.reduce((sum, file) => sum + file.gzip, 0);
+const shrineBooks = withRel.filter(file => /^assets\/first-pact-scenes-[\w-]+\.json$/.test(file.rel));
+const shrineBookRaw = shrineBooks.reduce((sum, file) => sum + file.size, 0);
+const shrineBookGzip = shrineBooks.reduce((sum, file) => sum + gzipSync(readFileSync(file.path), {level:9}).length, 0);
+if (shrineBooks.length !== 1 || shrineBookRaw > 80_000 || shrineBookGzip > 20_000) {
+    failures.push(`expected one Six Shrines conversation book under 80,000 raw and 20,000 gzip bytes; found ${shrineBooks.length} (${shrineBookRaw} raw, ${shrineBookGzip} gzip)`);
+}
+console.log(`[sizecheck] Six Shrines conversations: ${exact(shrineBookRaw)} raw / ${exact(shrineBookGzip)} gzip.`);
 
 if (storyContentAssets.length !== STORY_CONTENT_VILLAGES.size) failures.push(`expected exactly four content-addressed story JSON assets; found ${storyContentAssets.length}`);
 if (new Set(storyContentVillages).size !== STORY_CONTENT_VILLAGES.size || storyContentVillages.some((village) => !STORY_CONTENT_VILLAGES.has(village))) {
@@ -1347,6 +1354,16 @@ try {
 try {
     const manifest = JSON.parse(readFileSync(join(distDir, '.vite', 'manifest.json'), 'utf8'));
     const entries = Object.entries(manifest);
+    const journeyImages = new Set(entries.filter(([source]) => source.startsWith('src/assets/first-pact/journey/'))
+        .map(([, asset]) => asset.file));
+    const campaignArt = withRel.filter(({rel}) => /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i.test(rel) &&
+        (journeyImages.has(rel) || rel.startsWith('assets/field/') || rel.startsWith('scenes/first-pact/') ||
+            rel.startsWith('scenes/story/first-pact-') || rel.startsWith('portraits/first-pact-')));
+    const campaignBytes = campaignArt.reduce((sum, file) => sum + file.size, 0);
+    // Both regional tile tiers plus 85 visit-loaded wildlife sheets, with the usual 64 KiB margin.
+    const campaignArtLimit = 43_941_209 + 64 * 1024;
+    console.log(`[sizecheck] Six Shrines art: ${exact(campaignBytes)} across ${campaignArt.length} delivered images.`);
+    if (campaignBytes > campaignArtLimit) failures.push(`Six Shrines art is ${exact(campaignBytes)}; approved limit is ${exact(campaignArtLimit)}`);
     const byFile = new Map(entries.map(([key, value]) => [value.file, { key, ...value }]));
     const kunai = entries.find(([, value]) => value.src === 'src/components/KunaiFishing.tsx')?.[1];
     if (!kunai?.isDynamicEntry) throw new Error('kunai fishing must remain a lazy entry');
@@ -1588,4 +1605,4 @@ if (failures.length) {
 
 const sentryNote = sentryChunks.length ? `; lazy Sentry: ${fmt(sentryChunks[0].size)}` : '';
 const threeNote = threeChunks.length ? `; lazy Three.js: ${fmt(threeChunks[0].size)}` : '';
-console.log(`[sizecheck] PASS. Budgeted product JS/CSS: ${exact(budgetedJsCssTotal)} raw / ${exact(budgetedJsCssGzipTotal)} gzip; story JSON: ${exact(storyContentRawTotal)} raw / ${exact(storyContentGzipTotal)} gzip; epilogue JSON: ${exact(storyEpilogueRawTotal)} raw / ${exact(storyEpilogueGzipTotal)} gzip; field journey JSON: ${exact(storyFieldContentRawTotal)} raw / ${exact(storyFieldContentGzipTotal)} gzip; road-event JSON: ${exact(storyRoadContentRawTotal)} raw / ${exact(storyRoadContentGzipTotal)} gzip; combined tracked product: ${exact(budgetedJsCssTotal + storyContentRawTotal + storyEpilogueRawTotal + storyFieldContentRawTotal + storyRoadContentRawTotal)} raw / ${exact(budgetedJsCssGzipTotal + storyContentGzipTotal + storyEpilogueGzipTotal + storyFieldContentGzipTotal + storyRoadContentGzipTotal)} gzip; all emitted JS/CSS: ${exact(jsCssTotal)} raw / ${exact(jsCssGzipTotal)} gzip${sentryNote}${threeNote}.`);
+console.log(`[sizecheck] PASS. Budgeted product JS/CSS: ${exact(budgetedJsCssTotal)} raw / ${exact(budgetedJsCssGzipTotal)} gzip; story JSON: ${exact(storyContentRawTotal)} raw / ${exact(storyContentGzipTotal)} gzip; epilogue JSON: ${exact(storyEpilogueRawTotal)} raw / ${exact(storyEpilogueGzipTotal)} gzip; field journey JSON: ${exact(storyFieldContentRawTotal)} raw / ${exact(storyFieldContentGzipTotal)} gzip; road-event JSON: ${exact(storyRoadContentRawTotal)} raw / ${exact(storyRoadContentGzipTotal)} gzip; combined tracked product: ${exact(budgetedJsCssTotal + storyContentRawTotal + storyEpilogueRawTotal + storyFieldContentRawTotal + storyRoadContentRawTotal + shrineBookRaw)} raw / ${exact(budgetedJsCssGzipTotal + storyContentGzipTotal + storyEpilogueGzipTotal + storyFieldContentGzipTotal + storyRoadContentGzipTotal + shrineBookGzip)} gzip; all emitted JS/CSS: ${exact(jsCssTotal)} raw / ${exact(jsCssGzipTotal)} gzip${sentryNote}${threeNote}.`);

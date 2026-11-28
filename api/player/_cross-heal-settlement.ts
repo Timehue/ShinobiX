@@ -1,5 +1,6 @@
 import { kv } from '../_storage.js';
 import { hospitalDischargeRestoresHpOnly } from '../_release-flags.js';
+import { dischargeJourneyAdmission } from '../../shared/first-pact-recovery.js';
 import { mutatePlayerSaves, PlayerSavesPartialCommitError, type PlayerSavesSide } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import {
@@ -192,6 +193,7 @@ export async function settleCrossPlayerHeal(options: {
                 const legacyCredit = await legacyActivityCommit(options.actorName, healer, {
                     professionActions: Number(target.maxHp) > Number(target.hp) ? 1 : 0,
                 });
+                const dischargedAt=Date.now();
                 targetSide = {
                     ...legacyCredit,
                     character: appendSettlementReceipt({
@@ -204,7 +206,7 @@ export async function settleCrossPlayerHeal(options: {
                         hospitalized: false,
                         hospitalizedUntil: 0,
                         hospitalizedAt: 0,
-                        ...(coreResult.targetHospitalized ? { lastDischargeAt: Date.now() } : {}),
+                        ...(coreResult.targetHospitalized ? {lastDischargeAt:dischargedAt,...dischargeJourneyAdmission(target,dischargedAt)} : {}),
                     }, targetReceipt.receipts, {
                         requestId: transactionId,
                         fingerprint,

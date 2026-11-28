@@ -216,6 +216,11 @@ test("D-pad arrows honor an opted-in custom focus layout before generic spatial 
 });
 
 test("continuous gamepad movement releases on stick center, mode change, page hide, and teardown", async ({ page }) => {
+    // Sample each physical input on a known frame. A held sector stick can
+    // legitimately repeat while the test runner is delivering its next command.
+    const start = new Date('2030-01-01T00:00:00Z');
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(new Date(start.getTime() + 1000));
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`<!doctype html><html><body><main id="world" data-gamepad-mode="sector"></main></body></html>`);
     await page.addScriptTag({ content: gamepadBundle });
@@ -242,18 +247,22 @@ test("continuous gamepad movement releases on stick center, mode change, page hi
     await page.evaluate(() => {
         (window as Window & { testGamepad: { axes: number[] } }).testGamepad.axes[0] = 1;
     });
-    await expect.poll(events).toContainEqual({ code: "KeyD", type: "keydown" });
+    await page.clock.runFor(16);
+    expect(await events()).toContainEqual({ code: "KeyD", type: "keydown" });
     await page.evaluate(() => {
         (window as Window & { testGamepad: { axes: number[] } }).testGamepad.axes[0] = 0;
     });
-    await expect.poll(events).toContainEqual({ code: "KeyD", type: "keyup" });
+    await page.clock.runFor(16);
+    expect(await events()).toContainEqual({ code: "KeyD", type: "keyup" });
 
     await page.evaluate(() => {
         (window as Window & { testGamepad: { axes: number[] } }).testGamepad.axes[1] = 1;
     });
-    await expect.poll(events).toContainEqual({ code: "KeyS", type: "keydown" });
+    await page.clock.runFor(16);
+    expect(await events()).toContainEqual({ code: "KeyS", type: "keydown" });
     await page.locator("#world").evaluate(element => element.removeAttribute("data-gamepad-mode"));
-    await expect.poll(events).toContainEqual({ code: "KeyS", type: "keyup" });
+    await page.clock.runFor(16);
+    expect(await events()).toContainEqual({ code: "KeyS", type: "keyup" });
 
     await page.locator("#world").evaluate(element => element.setAttribute("data-gamepad-mode", "sector"));
     await page.evaluate(() => {
@@ -261,7 +270,8 @@ test("continuous gamepad movement releases on stick center, mode change, page hi
         axes[0] = -1;
         axes[1] = 0;
     });
-    await expect.poll(events).toContainEqual({ code: "KeyA", type: "keydown" });
+    await page.clock.runFor(16);
+    expect(await events()).toContainEqual({ code: "KeyA", type: "keydown" });
     await page.evaluate(() => {
         Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
         document.dispatchEvent(new Event("visibilitychange"));
@@ -272,12 +282,13 @@ test("continuous gamepad movement releases on stick center, mode change, page hi
         (window as Window & { testGamepad: { axes: number[] } }).testGamepad.axes[0] = 0;
         document.dispatchEvent(new Event("visibilitychange"));
     });
-    await page.waitForTimeout(40);
+    await page.clock.runFor(40);
     expect((await events()).filter(event => event.code === "KeyA" && event.type === "keydown")).toHaveLength(1);
     await page.evaluate(() => {
         (window as Window & { testGamepad: { axes: number[] } }).testGamepad.axes[0] = -1;
     });
-    await expect.poll(async () => (await events()).filter(event => event.code === "KeyA" && event.type === "keydown").length).toBe(2);
+    await page.clock.runFor(16);
+    expect((await events()).filter(event => event.code === "KeyA" && event.type === "keydown")).toHaveLength(2);
     await page.evaluate(() => {
         (window as Window & { stopGamepadNavigation?: () => void }).stopGamepadNavigation?.();
     });

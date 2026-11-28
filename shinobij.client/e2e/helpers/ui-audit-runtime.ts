@@ -4,6 +4,8 @@ import { worldPositionModel } from "../../../shared/continuous-world-layout";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { RESOURCE_NODE_ATTEMPTS } from "../../../shared/resource-gathering";
 import { WORLD_RUN_MS, WORLD_RUN_REFILL_MS } from "../../../shared/world-run";
+import { COAST_CONTESTABLE_SECTORS, coastSectorName } from "../../../shared/coast-world";
+import { COAST_LANDING, COAST_LANDING_MATERIALS, COAST_LANDING_TIERS } from "../../../api/coast/_landing-rules";
 
 export type UiAuditSave = {
     character?: Record<string, unknown>;
@@ -276,6 +278,18 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
         }
         if (path === "/api/world-state") return json(route, { territories: [], wars: [], standings: [] });
         if (path === "/api/game-state") return json(route, { villageStates: {}, arenaActiveFights: [] });
+        if (path === "/api/coast/land" && request.postDataJSON()?.action === "status") {
+            return json(route, { ok: true, paused: false, sectors: COAST_CONTESTABLE_SECTORS.map(sector => ({
+                sector, name: coastSectorName(sector), holder: null, contest: null,
+            })) });
+        }
+        if (path === "/api/coast/landing" && request.postDataJSON()?.action === "status") {
+            return json(route, { ok: true, clan: save.character?.clan ?? null, officer: false, canFound: false,
+                holds: null, landing: null, fallen: null, rules: {
+                    materials: COAST_LANDING_MATERIALS, tiers: COAST_LANDING_TIERS,
+                    perContribution: COAST_LANDING.perContribution, memberWeeklyCap: COAST_LANDING.memberWeeklyCap,
+                } });
+        }
         // The village's members-only record (api/village/state.ts), as the server
         // answers for a village with nothing stored yet: every field null.
         if (path === "/api/village/state") return json(route, { ok: true, village: String(save.character?.village ?? ""), state: {

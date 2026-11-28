@@ -12,7 +12,8 @@ import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { activeCarriedPets } from '../_entitlements.js';
 import { createShowdownSession, resolveShowdownRound, showdownStateView, type ShowdownSession } from '../_pet-showdown/engine.js';
 import { chooseShowdownAiCommands } from '../_pet-showdown/ai.js';
-import type { ShowdownCommand } from '../../shared/pet-showdown-contract.js';
+import { meadowSlot } from '../../shared/first-pact-meadows.js';
+import type { ShowdownStateView, ShowdownCommand } from '../../shared/pet-showdown-contract.js';
 import { wildBindingChance, wildBindingOpportunity, wildBindingSeal, wildResolveLoss, wildTraitHint, WILD_BINDING_SEALS } from '../../shared/wild-binding.js';
 import { resolveSealAttempt, sealCount } from './_wild-binding-seal.js';
 import { cleanPetEncounterPointer, petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS } from './_encounter-pointer.js';
@@ -34,6 +35,7 @@ type WildSession = ShowdownSession & {
         pet: Record<string, unknown>;
         resolve: number;
         maxResolve: 100;
+        place?: ShowdownStateView['journeyWildPlace'] | null;
         tutorial: boolean;
         lastAttempt?: { id: string; sealId: string; success: boolean; chance: number };
         loanerPet?: Record<string, unknown>;
@@ -47,12 +49,22 @@ const encounterKey = (player: string, token: string) => `pet-encounter:${player}
 const pct = (current: number, max: number) => max > 0 ? Math.max(0, Math.min(100, Math.round(current * 100 / max))) : 0;
 const roll = () => randomInt(1_000_000_000) / 1_000_000_000;
 
-function publicView(session: WildSession, character: Record<string, unknown>) {
+function discoveryPlace(encounter?: Record<string, unknown> | null): ShowdownStateView['journeyWildPlace'] {
+    if (typeof encounter?.journeyArea !== 'string') return;
+    const area = encounter.journeyArea;
+    const habitat = encounter.journeyHabitat ?? meadowSlot(area, Number(encounter.journeySlot))?.terrain;
+    if (habitat === 'water' || habitat === 'meadow' || habitat === 'forest' || habitat === 'scree') return { area, habitat };
+}
+
+async function publicView(session: WildSession, character: Record<string, unknown>, player: string) {
+    const place = session.wild.place === undefined
+        ? discoveryPlace(await kv.get<Record<string, unknown>>(encounterKey(player, session.wild.token)))
+        : session.wild.place;
     const enemy = session.enemy[0];
     const hpPercent = pct(enemy.hp, enemy.maxHp);
     const resolvePercent = session.wild.resolve;
     return {
-        state: showdownStateView(session),
+        state: { ...showdownStateView(session), ...(place && { journeyWildPlace: place }) },
         wild: {
             name: String(session.wild.pet.name ?? enemy.name),
             rarity: String(session.wild.pet.rarity ?? 'standard'),
@@ -85,6 +97,11 @@ async function settledDiscovery(playerName: string, token: string, character: Re
     if (!active || active.outcome !== 'hit' || active.token !== token
         || !encounter || safeName(String(encounter.playerName ?? '')) !== playerName
         || encounter.battleRequired !== true) return null;
+    if(encounter.journeyArea){
+        const {readFirstPactProgress}=await import('../first-pact/_state.js');
+        const {journey}=await readFirstPactProgress(playerName);
+        return journey?.position.area===encounter.journeyArea && journey?.wildVisit?.slots[String(encounter.journeySlot)]===token ? encounter : null;
+    }
     const exploreReceiptId = typeof encounter.exploreReceiptId === 'string' ? encounter.exploreReceiptId : '';
     const projected = exploreReceiptId && Array.isArray(character.redeemedSectorExplorations)
         && (character.redeemedSectorExplorations as Array<Record<string, unknown>>).some((entry) => entry?.id === exploreReceiptId);
@@ -188,6 +205,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     rewardEligible: false, rulesetVersion: 'progression-v3',
                 }) as WildSession;
                 battle.wild = { token, pet: wildPet, resolve: tutorial ? 35 : 100, maxResolve: 100, tutorial,
+                    place: discoveryPlace(encounter) ?? null,
                     ...(loanerPet ? { loanerPet } : {}) };
                 await kv.set(key, battle, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 await publishShowdownPresence(kv, playerName, token);
@@ -195,7 +213,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }, { failClosed: true });
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             await closeFinishedDiscovery(playerName, token, result.session);
-            return res.status(200).json({ ok: true, ...publicView(result.session, result.character) });
+            return res.status(200).json({ ok: true, ...await publicView(result.session, result.character, playerName) });
         }
 
         if (action === 'state') {
@@ -204,7 +222,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ]);
             if (!session || session.playerName !== playerName || !save?.character) return res.status(404).json({ error: 'No wild battle found.' });
             await closeFinishedDiscovery(playerName, token, session);
-            return res.status(200).json({ ok: true, ...publicView(session, save.character as Record<string, unknown>) });
+            return res.status(200).json({ ok: true, ...await publicView(session, save.character as Record<string, unknown>, playerName) });
         }
 
         if (action === 'turn') {
@@ -246,7 +264,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if ('error' in result) return res.status(result.status ?? 409).json({ error: result.error });
             if (result.session.finished) await closeDiscovery(playerName, token,
                 result.session.wild.lastAttempt?.success ? 'befriended' : 'declined');
-            return res.status(200).json({ ok: true, events: result.events, ...publicView(result.session, result.character) });
+            return res.status(200).json({ ok: true, events: result.events, ...await publicView(result.session, result.character, playerName) });
         }
 
         if (action === 'capture') {
@@ -343,7 +361,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     rareGrants: betaRareGrantTally('pet', [result.pet.rarity]),
                 });
             }
-            return res.status(200).json({ ok: true, ...publicView(result.session, result.character),
+            return res.status(200).json({ ok: true, ...await publicView(result.session, result.character, playerName),
                 capture: { success: result.attempt.success, chance: result.attempt.chance,
                     sealId: result.attempt.sealId, replayed: result.replayed,
                     pet: result.pet ?? null, destination: result.destination ?? null },

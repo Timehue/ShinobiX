@@ -326,7 +326,7 @@ async function runCommittedPvpTerminalEffects(
     // Spars, ranked and arena fights have no world authority and never count.
     // Battle-id idempotent per building; a failure never blocks the settlement.
     // A Cinderhold NPC duel leaves the sector's ruins alone: no raid (above).
-    if (session.rewardAuthority === 'world' && pvpSessionMayGrantProgress(session) && session.npcDuel?.version !== 1) {
+    if (!session.firstPactRoad && session.rewardAuthority === 'world' && pvpSessionMayGrantProgress(session) && session.npcDuel?.version !== 1) {
         const now = Date.now(), endedAt = Number(session.endedAt);
         await damageRuinsForWorldBattle(kv, session.battleId, pvpWorldBattleSector(session), now,
             Number.isSafeInteger(endedAt) && endedAt > 0 && endedAt <= now ? endedAt : now)

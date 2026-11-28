@@ -57,6 +57,7 @@ export async function settleTerminalWorldRaid(
     const settleVillageWar = deps.settleVillageWar ?? settlePvpVillageWarContinuation;
     const now = deps.now ?? Date.now();
     const out: TerminalWorldSettlement = {};
+    if (session.firstPactRoad) return out;
     // A draw has no winner to settle for. The village-war settler answers 409
     // "Battle not yet decided" for one, so this guard is what keeps a drawn
     // match's terminal move from taking the deferral path on every replay.

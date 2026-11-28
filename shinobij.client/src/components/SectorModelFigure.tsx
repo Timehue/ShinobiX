@@ -25,9 +25,12 @@ function trackRoomDetail(image: HTMLImageElement | null) {
 }
 
 type MovingGait = "walk" | "run";
-type Position = { x: number; y: number; width: number; moving: boolean; now: number; gait?: MovingGait; snapped?: boolean; routed?: boolean };
+type LookDirection = readonly [number, number];
+type Position = { x: number; y: number; width: number; moving: boolean; now: number; gait?: MovingGait; snapped?: boolean; routed?: boolean; look?: LookDirection };
 export type SectorModelHandle = {
-    place: (x: number, y: number, mapWidth: number, moving: boolean, gait?: MovingGait, routed?: boolean) => void;
+    /** Composite the current decoded pose at its foot anchor in a depth-sorted map. */
+    paintAt?: (context:CanvasRenderingContext2D,x:number,y:number)=>boolean;
+    place: (x: number, y: number, mapWidth: number, moving: boolean, gait?: MovingGait, routed?: boolean, look?: LookDirection) => void;
     snap: (x: number, y: number, mapWidth: number) => void;
     ground: GroundStride;
     /** The caller stopped driving the stride (Reduce Motion turned on mid-walk):
@@ -48,24 +51,33 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     /** The player's own figure: its pages decode ahead of every other figure's. */
     self?: boolean;
     frontIdleDetail?: FrontIdleDetail;
+    canvasFrames?: boolean;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, frontIdleDetail, accountName = "" }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, frontIdleDetail, accountName = "", canvasFrames = false }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions} = useSectorModelPins();
         const revision = equipped?.version ?? revisions[peerStandingKind(accountName, kind)];
         const folder = sectorModelFolder(artBase, kind, equipped?.assetId);
         const element = useRef<HTMLSpanElement>(null);
+        const canvasFrame=useRef<{image:HTMLImageElement;sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
         const latest = useRef<Position | null>(null);
         const notify = useRef<(() => void) | null>(null);
         const ground = useRef<GroundStride | null>(null);
         const unground = useRef<(() => void) | null>(null);
         const settling = useRef(false);
         useImperativeHandle(ref, () => ({
+            paintAt(context,x,y) {
+                const frame=canvasFrame.current;
+                if(!frame || !element.current?.parentElement?.classList.contains('has-sector-model')) return false;
+                context.drawImage(frame.image,frame.sx,frame.sy,frame.width,frame.height,
+                    x+frame.dx,y+frame.dy,frame.width*frame.scale,frame.height*frame.scale);
+                return true;
+            },
             ground: (...args) => ground.current?.(...args),
             unground: () => unground.current?.(),
-            place(x, y, width, moving, gait, routed) {
+            place(x, y, width, moving, gait, routed, look) {
                 if (width <= 0) return;
-                latest.current = { x, y, width, moving, gait, routed, now: performance.now() };
+                latest.current = { x, y, width, moving, gait, routed, look, now: performance.now() };
                 notify.current?.();
             },
             snap(x, y, width) {
@@ -473,8 +485,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     // travels: face the way it goes rather than sliding in its old facing.
                     // A snap or a jump is a teleport, not a heading.
                     const heading = pos.moving || (reducedMotion.matches && !pos.snapped && distance <= 45);
-                    if (heading && distance > .001 && prior?.width === pos.width)
-                        view = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
+                    if (heading && distance > .001 && prior?.width === pos.width) view = facingFor(dx,dy);
+                    else if (!pos.moving && pos.look) view = facingFor(...pos.look);
                     // Until its first paint, a figure stands in its front standing pose:
                     // the one page the travel wait decoded for it (sector-arrival-warm.ts).
                     // A wanderer that arrives walking, or facing another way, then shows
@@ -567,7 +579,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 lastCellHeight = h;
                 lastColumns = clip.cols;
                 lastAtlasIndex = atlasIndex;
-                layer.style.transform = "translate("+((x+offsetX-Math.sin(angle)*residual)*scale)+"px,"+((y+offsetY-Math.cos(angle)*residual)*scale)+"px)";
+                const dx=(x+offsetX-Math.sin(angle)*residual)*scale;
+                const dy=(y+offsetY-Math.cos(angle)*residual)*scale;
+                layer.style.transform = "translate("+dx+"px,"+dy+"px)";
+                if (canvasFrames) canvasFrame.current={image:page,sx:atlasIndex%clip.cols*w,sy:Math.floor(atlasIndex/clip.cols)*h,width:w,height:h,dx,dy,scale};
                 if (gait !== lastGait) layer.dataset.gait = lastGait = gait;
                 if (view !== lastFacing) layer.dataset.facing = String(lastFacing = view);
                 if (index !== lastFrame) layer.dataset.frame = String(lastFrame = index);
@@ -615,8 +630,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 for (const slot of [...turnArt, ...turnReleaseArt]) slot.dispose();
                 figure.classList.remove("has-sector-model");
                 figure.style.removeProperty("--sector-model-height");
+                canvasFrame.current=null;
             };
-        }, [folder, revision, style, decodePriority]);
+        }, [folder, revision, style, decodePriority, canvasFrames]);
         const detail = !equipped && frontIdleDetail?.revision === revision ? frontIdleDetail : undefined;
         return <span aria-hidden="true" className="sector-model-figure" ref={element}>
             {detail && <img key={detail.src} className="sector-model-detail" src={detail.src} alt="" draggable={false}

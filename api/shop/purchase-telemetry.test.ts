@@ -67,6 +67,46 @@ test('a shop purchase logs its server-priced sink once; the replay logs nothing'
     ]);
 });
 
+test('Lowbank sells one catalog-priced seal and commits its stack, wallet and ledger together', async()=>{
+    const {currencyLedgerKey}=await import('../_currency-ledger.js');
+    const {ITEM_CATALOG}=await import('../pvp/_item-catalog.js');
+    const player='lowbankseals',balance=10000;
+    await seed(player,{level:50,ryo:balance});
+    let remaining=balance;
+    for(const itemId of ['beast-seal-worn','beast-seal-reinforced']){
+        const requestId='lowbank-'+itemId,order={requestId,itemId,merchant:'lowbank'};
+        const result=await call(purchase,player,order);
+        assert.equal(result.status,200,JSON.stringify(result.body));
+        const unitCost=ITEM_CATALOG[itemId].cost;
+        assert.equal(typeof unitCost,'number');
+        assert.ok(unitCost);
+        remaining-=unitCost;
+        assert.deepEqual(result.body.purchase,{id:itemId,qty:1,currency:'ryo',unitCost,totalCost:unitCost});
+        const saved=result.body.character as {ryo:number;itemStacks:{itemId:string;count:number}[]};
+        assert.equal(saved.ryo,remaining);
+        assert.equal(saved.itemStacks.find(s=>s.itemId===itemId)?.count,1);
+        const ledger=await kv.get<{balances:{ryo:number};saveVersion:number}>(currencyLedgerKey(player));
+        assert.equal(ledger?.balances.ryo,remaining);
+        assert.equal(ledger?.saveVersion,result.body._saveVersion);
+        assert.equal((await call(purchase,player,order)).body.replayed,true);
+    }
+    assert.equal((await txns(player)).length,2);
+});
+
+test('Lowbank refuses altered prices, quantities, off-shelf items and an empty purse',async()=>{
+    const player='lowbankpurse',base={merchant:'lowbank',requestId:'lowbank-refused',itemId:'beast-seal-worn'};
+    await seed(player,{level:50,ryo:10000});
+    const original=await kv.get('save:'+player);
+    for(const patch of [{price:1},{qty:1},{qty:5},{itemId:'beast-seal-master'},{itemId:'beast-seal-tempered'},
+        {itemId:'beast-seal-ancient'},{itemId:'shinobi-vest'}]){
+        assert.equal((await call(purchase,player,{...base,...patch})).status,409);
+        assert.deepEqual(await kv.get('save:'+player),original);
+    }
+    await seed(player,{level:50,ryo:0});
+    assert.equal((await call(purchase,player,base)).status,409);
+    assert.equal((await txns(player)).length,0);
+});
+
 test('a refused shop purchase logs nothing', async () => {
     const player = 'shoptelemetry2';
     await seed(player, { level: 10, fateShards: 1000 });

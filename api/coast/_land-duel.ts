@@ -34,7 +34,7 @@ import { isCoastSector } from '../../shared/world-maps.js';
 import { readCoastContest, recordCoastContestDuel } from './_land.js';
 
 export async function settleCoastContestDuel(session: PvpSession, now = Date.now()): Promise<Awaited<ReturnType<typeof recordCoastContestDuel>> | null> {
-    if (session.rewardAuthority !== 'world' || !pvpSessionMayGrantProgress(session)) return null;
+    if (session.firstPactRoad || session.rewardAuthority !== 'world' || !pvpSessionMayGrantProgress(session)) return null;
     if (session.winner !== 'p1' && session.winner !== 'p2') return null;
     const sector = pvpWorldBattleSector(session);
     if (!isCoastSector(sector)) return null;

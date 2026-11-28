@@ -23,6 +23,7 @@ import { strongholdLocation } from '../_stronghold-presence.js';
 import { villageCampaignStronghold } from '../_village-war-campaign.js';
 import { sealEspionageBattleEvidence, type EspionageBattleEvidence } from '../_village-war-field-operations.js';
 import { sessionOpponentBlock, worldInteractionBlock, isBelowAttackableFloor, ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
+import { journeyChallengeLocation } from '../first-pact/_journey-presence.js';
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from '../../shared/ranked-eligibility.js';
 import {
     consumeRankedMatchTokenForBattle,
@@ -233,12 +234,13 @@ export type PvpSession = {
     // Durable proof that this battle was created by a sanctioned server flow.
     // A client may still create an unsanctioned/casual session, but every reward
     // consumer fails closed unless this stamp exists AND both fighters joined.
-    rewardAuthority?: 'challenge' | 'clan-war' | 'ranked' | 'world' | 'admin';
+    rewardAuthority?: 'challenge' | 'clan-war' | 'ranked' | 'world' | 'road' | 'admin';
     /** Server-purpose authority independent of the caller's optional payout flag. */
     progressionAuthorityVersion?: 1;
     // World raids bind the authenticated session creator as the attacker.
     // Fighter ordering is presentation input and cannot establish raid credit.
     worldAttacker?: { side: 'p1' | 'p2'; name: string; village?: string; clan?: string };
+    firstPactRoad?:boolean;
     /** Server-sealed territory target and damage evidence at battle creation. */
     worldTerritoryEvidence?: {
         version: 1;
@@ -655,9 +657,9 @@ export function pvpSessionMayReward(session: Pick<PvpSession, 'rewardAuthority' 
 }
 
 export function sealedWorldRaidAttacker(
-    session: Pick<PvpSession, 'rewardAuthority' | 'worldAttacker' | 'p1' | 'p2'>,
+    session: Pick<PvpSession, 'rewardAuthority' | 'worldAttacker' | 'p1' | 'p2' | 'firstPactRoad'>,
 ): { side: 'p1' | 'p2'; name: string; village: string; clan: string } | null {
-    if (session.rewardAuthority !== 'world') return null;
+    if (session.firstPactRoad || session.rewardAuthority !== 'world') return null;
     const side = session.worldAttacker?.side;
     const name = safeName(String(session.worldAttacker?.name ?? ''));
     if ((side !== 'p1' && side !== 'p2') || !name) return null;
@@ -688,8 +690,9 @@ export function sealedWorldRaidAttacker(
  * pvpSessionMayReward and the paid stamp.
  */
 export function pvpSessionMayScoreWar(
-    session: Parameters<typeof pvpSessionMayGrantProgress>[0] & Partial<Pick<PvpSession, 'p1' | 'p2' | 'npcDuel' | 'villageWarObjective'>>,
+    session: Parameters<typeof pvpSessionMayGrantProgress>[0] & Partial<Pick<PvpSession, 'p1' | 'p2' | 'npcDuel' | 'villageWarObjective' | 'firstPactRoad'>>,
 ): boolean {
+    if (session.firstPactRoad) return false;
     if (pvpSessionMayGrantProgress(session)) return true;
     if (session.npcDuel?.version !== 1) return false;
     if (session.joined?.p1 !== true || session.joined?.p2 !== true) return false;
@@ -2236,6 +2239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 clanWarChallengeId: typeof clanWarChallengeId === 'string' ? clanWarChallengeId : null,
                 useCurrentVitals: useCurrentVitals === true,
                 requireWorldCoLocation: requireWorldCoLocation === true,
+                ...(body.firstPactRoad===true ? {firstPactRoad:true} : {}),
                 ranked: ranked === true,
                 rankedKind: rankedKind ?? null,
                 rankedMatchId: rankedMatchId ?? null,
@@ -2265,6 +2269,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return isPvpSessionPublicationCapability(capability) ? capability : null;
             };
 
+            let firstPactRoad=false;
             if (!identity.admin) {
                 const me = identity.name;
                 if (me !== p1Norm && me !== p2Norm) {
@@ -2374,7 +2379,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // own presence not being ready yet is worth another try.
                     if (requireWorldCoLocation === true) {
                         const actorPresence = onlineStore.get(me);
-                        const locationBlock = worldInteractionBlock(actorPresence, opponentPresence);
+                        const road=journeyChallengeLocation(me,opponentNorm);
+                        if(road&&road!=='allowed')return res.status(409).json({error:road,errorCode:PVP_OPPONENT_UNAVAILABLE});
+                        if(body.firstPactRoad===true && road!=='allowed')return res.status(409).json({error:'Meet on the same First Pact road first.',errorCode:PVP_OPPONENT_UNAVAILABLE});
+                        firstPactRoad=road==='allowed';
+                        const locationBlock = road?null:worldInteractionBlock(actorPresence, opponentPresence);
                         if (locationBlock) {
                             return res.status(locationBlock.status).json({
                                 error: locationBlock.error,
@@ -2591,7 +2600,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // to the guard. The value is recomputed from the guard's OWN save;
             // the move resolver applies it as a ≤5% damage reduction.
             let guardDefenderRole: 'p1' | 'p2' | null = null;
-            if (!identity.admin && useCurrentVitals === true) {
+            if (!identity.admin && useCurrentVitals === true && !firstPactRoad) {
                 const defenderRole: 'p1' | 'p2' | null =
                     identity.name === p1Norm ? 'p2' : identity.name === p2Norm ? 'p1' : null;
                 if (defenderRole) {
@@ -2818,7 +2827,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (existingRow === null) sessionCreatedAt = priorPointer.createdAt;
                 }
             }
-            let worldAttackVerified =
+            const roadAttackVerified = firstPactRoad && useCurrentVitals === true && !!p1Save?.character && !!p2Save?.character
+                && journeyChallengeLocation(p1Norm,p2Norm)==='allowed';
+            if(firstPactRoad && !roadAttackVerified)return res.status(409).json({error:'Meet on the same First Pact road first.',errorCode:PVP_OPPONENT_UNAVAILABLE});
+            let worldAttackVerified = !firstPactRoad &&
                 useCurrentVitals === true
                 && requireWorldCoLocation === true
                 && !!p1Save?.character
@@ -2873,7 +2885,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         ? 'clan-war'
                     : challengeReservation
                         ? 'challenge'
-                        : worldAttackVerified
+                        : roadAttackVerified ? 'road' : worldAttackVerified
                             ? 'world'
                             : undefined;
             const worldAttacker = rewardAuthority === 'world' && !identity.admin
@@ -2934,10 +2946,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 || !!challengeReservation?.villageWarObjective
                 || rankedStamp.ranked === true
                 || !!clanWarReservation
-                || worldAttackVerified;
+                || worldAttackVerified || roadAttackVerified;
             const { stamp: baseRewardStamp, denied: baseRewardDeniedBySave } = sealBaseRewardStamp({
                 baseRewards: baseRewards === true && progressionAuthority,
-                rewardSector,
+                rewardSector: roadAttackVerified ? 0 : rewardSector,
                 isAdmin: identity.admin,
                 p1HasSave: !!p1Save?.character,
                 p2HasSave: !!p2Save?.character,
@@ -2977,8 +2989,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Non-sector casual fights (no wild rewardSector — arena, challenges,
             // story backdrops) have no ground truth to appeal to and deliberately
             // keep the client-chosen environment, as before. Ranked stays neutral.
-            const rewardSectorNum = Math.floor(Number(rewardSector));
-            const sealedBiome = sealedSessionBiome(rewardSector, biome, isRankedSession);
+            const rewardSectorNum = roadAttackVerified ? 0 : Math.floor(Number(rewardSector));
+            const sealedBiome = sealedSessionBiome(rewardSectorNum, biome, isRankedSession);
             let sealedWeatherPos = isRankedSession ? '' : normalizeElement(weatherPositiveElement);
             let sealedWeatherNeg = isRankedSession ? '' : normalizeElement(weatherNegativeElement);
 
@@ -3069,7 +3081,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 finalP2Character = normalizeHumanPvpLoadout(finalP2Character);
             }
             let warRoleEvidence: SealedWarRoleEvidence | undefined;
-            if (rewardAuthority && realFighters.p1 && realFighters.p2) {
+            if (rewardAuthority && !roadAttackVerified && realFighters.p1 && realFighters.p2) {
                 const p1Village = String((p1Save?.character as Record<string, unknown>)?.village ?? '').trim();
                 const p2Village = String((p2Save?.character as Record<string, unknown>)?.village ?? '').trim();
                 if (p1Village && p2Village) {
@@ -3095,6 +3107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             );
             const spawns = combatSpawnPositions(randomUUID(), { mirrored: true });
             const session: PvpSession = {
+                ...(rewardAuthority==='road' ? {firstPactRoad:true} : {}),
                 ...(rewardAuthority === 'world' ? { villageWarEspionage: (await Promise.all([
                     sealEspionageBattleEvidence(safeName(p1Name), String(finalP2Character.village ?? ''), safeName(p2Name)),
                     sealEspionageBattleEvidence(safeName(p2Name), String(finalP1Character.village ?? ''), safeName(p1Name)),

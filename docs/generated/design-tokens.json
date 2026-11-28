@@ -2472,6 +2472,10 @@
           {
             "source": "shinobij.client/src/styles/pet-battle-readiness.css",
             "line": 118
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 179
           }
         ]
       },
@@ -2591,6 +2595,17 @@
       },
       {
         "direction": "max",
+        "axis": "height",
+        "valuePx": 475,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 235
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "width",
         "valuePx": 479,
         "occurrences": [
@@ -2611,7 +2626,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1766
+            "line": 1784
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -3059,6 +3074,17 @@
       },
       {
         "direction": "max",
+        "axis": "width",
+        "valuePx": 540,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-arena-presentation.css",
+            "line": 70
+          }
+        ]
+      },
+      {
+        "direction": "max",
         "axis": "height",
         "valuePx": 550,
         "occurrences": [
@@ -3075,15 +3101,15 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1148
+            "line": 1166
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1546
+            "line": 1564
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1900
+            "line": 1918
           },
           {
             "source": "shinobij.client/src/styles/index/03-rails-daily-briefing.css",
@@ -3154,6 +3180,10 @@
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
             "line": 750
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 119
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
@@ -3365,6 +3395,10 @@
             "line": 12
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 226
+          },
+          {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
             "line": 67
           },
@@ -3415,6 +3449,14 @@
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
             "line": 394
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 140
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 167
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -3536,6 +3578,10 @@
             "line": 3
           },
           {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 162
+          },
+          {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
             "line": 553
           },
@@ -3582,6 +3628,17 @@
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
             "line": 1796
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 621,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 158
           }
         ]
       },
@@ -3712,7 +3769,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 176
+            "line": 265
           },
           {
             "source": "shinobij.client/src/styles/pet-tactics.css",
@@ -3737,6 +3794,17 @@
           {
             "source": "shinobij.client/src/styles/sunscar-responsive.css",
             "line": 107
+          }
+        ]
+      },
+      {
+        "direction": "min",
+        "axis": "width",
+        "valuePx": 660,
+        "occurrences": [
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 113
           }
         ]
       },
@@ -3852,11 +3920,15 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1627
+            "line": 1645
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 457
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 167
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4003,7 +4075,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1900
+            "line": 1918
           }
         ]
       },
@@ -4148,6 +4220,10 @@
           {
             "source": "shinobij.client/src/screens/EchoesOfWar.css",
             "line": 173
+          },
+          {
+            "source": "shinobij.client/src/screens/first-pact/Journey.css",
+            "line": 186
           }
         ]
       },
@@ -4352,7 +4428,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 164
+            "line": 253
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
@@ -4454,7 +4530,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 152
+            "line": 241
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -4513,6 +4589,10 @@
         "axis": "width",
         "valuePx": 850,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/styles/pet-arena-presentation.css",
+            "line": 64
+          },
           {
             "source": "shinobij.client/src/styles/sunscar-modes.css",
             "line": 3
@@ -4731,7 +4811,7 @@
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",
-            "line": 1514
+            "line": 1532
           },
           {
             "source": "shinobij.client/src/screens/world-map/ClanTown.css",
@@ -5263,7 +5343,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 157
+            "line": 246
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
@@ -5399,7 +5479,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/pet-arena-presentation.css",
-            "line": 146
+            "line": 235
           }
         ]
       },

@@ -361,17 +361,20 @@ async function buildNewChallenge(
         };
     }
 
+    let firstPactRoad=false;
     if (raw.battleId) {
         const battle = await kv.get<PvpSession>(`pvp:${raw.battleId}`);
         const fighters = battle ? [safeName(battle.p1?.name ?? ''), safeName(battle.p2?.name ?? '')] : [];
         if (!battle || !fighters.includes(from) || !fighters.includes(to)) {
             return { ok: false, status: 403, error: 'Sector-attack notice does not match that battle.' };
         }
+        firstPactRoad=battle.firstPactRoad===true;
     }
 
     const displayFrom = boundedString(senderCharacter.name, 64) || boundedString(raw.fromName, 64);
     const displayTo = boundedString(targetCharacter.name, 64) || boundedString(raw.toName, 64);
     const safe: Record<string, unknown> = {
+        ...(firstPactRoad ? {firstPactRoad:true} : {}),
         id: raw.id,
         fromName: displayFrom,
         toName: displayTo,

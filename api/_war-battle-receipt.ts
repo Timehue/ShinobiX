@@ -215,6 +215,7 @@ export interface WarBattleShape {
     createdAt?: number;
     endedAt?: number;
     rewardAuthority?: PvpSession['rewardAuthority'] | string;
+    firstPactRoad?: boolean;
     joined?: { p1?: boolean; p2?: boolean };
     p1?: { name?: string };
     p2?: { name?: string };
@@ -254,7 +255,7 @@ const SANCTIONED_REWARD_AUTHORITIES = {
     ranked: true,
     world: true,
     admin: true,
-} satisfies Record<NonNullable<PvpSession['rewardAuthority']>, true>;
+} satisfies Record<Exclude<NonNullable<PvpSession['rewardAuthority']>, 'road'>, true>;
 
 function isSanctionedRewardAuthority(value: unknown): value is NonNullable<PvpSession['rewardAuthority']> {
     return typeof value === 'string'
@@ -275,7 +276,7 @@ export function validateWarBattle(args: ValidateWarBattleArgs): ValidateWarBattl
     const battle = args.battle;
     if (!battle) return { ok: false, reason: 'battle-not-found' };
     if (battle.status !== 'done') return { ok: false, reason: 'battle-unfinished' };
-    if (!isSanctionedRewardAuthority(battle.rewardAuthority)) {
+    if (battle.firstPactRoad || !isSanctionedRewardAuthority(battle.rewardAuthority)) {
         return { ok: false, reason: 'battle-unsanctioned' };
     }
     if (battle.joined?.p1 !== true || battle.joined?.p2 !== true) {

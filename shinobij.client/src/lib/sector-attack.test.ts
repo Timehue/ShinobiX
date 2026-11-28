@@ -5,6 +5,7 @@ import type { Character, PlayerRecord } from "../types/character";
 import type { DuelChallenge } from "../types/duel-challenge";
 import { pvpStableBattleIdFromRequestBody } from "./pvp-session-create";
 import { attackSectorPlayer, routeOpenSectorBattleNotice, type SectorAttackOptions } from "./sector-attack";
+import { attackSectorPlayer as openSectorChallenge } from "./sector-attack-entry";
 import { openNoticedSectorBattle } from "./sector-war-engagement";
 
 /*
@@ -89,6 +90,18 @@ const ok = () => ({ ok: true, json: async () => ({}) });
 const refused = (error: string) => ({ ok: false, json: async () => ({ error }) });
 
 describe("refusals that must happen before anything is claimed", () => {
+    it("drops the challenge if the account changes while its battle code is loading", async () => {
+        let current = true;
+        const { opts, rec, stubFetch } = harness({
+            capturePvpCreateScope: () => ({signal: new AbortController().signal, isCurrent: () => current}),
+        });
+        stubFetch(() => ok());
+        const loading = openSectorChallenge(opts);
+        current = false;
+        await loading;
+        assert.deepEqual(rec.fetches, []);
+        assert.deepEqual(rec.calls, []);
+    });
     it("refuses while traveling, and touches nothing", async () => {
         const { opts, rec, stubFetch } = harness({ isTraveling: true });
         stubFetch(() => ok());
@@ -415,7 +428,8 @@ describe("routeOpenSectorBattleNotice — the target's half of an open Pet/Card 
         // App imports this module statically. A static import of the engagement
         // module put all of it in the entry chunk and over the startup gzip gate
         // (scripts/check-build-size.mjs INITIAL_GRAPH_GZIP_FAIL_BYTES).
-        const source = readFileSync(new URL("./sector-attack.ts", import.meta.url), "utf8");
+        const source = readFileSync(new URL("./sector-attack-entry.ts", import.meta.url), "utf8");
+        assert.match(source, /await import\("\.\/sector-attack"\)/u);
         assert.doesNotMatch(source, /^import [^;]*from "\.\/sector-war-engagement"/mu);
         assert.match(source, /import\("\.\/sector-war-engagement"\)/u);
     });

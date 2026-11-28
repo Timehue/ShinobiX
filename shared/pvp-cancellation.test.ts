@@ -24,6 +24,7 @@ test('cancellation is offered only before an authorized casual duel begins', () 
     const active = { ...cancelled, status: 'active', winner: null, terminalReason: undefined };
     assert.equal(canCancelUnstartedPvpDuel(active), true);
     assert.equal(canCancelUnstartedPvpDuel({ ...active, rewardAuthority: 'challenge' }), true);
+    assert.equal(canCancelUnstartedPvpDuel({ ...active, rewardAuthority: 'road' }), true);
     // Owner ruling 2026-11-04: clan-war duels share the window and the Cancel.
     assert.equal(canCancelUnstartedPvpDuel({ ...active, rewardAuthority: 'clan-war', clanWarId: 'war' }), true);
     for (const patch of [
@@ -42,6 +43,7 @@ test('the join window runs from creation and covers only duels that can be cance
     assert.equal(pvpJoinWindowLapsed(active, deadline - 1), false);
     assert.equal(pvpJoinWindowLapsed(active, deadline), true);
     assert.equal(pvpJoinDeadlineAt({ ...active, rewardAuthority: 'clan-war', clanWarId: 'war' }), deadline, 'a clan-war duel waits the same 90 s');
+    assert.equal(pvpJoinDeadlineAt({ ...active, rewardAuthority: 'road' }), deadline);
     for (const patch of [
         { joined: { p1: true, p2: true } }, { rewardAuthority: 'ranked' }, { rewardAuthority: undefined },
         { kageDuelAuthority: {} }, { status: 'done' }, { createdAt: undefined }, { createdAt: 0 },

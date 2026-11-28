@@ -24,12 +24,12 @@ function response() {
     return { res: res as never, out };
 }
 
-async function post(body: Record<string, unknown>): Promise<Out> {
+async function post(body: Record<string, unknown>,name=PLAYER,sessionToken=token): Promise<Out> {
     const out = response();
     await handler({
         method: "POST",
-        body: { playerName: PLAYER, ...body },
-        headers: { "content-type": "application/json", "x-player-token": token },
+        body: { playerName: name, ...body },
+        headers: { "content-type": "application/json", "x-player-token": sessionToken },
         socket: { remoteAddress: "127.0.0.73" },
     } as never, out.res);
     return out.out;
@@ -51,12 +51,181 @@ after(() => {
     delete process.env.SESSION_SECRET;
 });
 
-test("the Celestial crossing enforces level 100 from the stored save", async () => {
-    await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: { name: PLAYER, level: 99, pets: [] } });
+test('road traffic leaves the desk request allowance available',async()=>{
+    const name='roadanddesk',ticket=(await import('../_auth.js')).issuePlayerToken(name)!;
+    await kv.set('save:'+name,{character:{name,level:50,pets:[]},_saveVersion:1});
+    for(let i=0;i<41;i++)assert.equal((await post({action:'journey-state'},name,ticket)).statusCode,200);
+    assert.equal((await post({action:'state'},name,ticket)).statusCode,200);
+});
+
+test('the field party record uses the saved journey build and can be read between battles',async()=>{
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {newJourney,JOURNEY_LOANS,journeyEncounter}=await import('../../shared/first-pact-journey.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const {createJourneyShowdown}=await import('./_journey-battle.js');
+    const {journeyTeam}=await import('./_journey-party.js');
+    const {showdownStateView}=await import('../_pet-showdown/engine.js');
+    const pet={...createOwnedPet('starter-water',{origin:'wild',instanceId:'river',secureInt:min=>min}),
+        nickname:'River',evolutionStage:2,rarity:'legendary',level:62};
+    const character={name:PLAYER,level:50,pets:[pet]};
+    const party=['owned:river',...JOURNEY_LOANS.slice(1).map(id=>'loan:'+id)];
+    const levels=[7,1,20,100],members=party.map((key,i)=>({key,level:levels[i],allocation:{guard:i===0?4:0}}));
+    const journey={...newJourney(),scene:null,party,members};
+    const saved={...createFirstPactProgress(),journey};
+    const save={_saveVersion:3,character};
+    await kv.set('save:'+PLAYER,save);
+    await kv.set('first-pact:'+PLAYER,saved);
+    const response=await post({action:'journey-companions',party:['owned:other'],level:100});
+    assert.equal(response.statusCode,200);
+    const rows=response.body!.companions as import('../../shared/first-pact-journey.js').JourneyCompanionRecord[];
+    const actual=showdownStateView(createJourneyShowdown(journeyEncounter('floodbell-keeper')!,journeyTeam(journey,party,character),PLAYER,'test',7)).player;
+    assert.deepEqual(rows.map(r=>r.key),party);
+    for(const [i,row] of rows.entries()){
+        const fighter=actual[i];
+        assert.deepEqual([row.name,row.level,row.role,row.element,row.hp,row.attack,row.defense,row.speed],
+            [fighter.name,fighter.level,fighter.role,fighter.element,fighter.maxHp,fighter.attack,fighter.defense,fighter.speed]);
+        assert.deepEqual(row.arts.map(a=>a.name),fighter.moves.filter(m=>m.abilityId!=='universal:tackle'&&(m.unlockLevel??1)<=fighter.level).map(m=>m.name));
+    }
+    assert.equal(rows[0].name,'River');
+    assert.equal(rows[0].next?.level,10);
+    assert.equal(rows[1].next?.level,5);
+    assert.equal(rows[3].next,undefined);
+    assert.deepEqual(await kv.get('save:'+PLAYER),save);
+    assert.deepEqual(await kv.get('first-pact:'+PLAYER),saved);
+    await kv.set('save:'+PLAYER,{...save,character:{...character,pets:[]}});
+    const away=await post({action:'journey-companions'});
+    assert.deepEqual((away.body!.companions as typeof rows).map(r=>r.key),party.slice(1));
+});
+
+test('cutover preserves the original grants and settles only proven outstanding parts under concurrent entry',async()=>{
+    const {createFirstPactProgress,FIRST_PACT_DISTRICT_WRITS}=await import('../../shared/first-pact-contract.js');
+    const {buildCurrencyLedgerRow,currencyLedgerKey}=await import('../_currency-ledger.js');
+    const cases=[
+        {label:'untouched',complete:false,partial:false,titles:[],stamp:undefined,expected:0,veteran:false},
+        {label:'paid stamp with no progress',complete:false,partial:false,titles:[],stamp:{base:true,writs:false,stable:true},expected:0,veteran:false},
+        {label:'partial',complete:false,partial:true,titles:['Former keeper'],stamp:undefined,expected:0,veteran:false},
+        {label:'completed unpaid',complete:true,partial:false,titles:[],stamp:undefined,expected:25,veteran:true},
+        {label:'all paid',complete:true,partial:false,titles:['Pactbound'],stamp:{base:true,writs:true,stable:true},expected:0,veteran:true},
+        {label:'some paid',complete:true,partial:false,titles:['Pactbound'],stamp:{base:true,writs:true,stable:false},expected:5,veteran:true},
+        {label:'historical title only',complete:false,partial:false,titles:['Pactbound'],stamp:undefined,expected:0,veteran:true},
+    ];
+    for(const [index,row] of cases.entries()){
+        const name='returningpact'+index,key='first-pact:'+name,saveKey='save:'+name;
+        const sessionToken=(await import('../_auth.js')).issuePlayerToken(name)!;
+        if(row.complete||row.partial)await kv.set(key,{...createFirstPactProgress(),version:9,
+            mainStep:row.complete?'complete':'challenge-court-menagerie',writs:FIRST_PACT_DISTRICT_WRITS.map(w=>w.id),
+            stableQuest:{status:'complete',tournamentWins:3,battleProofs:[],completedAt:100}});
+        const original = {_saveVersion:1,character:{name,level:50,pets:[],auraStones:30,serverTitles:row.titles,
+            ...(row.stamp?{firstPactAuraPaid:row.stamp}:{})}};
+        await kv.set(saveKey,original);
+        const ledgerKey = currencyLedgerKey(name);
+        const openingLedger = buildCurrencyLedgerRow(name,original);
+        await kv.set(ledgerKey,openingLedger);
+        const enter=()=>post({action:'journey-enter'},name,sessionToken);
+        const replies=await Promise.all([enter(),enter()]);
+        for(const reply of replies)assert.equal(reply.statusCode,200,row.label);
+        const refreshed=await post({action:'journey-state'},name,sessionToken);
+        assert.equal(refreshed.statusCode,200,row.label);
+        const progress=refreshed.body?.progress as ReturnType<typeof createFirstPactProgress>;
+        assert.equal(progress.journey?.position.area,'home',row.label);
+        assert.equal(progress.journey?.veteran,row.veteran,row.label);
+        assert.deepEqual(progress.journey?.cleared,[],row.label);
+        const save=await kv.get<{character:{auraStones:number;serverTitles:string[];firstPactAuraPaid?:Record<string,boolean>}}>(saveKey);
+        assert.ok(save,row.label);
+        assert.equal(save.character.auraStones,30+row.expected,row.label);
+        assert(row.titles.every(title=>save?.character.serverTitles.includes(title)),row.label);
+        const ledger = await kv.get<typeof openingLedger>(ledgerKey);
+        assert.ok(ledger,row.label);
+        assert.equal(ledger.balances.auraStones,save.character.auraStones,row.label);
+        assert.equal(ledger.seq,openingLedger.seq + (row.expected > 0 ? 1 : 0),row.label);
+        if(row.label==='paid stamp with no progress')assert.deepEqual(save.character.firstPactAuraPaid,row.stamp);
+        if(row.label==='historical title only')assert.deepEqual(save?.character.firstPactAuraPaid,{base:true,writs:false,stable:false,optionalHeld:true});
+    }
+});
+
+test("all six regional notes settle the writ payment once, including on an old save with extra entries", async () => {
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {newJourney,JOURNEY_ROADS}=await import('../../shared/first-pact-journey.js');
+    for(const paid of [false,true]){
+        const name=paid?'paidfieldnotes':'newfieldnotes', key='first-pact:'+name;
+        const auth=(await import('../_auth.js')).issuePlayerToken(name)!;
+        await kv.set('save:'+name,{_saveVersion:1,character:{name,level:50,pets:[],auraStones:15,
+            firstPactAuraPaid:{base:false,writs:paid,stable:false}}});
+        const journey={...newJourney(),scene:null,notes:['chalk',...JOURNEY_ROADS.slice(0,5).map(r=>r.id)]};
+        await kv.set(key,{...createFirstPactProgress(),journey});
+        const read=()=>post({action:'journey-state'},name,auth);
+        assert.equal((await read()).body?.grantedAuraStones,undefined);
+        journey.notes.push(JOURNEY_ROADS[5].id);
+        await kv.set(key,{...createFirstPactProgress(),journey});
+        for(const result of await Promise.all([read(),read()]))assert.equal(result.statusCode,200);
+        assert.equal((await read()).body?.grantedAuraStones,undefined);
+        const save=await kv.get<{character:{auraStones:number;firstPactAuraPaid:{writs:boolean}}}>('save:'+name);
+        assert.equal(save?.character.auraStones,paid?15:20);
+        assert.equal(save?.character.firstPactAuraPaid.writs,true);
+    }
+});
+
+test("the Celestial crossing enforces level 50 from the stored save", async () => {
+    await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: { name: PLAYER, level: 49, pets: [] } });
     const denied = await post({ action: "enter" });
     assert.equal(denied.statusCode, 403);
-    assert.equal(denied.body?.requiredLevel, 100);
+    assert.equal(denied.body?.requiredLevel, 50);
     assert.equal(await kv.get(`first-pact:${PLAYER}`), null);
+});
+
+test("a clean seven-round keeper run repairs both Hard Unbroken titles without changing the veteran's balance", async () => {
+    const {createFirstPactProgress, FIRST_PACT_STANDING_COURT_ROUNDS, FIRST_PACT_EXHIBITION_LENGTH,
+        settleFirstPactStandingCourtRound, settleFirstPactExhibitionSummary} = await import("../../shared/first-pact-contract.js");
+    const {newJourney, recordJourneyResult, JOURNEY_REPLAYS, JOURNEY_LOANS} = await import("../../shared/first-pact-journey.js");
+    const name = "keeperunbroken";
+    const token = (await import("../_auth.js")).issuePlayerToken(name)!;
+    const progress = createFirstPactProgress();
+    progress.courtStanding = 430;
+    progress.journey = {...newJourney(), veteran: true};
+    const party = JOURNEY_LOANS.map(id => "loan:" + id);
+    for (const encounter of JOURNEY_REPLAYS) {
+        const sessionId = "clear-" + encounter;
+        progress.journey = recordJourneyResult({...progress.journey, fight: {sessionId, encounter, replay:"unbroken", party}},sessionId,true);
+    }
+    assert.equal(progress.journey.unbrokenClears,1);
+    const finalSitting = FIRST_PACT_STANDING_COURT_ROUNDS.at(-1)!;
+    progress.standingCourt.round = finalSitting.round;
+    const court = settleFirstPactStandingCourtRound(progress,finalSitting.id,"win","sitting-clear").progress;
+    const exhibition = settleFirstPactExhibitionSummary(court,"win",FIRST_PACT_EXHIBITION_LENGTH,"exhibition-clear");
+    assert.equal(court.courtStanding,430);
+    assert.equal(exhibition.standingPaid,0);
+    assert.equal(exhibition.progress.courtStanding,430);
+    await kv.set(`first-pact:${name}`,exhibition.progress);
+    await kv.set(`save:${name}`,{_saveVersion:1,character:{name,level:100,pets:[],auraStones:20,serverTitles:["Pactbound"],
+        firstPactAuraPaid:{base:true,writs:true,stable:false}}});
+    const read = () => post({action:"journey-state"},name,token);
+    const claim = await read();
+    assert.equal(claim.statusCode,200);
+    assert.deepEqual((claim.body?.grantedTitles as string[]).sort(),["Court Overruled","Iron Docket","Stable Champion","Unbent"].sort());
+    assert.equal((claim.body?.character as {auraStones:number}).auraStones,20);
+    assert.equal((await read()).body?.grantedTitles,undefined);
+});
+
+test("a stale Chronicle tab cannot change the record after its owner enters the Six Shrines", async () => {
+    const name = "stalechronicle";
+    const sessionToken = (await import("../_auth.js")).issuePlayerToken(name)!;
+    await kv.set(`save:${name}`, { _saveVersion: 1, character: { name, level: 100, pets: [] } });
+    const send = (body: Record<string, unknown>) => post(body, name, sessionToken);
+    assert.equal((await send({ action: "enter" })).statusCode, 200);
+    const migrated = await send({ action: "journey-enter" });
+    assert.equal(migrated.statusCode, 200);
+    const frozen = await kv.get(`first-pact:${name}`);
+    for (const body of [
+        { action: "enter" },
+        { action: "accept-stable-quest" },
+        { action: "checkpoint", position: { x: 2, y: 3 } },
+        { action: "advance-main", beat: "complete-crossing" },
+    ]) {
+        const stale = await send(body);
+        assert.equal(stale.statusCode, 409);
+        assert.match(String(stale.body?.error), /Chronicle has closed/);
+    }
+    assert.deepEqual(await kv.get(`first-pact:${name}`), frozen);
 });
 
 test("side quests and checkpoints remain sealed until entry, and checkpoint districts are derived", async () => {
@@ -372,4 +541,55 @@ test("concurrent completion replays serialize the title receipt and currency", a
     const character = stored?.character as { auraStones?: number; serverTitles?: string[] };
     assert.equal(character.auraStones, 16);
     assert.deepEqual(character.serverTitles, ["Pactbound"]);
+});
+test('homecoming settles the sealed finalists once across refresh and a real Sanctuary withdrawal',async()=>{
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {newJourney}=await import('../../shared/first-pact-journey.js');
+    const {createOwnedPet}=await import('../pet/_owned-pet.js');
+    const {gainServerPetXp}=await import('../pet/_progress.js');
+    const {storePetInSanctuary}=await import('../pet/_sanctuary.js');
+    const transfer=(await import('../pet/sanctuary-transfer.js')).default as unknown as Handler;
+    const name='pactgraduation',auth=(await import('../_auth.js')).issuePlayerToken(name)!;
+    function member(template:string,id:string,level:number){
+        const base=createOwnedPet(template,{origin:'wild',instanceId:id,secureInt:min=>min});
+        return gainServerPetXp(base,50*level*(level-1)+21);
+    }
+    const lead=member('standard-0','lead',23),capped=member('standard-1','capped',98);
+    const absent=member('standard-2','away',30),outside=member('standard-3','outside',25);
+    const finalists=['owned:lead','loan:rare-10','owned:capped','owned:away'];
+    const journey={...newJourney(),finalists,finalProof:'sealed-final',scene:{id:'tower-return',page:0}};
+    await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey});
+    await kv.set('save:'+name,{_saveVersion:1,character:{name,level:50,pets:[lead,capped,outside]}});
+    await storePetInSanctuary(name,absent,'roster');
+    const closed=await post({action:'journey-page',revision:journey.revision,scene:'tower-return',page:0,skip:true,
+        finalists:['owned:outside']},name,auth);
+    assert.equal(closed.statusCode,200,JSON.stringify(closed.body));
+    type State={pets:Record<string,unknown>[];firstPactJourneyTraining:import('../../shared/first-pact-journey.js').JourneyTrainingGrant};
+    const returned=closed.body!.character as State;
+    assert.deepEqual(returned.pets.map(p=>p.level),[33,100,25]);
+    const grant=returned.firstPactJourneyTraining;
+    assert.equal(grant.proof,'sealed-final');
+    assert.deepEqual(grant.owed,['away']);
+    assert.deepEqual(grant.receipts.map(r=>[r.petId,r.from,r.to,r.points]),[['lead',23,33,30],['capped',98,100,6]]);
+    for(const stat of ['hp','attack','defense','speed'] as const){
+        assert.equal(grant.receipts[0].statGains?.[stat],Number(returned.pets[0][stat])-Number(lead[stat]));
+    }
+    const reload=()=>post({action:'journey-state'},name,auth);
+    const readers=await Promise.all([reload(),reload()]);
+    assert.ok(readers.every(r=>r.statusCode===200&&!r.body?.grantedAuraStones));
+    const withdraw=async()=>{
+        const {res,out}=response();
+        await transfer({method:'POST',body:{action:'to-roster',playerName:name,petId:'away'},
+            headers:{'x-player-token':auth},socket:{remoteAddress:'127.0.0.73'}} as never,res);
+        assert.equal(out.statusCode,200,JSON.stringify(out.body));
+        return out.body!;
+    };
+    const first=await withdraw(),again=await withdraw();
+    assert.equal(first.replayed,false);
+    assert.equal(again.replayed,true);
+    assert.equal((again.pet as {level:number}).level,40);
+    const saved=await kv.get<{character:State}>('save:'+name);
+    assert.deepEqual(saved!.character.pets.map(p=>p.level),[33,100,25,40]);
+    assert.deepEqual(saved!.character.firstPactJourneyTraining.owed,[]);
+    assert.deepEqual(saved!.character.firstPactJourneyTraining.receipts.map(r=>r.petId),['lead','capped','away']);
 });

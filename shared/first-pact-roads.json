@@ -1,0 +1,1372 @@
+[
+  {
+    "id": "floodbell",
+    "healer": {"name":"Sella","foot":[3,5],"bowls":[6,5],"welcome":"Leave a bowl on that hook and I’ll know where to bring you if you fall.","saved":"There. Yours is the blue one by the door.","returning":"Your bowl was where you left it."},
+    "road": "Slipway Road",
+    "town": "Lowbank",
+    "keeper": "Eda",
+    "witness": "Fen",
+    "witnessBefore": "Three nights. See the white scrape on the keel? That was me trying to get the last roller under.",
+    "witnessAfter": "Mum let me call the depth. We’re doing the mail run too. Come down the Letter Steps, just east of the fish market.",
+    "keeperAfter": "I can hear her call the depth from here. Take the mail walk down. You might catch her at the steps.",
+    "keeperLoss": "Sit down before you take the stairs. I learned that one the hard way.",
+    "region": "Southwest harbor",
+    "ground": "#657151",
+    "pin": [
+      288,
+      335
+    ],
+    "main": [
+      [
+        0,
+        48
+      ],
+      [
+        36,
+        48
+      ],
+      [
+        36,
+        32
+      ],
+      [
+        72,
+        32
+      ],
+      [
+        72,
+        54
+      ],
+      [
+        122,
+        54
+      ],
+      [
+        122,
+        48
+      ],
+      [
+        159,
+        48
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Chalk ridge",
+        "tiles": [
+          [
+            24,
+            48
+          ],
+          [
+            24,
+            26
+          ],
+          [
+            36,
+            26
+          ],
+          [
+            36,
+            32
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Kes at the low bank",
+        "tiles": [
+          [
+            80,
+            54
+          ],
+          [
+            80,
+            68
+          ],
+          [
+            122,
+            68
+          ],
+          [
+            122,
+            54
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Fen on the point",
+        "tiles": [
+          [
+            138,
+            48
+          ],
+          [
+            138,
+            24
+          ]
+        ],
+        "afterSeal": true
+      }
+    ],
+    "stops": [
+      {
+        "name": "Net mender",
+        "text": "The net mender hangs three wet sleeves on the fence. “If you pass my bundle of reeds, see who’s chewing the knot. I’ve tied it twice.”",
+        "after": "The net mender folds the last dry sleeve. “Fen’s been up to the chalk post again. Take the north path before the bridge. She’s left you a message.”"
+      },
+      {
+        "name": "Reeds and rabbit",
+        "text": "A Snow Rabbit nibbles the knot on a reed bundle."
+      },
+      {
+        "name": "Tovin at the bridge",
+        "text": "Tovin stops the party at the bridge."
+      },
+      {
+        "name": "Boat roller",
+        "text": "A porter braces a loose boat roller with one foot.",
+        "after": "The porter sits on the roller to mend his sandal. Behind him the ferry comes in under its own oars."
+      },
+      {
+        "name": "Children measuring depth",
+        "text": "Two children hold their shoes above the water and argue about the depth.",
+        "after": "One child calls the depth. The other checks it with a stick. This time they agree, and both shoes stay dry."
+      },
+      {
+        "name": "Bell tower slit",
+        "text": "The bell keeper's hammer is visible through the tower slit.",
+        "after": "Through the slit you can see the hammer hanging on its peg. A gull lands on the sill."
+      }
+    ],
+    "fieldNote": "Three Tides",
+    "fieldObservation": "Three chalk lines. Each is well below the evacuation notch.",
+    "returnObservation": "A fourth chalk mark sits below the notch. Fen has written beside it, “Left the boat in.”",
+    "landmark": "From the upper bank you can see the bell stair and the old evacuation notch cut into the post below it.",
+    "before": "A boat lies across the plank. The family has hauled it past the same wet post three nights running.",
+    "after": "Fen calls the depth from the bow. The plank at Lowbank’s bottom step now reaches the ferry to Lamp Walk.",
+    "restoredStreet": "The porter rolls barrels downhill. The children lower a knotted measuring cord. The fish seller hands the first basket aboard. Fen reads the depth aloud if asked.",
+    "returnSite": "Lowbank slip",
+    "returnInvitation": "Come down to the slip with me? Mum says I can read the pole myself this time.",
+    "returnJob": "Fen lowers the sounding pole. Ask the companion to wait at the bottom step while the player reads where the water hits its edge. Fen scratches the height on the post.",
+    "returnLine": "Fen taps yesterday’s mark. “About the same. Mum let me take the first boat out.”",
+    "handlers": [
+      {
+        "name": "Tovin",
+        "site": "Slipway bridge",
+        "leads": [
+          "defender",
+          "tracker"
+        ],
+        "lesson": "one guards while one attacks",
+        "intro": "Before you climb those steps, show me which two stand out front.",
+        "retry": "Keep the gloves. See my tracker beside the post? When the big one braces, he’s still free to bite.",
+        "practice": "There's room by the rail. Want to try a different pair?",
+        "restoredPractice": "Hear that? Just the tide under us. We've got time for a bout before Fen brings the ferry back.",
+        "win": "You saw which one was still free to bite.",
+        "loss": "Take my dry gloves. I'll be here when you get back."
+      },
+      {
+        "name": "Kes",
+        "watch": [94,67,-1,0],
+        "site": "Low path",
+        "leads": [
+          "tracker",
+          "sage"
+        ],
+        "lesson": "choose a target in a narrow lane",
+        "intro": "My pair can turn in a lane this narrow. Can yours?",
+        "win": "You left the inside lane open on purpose.",
+        "loss": "Come back down this way after you've changed leads."
+      },
+      {
+        "name": "Fen",
+        "site": "Sounding point",
+        "leads": [
+          "defender",
+          "assassin"
+        ],
+        "lesson": "see the exposed partner",
+        "intro": "Will you let me try with my pair this time?",
+        "win": "You won! Want to see the nest at the Ropewalk?",
+        "loss": "I felt that one through the line."
+      },
+      {
+        "name": "Ona",
+        "site": "Lower stair",
+        "leads": [
+          "defender",
+          "tracker"
+        ],
+        "lesson": "read the glove",
+        "intro": "Watch my partner when I raise my hand.",
+        "win": "You kept your eyes on both of them.",
+        "loss": "I'll stand at this step until you're ready."
+      },
+      {
+        "name": "Tev",
+        "site": "Upper stair",
+        "leads": [
+          "defender",
+          "assassin"
+        ],
+        "lesson": "guard drops on the next attack",
+        "intro": "My sister holds her guard. I let mine go.",
+        "win": "You caught me stepping out.",
+        "loss": "Take that second beat a little slower next time."
+      }
+    ]
+  },
+  {
+    "id": "lanternwood",
+    "hollow": {
+      "lamp": "Two taps carry down the path from the lamp under the rock.",
+      "ravine": "A spoon taps a bowl twice across the ravine.",
+      "approach": "The Ironback stands on the middle stone. It turns to face you.",
+      "blocked": "The turtle blocks your way. Interact to face it.",
+      "cleared": "The Ironback swims beside the south stones. The steps lead to the picking shed.",
+      "hatch": "The hatch lifts an inch, then catches. Someone has bolted it from below. A wet pear leaf sticks to the iron ring.",
+      "stairs": "The turtle still holds the middle stone.",
+      "fight": {
+        "intro": "The turtle plants its feet across the stone. Three more heads break the surface behind it.",
+        "win": "The Ironback slides off. Three little heads follow it past the south stones. Daylight shows under a wooden hatch.",
+        "loss": "Your four are back at the refuge. The Ironback still holds the middle stone."
+      }
+    },
+    "healer": {"name":"Pell","foot":[4,4],"bowls":[6,5],"welcome":"Mind the lamp by the bed. Leave your bowl with me and I’ll keep a place for you.","saved":"I’ll leave the little lamp lit for you.","returning":"There’s oil in the lamp. I put the wick down so you could sleep."},
+    "road": "Lamp Walk",
+    "town": "Wickbridge",
+    "keeper": "Leth",
+    "witness": "Siv",
+    "witnessBefore": "See the red shutter above the blue door? That’s my kitchen. My brother puts a bowl on the sill when lunch is ready.",
+    "witnessAfter": "See the light in my kitchen? I used to leave it burning so I could pick out the house. Tonight there’s somebody in it.",
+    "keeperAfter": "Siv took the lamp with the cracked handle. Go out the west shutter and follow the lights. She’ll be home by now.",
+    "keeperLoss": "Take a lamp down with you. These steps are narrow.",
+    "region": "Northwest wooded heights",
+    "ground": "#526d54",
+    "pin": [
+      235,
+      174
+    ],
+    "main": [
+      [
+        1,
+        10
+      ],
+      [
+        19,
+        10
+      ],
+      [
+        19,
+        38
+      ],
+      [
+        62,
+        38
+      ],
+      [
+        62,
+        55
+      ],
+      [
+        108,
+        55
+      ],
+      [
+        108,
+        37
+      ],
+      [
+        159,
+        37
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Hollow stump",
+        "tiles": [
+          [
+            31,
+            38
+          ],
+          [
+            31,
+            22
+          ],
+          [
+            55,
+            22
+          ],
+          [
+            55,
+            38
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "High bridge",
+        "tiles": [
+          [
+            80,
+            55
+          ],
+          [
+            80,
+            70
+          ],
+          [
+            104,
+            70
+          ],
+          [
+            104,
+            55
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Siv’s home trail",
+        "tiles": [
+          [
+            111,
+            37
+          ],
+          [
+            111,
+            22
+          ],
+          [
+            141,
+            22
+          ],
+          [
+            141,
+            37
+          ]
+        ],
+        "afterSeal": true
+      }
+    ],
+    "stops": [
+      {
+        "name": "Wick cutter",
+        "text": "“Mind the hawk. He waits under the lamp for moths.” The wick cutter listens. “Hear those two taps? Take the little path by the next lamp. It’s dry under the rock.”",
+        "after": "The wick cutter snips a smoking wick. “Go up by the hollow stump. Stand where you could see that bowl. You can see the way home now.”"
+      },
+      {
+        "name": "Hawk by the lamp",
+        "text": "A moth keeps tapping the lamp glass. A Forest Hawk watches from the grass below."
+      },
+      {
+        "name": "Otta",
+        "text": "Otta eases an oil can down beside the lamp."
+      },
+      {
+        "name": "Apple on the plank",
+        "text": "A child rolls an apple along a plank. On the far bank, a boy catches it in his apron.",
+        "after": "The boy brings the apple back across the bridge himself. He’s eaten around the bruise."
+      },
+      {
+        "name": "Siv’s front door",
+        "text": "Across the gap a red shutter bumps the wall. A boy leans out, sees you and waves his spoon.",
+        "after": "The red shutter is hooked open. Siv’s brother leans out just long enough to shake crumbs off a cloth."
+      },
+      {
+        "name": "Lamp hooks",
+        "fixture": true,
+        "text": "Two lamps light the same patch of road. From here you can just make out the turn into the trees.",
+        "after": "One lamp is still here. Look back along the road. You can see lights where the side trail turns."
+      }
+    ],
+    "fieldNote": "Cold Lunch",
+    "fieldObservation": "A white bowl sits on the kitchen sill across the ravine. Follow the little lamp under the rock for a closer look.",
+    "returnObservation": "Three lamps burn below the kitchen window. From here you can follow them all the way to Siv’s blue door.",
+    "landmark": "A front door across the ravine stays visible through the lamp posts. The arched bridge crosses above the lower trail.",
+    "before": "The only lit path leads around the ravine. Siv can see her lunch on the sill.",
+    "after": "Siv lights the steps to her door. Beyond the healer’s house, the trail lamps burn all the way to the Reedglass road.",
+    "restoredStreet": "The guide hangs a second lamp on the home path. Siv cuts her bread in half for Leth. On the short walk back, the hawk settles on the new lamp post.",
+    "returnSite": "Wickbridge kitchen",
+    "returnInvitation": "I’ve got bread for lunch and both bowls are in that basket. Could you give me a hand?",
+    "returnJob": "Carry Siv’s basket from the Wickbridge market into her kitchen. Her brother shows you where his bowl goes.",
+    "returnLine": "Two bowls sit side by side. Siv’s brother lays his spoon across the chipped one. “That’s how Leth knows which one’s mine.”",
+    "handlers": [
+      {
+        "name": "Otta",
+        "site": "Lit path",
+        "leads": [
+          "tracker",
+          "assassin"
+        ],
+        "lesson": "both focus one lead",
+        "intro": "Mind the oil cans. My pup and my mole both go for the same lead. Which two are you sending?",
+        "retry": "I moved the cans. See where the pup’s looking? The mole will go for that one too.",
+        "practice": "Give me a minute to put the oil down. All right. Who's up front today?",
+        "restoredPractice": "Siv left me a bun on her sill. First warm lunch I've had on this run. I'll put it down while we practice.",
+        "win": "Give me a hand with this can? The handle broke on the way up.",
+        "loss": "They both had a go at your front pair. Try calling one back when you see them line up."
+      },
+      {
+        "name": "Wick cutter",
+        "site": "Stump",
+        "leads": [
+          "sage",
+          "defender"
+        ],
+        "lesson": "keep the healer on the field",
+        "intro": "Would you give these two a little practice?",
+        "win": "I should've kept her beside the big one.",
+        "loss": "You've still got a fresh pair in the back."
+      },
+      {
+        "name": "Apple grower",
+        "watch": [103,64,0,1],
+        "site": "High bridge",
+        "leads": [
+          "assassin",
+          "tracker"
+        ],
+        "lesson": "switch the target",
+        "intro": "Give me a moment to put this basket down.",
+        "win": "Still got my apples! Seen the hawk in Moth Orchard?",
+        "loss": "Sit here and have one before you go."
+      },
+      {
+        "name": "Lamp trimmer",
+        "site": "Oil shelf",
+        "leads": [
+          "tracker",
+          "defender"
+        ],
+        "lesson": "identify the setter",
+        "intro": "See where his nose points?",
+        "win": "You got him off that scent.",
+        "loss": "He'll keep after that one if you let him."
+      },
+      {
+        "name": "Night guide",
+        "site": "Second lamp",
+        "leads": [
+          "tracker",
+          "assassin"
+        ],
+        "lesson": "follow the mark",
+        "intro": "Mine have worked nights together for years.",
+        "win": "You split them up quicker than I can call them.",
+        "loss": "Watch the little one's ears next time."
+      }
+    ]
+  },
+  {
+    "id": "reedglass",
+    "healer": {"name":"Ira","foot":[3,5],"bowls":[5,4],"welcome":"Dry your hands first. Your bowl can go here, beside the clean wraps.","saved":"That hook’s yours. I’ve put a dry wrap under your bowl.","returning":"Your wrap’s dry. Keep it. There are more on the rack."},
+    "road": "Millrace",
+    "town": "Two Wells",
+    "keeper": "Renn",
+    "witness": "Ilen",
+    "witnessBefore": "Listen to the bucket. That hollow knock means it’s hit the bottom. Yesterday I could fill it from this step.",
+    "witnessAfter": "Hear that thump? That’s the rag mill. Cross the little bridge west of here, then follow the bank south. They’re making paper upstairs again.",
+    "keeperAfter": "We hung the two orders side by side. Even the blot at the fold is the same.",
+    "keeperLoss": "I’ll leave the little wheel where you can reach it.",
+    "region": "Central watershed",
+    "ground": "#6a7956",
+    "pin": [
+      540,
+      255
+    ],
+    "main": [
+      [
+        0,
+        47
+      ],
+      [
+        36,
+        47
+      ],
+      [
+        36,
+        32
+      ],
+      [
+        74,
+        32
+      ],
+      [
+        74,
+        51
+      ],
+      [
+        120,
+        51
+      ],
+      [
+        120,
+        42
+      ],
+      [
+        124,
+        42
+      ],
+      [
+        124,
+        40
+      ],
+      [
+        159,
+        40
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Seed loft",
+        "tiles": [
+          [
+            26,
+            47
+          ],
+          [
+            26,
+            63
+          ],
+          [
+            35,
+            63
+          ],
+          [
+            35,
+            47
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Barge steps",
+        "tiles": [
+          [
+            85,
+            51
+          ],
+          [
+            85,
+            68
+          ],
+          [
+            114,
+            68
+          ],
+          [
+            114,
+            51
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Old towpath",
+        "tiles": [
+          [
+            138,
+            40
+          ],
+          [
+            138,
+            18
+          ],
+          [
+            159,
+            18
+          ]
+        ],
+        "afterSeal": true
+      }
+    ],
+    "stops": [
+      {
+        "name": "Mill grate",
+        "text": "The mill hand lifts his rake. “See that weed by the bridge? Watch it a minute. It goes upstream.”",
+        "after": "The mill hand picks a reed out of the grate. “They’ve pinned both orders up by the seed loft. Ever put two wet pages together? Look at the folds.”"
+      },
+      {
+        "name": "Stone Turtle by the bridge",
+        "text": "A Stone Turtle rests against the bridge. A bright strand of weed trails from its shell."
+      },
+      {
+        "name": "Brin",
+        "text": "Brin wipes both hands on a rag before stepping onto the footbridge."
+      },
+      {
+        "name": "Well bucket",
+        "text": "A girl lowers a bucket and pulls it back dusty.",
+        "after": "The girl brings the bucket up with both hands. Water spills onto her shoes. She drinks before she tips the rest into the trough."
+      },
+      {
+        "name": "Two tenders",
+        "text": "Two tenders call water heights from opposite banks.",
+        "after": "One tender holds up three fingers. Across the water the other opens the gate a little farther."
+      },
+      {
+        "name": "Well rope",
+        "text": "A wheel turns while the well rope hangs slack.",
+        "after": "The wheel turns. On the first pull the wet rope leaves a dark stripe across the boy’s palm."
+      }
+    ],
+    "fieldNote": "Two Orders",
+    "fieldObservation": "Both villages received the same order before either asked for water.",
+    "returnObservation": "The two orders are pinned side by side. Both have a blot in the fold, right through the same word.",
+    "landmark": "Step across the same channel twice. On one side the terraces shine. On the other side a bucket comes up dusty.",
+    "before": "Water runs under a mill wheel while the well rope hangs loose.",
+    "after": "Both wheels turn. The towpath leads back to Lowbank and the dry service stair goes on to Chalkstep.",
+    "restoredStreet": "The turtle basks beside the filled well. The potter fills a second cup. Two people turn separate wheels, and the new towpath carries a handcart toward Lowbank.",
+    "returnSite": "Two Wells",
+    "returnInvitation": "I’d like a drink from the west well. Come find me by the cups. We’ll see what comes up.",
+    "returnJob": "Ilen gives the player an empty cup. The companion and player cross the footbridge together to fill it from the second well. Both tenders can see the water.",
+    "returnLine": "Ilen hands the cup to the next visitor. “Try it. This one used to come up full of sand.”",
+    "handlers": [
+      {
+        "name": "Brin",
+        "site": "Footbridge",
+        "leads": [
+          "defender",
+          "tracker"
+        ],
+        "lesson": "orderly rotation",
+        "intro": "I give each pair a turn on the wheel. Watch who relieves my pangolin.",
+        "retry": "Come round this side of the wheel. You can see my back pair from here. One of them’s about to come in.",
+        "practice": "There's room on the bridge. Got anyone new for me to meet?",
+        "restoredPractice": "The paper's drying upstairs. I've got ink on me from holding a corner. Come on, there's room by the wheel.",
+        "win": "That's my shift done. If you see Ilen, tell him I'll take the morning turn.",
+        "loss": "Did you see who came in from the bench? Take a breather. Try me again on your way back."
+      },
+      {
+        "name": "Seed sorter",
+        "site": "Loft",
+        "leads": [
+          "sage",
+          "assassin"
+        ],
+        "lesson": "pressure the exposed lead",
+        "intro": "There's room for a match up here.",
+        "win": "I gave you too much room on the landing.",
+        "loss": "You can catch your breath by the open window."
+      },
+      {
+        "name": "Barge hand",
+        "watch": [100,69,-1,0],
+        "site": "Towrope",
+        "leads": [
+          "defender",
+          "sage"
+        ],
+        "lesson": "endure a long exchange",
+        "intro": "We've got a few minutes before the boat comes.",
+        "win": "There's my boat. Seen the fry under the turtle at the Fry Pools?",
+        "loss": "I'll snug this line and wait for you."
+      },
+      {
+        "name": "Wheel tender",
+        "site": "Near bank",
+        "leads": [
+          "tracker",
+          "sage"
+        ],
+        "lesson": "change the active pair",
+        "intro": "I'll call in my back pair so you can see them.",
+        "win": "You saw who came on.",
+        "loss": "The pair you start with can change."
+      },
+      {
+        "name": "Lock hand",
+        "site": "Far bank",
+        "leads": [
+          "defender",
+          "tracker"
+        ],
+        "lesson": "show a pull when legal",
+        "intro": "Pick two you won't mind bringing forward.",
+        "win": "You had an answer on the bench.",
+        "loss": "Mine brought your tired one back out."
+      }
+    ]
+  },
+  {
+    "id": "embervault",
+    "healer": {"name":"Nell","foot":[4,4],"bowls":[6,5],"welcome":"Sit down if your legs are shaking. Leave me your bowl and that bed is yours.","saved":"All set. I shook the quarry dust out of your blanket.","returning":"Your bed’s still warm. The quarry crew just brought in more wood."},
+    "road": "Echo Cut",
+    "town": "Chalkstep",
+    "keeper": "Oss",
+    "witness": "Dav",
+    "witnessBefore": "Wait till they put the hammers down. Hear those three little taps? My brother taught me that one.",
+    "witnessAfter": "Three knocks from the lunch shed this morning. I still put my ear to the wall before I remembered I could open the door.",
+    "keeperAfter": "I took the chalk down to the second shaft myself. Their handprints are still on the lip.",
+    "keeperLoss": "Give me your hand. There’s dust in your eyes.",
+    "region": "Northern quarry",
+    "ground": "#897863",
+    "pin": [
+      527,
+      146
+    ],
+    "main": [
+      [
+        0,
+        31
+      ],
+      [
+        38,
+        31
+      ],
+      [
+        38,
+        55
+      ],
+      [
+        74,
+        55
+      ],
+      [
+        74,
+        34
+      ],
+      [
+        110,
+        34
+      ],
+      [
+        110,
+        47
+      ],
+      [
+        159,
+        47
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Drum platform",
+        "tiles": [
+          [
+            17,
+            31
+          ],
+          [
+            17,
+            17
+          ],
+          [
+            32,
+            17
+          ],
+          [
+            32,
+            31
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Chalk ledge",
+        "tiles": [
+          [
+            86,
+            34
+          ],
+          [
+            86,
+            16
+          ],
+          [
+            107,
+            16
+          ],
+          [
+            107,
+            34
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Second shaft",
+        "tiles": [
+          [
+            125,
+            47
+          ],
+          [
+            125,
+            63
+          ],
+          [
+            148,
+            63
+          ],
+          [
+            148,
+            47
+          ]
+        ],
+        "afterSeal": true
+      }
+    ],
+    "stops": [
+      {
+        "name": "Shaded flame",
+        "text": "The lamp tender rubs red grit off his sleeve. “I shared that warm slab with a fox at lunch. Might still be there.”",
+        "after": "The lamp tender trims the flame. “Left my glove on a nail up at the drum platform. Keep it there, will you? Dav’s taking his brother back to see where we heard him.”"
+      },
+      {
+        "name": "Fox on warm stone",
+        "text": "A Red Fox lies across a warm slab and pricks its ears at a knock."
+      },
+      {
+        "name": "Meret",
+        "text": "Meret cups a hand around the survey lamp."
+      },
+      {
+        "name": "Lunch tin",
+        "text": "A lunch tin trembles on a bench.",
+        "after": "The tin is open on the bench. Two workers split the last egg with the back of a spoon."
+      },
+      {
+        "name": "Worker’s hammer",
+        "text": "A worker sets down a hammer to hear three knocks.",
+        "after": "The worker sets down his hammer. From the open shaft a man calls, “You can just shout now.”"
+      },
+      {
+        "name": "Lamp rack",
+        "text": "Five lamps hang on a rack with a space for a sixth.",
+        "after": "Six lamps hang from the rack. The newest wick is still too long. The tender takes it down to trim it."
+      }
+    ],
+    "fieldNote": "The Third Knock",
+    "fieldObservation": "Three knocks come back. The workers are behind these boards.",
+    "returnObservation": "Someone has taken the middle board down. A work glove hangs from a bent nail. The passage behind it is empty.",
+    "landmark": "The route drops between two working levels. The boarded shaft and the covered lunch shed can be seen from the lamp rack.",
+    "before": "Dust falls from the boards in time with three knocks.",
+    "after": "The second shaft is open. The tapping has stopped. You can hear the workers talking over lunch at the shed.",
+    "restoredStreet": "The rescued worker sits peeling an egg with one hand. Tap the lunch-shed wall and he taps back. From the open service tunnel the west shaft can be seen from below.",
+    "returnSite": "Chalkstep lunch shed",
+    "returnInvitation": "My brother’s having his lunch. Come sit on the bench with me. See if you can get him to answer.",
+    "returnJob": "Knock on the wall. The companion turns toward the answer. The worker opens the shutter so the player can finally see who made the three taps.",
+    "returnLine": "The worker holds up a boiled egg. “I can peel one again. Took me all morning the first time.”",
+    "handlers": [
+      {
+        "name": "Meret",
+        "site": "Cut",
+        "leads": [
+          "defender",
+          "assassin"
+        ],
+        "lesson": "telegraph a heavy hit",
+        "intro": "My frog watches this lamp. When I lift it, you've got one order before she strikes.",
+        "retry": "There you are. I’ve wiped the glass. When the lamp goes up, get your guard up with it.",
+        "practice": "Same signal as last time. Ready when you are.",
+        "restoredPractice": "The crew borrowed my lamp for the new shaft. See the nick in the handle? Came back like that.",
+        "win": "Hold the lamp a second. I've got grit down the back of my boot.",
+        "loss": "Watch the light above my hand. You'll see it before she moves."
+      },
+      {
+        "name": "Drum keeper",
+        "site": "Sounding ledge",
+        "leads": [
+          "tracker",
+          "assassin"
+        ],
+        "lesson": "fast focus",
+        "intro": "Clap once. Hear it come back? The crew can hear my drum from the far end. We've got time for a bout before I call them in.",
+        "win": "All right, you won. Mind your feet there. That pale stuff rolls.",
+        "loss": "Saw you watching my tracker. Keep an eye on the other one, too."
+      },
+      {
+        "name": "Chalk carrier",
+        "watch": [97,15,-1,0],
+        "site": "Ledge",
+        "leads": [
+          "sage",
+          "defender"
+        ],
+        "lesson": "guard a partner",
+        "intro": "I've finished my load. Fancy a match?",
+        "win": "Warm up at the Tile Kiln. Mind the fox by the racks.",
+        "loss": "Take the steps down. That slope's loose."
+      },
+      {
+        "name": "Lamp tender",
+        "site": "Rack",
+        "leads": [
+          "defender",
+          "sage"
+        ],
+        "lesson": "call the threatened lane",
+        "intro": "I'll hang it over the one I'm aiming at.",
+        "win": "You covered the right one.",
+        "loss": "That lamp tells you who needs cover."
+      },
+      {
+        "name": "Rescue foreman",
+        "site": "Brace",
+        "leads": [
+          "defender",
+          "assassin"
+        ],
+        "lesson": "punish recovery",
+        "intro": "She'll need a breath after the big hit.",
+        "win": "You went in while she was catching it.",
+        "loss": "Save something for the turn after she hits."
+      }
+    ]
+  },
+  {
+    "id": "saltwake",
+    "healer": {"name":"Rin","foot":[3,5],"bowls":[5,6],"welcome":"The bunk by the window is dry. Give me your bowl and I’ll save it for you.","saved":"Your bowl’s up. There’s a dry towel on the bunk.","returning":"I kept that towel for you. Here, take the dry end."},
+    "road": "Chain Coast",
+    "town": "Salt Quay",
+    "keeper": "Valeh",
+    "witness": "Neri",
+    "witnessBefore": "That loose rope is ours. There’s a berth for my skiff. He keeps calling the names ahead of us.",
+    "witnessAfter": "I came to hang the sail out. Somebody’s already been along and hung the passengers’ socks beside it.",
+    "keeperAfter": "Neri called from the chain this morning. I knew her by her voice before I saw the skiff.",
+    "keeperLoss": "I’ll keep the berth clear while you rest.",
+    "region": "Southeast shore",
+    "ground": "#587974",
+    "pin": [
+      853,
+      426
+    ],
+    "main": [
+      [
+        0,
+        54
+      ],
+      [
+        40,
+        54
+      ],
+      [
+        40,
+        36
+      ],
+      [
+        78,
+        36
+      ],
+      [
+        78,
+        58
+      ],
+      [
+        124,
+        58
+      ],
+      [
+        124,
+        49
+      ],
+      [
+        159,
+        49
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Outer breakwater",
+        "tiles": [
+          [
+            24,
+            54
+          ],
+          [
+            24,
+            70
+          ],
+          [
+            36,
+            70
+          ],
+          [
+            36,
+            54
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Market steps",
+        "tiles": [
+          [
+            88,
+            58
+          ],
+          [
+            88,
+            40
+          ],
+          [
+            113,
+            40
+          ],
+          [
+            113,
+            58
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Packet landing",
+        "tiles": [
+          [
+            138,
+            49
+          ],
+          [
+            138,
+            73
+          ],
+          [
+            154,
+            73
+          ]
+        ],
+        "afterSeal": false
+      }
+    ],
+    "stops": [
+      {
+        "name": "Coat on a spar",
+        "text": "The sailmaker hangs a coat to dry. “My sister says she eats alone on the bait pier. Go see who’s standing by her elbow.”",
+        "after": "The sailmaker holds a coat up to the light. “See that little boat from the outer breakwater? Yesterday I’d have given anything to see washing on her rail.”"
+      },
+      {
+        "name": "Heron and deckhand",
+        "text": "A Reed Heron wades beside the bait pier. The deckhand has her lunch out."
+      },
+      {
+        "name": "Jori",
+        "text": "Jori hangs a spare rope on the queue board."
+      },
+      {
+        "name": "Wet blanket",
+        "text": "Neri lifts a wet blanket out of her skiff.",
+        "after": "Neri wrings the blanket over the water. A little silver fish drops out. She stares, then laughs."
+      },
+      {
+        "name": "Mooring steps",
+        "fixture": true,
+        "text": "A rope from an empty berth trails over the steps.",
+        "after": "The mooring rope is snug round the post. Each time the skiff rocks, a wet patch on the steps gets a little longer."
+      },
+      {
+        "name": "Two posts",
+        "text": "The chain keeper's flag crosses both posts.",
+        "after": "The chain lies under the water. From the end post a pilot counts heads as the skiff comes alongside."
+      }
+    ],
+    "fieldNote": "Spare Berth",
+    "fieldObservation": "The loose rope runs from the waiting skiff to an empty berth.",
+    "returnObservation": "The skiff is tied up inside the chain. Two wet socks hang over its rail.",
+    "landmark": "From the weighing house, the market steps or the outer wall, the same skiff is visible across the water.",
+    "before": "A passenger sits wrapped in a sail while the berth inside the chain stands empty.",
+    "after": "The skiff takes the berth. The pilot posts the packet ferry to Lowbank at the second landing.",
+    "restoredStreet": "The rescued passengers sit with their feet wrapped. The deckhand tosses the bird a scrap. Neri chalks the packet departure for Lowbank onto the board.",
+    "returnSite": "Salt Quay cobbler’s step",
+    "returnInvitation": "See the man by the bundle? He’s still got one wet sock on. He thinks somebody took his shoe to be mended.",
+    "returnJob": "Walk with a rescued passenger to collect his missing shoe. The companion waits beside the boot tray while the player finds the chalked size.",
+    "returnLine": "The cobbler has hung two dry socks over the rail. “He asked for a spare. Can’t say I blame him.”",
+    "handlers": [
+      {
+        "name": "Jori",
+        "site": "Board",
+        "leads": [
+          "tracker",
+          "sage"
+        ],
+        "lesson": "split pressure",
+        "intro": "My beetle takes the near one. My rat gets the far one. Got both of yours ready?",
+        "retry": "There’s my rat, behind the post again. She’ll go for your far companion while the beetle keeps the near one busy.",
+        "practice": "We've got time before the next boat. Fancy another go?",
+        "restoredPractice": "See the socks on the skiff rail? Neri says they'll be dry by the time we're done.",
+        "win": "That's enough, you two. Here, take the dry side of the boardwalk.",
+        "loss": "You saw the beetle. Keep an eye on the rat over by the post, too."
+      },
+      {
+        "name": "Netter",
+        "site": "Breakwater",
+        "leads": [
+          "assassin",
+          "defender"
+        ],
+        "lesson": "field a durable lead",
+        "intro": "There's more room at the end of the wall.",
+        "win": "I thought that first one would go down.",
+        "loss": "That wind takes it out of a tired pair."
+      },
+      {
+        "name": "Rigger",
+        "watch": [112,47,0,1],
+        "site": "Market steps",
+        "leads": [
+          "sage",
+          "tracker"
+        ],
+        "lesson": "recognize a charged move",
+        "intro": "See that flag start to lift?",
+        "win": "Quiet feet at the Salt Pans. The heron's fishing.",
+        "loss": "Keep an eye on it as the match goes on."
+      },
+      {
+        "name": "Chain hand",
+        "site": "Lower post",
+        "leads": [
+          "tracker",
+          "sage"
+        ],
+        "lesson": "signal two targets",
+        "intro": "Both posts count. See where the line falls.",
+        "win": "You got the smaller one clear.",
+        "loss": "The second one caught the edge of that."
+      },
+      {
+        "name": "Harbor mate",
+        "site": "Flag loft",
+        "leads": [
+          "sage",
+          "assassin"
+        ],
+        "lesson": "time the withdrawal",
+        "intro": "I'll give you a whole turn to see it.",
+        "win": "Good. You still had one standing.",
+        "loss": "Bring the tired one in before the flag drops."
+      }
+    ]
+  },
+  {
+    "id": "skyweir",
+    "healer": {"name":"Tess","foot":[4,4],"bowls":[6,5],"welcome":"Come away from the door. Hang your bowl here and you can have the bed by the stove.","saved":"I’ve set your bowl down. Warm your boots before you go.","returning":"Come in. Your boots can go back by the stove."},
+    "road": "Switchback",
+    "town": "North Sill",
+    "keeper": "Corre",
+    "witness": "Adra and Penn",
+    "witnessBefore": "Adra rubs her palm on the sun-warmed wall. Penn holds out a sleeve rimed with ice. “We left within a minute of each other,” he says.",
+    "witnessAfter": "“Going down to the city?” Adra points past the sunny wall. “Cut through the cart yard. Penn’s put the kettle on at the bend.”",
+    "keeperAfter": "I left room on the board for both names. The travelers can read the times for themselves.",
+    "keeperLoss": "Come inside. You can see both paths from the stove.",
+    "region": "Northeast snow ridge",
+    "ground": "#78877f",
+    "pin": [
+      805,
+      146
+    ],
+    "main": [
+      [
+        0,
+        61
+      ],
+      [
+        34,
+        61
+      ],
+      [
+        34,
+        40
+      ],
+      [
+        70,
+        40
+      ],
+      [
+        70,
+        24
+      ],
+      [
+        115,
+        24
+      ],
+      [
+        115,
+        47
+      ],
+      [
+        159,
+        47
+      ]
+    ],
+    "paths": [
+      {
+        "name": "Lower shelter",
+        "tiles": [
+          [
+            12,
+            61
+          ],
+          [
+            12,
+            76
+          ],
+          [
+            30,
+            76
+          ],
+          [
+            30,
+            61
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "High lookout",
+        "tiles": [
+          [
+            82,
+            24
+          ],
+          [
+            82,
+            11
+          ],
+          [
+            104,
+            11
+          ],
+          [
+            104,
+            24
+          ]
+        ],
+        "afterSeal": false
+      },
+      {
+        "name": "Pass approach",
+        "tiles": [
+          [
+            133,
+            47
+          ],
+          [
+            133,
+            32
+          ],
+          [
+            155,
+            32
+          ],
+          [
+            155,
+            47
+          ]
+        ],
+        "afterSeal": true
+      }
+    ],
+    "stops": [
+      {
+        "name": "Carter’s wheel",
+        "text": "The carter crouches by his wheel. “See the little prints by mine? Follow the dry side. They show up nicely in the grit.”",
+        "after": "The carter unwinds the cloth from his wheel. “Take the turn by the lower shelter. You can see both slopes from there. Watch my back wheel when I leave the sun.”"
+      },
+      {
+        "name": "Rabbit on dry tracks",
+        "text": "A Snow Rabbit takes the dry side of a pair of tracks."
+      },
+      {
+        "name": "Vessa",
+        "text": "Vessa sets her pack against the bank and checks the bend."
+      },
+      {
+        "name": "Adra’s scarf",
+        "text": "Adra hangs a scarf to dry in sunlight.",
+        "after": "Adra loops the dry scarf around a child riding in the last cart. One end trails until the child tucks it in."
+      },
+      {
+        "name": "Penn’s icy post",
+        "text": "Penn scrapes ice off a post just over the crest.",
+        "after": "Penn chips a strip of ice from the post and drops it in Adra’s bare hand. She gives it straight back."
+      },
+      {
+        "name": "Two weather slips",
+        "text": "Two weather slips hang beside a shut gate.",
+        "after": "Both slips are pinned to the open gate. A driver reads one, then bends down to read the other."
+      }
+    ],
+    "fieldNote": "Two Reports",
+    "fieldObservation": "One slip says ice. The other says sun. You can see both slopes from here.",
+    "returnObservation": "A cart crosses the sunny slope and rolls into shade. Ice cracks under the back wheel. Both scouts had it right.",
+    "landmark": "The sunny shelter and the icy post are one short climb apart. The arena roof appears through two gaps on the descent.",
+    "before": "Two scouts stand on opposite sides of the crest. Their reports disagree and the barrier is down.",
+    "after": "The travelers cross the pass. The downhill road ends at Tournament City’s stable yard.",
+    "restoredStreet": "The carter walks beside the icy wheel with Penn. Adra ties her scarf to the last cart. On the descent the arena roof appears twice between the trees before the road enters the city.",
+    "returnSite": "North Sill lookout",
+    "returnInvitation": "Feel how warm this wall is. Will you take my slip round the bend? Penn’s writing his over there.",
+    "returnJob": "Follow the lead companion from the sunny wall to the icy post. Carry Adra’s and Penn’s slips back to Corre, who pins them side by side.",
+    "returnLine": "Corre leaves a space for tomorrow’s pair. “Take the sunny side going down. Penn says the bend’s still bad.”",
+    "handlers": [
+      {
+        "name": "Vessa",
+        "site": "Turn",
+        "leads": [
+          "defender",
+          "assassin"
+        ],
+        "lesson": "read a changing lead",
+        "intro": "My minnow holds the bend. On the second call I send someone else in. Watch the back pair.",
+        "retry": "Stand by the cart. When I call the minnow back, you’ll see who takes its place.",
+        "practice": "I've just come down the pass. Give me a breath and we'll go again.",
+        "restoredPractice": "I passed the carts coming up. Had to take my pack off to squeeze by. There's still room for us here.",
+        "win": "You go on. I'll walk the last bit with the loaded cart.",
+        "loss": "See who comes round the bend after the minnow. You'll get another look if you come back."
+      },
+      {
+        "name": "Shelter cook",
+        "site": "Stove",
+        "leads": [
+          "sage",
+          "defender"
+        ],
+        "lesson": "protect the support",
+        "intro": "Soup can wait a minute. My pair can't.",
+        "win": "All right. Now I can stir the pot.",
+        "loss": "There's a hot cup for you down the road."
+      },
+      {
+        "name": "Lookout",
+        "watch": [93,10,1,0],
+        "site": "Summit",
+        "leads": [
+          "tracker",
+          "assassin"
+        ],
+        "lesson": "cover a marked partner",
+        "intro": "You can see both pairs from this rock.",
+        "win": "See that flag? Signal Notch. A rabbit shelters just below it.",
+        "loss": "Take another look from up here."
+      },
+      {
+        "name": "South scout",
+        "site": "First hook",
+        "leads": [
+          "defender",
+          "tracker"
+        ],
+        "lesson": "read the new formation",
+        "intro": "I'll show you both pairs before you start.",
+        "win": "You remembered who was waiting.",
+        "loss": "You were still watching the first pair."
+      },
+      {
+        "name": "North scout",
+        "site": "Second hook",
+        "leads": [
+          "assassin",
+          "sage"
+        ],
+        "lesson": "anticipate the reserve hit",
+        "intro": "Watch the one coming in behind me.",
+        "win": "You saved enough for the last turn.",
+        "loss": "We can run that change again whenever you're ready."
+      }
+    ]
+  }
+]

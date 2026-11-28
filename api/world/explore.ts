@@ -1,3 +1,4 @@
+import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import { MAX_PENDING_FINDS, pendingGatherFinds } from '../../shared/gathering.js';
 import { sealGatherFind } from './_gather.js';
 import { gatherGroundOrigin } from './_harvest-ground.js';
@@ -8,6 +9,7 @@ import { isIncapacitated } from '../_elapsed-state.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
+import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -76,6 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Not your exploration.' });
+        endJourneyForWorldAction(playerName);
         const durableKey = worldExploreAuthorityKey(playerName, requestId);
         const durable = cleanWorldExploreAuthorityReceipt(await kv.get(durableKey));
         if (durable && (durable.playerName.toLowerCase() !== playerName.toLowerCase()
@@ -158,7 +161,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const receipts = Array.isArray(character.redeemedSectorExplorations)
                 ? (character.redeemedSectorExplorations as Array<Record<string, unknown>>).filter((entry) => entry && typeof entry.id === 'string')
                 : [];
-            const activePet = cleanPetEncounterPointer(await kv.get(activePetKey));
+            const activePet = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
             const pendingDungeonMiss = unresolvedFreeDungeonMiss(character);
             const savedFind = pendingGatherFinds(character).find((entry) => entry.id === requestId);
             const prior = receipts.find((entry) => entry.id === requestId) ?? (savedFind ? {
@@ -213,6 +216,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (activeDungeon?.entry === 'free' && activeDungeon.token && !activeDungeon.exploreReceiptId) {
                     return { ok: false as const, status: 409, error: 'pending-dungeon-discovery' };
                 }
+                if(activePet?.journeyArea)return {ok:false as const,status:409,error:'Finish the wild encounter in the Six Shrines.'};
                 if (activePet && activePet.playerName.toLowerCase() === playerName.toLowerCase()) {
                     if (activePet.outcome === 'miss') {
                         if (activePet.requestId !== requestId

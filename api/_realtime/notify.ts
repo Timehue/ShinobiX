@@ -21,6 +21,10 @@ import type { WorldPosition } from '../../shared/world-position.js';
 
 type Emitter = (room: string, event: string, payload: unknown) => void;
 
+export function pushRoadRoster(name:string,roster:import('../../shared/first-pact-travelers.js').RoadRoster){
+    try{_emit?.('user:'+safeName(name),'first-pact:travelers',roster);}catch{ /* Heartbeat repairs a dropped frame. */ }
+}
+
 export type TowerRealtimeKick =
     | { channel: 'reconcile'; reason: 'socket-connected' }
     | {

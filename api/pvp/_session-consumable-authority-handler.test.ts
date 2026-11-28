@@ -78,6 +78,40 @@ before(async () => {
     handler = (await import('./session.js')).default as unknown as typeof handler;
 });
 
+test('road duels carry personal rewards and hospital recovery across world sectors without scoring the sector',async()=>{
+    const {visitJourney,leaveJourney}=await import('../first-pact/_journey-presence.js');
+    const {newJourney}=await import('../../shared/first-pact-journey.js');
+    const {pvpSessionMayGrantProgress,pvpSessionMayScoreWar,sealedWorldRaidAttacker}=await import('./session.js');
+    const {applyPvpVitalsToCharacter}=await import('./_vitals-settlement.js');
+    const road={...newJourney(),scene:null,position:{area:'floodbell-road',x:2,y:48}};
+    for(const [suffix,otherSector] of [['one',99],['two',15]] as const){
+        const first='roadfirst'+suffix,second='roadsecond'+suffix;
+        const id='pvp-11111111-1234-4123-8123-1234567890'+(otherSector===99?'71':'72');
+        try{
+            for(const [name,sector] of [[first,99],[second,otherSector]] as const){
+                const save={...character(name),level:50,hp:314};
+                await kv.set('save:'+name,{_saveVersion:1,character:save});
+                const arrival=online.upsert({name,sector,character:save}).lastSeenAt;
+                visitJourney(name,'road',road,arrival+1);
+            }
+            const req=createRequest(first,first,second,id) as {body:Record<string,unknown>};
+            req.body={...req.body,firstPactRoad:true,requireWorldCoLocation:true,useCurrentVitals:true,baseRewards:true,rewardSector:99};
+            const result=response();await handler(req as never,result.res);
+            assert.equal(result.out.statusCode,200,JSON.stringify(result.out.body));
+            const duel=await kv.get<import('./session.js').PvpSession>('pvp:'+id);
+            assert.ok(duel); assert.equal(duel.rewardAuthority,'road');assert.equal(duel.firstPactRoad,true);
+            assert.equal(duel.continuousVitals,true);assert.equal(duel.p2.hp,314);
+            assert.equal(duel.baseRewards,true);assert.equal(duel.rewardSector,0);
+            assert.equal(duel.worldTerritoryEvidence,undefined);assert.equal(duel.duelGround,undefined);
+            const finished={...duel,status:'done' as const,winner:'p1' as const,joined:{p1:true,p2:true}};
+            assert.equal(pvpSessionMayGrantProgress(finished),true);assert.equal(pvpSessionMayScoreWar(finished),false);
+            assert.equal(sealedWorldRaidAttacker(finished),null);
+            const now=Date.now();
+            assert.deepEqual(applyPvpVitalsToCharacter(character(second),finished,'p2',now).firstPactHospitalReturn,{sessionId:id,admittedAt:now});
+        }finally{for(const name of [first,second]){leaveJourney(name,'road');online.remove(name);}}
+    }
+});
+
 test('a real world session seals the defender battle tile and ignores a forged ground field',async()=>{
     const first='groundattacker',second='grounddefender',sector=15,tile=123,battle='pvp-11111111-1234-4123-8123-123456789019';
     await seedPlayers(first,second);

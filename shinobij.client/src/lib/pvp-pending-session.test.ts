@@ -133,6 +133,12 @@ describe("pending PvP browser recovery", () => {
         });
         assert.equal(contextFromPendingPvpSession(session({ clanWarChallengeId: "cw-1" }), "p1").mode, "clanWar1v1");
         assert.equal(contextFromPendingPvpSession(session({ ranked: true }), "p1").mode, "ranked");
+        for(const role of ['p1','p2'] as const){
+            const context=contextFromPendingPvpSession(session({rewardAuthority:'road',firstPactRoad:true}),role);
+            assert.equal(context.firstPactRoad,true);
+            assert.equal(context.sectorAttack,true);
+            assert.equal(context.raidKind,undefined);
+        }
     });
 
     it("recovers from the authenticated server pointer when local storage is absent", async () => {

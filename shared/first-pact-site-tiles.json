@@ -1,0 +1,605 @@
+{
+  "home": {
+    "stops":[
+      {"id":"bed","name":"Rest at home","kind":"refuge","tile":[3,4]},
+      {"id":"window","name":"Look through the window","kind":"window","tile":[4,2],"text":"The boat has left three furrows in the mud."},
+      {"id":"tower","name":"Celestial Tower","tile":[5,7],"kind":"tower"}
+    ],
+    "rows": [
+      "",
+      " |||!||||||",
+      "|ttttwwwwww|",
+      "|ttttwwwwWw|",
+      "|tTttwwwwww|",
+      "|ttttwwwwww|",
+      "|wwwwwwwWww|",
+      "|wwwwsswwww|",
+      "|wwwwsdwwww|",
+      "      s"
+    ],
+    "props": [["bed",2,4,2.15,2.45],["hearth",9,3,2,2.2],["desk",8,6,1.9,1.5],["lantern",0,7,0.8,1.2]]
+  },
+  "tournament-lobby": {
+    "stops":[
+      {"id":"registrar","kind":"desk","name":"Tournament registrar","tile":[6,3],"approach":[6,3],"paint":[7,3]},
+      {"id":"return","kind":"tower","name":"Return to the crossing","tile":[6,10]}
+    ],
+    "rows": [
+      "",
+      " ||||||||||||",
+      "|ssssSSSsssss|",
+      "|ssssppPsssss|",
+      "|sssspppsssss|",
+      "|TttspppsttTT|",
+      "|TttspppstttT|",
+      "|TttspppstttT|",
+      "|TttspppstttT|",
+      "|sssspppsssss|",
+      "   |wpppw|",
+      "      s"
+    ],
+    "props": [["desk",6,2,3.5,1.9],["desk",11,5,2.5,1.55],["lantern",0,4,1.4,2],["lantern",13,4,1.4,2]]
+  },
+  "floodbell-rest": {
+    "rows": [
+      "",
+      " ||||!|||||",
+      "|tttwwwwwww|",
+      "|tTtwwwwWww|",
+      "|ttTwwwwwww|",
+      "|wwWwwWwwww|",
+      "|wwwwwwwwWw|",
+      "|wwwwwwwwww|",
+      "||||d|||||||"
+    ],
+    "props": [["bed",2,3,2,2.1],["cabinet",8,3,2.4,1.9],["mail",9,6,1.8,1.3],["lantern",8,1,0.8,1.25],["bowl-table",6,5,1.7,1.3]]
+  },
+  "floodbell-shrine": {
+    "rows": [
+      "             S~~~~SS",
+      "             S~~~~SS",
+      "   |||||||!|||~~~~SS",
+      "  |sssssSsssss~~~~SS",
+      "  |ssssssssssS~~~~SS",
+      "  |sssssssssss~~~~SS",
+      "  |sSsssssssss~~~~SS",
+      "  |ssssssssssS~~~~SS",
+      "  |sssssssssss~~~~SS",
+      "    ||||:::|||~~~~SS",
+      "    |ssssssssS~~~~SS",
+      "    |ssssssssS~~~~SS",
+      "    ||:::|||||~~~~SS",
+      "   |sssssssssS~~~~SS",
+      "   |sssssssssS~~~~SS",
+      "   |sssssssssS~~~~SS",
+      "   |ssssdssssS~~~~SS",
+      "     |sssss| S~~~~SS"
+    ],
+    "props": [["bell",8,3,2.8,3.1],["net",4,6,2.4,2],["lantern",4,2,0.75,1.2],["lantern",4,12,0.85,1.35],["mail",13,4,1.35,1,"before"],["mail",18,5,1.35,1,"won"]],
+    "onWin": [[18,6,"s"],[19,6,"s"],[13,4,"s"],[14,5,"b"],[15,5,"b"],[16,5,"b"],[17,5,"b"],[14,6,"b"],[15,6,"b"],[16,6,"b"],[17,6,"b"],[14,7,"b"],[15,7,"b"],[16,7,"b"],[17,7,"b"]],
+    "stops": [
+      {"id":"water-notch","kind":"sign","name":"Evacuation notch","tile":[12,7],"approach":[12,7],"paint":[13,7],"text":"The water is a hand below the deep cut. Three fresh chalk lines sit lower still. Eda rang the bell for every one.","after":"The tide has reached the lowest chalk line again. The bell is quiet. From the steps you hear Fen call the depth."}
+    ]
+  },
+  "lanternwood-rest": {
+    "rows": [
+      "",
+      "  ||!||||!||",
+      " |wwwwwwwttt|",
+      " |WwWwwwwtTt|",
+      " |wwWwwwwttt|",
+      " |wwwwWwWwww|",
+      "  |wwwwwwww|",
+      "  |wwwwwwWw|",
+      "  ||d|||||||"
+    ],
+    "props": [["bed",10,3,2,2.1],["cabinet",2,3,1.9,1.8],["lantern",8,5,1.1,1.7],["hearth",9,7,2,1.9],["bowl-table",6,5,1.7,1.3]]
+  },
+  "lanternwood-shrine": {
+    "rows": [
+      "",
+      "",
+      "   ||!||||||!||",
+      "  |wwwttTttwwww|",
+      "   |wwtttttwwww|",
+      " |||wwtttTtwwww|",
+      " WW|wwwwwwwwwww|",
+      " |||wWwwwwwwwww|",
+      "  |wwwwwwwwwwww|",
+      "   ||www|||||||",
+      "   |wwwwwwwww|",
+      "   |wwwwwwwwW|",
+      "   ||||||www||",
+      "   |wwwwwwwww|",
+      "   |wwwwwwwww|",
+      "   |wwwwwwwww|",
+      "   |wwwwdwwww|",
+      "     |wwwww|"
+    ],
+    "props": [["lanternwood-pear-lamp",3,4,0.84,1.04,"won"]],
+    "onWin": [[1,6,"w"],[2,6,"w"],[3,6,"w"]],
+    "stops": [
+      {"id":"wick-shelf","kind":"sign","style":"fixture","name":"West lamp","tile":[4,5],"approach":[4,5],"paint":[3,5],"text":"There’s a hook for a lamp on either side of the shutter. The one facing the houses is cold.","after":"Both wicks are burning. Through the open shutter you can see the next lamp, down by the pear trees."}
+    ]
+  },
+  "reedglass-rest": {
+    "rows": [
+      "",
+      " ||!|||!||",
+      "|wwwwwwwWW|",
+      "|WwwwwwwWW|",
+      "|wwWwWwwww||",
+      "|wwWwwwwwwww|",
+      "|wwwwwwwwwWw|",
+      "|wwwwwwwWwww|",
+      "||||d||||||||"
+    ],
+    "props": [["rack",1,3,1.9,1.5],["vat",10,6,2.3,1.6],["cabinet",8,7,2.1,1.7],["bowl-table",5,4,1.7,1.3]]
+  },
+  "reedglass-shrine": {
+    "rows": [
+      "",
+      "",
+      "   ||||||||||||",
+      "  |bBbssSssBBbb|",
+      "  |bBbsssssBBb~~~",
+      "  |bbbsssSsbbb~~~",
+      "  |bBbsssssbbb~~~",
+      "  |bbbbbbbbbbb~~~",
+      "  |bbbBbbbbbbbb|",
+      "     |||:||||||",
+      "    |ssspssssss|",
+      "    |ssspsSssss|",
+      "    ||||:||||",
+      "   |bbbbpbbbb|",
+      "   |bbbbpbbbb|",
+      "   |bbbbpbbbb|",
+      "   |bbbbdbbbb|",
+      "     |bbbbb|"
+    ],
+    "props": [],
+    "stops": [{"id":"paired-orders","kind":"sign","style":"fixture","name":"The two orders","tile":[16,5],"approach":[16,5],"paint":[16,4],"seal":2,"text":"One order is addressed to the wells. The other is for the terraces. Both have a thumb-sized ink blot on the fold."}],
+    "onWin": [[14,5,"b"],[15,5,"b"],[16,5,"b"],[14,6,"b"],[15,6,"b"],[16,6,"b"],[14,7,"b"],[15,7,"b"],[16,7,"b"],[16,4,"B"]]
+  },
+  "embervault-rest": {
+    "rows": [
+      "",
+      " ||!|||||||",
+      "|sSSsssSSSS|",
+      "|sSsSssssss|",
+      "|sssSssssss|",
+      "|sssssSssss|",
+      "|sSssssssSs|",
+      "|sssssssss|",
+      "||||d||||||"
+    ],
+    "props": [["desk",2,6,2.1,1.5],["cabinet",9,6,2.2,1.8],["bowl-table",6,5,1.7,1.3]]
+  },
+  "embervault-shrine": {
+    "rows": [
+      "   ||||||||||||",
+      "  |RRRSSSSSrrrr|",
+      "  |RRRSSSSSrrrr|",
+      "  |RRRsSSSsrrrr|",
+      " ###rrsssssrrrr|",
+      " ###rrsssSsrrrr|",
+      " ###rrsssssrrrr|",
+      " ###rrrrrrrrrrr|",
+      "  |rrrrrrrRrrrr|",
+      "   |||||:|||",
+      "  |ssssspsss|",
+      "  |ssssSpsss|",
+      "    ||||:||||",
+      "   |rrrrprrrr|",
+      "   |rrrrprrrr|",
+      "   |rrrrprrrr|",
+      "   |rrrrdrrrr|",
+      "     |rrrrr|"
+    ],
+    "props": [["embervault-rockfall",1,7,3.9,2.2,"before"],["hoist",8,3,3.6,3.1],["cart",4,3,2.4,2],["lantern",3,14,0.96,1.44],["lantern",13,14,0.96,1.44,"won"],["hoist",1,4,2,2.1,"won"]],
+    "onWin": [[1,5,"r"],[2,5,"r"],[3,5,"r"],[1,6,"r"],[2,6,"r"],[3,6,"r"],[1,7,"r"],[2,7,"r"],[3,7,"r"],[1,4,"R"],[2,4,"R"],[3,4,"R"],[1,3,"R"],[2,3,"R"]]
+  },
+  "saltwake-rest": {
+    "rows": [
+      "",
+      " ||!|||!|||!",
+      "|WWWWwwwwwww|",
+      "|wWwwwwwwwww|",
+      "|wwWwwwwwwww|",
+      "|wwWwwwwwwww|",
+      "|wwwwWwwwwWw|",
+      "|wwwwwwWwwww|",
+      "||||d||||||||"
+    ],
+    "props": [["net",10,6,2.2,1.6],["cabinet",7,7,1.9,1.7],["bowl-table",5,6,1.7,1.3]]
+  },
+  "saltwake-shrine": {
+    "rows": [
+      "",
+      "",
+      "   ||||||||||||",
+      "  |bbbwwWwwbbbb|",
+      "  |bbbwwwwwbbb~~~",
+      "  |bbbwwwWwbbb~~~",
+      "  |bBbwwwwwbbb~~~",
+      "  |bbbbbbbbbbb~~~",
+      "  |bbbbbbbBbbbb|",
+      "     |||:||||||",
+      "    |wwwpwwwwww|",
+      "    |wWwpwwwwww|",
+      "    ||||:||||",
+      "   |bbbbpbbbb|",
+      "   |bbbbpbbbb|",
+      "   |bbbbpbbbb|",
+      "   |bbbbdbbbb|",
+      "     |bbbbb|"
+    ],
+    "props": [],
+    "stops": [{"id":"rescue-blanket","kind":"sign","style":"fixture","name":"Blanket in the bow","tile":[16,5],"approach":[16,5],"paint":[16,4],"seal":4,"text":"Someone has folded the blanket over the bow seat. The top is warm from the sun. The boards underneath are still wet."}],
+    "onWin": [[15,5,"b"],[16,5,"b"],[14,6,"b"],[15,6,"b"],[16,6,"b"],[15,7,"b"],[16,4,"B"]]
+  },
+  "skyweir-rest": {
+    "rows": [
+      "",
+      "   ||!|||||",
+      "  |wwwWWWTT|",
+      "  |wWwwwwTT|",
+      " ||wWwwwwtT|",
+      "|wwwwwWwwww|",
+      "|WwwwwwwwWw|",
+      "|wwwwwwwww|",
+      "||||d||||||"
+    ],
+    "props": [["mail",1,6,1.4,1.1],["cabinet",9,6,2,1.7],["bowl-table",6,5,1.7,1.3]]
+  },
+  "skyweir-shrine": {
+    "rows": [
+      "   ||||||||||||",
+      "  |SSSnNNNnnnnn|",
+      "  |SSSnNNNnnnnn|",
+      "  |sssnnnnnssss|",
+      " ***ssnNnnnSsss|",
+      " ***SsnnnnnsssS|",
+      " ***ssnnnnNssss|",
+      " ***sssssssssss|",
+      "  |sssSssssssss|",
+      "   |||||:|||",
+      "  |nnnnnpnnn|",
+      "  |nnnnnpNnn|",
+      "    ||||:||||",
+      "   |sssspssss|",
+      "   |sssspssss|",
+      "   |sssspssss|",
+      "   |ssssdssss|",
+      "     |sssss|"
+    ],
+    "props": [["skyweir-pass-bar",2,7,2.85,1,"before"],["skyweir-chart-desk",8,2,2.8,1.4],["windsocks",2,4,2.05,2.6,"won"]],
+    "stops": [{"id":"weather-chart","kind":"sign","name":"Scout reports","tile":[8,3],"approach":[8,3],"paint":[8,2],"text":"The north scout wrote “clear.” The south scout drew an arrow for the crosswind. Corre has left the departure time blank.","after":"Both reports are still here. Below them, Corre has written “Go before noon. Take the south bend one cart at a time.”"}],
+    "onWin": [[1,5,"n"],[2,5,"n"],[3,5,"n"],[1,6,"n"],[2,6,"n"],[3,6,"n"],[1,7,"n"],[2,7,"n"],[3,7,"n"],[1,4,"N"],[2,4,"N"],[3,4,"N"],[1,3,"N"],[2,3,"N"]]
+  },
+  "picking-shed": {
+    "rows": [
+      "  ||||!|||||", " |WWWWWWWWW|", " |WWWwwwWWW|", " |WWWwwwWWW|", " |WWWwwwwww|",
+      " |WWWwwwWww|", " |WWWwwwwww|", " |WWWwwwwww|", " |||||d|||||", ""
+    ],
+    "props":[["bed",4,5,2.15,2.45]],
+    "stops":[
+      {"id":"bunk","kind":"refuge","style":"cot","name":"Quilt by the window","tile":[5,5],"approach":[5,5],"paint":[4,5],"text":"Someone has sewn a square of flour sack over the worn part of the quilt. There’s an empty bowl peg by the bed.","after":"Your bowl hangs by the bed. The window is open a crack."},
+      {"id":"picker","kind":"person","name":"Pear picker","tile":[8,6],"approach":[8,6],"paint":[8,5],"text":"“Have a pear. The little holes are from moths. See that low branch outside? That’s where the hawk waits for them.”","after":"“Siv brought my basket back. Took her half the usual time. Go west along the last row and you’ll see her gate.”"}
+    ]
+  },
+  "kiln-hut": {
+    "rows": [
+      " ||||||!||||", " |WWWWWWWWW|", " |WWWwwwwWW|", " |WWWwwwwWW|", " |WWWwwwwWW|",
+      " |wwWwwwwWW|", " |wwwwwwwww|", " |wwwwwwwww|", " |||||d|||||", ""
+    ],
+    "props":[["bed",9,5,2.15,2.45]],
+    "stops":[
+      {"id":"kiln-bed","kind":"refuge","style":"cot","name":"Night watch bunk","tile":[8,5],"approach":[8,5],"paint":[9,5],"text":"The blanket is warm on the side facing the stove. There’s a peg above the pillow for your bowl.","after":"Your bowl is on the peg. Someone has tucked the blanket in again."},
+      {"id":"tender","kind":"person","name":"Fire tender","tile":[4,6],"approach":[4,6],"paint":[4,5],"text":"“Feel that heat? So can the fox. I put a cracked tile behind the drying racks for her. Come from the south and you can see her paws.”","after":"“Dav’s brother took the last good tiles to the lunch shed. Follow the racks down to the hoist. You can go and see him.”"}
+    ]
+  },
+  "siv-kitchen": {
+    "stops": [
+      {"id":"siv","kind":"person","name":"Siv","tile":[5,4],"text":"“Mind the hot end.” Siv turns the pan handle away from your sleeve."},
+      {"id":"brother","kind":"person","name":"Siv’s brother","tile":[10,4],"text":"“You can have the one with the hole. That’s the one I use to see if the oil’s hot.”"},
+      {"id":"to-moth-orchard","kind":"door","style":"house-door","name":"Step out into the pear yard","tile":[1,3],"target":{"area":"siv-yard","x":13,"y":13}}
+    ],
+    "rows": [
+      "",
+      " |||||||||!||",
+      "|WWWWWWWWWWWW|",
+      "|dwWWWWwWWWWW|",
+      "|wtttttwwwwWw|",
+      "|wtttttwWWWww|",
+      "|wtttttwwwwww|",
+      "wwwwwwwwwwwwww",
+      "wdwwwwwwwwwwdw",
+      "wwwwwwwwwwwwww"
+    ],
+    "props": [["desk",9,5,2.6,1.35]]
+  },
+  "west-shaft": {
+    "ridgeDetail":"west-shaft-cut",
+    "stops": [
+      {"id":"dav","kind":"person","name":"Dav","tile":[3,12],"text":"Dav holds the lamp low. “There’s a loose step just here.”"},
+      {"id":"miner","kind":"person","name":"Dav’s brother","tile":[17,6],"paint":[18,6],"approach":[17,6],"text":"He runs a thumb over three dents in the pipe. “I could hear him better when he took his glove off.”"},
+      {"id":"to-tile-yard","kind":"door","name":"Climb the tile steps to the kiln","tile":[4,3],"target":{"area":"tile-yard","x":5,"y":24},"seal":3,"passage":"tile-hoist",
+       "text":"The tile sling hangs across the top of the steps. The brake is up at the kiln.","after":"The steps are clear. Warm air comes down from the kiln."}
+    ],
+    "rows": [
+      "######################rrr#",
+      "#####################rrrrr",
+      "####################rrrdrr",
+      "###rrr#RRR##########rrrrrr",
+      "##rrrrrRRR#########rr::rrr",
+      "##rrrrrrr##########rr::rr#",
+      "##rrrrrrrrrrrrrrrrRrrrrrr#",
+      "#rrrrrrrrrrrrrrrrrrrrrrr##",
+      "#rrrrrrrrrrrrrrrrrrrrrrr##",
+      "#rrrrrrrrrrrrrrrrrrrrrr###",
+      "#rrrrrrrrrrrrrrrrrrrrr####",
+      "rrrrrr####rrrrrrrr########",
+      "rrrrrr####rrrrrrrr########",
+      "rr::rr#######rr###########",
+      "rr::r#####################",
+      "rr::r#####################",
+      "rrdrr#####################",
+      "rrrrr#####################"
+    ],
+    "props": [["hoist",8,3,3.2,3],["shaft-lamp",2,3,0.95,1.2]]
+  },
+  "rescue-skiff": {
+    "stops": [
+      {"id":"passenger","kind":"person","name":"Passenger","tile":[7,6],"paint":[7,5],"approach":[7,6],"text":"“They wrapped me in that sail. I thought it was white till the sun came up.” The folded cloth beside her is yellow."},
+      {"id":"mate","kind":"person","name":"Deckhand","tile":[5,8],"paint":[5,9],"approach":[5,8],"text":"“Sit here if the rocking gets to you.” He nudges the low bench. “Going to the salt pans? Pass me that line up in the bow.”"}
+    ],
+    "rows": [
+      "~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~bB~~~~",
+      "~~~~~~~BBbb~~~~~",
+      "~~~~~~bbbb~~~~~~",
+      "bb~~~bbbb~~~~~~~",
+      "bdwwbbbb~~~~~~~~",
+      "~~~~~B~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~"
+    ],
+    "props": [["sail",8,5,1.45,0.78]]
+  },
+  "letter-steps": {
+    "stops": [
+      {"id":"post","kind":"person","name":"Post clerk","tile":[7,6],"text":"“One bag for Gull Rock. Every time I carry it down, the bell rings and I have to carry it back.”","after":"“There’s the boat. Would you take this bag down? The man at the red door gets the thick envelope.”"}
+    ],
+    "rows": [
+      "ggggggggggee~~~~~~~~~~~~~~~~~~",
+      "ggggggggggee~~~~~~~~~~~~~~~~~~",
+      "ggggggggggeee~~~~~~~~~~~~~~~~~",
+      "gggggGggggeeeg~~~~~~~~~~~~~~~~",
+      "ggggggGggeeeggg~~~~~~~~~~~~~~~",
+      "gggggggggeeeggg~~~~~~~~~~~~~~~",
+      "gggGgggeeeeegggg~~~~~~~~~~~~~~",
+      "gggggg:::eeggGgg~~~~~~~~~~~~~~",
+      "gggggg:::geeeebbbbbbbbbbbbb~~~",
+      "gggggg:::eeeeebbbbbbbbbbbbb~~~",
+      "eeeeee:::eeeeebbbbbbbbbbbbb~~~",
+      "eeeeeeeeeegggggg~~~~~~~~~~~~~~",
+      "eeeeeeeegggggggg~~~~~~~~~~~~~~",
+      "ggggggggggggggg~~~~~~~~~~~~~~~",
+      "gggggggggggggg~~~~~~~~~~~~~~~~",
+      "gggggggggggggg~~~~~~~~~~~~~~~~",
+      "ggggggggggggg~~~~~~~~~~~~~~~~~",
+      "ggggggGgggggg~~~~~~~~~~~~~~~~~"
+    ],
+    "props": [["mail",6,4,2.3,1.7],["net",13,7,2.4,1.6],["ferry-boat",25,15,4.7,4.26,"won"],["broadleaf",3,6,3.9,4.6],["cedar",5,3,3.4,4.2],["broadleaf",6,17,3.7,4.4]]
+  },
+  "gull-rock": {
+    "stops": [
+      {"id":"knitter","kind":"person","name":"Hal","tile":[26,6],"text":"Hal turns the mitten inside out. “The knot goes here. Otherwise it rubs her little finger.”"},
+      {"id":"seat","kind":"person","name":"Lookout","tile":[20,15],"text":"“Try waving.” Across the water, someone on the Letter Steps raises both arms. “See? That’s my dad.”"}
+    ],
+    "rows": [
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~ggggggggggggggggggg~~~~",
+      "~~~~~~~~gggggggggggggggggggggg~~~~",
+      "~~~~~~ggggggggGgggggggggGGGGGg~~~~",
+      "~~~~~ggggggGgggggggggeeeeeeegg~~~~",
+      "~~~~ggggGggggggggeeeeeeeeeegggg~~~",
+      "~~~gggggggggggeeeeeeeeeeeggggggg~~",
+      "bbbbbbbeeeeeeeeeeeeeeggggggggggg~~",
+      "bbbbbbbeeeeeeeeeeeeggggggggggggg~~",
+      "~~~geeeeeeeeeegggeeegggggggggggg~~",
+      "~~~~ggggggggggggggeeegggggggggg~~~",
+      "~~~~ggggggggggggggeeegggggggggg~~~",
+      "~~~~~~gggggggggggggeeeggggggg~~~~~",
+      "~~~~~~~ggggggggggggeeegggggg~~~~~~",
+      "~~~~~~~~~~ggggggggggegggg~~~~~~~~~",
+      "~~~~~~~~~~~~~~ggggggg~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+      "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+    ],
+    "props": [["home",26,5,6.1,4.7],["net",8,7,2.2,1.7],["ferry-boat",1,14,4.2,3.7],["cedar",14,5,3.7,4.5],["broadleaf",11,6,3.9,4.6]]
+  },
+  "rag-mill": {
+    "stops": [
+      {"id":"vat","kind":"person","name":"Vat tender","tile":[6,7],"text":"“See the tubs? That’s three days of rags soaking. The wheel needs water before we can beat them into pulp.”","after":"“Watch your cuff. I’ve just greased the lift. They could use another pair of hands upstairs.”"}
+    ],
+    "rows": [
+      "",
+      "",
+      "",
+      " |||||!||||!||||~~~~~|||",
+      "|sssssssssssssss~~~~~sss|",
+      "|sssssssssssssss~~~~~sss|",
+      "|ssssSSSssSSSssSS~~~~sss|",
+      "|sssssssssssssss~~~~~sSs|",
+      "wsssssssssssssss~~~~~sss|",
+      "wdsssssssssssssbbbbbbbds|",
+      "wssssssssssssssbbbbbbbss|",
+      "|ssssdssssssssss~~~~~sss|",
+      "|ssSssssssssssss~~~~~sss|",
+      "",
+      "",
+      ""
+    ],
+    "props": [["vat",6,6,3.5,2],["vat",11,6,3.5,2],["sluice",16,6,3.4,3.1],["hoist",22,7,3,2.65],["rack",3,12,2.3,1.8],["rack",12,12,2.3,1.8,"won"]],
+    "onWin": [[12,12,"S"]]
+  },
+  "sheet-loft": {
+    "stops": [
+      {"id":"rack","kind":"person","name":"Drying rack attendant","tile":[11,7],"approach":[11,7],"paint":[10,7],"text":"“You can let go now. There’s a trick to getting your fingers off without leaving little dents. Took me a week.”"},
+      {"id":"mould","kind":"person","name":"Mould maker","tile":[19,6],"approach":[19,6],"paint":[20,6],"text":"He lays two leaves on the mesh. “I bend the wire round these. Hold that end down with your thumb and I’ll show you.”"}
+    ],
+    "rows": [
+      "",
+      "",
+      "",
+      "   |||!|||!|||!|||!|!||",
+      "  |wwwwwwwwwwwwwwwwwwww|",
+      "  |wwwWwwwwwwwwwwwwwWww|",
+      "  |wwwwwwwwwwwwwwwwwWww|",
+      "  |wwwwwwwWwwwwwwwwwwww|",
+      "  |wwwwwwwwwwwwwwwwwwww|",
+      "  |Wwwwwwwwwwwwwwwwwwww|",
+      "  |wdwwwWWWwWWWwWWWwwww|",
+      "  |wwwwwwwwwwwwwwwwwwww|",
+      "  |wwwwwwwwwwwwwwwwwwww|",
+      "  |wwwwwwwwwwwwwwwwwwww|",
+      "",
+      ""
+    ],
+    "props": [["kozo-wet",9,10,3.1,1.85],["kozo-pressed",13,10,3.1,1.85],["kozo-dry",17,10,3.1,1.85],["desk",20,5,2.6,1.5],["hoist",3,9,2.5,2.4],["mail",6,5,1.7,1.2]]
+  },
+  "cart-yard": {
+    "cartRoute": "M20 15.58 Q18.4 15.5 16.15 15.5 Q14.45 15.45 14.6 13.8 Q14.65 12.5 15.6 11.85 Q17.15 10.85 20.8 10.72 Q23.75 10.63 24.8 9.62 Q26.15 8.35 26.2 6.55 L26.5 3.55",
+    "stops": [
+      {"id":"axle","kind":"person","name":"Wheelwright","tile":[8,7],"text":"“I’ve already checked that axle twice. The driver asked me to do it again. He’s got nothing else to do till the pass opens.”","after":"“He’s gone! Left me his stool, too. Follow those wheel tracks. There’s tea at the bend.”"},
+      {"id":"last-cart","kind":"sign","style":"cart","name":"The last cart","tile":[13,5],"paint":[13,4],"requiresScene":"notch-cart","text":"A red cap sits on the front seat. From behind the wheel comes a small voice. “I called that place. You can sit next to me.”"}
+    ],
+    "rows": [
+      "******************************",
+      "*************************eee**",
+      "********NNN*********NNNNeeeee*",
+      "*******nnnnn*********NN*eedee*",
+      "*******nnnnnNNN********eeeeee*",
+      "*******eeeeeeeee**NNN*eeeeeee*",
+      "****eeeeeeeeeeeee**NNeeeeeeee*",
+      "****eeeeeeeeeedeeeeeeeeeeeeee*",
+      "****eeeeeeeeeeeeeeeeeeeeeeee**",
+      "****eeeeeeeeeeeeeeeeeeeeeee***",
+      "***eeeeeeeeeeeeeeeeeeeeeee****",
+      "**eeeeeeeeeeeeeeeeeeeeee******",
+      "*eeeeeeeeeeeeeeeeeee**********",
+      "eeeeeeeeee**nnnnn*************",
+      "eeeeeeee****nnnnn*************",
+      "edeeeee*****nnnnnNNNN*********",
+      "eeeeee************************",
+      "eeeee*************************"
+    ],
+    "props": [["cart",9,2,3.1,2.15],["cart",19,15,3,2.15,"before"],["hoist",19,5,2.8,2.75],["snow-pine",21,2,3.5,4],["snow-pine",4,4,3.2,4]],
+    "onWin": [[17,15,"n"],[18,15,"n"],[19,15,"n"],[20,15,"n"]]
+  },
+  "shepherd-steps": {
+    "cartRoute": "M5.45 2.5 Q9 2.75 14 2.85 Q17.1 2.9 21.4 3.65 Q25.2 4.4 27.05 4.42 Q28.5 4.48 28.55 5.85 Q28.65 7.38 27.35 7.85 Q24.5 8.72 20.25 8.55 Q15.3 8.28 11.2 8.7 Q7.5 9.05 6.8 10.35 Q6.1 11.85 8.55 12.35 Q12 12.85 15.1 13.4 Q16.6 13.8 17.8 13.7",
+    "stops": [
+      {"id":"shelter","kind":"refuge","name":"Rest at the shepherd’s shelter","tile":[5,8],"text":"There’s a spare bunk under the roof. Leave your bowl here to return to this shelter."},
+      {"id":"driver","kind":"person","name":"Cart driver","tile":[4,10],"text":"“Hear that squeak? That’s my front wheel. Just had it looked at, too.”"}
+    ],
+    "rows": [
+      "nnnnnn**************************",
+      "*nnnnnnnnnn*******N*************",
+      "**nnndnnnnnnnnnnnnnnnnnnnnn*****",
+      "*****nnnnnnnnnnnnnnnnnnnnnnnnn**",
+      "**********nnnnnnnnnnnnnnnnnnnnn*",
+      "**************************nnnnnn",
+      "**************************nnnnnn",
+      "*****N***nnnnnnnnnnnnnnnnnnnnnn*",
+      "****nnnnnnnnnnnnnnnnnnnnnnnnnn**",
+      "**nnnnnnnnnnnnnnnnnnnnnnnnn*****",
+      "*nnnnnnnnn**********************",
+      "*nnnnnnnnn**********************",
+      "**nnnnnnnnnnnnnnNNN*************",
+      "***nnnnnnnnnnnnnnnnn****N*******",
+      "*********nnnnnnnnnnnnnnn****N***",
+      "***************nnnnnnnnnnnnn****",
+      "*******************nnnnnnnnnnnn*",
+      "***********************nnnnnnndn"
+    ],
+    "props": [["rope-shed",5,7,4,2.6],["lamp",3,8,1,1.65],["cart",17,12,2.8,2],["snow-pine",18,1,2.7,3.8],["snow-pine",24,13,2.7,3.8],["snow-pine",28,14,2.7,3.8]]
+  },
+  "fry-pools": {
+    "rows": [
+      "gggggggggggggggggggggg~~~~gggggggggggggggggg",
+      "gggggggggggggggggggggg~~~~gggggggggggggggggg",
+      "ggggggggggggGgggggggg~~~~ggggggggggggggggggg",
+      "gggggggggggg~~~gggggg~~~~gggggggGggggggggggg",
+      "ggGggggggg~~~~~~~Ggg~~~~GggggggggGggggggGggg",
+      "gggggGggg~~~~~~~~~gg~~~~ggggggGggggggggggggg",
+      "gggggGgge~~~~~~~~~=~~~~~ggggggggggggggggggee",
+      "gggggggee~~~~~~~~~=~~~~~ggggggggggggggeeeeee",
+      "gGgggggeee~~~~~~~Ggg~~~~ggggggggggggeeeeeeee",
+      "gggggggeegGg~~~ggggg~~~~ggggggggggeeeeeeeegg",
+      "gGGGGGgeeegggggggggg~~~~ggggggggeeeeeegggggg",
+      "gGGGGGgeeegggggggggg~~~~Gggggeeeeeeeeeeggggg",
+      "gggeeeeeeeeegggggggg~~~~gGgeeeeeeeggeeeggggg",
+      "gggggeeeeeeeeeeeeeebbbbbbeeeeeeegggggeeegggg",
+      "ggggggggggeeeeeeeeebbbbbbeeeeggggggGgeeegggg",
+      "gggggggggggeeeeeeeee~~~~eeegggggggGggeeegggg",
+      "ggggggggggeeegggggggg~~~~gg~~~~~~~~~geeegggg",
+      "ggggggggggeeegggggggg~~~~~~~~~~~~~~~~eeggggg",
+      "gggGgggggeeegggggggggg~~~~~~~~~~~~~~~eeggggg",
+      "gGgggggeeeeggggggggggg~~~~~~~~~~~~~~~eeggggg",
+      "ggggggeeeegggggggggggg~~~~G~~~~~eee~eegggggg",
+      "gggeeeeeeggggggGggggg~~~~ggggggeeeeeeggggGgg",
+      "eeeeeeeggggggggggggg~~~~ggggggggeeeggggggggg",
+      "eeeeeegggggggggggggg~~~~gggggggggggggggggggg",
+      "eeegggggggggggggGgg~~~~ggggggggggggggggggggg",
+      "ggggggggggggGggggg~~~~gggggggggggggggggggggg",
+      "ggggggggggggggggg~~~~ggggggggggggggggggggggg",
+      "ggggggggggggggggg~~~~ggggggggggggggggggggggg"
+    ],
+    "props": [["hatchery-shed",3,11,5.7,4.65],["net",5,6,1.8,1.3],["hatchery-bridge",21,14,7.6,2.95],["hatchery-screen",18,7,1.3,2.9,"before"],["hatchery-screen",18,6,1.3,1.7,"won"],["hatchery-alder",5,5,4.41,5.06],["hatchery-cedar",2,4,4.1,4.8],["hatchery-willow",3,18,4.06,4.51],["hatchery-alder",15,21,4.29,4.95],["hatchery-cedar",16,24,3.4,4.1],["hatchery-alder",30,5,4.29,4.95],["hatchery-cedar",33,4,3.5,4.2],["hatchery-willow",41,21,4.41,4.84],["net",35,14,1.7,1.3],["hatchery-sedge",10,9,1.5,0.83],["hatchery-stones",17,4,1.72,0.76],["hatchery-stones",17,8,2.31,1.02],["hatchery-sedge",24,11,1.6,0.88],["hatchery-sedge",25,12,2,1.1],["hatchery-sedge",26,20,1.65,0.91],["hatchery-sedge",34,15,1.45,0.8],["hatchery-sedge",12,2,1.25,0.69],["hatchery-sedge",24,4,1.4,0.77],["hatchery-cedar",1,8,4,5.8],["hatchery-alder",1,19,5.57,6.05],["hatchery-cedar",12,25,3.9,5.3],["hatchery-cedar",32,3,3.8,5.2],["hatchery-willow",40,4,5.68,6.16]]
+  },
+  "signal-notch": {
+    "stops":[
+      {"id":"upper-post","kind":"window","style":"windsocks","name":"Raise the white flag","tile":[37,4],"paint":[37,3],"scene":"notch-wave","laterScene":["notch-cart","notch-late-wave"],"text":"The short rope hangs within reach. Across the cut, the woman looks up from her basket.","after":"The white sleeve is still out. Across the cut, the woman tucks the basket under her arm."},
+      {"id":"lower-post","kind":"window","style":"windsocks","name":"Signal the last cart","tile":[38,19],"paint":[38,18],"scene":"notch-cart","seal":5,"beforeRestoration":"The blue flag stays tied. A loaded cart waits for the pass to open.","text":"The last driver waits at the bend with his brake on. From here you can see both wheels and the empty stretch ahead.","after":"The blue sleeve is out. The bend is empty now. Take the upper steps to find the driver in the cart yard."}
+    ],
+    "rows": [
+      "*******************************************nn*",
+      "******************************************nnnn",
+      "*****************************************nnnn*",
+      "*******************************N*nnnNNN*nnnn**",
+      "******************************nnnnnnnnnnnnn***",
+      "****************************nnnnnnnnnnnnnnn***",
+      "**************************nnnnnnnnnnnnnnnn****",
+      "*************************nnnnnnnnnnnnnnndn****",
+      "************************nnnnnnnnnnnnnnnnn*****",
+      "************************nnn*****nnn***********",
+      "**********NNN***********::n*******************",
+      "*****nnnnnnnnn**********::n*******************",
+      "****nnnnnnnnnnbbbbbbbnnn::n*******************",
+      "****nnnnnnnnnnbbbbbbbnnn::n*******************",
+      "****nnnnnn**Nnbbbbbbbnnnnn********************",
+      "*****nnnnnn*NN*******NN***********************",
+      "********nnnn****************NN****************",
+      "*********nnnn**************NNN****************",
+      "***N**nnnnnnnnnn**********NNNN*******NNN******",
+      "***nnnnnnnnnnnnnnnnnnnnnnnnnNN***nnnnnn*******",
+      "**nnnnnnnn*nnnnnnnnnnnnnnnnnnnnnnnnnnnnn******",
+      "*nnnnnn********nnnnnnnnnnnnnnnnnnnnnnnnnn*****",
+      "*nnn***********************nnnnnnn*nnnnn******",
+      "*nnn******************************************",
+      "*nnn******************************************",
+      "ndnn******************************************",
+      "nnn*******************************************",
+      "nn********************************************"
+    ],
+    "props": [["hatchery-bridge",17,14,9.4,4.3],["snow-pine",3,18,2.7,3.8],["snow-pine",31,3,2.7,3.8]]
+  }
+}

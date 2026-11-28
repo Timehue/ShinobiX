@@ -957,13 +957,13 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
     }),
     defineMode({
         id: 'celestial-first-pact', label: 'Celestial Tower: The First Pact', category: 'pet-showdown', authorityEngine: E.PET_SHOWDOWN,
-        clientEntries: ['screens/FirstPact.tsx', 'lib/first-pact-api.ts', 'lib/first-pact-world.ts', 'lib/pet-showdown-api.ts'],
+        clientEntries: ['screens/FirstPactJourney.tsx', 'screens/first-pact/JourneyMap.tsx', 'lib/first-pact-api.ts', 'lib/pet-showdown-api.ts'],
         routes: [
             mountedRoute('/first-pact/state', 'first-pact/state', ['state', 'lifecycle', 'settlement']),
             mountedRoute('/pet/showdown', 'pet/showdown', ['start', 'action', 'state', 'settlement']),
         ],
         participantModel: 'solo', rewardPolicy: 'server-progression', replayKind: 'durable-campaign-plus-expiring-showdown-turn-script', status: 'match',
-        statusDetail: 'Level-100 single-player RPG in one connected tile world. Exploration and NPC movement are presentation; ordered Chronicle beats, Court Standing, the optional Vale Stable tournament, the district writs, the Balancing, the Standing Court rerun, and all 2v2-plus-two-reserve battle results are server-authoritative and exact-once.',
+        statusDetail: 'Character level 50 opens the historical Sunken Court. The server tracks each tile, refuge and shrine, seals the selected journey companions and resolves Showdown battles. Journey pets grow from level 1 to 100. First completion trains the owned pets in the winning party by up to ten real-world levels.',
     }),
 ]);
 

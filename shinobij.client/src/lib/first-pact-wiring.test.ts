@@ -16,8 +16,8 @@ const highCourtReliability = readFileSync(new URL("../../scripts/capture-first-p
 const visualVerification = readFileSync(new URL("../../scripts/verify-first-pact-visual.mjs", import.meta.url), "utf8");
 const server = readFileSync(new URL("../../../server-api-routes.ts", import.meta.url), "utf8");
 
-test("The First Pact is lazy-mounted from the Celestial Tower and level-gated at 100", () => {
-    assert.match(app, /const FirstPact = lazyWithRetry\(\(\) => import\("\.\/screens\/FirstPact"\)/);
+test("The Six Shrines is lazy-mounted from the Celestial Tower at its shared entry level", () => {
+    assert.match(app, /const FirstPact = lazyWithRetry\(\(\) => import\("\.\/screens\/FirstPactJourney"\)/);
     assert.match(app, /screen === "firstPact"[\s\S]{0,500}<FirstPact/);
     assert.match(app, /<FirstPact[\s\S]{0,500}onExit=\{\(\) => setScreen\("centralHub"\)\}/);
     assert.match(app, /<FirstPact[\s\S]{0,500}onBattleActiveChange=\{setPetBattleActive\}/);
@@ -26,9 +26,9 @@ test("The First Pact is lazy-mounted from the Celestial Tower and level-gated at
     assert.match(firstPact, /applyGrantCharacter\(result, requestAccount\)/);
     assert.match(firstPact, /!mountedRef\.current[\s\S]{0,240}accountNameRef\.current[\s\S]{0,240}result\.character\.name/,
         "late or foreign completion responses must not cross an account boundary");
-    assert.match(hub, /disabled=\{character\.level < 100\}/);
+    assert.match(hub, /disabled=\{character\.level < FIRST_PACT_MIN_LEVEL\}/);
     assert.match(hub, /setScreen\("firstPact"\)/);
-    assert.match(hub, /two active pets plus two reserves/i);
+    assert.match(hub, /travel into the past with four companions/i);
 });
 
 test("The First Pact survives refresh but locks navigation only during its embedded battle", () => {
@@ -392,7 +392,9 @@ test("the Court's mirrored roster is built on the server, from pets it verified"
     assert.doesNotMatch(showdown, /firstPactMirrorRoster\(\s*body\./);
     assert.match(showdown, /expectedFirstPactStandingCourtRound\(progress\)/);
     // The one settlement that must run on a loss as well.
-    assert.match(showdown, /settleFirstPactStandingCourtBattle\(playerName, standingRound\.id, session\.outcome/);
+    assert.match(showdown, /settleBoundCourtOutcome\(playerName,[\s\S]*?session\.outcome/);
+    const settlement = readFileSync(new URL("../../../api/first-pact/_pending-run-battle.ts", import.meta.url), "utf8");
+    assert.match(settlement, /if \(sitting\) return settleFirstPactStandingCourtBattle\(playerName, sitting\.id, outcome, proof\)/);
     // And the sessions stay reward-ineligible like every other one here.
     assert.match(showdown, /rewardEligible: false/);
     const state = readFileSync(new URL("../../../api/first-pact/_state.ts", import.meta.url), "utf8");

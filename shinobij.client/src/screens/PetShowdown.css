@@ -1101,6 +1101,24 @@
     padding: 0 5px 0 3px;
 }
 
+.showdown-hud[hidden] { display:none; }
+.showdown-arrival-landscape {
+    position:absolute; inset:0; z-index:3; pointer-events:none;
+    background-color:#272322; background-position:center; background-size:cover;
+}
+.showdown-journey-entry {
+    position:absolute; z-index:4; inset:auto 0 0;
+    display:flex; align-items:end; justify-content:space-between; gap:16px;
+    padding:42px clamp(16px,4vw,52px) max(22px,env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,rgba(8,12,22,.94));
+    color:#fff1d4;
+}
+.showdown-journey-entry h2 { margin:0; font:500 clamp(26px,4vw,50px)/1.1 var(--font-display,Georgia),serif; }
+.showdown-journey-entry p { margin:5px 0 0; color:#f2d8a5; }
+.showdown-journey-entry button {
+    flex:none; min-height:44px; padding:0 14px; border:1px solid #ab8951;
+    border-radius:5px; background:#141c2b; color:#fff1d4; cursor:pointer;
+}
 .showdown-vs-intro {
     position: absolute;
     inset: 0;

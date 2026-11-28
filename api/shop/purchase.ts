@@ -36,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // existing identity retrieves its receipt without a second debit.
             const request = shopPurchaseRequestContract.safeParse(body);
             if (!request.success) return { ok: false as const, status: 409, error: request.error };
-            const bought = purchaseCatalogItem(character, request.data.itemId, request.data.qty);
+            const bought = purchaseCatalogItem(character, request.data.itemId, 'qty' in request.data ? request.data.qty : 1);
             if (!bought.ok) return { ok: false as const, status: 409, error: bought.reason };
             // Reachable ONLY for non-stackable items: `purchaseCatalogItem` routes
             // every stackable buy into `itemStacks`, so a bulk consumable order

@@ -148,7 +148,7 @@ export function applyPveOutcomeWithReceipt(params: {
     }
     const usageSettledCharacter = !legacyReplay
         && isSoloPveSession(params.session)
-        && ['mission', 'caravan', 'stronghold-patrol'].includes(params.session.encounter.kind)
+        && ['mission', 'caravan', 'stronghold-patrol','first-pact-drill'].includes(params.session.encounter.kind)
         ? applySoloPveUsageCosts(params.character, params.session)
         : params.character;
     const settledCharacter = legacyReplay
@@ -188,6 +188,10 @@ export function applyPveOutcomeWithReceipt(params: {
             // the lapse reconciler and a client report can both land late.
             sessionSeededVitals(params.session, params.playerName),
         );
+    if(!legacyReplay && isSoloPveSession(params.session) && params.session.encounter.kind==='first-pact-drill'
+        && settledCharacter.hospitalized && settledCharacter.hospitalizedAt===params.now){
+        settledCharacter.firstPactHospitalReturn={sessionId:params.session.sessionId,admittedAt:params.now};
+    }
     // Caravan sessions are created only from the real current pools and held
     // behind the normal battle lock. Their terminal record includes legitimate
     // potion/skill recovery, which must survive the trip back to the wagons.
@@ -388,7 +392,7 @@ export async function settlePveFightOutcome(
         return { ok: true, outcome, applied: false, replayed: false, deferredToSettlement: true };
     }
 
-    if (isSoloPveSession(session) && ['mission', 'caravan', 'stronghold-patrol'].includes(session.encounter.kind)) {
+    if (isSoloPveSession(session) && ['mission', 'caravan', 'stronghold-patrol','first-pact-drill'].includes(session.encounter.kind)) {
         const usage = await settleSoloPveTerminalUsage(session, playerName);
         if (!usage.ok) return usage;
         session = usage.session;

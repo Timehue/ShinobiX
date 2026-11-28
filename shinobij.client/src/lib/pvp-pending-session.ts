@@ -8,6 +8,7 @@ export type PvpRecoveryContext = {
     mode?: "standard" | "ranked" | "clanWar1v1" | "clanWar2v2" | "clanWarPet" | "rankedPet";
     clanWarPoints?: number;
     sectorAttack?: boolean;
+    firstPactRoad?: boolean;
     raidKind?: "raidPlayer" | "defense";
     sector?: number;
     /** The duel began on the World Map, so its result goes back to sector. */

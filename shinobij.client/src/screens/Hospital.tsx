@@ -10,7 +10,7 @@ import {
     type Screen
 } from "../App";
 import { gameToast } from "../components/GameToast";
-import { adoptHospitalDischarge, hospitalDischargeMessage, type HospitalDischargeResponse } from "../lib/hospital-discharge";
+import { adoptHospitalDischarge, hospitalDestination, hospitalDischargeMessage, type HospitalDischargeResponse } from "../lib/hospital-discharge";
 import { FacilityHero } from "../components/FacilityHero";
 import { serverNow } from "../lib/server-clock";
 import { GameIcon } from "../components/icons/GameIcon";
@@ -59,7 +59,7 @@ function Hospital({ town, character, updateCharacter, setScreen, playerRoster, o
         }
         if (!wasAdmittedRef.current) return;
         wasAdmittedRef.current = false;
-        setScreen("village", character);
+        setScreen(hospitalDestination(character), character);
     }, [character, setScreen]);
 
     // Arriving at the hospital means a KO (or a normal visit). Either way, drop

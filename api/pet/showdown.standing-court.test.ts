@@ -73,6 +73,37 @@ async function terminalWin() {
 
 const claim = (sessionId: string) => post({ action: 'turn', sessionId, commands: [] });
 
+test('the registrar seals the veteran practice party and the budget of the current sitting', async () => {
+    const { newJourney, JOURNEY_LOANS } = await import('../../shared/first-pact-journey.js');
+    const { courtTeam } = await import('../first-pact/_journey-party.js');
+    const { applyJourneyCourtBudget } = await import('../first-pact/_journey-battle.js');
+    const { buildShowdownAiTeam } = await import('../_pet-showdown/ai.js');
+    const { createShowdownSession } = await import('../_pet-showdown/engine.js');
+    const { firstPactRosterOf } = await import('../../shared/first-pact-contract.js');
+    const home = newJourney();
+    const journey = { ...home, veteran: true, scene: null,
+        lobbyReturn: { position: home.position, scene: home.scene },
+        position: { area: 'tournament-lobby', x: 6, y: 4 } };
+    await kv.set(PROGRESS_KEY, { ...await progress(), journey });
+    const party = JOURNEY_LOANS.map(id => 'loan:' + id);
+    const sitting = FIRST_PACT_STANDING_COURT_ROUNDS[0];
+    const started = await post({ action: 'first-pact', encounterId: sitting.id, petIds: party });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    const id = String(started.body.state.sessionId);
+    const session = (await kv.get<ShowdownSession>(`pet:showdown:${PLAYER}:${id}`))!;
+    const team = courtTeam(journey, party, {});
+    const opponent = buildShowdownAiTeam(team, 4, sitting.tier, session.rng,
+        { mirrorLevels: true, roster: firstPactRosterOf(sitting) });
+    applyJourneyCourtBudget(opponent.pets, 0);
+    const expected = createShowdownSession({ sessionId: id, playerName: PLAYER, format: '2v2',
+        tier: sitting.tier, seed: session.rng, playerPets: team, enemyPets: opponent.pets,
+        enemyTeamName: sitting.opponent, partnerRules: true, rewardEligible: false });
+    assert.deepEqual(session.player, expected.player);
+    assert.deepEqual(session.enemy, expected.enemy);
+    assert.deepEqual((await progress()).journey?.members, []);
+    assert.deepEqual((await progress()).journey?.party, []);
+});
+
 async function settleWins(count: number) {
     const ids: string[] = [];
     for (let index = 0; index < count; index++) {

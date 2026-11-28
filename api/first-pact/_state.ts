@@ -1,5 +1,13 @@
+import { randomInt } from 'node:crypto';
+import { meadowSlot, roadMeadows, WILD_SLOTS } from '../../shared/first-pact-meadows.js';
+import { rollMeadowVisit } from './_wild-roster.js';
+import {GROVE_AREA, groveDay, rollGroveVisitor} from '../../shared/first-pact-grove.js';
+import type {JourneyProgress} from '../../shared/first-pact-journey.js';
 import { kv } from "../_storage.js";
 import { withKvLock } from "../_lock.js";
+import { JourneyError } from "./_journey-party.js";
+import { journeyArea, journeyWalkMask } from "../../shared/first-pact-journey-world.js";
+import { journeyHasSeal, type JourneyPoint } from "../../shared/first-pact-journey.js";
 import {
     acceptStableQuest,
     recordFirstPactLatticeCompanions,
@@ -8,7 +16,7 @@ import {
     settleFirstPactStandingCourtRound,
     advanceFirstPactMainBeat,
     createFirstPactProgress,
-    normalizeFirstPactProgress,
+    normalizeFirstPactProgress as normalizeContract,
     settleFirstPactTournamentEncounter,
     settleFirstPactMainEncounter,
     settleFirstPactWritEncounter,
@@ -24,20 +32,88 @@ import {
     type FirstPactWorldPosition,
 } from "../../shared/first-pact-contract.js";
 
-const FIRST_PACT_STATE_TTL_SECONDS = 5 * 365 * 24 * 60 * 60;
+export const FIRST_PACT_STATE_TTL_SECONDS = 5 * 365 * 24 * 60 * 60;
 
 export const firstPactStateKey = (playerName: string) => `first-pact:${playerName}`;
 export const standingCourtReceiptKey = (playerName: string, proofId: string) =>
     `first-pact-standing-receipt:${playerName}:${proofId}`;
+
+// Older saves used the first blockout coordinates for these three beds.
+const oldRefugeTiles: Record<string, readonly [number, number]> = {
+    'moth-orchard':[28,29], 'tile-yard':[31,20], tournament:[28,26],
+};
+
+function normalizeFirstPactProgress(stored:unknown,now:number):FirstPactProgress {
+    const progress=normalizeContract(stored,now),j=progress.journey;
+    if(!j?.position || !Array.isArray(j.cleared))return progress;
+    // Current feet, healer respawn and the parked road all use the same seal-dependent floor.
+    function landing(point:JourneyPoint, savedRefuge=false){
+        const {area,x,y}=point,a=journeyArea(area);
+        if(!a||!Number.isInteger(x)||!Number.isInteger(y))return point;
+        const old=savedRefuge&&oldRefugeTiles[area];
+        if(old&&x===old[0]&&y===old[1]){
+            const bed=a.sites.find(site=>site.kind==='refuge');
+            if(bed)return {area,x:bed.tile[0],y:bed.tile[1]};
+        }
+        const walk=journeyWalkMask(a,journeyHasSeal(j!,a.district));
+        if(x>=0&&y>=0&&x<a.width&&y<a.height&&walk[y*a.width+x])return point;
+        let nearest=-1,best=Infinity;
+        for(let i=0;i<walk.length;i++)if(walk[i]){
+            const dx=i%a.width-x,dy=Math.floor(i/a.width)-y;
+            const distance=dx*dx+dy*dy;
+            if(distance<best || distance===best&&dy>0){best=distance;nearest=i;}
+        }
+        return nearest<0?point:{area,x:nearest%a.width,y:Math.floor(nearest/a.width)};
+    }
+    const refuge=j.refuge&&landing(j.refuge,true);
+    const atOldBed=refuge!==j.refuge && j.lastResult?.won===false && j.refuge && j.position.area===j.refuge.area
+        && j.position.x===j.refuge.x && j.position.y===j.refuge.y;
+    const position=atOldBed?refuge:landing(j.position);
+    const parked=j.lobbyReturn,road=parked&&landing(parked.position);
+    if(position===j.position && refuge===j.refuge && road===parked?.position)return progress;
+    return {...progress,journey:{...j,position,refuge,...(parked&&road?{lobbyReturn:{...parked,position:road}}:{})}};
+}
 
 export async function readFirstPactProgress(playerName: string, now = Date.now()): Promise<FirstPactProgress> {
     const stored = await kv.get<unknown>(firstPactStateKey(playerName));
     return normalizeFirstPactProgress(stored, now);
 }
 
+export function visitGrove(j:JourneyProgress, now:number): JourneyProgress {
+    const day=groveDay(now);
+    const visitor=j.groveVisitor?.day===day ? j.groveVisitor : {day,template:rollGroveVisitor(randomInt)};
+    return {...j,groveVisitor:visitor,wildVisit:{enteredAt:now,slots:visitor.token?{0:visitor.token}:{}}};
+}
+
+/** Keep the animals and their spent slots when a traveler leaves and returns today. */
+export function arriveInWildArea(previous:JourneyProgress|undefined, next:JourneyProgress, now:number):JourneyProgress {
+    const day=groveDay(now);
+    const areas={...(previous?.meadowDay?.day===day ? previous.meadowDay.areas : {})};
+    const prior=previous?.wildVisit;
+    if(previous && roadMeadows(previous.position.area).length){
+        const oldArea=previous.position.area;
+        const sameDay=previous.meadowDay ? previous.meadowDay.day===day : !prior?.enteredAt || groveDay(prior.enteredAt)===day;
+        if(sameDay){
+            // Older saves displayed a fixed habitat pair when no species IDs were stored.
+            // Materialize exactly what was on screen, including any claimed slot.
+            areas[oldArea]={
+                enteredAt:prior?.enteredAt??0,slots:prior?.slots??{},rareSlots:prior?.rareSlots??[],
+                templates:prior?.templates??Array.from({length:WILD_SLOTS},(_,slot)=>meadowSlot(oldArea,slot,prior?.rareSlots)!.template),
+            };
+        }
+    }
+    const area=next.position.area;
+    if(area===GROVE_AREA)return visitGrove({...next,meadowDay:{day,areas}},now);
+    if(!roadMeadows(area).length)return {...next,meadowDay:{day,areas},wildVisit:{enteredAt:now,slots:{}}};
+    const visit=areas[area] ?? {slots:{},...rollMeadowVisit(area,randomInt)};
+    const wildVisit={...visit,enteredAt:previous?.position.area===area && areas[area] ? areas[area].enteredAt : now};
+    areas[area]=wildVisit;
+    return {...next,meadowDay:{day,areas},wildVisit};
+}
+
 export async function updateFirstPactProgress(
     playerName: string,
-    update: (current: FirstPactProgress) => FirstPactProgress,
+    update: (current: FirstPactProgress) => FirstPactProgress | Promise<FirstPactProgress>,
     now = Date.now(),
 ): Promise<FirstPactProgress> {
     const key = firstPactStateKey(playerName);
@@ -52,7 +128,10 @@ export async function updateFirstPactProgress(
             const current = stored == null
                 ? createFirstPactProgress(now)
                 : normalizeFirstPactProgress(stored, now);
-            const next = normalizeFirstPactProgress(update(current), now);
+            const next = normalizeFirstPactProgress(await update(current), now);
+            if(next.journey && next.journey.position.area !== current.journey?.position.area) {
+                next.journey=arriveInWildArea(current.journey,next.journey,now);
+            }
             if (await kv.compareSet(key, stored, next, { ex: FIRST_PACT_STATE_TTL_SECONDS })) {
                 return next;
             }
@@ -61,8 +140,16 @@ export async function updateFirstPactProgress(
     }, { failClosed: true });
 }
 
+/** Check inside the progress lock so a delayed old tab cannot change frozen grant evidence. */
+function updateChronicle(playerName: string, update: (current: FirstPactProgress) => FirstPactProgress, now: number) {
+    return updateFirstPactProgress(playerName, current => {
+        if (current.journey) throw new JourneyError("This Chronicle has closed. Return to the Tower to resume the Six Shrines.");
+        return update(current);
+    }, now);
+}
+
 export function enterFirstPact(playerName: string, now = Date.now()): Promise<FirstPactProgress> {
-    return updateFirstPactProgress(playerName, (current) => ({
+    return updateChronicle(playerName, (current) => ({
         ...current,
         lastVisitedAt: now,
         mainStep: current.mainStep === "cross-the-threshold" ? "meet-scribe-vey" : current.mainStep,
@@ -77,7 +164,7 @@ export async function advanceFirstPactMain(
     now = Date.now(),
 ): Promise<{ progress: FirstPactProgress; advanced: boolean }> {
     let advanced = false;
-    const progress = await updateFirstPactProgress(playerName, (current) => {
+    const progress = await updateChronicle(playerName, (current) => {
         const result = advanceFirstPactMainBeat(current, beat, now);
         advanced = result.advanced;
         return result.advanced && beat.startsWith("forge-first-pact-")
@@ -92,7 +179,7 @@ export async function acceptFirstPactStableQuest(
     now = Date.now(),
 ): Promise<{ progress: FirstPactProgress; accepted: boolean }> {
     let accepted = false;
-    const progress = await updateFirstPactProgress(playerName, (current) => {
+    const progress = await updateChronicle(playerName, (current) => {
         const next = acceptStableQuest(current, now);
         accepted = next !== current;
         return next;
@@ -114,7 +201,7 @@ export async function enterFirstPactFindingForPlayer(
     now = Date.now(),
 ): Promise<{ progress: FirstPactProgress; entered: boolean }> {
     let entered = false;
-    const progress = await updateFirstPactProgress(playerName, (current) => {
+    const progress = await updateChronicle(playerName, (current) => {
         const next = enterFirstPactFinding(current, writId, now).progress;
         entered = next !== current;
         return next;
@@ -129,7 +216,7 @@ export async function visitFirstPactAftermathForPlayer(
 ): Promise<{ progress: FirstPactProgress; visited: boolean; replayed: boolean }> {
     let visited = false;
     let replayed = false;
-    const progress = await updateFirstPactProgress(playerName, (current) => {
+    const progress = await updateChronicle(playerName, (current) => {
         const result = visitFirstPactAftermath(current, aftermathId, now);
         visited = result.visited;
         replayed = result.replayed;
@@ -186,7 +273,7 @@ export async function checkpointFirstPact(
     now = Date.now(),
 ): Promise<{ progress: FirstPactProgress; checkpointed: boolean }> {
     let checkpointed = false;
-    const progress = await updateFirstPactProgress(playerName, (current) => {
+    const progress = await updateChronicle(playerName, (current) => {
         checkpointed = current.mainStep !== "cross-the-threshold";
         if (!checkpointed) return current;
         return {

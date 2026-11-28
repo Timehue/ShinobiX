@@ -1,5 +1,7 @@
 import { acknowledged, boolean, choice, contract, ContractError, record, text, whole, type ContractType } from './api-contract.js';
 
+export const lowbankSells = (itemId:string) => itemId==='beast-seal-worn'||itemId==='beast-seal-reinforced';
+
 /** Keep the existing purchase identity normalization, including its 96-char cap. */
 export const shopPurchaseIdentityContract = contract((value: unknown) => {
     const body = record(value, 'Invalid player or request id.');
@@ -13,6 +15,11 @@ export const shopPurchaseRequestContract = contract((value: unknown) => {
     const body = record(value);
     const identity = shopPurchaseIdentityContract.parse(body);
     const itemId = text(body.itemId, 'item-not-for-sale');
+    if(body.merchant!==undefined){
+        if(body.merchant!=='lowbank'||!lowbankSells(itemId))throw new ContractError('Item not stocked here.');
+        if(Object.keys(body).some(key=>!['playerName','requestId','itemId','merchant'].includes(key)))throw new ContractError('Select one seal from the shelf.');
+        return {...identity,itemId,merchant:'lowbank' as const};
+    }
     // Older clients send numeric strings or omit quantity. The catalog still
     // owns single-item rules and per-item hold caps, never a client price.
     if (body.qty !== undefined && body.qty !== null && typeof body.qty !== 'number' && typeof body.qty !== 'string') {

@@ -78,13 +78,13 @@ export function pvpResultReturn(context: PvpRecoveryContext | null, currentSecto
     // A plain duel taken while standing in the field goes back to that spot
     // (owner, 2026-10-09). Ranked, clan-war and Kage fights keep their hubs.
     const returnTarget: Screen = context?.spectatingFromSector != null ? "worldMap"
-        : context?.spectatingFromScreen ?? (context?.kageChallengeId ? "townHall" : context?.sectorAttack ? "worldMap"
+        : context?.spectatingFromScreen ?? (context?.firstPactRoad ? "firstPact" : context?.kageChallengeId ? "townHall" : context?.sectorAttack ? "worldMap"
             : context?.mode?.startsWith("clanWar") ? context.clanWarReturnScreen??"clan" : context?.mode === "ranked" ? "arenaDistrict"
                 : duelFieldSector(context) != null ? "worldMap" : "battleArena");
     return {
         returnTarget,
         returnLabel: returnTarget === "worldMap" ? `Return to Sector ${context?.spectatingFromSector ?? context?.sector ?? currentSector}`
-            : returnTarget === "clan" ? "Return to Clan War"
+            : returnTarget === "firstPact" ? "Return to the road" : returnTarget === "clan" ? "Return to Clan War"
                 : returnTarget === "townHall" ? "Return to Town Hall"
                     : returnTarget === "arenaDistrict" ? (context?.spectatingFromScreen ? "Return to Spectator Board" : "Return to Ranked Arena") : "Return to Arena",
     };

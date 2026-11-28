@@ -12,9 +12,9 @@
  */
 import { kv } from "../_storage.js";
 import type { Pet } from "../_pet-sim/pet-types.js";
-import { firstPactExhibitionRound, firstPactStandingCourtRound, type FirstPactReplaySettings } from "../../shared/first-pact-contract.js";
+import { firstPactExhibitionRound, firstPactMainEncounter, firstPactStandingCourtRound, firstPactWritEncounter, type FirstPactReplaySettings, type FirstPactTournamentEncounterId } from "../../shared/first-pact-contract.js";
 import { settleExhibitionBattle } from "./_exhibition.js";
-import { settleFirstPactReplayBattle, settleFirstPactStandingCourtBattle } from "./_state.js";
+import { settleFirstPactMainBattle, settleFirstPactReplayBattle, settleFirstPactStandingCourtBattle, settleFirstPactTournamentBattle, settleFirstPactWritBattle } from "./_state.js";
 
 /** Outlives the 45-minute showdown session, so an expired fight still settles. */
 const PENDING_RUN_BATTLE_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -44,7 +44,26 @@ export async function recordPendingRunBattle(playerName: string, battle: Pending
 /** Drop the pointer once its battle settled the normal way. */
 export async function clearPendingRunBattle(playerName: string, sessionId: string): Promise<void> {
     const pending = await kv.get<PendingRunBattle>(pendingRunBattleKey(playerName));
-    if (pending?.sessionId === sessionId) await kv.del(pendingRunBattleKey(playerName));
+    if (pending?.sessionId === sessionId) {
+        await kv.delIfEqual(pendingRunBattleKey(playerName),pending);
+    }
+}
+
+/** The same sealed proof pays a finishing turn and a terminal fight found during migration. */
+export async function settleBoundCourtOutcome(playerName: string, battle: PendingRunBattle, outcome: 'win' | 'loss', companionIds: readonly string[] = []) {
+    const proof = 'showdown:' + battle.sessionId;
+    const exhibition = firstPactExhibitionRound(battle.encounterId);
+    if (exhibition && battle.exhibitionRunId) {
+        return settleExhibitionBattle(playerName, battle.exhibitionRunId, exhibition.id, outcome, proof, battle.exhibitionOpponents ?? []);
+    }
+    if (battle.replay) return settleFirstPactReplayBattle(playerName, battle.encounterId, battle.replay, outcome, proof);
+    const sitting = firstPactStandingCourtRound(battle.encounterId);
+    if (sitting) return settleFirstPactStandingCourtBattle(playerName, sitting.id, outcome, proof);
+    const writ = firstPactWritEncounter(battle.encounterId);
+    if (writ) return settleFirstPactWritBattle(playerName, writ.id, outcome, proof);
+    const story = firstPactMainEncounter(battle.encounterId);
+    if (story) return settleFirstPactMainBattle(playerName, story.id, outcome, proof, companionIds);
+    return settleFirstPactTournamentBattle(playerName, battle.encounterId as FirstPactTournamentEncounterId, outcome, proof);
 }
 
 /** Said when a refusal follows from a run fight that was just settled as a loss. */
@@ -54,9 +73,10 @@ export const PENDING_RUN_LOSS_NOTE = "Your last run fight was left unfinished, s
  * Settle the run battle left behind, if any. Safe to call before every run
  * action. Returns the outcome it settled, or null when nothing was pending.
  */
-export async function settlePendingRunBattle(playerName: string): Promise<"win" | "loss" | null> {
+export async function settlePendingRunBattle(playerName: string, expectedSessionId?: string): Promise<"win" | "loss" | null> {
     const pending = await kv.get<PendingRunBattle>(pendingRunBattleKey(playerName));
     if (!pending || typeof pending.sessionId !== "string" || typeof pending.encounterId !== "string") return null;
+    if (expectedSessionId && pending.sessionId !== expectedSessionId) return null;
     const sessionKey = showdownSessionKey(playerName, pending.sessionId);
     const session = await kv.get<{ finished?: boolean; outcome?: "win" | "loss" }>(sessionKey);
     const outcome = session?.finished && session.outcome ? session.outcome : "loss";

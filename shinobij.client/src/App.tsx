@@ -3,7 +3,7 @@ export { playerLensDiscipline } from './lib/player-lens-discipline';
 export { stringifyServerSavePayload } from './lib/server-save-payload';
 export { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST, setHollowGateKeyDungeonKeyCost, setHollowGateKeyFateShardCost, HOLLOW_GATE_UNLOCK_COST, setHollowGateUnlockCost } from './lib/hollow-gate-prices';
 import { usePlayerSaveLifecycle, usePlayerSaveVersionEvents, usePlayerSaveConflictExpiry, usePlayerSaveUnload } from "./lib/use-player-save-lifecycle";
-import { reconcileHealerSnapshot } from "./lib/hospital-discharge";
+import { hospitalDestination, reconcileHealerSnapshot } from "./lib/hospital-discharge";
 import { usePlayerSaveCoordinator } from "./lib/use-player-save-coordinator";
 import { decideBootBattleRecovery } from "./lib/boot-battle-recovery";
 import { towerBattleRecoveryScreen } from "./lib/arena-navigation";
@@ -70,6 +70,7 @@ import { imageCategoriesForScreen } from "./lib/screen-image-categories";
 import { useImageCategoryHydration } from "./lib/image-category-hydration";
 import { STUDIO_SCREEN_PRESENTATION } from "./lib/studio-screen-presentation";
 import { isRealtimePresenceLive, updateRealtimePresence, usePresenceSocket } from "./lib/use-presence-socket";
+import { journeyTab, presenceForTransport } from "./lib/journey-tab";
 import { observeRoadPosition, useRoadPositionHeartbeat } from "./lib/road-position-confirmation";
 import { heartbeatRosterFields } from "./lib/heartbeat-roster";
 import { useViewportContract } from "./lib/use-viewport-contract";
@@ -218,7 +219,7 @@ const ExchangeReturnPrompt = lazyWithRetry(() => import("./components/ExchangeRe
 import { clearExchangeReturnContext } from "./lib/exchange-return";
 const PetArena = lazyWithRetry(() => import("./screens/PetArena").then(m => ({ default: m.PetArena })));
 const PetShowdown = lazyWithRetry(() => import("./screens/PetShowdown").then(m => ({ default: m.PetShowdown })));
-const FirstPact = lazyWithRetry(() => import("./screens/FirstPact").then(m => ({ default: m.FirstPact })));
+const FirstPact = lazyWithRetry(() => import("./screens/FirstPactJourney").then(m => ({ default: m.FirstPact })));
 const PetLadder = lazyWithRetry(() => import("./screens/PetLadder").then(m => ({ default: m.PetLadder })));
 import { type PetArenaOpponent } from "./data/pet-arena-opponents";
 const PetYard = lazyWithRetry(() => import("./screens/PetYard").then(m => ({ default: m.PetYard })));
@@ -264,7 +265,7 @@ import { useWarRewardClaims } from "./lib/use-war-reward-claims";
 import { useVillageTax } from "./lib/use-village-tax";
 import { requireServerSettlement } from "./lib/server-settlement-gate";
 import { createHeartbeatGate, scheduleHeartbeat } from "./lib/heartbeat-cadence";
-import { attackSectorPlayer, routeOpenSectorBattleNotice } from "./lib/sector-attack";
+import { attackSectorPlayer, routeOpenSectorBattleNotice } from "./lib/sector-attack-entry";
 import { strikeDownSleeper } from "./lib/sleeper-kill";
 const StartScreen = lazyWithRetry(() => import("./screens/StartScreen").then(m => ({ default: m.StartScreen })));
 const OnboardingCoach = lazyWithRetry(() => import("./components/OnboardingCoach").then(m => ({ default: m.OnboardingCoach })));
@@ -1823,6 +1824,7 @@ export default function App() {
             // presence row's sector/inBattle/travel flags, not this character; combat
             // hydrates opponents from save:<name>.
             const presenceBody = {
+                journeyTab: journeyTab(screenRef.current),
                 name: char.name,
                 sector: currentSector,
                 enterTown: screenResetsSector(screenRef.current, atTownStop(townStop.current, screenRef.current, char, currentSector)),
@@ -1836,6 +1838,7 @@ export default function App() {
             // effect and fires heartbeat() immediately, the move propagates to
             // sector-mates instantly; the 20s+ keepalive ping rides along too.
             updateRealtimePresence({
+                journeyTab: presenceBody.journeyTab,
                 sector: currentSector,
                 enterTown: presenceBody.enterTown,
                 character: presenceBody.character,
@@ -1849,7 +1852,7 @@ export default function App() {
                 const res = await fetch('/api/player/heartbeat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(presenceBody),
+                    body: JSON.stringify(presenceForTransport(presenceBody)),
                     signal: AbortSignal.timeout(12000),
                 });
                 if (!res.ok) { if (heartbeatIsCurrent()) markSectorRosterUnavailable(presenceBody.sector); return; }
@@ -1936,9 +1939,9 @@ export default function App() {
                 // exit are not lost when that read wins the race.
                 if (data.pendingHeal) {
                     const by = data.pendingHeal.by || "a Healer";
-                    if (!await reconcileHealerSnapshot(heartbeatAccountKey, heartbeatIsCurrent, commitVersionedCharacter, () => {
+                    if (!await reconcileHealerSnapshot(heartbeatAccountKey, heartbeatIsCurrent, commitVersionedCharacter, healed => {
                         window.dispatchEvent(new CustomEvent('profession-mission-complete', { detail: { name: `Healed by ${by}`, xp: 0, profession: 'healer', label: '✚ You\'ve been healed' } }));
-                        if (screenRef.current === "hospital") setScreen("village");
+                        if (screenRef.current === "hospital") setScreen(hospitalDestination(healed));
                     })) return;
                 }
                 noteHeartbeatDelivery(data); // acknowledge only after a successful reconciliation
@@ -1982,6 +1985,7 @@ export default function App() {
     ]);
 
     usePresenceSocket({
+        screenRef,
         characterName: gameplayViewOpen ? character?.name : undefined,
         characterRef,
         currentSectorRef,
@@ -2217,7 +2221,7 @@ export default function App() {
         if (incoming.battleId) {
             setPvpBattleId(incoming.battleId);
             setPvpRole("p2");
-            setPvpBattleContext({ mode: incoming.mode, clanWarPoints: incoming.clanWarPoints, sectorAttack: true, raidKind: "defense", sector: currentSector, kageChallengeId: incoming.kageChallengeId, kageVillage: incoming.kageVillage });
+            setPvpBattleContext({ mode: incoming.mode, clanWarPoints: incoming.clanWarPoints, sectorAttack: true, ...(incoming.firstPactRoad ? {firstPactRoad:true} : {raidKind:"defense",sector:currentSector}), kageChallengeId: incoming.kageChallengeId, kageVillage: incoming.kageVillage });
             setScreen("pvpBattle");
         } else {
             // Legacy challenge missing a server battleId — refuse to fall through
@@ -5718,7 +5722,8 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "pets" && character && <PetYard key={character.name.trim().toLowerCase()} character={character} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} onServerVersion={(version) => acceptExternalSaveVersion(version, character.name) === "accepted"} setScreen={navigate} onBack={leavePetHome} backLabel={petHomeReturnLabel(petHomeReturnScreen)} sharedImages={sharedImages} onImmediateSave={(char) => { void pushSaveToServer(char, currentAccountName).catch(() => {}); }} />}
                 {!activeTriggeredEvent && screen === "petArena" && character && <PetArena character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} duelChallenges={duelChallenges} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => { if (pendingArenaResponse) void clearChallengeOnServer(pendingArenaResponse); setPendingArenaResponse(null); }} onClanWarBattleEnd={autoReportClanWarBattleResult} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
                 {!activeTriggeredEvent && screen === "petShowdown" && character && <PetShowdown character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} />}
-                {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter} />}
+                {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onHospital={() => navigate("hospital")} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter}
+                    onWorldOpponent={name=>attackSectorPlayer({firstPactRoad:true,opponent:{name},character,isTraveling,creatorItems,creatorJutsus,savedBloodlines,currentSector,currentBiome,currentWeather,capturePvpCreateScope,installPvpRecovery,setPvpBattleId,setPvpRole,setPvpBattleContext,setPvpSeedSession,setRaidBattleKind,setScreen:next=>setScreen(next==='worldMap'?'firstPact':next)})}/>}
                 {/* The Coliseum proper: the same arena, opened as a PAID bout. */}
                 {!activeTriggeredEvent && screen === "petColiseum" && character && <PetShowdown bout="arena" character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} pendingWanderer={pendingPetBattleOpponent?.wanderer ? pendingPetBattleOpponent : null} onPendingWandererStarted={() => setPendingPetBattleOpponent(null)} onVersionedCharacter={commitVersionedCharacter} />}
 
@@ -6138,6 +6143,7 @@ export default function App() {
                             onRewardClaim={handlePvpRewardClaim}
                             onCompletionConfirmed={() => setPvpCompletionConfirmed(true)}
                             onRankedSessionConfirmed={() => setPvpBattleContext(confirmRankedPvpContext)}
+                            onRoadSessionConfirmed={() => setPvpBattleContext(previous=>previous?.firstPactRoad?previous:{mode:'standard',sectorAttack:true,firstPactRoad:true})}
                             onExit={(target) => {
                                 preparePvpResultReturn(target, pvpBattleContext, currentSector, pvpOriginatingPlayerName);
                                 if (pvpBattleContext?.spectatingFromScreen === "arenaDistrict") setReturnToSpectateTab(true);

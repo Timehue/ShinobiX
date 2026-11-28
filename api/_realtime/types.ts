@@ -27,6 +27,10 @@ export type OnlinePlayer = {
     starterWorldModel?: StarterWorldModel;
     /** ms epoch of the last heartbeat / WS ping. */
     lastSeenAt: number;
+    /** Most recent presence in the main world; journey tabs also send account keepalives. */
+    lastWorldSeenAt?: number;
+    /** Last active use of a world field, including a world tab that displaced a road visit. */
+    lastFieldActionAt?: number;
     /** ms epoch the player first appeared in this server process. */
     connectedAt: number;
     /** A queued incoming attacker, set by attack.ts, read+cleared by the target. */
@@ -70,6 +74,8 @@ export type OnlinePlayer = {
 
 /** Fields a heartbeat / ping supplies to refresh presence. */
 export type PresenceUpsert = {
+    /** The transport verified this account heartbeat contains no world location or travel intent. */
+    accountOnly?: boolean;
     name: string; // raw; canonicalized internally
     sector: number;
     character: Record<string, unknown> | null;

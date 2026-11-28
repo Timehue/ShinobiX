@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { maxPets } from '../_entitlements.js';
+import { settleJourneyTraining } from '../first-pact/_journey-training.js';
 import { withKvLock } from '../_lock.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { safeLogValue } from '../_safe-log.js';
@@ -130,12 +131,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // It comes back without the unlocks the backpack no longer holds.
                 const returning = migrateOwnedPet(playerName,
                     withoutUnbackedPetUnlocks(sanctuaryItem.pet as Record<string, unknown>, character), pets.length).pet;
-                const nextCharacter = { ...character, pets: [...pets, returning] };
+                const nextCharacter = settleJourneyTraining({ ...character, pets: [...pets, returning] });
                 const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
                     regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),
                 });
                 await removePetFromSanctuary(playerName, petId).catch((error) => console.error('[pet/sanctuary/transfer] withdraw cleanup', safeLogValue(error)));
-                return { ok: true, character: nextCharacter, pet: returning, version: written._saveVersion, action, replayed: false };
+                return { ok: true, character: nextCharacter, pet: (nextCharacter.pets as Record<string,unknown>[])[pets.length], version: written._saveVersion, action, replayed: false };
             }
 
             if (carriedPet) return { ok: false, status: 409, error: 'pet-is-carried', message: 'Move this companion to the Sanctuary before releasing it.' };

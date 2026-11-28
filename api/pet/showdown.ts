@@ -17,6 +17,8 @@ import { recordEconomyTxn } from '../_economy.js';
 import { activityPurseMinutes, creditActivityPurse, publicActivityPurse } from '../_activity-purse.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, writeSaveProjected } from '../save/_projected-write.js';
 import { showdownBusyIssue } from './_showdown-readiness.js';
+import { beginJourneyFight, settleJourneyFight, journeyOrderPlan, resolveJourneyRound, applyJourneyCourtBudget } from '../first-pact/_journey-battle.js';
+import { courtTeam, JourneyError, requireCourtRegistrar } from '../first-pact/_journey-party.js';
 import { startNaturalWandererShowdown } from './_wanderer-showdown.js';
 import {
     mintHollowGatePetReceipt,
@@ -92,7 +94,6 @@ import {
     FIRST_PACT_HARD_LEVEL_BONUS,
     type FirstPactEncounterId,
     type FirstPactReplaySettings,
-    type FirstPactTournamentEncounterId,
 } from '../../shared/first-pact-contract.js';
 import {
     ExhibitionError,
@@ -100,15 +101,12 @@ import {
     settleExhibitionBattle,
 } from '../first-pact/_exhibition.js';
 import {
-    clearPendingRunBattle, isRunBattle, PENDING_RUN_LOSS_NOTE, recordPendingRunBattle, settlePendingRunBattle,
+    clearPendingRunBattle, isRunBattle, PENDING_RUN_LOSS_NOTE, recordPendingRunBattle, settlePendingRunBattle, settleBoundCourtOutcome,
 } from '../first-pact/_pending-run-battle.js';
 import {
     readFirstPactProgress,
     settleFirstPactReplayBattle,
-    settleFirstPactMainBattle,
     settleFirstPactStandingCourtBattle,
-    settleFirstPactTournamentBattle,
-    settleFirstPactWritBattle,
 } from '../first-pact/_state.js';
 import {
     activeWorldCrisis80Encounter,
@@ -205,8 +203,14 @@ function armTurnDeadline(session: ShowdownSession): void {
 
 /** The public view plus the endpoint-owned deadline (PvP only). */
 function viewOf(session: ShowdownSession): Record<string, unknown> {
+    const plan=session.journeyEncounterId ? journeyOrderPlan(session) : null;
+    const guard=plan?.orders.find(order=>order.kind==='guard');
+    const threatened=plan ? session.player.filter(p=>!p.ko && !p.benched && (plan.lampTarget===p.id ||
+        plan.orders.some(order=>order.kind==='super' || (order.kind==='move' && order.targetId===p.id)))).map(p=>p.id) : [];
     return {
         ...showdownStateView(session),
+        ...(guard ? { journeyGuardId:guard.petId } : {}),
+        ...(session.journeyEncounterId ? { journeyTell:plan?.tell ?? '', journeyThreats:threatened, journeyEncounterId:session.journeyEncounterId } : {}),
         ...(session.pvp && session.turnDeadlineAt && !session.finished
             ? { turnDeadline: session.turnDeadlineAt }
             : {}),
@@ -282,7 +286,7 @@ async function refreshShowdownBindings(playerName: string, session: ShowdownSess
     if (session.bindingKind === 'hollow-gate') hollowGate = await kv.get<ShowdownHollowGateBinding>(hollowGateKey);
     else if (session.bindingKind === 'world-crisis-80') worldCrisis80 = await kv.get<ShowdownWorldCrisis80Binding>(worldCrisis80Key);
     else if (session.bindingKind === 'first-pact') firstPact = await kv.get<ShowdownFirstPactBinding>(firstPactKey);
-    else if (session.finished) {
+    else if (session.finished && !session.bindingKind) {
         // Compatibility for sessions created before bindingKind shipped.
         [hollowGate, worldCrisis80, firstPact] = await Promise.all([
             kv.get<ShowdownHollowGateBinding>(hollowGateKey),
@@ -536,6 +540,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ ok: true, state: viewOf(session), worldCrisis80: { village: binding.village } });
         }
 
+        if (action === 'first-pact' && body.journey === true) {
+            if (!identity.admin && !(await enforceRateLimitKv(req, res, 'first-pact-showdown', 20, 60_000, identity.name))) return;
+            const session = await beginJourneyFight(playerName, body, SESSION_TTL_SECONDS);
+            await publishShowdownPresence(kv, playerName, session.sessionId);
+            return res.status(200).json({ ok: true, state: viewOf(session) });
+        }
         if (action === 'first-pact') {
             if (!identity.admin && !(await enforceRateLimitKv(req, res, 'first-pact-showdown', 20, 60_000, identity.name))) return;
             const encounter = firstPactEncounter(body.encounterId);
@@ -550,12 +560,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // An Exhibition round, Unbroken fight or Standing Court sitting
             // walked away from is settled (as a loss, unless it finished)
             // before anything new is dealt. A refusal that follows says why.
+            const admission = await readFirstPactProgress(playerName);
+            const exhibitionRound = firstPactExhibitionRound(encounter.id);
+            const replay = exhibitionRound ? null : firstPactReplaySettings(body.replay);
+            const standingRound = firstPactStandingCourtRound(encounter.id);
+            if (admission.journey) {
+                const continuingReplay = replay?.unbroken && admission.replays.run &&
+                    admission.replays.run.hard === replay.hard && expectedFirstPactUnbrokenRound(admission)?.id === encounter.id;
+                if (!exhibitionRound && !standingRound && !continuingReplay) {
+                    return res.status(409).json({ error: 'This Chronicle has closed. Return to the Tower to resume the Six Shrines.' });
+                }
+                requireCourtRegistrar(admission.journey);
+            }
             const swept = await settlePendingRunBattle(playerName);
             const refuse = (error: string, status = 409) =>
                 res.status(status).json({ error: swept === 'loss' ? `${PENDING_RUN_LOSS_NOTE} ${error}` : error });
-            const progress = await readFirstPactProgress(playerName);
-            const exhibitionRound = firstPactExhibitionRound(encounter.id);
-            const replay = exhibitionRound ? null : firstPactReplaySettings(body.replay);
+            const progress = swept ? await readFirstPactProgress(playerName) : admission;
             const writEncounter = firstPactWritEncounter(encounter.id);
             if (exhibitionRound) {
                 if (!firstPactExhibitionOpen(progress)) {
@@ -585,7 +605,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
             }
             const mainEncounter = firstPactMainEncounter(encounter.id);
-            const standingRound = firstPactStandingCourtRound(encounter.id);
             const expected = exhibitionRound || replay
                 ? encounter
                 : writEncounter
@@ -622,6 +641,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (error instanceof ExhibitionError) return refuse(error.message, error.status);
                     throw error;
                 }
+            } else if (standingRound && progress.journey) {
+                chosen = courtTeam(progress.journey, body.petIds, myChar);
             } else {
                 const petIds: string[] = Array.isArray(body.petIds)
                     ? body.petIds.map((value: unknown) => String(value).slice(0, 96)).slice(0, FIRST_PACT_TEAM_SIZE)
@@ -664,6 +685,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ? chosen.map((pet) => ({ ...pet, level: Math.min(100, (Number(pet.level) || 1) + FIRST_PACT_HARD_LEVEL_BONUS) }))
                 : chosen;
             const built = buildShowdownAiTeam(levelReference, FIRST_PACT_TEAM_SIZE, tier, seed, { mirrorLevels: true, roster: fightRoster });
+            if(standingRound && progress.journey) applyJourneyCourtBudget(built.pets,standingRound.round);
             if (built.pets.length !== FIRST_PACT_TEAM_SIZE) {
                 return res.status(500).json({ error: 'The Court could not assemble the opposing stable.' });
             }
@@ -1128,6 +1150,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return res.status(503).json({ error: 'This bound Showdown is safe, but its campaign record is unavailable. Retry before conceding.' });
             }
             const { session: concededSession, bindings } = conceded;
+            if (concededSession.bindingKind === 'journey') {
+                const progress = await settleJourneyFight(playerName, concededSession);
+                return res.status(200).json({ ok: true, conceded: true, state: viewOf(concededSession), firstPact: { progress } });
+            }
             if (concededSession.dungeonRun) {
                 const recorded = await settleDungeonShowdown(playerName, concededSession);
                 if (!recorded.ok) return res.status(409).json({ error: recorded.error });
@@ -1227,14 +1253,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const playerIds = new Set(session.player.map((p) => p.id));
                 const commands = parseCommands(body.commands, session.player.length)
                     .filter((c) => playerIds.has(c.petId));
-                const aiCommands = chooseShowdownAiCommands(session);
                 // Before the first round of a paid admission: once played, its
                 // spent items are used (refundLapsedAdmission). A failed write
                 // refuses the round rather than leaving it refundable.
                 if (session.round === 0 && (session as AdmittedShowdown).consumablesCommitted) {
                     await kv.set(showdownPlayedKey(playerName, session.sessionId), 1);
                 }
-                const events = resolveShowdownRound(session, commands, aiCommands);
+                const events = session.journeyEncounterId ? resolveJourneyRound(session,commands)
+                    : resolveShowdownRound(session,commands,chooseShowdownAiCommands(session));
                 if (session.finished) session.circuitFinishedAt = Date.now();
                 armTurnDeadline(session);
                 await kv.set(key, session, { ex: SESSION_TTL_SECONDS });
@@ -1252,6 +1278,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (!session.finished) {
                 return res.status(200).json({ ok: true, events, state: viewOf(session) });
+            }
+            if (session.bindingKind === 'journey') {
+                const progress = await settleJourneyFight(playerName, session);
+                return res.status(200).json({ ok: true, events, state: viewOf(session), reward: 0, firstPact: { progress } });
             }
 
             if (session.dungeonRun) {
@@ -1374,34 +1404,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 };
             }
             if (firstPactBinding && session.outcome) {
-                // Settlement reads the encounter sealed into the session, never a
-                // client claim, so the kind is decided here rather than sent up.
-                const mainEncounter = firstPactMainEncounter(firstPactBinding.encounterId);
-                const writEncounter = firstPactWritEncounter(firstPactBinding.encounterId);
-                const standingRound = firstPactStandingCourtRound(firstPactBinding.encounterId);
-                const exhibitionRound = firstPactExhibitionRound(firstPactBinding.encounterId);
-                const proof = `showdown:${session.sessionId}`;
-                const firstPact = exhibitionRound && firstPactBinding.exhibitionRunId
-                    ? await settleExhibitionBattle(playerName, firstPactBinding.exhibitionRunId, exhibitionRound.id, session.outcome, proof,
-                        firstPactBinding.exhibitionOpponents ?? [])
-                    : firstPactBinding.replay
-                    // A replay writes only its own record, never the story's.
-                    ? await settleFirstPactReplayBattle(playerName, firstPactBinding.encounterId, firstPactBinding.replay, session.outcome, proof)
-                    : standingRound
-                    // The one settlement that must run on a loss as well: losing
-                    // a sitting ends the run and sends the player back to the top.
-                    ? await settleFirstPactStandingCourtBattle(playerName, standingRound.id, session.outcome, `showdown:${session.sessionId}`)
-                    : writEncounter
-                    ? await settleFirstPactWritBattle(playerName, writEncounter.id, session.outcome, `showdown:${session.sessionId}`)
-                    : mainEncounter
-                    ? await settleFirstPactMainBattle(
-                        playerName,
-                        mainEncounter.id,
-                        session.outcome,
-                        `showdown:${session.sessionId}`,
-                        session.player.map((pet) => pet.id),
-                    )
-                    : await settleFirstPactTournamentBattle(playerName, firstPactBinding.encounterId as FirstPactTournamentEncounterId, session.outcome, `showdown:${session.sessionId}`);
+                const firstPact = await settleBoundCourtOutcome(playerName, { ...firstPactBinding, sessionId: session.sessionId },
+                    session.outcome, session.player.map(pet => pet.id));
                 await clearPendingRunBattle(playerName, session.sessionId);
                 settlement = {
                     ...settlement,
@@ -1413,6 +1417,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
+        if (err instanceof JourneyError) return res.status(err.status).json({ error: err.message });
         // A lost commit race wrote nothing and the finished session replays its
         // settle exactly, so it gets the same retryable 503 the client auto-retries.
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {

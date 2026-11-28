@@ -85,6 +85,53 @@ test('an Exhibition round fields the server\'s rentals, never pets the browser n
     assert.equal(skipped.status, 409, 'rounds are fought in order');
 });
 
+test('the crossing preserves an old Exhibition trade and charges an expired round once', async () => {
+    await kv.set(`first-pact:${PLAYER}`, { ...createFirstPactProgress(), version: 9, mainStep: 'complete' });
+    const run = await draftRun();
+    const first = await battle({ action: 'first-pact', encounterId: FIRST_PACT_EXHIBITION_ROUNDS[0].id });
+    assert.equal(first.status, 200);
+    const won = await finish(String(first.body.state.sessionId), 'win');
+    const offered = won.firstPact.exhibition.offered;
+    assert.equal(offered.length, 4);
+
+    const arrival = await pact({ action: 'journey-enter' });
+    assert.equal(arrival.status, 200);
+    assert.equal(arrival.body.progress.journey.veteran, true);
+    assert.deepEqual(arrival.body.progress.journey.party, []);
+    assert.equal(arrival.body.exhibition.runId, run.runId);
+    assert.equal(arrival.body.exhibition.round, 1);
+    assert.deepEqual(arrival.body.exhibition.team, run.team);
+    assert.deepEqual(arrival.body.exhibition.offered, offered);
+    const staleDraft = await pact({ action: 'exhibition-abandon' });
+    assert.equal(staleDraft.status, 409);
+    assert.match(String(staleDraft.body.error), /registrar/);
+
+    const lobby = await pact({ action: 'journey-visit-lobby', revision: arrival.body.progress.journey.revision });
+    assert.equal(lobby.status, 200);
+    const registrar = await pact({ action: 'journey-walk', revision: lobby.body.progress.journey.revision,
+        tiles: [[6,7], [6,6], [6,5], [6,4]] });
+    assert.equal(registrar.status, 200);
+    const second = await battle({ action: 'first-pact', encounterId: FIRST_PACT_EXHIBITION_ROUNDS[1].id });
+    assert.equal(second.status, 200, JSON.stringify(second.body));
+    const sessionId = String(second.body.state.sessionId);
+    const staleBattle = await battle({ action: 'first-pact', encounterId: 'court-menagerie', petIds: PET_IDS });
+    assert.equal(staleBattle.status, 409);
+    assert.match(String(staleBattle.body.error), /Chronicle has closed/);
+    const live = await pact({ action: 'journey-state' });
+    assert.equal(live.body.previousBattle, sessionId);
+    // Simulate the 45-minute session expiring while the longer-lived run pointer survives.
+    await kv.del(`pet:showdown:${PLAYER}:${sessionId}`);
+    const expired = await pact({ action: 'journey-state' });
+    assert.equal(expired.status, 200);
+    assert.equal(expired.body.previousBattle, undefined);
+    assert.equal(expired.body.exhibition.status, 'lost');
+    assert.deepEqual(expired.body.progress.journey.cleared, []);
+    const refreshed = await pact({ action: 'journey-state' });
+    assert.equal(refreshed.status, 200);
+    assert.deepEqual(refreshed.body.exhibition, expired.body.exhibition);
+    assert.deepEqual(refreshed.body.progress.journey, expired.body.progress.journey);
+});
+
 test('a win offers one trade from the beaten stable; the trade swaps in place, once', async () => {
     await draftRun();
     const started = await battle({ action: 'first-pact', encounterId: FIRST_PACT_EXHIBITION_ROUNDS[0].id });
@@ -145,6 +192,27 @@ test('an Unbroken fight walked away from ends the attempt; a withdrawn attempt d
     assert.equal((await pact({ action: 'replay-unbroken-start', hard: false })).status, 200);
     assert.deepEqual((await progress()).replays.run, { hard: false, round: 0 }, 'the old fight settled against the old attempt');
     assert.equal((await battle({ action: 'first-pact', encounterId: round, petIds: PET_IDS, replay: settings })).status, 200);
+});
+
+test('a veteran can finish a retained Hard Unbroken round with the original carried roster', async () => {
+    const round = 2;
+    const original = await progress();
+    await kv.set(`first-pact:${PLAYER}`, { ...original, version: 9,
+        replays: { ...original.replays, run: { hard: true, round } } });
+    const entry = await pact({ action: 'journey-enter' });
+    const lobby = await pact({ action: 'journey-visit-lobby', revision: entry.body.progress.journey.revision });
+    const arrived = await pact({ action: 'journey-walk', revision: lobby.body.progress.journey.revision,
+        tiles: [[6,7], [6,6], [6,5], [6,4]] });
+    assert.equal(arrived.status, 200);
+    const encounterId = FIRST_PACT_UNBROKEN_ROUNDS[round].id;
+    const started = await battle({ action: 'first-pact', encounterId, replay: { hard: true, unbroken: true }, petIds: PET_IDS });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    assert.deepEqual(started.body.state.player.map((pet: { id: string }) => pet.id), PET_IDS);
+    await finish(String(started.body.state.sessionId), 'win');
+    const refreshed = await pact({ action: 'journey-state' });
+    assert.deepEqual(refreshed.body.progress.replays.run, { hard: true, round: round + 1 });
+    assert.deepEqual(refreshed.body.progress.journey.cleared, []);
+    assert.equal((await pact({ action: 'replay-unbroken-start', hard: true })).status, 409);
 });
 
 test('a refused Exhibition action returns the run as it stands', async () => {

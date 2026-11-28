@@ -120,9 +120,7 @@ export function buildShowdownAiTeam(
         mirrorLevels?: boolean;
         mirrorRarities?: boolean;
         roster?: ShowdownRosterSpec;
-        /** Sparring only: the species that must stand in slot 0 (a road beast,
-         *  shared/wanderer-beast.ts). Honoured only from inside slot 0's own
-         *  rarity-matched pool, so it never changes the opposition's rarity. */
+        /** Named field opponent. Must belong to the selected rarity pool. */
         leadTemplateId?: string;
     },
 ): { pets: Pet[]; teamName: string } {
@@ -229,7 +227,8 @@ export function buildShowdownAiTeam(
             const exact = authored.find((tpl) => free(tpl)
                 && (!wantRole || String(tpl.role ?? '') === wantRole)
                 && (!wantElement || String(tpl.element ?? '') === wantElement));
-            const chosen = exact ?? authored.find((tpl) => free(tpl)
+            const named = slot === 0 && opts?.leadTemplateId ? authored.find(tpl => free(tpl) && tpl.id === opts.leadTemplateId) : undefined;
+            const chosen = named ?? exact ?? authored.find((tpl) => free(tpl)
                 && (!wantRole || String(tpl.role ?? '') === wantRole));
             if (!chosen) continue;
             taken.add(String(chosen.id));

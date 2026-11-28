@@ -28,7 +28,7 @@ type VnChoice = NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choice
 
 import { getReaderMode } from "../lib/reader-preference";
 
-export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex, lineIndex, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; cancelLabel?: string }) {
+export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex, lineIndex, setPageIndex, setLineIndex, onCancel, onComplete, onBattle, onChoice, onProgress, sharedImages, surface = "immersive", finishOnLastLine = false, readOnlyReplay = false, cancelLabel = "Skip" }: { event: CreatorEvent; character: Character; pageIndex: number; lineIndex: number; setPageIndex: (index: number | ((index: number) => number)) => void; setLineIndex: (index: number | ((index: number) => number)) => void; onCancel: () => void; onComplete: () => void; onBattle: (event: CreatorEvent, battle?: NonNullable<NonNullable<CreatorEvent["vnPages"]>[number]["choices"]>[number]["battle"]) => void; onChoice?: (choice: VnChoice, receipt: StoryChoiceReceipt) => void; onProgress?: (cursor: StoryCursor, history: StoryCursor[]) => void; sharedImages?: Record<string, string>; surface?: "immersive" | "preview" | "classic"; /** Story Hall playback: presentation only, with every mutation/battle affordance removed by the caller. */ readOnlyReplay?: boolean; finishOnLastLine?: boolean; cancelLabel?: string }) {
     const event = useVnArtwork(sourceEvent);
     // The local character object can drift out of sync with the freshly-
     // uploaded avatar (server saves strip images and re-hydrate from the
@@ -154,7 +154,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     // A coast quest's scene (components/CoastQuestScene) leads straight into
     // what the player asked for, so it ends on its last line like a field story.
     const isCoastScene = event.id.startsWith("coast-quest:");
-    const endsOnLastLine = isFieldStory || isCoastScene;
+    const endsOnLastLine = finishOnLastLine || isFieldStory || isCoastScene;
     const isPetEncounterEvent = event.id === "sys-pet-encounter";
     const isAncientChestEvent = event.id === "sys-ancient-chest";
     // Catch-all for pure conversation scenes: a zero-reward visualNovel event
@@ -229,10 +229,10 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
     // Hide a portrait slot entirely when there is genuinely nothing to show
     // (the Narrator or an NPC without a configured image AND no /portraits/<slug>.png
     // on disk). The dialogue's <speaker> label already tells the player who's talking.
-    const hideLeft = hidePlayerPortraitDuringNarration(speaker, leftName, authoredLeftImage)
+    const hideLeft = page.offscreenVoices || hidePlayerPortraitDuringNarration(speaker, leftName, authoredLeftImage)
         || secondaryVnActorAbsent(event.id, leftName, leftImage)
         || (!leftImage && leftName.trim().toLowerCase() === "narrator");
-    const hideRight = hidePlayerPortraitDuringNarration(speaker, rightName, authoredRightImage)
+    const hideRight = page.offscreenVoices || hidePlayerPortraitDuringNarration(speaker, rightName, authoredRightImage)
         || secondaryVnActorAbsent(event.id, rightName, rightImage)
         || (!rightImage && rightName.trim().toLowerCase() === "narrator");
     const upcomingPageIndex = lineIndex < pageDialogue.length - 1 ? pageIndex : pageIndex + 1;

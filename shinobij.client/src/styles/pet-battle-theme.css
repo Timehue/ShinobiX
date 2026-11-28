@@ -136,3 +136,54 @@
     .pet-native-console .pta-orders-heading strong { font-size: 18px; }
     .pet-native-console .showdown-tech-pill { min-height: 44px; }
 }
+
+@media (max-width: 600px) and (orientation: portrait) {
+    /* The signature adds a technique row. Keep the three stances alongside
+       the moves so a second companion can use the same touch targets. */
+    [data-journey-encounter] .pet-native-console .showdown-menu:has(.showdown-tech-pill) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 70px;
+        align-items: start;
+        gap: 6px;
+    }
+    [data-journey-encounter] .showdown-menu:has(.showdown-tech-pill) .showdown-stance-chips {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        margin-top: 0;
+    }
+    [data-journey-encounter] .pet-native-console .showdown-stance-chip {
+        min-height: 48px;
+        flex-wrap: wrap;
+        align-content: center;
+        gap: 2px 4px;
+    }
+    [data-journey-encounter] .pet-native-console .showdown-stance-chip .showdown-menu-label {
+        order: 1;
+        flex-basis: 100%;
+        text-align: center;
+    }
+}
+
+@media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) {
+    /* The short-screen deck scrolls. Align its first move with Guard and
+       draw keyboard focus inside the move so the scrollport cannot clip it. */
+    [data-journey-encounter] .pet-native-console .showdown-tech-grid {
+        margin-block-start: 0;
+        padding-block-start: 0;
+    }
+    [data-journey-encounter] .pet-native-console .showdown-tech-pill:focus-visible {
+        outline-offset: -2px;
+    }
+}
+
+@media (max-width: 420px) and (orientation: portrait) {
+    [data-journey-encounter] .pet-native-console .showdown-tech-pill {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-content: start;
+        gap: 4px;
+    }
+    [data-journey-encounter] .showdown-tech-pill .showdown-menu-icon { width: 24px; height: 24px; }
+    [data-journey-encounter] .showdown-tech-pill .showdown-menu-note { grid-area: 1 / 2; justify-self: end; }
+    [data-journey-encounter] .showdown-tech-pill .showdown-menu-label { grid-column: 1 / -1; }
+}

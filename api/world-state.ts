@@ -1649,7 +1649,7 @@ export async function settlePvpVillageWarContinuation(
     // A Cinderhold duel scores (never pays) a campaign war: pvpSessionMayScoreWar
     // is its authority, and below it reaches the campaign branch only.
     const npcDuel = session.npcDuel?.version === 1;
-    if (!(npcDuel ? pvpSessionMayScoreWar(session) : pvpSessionMayGrantProgress(session))
+    if (session.firstPactRoad || !(npcDuel ? pvpSessionMayScoreWar(session) : pvpSessionMayGrantProgress(session))
         || session.rewardAuthority === 'admin'
         || (session.ranked === true && session.rankedKind === 'pet')) {
         return { status: 403, body: { error: 'This battle has no server progression authority.' } };

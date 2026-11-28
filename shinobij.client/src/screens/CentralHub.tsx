@@ -1,3 +1,4 @@
+import { FIRST_PACT_MIN_LEVEL } from "../../../shared/first-pact-entry";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import "../styles/jutsu-frames.css";
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST } from "../lib/hollow-gate-prices";
@@ -1111,12 +1112,12 @@ export function CentralHub({
                             <button
                                 className="celestial-option-btn celestial-story-btn"
                                 style={{ "--celestial-story-art": `url(${firstPactArt})` } as CSSProperties}
-                                disabled={character.level < 100}
+                                disabled={character.level < FIRST_PACT_MIN_LEVEL}
                                 onClick={() => { setShowCelestialPanel(false); setScreen("firstPact"); }}
                             >
                                 <span className="celestial-option-icon"><GiTempleGate /></span>
                                 <strong>The First Pact</strong>
-                                <small>{character.level < 100 ? "Sealed until level 100." : "Enter the Sunken Court before its fall. Explore a connected RPG world and fight with two active pets plus two reserves."}</small>
+                                <small>{character.level < FIRST_PACT_MIN_LEVEL ? `Opens at character level ${FIRST_PACT_MIN_LEVEL}.` : "Travel into the past with four companions or a smaller team of your own. Restore the six shrines and reach the tournament."}</small>
                             </button>
                             <button className="celestial-option-btn celestial-endless-btn" onClick={() => { setShowCelestialPanel(false); setScreen("endlessTower"); }}>
                                 <span className="celestial-option-icon"><GiStoneTower /></span>

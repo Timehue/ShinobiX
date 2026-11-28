@@ -24,6 +24,9 @@ export type GameSfxCue =
   | "reveal"
   | "mythic"
   | "chapter-seal"
+  | "floodbell"
+  | "refuge-bowl"
+  | "quarry-knocks"
   | "omen"
   | "decision"
   | "battle-transition";
@@ -169,6 +172,27 @@ const SFX_DEFINITIONS: Record<GameSfxCue, AudioCueDefinition> = {
     gain: 0.17,
     group: "story",
     cooldownMs: 700,
+    voiceLimit: 1,
+  },
+  floodbell: {
+    path: "/sfx/production/floodbell.wav",
+    gain: 0.34,
+    group: "story",
+    cooldownMs: 1800,
+    voiceLimit: 1,
+  },
+  "refuge-bowl": {
+    path: "/sfx/production/refuge-bowl.wav",
+    gain: 0.23,
+    group: "story",
+    cooldownMs: 400,
+    voiceLimit: 1,
+  },
+  "quarry-knocks": {
+    path: "/sfx/production/quarry-knocks.wav",
+    gain: 0.30,
+    group: "story",
+    cooldownMs: 4500,
     voiceLimit: 1,
   },
   omen: {

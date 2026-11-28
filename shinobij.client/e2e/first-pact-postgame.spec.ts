@@ -1,5 +1,6 @@
 import { expect, test, type Route } from "@playwright/test";
 import { createFirstPactProgress, type FirstPactProgress } from "../../shared/first-pact-contract";
+import { newJourney } from "../../shared/first-pact-journey";
 import { installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -29,7 +30,8 @@ test("Orin's Stable Exhibition drafts four rentals through the squad dialog", as
     const progress: FirstPactProgress = {
         ...base, chapter: 4, mainStep: "complete", courtStanding: 1_600,
         flags: ["crossed-celestial-threshold", "first-pact-complete"],
-        // Beside Orin's desk, so the conversation opens without a long walk.
+        journey:{...newJourney(),veteran:true,veteranEntryChosen:true,scene:null,position:{area:'tournament-lobby',x:6,y:4},
+            lobbyReturn:{position:newJourney().position,scene:null}},
         lastPosition: { x: 44, y: 43, district: base.lastPosition.district },
         stableQuest: { status: "complete", tournamentWins: 3, battleProofs: [] },
         finalTrial: { wins: 4, battleProofs: [] },
@@ -51,25 +53,21 @@ test("Orin's Stable Exhibition drafts four rentals through the squad dialog", as
     });
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    const screen = page.locator(".first-pact-screen");
-    await expect(screen).toBeVisible({ timeout: 20_000 });
-    await screen.getByRole("button", { name: "Registrar Orin, Colosseum Registrar. Interact", exact: true }).click();
-    const conversation = page.getByRole("dialog", { name: "Conversation with Registrar Orin" });
-    await expect(conversation).toBeVisible();
-    const open = conversation.getByRole("button", { name: "Open the Exhibition ledger", exact: true });
-    for (let step = 0; step < 6 && !(await open.isVisible()); step += 1) await conversation.getByRole("button", { name: "Continue", exact: true }).click();
-    await open.click();
-
-    const squad = page.getByRole("dialog", { name: "Prepare tournament squad" });
-    await expect(squad).toContainText("Draft four rentals");
-    await expect(squad).toContainText("Your own companions stay home");
-    const rentals = squad.locator(".fp-roster button");
+    await expect(page.getByRole('heading',{name:/Tournament/i})).toBeVisible({timeout:30_000});
+    await page.getByRole('button',{name:/Interact E/}).click();
+    const squad=page.getByRole('dialog',{name:'Desk'});
+    await squad.getByRole('button',{name:'Stable Exhibition'}).click();
+    await expect(squad).toContainText('Draft four of the stable’s six rentals');
+    await squad.getByRole('button',{name:'Start a draft'}).click();
+    const rentals=squad.getByRole('group',{name:'Leads first, then reserves'}).getByRole('button');
     await expect(rentals).toHaveCount(6);
-    for (const index of [0, 1, 2, 3]) await rentals.nth(index).click();
-    await expect(squad).toContainText("Partners");
-    await squad.getByRole("button", { name: "Draft these four", exact: true }).click();
-    await expect(squad.getByRole("button", { name: "Ring the bell", exact: true })).toBeEnabled();
-    await expect(squad).toContainText("Round 1 of 7");
+    const seal=squad.getByRole('button',{name:'Seal these four rentals'});
+    await expect(seal).toBeDisabled();
+    for (const i of [0,1,2,3]) await rentals.nth(i).click();
+    await expect(rentals.nth(4)).toBeDisabled();
+    await seal.click();
+    await expect(squad.getByRole('button',{name:'Begin round'})).toBeEnabled();
+    await expect(squad).toContainText('Exhibition round 1 of 7');
     expect(bodies.find((body) => body.action === "exhibition-draft")?.petIds).toEqual(pool.slice(0, 4).map((pet) => pet.id));
     await page.screenshot({ path: testInfo.outputPath(`first-pact-exhibition-${testInfo.project.name}.png`), fullPage: true });
     expect(pageErrors).toEqual([]);

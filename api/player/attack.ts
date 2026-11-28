@@ -6,6 +6,7 @@ import { cors, parseJsonBody, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { onlineStore } from '../_realtime/online-store.js';
+import { journeyChallengeLocation } from '../first-pact/_journey-presence.js';
 import { attackBlock, worldInteractionBlock, isBelowAttackableFloor, ATTACKABLE_MIN_LEVEL } from '../_realtime/presence-gating.js';
 import type { OnlinePlayer } from '../_realtime/types.js';
 import { kickPlayer } from '../_realtime/notify.js';
@@ -66,8 +67,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // (404), Academy-protection (403 for sub-Genin), and traveling / engaged
         // / in-battle (409) gates.
         const targetPresence = onlineStore.get(targetName);
+        const road=identity.admin?null:journeyChallengeLocation(identity.name,targetName);
         if (!identity.admin) {
-            const locationBlock = worldInteractionBlock(onlineStore.get(identity.name), targetPresence);
+            if(road && road!=='allowed')return res.status(409).json({error:road});
+            const locationBlock = road ? null : worldInteractionBlock(onlineStore.get(identity.name), targetPresence);
             if (locationBlock) return res.status(locationBlock.status).json({ error: locationBlock.error });
         }
         // The presence `level` is whatever the target's own client last sent, so a
@@ -98,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin) {
             const targetSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${safeName(targetName)}`);
             const targetChar = targetSave?.character;
-            if (targetPresence) war = await warBetween(identity.name, targetChar, targetPresence.sector);
+            if (targetPresence && !road) war = await warBetween(identity.name, targetChar, targetPresence.sector);
             // In a Card or Pet war the two sides fight in the war's own game. A
             // shinobi fight here would score nothing for the war, so it never
             // starts. The client normally routes there itself

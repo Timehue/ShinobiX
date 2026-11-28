@@ -5,6 +5,7 @@ import {
     FIRST_PACT_STANDING_COURT_ROUNDS,
     type FirstPactProgress,
 } from '../../shared/first-pact-contract';
+import { newJourney } from '../../shared/first-pact-journey';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 
 // Synthetic API replies exercise the mounted App -> FirstPact ->
@@ -12,7 +13,6 @@ import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 // Use the built engine for a valid four-pet session, as in ranked recovery.
 const loadServerArtifact = createRequire(import.meta.url);
 const { createShowdownSession, showdownStateView }: typeof import('../../api/_pet-showdown/engine') = loadServerArtifact('../../dist/api/_pet-showdown/engine.js');
-const sessionKey = 'first-pact.showdown.v1';
 const sessionId = 'first-pact-concession-recovery';
 const playerName = 'AuditNinja';
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -44,6 +44,10 @@ async function exerciseConcessionRecovery(page: Page, withoutWebGL2 = false) {
         flags: ['crossed-celestial-threshold', 'first-pact-complete'],
         standingCourt: { round: 3, best: 3, clears: 0, battleProofs: [] },
     };
+    const road=newJourney();
+    progress.journey={...road,veteran:true,veteranEntryChosen:true,scene:null,
+        position:{area:'tournament-lobby',x:6,y:4},lobbyReturn:{position:road.position,scene:road.scene}};
+    let previousBattle:string|undefined=sessionId;
     const state = showdownStateView(createShowdownSession({
         sessionId, playerName, format: '3v3', tier: 'champion', seed: 12345,
         playerPets: pets,
@@ -59,11 +63,8 @@ async function exerciseConcessionRecovery(page: Page, withoutWebGL2 = false) {
         'story-stormveil-village-100-8',
     ];
     await installUiAuditRuntime(page, save);
-    await page.addInitScript(({ key, breadcrumb }) => {
-        localStorage.setItem('lastScreen.v1', 'firstPact');
-        localStorage.setItem(key, JSON.stringify({ ...breadcrumb, savedAt: Date.now() }));
-    }, { key: sessionKey, breadcrumb: { sessionId, playerName, encounterId: sitting.id, petIds: pets.map(pet => pet.id) } });
-    await page.route('**/api/first-pact/state', route => json(route, { ok: true, progress }));
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    await page.route('**/api/first-pact/state', route => json(route, { ok:true,progress,journeyChoices:[],previousBattle }));
     const showdownActions: string[] = [];
     let concessions = 0;
     await page.route('**/api/pet/showdown', route => {
@@ -75,6 +76,7 @@ async function exerciseConcessionRecovery(page: Page, withoutWebGL2 = false) {
         if (body.action === 'forfeit') {
             concessions += 1;
             if (concessions === 1) return json(route, { error: 'Temporary settlement failure.' }, 503);
+            previousBattle=undefined;
             progress = { ...progress, standingCourt: { ...progress.standingCourt, round: 0, battleProofs: [] } };
             return json(route, { ok: true, conceded: true, firstPact: { progress } });
         }
@@ -82,9 +84,7 @@ async function exerciseConcessionRecovery(page: Page, withoutWebGL2 = false) {
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    const quest = page.locator('.fp-quest-card');
-    await expect(quest).toContainText(sitting.title, { timeout: 30_000 });
-    await expect(quest).toContainText('Round 4 of 5');
+    await expect(page.getByTestId('pet-showdown-root')).toBeVisible({timeout:45_000});
     if (withoutWebGL2) {
         await expect(page.getByTestId('pet-showdown-render-fallback')).toBeVisible();
         await expect(page.getByTestId('pet-showdown-root').locator('canvas')).toHaveCount(0);
@@ -97,23 +97,21 @@ async function exerciseConcessionRecovery(page: Page, withoutWebGL2 = false) {
     await expect(backgroundForfeit).not.toBeFocused();
     await confirmation.getByRole('button', { name: 'Yes, concede', exact: true }).click();
 
-    const error = page.locator('.fp-battle-network-error');
+    const error = confirmation.getByRole('alert');
     await expect(error).toContainText('could not record the concession');
     await expect(confirmation).toBeVisible();
-    await expect(quest).toContainText('Round 4 of 5');
+    expect(previousBattle).toBe(sessionId);
     if (withoutWebGL2) await expect(page.getByTestId('pet-showdown-render-fallback')).toBeVisible();
-    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null')?.sessionId, sessionKey)).toBe(sessionId);
     // The confirmation owns focus until the concession succeeds. Retrying its
     // action also clears the previous error; no outside-modal dismissal is needed.
     await confirmation.getByRole('button', { name: 'Yes, concede', exact: true }).click();
 
     await expect(confirmation).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Forfeit the battle', exact: true })).toHaveCount(0);
-    await expect(quest).toBeVisible();
-    await expect(quest).toContainText(FIRST_PACT_STANDING_COURT_ROUNDS[0].title);
-    await expect(quest).toContainText('The Arbiter awaits in the High Court square');
-    await expect(quest).not.toContainText('Round 4 of 5');
-    expect(await page.evaluate(key => localStorage.getItem(key), sessionKey)).toBeNull();
+    const registrar=page.getByRole('dialog',{name:'Desk'});
+    await expect(registrar).toContainText('Sitting 1 of 5');
+    await expect(registrar).toContainText(FIRST_PACT_STANDING_COURT_ROUNDS[0].opponent);
+    await expect(registrar).not.toContainText('Sitting 4 of 5');
     expect(concessions).toBe(2);
     expect(showdownActions).toEqual(['state', 'forfeit', 'forfeit']);
     expect(errors).toEqual([]);

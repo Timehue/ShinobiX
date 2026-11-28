@@ -132,6 +132,7 @@ export function applyPvpVitalsToCharacter(
             hp: 0,
             hospitalized: true,
             hospitalizedAt: now,
+            ...(session.firstPactRoad ? {firstPactHospitalReturn:{sessionId:session.battleId,admittedAt:now}} : {}),
             hospitalizedUntil: now + PVP_HOSPITAL_DURATION_MS,
             // Field Recovery: the 60 s admission plus 60 s to get clear of the
             // sector that just beat you. Without it a defeated player popped back

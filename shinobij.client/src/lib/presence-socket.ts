@@ -32,8 +32,10 @@ import { SECTOR_CHAT_EVENT } from '../../../shared/sector-chat';
 import { CHAT_PUSH_EVENT, parseChatPush, type ChatPush } from '../../../shared/chat-push';
 import type { PlayerRecord } from '../types/character';
 import type { WorldPosition } from '../../../shared/world-position';
+import { presenceForTransport } from '../../../shared/account-presence';
 
 export type PresenceFrame = {
+    journeyTab?: string;
     sector: number;
     /** Explicit navigation intent; a stale sector-0 report is not town entry. */
     enterTown?: boolean;
@@ -85,6 +87,8 @@ const joinHandlers = new Set<PlayerHandler>();
 const updateHandlers = new Set<PlayerHandler>();
 const moveHandlers = new Set<MoveHandler>();
 const worldMoveHandlers = new Set<WorldMoveHandler>();
+type RoadHandler=(snapshot:import('../../../shared/first-pact-travelers').RoadRoster)=>void;
+const roadHandlers=new Set<RoadHandler>();
 const goneHandlers = new Set<GoneHandler>();
 const kickHandlers = new Set<KickHandler>();
 const towerKickHandlers = new Set<TowerKickHandler>();
@@ -113,7 +117,7 @@ function buildAuth(): Record<string, unknown> {
     // handler below stays.
     auth.presenceBatch = 1;
     // Ride initial presence on the handshake for an instant first paint.
-    if (latestFrame) auth.presence = latestFrame;
+    if (latestFrame) auth.presence = presenceForTransport(latestFrame);
     return auth;
 }
 
@@ -150,7 +154,7 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
         // reconcile. Without this, peers briefly vanish after any socket blip.
         handshakeRefusals = 0;
         if (latestFrame) {
-            socket?.emit('presence', latestFrame);
+            socket?.emit('presence', presenceForTransport(latestFrame));
             socket?.emit('presence:request', { sector: latestFrame.sector });
         }
         statusHandlers.forEach((h) => h(true));
@@ -225,6 +229,9 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
     socket.on('presence:kick', (data: { reason?: string } | null) => {
         kickHandlers.forEach((h) => h(data?.reason ?? ''));
     });
+    socket.on('first-pact:travelers',(data:Parameters<RoadHandler>[0])=>{
+        if(data&&typeof data.area==='string'&&Array.isArray(data.travelers))roadHandlers.forEach(h=>h(data));
+    });
     socket.on('tower:kick', (data: TowerRealtimeKick | null) => {
         if (!data || typeof data.channel !== 'string') return;
         towerKickHandlers.forEach((handler) => handler(data));
@@ -250,14 +257,14 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
 
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = setInterval(() => {
-        if (socket?.connected && latestFrame) socket.emit('presence', latestFrame);
+        if (socket?.connected && latestFrame) socket.emit('presence', presenceForTransport(latestFrame));
     }, PING_MS);
 }
 
 /** Push a fresh presence frame (call on sector change / state change). */
 export function updatePresence(frame: PresenceFrame): void {
     latestFrame = frame;
-    if (socket?.connected) socket.emit('presence', frame);
+    if (socket?.connected) socket.emit('presence', presenceForTransport(frame));
 }
 
 /** Push an immediate tile intent without waiting for the 20s reconcile frame. */
@@ -341,6 +348,9 @@ export function onKick(fn: KickHandler): () => void {
 export function onTowerKick(fn: TowerKickHandler): () => void {
     towerKickHandlers.add(fn);
     return () => { towerKickHandlers.delete(fn); };
+}
+export function onRoadRoster(fn:RoadHandler):()=>void{
+    roadHandlers.add(fn);return ()=>{roadHandlers.delete(fn);};
 }
 /** Subscribe before or after the shared socket connects; handlers survive reconnects. */
 export function onSectorChat(fn: SectorChatHandler): () => void {

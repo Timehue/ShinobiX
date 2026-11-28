@@ -6,6 +6,8 @@ import {
     type FirstPactProgress,
 } from "../../shared/first-pact-contract.js";
 import type { ShowdownSession } from "../_pet-showdown/engine.js";
+import { JOURNEY_LOANS, newJourney } from "../../shared/first-pact-journey.js";
+import type { ShowdownStateView } from "../../shared/pet-showdown-contract.js";
 
 process.env.NODE_ENV = "test";
 process.env.SHINOBIX_QA_MEMORY_KV = "1";
@@ -92,6 +94,30 @@ beforeEach(async () => {
 after(() => {
     delete process.env.SHINOBIX_QA_MEMORY_KV;
     delete process.env.SESSION_SECRET;
+});
+
+test("Eda's command preview distinguishes both Direwolves on entry, resume and release", async () => {
+    const party=JOURNEY_LOANS.map(id=>'loan:'+id);
+    const journey={...newJourney(),party,members:party.map(key=>({key,level:10})),
+        scene:null,scenes:['floodbell-challenge'],position:{area:'floodbell-shrine',x:8,y:6},
+        cleared:['floodbell-handler','floodbell-acolyte-a','floodbell-acolyte-b']};
+    await kv.set('first-pact:'+PLAYER,{...createFirstPactProgress(),journey});
+    const started=await post({action:'first-pact',journey:true,revision:journey.revision,
+        encounterId:'floodbell-keeper',site:'keeper',petIds:party});
+    assert.equal(started.statusCode,200,JSON.stringify(started.body));
+    const first=started.body!.state as ShowdownStateView;
+    const {sessionId}=first;
+    for(const state of [first,(await post({action:'state',sessionId})).body!.state as ShowdownStateView]){
+        assert.equal(state.journeyGuardId,state.enemy[0].id);
+        assert.deepEqual(state.journeyThreats,[state.player[0].id]);
+        assert.equal(state.journeyTell,'Eda’s Young Direwolf braces. Ember Ocelot aims at your Young Direwolf.');
+    }
+    const released=await post({action:'turn',sessionId,commands:party.slice(0,2).map(petId=>({kind:'guard',petId}))});
+    assert.equal(released.statusCode,200,JSON.stringify(released.body));
+    const state=released.body!.state as ShowdownStateView;
+    assert.equal(state.journeyGuardId,undefined);
+    assert.deepEqual(state.journeyThreats,[first.player[0].id]);
+    assert.equal(state.journeyTell,'Eda’s Young Direwolf and Ember Ocelot aim at your Young Direwolf.');
 });
 
 test("First Pact admission seals the chapter and exactly two active pets plus two reserves", async () => {
