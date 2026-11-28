@@ -608,6 +608,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // of this authority boundary.
         const warGroundRewardAt = rewardEventAt;
         const shouldSettleVillageWar = pvpSessionMayGrantProgress(session)
+            && !session.firstPactRoad
             && session.npcDuel?.version !== 1
             && session.rewardAuthority !== 'admin'
             && !(session.ranked === true && session.rankedKind === 'pet');

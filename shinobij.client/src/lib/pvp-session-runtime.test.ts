@@ -64,6 +64,9 @@ it("reuses a PvP token only for the same move on the same server revision", () =
 
 it("returns a finished PvP player to the exact battlefield origin", () => {
     assert.deepEqual(pvpResultReturn({ sectorAttack: true, sector: 44 }, 1), { returnTarget: "worldMap", returnLabel: "Return to Sector 44" });
+    const road={firstPactRoad:true,sectorAttack:true};
+    assert.deepEqual(pvpResultReturn(road,44),{returnTarget:'firstPact',returnLabel:'Return to the road'});
+    assert.deepEqual(pvpResultReturn(road,44,true),{returnTarget:'hospital',returnLabel:'Go to Hospital'});
     assert.deepEqual(pvpResultReturn({ mode: "clanWar1v1" }, 1), { returnTarget: "clan", returnLabel: "Return to Clan War" });
     assert.deepEqual(pvpResultReturn({ mode: "standard" }, 1), { returnTarget: "battleArena", returnLabel: "Return to Arena" });
 });

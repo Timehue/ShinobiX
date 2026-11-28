@@ -756,6 +756,13 @@ for (const activity of ['mining', 'fishing'] as const) {
 
     test(`${activity} restored controls wait for status and retry rejected saves without spending twice`, async ({ page }, info) => {
         const nodeId = activity === 'mining' ? 'resource-13' : 'resource-1';
+        if (activity === 'fishing') {
+            // Status recovery is observed before the three-second automatic haul.
+            // Keep admission, reload, capture and retry in that same interval.
+            const start = Date.now();
+            await page.clock.install({ time: new Date(start - 1000) });
+            await page.clock.pauseAt(new Date(start));
+        }
         const runtime = await install(page, nodeId);
         await page.goto(`/e2e/fixtures/resource-gathering.html?node=${nodeId}`);
         await page.getByRole('button', { name: new RegExp(`^${runtime.node.name}, ${activity}`) }).click();
@@ -786,7 +793,16 @@ for (const activity of ['mining', 'fishing'] as const) {
         await page.route('**/api/world/resource', route => route.request().postDataJSON().action === 'status'
             ? route.fulfill({ json: { ok: true, character: admitted, _saveVersion: 2 } }) : route.fallback());
         await page.getByRole('button', { name: 'Check gathering again', exact: true }).click();
-        await expect(activity === 'fishing' ? page.getByRole('application', { name: 'Kunai fishing pool' }) : page.getByRole('button', { name: 'Collect result', exact: true })).toBeVisible();
+        if (activity === 'fishing') {
+            // Let React paint the asynchronously loaded controls while keeping
+            // simulated play time short of the automatic haul.
+            const pool=page.getByRole('application',{name:'Kunai fishing pool'});
+            let frames=0;
+            await expect.poll(async()=>{
+                if(frames<60){await page.clock.runFor(32);frames++;}
+                return pool.isVisible();
+            },{intervals:[150]}).toBe(true);
+        } else await expect(page.getByRole('button',{name:'Collect result',exact:true})).toBeVisible();
         expect(readResourceGathering(runtime.character().resourceGathering).attemptsToday).toBe(1);
         expect(runtime.settlements()).toBe(0);
     });

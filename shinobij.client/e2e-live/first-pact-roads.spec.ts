@@ -215,6 +215,12 @@ test('two travelers meet on one road, recover the same challenge, and return to 
         expect((await right.state()).position).toEqual(joined.refuge);
         expect((await left.state()).position.area).toBe('floodbell-road');
         expect((await left.state()).cleared).toEqual([]);
+        await other.reload({waitUntil:'domcontentloaded'});
+        const recap=other.getByRole('dialog',{name:'Spar result'});
+        await expect(recap.getByRole('heading',{name:'You lost the spar'})).toBeVisible();
+        await recap.getByRole('button',{name:'Continue'}).click();
+        await expect.poll(async()=>(await right.state()).sparResult).toBeUndefined();
+        expect((await left.state()).sparResult.outcome).toBe('win');
     }finally{await second.close();}
 });
 

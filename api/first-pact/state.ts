@@ -199,8 +199,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && identity.name !== playerName) {
             return res.status(403).json({ error: "Can only enter your own Celestial crossing." });
         }
-        if (!identity.admin && !(await enforceRateLimitKv(req, res, body.action === 'journey-walk' ? 'first-pact-walk' : 'first-pact-state',
-            body.action === 'journey-walk' ? 300 : String(body.action).startsWith('journey-') ? 180 : 40, 60_000, identity.name))) return;
+        const action = String(body.action ?? "state");
+        const [bucket, limit] = action === 'journey-walk' ? ['first-pact-walk', 300] as const
+            : action.startsWith('journey-') ? ['first-pact-journey', 180] as const : ['first-pact-desk', 40] as const;
+        if (!identity.admin && !(await enforceRateLimitKv(req, res, bucket, limit, 60_000, identity.name))) return;
 
         const save = await kv.get<Record<string, unknown>>(`save:${playerName}`);
         const character = save?.character as Record<string, unknown> | undefined;
@@ -212,7 +214,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
         }
 
-        const action = String(body.action ?? "state");
         let progress;
         // Titles credited by this call, so the screen can name what was earned
         // without ever being the thing that decides it.

@@ -1551,4 +1551,8 @@ test('a road spar seals two loan squads into a real two-seat room and moves only
     assert.equal(settled.sparResult?.outcome,'win');assert.equal(other.sparResult?.outcome,'loss');
     assert.equal(settled.spar,undefined);assert.equal(other.spar,undefined);assert.deepEqual(other.cleared,[]);
     assert.equal((await world.recoverJourney(ids[1])).journey?.revision,other.revision);
+    const ack=await world.actJourney(ids[1],{name:ids[1],level:50},{action:'journey-ack-result',revision:other.revision,sessionId:other.sparResult!.room});
+    assert.equal(ack.journey?.sparResult,undefined);
+    assert.equal((await world.recoverJourney(ids[1])).journey?.sparResult,undefined);
+    assert.deepEqual((await world.recoverJourney(ids[0])).journey?.sparResult,settled.sparResult);
 });

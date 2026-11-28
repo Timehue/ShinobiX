@@ -69,7 +69,8 @@ export type PvpSessionState = {
     status: "active" | "done";
     terminalReason?: "cancelled-unjoined" | "no-show";
     winner: "p1" | "p2" | "draw" | null;
-    rewardAuthority?: "challenge" | "clan-war" | "ranked" | "world" | "admin";
+    rewardAuthority?: "challenge" | "clan-war" | "ranked" | "world" | "road" | "admin";
+    firstPactRoad?: boolean;
     progressionAuthorityVersion?: 1;
     worldAttacker?: { side: "p1" | "p2"; name: string };
     challengeId?: string;

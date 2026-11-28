@@ -51,6 +51,13 @@ after(() => {
     delete process.env.SESSION_SECRET;
 });
 
+test('road traffic leaves the desk request allowance available',async()=>{
+    const name='roadanddesk',ticket=(await import('../_auth.js')).issuePlayerToken(name)!;
+    await kv.set('save:'+name,{character:{name,level:50,pets:[]},_saveVersion:1});
+    for(let i=0;i<41;i++)assert.equal((await post({action:'journey-state'},name,ticket)).statusCode,200);
+    assert.equal((await post({action:'state'},name,ticket)).statusCode,200);
+});
+
 test('the field party record uses the saved journey build and can be read between battles',async()=>{
     const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
     const {newJourney,JOURNEY_LOANS,journeyEncounter}=await import('../../shared/first-pact-journey.js');

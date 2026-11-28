@@ -213,7 +213,8 @@ export async function actJourney(playerName: string, character: Record<string,un
                     throw new JourneyError('Choose which traveling companion will rest at the bowls.');
                 const party=j.party.map(key=>key===body.restingKey?recruit:key);
                 next={...await choosePlayerJourneyParty(playerName,j,party,character),lastResult:null};
-            }else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};
+            }else if(j.sparResult && j.sparResult.room===body.sessionId)next={...j,sparResult:undefined};
+            else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};
             else if(j.lastResult && j.lastResult.sessionId===body.sessionId)next={...j,lastResult:null};
         }else if(action==='journey-visit-lobby'){
             if(!j.veteran||j.lobbyReturn)throw new JourneyError('The registrar needs a completed Court record.');

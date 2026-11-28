@@ -17,7 +17,7 @@ export function contextFromPendingPvpSession(
             : session.ranked || session.playerRankedAuthorityVersion === 2
                 ? "ranked"
                 : "standard",
-        ...(sectorAttack ? {
+        ...(session.firstPactRoad ? { sectorAttack:true, firstPactRoad:true } : sectorAttack ? {
             sectorAttack: true,
             raidKind: session.worldAttacker?.side === role ? "raidPlayer" : "defense",
         } : {}),

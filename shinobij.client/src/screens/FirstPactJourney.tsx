@@ -67,8 +67,8 @@ function readSceneBook(){
 }
 async function request<T>(url:string,body:Record<string,unknown>):Promise<T>{
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const data=await r.json();
-    if(!r.ok)throw new Error(data?.error||'The crossing could not be reached.');
+    const data=await r.json().catch(()=>null);
+    if(!r.ok || data==null)throw new Error(typeof data?.error==='string' ? data.error : 'The crossing could not be reached. Try again.');
     return data as T;
 }
 export function FirstPact(props:Props){
@@ -218,7 +218,8 @@ function Journey(props:Props){
     },[adopt,character.level,character.name,openShowdown,post,retry]);
     const sparRoom=reply?.progress.journey?.spar?.room;
     const drill=reply?.progress.journey?.drill;
-    useEffect(()=>{onBattleActiveChange?.(Boolean(binding||battle||sparRoom||drill));return()=>onBattleActiveChange?.(false);},[binding,battle,sparRoom,drill,onBattleActiveChange]);
+    const showingHospital=Boolean(character.hospitalized&&props.onHospital);
+    useEffect(()=>{onBattleActiveChange?.(!showingHospital&&Boolean(binding||battle||sparRoom||drill));return()=>onBattleActiveChange?.(false);},[showingHospital,binding,battle,sparRoom,drill,onBattleActiveChange]);
     const act=useCallback(async(action:string,extra:Record<string,unknown>={}):Promise<JourneyProgress|null>=>{
         if(lock.current)return null;
         setFieldReply('');
@@ -539,7 +540,7 @@ function Journey(props:Props){
     const grovePet=clearing?j.groveVisitor:undefined;
     const recordedHere=roadRecord==='both'||roadRecord===(journeyHasSeal(j,area.district)?'after':'before');
     const message=site&&(site.kind==='battle'&&candidate?j.cleared.includes(candidate.id)?revisitLine:keeperOpening
-        :clearing ? grovePet&&!grovePet.token ? 'The '+wildSpeciesName(grovePet.template)+' is resting in the moss. You get one encounter today. If you need Beast Seals, it will wait here until midnight UTC.'
+        :clearing ? grovePet&&!grovePet.token ? 'The '+wildSpeciesName(grovePet.template)+' is resting in the moss until midnight UTC. Approaching uses one of your daily wild encounters, shared with the world. Bring a Beast Seal if you want to catch it.'
             : 'The visitor has gone. Another pet comes to this clearing at midnight UTC.'
         :site.kind==='animal'&&j.wildlife?.[area.id]?(area.kind==='road'?HABITATS[district.id].trail:HABITATS[district.id].sighting)
         :site.returnLine&&j.scenes.includes(site.returnLine[0])?site.returnLine[1]
@@ -552,9 +553,10 @@ function Journey(props:Props){
         :area.id==='siv-kitchen'&&site.id==='siv'&&j.wickMoment?sivKitchenGreeting(j.wickMoment)
         :site.kind==='window'&&site.scene?(recordedSignal?site.after:site.text)
         :journeyHasSeal(j,area.district)?site.after??site.text:site.text);
-    const showInvitation=!!invitation&&!sparRoom&&!activeScene;
+    const sparResult=panel==='world'&&!activeScene&&!sparRoom?j.sparResult:undefined;
+    const showInvitation=!!invitation&&!sparRoom&&!activeScene&&!sparResult;
     const errorNotice=error&&<div className="journey-error" role="alert">{error}<button onClick={()=>setError('')}>Dismiss</button></div>;
-    const worldNotice=panel==='world'&&!recap&&!drillRecap&&!j.fight&&!showInvitation;
+    const worldNotice=panel==='world'&&!recap&&!drillRecap&&!sparResult&&!j.fight&&!showInvitation;
     const roadCue=fieldReply||bowlCue||poolCue||(withinEarshot?'Three knocks come from behind the boards.':
         atLunchBench?'Three knocks from the serving hatch, east of the bench.':'');
     if(panel==='seal-shop'&&area.id==='floodbell-town')return <main className="journey-screen journey-combat"><Suspense fallback={<p role="status">Opening the seal box…</p>}>
@@ -569,7 +571,7 @@ function Journey(props:Props){
             <nav aria-label="Journey"><button onClick={()=>setPanel('atlas')}><img src="/ui/icon-96/map.webp" alt=""/>Atlas</button>
             <button onClick={()=>setPanel('journal')}><img src="/ui/icon-96/scroll.webp" alt=""/>Journal</button>
             <button onClick={()=>setPanel('exit')}><img src="/ui/icon-96/gate.webp" alt=""/>Tower</button></nav></header>
-        <JourneyMap journey={j} mark={localAtlasMark(j,marked)} onWild={slot=>{if(!lock.current&&!binding)void act('wild',{slot,area:area.id});}} locked={Boolean(binding||j.scene||replay||battle||drill||drillRecap||sparRoom||invitation||panel!=='world'||recap||j.fight)}
+        <JourneyMap journey={j} mark={localAtlasMark(j,marked)} onWild={slot=>{if(!lock.current&&!binding)void act('wild',{slot,area:area.id});}} locked={Boolean(binding||j.scene||replay||battle||drill||drillRecap||sparResult||sparRoom||invitation||panel!=='world'||recap||j.fight)}
             speaker={panel==='talk'||panel==='rest'||panel==='formation'?site??undefined:undefined}
             sharedImages={sharedImages} self={{name:character.name,avatarImage:character.avatarImage,playerModel:character.playerModel,starterWorldModel:readStarterWorldModel(character.starterWorldModel,character.avatarImage)}}
             peers={roster?.area===area.id?roster.travelers:[]}
@@ -582,12 +584,15 @@ function Journey(props:Props){
                 <strong>Companions</strong><span>{j.party.map(key=>choice(key)?.name??j.finalistNames?.[key]??'Away').join(' · ')}</span><b aria-hidden="true">›</b></button>
             :<span>{j.lobbyReturn?'The registrar is at the north counter.':'Mara and Fen are at the slipway.'}</span>}</div>
         {worldNotice&&errorNotice}
+        {sparResult&&<JourneySheet label="Spar result"><h2>{sparResult.outcome==='draw'?'Your spar ended in a draw':sparResult.outcome==='win'?'You won the spar':'You lost the spar'}</h2>
+            <p>{sparResult.outcome==='loss'?`After your bout with ${sparResult.rival}, your party returned to ${area.name}.`:`Your bout with ${sparResult.rival} is over. Your party is ready to travel.`}</p>
+            <button disabled={busy} onClick={()=>void act('ack-result',{sessionId:sparResult.room})}>Continue</button>{errorNotice}</JourneySheet>}
         {j.fight&&!battle&&<JourneySheet label="Battle in progress"><p>Your companions are in a battle.</p><button onClick={()=>setRetry(n=>n+1)}>Resume battle</button>{errorNotice}</JourneySheet>}
-        {drillRecap&&!showInvitation&&<JourneySheet label="Field drill result"><h2>{journeyDrill(drillResult.area)?.name}</h2>
+        {drillRecap&&!sparResult&&!showInvitation&&<JourneySheet label="Field drill result"><h2>{journeyDrill(drillResult.area)?.name}</h2>
             <p>{drillResult.outcome==='win'?journeyDrill(drillResult.area)?.win:drillResult.outcome==='loss'?journeyDrill(drillResult.area)?.loss:'The drill ended. Your refuge is ready.'}</p>
             {character.hospitalized&&props.onHospital?<button onClick={props.onHospital}>Go to the hospital</button>:
                 <button disabled={busy} onClick={()=>void act('ack-result',{sessionId:drillResult.sessionId})}>Continue</button>}{errorNotice}</JourneySheet>}
-        {recap&&!drillRecap&&!drill&&!showInvitation&&<JourneySheet label="Battle result">
+        {recap&&!sparResult&&!drillRecap&&!drill&&!showInvitation&&<JourneySheet label="Battle result">
             {newPartner?<header className="journey-wildlife-heading journey-recruit-heading">
                 <img src={companionPortrait(newPartner)} width="88" height="88" alt=""/>
                 <div><small>New field partner</small><h2>{newPartner.name}</h2>
@@ -769,7 +774,7 @@ function Journey(props:Props){
         {activeScene&&ev&&<TriggeredVisualNovel finishOnLastLine key={ev.id} event={ev} character={character} sharedImages={sharedImages} pageIndex={activeScene.page} lineIndex={line}
             setPageIndex={n=>{const v=typeof n==='function'?n(activeScene.page):n;if(v!==activeScene.page)void advanceScene(v<activeScene.page);}} setLineIndex={setLine}
             onCancel={()=>void advanceScene(false,true)} onComplete={()=>void advanceScene(false,true)} onBattle={()=>{}}/>}
-        {showInvitation&&invitation&&<JourneySheet label="Companion challenge"><h2>{invitation.from} challenges your four</h2>
+        {showInvitation&&invitation&&<JourneySheet label="Companion challenge"><h2>{invitation.from} challenges your party</h2>
             <p>An unrated companion match. A defeat returns you to your refuge.</p>{[true,false].map(accept=><button disabled={busy} key={String(accept)} onClick={async()=>{
                 await act('answer',{from:invitation.from,accept});setInvitation(null);setPanel('world');
             }}>{accept?'Accept challenge':'Decline'}</button>)}{errorNotice}</JourneySheet>}

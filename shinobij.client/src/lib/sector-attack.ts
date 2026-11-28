@@ -49,6 +49,7 @@ import type { PvpSessionState } from "../types/pvp-ui";
 const loadPvpSessionCreate = () => import("./pvp-session-create");
 
 export type SectorAttackOptions = {
+    firstPactRoad?: boolean;
     opponent: Pick<PlayerRecord,'name'> & Partial<Pick<PlayerRecord,'character'>>;
     character: Character;
     isTraveling: boolean;
@@ -116,15 +117,16 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
     const createBody = stringifyPvpSessionPayload({
         useCurrentVitals: true,
         requireWorldCoLocation: true,
+        ...(opts.firstPactRoad ? {firstPactRoad:true} : {}),
         baseRewards: true,
-        rewardSector: currentSector,
+        rewardSector: opts.firstPactRoad ? 0 : currentSector,
         ...pvpSessionEnvironment(false, currentBiome, weatherEffects[currentWeather]?.positiveElement, weatherEffects[currentWeather]?.negativeElement),
         p1Character: { ...selfChar, jutsu: p1Jutsus, ...pvpFighterLoadout(selfChar, selfAllItems, getBloodlineMultiplier(selfChar, savedBloodlines)) },
         p2Character: { ...oppChar, jutsu: p2Jutsus, ...pvpFighterLoadout(oppChar, selfAllItems, getBloodlineMultiplier(oppChar, savedBloodlines)) },
     });
     setPvpBattleId((await loadPvpSessionCreate()).pvpStableBattleIdFromRequestBody(createBody));
     setPvpRole("p1");
-    setPvpBattleContext({ mode: "standard", sectorAttack: true, raidKind: "raidPlayer", sector: currentSector });
+    setPvpBattleContext({ mode: "standard", sectorAttack: true, ...(opts.firstPactRoad ? {firstPactRoad:true} : {raidKind:"raidPlayer",sector:currentSector}) });
     const createResult = await (await loadPvpSessionCreate()).createPvpSessionWithRecovery(fetch, createOwnerName, createBody, {
         signal: createScope.signal, isCurrent: createIsCurrent,
     });
@@ -154,14 +156,15 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         // Path rebased from "./lib/village-war-map" — this code now lives IN
         // lib/. This is the ONLY edit to the moved statements.
         const { confirmSectorBattleRegistration } = await import("./village-war-map"); // lazy: sector-war client stays off the startup graph
-        const registration = await confirmSectorBattleRegistration(createOwnerName, currentSector, battleId, createScope);
+        const registration = createResult.session?.firstPactRoad || opts.firstPactRoad ? null
+            : await confirmSectorBattleRegistration(createOwnerName, currentSector, battleId, createScope);
         // Registration answers 200 whether or not the fight counts, so this is
         // the only place the "wrong game for this sector" no-op can be seen. The
         // World Map normally routes a Card/Pet sector to its own table before we
         // get here (lib/sector-war-engagement.ts); reaching this line means the
         // contest poll was stale, and the fight is real but scores nothing —
         // which the player should hear rather than discover from an unmoved tally.
-        if (registration.reason === "win-condition") {
+        if (registration?.reason === "win-condition") {
             const game = registration.winCondition === "card" ? "card duels" : "pet duels";
             alert(`This sector's war is fought with ${game}, so this fight won't score for it. Open the contest from the sector panel to contest the sector.`);
         }
@@ -172,6 +175,9 @@ export async function attackSectorPlayer(opts: SectorAttackOptions): Promise<voi
         return;
     }
     if (!createIsCurrent()) return;
+    if (createResult.session?.firstPactRoad && !opts.firstPactRoad) {
+        setPvpBattleContext({mode:'standard',sectorAttack:true,firstPactRoad:true});
+    }
     setPvpSeedSession(createResult.session);
     setPvpBattleId(battleId);
     setScreen("pvpBattle");

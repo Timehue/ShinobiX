@@ -67,8 +67,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // (404), Academy-protection (403 for sub-Genin), and traveling / engaged
         // / in-battle (409) gates.
         const targetPresence = onlineStore.get(targetName);
+        const road=identity.admin?null:journeyChallengeLocation(identity.name,targetName);
         if (!identity.admin) {
-            const road=journeyChallengeLocation(identity.name,targetName);
             if(road && road!=='allowed')return res.status(409).json({error:road});
             const locationBlock = road ? null : worldInteractionBlock(onlineStore.get(identity.name), targetPresence);
             if (locationBlock) return res.status(locationBlock.status).json({ error: locationBlock.error });
@@ -101,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin) {
             const targetSave = await kv.get<{ character?: Record<string, unknown> }>(`save:${safeName(targetName)}`);
             const targetChar = targetSave?.character;
-            if (targetPresence) war = await warBetween(identity.name, targetChar, targetPresence.sector);
+            if (targetPresence && !road) war = await warBetween(identity.name, targetChar, targetPresence.sector);
             // In a Card or Pet war the two sides fight in the war's own game. A
             // shinobi fight here would score nothing for the war, so it never
             // starts. The client normally routes there itself

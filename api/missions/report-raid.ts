@@ -122,7 +122,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (session.status !== 'done' || !session.winner) {
                 return res.status(409).json({ error: 'Battle not yet decided.' });
             }
-            if (!pvpSessionMayGrantProgress(session) || session.rewardAuthority !== 'world') {
+            if (session.firstPactRoad || !pvpSessionMayGrantProgress(session) || session.rewardAuthority !== 'world') {
                 return res.status(409).json({ error: 'This battle is not an authorized world raid.' });
             }
             // An NPC duel is no raid (claim-rewards.ts and _terminal-world-raid.ts skip

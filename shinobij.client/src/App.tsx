@@ -2221,7 +2221,7 @@ export default function App() {
         if (incoming.battleId) {
             setPvpBattleId(incoming.battleId);
             setPvpRole("p2");
-            setPvpBattleContext({ mode: incoming.mode, clanWarPoints: incoming.clanWarPoints, sectorAttack: true, raidKind: "defense", sector: currentSector, kageChallengeId: incoming.kageChallengeId, kageVillage: incoming.kageVillage });
+            setPvpBattleContext({ mode: incoming.mode, clanWarPoints: incoming.clanWarPoints, sectorAttack: true, ...(incoming.firstPactRoad ? {firstPactRoad:true} : {raidKind:"defense",sector:currentSector}), kageChallengeId: incoming.kageChallengeId, kageVillage: incoming.kageVillage });
             setScreen("pvpBattle");
         } else {
             // Legacy challenge missing a server battleId — refuse to fall through
@@ -5723,7 +5723,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "petArena" && character && <PetArena character={character} updateCharacter={setCharacter} allServerPlayers={allServerPlayers} setScreen={setScreen} returnScreen={petHomeReturnScreen} sharedImages={sharedImages} duelChallenges={duelChallenges} setDuelChallenges={setDuelChallenges} pendingPetBattleOpponent={pendingPetBattleOpponent?.wanderer ? null : pendingPetBattleOpponent} onPendingPetBattleStarted={() => setPendingPetBattleOpponent(null)} pendingArenaMatch={pendingArenaMatch} onPendingArenaMatchStarted={() => setPendingArenaMatch(null)} pendingArenaResponse={pendingArenaResponse} onArenaResponseHandled={() => { if (pendingArenaResponse) void clearChallengeOnServer(pendingArenaResponse); setPendingArenaResponse(null); }} onClanWarBattleEnd={autoReportClanWarBattleResult} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onServerVersion={acceptExternalSaveVersion} onVersionedCharacter={(next, version, origin) => saveConflictAccountKey(next.name) === saveConflictAccountKey(origin) ? (commitVersionedCharacter(next, version) ? "accepted" : "stale") : "foreign"} />}
                 {!activeTriggeredEvent && screen === "petShowdown" && character && <PetShowdown character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} />}
                 {!activeTriggeredEvent && screen === "firstPact" && character && <FirstPact character={character} sharedImages={sharedImages} onHospital={() => navigate("hospital")} onExit={() => setScreen("centralHub")} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} onVersionedCharacter={commitVersionedCharacter}
-                    onWorldOpponent={name=>attackSectorPlayer({opponent:{name},character,isTraveling,creatorItems,creatorJutsus,savedBloodlines,currentSector,currentBiome,currentWeather,capturePvpCreateScope,installPvpRecovery,setPvpBattleId,setPvpRole,setPvpBattleContext,setPvpSeedSession,setRaidBattleKind,setScreen:next=>setScreen(next==='worldMap'?'firstPact':next)})}/>}
+                    onWorldOpponent={name=>attackSectorPlayer({firstPactRoad:true,opponent:{name},character,isTraveling,creatorItems,creatorJutsus,savedBloodlines,currentSector,currentBiome,currentWeather,capturePvpCreateScope,installPvpRecovery,setPvpBattleId,setPvpRole,setPvpBattleContext,setPvpSeedSession,setRaidBattleKind,setScreen:next=>setScreen(next==='worldMap'?'firstPact':next)})}/>}
                 {/* The Coliseum proper: the same arena, opened as a PAID bout. */}
                 {!activeTriggeredEvent && screen === "petColiseum" && character && <PetShowdown bout="arena" character={character} updateCharacter={setCharacter} setScreen={setScreen} sharedImages={sharedImages} onBattleActiveChange={setPetBattleActive} onFullscreenActiveChange={setPetFullscreenActive} pendingWanderer={pendingPetBattleOpponent?.wanderer ? pendingPetBattleOpponent : null} onPendingWandererStarted={() => setPendingPetBattleOpponent(null)} onVersionedCharacter={commitVersionedCharacter} />}
 
@@ -6143,6 +6143,7 @@ export default function App() {
                             onRewardClaim={handlePvpRewardClaim}
                             onCompletionConfirmed={() => setPvpCompletionConfirmed(true)}
                             onRankedSessionConfirmed={() => setPvpBattleContext(confirmRankedPvpContext)}
+                            onRoadSessionConfirmed={() => setPvpBattleContext(previous=>previous?.firstPactRoad?previous:{mode:'standard',sectorAttack:true,firstPactRoad:true})}
                             onExit={(target) => {
                                 preparePvpResultReturn(target, pvpBattleContext, currentSector, pvpOriginatingPlayerName);
                                 if (pvpBattleContext?.spectatingFromScreen === "arenaDistrict") setReturnToSpectateTab(true);

@@ -256,6 +256,7 @@ export function PvpBattleScreen({
     onLoss,
     onCompletionConfirmed,
     onRankedSessionConfirmed,
+    onRoadSessionConfirmed,
     onExit,
     returnTarget = "battleArena",
     returnLabel = "Return to Arena",
@@ -295,6 +296,7 @@ export function PvpBattleScreen({
     onCompletionConfirmed?: () => void;
     /** Repair old/missing browser return context from the sealed session. */
     onRankedSessionConfirmed?: () => void;
+    onRoadSessionConfirmed?: () => void;
     onExit?: (target: Screen) => void;
     /** Exact origin to restore after the settled result is acknowledged. */
     returnTarget?: Screen;
@@ -321,6 +323,9 @@ export function PvpBattleScreen({
     useEffect(() => {
         if (serverPlayerRanked && !spectatorOrigin && isAccountSessionCurrent()) onRankedSessionConfirmed?.();
     }, [serverPlayerRanked, spectatorOrigin, onRankedSessionConfirmed, isAccountSessionCurrent]);
+    useEffect(() => {
+        if (session?.firstPactRoad && !spectatorOrigin && isAccountSessionCurrent()) onRoadSessionConfirmed?.();
+    }, [session?.firstPactRoad, spectatorOrigin, onRoadSessionConfirmed, isAccountSessionCurrent]);
     // Items are live for real fighters in casual PvP (consumable authority v2:
     // the server seals the budget from the save and deducts at settlement).
     // They stay off only for a v1 session still in flight from before the

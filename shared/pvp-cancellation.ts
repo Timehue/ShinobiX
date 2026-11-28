@@ -46,7 +46,7 @@ type CancellableDuel = {
  * Ranked and Kage duels keep their own rules.
  */
 function hasUnstartedCasualDuelState(session: CancellableDuel): boolean {
-    return !((session.rewardAuthority !== 'world' && session.rewardAuthority !== 'challenge' && session.rewardAuthority !== 'clan-war')
+    return !((session.rewardAuthority !== 'world' && session.rewardAuthority !== 'road' && session.rewardAuthority !== 'challenge' && session.rewardAuthority !== 'clan-war')
         || session.ranked === true || session.rankedKind !== undefined
         || session.playerRankedAuthorityVersion !== undefined
         || session.kageDuelAuthority
