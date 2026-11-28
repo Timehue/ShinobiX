@@ -160,6 +160,12 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         const progress={...createFirstPactProgress(),journey},key='first-pact:'+player;
         await kv.del('pet-encounter-active:'+player);
         await kv.set(key,progress);
+        const healthy=await kv.get<{character:Json}>('save:'+player);
+        assert.ok(healthy);
+        await kv.set('save:'+player,{...healthy,character:{...healthy.character,hospitalized:true}});
+        await assert.rejects(openMeadowBinding(player,area,slot,0),/hospital/);
+        assert.equal(await kv.get('pet-encounter-active:'+player),null);
+        await kv.set('save:'+player,healthy);
         await assert.rejects(openMeadowBinding(player,area,5,0));
         await kv.set(key,{...progress,journey:{...journey,position:{area,x:x+8,y}}});
         await assert.rejects(openMeadowBinding(player,area,slot,0));

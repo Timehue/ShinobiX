@@ -183,10 +183,11 @@ export async function actJourney(playerName: string, character: Record<string,un
             },now);
         }
         const id=!isIncapacitated(character)&&dischargedJourneySession(character);
-        if(!id||!p.journey||p.journey.returnedFromHospital===id)return p;
+        if(!id||!p.journey||p.journey.returnedFromHospital===id||await pendingMeadowBinding(playerName,p))return p;
+        const dischargeRevision=p.journey.revision;
         return updateFirstPactProgress(playerName,latest=>{
             const j=latest.journey;
-            if(!j||j.returnedFromHospital===id)return latest;
+            if(!j||j.returnedFromHospital===id||j.revision!==dischargeRevision)return latest;
             return {...latest,journey:{...j,revision:j.revision+1,position:{...j.refuge},returnedFromHospital:id}};
         });
     }
@@ -211,7 +212,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 if(typeof body.restingKey!=='string'||!j.party.includes(body.restingKey)||j.party.includes(recruit))
                     throw new JourneyError('Choose which traveling companion will rest at the bowls.');
                 const party=j.party.map(key=>key===body.restingKey?recruit:key);
-                next={...chooseJourneyParty(j,party,journeyOptions(character,j)),lastResult:null};
+                next={...chooseJourneyParty(j,party,journeyOptions(character,j),character.pets),lastResult:null};
             }else if(j.drillResult && j.drillResult.sessionId===body.sessionId)next={...j,drillResult:undefined};
             else if(j.lastResult && j.lastResult.sessionId===body.sessionId)next={...j,lastResult:null};
         }else if(action==='journey-visit-lobby'){
@@ -261,7 +262,7 @@ export async function actJourney(playerName: string, character: Record<string,un
                 const site=nearbyJourneySite(j,body.site);
                 if(site.kind!=='refuge' && site.kind!=='party')throw new JourneyError('Change companions at home or a healer house.');
                 if(!j.scenes.includes('doorstep'))throw new JourneyError('Talk to Mara at the slipway first.');
-                next=action==='journey-party'?chooseJourneyParty(j,body.party,journeyOptions(character,j)):allocateJourneyGrowth(j,body.key,body.allocation,character);
+                next=action==='journey-party'?chooseJourneyParty(j,body.party,journeyOptions(character,j),character.pets):allocateJourneyGrowth(j,body.key,body.allocation,character);
                 const a=journeyArea(j.position.area)!;
                 if(a.kind==='rest')next={...next,refuge:{area:a.id,x:4,y:5}};
             }else throw new JourneyError('Unknown journey action.',400);

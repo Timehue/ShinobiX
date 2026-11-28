@@ -1183,7 +1183,7 @@ test('Kes offers an optional shinobi drill, summons on her turn, and a refreshed
 test('a field knockout goes through hospital checkout and restores the saved refuge once',async()=>{
     const name='pactfieldpatient',area='floodbell-town',start=newJourney();
     const site=journeyArea(area)!.sites.find(s=>s.kind==='drill')!;
-    const character={name,level:50,hp:1,maxHp:30,chakra:30,maxChakra:30,stamina:30,maxStamina:30,ryo:10000,pets:[]};
+    const character={name,level:50,hp:1,maxHp:30,chakra:30,maxChakra:30,stamina:30,maxStamina:30,ryo:10000,pets:[],pvpShieldUntil:100};
     const refuge={area:'floodbell-rest',x:4,y:5};
     await kv.set('save:'+name,{_saveVersion:1,character});
     await kv.set('first-pact:'+name,{...createFirstPactProgress(),journey:{...start,refuge,scene:null,
@@ -1205,9 +1205,10 @@ test('a field knockout goes through hospital checkout and restores the saved ref
     const patient=await save();
     assert.equal(patient.hospitalized,true);
     assert.equal(Number(patient.hospitalizedUntil)-Number(patient.hospitalizedAt),60_000);
-    assert(Number(patient.pvpShieldUntil)>Number(patient.hospitalizedUntil));
+    assert.equal(patient.pvpShieldUntil,character.pvpShieldUntil);
     assert.deepEqual(patient.firstPactHospitalReturn,{sessionId,admittedAt:patient.hospitalizedAt});
     await assert.rejects(world.actJourney(name,patient,{action:'journey-refuge',revision:recovered.revision}),/hospital/);
+    await assert.rejects(battle.beginJourneyFight(name,{revision:recovered.revision},60),/hospital/);
     const {issuePlayerToken}=await import('../_auth.js');
     const {default:heal}=await import('../player/heal.js');
     let status=0;
@@ -1338,13 +1339,35 @@ test('world arrival takes precedence over a hidden journey tab until the travele
     assert.equal(presence.journeyChallengeLocation(player,rival,now+100),null);
     presence.visitJourney(player,'foreground',road,now+200);
     presence.visitJourney(rival,'other',road,now+200);
-    assert.equal(presence.isJourneyKeepalive(player,'hidden',now+250),false);
+    const {isAccountOnlyPresence,presenceForTransport}=await import('../../shared/account-presence.js');
+    assert.equal(isAccountOnlyPresence({sector:1,journeyTab:'foreground'}),false);
+    assert.equal(isAccountOnlyPresence({sector:1,accountOnly:true}),false);
     const shellBeat=onlineStore.upsert({name:player,sector:1,character:{name:player},
-        journeyKeepalive:presence.isJourneyKeepalive(player,'foreground',now+250)});
+        accountOnly:isAccountOnlyPresence(presenceForTransport({journeyTab:'foreground',sector:1}))});
     assert.equal(shellBeat.lastWorldSeenAt,now);
     assert.equal(presence.journeyChallengeLocation(player,rival,now+300),'allowed');
     presence.heartbeatJourney(player,'hidden',road,now+44000,{});
     assert.equal(presence.journeyChallengeLocation(player,rival,now+46000),null);
+});
+
+test('journey saves survive later progress envelope versions', async()=>{
+    const {normalizeFirstPactProgress,FIRST_PACT_PROGRESS_VERSION}=await import('../../shared/first-pact-contract.js');
+    const journey={...newJourney(),revision:27,cleared:['floodbell-handler']};
+    const original={...createFirstPactProgress(),journey};
+    for(const version of [10,FIRST_PACT_PROGRESS_VERSION+1]){
+        const read=normalizeFirstPactProgress({...original,version});
+        assert.deepEqual(normalizeFirstPactProgress(read).journey,journey);
+    }
+    assert.equal(normalizeFirstPactProgress({...original,version:9}).journey,undefined);
+});
+
+test('changing the party keeps earned levels for owned and finalist pets and drops departed pets',()=>{
+    const choice={key:'owned:active',owned:true,species:'standard-0',name:'Active',image:''};
+    const keys=['owned:active','owned:resting','owned:former','owned:finalist'];
+    const journey={...newJourney(),members:keys.map(key=>({key,level:37})),finalists:['owned:finalist']};
+    const next=chooseJourneyParty(journey,[choice.key],[choice],[{id:'active'},{id:'resting'}]);
+    assert.deepEqual(next.members,journey.members.filter(m=>m.key!=='owned:former'));
+    assert.deepEqual(chooseJourneyParty(next,[choice.key],[choice],[{id:'active'},{id:'resting'}]).members,next.members);
 });
 
 test('each road retains its roster and spent slots until UTC midnight across area changes',async()=>{
@@ -1399,6 +1422,16 @@ test('a pending binding blocks a handler fight and a refuge save releases its or
     await kv.set(proofKey,{token});
     await assert.rejects(battle.beginJourneyFight(player,{revision:j.revision},60),/Finish the wild encounter/);
     assert.deepEqual(await readActivePetEncounter(player),active);
+    const discharge={lastDischargeAt:123,firstPactHospitalReturn:{sessionId:'drill',admittedAt:100,dischargedAt:123}};
+    const resumed=(await world.actJourney(player,discharge,{action:'journey-state'})).journey!;
+    assert.deepEqual(resumed.position,j.position);
+    assert.equal(resumed.returnedFromHospital,undefined);
+    assert.deepEqual(await readActivePetEncounter(player),active);
+    await kv.del(pointerKey);
+    const returned=(await world.actJourney(player,discharge,{action:'journey-state'})).journey!;
+    assert.equal(returned.returnedFromHospital,'drill');
+    assert.deepEqual(returned.position,j.refuge);
+    await kv.set(pointerKey,active);
     await kv.set('first-pact:'+player,{...progress,journey:{...j,position:j.refuge,wildVisit:{enteredAt:Date.now(),slots:{}}}});
     assert.equal(await readActivePetEncounter(player),null);
     assert.equal(await kv.get(pointerKey),null);

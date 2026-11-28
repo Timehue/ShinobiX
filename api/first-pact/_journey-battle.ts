@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
+import { isIncapacitated } from '../_elapsed-state.js';
 import { firstPactStateKey, updateFirstPactProgress } from './_state.js';
 import { firstPactMirrorRoster, normalizeFirstPactProgress } from '../../shared/first-pact-contract.js';
 import { JOURNEY_REPLAYS, journeyBattleFormat, journeyEncounter, journeyMayFight, recordJourneyResult, winningJourneyLevels, type JourneyArtGain, type JourneyEncounter, type JourneyFight, type JourneyProgress, type JourneyTrainingNews, type WickMoment } from '../../shared/first-pact-journey.js';
@@ -135,6 +136,9 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
         const progress=normalizeFirstPactProgress(raw);
         const j=progress.journey;
         if(!j)throw new JourneyError('Enter the crossing first.');
+        const saveKey='save:'+playerName;
+        const save=await kv.get<{character:Record<string,unknown>}>(saveKey);
+        if(isIncapacitated(save?.character))throw new JourneyError('Recover at the hospital before starting a battle.');
         const replay=body.replayMode==='hard'||body.replayMode==='unbroken'?body.replayMode:undefined;
         if(j.drill||j.spar||(j.lobbyReturn&&!replay))throw new JourneyError('Return to the journey before challenging this handler.');
         if(j.fight){
@@ -156,8 +160,6 @@ export async function beginJourneyFight(playerName: string, body: Record<string,
             if(replay==='unbroken'&&JOURNEY_REPLAYS[j.unbrokenRound??0]!==encounter.id)throw new JourneyError('Finish your current Unbroken round first.');
         }else if(!journeyMayFight(j,encounter))throw new JourneyError('This opponent is not ready to fight.');
         if(site?.scene&&!j.scenes.includes(site.scene))throw new JourneyError('Speak with the keeper first.');
-        const saveKey='save:'+playerName;
-        const save=await kv.get<{character:Record<string,unknown>}>(saveKey);
         if(!save || !(Number(save.character.level)>=FIRST_PACT_MIN_LEVEL))throw new JourneyError('The crossing opens at level 50.',403);
         const team=replay?courtTeam(j,body.petIds,save.character):journeyTeam(j,body.petIds,save.character);
         const sessionId=randomUUID().replaceAll('-','');

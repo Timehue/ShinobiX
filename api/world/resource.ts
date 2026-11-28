@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, parseJsonBody } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
@@ -43,6 +44,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!['nodes', 'status', 'start', 'resolve', 'cancel', 'equip', 'refine'].includes(String(action))) return res.status(400).json({ error: 'Unknown Outpost action.' });
     const id = typeof body.requestId === 'string' ? body.requestId : '';
     if (action !== 'nodes' && action !== 'status' && action !== 'equip' && !/^[A-Za-z0-9_-]{16,80}$/.test(id)) return res.status(400).json({ error: 'A valid attempt ID is required.' });
+    if (action !== 'status' && action !== 'nodes') endJourneyForWorldAction(identity.name);
     const node = gatherNode(body.nodeId);
     // A quest site (api/quests/_sites.ts): the same gathering, but the attempts
     // are the player's own, so it takes no shared claim and no sector pool slot.

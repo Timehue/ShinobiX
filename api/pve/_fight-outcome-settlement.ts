@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { PVP_RAID_SHIELD_MS } from '../pvp/_vitals-settlement.js';
 import { recordSoloPveLifecycle } from '../solo-pve/_telemetry.js';
 import { kv } from '../_storage.js';
 import {
@@ -192,7 +191,6 @@ export function applyPveOutcomeWithReceipt(params: {
     if(!legacyReplay && isSoloPveSession(params.session) && params.session.encounter.kind==='first-pact-drill'
         && settledCharacter.hospitalized && settledCharacter.hospitalizedAt===params.now){
         settledCharacter.firstPactHospitalReturn={sessionId:params.session.sessionId,admittedAt:params.now};
-        settledCharacter.pvpShieldUntil=Math.max(Number(settledCharacter.pvpShieldUntil)||0,params.now+PVP_RAID_SHIELD_MS);
     }
     // Caravan sessions are created only from the real current pools and held
     // behind the normal battle lock. Their terminal record includes legitimate

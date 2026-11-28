@@ -9,6 +9,7 @@ import { isIncapacitated } from '../_elapsed-state.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, safeName } from '../_utils.js';
+import { endJourneyForWorldAction } from '../first-pact/_journey-presence.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -77,6 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Not your exploration.' });
+        endJourneyForWorldAction(playerName);
         const durableKey = worldExploreAuthorityKey(playerName, requestId);
         const durable = cleanWorldExploreAuthorityReceipt(await kv.get(durableKey));
         if (durable && (durable.playerName.toLowerCase() !== playerName.toLowerCase()

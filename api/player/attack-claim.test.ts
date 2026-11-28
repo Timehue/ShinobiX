@@ -83,6 +83,36 @@ beforeEach(() => {
     for (const player of onlineStore.list()) onlineStore.remove(player.name);
 });
 
+test('world exploration resumes world duel admission across a journey read and account heartbeat', async () => {
+    const { newJourney } = await import('../../shared/first-pact-journey.js');
+    const { createFirstPactProgress } = await import('../../shared/first-pact-contract.js');
+    const { visitJourney, journeyChallengeLocation } = await import('../first-pact/_journey-presence.js');
+    const explore = (await import('../world/explore.js')).default as unknown as typeof attackHandler;
+    const state = (await import('../first-pact/state.js')).default as unknown as typeof attackHandler;
+    const heartbeat = (await import('./heartbeat.js')).default as unknown as typeof attackHandler;
+    const raider = nextRaider(), traveler = 'returningtraveler', sector = 12;
+    await place(raider, sector, 50);
+    await place(traveler, sector, 50);
+    const journey = { ...newJourney(), position: { area: 'floodbell-road', x: 58, y: 32 } };
+    await kvStore.set('first-pact:'+traveler, { ...createFirstPactProgress(), journey });
+    const arrival = onlineStore.get(traveler)!.lastSeenAt + 1;
+    visitJourney(traveler, 'road', journey, arrival);
+    assert.ok(journeyChallengeLocation(raider, traveler, arrival));
+    const result = await post(explore, traveler, { playerName:traveler, sector, requestId:'resumeworldexplore001' }, nextIp());
+    assert.equal(result.statusCode, 200, JSON.stringify(result.body));
+    assert.equal(journeyChallengeLocation(raider, traveler), null);
+    const read = await post(state, traveler, {playerName:traveler, action:'journey-state',tab:'road'}, nextIp());
+    assert.equal(read.statusCode,200,JSON.stringify(read.body));
+    assert.equal(journeyChallengeLocation(raider, traveler), null);
+    visitJourney(traveler,'road',journey);
+    assert.equal(journeyChallengeLocation(raider, traveler), null);
+    const beat = await post(heartbeat, traveler, {name:traveler, sector, journeyTab:'road'}, nextIp());
+    assert.equal(beat.statusCode,200,JSON.stringify(beat.body));
+    const claim = await post(attackHandler, raider, {targetName:traveler, attacker:{name:raider}}, nextIp());
+    assert.equal(claim.statusCode,200,JSON.stringify(claim.body));
+    assert.equal((onlineStore.get(traveler)?.pendingAttacker as {name?:string})?.name, raider);
+});
+
 test('attack: a co-located target is claimable, and the claim is what marks them engaged', async () => {
     const raider = nextRaider();
     await place(raider, 12, 40);

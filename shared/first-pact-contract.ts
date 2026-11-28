@@ -706,7 +706,7 @@ export function normalizeFirstPactProgress(value: unknown, now = Date.now()): Fi
     return {
         version: FIRST_PACT_PROGRESS_VERSION,
         enteredAt: finiteInt(source.enteredAt, now, 0, Number.MAX_SAFE_INTEGER),
-        ...(source.version === 10 && source.journey && typeof source.journey === 'object'
+        ...(typeof source.version === 'number' && source.version >= 10 && source.journey && typeof source.journey === 'object'
             ? { journey: source.journey as JourneyProgress } : {}),
         lastVisitedAt: finiteInt(source.lastVisitedAt, now, 0, Number.MAX_SAFE_INTEGER),
         chapter: finiteInt(source.chapter, 0, 0, 4) as 0 | 1 | 2 | 3 | 4,

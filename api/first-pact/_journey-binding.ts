@@ -11,6 +11,7 @@ import {GROVE_AREA, GROVE_CLEARING, groveDay} from '../../shared/first-pact-grov
 import {rollOwnedPetTrait} from '../pet/_owned-pet.js';
 import {petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS} from '../pet/_encounter-pointer.js';
 import {readActivePetEncounter} from '../pet/_active-encounter.js';
+import {isIncapacitated} from '../_elapsed-state.js';
 
 export async function pendingMeadowBinding(player:string, progress:FirstPactProgress) {
     const slots=progress.journey?.wildVisit?.slots;
@@ -27,6 +28,9 @@ export async function openMeadowBinding(player:string, area:unknown, rawSlot:unk
 async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revision:unknown,now:number) {
     const key=firstPactStateKey(player),stored=await kv.get<FirstPactProgress>(key),j=stored?.journey;
     if(!j || area!==j.position.area || typeof rawSlot!=='number')throw new JourneyError('This trail is no longer here.');
+    const saveKey='save:'+player;
+    const save=await kv.get<{character:Record<string,unknown>}>(saveKey);
+    if(!save?.character || isIncapacitated(save.character,now))throw new JourneyError('Recover at the hospital before approaching a wild pet.');
     const grove=area===GROVE_AREA;
     if(grove && (!j.finalists?.length || rawSlot!==0 || !j.groveVisitor))throw new JourneyError('The keeper has closed the gate.');
     const animal=meadowSlot(j.position.area,rawSlot,j.wildVisit?.rareSlots,j.wildVisit?.templates);
@@ -59,6 +63,7 @@ async function claimMeadowSlot(player:string,area:unknown,rawSlot:unknown,revisi
     if(await readActivePetEncounter(player))throw new JourneyError('Finish your current encounter or try approaching again.');
     if(!kv.compareSetMany)throw new JourneyError('Wild encounters are temporarily unavailable.',503);
     const ok=await kv.compareSetMany([
+        {op:'assert',key:saveKey,expected:save},
         {op:'cas',key,expected:stored,value:progress,ex:FIRST_PACT_STATE_TTL_SECONDS},
         {op:'cas',key:petEncounterActiveKey(player),expected:null,value:{...proof,outcome:'hit'},ex},
         {op:'cas',key:'pet-encounter:'+player+':'+token,expected:null,value:proof,ex},

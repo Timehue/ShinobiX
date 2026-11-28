@@ -45,7 +45,7 @@ import {
 } from "./_exhibition.js";
 import { settlePendingRunBattle } from "./_pending-run-battle.js";
 import { actJourney, previousCourtBattle } from './_journey-world.js';
-import { heartbeatJourney, leaveJourney, visitJourney } from './_journey-presence.js';
+import { heartbeatJourney, leaveJourney, readJourneyRoster, visitJourney } from './_journey-presence.js';
 import { answerRoadInvite, inviteOnRoad, roadInvitation } from './_journey-spar.js';
 import { JourneyError, journeyOptions, requireCourtRegistrar } from './_journey-party.js';
 import { journeyCompanionRecords } from './_journey-battle.js';
@@ -405,7 +405,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ok: true,
             progress,
             ...(action.startsWith('journey-') ? { journeyChoices: journeyOptions(grantedCharacter ?? character,progress.journey) } : {}),
-            ...(action.startsWith('journey-') && progress.journey && tab ? {roster:visitJourney(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
+            ...(action.startsWith('journey-') && progress.journey && tab ? {roster: action==='journey-state'
+                ? readJourneyRoster(playerName,progress.journey,Date.now())
+                : (action==='journey-enter'?visitJourney:heartbeatJourney)(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
             ...(['journey-state','journey-enter'].includes(action)?{binding:await pendingMeadowBinding(playerName,progress)}:{}),
             ...(exhibition ? { exhibition } : {}),
             ...(mainReplayed === undefined && aftermathReplayed === undefined

@@ -47,11 +47,17 @@ export function journeyOptions(character: SavePet, journey?: JourneyProgress): J
     }
     return options;
 }
-export function chooseJourneyParty(j: JourneyProgress, keys: unknown, choices: JourneyChoice[]) {
+export function chooseJourneyParty(j: JourneyProgress, keys: unknown, choices: JourneyChoice[], ownedPets: unknown = []) {
     const selected = resolveJourneyParty(keys, choices);
     if (typeof selected === 'string') throw new JourneyError(selected);
     const party = selected.map(p => p.key);
-    return { ...j, party, members: [...j.members, ...party.filter(key => !j.members.some(m => m.key === key)).map(key => ({ key, level: 1 }))] };
+    const retained = new Set([...choices.map(choice => choice.key), ...(j.finalists ?? [])]);
+    if (Array.isArray(ownedPets)) for (const pet of ownedPets) {
+        if (typeof pet?.id === 'string') retained.add('owned:' + pet.id);
+    }
+    const members = new Map(j.members.filter(member => retained.has(member.key)).map(member => [member.key, member]));
+    for (const key of party) if (!members.has(key)) members.set(key, { key, level: 1 });
+    return { ...j, party, members: [...members.values()] };
 }
 export function buildJourneyMember(choice: JourneyChoice, member: JourneyMember, character: SavePet): Pet {
     const template = canonicalPetTemplate(choice.species);

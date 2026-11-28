@@ -70,7 +70,7 @@ import { imageCategoriesForScreen } from "./lib/screen-image-categories";
 import { useImageCategoryHydration } from "./lib/image-category-hydration";
 import { STUDIO_SCREEN_PRESENTATION } from "./lib/studio-screen-presentation";
 import { isRealtimePresenceLive, updateRealtimePresence, usePresenceSocket } from "./lib/use-presence-socket";
-import { journeyTab } from "./lib/journey-tab";
+import { journeyTab, presenceForTransport } from "./lib/journey-tab";
 import { observeRoadPosition, useRoadPositionHeartbeat } from "./lib/road-position-confirmation";
 import { heartbeatRosterFields } from "./lib/heartbeat-roster";
 import { useViewportContract } from "./lib/use-viewport-contract";
@@ -1852,7 +1852,7 @@ export default function App() {
                 const res = await fetch('/api/player/heartbeat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(presenceBody),
+                    body: JSON.stringify(presenceForTransport(presenceBody)),
                     signal: AbortSignal.timeout(12000),
                 });
                 if (!res.ok) { if (heartbeatIsCurrent()) markSectorRosterUnavailable(presenceBody.sector); return; }

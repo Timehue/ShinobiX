@@ -143,6 +143,7 @@ function Journey(props:Props){
         if(alive.current&&stillCurrent()){setConcession({pending:false,error:null});setBattle({state,resumed});}
     },[]);
     const tab=journeyTab('firstPact'),[roster,setRoster]=useState<RoadRoster|null>(null);
+    const enteredFor=useRef('');
     const [peer,setPeer]=useState(''),[invitation,setInvitation]=useState<Reply['invitation']>(null),[inviteSent,setInviteSent]=useState('');
     useEffect(()=>{apply.current=onVersionedCharacter;},[onVersionedCharacter]);
     const adopt=useCallback((data:Reply)=>{
@@ -176,9 +177,12 @@ function Journey(props:Props){
             if(active)timer=setTimeout(heartbeat,isRealtimeConnected()?12_000:2500);
         }
         timer=setTimeout(heartbeat,2500);
-        const resume=()=>{if(!document.hidden && latest.current?.progress.journey && !lock.current)setRetry(n=>n+1);};
+        const resume=()=>{if(!document.hidden && latest.current?.progress.journey && !lock.current){
+            enteredFor.current='';setRetry(n=>n+1);
+        }};
         document.addEventListener('visibilitychange',resume);
-        return()=>{active=false;clearTimeout(timer);cancel();document.removeEventListener('visibilitychange',resume);
+        window.addEventListener('online',resume);
+        return()=>{active=false;clearTimeout(timer);cancel();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);
             if(latest.current?.progress.journey)void post('leave').catch(()=>{});};
     },[post]);
     useEffect(()=>{
@@ -189,7 +193,14 @@ function Journey(props:Props){
         if(character.level>=FIRST_PACT_MIN_LEVEL)void (async()=>{
             try{
                 const stored=await post('state');
-                const data=stored.previousBattle||stored.progress.journey?stored:await post('enter');
+                if(!current)return;
+                let data=stored;
+                if(!stored.previousBattle && (!stored.progress.journey || (!document.hidden && enteredFor.current!==character.name))){
+                    const arrival=await post('enter');
+                    if(!current)return;
+                    enteredFor.current=character.name;
+                    data=stored.progress.journey?{...stored,roster:arrival.roster}:arrival;
+                }
                 if(!current)return;
                 adopt(data);
                 const id=data.previousBattle??data.progress.journey?.fight?.sessionId;

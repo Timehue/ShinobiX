@@ -185,6 +185,7 @@ export class MemoryOnlineStateStore implements OnlineStateStore {
         if (player.travelDestinationWorldPosition) player.movementSeq = (player.movementSeq ?? 0) + 1;
         player.travelingUntil = arrivalAt;
         player.lastWorldSeenAt = player.lastSeenAt = this.now();
+        if (player.sector > 0) player.lastFieldActionAt = player.lastSeenAt;
         this.settledTravelKeys.delete(key);
         this.settleMaturedTravel(key, player, this.now());
         if (this === onlineStore) refreshOnlinePresence();
@@ -271,7 +272,8 @@ export class MemoryOnlineStateStore implements OnlineStateStore {
                 prev && !prev.locationUnverified && this.isFresh(prev, now) ? prev.playerModel : entry.restoredPlayerModel,
             starterWorldModel: entry.restoredStarterWorldModel ?? prev?.starterWorldModel,
             lastSeenAt: now,
-            lastWorldSeenAt: entry.journeyKeepalive ? prev?.lastWorldSeenAt ?? prev?.lastSeenAt ?? 0 : now,
+            lastWorldSeenAt: entry.accountOnly ? prev?.lastWorldSeenAt ?? prev?.lastSeenAt ?? 0 : now,
+            lastFieldActionAt: sector > 0 && prev?.sector ? prev.lastFieldActionAt : undefined,
             connectedAt: prev?.connectedAt ?? now,
             // pendingAttacker survives a refresh — only attack/clear-attack touch it.
             pendingAttacker: prev?.pendingAttacker ?? null,
@@ -516,6 +518,7 @@ export class MemoryOnlineStateStore implements OnlineStateStore {
         p.tile = tile;
         p.movementSeq = (p.movementSeq ?? 0) + 1;
         p.lastWorldSeenAt = p.lastSeenAt = this.now();
+        if (p.sector > 0) p.lastFieldActionAt = p.lastSeenAt;
         if (this === onlineStore) refreshOnlinePresence();
         return p;
     }
@@ -543,6 +546,7 @@ export class MemoryOnlineStateStore implements OnlineStateStore {
             p.gaitPresentation = gaitPresentation;
         }
         p.lastWorldSeenAt = p.lastSeenAt = this.now();
+        if (p.sector > 0) p.lastFieldActionAt = p.lastSeenAt;
         if (this === onlineStore) refreshOnlinePresence();
         return p;
     }

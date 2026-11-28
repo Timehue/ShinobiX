@@ -19,9 +19,6 @@ function currentVisit(name:string,now:number){
     }
     return visit;
 }
-export function isJourneyKeepalive(name:string,tab:unknown,now:number){
-    return typeof tab==='string' && tab.length>0 && currentVisit(name,now)?.tab===tab;
-}
 export function journeyOccupied(j:JourneyProgress):boolean{
     if(j.scene||j.fight||j.drill||j.spar)return true;
     const {area,x,y}=j.position,map=journeyArea(area);
@@ -45,6 +42,19 @@ export function leaveJourney(name:string,tab:string,now=Date.now()){
     if(!visit||visit.tab!==tab)return;
     visits.delete(key);broadcast(visit.area,key,now);
 }
+export function endJourneyForWorldAction(name:string,source:'activity'|'presence'='activity',now=Date.now()){
+    const key=safeName(name),visit=visits.get(key);
+    const player=onlineStore.get(key,now);
+    const activeField=player?.lastFieldActionAt!==undefined && player.lastFieldActionAt+timeout>=now;
+    if(player && player.sector>0 && (source==='activity' || visit || activeField)){
+        player.lastWorldSeenAt=player.lastFieldActionAt=now;
+    }
+    if(visit){visits.delete(key);broadcast(visit.area,key,now);}
+}
+export function readJourneyRoster(name:string,j:JourneyProgress,now:number):RoadRoster {
+    const key=safeName(name),area=j.position.area;
+    return currentVisit(key,now)?.area===area ? roster(key,area,now) : {area,travelers:[]};
+}
 /** A keepalive can extend only the same tab's current visit. */
 export function heartbeatJourney(name:string,tab:string,j:JourneyProgress,now:number,character:Record<string,unknown>){
     const visit=currentVisit(name,now);
@@ -53,8 +63,9 @@ export function heartbeatJourney(name:string,tab:string,j:JourneyProgress,now:nu
 }
 export function visitJourney(name:string,tab:string,j:JourneyProgress,now=Date.now(),character?:Record<string,unknown>):RoadRoster{
     const key=safeName(name),old=visits.get(key),{area,x,y}=j.position;
+    const player=onlineStore.get(key,now);
+    if(player?.sector && player.lastFieldActionAt!==undefined && player.lastFieldActionAt+timeout>=now)return {area,travelers:[]};
     if(old&&old.revision>j.revision&&old.lastSeen+timeout>=now)return roster(key,old.area,now);
-    const player=onlineStore.get(key);
     const facing=old?.area!==area?'down':x<old.traveler.x?'left':x>old.traveler.x?'right':
         y<old.traveler.y?'up':y>old.traveler.y?'down':old.traveler.facing;
     const equipped=character?character.playerModel:player?.playerModel;

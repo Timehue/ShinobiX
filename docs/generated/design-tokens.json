@@ -2475,7 +2475,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
-            "line": 167
+            "line": 179
           }
         ]
       },
@@ -2600,7 +2600,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 227
+            "line": 235
           }
         ]
       },
@@ -3183,7 +3183,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 116
+            "line": 119
           },
           {
             "source": "shinobij.client/src/styles/central-hub-forge.css",
@@ -3396,7 +3396,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 219
+            "line": 226
           },
           {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
@@ -3453,6 +3453,10 @@
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
             "line": 140
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 167
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -3575,7 +3579,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 159
+            "line": 162
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
@@ -3634,7 +3638,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 155
+            "line": 158
           }
         ]
       },
@@ -3800,7 +3804,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 110
+            "line": 113
           }
         ]
       },
@@ -3921,6 +3925,10 @@
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 457
+          },
+          {
+            "source": "shinobij.client/src/styles/pet-battle-theme.css",
+            "line": 167
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
@@ -4215,7 +4223,7 @@
           },
           {
             "source": "shinobij.client/src/screens/first-pact/Journey.css",
-            "line": 179
+            "line": 186
           }
         ]
       },
