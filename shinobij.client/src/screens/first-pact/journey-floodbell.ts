@@ -5,7 +5,34 @@ import type { JourneyArea, Tile } from '../../../../shared/first-pact-journey-wo
 // The mask carries the road and banks. The paint retains its native brushwork as the player zooms.
 type Art = (key:string)=>HTMLImageElement|null;
 const ground=new Map<string,HTMLCanvasElement>();
-const palettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>();
+const palettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>(),gradedPalettes=new WeakMap<HTMLImageElement,HTMLCanvasElement[]>();
+/**
+ * Home Bank shares the slipway studies, whose water quarter is a blue-grey swell (mean RGB 99.5,111.1,105.7).
+ * The painted launch slip ends in green shallows (91.2,124.7,88.3, measured east of the jetty at tiles
+ * 35-38 by 41.5-45.5). Grading the open water onto the slip's colour removes the seam without a second file.
+ */
+/**
+ * The painted water quarters do not wrap: across their edges pixels change 1.2-2.5x more than
+ * inside, which shows as a grid on open water. Blend four copies offset by half a tile, each
+ * weighted to zero along its own seam, so the tile repeats without an edge.
+ */
+export function seamlessTile(pixels:{width:number;height:number;data:Uint8ClampedArray}){
+    const {width,height}=pixels,source=pixels.data.slice(),out=pixels.data;
+    const hx=width>>1,hy=height>>1;
+    const weight=(n:number,half:number)=>{const t=Math.abs(n+.5-half)/half;return t*t*(3-2*t);};
+    for(let y=0;y<height;y++){
+        const wy=weight(y,hy),y2=(y+hy)%height;
+        for(let x=0;x<width;x++){
+            const wx=weight(x,hx),x2=(x+hx)%width;
+            const a=(1-wx)*(1-wy),b=wx*(1-wy),c=(1-wx)*wy,d=wx*wy;
+            const k=(y*width+x)*4,kx=(y*width+x2)*4,ky=(y2*width+x)*4,kxy=(y2*width+x2)*4;
+            for(let ch=0;ch<3;ch++)out[k+ch]=a*source[k+ch]+b*source[kx+ch]+c*source[ky+ch]+d*source[kxy+ch];
+        }
+    }
+}
+export const waterGrades:Record<string,{from:readonly number[];to:readonly number[];contrast:number}|undefined>={
+    'home-bank':{from:[99.5,111.1,105.7],to:[91.2,124.7,88.3],contrast:1.25},
+};
 function canvas(width:number,height:number){
     const out=document.createElement('canvas');out.width=width;out.height=height;return out;
 }
@@ -16,10 +43,10 @@ function paintMaterial(ctx:CanvasRenderingContext2D,i:number,x:number,y:number,r
     ctx.translate(-(x*res%size),-(y*res%size));
     ctx.fillStyle=ctx.createPattern(source,'repeat')!;
     ctx.fillRect(0,0,res+size,res+size);ctx.restore();
-    if(i===0||i===2){
+    if(i===0||i===2||i===3&&source!==tide){
         // A second quilt at a different scale keeps neighbouring chunks from repeating in lockstep.
         const period=Math.round(size*1.43);
-        ctx.save();ctx.globalAlpha=i===0?.26:.16;ctx.scale(period/size,period/size);
+        ctx.save();ctx.globalAlpha=i===0?.26:i===3?.34:.16;ctx.scale(period/size,period/size);
         const u=x*res*size/period,v=y*res*size/period;
         ctx.translate(-u,-v);ctx.fillStyle=ctx.createPattern(source,'repeat')!;
         ctx.fillRect(u,v,res*size/period+1,res*size/period+1);ctx.restore();
@@ -48,23 +75,41 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
     const tide=town?art('lowbank-tide'):null;
     const moss=forest?art('wickbridge-ground'):null,understory=forest?art('lamp-walk-understory'):null;
     if(!base||!atlas||town&&!tide||forest&&(!moss||!understory))return false;
-    let materials=palettes.get(atlas);
+    const grade=kit?waterGrades[kit]:undefined,cache=grade?gradedPalettes:palettes;
+    let materials=cache.get(atlas);
     if(!materials){
-        materials=[];palettes.set(atlas,materials);
+        materials=[];cache.set(atlas,materials);
         const cw=Math.floor(atlas.naturalWidth/2),ch=Math.floor(atlas.naturalHeight/2);
         for(let i=0;i<4;i++){
-            const tile=canvas(cw,ch);
-            tile.getContext('2d')!.drawImage(atlas,i%2*cw,Math.floor(i/2)*ch,cw,ch,0,0,tile.width,tile.height);
+            const tile=canvas(cw,ch),ink=tile.getContext('2d')!;
+            ink.drawImage(atlas,i%2*cw,Math.floor(i/2)*ch,cw,ch,0,0,tile.width,tile.height);
+            if(i===3){
+                const pixels=ink.getImageData(0,0,cw,ch);
+                seamlessTile(pixels);
+                // A linear shift per channel keeps the water tile seamless and its ripples intact.
+                if(grade){
+                    const data=pixels.data;
+                    for(let k=0;k<data.length;k+=4)for(let c=0;c<3;c++)data[k+c]=grade.to[c]+(data[k+c]-grade.from[c])*grade.contrast;
+                }
+                ink.putImageData(pixels,0,0);
+            }
             materials.push(tile);
         }
     }
     const span=8,texels=sx*c.getTransform().a>64?96:64,res=span*texels,band=base.naturalHeight/4,density=base.naturalWidth/area.width,edge=span*density,extra=patch;
     let built=0;
-    for(let y=Math.max(0,Math.floor(top/span));y<Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));y++){
-        for(let x=Math.max(0,Math.floor(left/span));x<Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));x++){
+    const y0=Math.max(0,Math.floor(top/span)),y1=Math.min(Math.ceil(area.height/span),Math.ceil((top+h/sy)/span));
+    const x0=Math.max(0,Math.floor(left/span)),x1=Math.min(Math.ceil(area.width/span),Math.ceil((left+w/sx)/span));
+    // A wide view on a large monitor shows ~80 chunks. A fixed cache smaller than the view evicted
+    // chunks still on screen, so the low-resolution guide showed through as flat water and blurred blocks.
+    const capacity=Math.max(texels===96?24:48,(y1-y0)*(x1-x0)+8);
+    for(let y=y0;y<y1;y++){
+        for(let x=x0;x<x1;x++){
             const usePatch=extra&&(x+1)*span>patchX&&x*span<patchX+extra.width/density&&(y+1)*span>patchY&&y*span<patchY+extra.height/(4*density);
             const key=base.src+','+x+','+y+','+Number(!!usePatch)+','+texels;
             let chunk=ground.get(key);
+            // Least recently drawn chunks leave the cache first.
+            if(chunk){ground.delete(key);ground.set(key,chunk);}
             if(!chunk){
                 if(built>=1)continue;
                 built++;
@@ -102,11 +147,11 @@ export function drawRiverGround(c:CanvasRenderingContext2D,art:Art,restored:bool
                     }
                     dest.drawImage(layer,0,0);
                 }
-                while(ground.size>=(texels===96?24:48))ground.delete(ground.keys().next().value!);
+                while(ground.size>=capacity)ground.delete(ground.keys().next().value!);
                 ground.set(key,chunk);
             }
-            const x0=Math.round((x*span-left)*sx),y0=Math.round((y*span-top)*sy);
-            c.drawImage(chunk,x0,y0,Math.round(((x+1)*span-left)*sx)-x0,Math.round(((y+1)*span-top)*sy)-y0);
+            const px=Math.round((x*span-left)*sx),py=Math.round((y*span-top)*sy);
+            c.drawImage(chunk,px,py,Math.round(((x+1)*span-left)*sx)-px,Math.round(((y+1)*span-top)*sy)-py);
         }
     }
     return true;

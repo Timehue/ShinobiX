@@ -25,7 +25,7 @@ import { journeyArt,wildlifeDirectory } from './journey-art';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
 import type { loadWildModel } from './journey-wild-model';
 import { foragingAnimal, wildPose } from './journey-wild-motion';
-import { fieldInteraction, heading, walkToSite, type localAtlasMark } from './journey-directions';
+import { fieldApproach, fieldInteraction, heading, walkToSite, type localAtlasMark } from './journey-directions';
 
 const images=new Map<string,HTMLImageElement>();
 const finishedErrandFrames: Record<number, number> = {1:14, 7:15, 12:13};
@@ -53,7 +53,7 @@ import {GROVE_AREA} from '../../../../shared/first-pact-grove';
 import {paintGroveVisitor} from './journey-grove';
 
 type View={area:string;left:number;top:number;size:number;stepX:number};
-type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite};
+type FigureBounds = {left:number; right:number; top:number; bottom:number; wild?:number; peer?:string; site?:JourneySite; self?:boolean};
 type Facing='up'|'down'|'left'|'right';
 const keyHoldMs=350;
 type Stride=JourneyProgress['position'] & {from:Tile;start:number;duration:number;release?:()=>void};
@@ -252,7 +252,15 @@ export default function JourneyMap(props:Props){
         const site=fieldInteraction(a,j,position,selfLook.current);
         if(site)inspectNearbySite(site);
         else if(nearbyWild.current!==undefined && !walking.current)live.current.onWild(nearbyWild.current);
-    },[approachPosition,inspectNearbySite]);
+        else{
+            // A label in view answers E: walk up to it the way a tap does, then open it on arrival.
+            const ahead=fieldApproach(a,j,position);
+            if(!ahead)return;
+            const route=walkToSite(a,j,position,ahead).steps;
+            if(!route.length)return;
+            stopWalking();destination.current=ahead;pending.current=route;void step();
+        }
+    },[approachPosition,inspectNearbySite,step,stopWalking]);
     useLayoutEffect(()=>{
         const keys:Record<string,Facing>={ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowUp:'up',w:'up',ArrowRight:'right',d:'right'};
         let pressed='';
@@ -286,7 +294,8 @@ export default function JourneyMap(props:Props){
         function fieldAtlas(template:string){
             let image=fieldAtlases.get(template);
             if(!image){
-                if(fieldAtlases.size>=5)fieldAtlases.delete(fieldAtlases.keys().next().value!);
+                // Five wild slots plus a grove visitor. Headroom keeps a sheet on screen from being evicted.
+                if(fieldAtlases.size>=8)fieldAtlases.delete(fieldAtlases.keys().next().value!);
                 image=new Image();image.src=template.startsWith('/')?template:journeyArt[template]??wildlifeDirectory+template+'.webp';fieldAtlases.set(template,image);
             }
             return image.complete&&image.naturalWidth?image:null;
@@ -324,7 +333,9 @@ export default function JourneyMap(props:Props){
             previousPassages=j.passages;
             if(!live.current.locked&&(focusJourney!==j||focusAt!==target||focusLook!==selfLook.current)){
                 focusJourney=j;focusAt=target;focusLook=selfLook.current;
-                setFocusSite(fieldInteraction(a,j,[target.x,target.y],focusLook));
+                const at:Tile=[target.x,target.y];
+                // E prefers an animal in reach over walking to a farther label.
+                setFocusSite(fieldInteraction(a,j,at,focusLook)??(nearbyWild.current===undefined?fieldApproach(a,j,at):undefined));
             }
             const teleport=changedArea||!stride&&(p.x!==target.x||p.y!==target.y)&&Math.hypot(target.x-p.x,target.y-p.y)>1;
             const phase=stride&&!motion.matches?stridePhase(stride,now):1;
@@ -347,8 +358,12 @@ export default function JourneyMap(props:Props){
             const inset=fieldScenery[a.id]?.groundInset;
             const pad=shoreMargin(a.id);
             const overscan=room&&inset&&inset[1]<0&&inset[2]<0&&inset[3]>a.width&&inset[4]>a.height;
+            // A painting that covers the whole map also fills the screen. Fitting Gull Rock's edge-to-edge
+            // painting inside a wide or tall screen left bare bands beside the sea. Its tile layer
+            // still draws underneath: it carries the pier and the water behind the feathered edges.
+            const cover=overscan||room&&inset&&inset[1]<=0&&inset[2]<=0&&inset[1]+inset[3]>=a.width&&inset[2]+inset[4]>=a.height;
             const grove=a.id===GROVE_AREA;
-            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),overscan?w/inset[3]:0,overscan?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):grove?Math.max(fieldSize,w/a.width,h/(a.height*.77)):fieldSize;
+            const baseStep=room?Math.max(roomSize*(wideView.current?1:1.4),cover&&inset?w/inset[3]:0,cover&&inset?h/inset[4]:0,pad?w/(a.width+2*pad):0,pad?h/(a.height+2*pad):0):grove?Math.max(fieldSize,w/a.width,h/(a.height*.77)):fieldSize;
             const stepX=paintedRoom?Math.max(baseStep,w/roomWidth,h/(paintedRoom.height*.76)):wharf?Math.max(baseStep,w/31,h/(25*.77)):fieldKit&&a.kind==='wayside'?Math.max(baseStep,w/a.width,h/(a.height*.77)):baseStep;
             const size=paintedRoom?stepX*.76:fittedField||wharf||grove?stepX*.77:stepX;
             const camera=(position:number,tiles:number,extent:number,step:number)=>tiles*step<=extent?(tiles-extent/step)/2:Math.min(tiles-extent/step,Math.max(0,position+.5-extent/step/2));
@@ -416,7 +431,7 @@ export default function JourneyMap(props:Props){
             function traveler(person:Appearance,x:number,y:number,anchor:number,moving:boolean,snap:boolean){
                 const xx=sx(x)+size*(offsets.current.get(person.name)??0),yy=sy(y)+size*anchor;
                 figures.push({left:xx-figureHeight*.27,right:xx+figureHeight*.27,top:yy-figureHeight,bottom:yy,
-                    peer:person.name===self.name?undefined:person.name});
+                    peer:person.name===self.name?undefined:person.name,self:person.name===self.name});
                 const custom=isPlayerModel(person.playerModel);
                 const portrait=custom?((person===self&&self.avatarImage)||sharedAvatarFor(live.current.sharedImages,person.name)):undefined;
                 drawFigure(person.name,custom?'':starterModel('',person.starterWorldModel),x,y,xx,yy,moving,snap,portrait,person===self?selfLook.current:undefined);
@@ -548,7 +563,10 @@ export default function JourneyMap(props:Props){
                     if(x+width<minX||x-width>maxX||y<minY||y-height>maxY)continue;
                     const bridge=art==='hatchery-bridge';
                     if(plan.ridgeDetail&&(bridge||art==='shaft-lamp')&&artwork(plan.ridgeDetail))continue;
-                    objects.push({depth:bridge?-1:y+.05,draw:()=>{
+                    // A fixture is solid floor, so the traveler is never on its tile. Someone
+                    // beside it on the same row stands in front: the slipway bed is wider than
+                    // its tile, and the first spawn is the floor next to it.
+                    objects.push({depth:bridge?-1:y-.05,draw:()=>{
                         const frame=fixtureFrames.indexOf(art),xx=sx(x),yy=sy(y)+size*.4;
                         const local=paintedRoom?.fixtures?.[art],image=local&&artwork(local);
                         if(local&&image){
@@ -980,7 +998,9 @@ export default function JourneyMap(props:Props){
             const nearby=nearbyWild.current===undefined?undefined:meadowSlot(a.id,nearbyWild.current,j.wildVisit?.rareSlots,j.wildVisit?.templates);
             const hint=nearby?(nearby.rarity==='rare'?'Rare · ':'')+nearby.name:'';
             if(hint!==previousWildHint){previousWildHint=hint;setWildHint(hint);}
-            const occupied=[...figures];
+            // Labels stay pinned to what they name. Dodging the walking traveler made a
+            // doorway's label leap above and below the player on every stride.
+            const occupied=figures.filter(f=>!f.self);
             c.font='600 12px system-ui';c.textAlign='center';c.textBaseline='middle';
             for(const caption of captions.sort((a,b)=>a.distance-b.distance)){
                 const width=c.measureText(caption.text).width+16;

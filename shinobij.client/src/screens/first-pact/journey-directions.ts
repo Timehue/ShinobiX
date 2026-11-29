@@ -26,6 +26,19 @@ export function fieldInteraction(area:JourneyArea,j:JourneyProgress,at:Tile,faci
     return nearest;
 }
 
+/** Labels show from three tiles away. E walks up to a labelled site that is not yet within reach. */
+export const FIELD_APPROACH_REACH = 3;
+export function fieldApproach(area:JourneyArea,j:JourneyProgress,at:Tile) {
+    let nearest:JourneySite|undefined,best=Infinity;
+    for(const site of area.sites){
+        if(!visibleJourneySite(site,j))continue;
+        const distance=journeySiteDistance(site,at);
+        if(distance<=1||distance>FIELD_APPROACH_REACH||distance>=best)continue;
+        nearest=site;best=distance;
+    }
+    return nearest;
+}
+
 export function townErrandLead(journey: JourneyProgress, district: number) {
     const road = JOURNEY_ROADS[district];
     if (!road || !journeyHasSeal(journey, district)) return;
