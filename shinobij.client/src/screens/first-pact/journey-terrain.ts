@@ -130,6 +130,10 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
     // Fractionally painted rectangles can both leave the same pixel partly uncovered.
     const transform=ctx.getTransform();
     const edge=(tile:number,camera:number,ratio=transform.a)=>Math.round((tile-camera)*size*ratio)/ratio;
+    // Never evict a patch that is still on screen. A wide view can show more than the old fixed 48.
+    const across=Math.ceil(Math.min(a.width,left+w/size)/tiles)-Math.max(0,Math.floor(left/tiles));
+    const down=Math.ceil(Math.min(a.height,top+h/size)/tiles)-Math.max(0,Math.floor(top/tiles));
+    const capacity=Math.max(48,across*down+8);
     for(let py=Math.max(0,Math.floor(top/tiles));py*tiles<Math.min(a.height,top+h/size);py++){
         for(let px=Math.max(0,Math.floor(left/tiles));px*tiles<Math.min(a.width,left+w/size);px++){
             const key=[a.id,+restored,px,py,+!!townKit].join('/');
@@ -137,7 +141,7 @@ export function drawFieldGround(patches:Map<string,HTMLCanvasElement>,ctx:Canvas
             if(!patch){
                 patch=groundPatch(atlas,a,restored,px*tiles,py*tiles,townKit);
                 paintPassageApproach(patch,atlas,a,px*tiles,py*tiles,pixels);
-                if(patches.size>=48)patches.delete(patches.keys().next().value!);
+                while(patches.size>=capacity)patches.delete(patches.keys().next().value!);
             }else patches.delete(key);
             patches.set(key,patch);
             const x=edge(px*tiles,left),y=edge(py*tiles,top,transform.d);

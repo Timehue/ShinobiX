@@ -4,9 +4,27 @@ import { JOURNEY_ENCOUNTERS, JOURNEY_LOANS, JOURNEY_ROADS, JOURNEY_ROUNDS, newJo
 import { entersWalkingExit, journeyArea, journeyAreas, journeySiteDistance, journeyWalkMask, waitingJourneyEncounter, walkingExitTile, type Tile } from '../../../../shared/first-pact-journey-world';
 import { journeyPath, localWalkBarrier, walkingDirections } from '../../../../shared/first-pact-path';
 import { TOWN_ERRANDS, TOWN_WORKERS } from '../../../../shared/first-pact-town-errands';
-import { currentDestination, fieldInteraction, localAtlasMark, localDirections, openItinerary, readAtlasMark, rematchDestination, walkToSite, wildlifeReferral } from './journey-directions';
+import { currentDestination, fieldApproach, fieldInteraction, localAtlasMark, localDirections, openItinerary, readAtlasMark, rematchDestination, walkToSite, wildlifeReferral } from './journey-directions';
 import { ROAD_WALKS } from '../../../../shared/first-pact-road-walks';
 import { HABITATS } from '../../../../shared/first-pact-wildlife';
+
+test('E walks up to a labelled site from the painted doorway at Home Bank',()=>{
+    const j={...newJourney(),scene:null,scenes:['wake','doorstep']};
+    const bank=journeyArea('home-bank')!,door=bank.sites.find(s=>s.target?.area==='home')!;
+    const mask=journeyWalkMask(bank,false);
+    // Below the painted doorway, two tiles north of the door's step.
+    const doorway:Tile=[door.tile[0],door.tile[1]-2];
+    assert.equal(mask[doorway[1]*bank.width+doorway[0]],1);
+    assert.equal(fieldInteraction(bank,j,doorway),undefined);
+    assert.equal(fieldApproach(bank,j,doorway),door);
+    const route=walkToSite(bank,j,doorway,door).steps;
+    assert.ok(route.length>0&&journeySiteDistance(door,route.at(-1)!)<=1);
+    // Already within reach, E opens the site itself; far away, E does nothing.
+    assert.equal(fieldApproach(bank,j,[door.tile[0],door.tile[1]-1]),undefined);
+    assert.equal(fieldApproach(bank,j,[60,32]),undefined);
+    // The painted house carries the same door, so a tap on its doorway opens it too.
+    assert.equal(bank.buildings.find(b=>b.art==='home')?.entrance,door);
+});
 
 test('each road’s first witness and wildlife sighting are reachable on foot before a handler stops the traveler',()=>{
     const j={...newJourney(),scene:null,party:JOURNEY_LOANS.map(id=>'loan:'+id)};

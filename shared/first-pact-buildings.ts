@@ -44,7 +44,10 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
         add((['workshop','home','workshop','workshop','market','home'] as const)[a.district],
             x-[2,5,5,5,9,2][a.district],y-3);
     }else switch(a.id){
-        case 'home-bank': add('home',20,29);add('workshop',60,18);break;
+        case 'home-bank':
+            // The painted doorway stands three tiles north of the door's step. A tap on it opens the house.
+            add('home',20,29);result[0].entrance=a.sites.find(s=>s.target?.area==='home');
+            add('workshop',60,18);break;
         case 'ropewalk': add('rope-shed',8.2,8.65);break;
         case 'siv-yard': {
             const entrance=a.sites.find(s=>s.target?.area==='lanternwood-shrine')!;
