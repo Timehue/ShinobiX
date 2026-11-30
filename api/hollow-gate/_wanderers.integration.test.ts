@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { hollowGateRunKey, type HollowGateRunToken } from './_run-token.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
 import { hollowGateCombatReward } from './_combat-session.js';
+import { generateSeededHollowGateBoard } from '../../shared/hollow-gate-seeded-floor.js';
 import { assertEmptyDisposablePg, configureDisposablePgTest, finishDisposablePgTest } from '../_disposable-pg-test-support.js';
 const realPostgres = configureDisposablePgTest('hollow');
 process.env.SESSION_SECRET = randomBytes(32).toString('hex');
@@ -29,12 +30,8 @@ async function call(name: string, body: Record<string, unknown> = {}) {
     return reply;
 }
 async function seed(variantId?: string, features = false) {
-    // Runtime import keeps the browser's bundler-resolved source outside the
-    // API compiler's NodeNext program while testing the actual generator.
-    const generatorPath = '../../shinobij.client/src/lib/hollow-gate-generate.js';
-    const { generateHollowGateFloor } = await import(generatorPath) as { generateHollowGateFloor: (floor: number, final: boolean, dims: { width: number; height: number } | undefined, rng: () => number) => { width: number; height: number; playerX: number; playerY: number; tiles: Array<{ kind: string; terrain?: string; roomId?: number | null }> } };
-    let state = 94825; const rng = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
-    const board = generateHollowGateFloor(1, false, variantId ? { width: 19, height: 15 } : undefined, rng);
+    // floor-seal seals only the floor the run's seed draws.
+    const board = generateSeededHollowGateBoard(1, false, variantId ? { width: 19, height: 15 } : { width: 31, height: 21 }, 'wanderer-seed', false, true, 'auto');
     const run: HollowGateRunToken = { playerName: PLAYER, mintedAt: Date.now(), seed: 'wanderer-seed', floorDepth: 5, currentFloor: 1, entryCurrencies: { ryo: 400 }, entryItems: {}, offeredAugmentIds: ['warded-step'], chosenAugmentId: 'warded-step', dailyRunOrdinal: 1, torch: 10, threat: 0, keys: 0, wardSteps: 40, ...(variantId ? { variantId, riftDistortionId: 'echoed-threat' } : {}) };
     await kv.set(KEY, run);
     await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: { name: PLAYER, village: 'Moonshadow Village', level: 20, hp: 100, maxHp: 500, ryo: 400, chakra: 100, stamina: 100, itemStacks: [], hollowGateRun: { runToken: TOKEN, serverSeed: run.seed, floor: 1 } } });

@@ -32,6 +32,7 @@
  */
 
 import type { HollowGateTileKind } from "../types/character";
+import { HOLLOW_GATE_THEMES } from "../../../shared/hollow-gate-board";
 
 export type HollowGateIconRoleCfg = {
     label: string;
@@ -93,12 +94,9 @@ export const HOLLOW_GATE_ICON_KEY = (id: string) => `shrine:icon-${id}`;
 
 // ── Room themes ────────────────────────────────────────────────────────
 
-export const HOLLOW_GATE_THEMES: Array<{ id: string; label: string }> = [
-    { id: "crypt",   label: "Crypt"   },   // grey stone + bone + skull
-    { id: "ember",   label: "Ember"   },   // orange brick + brazier
-    { id: "sanctum", label: "Sanctum" },   // gold + violet rune
-    { id: "ruins",   label: "Ruins"   },   // mossy + cracked + plant
-];
+// The themes and the generator's pick live in shared/hollow-gate-board, so the
+// server regenerates a floor exactly as the browser draws it.
+export { HOLLOW_GATE_THEMES, pickRoomTheme } from "../../../shared/hollow-gate-board";
 
 export const HOLLOW_GATE_THEME_TILE_ROLES: Array<{ id: string; label: string }> = [
     { id: "wall",      label: "Wall"      },
@@ -119,11 +117,3 @@ export const HOLLOW_GATE_THEME_SLOTS: HollowGateIconSlot[] = HOLLOW_GATE_THEMES.
         variantIndex: 1,
     })),
 );
-
-// Deterministic theme pick for a given roomId on a given floor. Same room
-// keeps the same theme within a run; new runs reshuffle.
-export function pickRoomTheme(roomId: number, floor: number, runSeed: number): string {
-    if (roomId < 0) return "";
-    const hash = ((roomId + 1) * 2654435761 + floor * 16777619 + runSeed) >>> 0;
-    return HOLLOW_GATE_THEMES[hash % HOLLOW_GATE_THEMES.length].id;
-}
