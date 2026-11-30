@@ -29,7 +29,13 @@ let samples = 0;
 const PLUMBING = /_commit-player-save|_save-field-metrics|_save-write-guard|_mutate-player-save|_projected-write|node:/;
 
 function writerSite(): string {
-    const line = new Error().stack?.split('\n').slice(2).find((frame) => !PLUMBING.test(frame)) ?? '';
+    // A short trace: the writer is within the first few frames, and formatting a
+    // long trace (source-mapped under tsx) is the costly part of a sample.
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = 12;
+    let stack: string | undefined;
+    try { stack = new Error().stack; } finally { Error.stackTraceLimit = limit; }
+    const line = stack?.split('\n').slice(2).find((frame) => !PLUMBING.test(frame)) ?? '';
     // Keep the file:line part only: a stable, low-cardinality writer name.
     const match = /([\w.-]+\/[\w.[\]-]+\.(?:ts|js|mjs)):(\d+)/.exec(line.replace(/\\/g, '/'));
     return match ? `${match[1]}:${match[2]}` : 'unknown';
