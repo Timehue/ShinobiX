@@ -552,6 +552,9 @@ export async function settleSaveRecordForRead<T extends SaveRecord>(
         // reward, a claim, an autosave) can commit in between. A plain set would
         // revert that commit. Losing the race costs nothing: every owner read
         // re-derives this settle, so return the unpersisted projection instead.
+        // Versioned or not, the commit raises the row's write counter
+        // (`_writeSeq`, api/save/_save-write-seq.ts): the unversioned settle
+        // keeps the client's version, never the server's compare key.
         const committed = await commitPlayerSave(kv, saveKey, fresh, mergePreservingImages(settled, fresh) as Record<string, unknown>);
         if (!committed) return projected;
         return { ...next, record: settled };

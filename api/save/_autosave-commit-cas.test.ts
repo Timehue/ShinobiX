@@ -95,3 +95,42 @@ test('an uncontested autosave still commits', async (t) => {
     assert.equal(autosave.status, 200, JSON.stringify(autosave.body));
     assert.equal(Number(autosave.body?._saveVersion), Number(read!._saveVersion) + 1);
 });
+
+test('the write counter is the server\'s: each autosave adds one and a counter in the request body is ignored', async (t) => {
+    const clock = mockClock(t, Date.now() + 120_000);
+    const read = await kv.get<Record<string, any>>(SAVE_KEY);
+    const before = Number(read!._writeSeq);
+    assert.ok(before >= 1, 'earlier autosaves already counted');
+    clock.advance(10_000);
+    const autosave = await post({
+        character: { ...character(), ryo: Number(read!.character.ryo), xp: 8, experience: 8 },
+        _baseSaveVersion: Number(read!._saveVersion),
+        _writeSeq: 9_000_000_000_000_000,
+    });
+    assert.equal(autosave.status, 200, JSON.stringify(autosave.body));
+    assert.equal((await kv.get<Record<string, any>>(SAVE_KEY))!._writeSeq, before + 1);
+});
+
+test('an autosave cannot overwrite a write that kept the version (the idle-recovery settle) committed in the meantime', async (t) => {
+    const clock = mockClock(t, Date.now() + 180_000);
+    const read = await kv.get<Record<string, any>>(SAVE_KEY);
+    clock.advance(10_000);
+    const { commitPlayerSave } = await import('./_commit-player-save.js');
+    const realSet = kv.set.bind(kv);
+    let settled = false;
+    t.mock.method(kv, 'set', async (key: string, value: unknown, options?: { ex?: number; nx?: boolean }) => {
+        if (!settled && key === `ratelimit:save:${NAME}:gains`) {
+            settled = true;
+            const stored = await kv.get<Record<string, any>>(SAVE_KEY);
+            // Same `_saveVersion` and `_saveAt`: only the counter tells the rows apart.
+            assert.equal(await commitPlayerSave(kv, SAVE_KEY, stored, { ...stored, character: { ...stored!.character, hp: 77 } }), true);
+        }
+        return realSet(key, value, options);
+    });
+    const autosave = await post({ character: { ...character(), ryo: Number(read!.character.ryo), xp: 9, experience: 9 }, _baseSaveVersion: Number(read!._saveVersion) });
+    assert.equal(settled, true, 'the test must actually interleave the settle');
+    assert.equal(autosave.status, 409);
+    const after = await kv.get<Record<string, any>>(SAVE_KEY);
+    assert.equal(after!.character.hp, 77, 'the settle survives');
+    assert.equal(after!._saveVersion, read!._saveVersion);
+});
