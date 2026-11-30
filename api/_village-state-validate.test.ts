@@ -458,3 +458,44 @@ describe('validateVillageStateWrite — wrong-type fields (2026-10-15)', () => {
         }
     });
 });
+
+// contributionPoints is server-counted (api/village/_contribution-points.ts).
+// A blob write used to add up to 5,000 points at 30 writes a minute.
+describe('validateVillageStateWrite — contributionPoints is server-counted', () => {
+    it('refuses a villager raising it, at any size', async () => {
+        for (const raise of [1, 10, 5_000, 1_000_000]) {
+            const { next, suppressed } = await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: 120 + raise }, villager, null);
+            assert.equal(next.contributionPoints, 120);
+            assert.ok(suppressed.some((s) => s.includes('contributionPoints increase via save blob blocked')));
+        }
+    });
+
+    it('refuses the seated Kage raising or lowering it', async () => {
+        const kage = { seatedKage: 'rin' };
+        assert.equal((await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: 500 }, villager, kage)).next.contributionPoints, 120);
+        assert.equal((await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: 0 }, villager, kage)).next.contributionPoints, 120);
+    });
+
+    it('keeps the stored value against a stale lower copy, without noise', async () => {
+        const { next, suppressed } = await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: 90 }, villager, null);
+        assert.equal(next.contributionPoints, 120);
+        assert.equal(suppressed.some((s) => s.includes('contributionPoints')), false);
+    });
+
+    it('refuses a first value on a village that has none, and a wrongly typed one', async () => {
+        const fresh = await validateVillageStateWrite({}, { contributionPoints: 5_000 }, villager, null);
+        assert.equal('contributionPoints' in fresh.next, false);
+        const typed = await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: '99999' as unknown as number }, villager, null);
+        assert.equal(typed.next.contributionPoints, 120);
+    });
+
+    it('keeps the stored value on a write that leaves it out', async () => {
+        const { next } = await validateVillageStateWrite({ contributionPoints: 120 }, {}, villager, null);
+        assert.equal(next.contributionPoints, 120);
+    });
+
+    it('lets an admin set it', async () => {
+        assert.equal((await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: 40 }, admin, null)).next.contributionPoints, 40);
+        assert.equal((await validateVillageStateWrite({ contributionPoints: 120 }, { contributionPoints: -5 }, admin, null)).next.contributionPoints, 0);
+    });
+});

@@ -131,6 +131,19 @@ describe('the personal Map Control reward is paid once per day', { concurrency: 
         assert.equal(await ryo(), paid);
     });
 
+    test("a fresh claim adds one village contribution point per held sector, once", async (t) => {
+        holdUtcDay(t);
+        const villageKey = 'game:village-state:frostfangvillage';
+        await kv.set(villageKey, { treasury: { ryo: 5 }, contributionPoints: 2 });
+        const first = await claim();
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        const sectors = Number(first.body?.sectors);
+        assert.ok(sectors > 0);
+        assert.deepEqual(await kv.get(villageKey), { treasury: { ryo: 5 }, contributionPoints: 2 + sectors });
+        assert.equal((await claim()).body?.alreadyClaimed, true);
+        assert.equal((await kv.get<{ contributionPoints: number }>(villageKey))?.contributionPoints, 2 + sectors, 'a repeat claim adds nothing');
+    });
+
     test('concurrent claims pay once', async (t) => {
         holdUtcDay(t);
         const answers = await Promise.all(Array.from({ length: 5 }, () => claim()));

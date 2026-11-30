@@ -110,44 +110,92 @@ describe('validateClanSaveWrite — treasury.items lockdown (#16)', () => {
     });
 });
 
-describe('validateClanSaveWrite — warHistory same-length content (#16 secondary)', () => {
+describe('validateClanSaveWrite — activeWar + warHistory are server-owned', () => {
     const founder = { callerName: 'kaze', isAdmin: false }; // matches founderName below
-    function clanHist(hist: Record<string, unknown>[]) {
-        return { name: 'Storm', founderName: 'Kaze', warHistory: hist };
+    const officer = { callerName: 'ren', isAdmin: false };
+    const endsAt = Date.now() + 86_400_000;
+    const war = { opponentClan: 'Rivals', enemyVillage: 'Sand', ourScore: 3, enemyScore: 1, startedAt: 1, endsAt };
+    function clan(fields: Record<string, unknown>) {
+        return {
+            name: 'Storm', founderName: 'Kaze',
+            members: [{ name: 'Kaze', isFounder: true }, { name: 'Ren' }, { name: 'Akira' }], roleOverrides: { Ren: 'Officer' },
+            ...fields,
+        };
     }
     function hist(next: { warHistory?: unknown }) {
         return next.warHistory;
     }
 
     it('allows a verbatim re-assert of warHistory by a regular member', () => {
-        const prev = clanHist([{ id: 'w1', result: 'Lost', warCrateId: '' }]);
-        const { next, suppressed } = validateClanSaveWrite(prev, clanHist([{ id: 'w1', result: 'Lost', warCrateId: '' }]), member);
+        const prev = clan({ warHistory: [{ id: 'w1', result: 'Lost', warCrateId: '' }] });
+        const { next, suppressed } = validateClanSaveWrite(prev, clan({ warHistory: [{ id: 'w1', result: 'Lost', warCrateId: '' }] }), member);
         assert.deepEqual(hist(next), [{ id: 'w1', result: 'Lost', warCrateId: '' }]);
         assert.equal(suppressed.some((s) => s.includes('warHistory')), false);
     });
 
-    it('blocks a regular member rewriting an entry (mint) and reverts to prev', () => {
-        const prev = clanHist([{ id: 'w1', result: 'Lost', warCrateId: '' }]);
-        const { next, suppressed } = validateClanSaveWrite(
-            prev,
-            clanHist([{ id: 'w1', result: 'Won', warCrateId: 'crate-1' }]),
-            member,
-        );
-        assert.deepEqual(hist(next), [{ id: 'w1', result: 'Lost', warCrateId: '' }]);
-        assert.equal(suppressed.some((s) => s.includes('warHistory in-place content edit')), true);
+    it('a re-sent empty history on a clan with none is no edit', () => {
+        const { next, suppressed } = validateClanSaveWrite(clan({}), clan({ warHistory: [] }), member);
+        assert.equal(hist(next), undefined);
+        assert.equal(suppressed.some((s) => s.includes('warHistory')), false);
     });
 
-    it('allows the Founder (admin-role) to change an entry at the same length (war-end at cap)', () => {
-        const prev = clanHist([{ id: 'w1', result: 'Lost' }]);
-        const { next, suppressed } = validateClanSaveWrite(prev, clanHist([{ id: 'w2', result: 'Won', warCrateId: 'c2' }]), founder);
-        assert.deepEqual(hist(next), [{ id: 'w2', result: 'Won', warCrateId: 'c2' }]);
-        assert.equal(suppressed.some((s) => s.includes('warHistory in-place content edit')), false);
+    for (const [who, ctx] of [['a member', member], ['an Officer', officer], ['the Founder', founder]] as const) {
+        it(`refuses ${who} rewriting a history entry`, () => {
+            const prev = clan({ warHistory: [{ id: 'w1', result: 'Lost', warCrateId: '' }] });
+            const { next, suppressed } = validateClanSaveWrite(prev, clan({ warHistory: [{ id: 'w1', result: 'Won', warCrateId: 'crate-1' }] }), ctx);
+            assert.deepEqual(hist(next), [{ id: 'w1', result: 'Lost', warCrateId: '' }]);
+            assert.ok(suppressed.some((s) => s.includes('warHistory change via save blob blocked')));
+        });
+
+        it(`refuses ${who} appending a history entry`, () => {
+            const prev = clan({ warHistory: [{ id: 'w1', result: 'Lost' }] });
+            const { next } = validateClanSaveWrite(prev, clan({ warHistory: [{ id: 'w2', result: 'Won', warCrateId: 'c2' }, { id: 'w1', result: 'Lost' }] }), ctx);
+            assert.deepEqual(hist(next), [{ id: 'w1', result: 'Lost' }]);
+        });
+
+        it(`refuses ${who} shortening the history`, () => {
+            const prev = clan({ warHistory: [{ id: 'w1', result: 'Lost' }] });
+            assert.deepEqual(hist(validateClanSaveWrite(prev, clan({ warHistory: [] }), ctx).next), [{ id: 'w1', result: 'Lost' }]);
+        });
+
+        it(`refuses ${who} raising the war scores`, () => {
+            const prev = clan({ activeWar: war });
+            const { next, suppressed } = validateClanSaveWrite(prev, clan({ activeWar: { ...war, ourScore: 103, enemyScore: 0 } }), ctx);
+            assert.deepEqual(next.activeWar, war);
+            assert.ok(suppressed.some((s) => s.includes('activeWar change via save blob blocked')));
+        });
+
+        it(`refuses ${who} declaring or ending a war through the blob`, () => {
+            const declared = validateClanSaveWrite(clan({}), clan({ activeWar: war }), ctx);
+            assert.equal(declared.next.activeWar, undefined);
+            const ended = validateClanSaveWrite(clan({ activeWar: war }), clan({ activeWar: null }), ctx);
+            assert.deepEqual(ended.next.activeWar, war);
+        });
+    }
+
+    it('keeps a stored war on a write that leaves it out', () => {
+        const prev = clan({ activeWar: war, warHistory: [{ id: 'w1' }] });
+        const { next, suppressed } = validateClanSaveWrite(prev, clan({ recruitment: 'Join us' }), member);
+        assert.deepEqual(next.activeWar, war);
+        assert.deepEqual(hist(next), [{ id: 'w1' }]);
+        assert.equal(suppressed.some((s) => s.includes('activeWar') || s.includes('warHistory')), false);
     });
 
-    it('allows a full admin to change warHistory content', () => {
-        const prev = clanHist([{ id: 'w1', result: 'Lost' }]);
-        const { next } = validateClanSaveWrite(prev, clanHist([{ id: 'w9', result: 'Won' }]), admin);
+    it('still finalizes a stale stored war on the server', () => {
+        const stale = { ...war, ourScore: 4, enemyScore: 2, endsAt: Date.now() - 2 * 86_400_000 };
+        const { next } = validateClanSaveWrite(clan({ activeWar: stale }), clan({ activeWar: { ...stale, ourScore: 0, enemyScore: 90 } }), member);
+        assert.equal(next.activeWar, undefined);
+        const [archived] = hist(next) as Array<Record<string, unknown>>;
+        assert.equal(archived.result, 'Won');
+        assert.equal(archived.finalScore, '4 - 2');
+    });
+
+    it('allows a full admin to change warHistory and the war', () => {
+        const prev = clan({ activeWar: war, warHistory: [{ id: 'w1', result: 'Lost' }] });
+        const { next } = validateClanSaveWrite(prev, clan({ activeWar: { ...war, ourScore: 9 }, warHistory: [{ id: 'w9', result: 'Won' }] }), admin);
         assert.deepEqual(hist(next), [{ id: 'w9', result: 'Won' }]);
+        assert.equal((next.activeWar as Record<string, unknown>).ourScore, 9);
+        assert.equal(validateClanSaveWrite(prev, clan({ activeWar: null }), admin).next.activeWar, undefined);
     });
 });
 

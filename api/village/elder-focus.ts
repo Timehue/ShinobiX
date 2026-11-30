@@ -13,6 +13,7 @@ import { elderTermScore } from '../../shared/elder-elections.js';
 import { readKvProjection } from '../_storage-projection.js';
 import { createVillageMembershipReader } from './_membership-reader.js';
 import { ELDER_FOCI, elderFocusForSeats } from '../../shared/village-elders.js';
+import { CONTRIBUTION_POINTS, creditVillageContribution } from './_contribution-points.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -57,6 +58,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!elderFocusForSeats(focus, elderAppointees)) return { ok: false as const, status: 403, error: 'AI elders have no focus. This seat must be occupied by an appointed or elected village player.' };
                 const unchanged = character.elderFocus === focus;
                 return { ok: true as const, character: { ...character, elderFocus: focus }, value: { elderAppointees, unchanged }, write: !unchanged };
+            }).then(async (out) => {
+                // Still under the village-row lock, so the credit needs no lock
+                // of its own. A repeat of the current focus earns nothing.
+                if (out.ok && !out.value.unchanged) await creditVillageContribution(village, CONTRIBUTION_POINTS.elderFocus, { locked: true });
+                return out;
             }), { failClosed: true });
             if (!result.ok) return res.status(result.status).json({ error: result.error });
             return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });

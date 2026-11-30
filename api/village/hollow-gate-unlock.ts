@@ -10,6 +10,7 @@ import { runSaveDebitSaga, saveDebitFingerprint, saveDebitTransactionId, SaveDeb
 import { HOLLOW_GATE_UNLOCK_SAGA, type HollowGateUnlockPlan } from '../_save-debit-kinds.js';
 import { economyTxKey, type EconomyTxRecord } from '../_economy-tx.js';
 import { invalidateProcCache } from '../_proc-cache.js';
+import { CONTRIBUTION_POINTS, withContributionPoints } from './_contribution-points.js';
 
 const COST = 10_000;
 const WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -85,7 +86,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     throw new SaveDebitRefusal(409, 'The village treasury needs 10,000 Honor Seals to open the Hollow Gate.');
                 const now = Date.now();
                 const until = Math.max(now, Math.max(0, Number(state.hollowGateUnlockedUntil) || 0)) + WINDOW_MS;
-                const next = { ...state, treasury: { ...treasury, honorSeals: seals - COST }, hollowGateUnlockedUntil: until };
+                // The display stat commits with the debit (see _contribution-points.ts).
+                const next = withContributionPoints({ ...state, treasury: { ...treasury, honorSeals: seals - COST }, hollowGateUnlockedUntil: until }, CONTRIBUTION_POINTS.hollowGateUnlock);
                 const receipt: EconomyTxRecord = {
                     id: transactionId, kind: HOLLOW_GATE_UNLOCK_SAGA.kind, state: 'complete',
                     debitKey: stateKey, creditKey: stateKey, resource: 'honorSeals', amount: COST,

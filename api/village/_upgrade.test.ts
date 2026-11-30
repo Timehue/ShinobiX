@@ -75,7 +75,7 @@ describe('village upgrade route — shared-state safety', () => {
     });
 
     it('writes the levels to the VILLAGE record, not to a save', () => {
-        assert.match(route, /kv\.set\(stateKey, \{ \.\.\.state, treasury: .*upgrades: result\.upgrades \}\)/);
+        assert.match(route, /kv\.set\(stateKey, withContributionPoints\(\{ \.\.\.state, treasury: .*upgrades: result\.upgrades \}, CONTRIBUTION_POINTS\.upgrade\)\)/);
         assert.doesNotMatch(route, /mutatePlayerSave/);
     });
 });

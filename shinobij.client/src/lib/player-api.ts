@@ -116,7 +116,8 @@ export async function postKageChallengeDeclare(playerName: string, village: stri
 
 // Atomic village-treasury donation — village twin of the clan helper above
 // (api/village/treasury/donate.ts). Returns the server-credited treasury
-// (contributionPoints / notice stay client-side), or null on failure.
+// (the notice stays client-side; the server counts contributionPoints and
+// Town Hall's own +N is only a preview until the next read), or null on failure.
 // `stores` is present when the Village Stores routed an item donation
 // (ration-pack → provisions, hunt-*/relics → material points); a 429 daily-cap
 // rejection surfaces as the server's `error` text through the same alert.
