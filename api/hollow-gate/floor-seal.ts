@@ -12,6 +12,7 @@ import { hollowGateCombatBindingKey, type HollowGateCombatBinding } from './_com
 import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
 import { createHollowGateWanderers } from '../../shared/hollow-gate-wanderers.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
+import { hollowGateSeededFloor } from './_seeded-floor.js';
 import { deriveHollowGateFloorFeatures, hollowGateFloorFeatures, hollowGatePhysicalBoard } from './_floor-features.js';
 
 /** Validate a generated floor once and seal its gameplay-relevant manifest into
@@ -51,6 +52,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const manifests = run.floorManifests ?? {};
             const existing = manifests[String(floor)];
+            // A new floor is sealed from the board the run's seed draws, never
+            // from the client's: a board that is not that floor is refused. A
+            // floor already sealed is judged against its manifest, as before,
+            // so runs sealed by an older generator keep resuming.
+            const seeded = existing ? null : hollowGateSeededFloor(run, floor, body);
+            if (!existing && !seeded) return { status: 409, body: { error: 'The floor does not match the run\'s seed.' } };
+            const tiles = seeded?.tiles ?? body.tiles;
             const validation = validateHollowGateFloorManifest({
                 floor,
                 finalFloor: floor >= run.floorDepth,
@@ -58,9 +66,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 height: body.height,
                 // A saved run resumes at its current position. Once a floor is
                 // sealed, reuse its immutable spawn while comparing the map.
-                playerX: existing?.spawn.x ?? body.playerX,
-                playerY: existing?.spawn.y ?? body.playerY,
-                tiles: body.tiles,
+                playerX: existing?.spawn.x ?? seeded?.playerX ?? body.playerX,
+                playerY: existing?.spawn.y ?? seeded?.playerY ?? body.playerY,
+                tiles,
                 // Preserve pre-feature immutable manifests byte-for-byte when a
                 // player resumes an older run. New floors derive their markers
                 // once; newer manifests recompute them to verify exact equality.
@@ -74,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (body.floorFeaturesVersion === 1 && !run.floorFeatures?.[String(floor)]) {
                 const protectedTiles = [run.position ? run.position.y * validation.manifest.width + run.position.x : -1,
                     ...(run.wanderers?.[String(floor)]?.map(n => n.tile) ?? [])];
-                run.floorFeatures = { ...run.floorFeatures, [String(floor)]: deriveHollowGateFloorFeatures(validation.manifest, body.tiles, protectedTiles) };
+                run.floorFeatures = { ...run.floorFeatures, [String(floor)]: deriveHollowGateFloorFeatures(validation.manifest, tiles, protectedTiles) };
                 if (existing) await kv.set(runKey, run);
             }
             // Explicit client-version opt-in keeps an older browser from

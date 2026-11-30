@@ -14,6 +14,7 @@
 import { hollowGateReachableSet, bspSplit, bspRoomInNode, bspRoomCenter, bspCarveCorridor, type BSPRect } from "./hollow-gate-bsp";
 import { generateHollowGateFloor, type HollowGateFloorLayout } from "./hollow-gate-generate";
 import { sealHollowGateSecretPassage } from "./hollow-gate-secrets";
+import { hollowGateSeededRandom, HOLLOW_GATE_BOARD_GENERATIONS } from "../../../shared/hollow-gate-seeded-floor";
 import { hollowGateArenaFissures } from "./hollow-gate-arena";
 import { hollowGateRunMaxFloor, hollowGateVariantDims } from "./hollow-gate-variant";
 import { pickRoomTheme } from "../data/hollow-gate-atlas";
@@ -406,28 +407,9 @@ export function buildRunFromParsedLayout(
     };
 }
 
-export function hollowGateSeededRandom(serverSeed: string, floor: number): () => number {
-    const text = `${serverSeed}:floor:${Math.max(1, Math.floor(floor))}`;
-    let state = 2166136261;
-    for (let i = 0; i < text.length; i += 1) {
-        state ^= text.charCodeAt(i);
-        state = Math.imul(state, 16777619);
-    }
-    return () => {
-        state += 0x6D2B79F5;
-        let value = state;
-        value = Math.imul(value ^ (value >>> 15), value | 1);
-        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-/** Every way a sealed floor may have been drawn, newest first: recovery and a
- *  replayed descent try each until one matches the floor the server sealed.
- *  (Floors sealed before secret passages existed have none.) */
-export const HOLLOW_GATE_BOARD_GENERATIONS: ReadonlyArray<{ secrets: boolean; layout: HollowGateFloorLayout }> = [
-    { secrets: true, layout: "auto" }, { secrets: false, layout: "bsp" },
-];
+// The seeded RNG and the list of past generations are shared with
+// api/hollow-gate/floor-seal, which redraws each new floor from the seed.
+export { hollowGateSeededRandom, HOLLOW_GATE_BOARD_GENERATIONS };
 
 /**
  * `boardDims` is the board size the server sealed for this run (it refuses a
