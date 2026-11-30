@@ -10,6 +10,8 @@ import { getReaderMode, setReaderMode, type ReaderMode } from '../lib/reader-pre
 import { getAudioVolume, isAudioMuted, setAudioMuted, setAudioVolume, subscribeAudioMute } from '../lib/pet-music';
 import { primeGameAudio } from '../lib/game-audio';
 import { BRIGHTNESS_DEFAULT, BRIGHTNESS_MAX, BRIGHTNESS_MIN, getDisplayBrightness, setDisplayBrightness } from '../lib/display-brightness';
+import { reduceMotionEnabled, setReduceMotion } from '../lib/motion-preference';
+import { fullSizeMenus, menuScaleAvailable, setFullSizeMenus } from '../lib/mobile-ui-scale';
 import { IphoneInstallGuide } from '../components/IphoneInstallGuide';
 import '../styles/settings.css';
 import { CombatHotkeySettings } from '../components/CombatHotkeySettings';
@@ -24,6 +26,8 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     const [muted, setMuted] = useState(isAudioMuted);
     const [volume, setVolume] = useState(getAudioVolume);
     const [brightness, setBrightness] = useState(getDisplayBrightness);
+    const [calm, setCalm] = useState(reduceMotionEnabled);
+    const [fullMenus, setFullMenus] = useState(fullSizeMenus);
     const gaits = usePlayerGaits();
     const style = useSprintStyle();
     // Shown only while the server ships models; the world copy is null when 2D is chosen.
@@ -31,7 +35,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
     const changeBrightness = (level: number) => { setBrightness(level); setDisplayBrightness(level); };
     useEffect(() => subscribeAudioMute(() => { setMuted(isAudioMuted()); setVolume(getAudioVolume()); }), []);
     return <div className="settings-page card">
-        <header><p className="settings-eyebrow">YOUR PREFERENCES</p><h1>Settings</h1><p>Make yourself at home. Manage sound, brightness, story presentation, combat hotkeys, and your account.</p></header>
+        <header><p className="settings-eyebrow">YOUR PREFERENCES</p><h1>Settings</h1><p>Make yourself at home. Manage sound, brightness, motion, story presentation, combat hotkeys, and your account.</p></header>
         <section className="settings-section" aria-labelledby="presentation-heading">
             <h2 id="presentation-heading">Story presentation</h2>
             <label htmlFor="settings-reader">Visual novel reader</label>
@@ -65,6 +69,15 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
             <div className="settings-range-ends" aria-hidden="true"><span>Darker</span><span>Lighter</span></div>
             {brightness !== BRIGHTNESS_DEFAULT && <button type="button" onClick={() => changeBrightness(BRIGHTNESS_DEFAULT)}>Reset to default</button>}
             <p className="hint">Makes the whole game lighter or darker. Saved on this device.</p>
+            <label className="settings-check"><input type="checkbox" checked={calm} onChange={e => { setCalm(e.target.checked); setReduceMotion(e.target.checked); }} />Reduce motion and effects</label>
+            <p className="hint">Calms animation, camera movement and visual effects, like your device's Reduce Motion setting. Some effects change the next time the game loads.</p>
+            {menuScaleAvailable() && <>
+                <label htmlFor="settings-menu-size">Menu size</label>
+                <select id="settings-menu-size" data-gamepad-horizontal-select="true" value={fullMenus ? 'full' : 'compact'}
+                    onChange={e => { const full = e.target.value === 'full'; setFullMenus(full); setFullSizeMenus(full); }}>
+                    <option value="compact">Compact (default)</option><option value="full">Full size · larger text and buttons</option>
+                </select>
+            </>}
             {modelsLive && <label className="settings-check"><input type="checkbox" checked={!worldArt}
                 onChange={event => saveWorldAvatar2d(event.target.checked)} />2D/3D avatar — use lightweight standing figures</label>}
         </section>

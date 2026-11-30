@@ -103,7 +103,7 @@ export async function mountContinuousWorld(host: Host) {
     const pace = createWorldMovePacer(6.5);
     // A phone shows about 7 tiles. The camera leans so that the spot the player is about to use,
     // whoever is talking (with their bubble), the landmark at hand and the nearest resident fit beside them.
-    let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0;
+    let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
     const leanTargets = () => {
         const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
@@ -405,8 +405,11 @@ export async function mountContinuousWorld(host: Host) {
                 const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
+                // On arrival the view opens already framed. Easing there read as the sector still settling.
+                if (!walked) lean = leanGoal;
             }
         }
+        if (walker.travelled > before) walked = true;
         // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
         lean = lean.map((v, i) => Math.abs(leanGoal[i] - v) < .01 ? leanGoal[i] : v + (leanGoal[i] - v) * Math.min(1, dt * 4));
         const view = renderer.draw({ x: walker.position.x + lean[0], y: walker.position.y + lean[1] }, sector);

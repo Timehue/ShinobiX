@@ -87,11 +87,12 @@ test("the pre-module boot script picks the same viewport before the first layout
     const androidChrome = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     const iphoneSafari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
     const shipped = viewportContentFor({ portraitPhone: true, fullScaleHeld: false });
-    const run = (userAgent: string, width: number, height: number, coarse = true): string => {
+    const run = (userAgent: string, width: number, height: number, coarse = true, menuSize?: string): string => {
         // Starts from what index.html ships.
         let content = shipped;
         const meta = { setAttribute: (_name: string, value: string) => { content = value; } };
         const window = {
+            ...(menuSize ? { localStorage: { getItem: (key: string) => (key === "menuSize.v1" ? menuSize : null) } } : {}),
             navigator: { userAgent, platform: "Linux armv8l", maxTouchPoints: 5 },
             matchMedia: (query: string) => ({ matches: query === "(pointer: coarse)" ? coarse : false }),
             screen: { width, height, orientation: { type: height >= width ? "portrait-primary" : "landscape-primary" } },
@@ -110,6 +111,17 @@ test("the pre-module boot script picks the same viewport before the first layout
     assert.equal(run(androidChrome, 844, 390), BASE_VIEWPORT_CONTENT, "landscape keeps the shipped viewport");
     assert.equal(run(androidChrome, 800, 1280), BASE_VIEWPORT_CONTENT, "tablets keep the shipped viewport");
     assert.equal(run(androidChrome, 390, 844, false), BASE_VIEWPORT_CONTENT, "a mouse keeps the shipped viewport");
+    // Settings > Display > Menu size: a phone that chose full-size menus loads at 1.0.
+    assert.equal(run(androidChrome, 390, 844, true, "full"), BASE_VIEWPORT_CONTENT, "full-size menus load at 1.0");
+    assert.equal(run(androidChrome, 390, 844, true, "compact"), shipped, "compact is the default 85%");
+});
+
+test("the menu-size choice uses one storage key in the app and the boot script", () => {
+    const source = readFileSync(new URL("./mobile-ui-scale.ts", import.meta.url), "utf8");
+    const watchdog = readFileSync(new URL("../../public/boot-watchdog.js", import.meta.url), "utf8");
+    assert.match(source, /const MENU_SIZE_KEY = "menuSize\.v1";/);
+    assert.match(watchdog, /localStorage\.getItem\('menuSize\.v1'\) === 'full'/);
+    assert.match(source, /return isScalablePhone\(\) && !fullSizeMenus\(\);/);
 });
 
 test("keyboard detection compares the visual scale with the base scale, not 1", () => {

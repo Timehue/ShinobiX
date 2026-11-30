@@ -73,7 +73,32 @@ export function isWebKitOnlyBrowser(userAgent: string, platform = "", maxTouchPo
     return /AppleWebKit/.test(userAgent) && !/(Chrome|Chromium|Edg|OPR|SamsungBrowser)\//.test(userAgent);
 }
 
+/**
+ * The player's "Menu size" choice (Settings > Display). `full` draws menus at
+ * 1.0, exactly as every other device does, for anyone who finds 85% too small to
+ * read. public/boot-watchdog.js reads the same key before the first layout.
+ */
+const MENU_SIZE_KEY = "menuSize.v1";
+
+export function fullSizeMenus(): boolean {
+    try { return window.localStorage.getItem(MENU_SIZE_KEY) === "full"; } catch { return false; }
+}
+
+export function setFullSizeMenus(full: boolean): void {
+    try { window.localStorage.setItem(MENU_SIZE_KEY, full ? "full" : "compact"); } catch { /* private mode */ }
+    if (installed) apply();
+}
+
+/** True on a device whose menus the 85% scale applies to, whatever the player chose. */
+export function menuScaleAvailable(): boolean {
+    return isScalablePhone();
+}
+
 function isPortraitPhone(): boolean {
+    return isScalablePhone() && !fullSizeMenus();
+}
+
+function isScalablePhone(): boolean {
     try {
         if (isWebKitOnlyBrowser(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)) return false;
         if (!window.matchMedia("(pointer: coarse)").matches) return false;
