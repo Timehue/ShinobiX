@@ -133,6 +133,13 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     // Inventory, jutsu, pets, titles, legacy
     'professionChosenAt', 'jutsu', 'jutsuMastery', 'pets', 'tileCards', 'lastHollowGateStart',
     'serverTitles', 'coastBadges', 'legacy', 'masterySpec', 'examsPassed', 'eraJourneys',
+    // Classified 2026-11-30, when unclassified fields stopped passing through a
+    // generic save: written by their own endpoints, the client only mirrors them.
+    'activeQuestbook', 'activeRiftQuest', 'activeTrackerTrail', 'activeWandererFavor',
+    'activeWandererQuest', 'aiKills', 'battleTowerSpireWeekKey', 'battleTowerSpireWeeklyBest',
+    'petRankedWins', 'petRankedLosses', 'ranked2v2Rating', 'ranked2v2Wins', 'ranked2v2Losses',
+    'questStandings', 'questTitles', 'riftCooldownUntil', 'robberStreak', 'wandererNemesis',
+    'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay', 'equippedDiscipline',
     // Forbidden at character scope (deleted from the character on every save)
     'creatorJutsus', 'creatorItems', 'creatorAis', 'creatorMissions', 'creatorEvents',
     'creatorCards', 'creatorRaids',

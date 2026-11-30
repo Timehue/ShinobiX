@@ -53,6 +53,7 @@ import { captureServerProductEvent } from '../_product-analytics.js';
 import { settleSaveRecordForRead } from '../_elapsed-state.js';
 import { readWalkedTile, resumeTileFor, resumeWorldPositionFor } from '../_realtime/walked-tile.js';
 import { applyCanonicalFirstSave } from './_first-save-baseline.js';
+import { keepStoredUnknownSaveFields } from './_unknown-fields.js';
 import { readStarterWorldModel } from '../../shared/player-model-ref.js';
 import { readVillageUpgrades } from '../village/_upgrade.js';
 import { readPendingWorldRewards } from '../world/_pending-rewards.js';
@@ -341,6 +342,7 @@ export function sanitizeCharacterSave(
             partial.activeTraining = existing?.activeTraining ?? null;
             partial.activeJutsuTraining = existing?.activeJutsuTraining ?? null;
         }
+        keepStoredUnknownSaveFields(partial, existing, opts.now);
         return partial;
     }
 
@@ -465,6 +467,9 @@ export function sanitizeCharacterSave(
     // it (api/_elapsed-state.ts settleSaveRecord), so an unstamped `existing`
     // means "new world" here, never "needs remap".
     // Applied by preserveServerTopLevelFields above, including partial saves.
+    // Last: a field the ownership manifest does not list is never taken from
+    // the client. The stored copy wins, or it is dropped if never stored.
+    keepStoredUnknownSaveFields(out, existing, opts.now);
     return out;
 }
 
