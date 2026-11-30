@@ -30,6 +30,9 @@ beforeEach(async () => {
     for (const player of ['seller', 'buyer', 'rival']) {
         await kv.del(`petladder:coliseum:def:${player}`);
         await kv.del(`battle-lock:${player}`);
+        // A fresh save starts a fresh account: an earlier test's ledger row at
+        // the same version would read as `divergent` (docs/runbooks/currency-ledger-cutover.md).
+        await kv.del(`ledger:currency:${player}`);
         await kv.set(`save:${player}`, { _saveVersion: 1, character: { name: player, level: 100, ryo: 10_000, inventory: player === 'seller' ? [itemId, itemId, namedId] : [], itemStacks: [], pets: [], tileCards: [], equipment: {}, fateShards: 100, honorSeals: 100, mythicSeals: 100, boneCharms: 100, auraStones: 100 }, creatorItems: player === 'seller' ? [namedDef] : [] });
     }
 });

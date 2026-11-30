@@ -173,6 +173,48 @@ export async function reconcileCurrencyLedger(
     }, { failClosed: true });
 }
 
+export type CurrencyLedgerInspection = {
+    name: string;
+    status: LedgerStatus | 'no-save';
+    saveVersion: number | null;
+    ledgerVersion: number | null;
+    /** The fields the two rows disagree on; empty when they agree. */
+    mismatched: Array<{ field: string; save: number; ledger: number }>;
+};
+
+/**
+ * Read-only: how one player's ledger row stands against their save, and on
+ * which fields they disagree. The operator reads this before repairing a held
+ * account, because the repair keeps the save's balances and drops the row's.
+ * Reads the same projection the sweep classifies on, never the full save.
+ */
+export async function inspectCurrencyLedger(
+    playerName: string,
+    opts: { store?: Pick<KvLike, 'get' | 'mget'> & Partial<Pick<KvLike, 'mgetProjected'>> } = {},
+): Promise<CurrencyLedgerInspection> {
+    const store = opts.store ?? kv;
+    const empty = { saveVersion: null, ledgerVersion: null, mismatched: [] };
+    if (!isPlayerSaveName(playerName)) return { name: playerName, status: 'no-save', ...empty };
+    const [projected] = await readKvProjection(store, [`${SAVE_PREFIX}${playerName}`], LEDGER_PROJECTION);
+    const ledger = await store.get<CurrencyLedger>(currencyLedgerKey(playerName));
+    const ledgerVersion = ledger ? Number(ledger.saveVersion ?? 0) : null;
+    if (!projected) return { name: playerName, status: ledger ? 'orphan' : 'no-save', ...empty, ledgerVersion };
+    const save = projectedSave(projected)!;
+    const character = save.character as Record<string, unknown>;
+    const n = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    return {
+        name: playerName,
+        status: classifyCurrencyLedger(save, ledger),
+        saveVersion: n(save._saveVersion),
+        ledgerVersion,
+        mismatched: ledger
+            ? CURRENCY_LEDGER_FIELDS
+                .map((field) => ({ field, save: n(character[field]), ledger: n(ledger.balances?.[field]) }))
+                .filter((entry) => entry.save !== entry.ledger)
+            : [],
+    };
+}
+
 /**
  * The names a pass reconciles, sorted: every canonical player save, plus every
  * ledger row whose save is gone under EVERY spelling. A row whose save exists

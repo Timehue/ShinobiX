@@ -100,8 +100,11 @@ describe('Honor Seal training through the real endpoints', () => {
     it('applies the Quartermaster "Stockpile" discount to Seal speed-ups', async () => {
         const record = await kv.get<Record<string, unknown> & { character: Record<string, unknown>; activeJutsuTraining: Record<string, unknown> }>(`save:${PLAYER}`);
         assert.ok(record);
+        // A hand edit of a balance bumps the version, as the currency-ledger
+        // runbook requires; one that kept it would read as `divergent`.
         await kv.set(`save:${PLAYER}`, {
             ...record,
+            _saveVersion: Number(record._saveVersion) + 1,
             character: { ...record.character, honorSeals: 100, profession: 'vanguard', professionRank: 1, masterySpec: { 'seal-speedup': 3 } },
             activeJutsuTraining: { ...record.activeJutsuTraining, endsAt: Date.now() + 100 * 60_000 },
         });
@@ -124,6 +127,7 @@ describe('Honor Seal training through the real endpoints', () => {
             assert.ok(record);
             await kv.set(`save:${PLAYER}`, {
                 ...record,
+                _saveVersion: Number(record._saveVersion) + 1, // a balance edit bumps the version (see above)
                 character: { ...record.character, honorSeals: 40, profession: 'vanguard', professionRank: 1, masterySpec: spec },
                 activeJutsuTraining: { ...record.activeJutsuTraining, endsAt: Date.now() + 30 * 60_000 },
             });

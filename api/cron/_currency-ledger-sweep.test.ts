@@ -88,7 +88,7 @@ describe('reconcileCurrencyLedger', () => {
         await store.set('ledger:currency:fuu', divergent);
         assert.deepEqual(await sweep.reconcileCurrencyLedger('fuu', { store, gateEnforced: true }), { name: 'fuu', status: 'divergent', action: 'held' });
         assert.deepEqual(await ledgerOf('fuu'), divergent, 'held rows keep their evidence');
-        assert.deepEqual(await sweep.reconcileCurrencyLedger('fuu', { store }), { name: 'fuu', status: 'divergent', action: 'written' });
+        assert.deepEqual(await sweep.reconcileCurrencyLedger('fuu', { store, gateEnforced: false }), { name: 'fuu', status: 'divergent', action: 'written' });
         assert.deepEqual((await ledgerOf('fuu'))?.balances, { ryo: 1_000, fateShards: 1 });
     });
 

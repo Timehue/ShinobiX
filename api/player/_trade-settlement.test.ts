@@ -395,8 +395,10 @@ describe('player trade recovery sweep', { concurrency: false }, () => {
     it('stops at its budget and reports that more is waiting', async () => {
         await debitedTrade('sweep-0005');
         // Top the sender back up so a second trade can be debited and stranded too.
+        // A hand edit of a balance bumps the version, as the currency-ledger
+        // runbook requires; one that kept it would read as `divergent`.
         const stored = (await kv.get<Json>(`save:${SENDER}`))!;
-        await kv.set(`save:${SENDER}`, { ...stored, character: { ...(stored.character as Json), ryo: 50_000 } });
+        await kv.set(`save:${SENDER}`, { ...stored, _saveVersion: Number(stored._saveVersion) + 1, character: { ...(stored.character as Json), ryo: 50_000 } });
         await debitedTrade('sweep-0006');
 
         const out = await settlement.recoverPendingPlayerTrades({ now: Date.now() + settlement.TRADE_RECOVERY_IDLE_MS + 1_000, limit: 1 });

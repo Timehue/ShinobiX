@@ -91,18 +91,32 @@ no step is "set a Railway variable".
 3. **Atomic dual-write (done).** Save and ledger in one transaction through one
    commit helper, classified on every money write, backfilled by the sweep,
    raw writes surfaced by the runtime guard.
-4. **Fail closed (next, gated).** Flip `CURRENCY_LEDGER_GATE_ENFORCED` in
-   `api/save/_commit-player-save.ts` so a `divergent` row refuses the write
-   (and the sweep holds it for review instead of repairing it). Two things
-   must land WITH that flip, or a divergent account is wedged rather than
-   protected:
-   - `CurrencyLedgerDivergenceError` is not the save-version-conflict error,
-     so `mutatePlayerSave` routes it through `onUnconfirmedWrite`, not
-     `onConflict`. Map it to the clean-refusal path, and give the player a
-     retryable reply rather than a 500.
-   - An operator route that repairs one held account from its save (the
-     sweep's `reconcileCurrencyLedger` with the gate bypassed for that name),
-     so a held account is never stuck until a deploy.
+4. **Fail closed (next, gated; the owner decides when).** Flip
+   `CURRENCY_LEDGER_GATE_ENFORCED` in `api/save/_commit-player-save.ts` so a
+   `divergent` row refuses the write (and the sweep holds it for review
+   instead of repairing it). The flip is that one constant plus the one test
+   that pins the shipped value (`api/save/_currency-ledger-gate.test.ts`, "is
+   report-only in the shipped build"). The two things that had to exist first
+   are built (2026-11-29):
+   - **Clean refusal.** The enforced commit answers `false`, before it sends
+     anything: the "nothing was written" every caller already handles as a
+     lost compare-and-set. `mutatePlayerSave` runs the decision's
+     `onConflict` (never `onUnconfirmedWrite`) and throws
+     `player-save-version-conflict`, so handlers send the retryable
+     `SAVE_VERSION_CONFLICT_REPLY`; the generic autosave answers its 409. (The
+     earlier `CurrencyLedgerDivergenceError` throw reached players as a 500,
+     and is gone.) A write that does not move currency still commits.
+   - **Operator release, no deploy.** `POST /api/admin/economy` (full admin):
+     `{ "action": "inspect-currency-ledger", "name": "<slug>" }` is read-only
+     and lists the fields the two rows disagree on;
+     `{ "action": "repair-currency-ledger", "name": "<slug>" }` rebuilds that
+     one row from the save (`reconcileCurrencyLedger` with the gate
+     bypassed), under the save's lock, asserting the save in the same
+     transaction. The save's balances win, exactly as in report-only mode. It
+     never writes the save. `npm run ledger:repair` honours the gate, so once
+     enforced it holds the row too. Held accounts are named in the logs:
+     `[currency-ledger] DIVERGENT <name>`, `money write REFUSED`, and the
+     sweep's `held for review`.
 5. **Atomic settlements.** Trade, the Sunscar Exchange, the save-debit sagas and
    the cross-key treasury transfers commit every row they touch in one
    transaction — retiring F9 for money.
@@ -121,6 +135,43 @@ across at least seven days of normal play** (the Currency ledger box reads
 ranked-season rollover, one clan-boss weekly settlement and one PvP-heavy
 period, with `ledger-lagging-different` trending to zero and the audit
 reporting no `missing` / `legacy` rows (the sweep has reached everyone).
+
+### Reading the gate on production without a heavy query
+
+The disk is spend-capped and two read-only queries over many save rows have
+already filled it (temp spill). These three read only keys and the small
+ledger rows; run plain `EXPLAIN` first and expect index scans on
+`kv_store_key_pattern_idx` with no Sort or Hash over a save value.
+
+```sql
+-- 1. Every counted ledger event, per day (30-day TTL, so up to 30 days back).
+--    An event with no row was never counted. Gate: no ledger-divergent and no
+--    raw-save-write row for 7+ days.
+SELECT key, value::text AS count FROM kv_store
+WHERE key LIKE 'telemetry:currency-ledger:%' ORDER BY key;
+
+-- 2. Backfill coverage: canonical player saves with no ledger row (gate: 0),
+--    and ledger rows still on the v1 projection (gate: ledgers = ledgers_v2).
+SELECT
+  (SELECT count(*) FROM kv_store WHERE key LIKE 'ledger:currency:%') AS ledgers,
+  (SELECT count(*) FROM kv_store WHERE key LIKE 'ledger:currency:%' AND value->>'v' = '2') AS ledgers_v2,
+  (SELECT count(*) FROM kv_store s
+     WHERE s.key LIKE 'save:%' AND s.key = lower(s.key)
+       AND s.key NOT LIKE 'save:clan-%' AND s.key NOT LIKE 'save:health-probe-%'
+       AND s.key NOT IN ('save:admin1', 'save:admin2')
+       AND NOT EXISTS (SELECT 1 FROM kv_store l WHERE l.key = 'ledger:currency:' || substr(s.key, 6))
+  ) AS saves_without_ledger;
+
+-- 3. The events the soak must span (key names and timestamps only).
+SELECT key, updated_at FROM kv_store
+WHERE key LIKE 'ranked:season:archive:%' OR key LIKE 'clan-boss:week:%'
+ORDER BY updated_at DESC LIMIT 10;
+```
+
+The per-row divergence check is `npm run ledger:audit` (it reads each save
+through the app, one key at a time) from a Railway shell. It is not needed for
+the gate: the sweep classifies every player every few hours and would count
+any divergence it found as `ledger-divergent`.
 
 ## Emergency switches (opt-out, never a rollout step)
 
