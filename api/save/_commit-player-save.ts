@@ -24,6 +24,8 @@ import type { KvCasOp, KvLike } from '../_storage.js';
 import { safeLogValue } from '../_safe-log.js';
 import { storedValueEquals } from '../_stored-value.js';
 import { withinPlayerSaveCommit } from '../_save-write-guard.js';
+import { countGameMetric } from '../_game-metrics.js';
+import { sampleSaveFieldMetrics } from './_save-field-metrics.js';
 import {
     CURRENCY_LEDGER_FIELDS,
     balancesDiffer,
@@ -143,6 +145,17 @@ export function commitPlayerSaveRecord(
     // The scope the runtime raw-write guard (api/_save-write-guard.ts) treats
     // as the sanctioned path for a player-save write.
     return withinPlayerSaveCommit(async () => {
+        const committed = await commitPlayerSaveAttempts(store, commit, opts);
+        // Live load counters (api/_game-metrics.ts): writes, and refused compares.
+        countGameMetric(committed ? 'save.commit' : 'save.conflict');
+        // Save-split phase 0: sampled field sizes and which writer changed what.
+        if (committed) sampleSaveFieldMetrics(commit.expected as Record<string, unknown> | null, commit.intended as Record<string, unknown>);
+        return committed;
+    });
+}
+
+async function commitPlayerSaveAttempts(store: CommitStore, commit: PlayerSaveCommit, opts: PlayerSaveCommitOptions): Promise<boolean> {
+    {
         if (await commitInScope(store, commit, opts)) return true;
         const proof = opts.atomicProof;
         if (!proof?.rebase) return false;
@@ -156,7 +169,38 @@ export function commitPlayerSaveRecord(
             atomicProof: { key: proof.key, expected: current, value: proof.rebase(current), ex: proof.ex,
                 additionalOps:proof.additionalOps },
         });
-    });
+    }
+}
+
+/*
+ * Phase 1 of comparing saves by version (full-game audit P5, 2026-11-29).
+ *
+ * Every save compare-and-set still matches the WHOLE stored document (up to
+ * ~600 KB sent twice). Matching on `_saveVersion` instead is only safe if every
+ * write that changes a save also raises its version; a writer that does not
+ * would let a stale document overwrite a newer one with the same version. This
+ * records, with no change in behaviour, every commit whose intended version is
+ * not above the stored one, so the switch can be made once production shows
+ * none. `saveVersionNonIncreasingCommits()` exposes the count for /health-style
+ * checks and tests.
+ */
+let nonIncreasingCommits = 0;
+const lastNonIncreasingLog = new Map<string, number>();
+export function saveVersionNonIncreasingCommits(): number { return nonIncreasingCommits; }
+function observeSaveVersionStep(saveKey: string, expected: SaveRecord | null, intended: SaveRecord): void {
+    if (!expected) return; // a new save has no stored version to step from
+    const before = Number((expected as { _saveVersion?: unknown })._saveVersion);
+    const after = Number((intended as { _saveVersion?: unknown })._saveVersion);
+    if (Number.isFinite(before) && Number.isFinite(after) && after > before) return;
+    nonIncreasingCommits++;
+    // One line a minute per caller shape, so a hot offender cannot flood the log.
+    // The first frame outside this module names the writer that skipped the step.
+    const site = (new Error().stack?.split('\n').slice(2).find((line) => !/_commit-player-save|_save-write-guard|node:/.test(line)) ?? '').trim().slice(0, 160);
+    const now = Date.now();
+    if (now - (lastNonIncreasingLog.get(site) ?? 0) < 60_000) return;
+    lastNonIncreasingLog.set(site, now);
+    if (lastNonIncreasingLog.size > 200) lastNonIncreasingLog.clear();
+    console.warn('[save-version] commit without a version step', JSON.stringify({ key: saveKey, before, after, site }));
 }
 
 async function commitInScope(
@@ -165,6 +209,7 @@ async function commitInScope(
     opts: PlayerSaveCommitOptions,
 ): Promise<boolean> {
     const { playerName, saveKey, expected, intended } = commit;
+    observeSaveVersionStep(saveKey, expected, intended);
     const proof = opts.atomicProof;
     if (proof && (proof.key.startsWith('save:') || proof.key.startsWith('ledger:') || !store.compareSetMany)) {
         throw new Error('Invalid atomic player-save proof');

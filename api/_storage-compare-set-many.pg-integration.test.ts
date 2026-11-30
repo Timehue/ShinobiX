@@ -1213,6 +1213,34 @@ describe('kv.compareSetMany on a real Postgres', () => {
         assert.deepEqual((await row('pgit:single:takeover'))?.value, { v: 1 });
     });
 
+    // Audit P6 (2026-11-29): a plain read under a lock is no longer fenced in its
+    // own transaction. It must still see committed data, must not hold the lease
+    // row, and after a takeover the write it feeds must still be refused.
+    pgTest('a locked read runs unfenced, holds no lease row, and a takeover still blocks the write it feeds', async () => {
+        const target = 'pgit:read:unfenced';
+        await seed(target, { v: 1 });
+        await locks.withKvLock(target, async () => {
+            assert.deepEqual(await storage.kv.get(target), { v: 1 });
+            assert.deepEqual(await storage.kv.mget(target, 'pgit:read:missing'), [{ v: 1 }, null]);
+            // Nothing is left share-locking the lease row after the reads.
+            const { rows: [lock] } = await admin.query<{ free: boolean }>(
+                `SELECT EXISTS (SELECT 1 FROM public.kv_store WHERE key = $1 FOR UPDATE SKIP LOCKED) AS free`, [`lock:${target}`],
+            );
+            assert.equal(lock.free, true, 'an unfenced read holds no FOR SHARE on the lease row');
+            // Another worker takes the lease over; a read still answers, the write is refused.
+            const { rowCount } = await admin.query(
+                "UPDATE public.kv_store SET value = to_jsonb('another-worker'::text), expires_at = now() + interval '1 minute' WHERE key = $1",
+                [`lock:${target}`],
+            );
+            assert.equal(rowCount, 1);
+            assert.deepEqual(await storage.kv.get(target), { v: 1 });
+            const before = await dataWrites();
+            await assert.rejects(storage.kv.set(target, { v: 2 }), locks.LockOwnershipLostError);
+            assert.equal(await dataWrites(), before, 'not one data statement executed');
+        }, critical);
+        assert.deepEqual((await row(target))?.value, { v: 1 });
+    });
+
     // kv_hset / kv_hdel (2026-10-12): a hash write that changes nothing writes
     // nothing, and hdel is one UPDATE that cannot undo a concurrent hset. The
     // pg.Pool shim cannot evaluate these functions, so they are proven here.

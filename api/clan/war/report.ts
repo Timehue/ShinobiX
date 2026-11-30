@@ -112,6 +112,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!identity.admin && (ch.mode === 'pet1v1' || ch.mode === 'pet2v2')) {
                 return { status: 409 as const, body: { error: 'Pet battles are settled by the server when both sides send their pets — there is nothing to report.' } };
             }
+            // Chronicle card duels are settled by api/clan/war/tilecards.ts, whose
+            // shared rules engine computes the only accepted result. A reported card
+            // result could still be posted and auto-confirm after 15 minutes of
+            // silence (full-game audit 2026-11-29, authority item 5).
+            if (!identity.admin && ch.mode === 'tilecards') {
+                return { status: 409 as const, body: { error: 'Card duels are settled by the server when the match ends. No result report is required.' } };
+            }
 
             // Sealed PvP challenges are server-owned end-to-end. Allowing the
             // legacy report path to finalize one would race/double the exact

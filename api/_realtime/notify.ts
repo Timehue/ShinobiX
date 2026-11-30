@@ -18,6 +18,9 @@ import { safeName } from '../_utils.js';
 import { SECTOR_CHAT_EVENT } from '../../shared/sector-chat.js';
 import { CHAT_PUSH_EVENT, chatPushRoom, villageChatSlug, type ChatPush, type ChatPushChannel } from '../../shared/chat-push.js';
 import type { WorldPosition } from '../../shared/world-position.js';
+import { seamRoomsForMove } from './world-seam-rooms.js';
+import { queueWorldMove, worldMoveBatchingActive } from './world-move-batch.js';
+import { countGameMetric, observeGameMetric } from '../_game-metrics.js';
 
 type Emitter = (room: string, event: string, payload: unknown) => void;
 
@@ -85,10 +88,25 @@ export function disconnectPlayerSockets(name: string | undefined | null): void {
     try { _disconnect(`user:${slug}`); } catch { /* best-effort */ }
 }
 
-/** Accepted world movement is a compact delta, not a full character/roster. */
+/**
+ * Accepted world movement is a compact delta, not a full character/roster.
+ * It goes to the mover's sector, and to any neighbouring sector whose edge is
+ * within view of the mover (world-seam-rooms.ts), so a player just over a
+ * border is seen walking without waiting for the nearby poll. The payload's
+ * `sector` stays the mover's own; a neighbour's client tells the two apart.
+ */
 export function pushWorldMovement(sector: number, name: string, tile: number | undefined, sequence: number, worldPosition: WorldPosition,
     gaitPresentation?: import('../../shared/player-model-ref.js').WorldGaitPresentation): void {
-    try { _emit?.(`sector:${sector}`, 'presence:world', { sector, name, tile, sequence, worldPosition, gaitPresentation }); }
+    if (!_emit) return;
+    try {
+        const payload = { sector, name, tile, sequence, worldPosition, gaitPresentation };
+        const rooms = [`sector:${sector}`, ...seamRoomsForMove(name, sector, worldPosition).map(s => `sector:${s}`)];
+        countGameMetric('world.move');
+        observeGameMetric('world.seamRooms', rooms.length - 1);
+        // With the socket layer up, moves go out batched per room (world-move-batch.ts).
+        if (worldMoveBatchingActive()) for (const room of rooms) queueWorldMove(room, payload);
+        else { for (const room of rooms) _emit(room, 'presence:world', payload); countGameMetric('world.frame', rooms.length); }
+    }
     catch { /* Presence delivery is best-effort; HTTP always carries authority. */ }
 }
 

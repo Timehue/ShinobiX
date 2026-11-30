@@ -15,6 +15,8 @@ import { GiCrown, GiLaurelCrown, GiTalk } from "../components/icons/LightweightG
 import { FacilityHero } from "../components/FacilityHero";
 import { useVillageChat } from "../lib/use-village-chat";
 import { displayPlayerName } from "../../../shared/player-name";
+import { GLOBAL_CHAT_ROOM } from "../../../shared/chat-push";
+import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
 
 // Server-added optional fields (api/village/chat.ts ChatMessage): paid title
 // cosmetics + legacy prestige derived from the author's save, and the
@@ -38,7 +40,10 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
     const { locked, loading: lockLoading } = useSocialLock(character.name);
     // Fetch, socket push and the reconcile poll all live in the hook; none of
     // them run while locked or while the lock is still unanswered.
-    const { messages, setMessages, loading } = useVillageChat<TavernMsg>(character.village, !locked && !lockLoading);
+    // Village (members only) or Global (every player, shared/chat-push.ts). Same endpoint and rules.
+    const [tab, setTab] = useState<"village" | "global">("village");
+    const room = tab === "global" ? GLOBAL_CHAT_ROOM : character.village;
+    const { messages, setMessages, loading } = useVillageChat<TavernMsg>(room, !locked && !lockLoading);
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
     // The message the player is replying to (null = a fresh, un-quoted message).
@@ -118,7 +123,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
         const reply = replyingTo;
         setReplyingTo(null);
         try {
-            const res = await fetch(`/api/village/chat?village=${encodeURIComponent(character.village)}`, {
+            const res = await fetch(`/api/village/chat?village=${encodeURIComponent(room)}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -162,7 +167,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                 onBack={onBack}
                 compact
                 metrics={[
-                    { label: "Room", value: locked ? "Closed" : "Members only", tone: locked ? "warning" : "good" },
+                    { label: "Room", value: locked ? "Closed" : tab === "global" ? "Every village" : "Members only", tone: locked ? "warning" : "good" },
                     { label: "Recent voices", value: loading ? "Listening…" : messages.length.toLocaleString() },
                     { label: "Village Kage", value: seatedKage ? displayPlayerName(seatedKage) : "Unseated" },
                 ]}
@@ -180,7 +185,15 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                     {gossip}
                 </div>
             )}
-            <div className="tavern-log" ref={logRef}>
+            <div className="tavern-tabs" role="tablist" aria-label="Tavern rooms">
+                {(["village", "global"] as const).map((id) => (
+                    <button key={id} type="button" role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
+                        className={tab === id ? "active" : ""} onKeyDown={handleHorizontalTabKeyDown} onClick={() => { setTab(id); setReplyingTo(null); }}>
+                        {id === "global" ? "Global" : "Village"}
+                    </button>
+                ))}
+            </div>
+            <div className="tavern-log" ref={logRef} role="tabpanel" aria-label={`${room} chat`}>
                 {loading && <p className="tavern-empty">Loading messages…</p>}
                 {!loading && messages.length === 0 && <p className="tavern-empty">The tavern is quiet. Be the first to speak.</p>}
                 {ordered.map((m) => {
@@ -193,7 +206,8 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                     // Paid title cosmetics follow the same live-first rule.
                     const titleStyle = live?.customTitleStyle ?? m.customTitleStyle;
                     const titleIcon = live?.customTitleIcon ?? m.customTitleIcon;
-                    const isKage = !!seatedKage && m.author.toLowerCase() === seatedKage.toLowerCase();
+                    // The seated Kage is this village's; in Global it would badge only one of four.
+                    const isKage = tab === "village" && !!seatedKage && m.author.toLowerCase() === seatedKage.toLowerCase();
                     // format() throws on an invalid Date where toLocaleTimeString
                     // returned "Invalid Date"; keep that output.
                     const sentAt = new Date(m.ts);

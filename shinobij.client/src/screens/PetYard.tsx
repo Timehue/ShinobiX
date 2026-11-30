@@ -425,7 +425,8 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
     }, [ownsProdigy, prodigyStatus]);
     const prodigyAvailable = ownsProdigy && prodigyStatus?.available === true;
 
-    async function startTraining(_event?: unknown, prodigy = false) {
+    // "dust": spend 200 Aura Dust for a 25% shorter run (server: api/pet/_dust-boost.ts).
+    async function startTraining(_event?: unknown, prodigy: boolean | "dust" = false) {
         if (petTrainingBusyRef.current) return;
         if (!requireServerSettlement("petTraining")) return;
         if (!selectedPet) return;
@@ -447,10 +448,10 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         petTrainingBusyRef.current = true;
         setPetTrainingBusy(true);
         try {
-            const data = await runPetProgress('start-training', { focus: trainingType, durationMs: trainingDuration, ...(prodigy ? { prodigy: true } : {}) });
+            const data = await runPetProgress('start-training', { focus: trainingType, durationMs: trainingDuration, ...(prodigy === "dust" ? { dustBoost: true } : prodigy ? { prodigy: true } : {}) });
             // Only claim success when the server actually sealed a Prodigy session
             // (collecting a previous session can max the pet so none starts).
-            if (prodigy && (data.pet?.training as { prodigy?: boolean } | undefined)?.prodigy === true) {
+            if (prodigy === true && (data.pet?.training as { prodigy?: boolean } | undefined)?.prodigy === true) {
                 // Spent — hide the button now rather than waiting on the status re-read.
                 setProdigyStatus((s) => ({ available: false, resetsAt: s?.resetsAt ?? 0 }));
                 gameToast(`Prodigy: ${petDisplayName(selectedPet)}'s ${trainingType} training finished instantly with doubled XP — collect it now.`);
@@ -471,7 +472,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         finally {
             petTrainingBusyRef.current = false; setPetTrainingBusy(false);
             // Whatever happened, ask the server whether today's Prodigy is still unused.
-            if (prodigy) setProdigyCheck((n) => n + 1);
+            if (prodigy === true) setProdigyCheck((n) => n + 1);
         }
     }
 
@@ -1352,6 +1353,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                             ) : (
                                                 <>
                                                     <button className="admin-button" onClick={startTraining} disabled={petTrainingBusy || !selectedPetCanTrain || !!selectedPet.expedition || selectedPetBreedingLocked}>{petTrainingBusy ? "Starting…" : !selectedPetCanTrain ? (selectedPetIsOverflow ? "Move into carried roster" : "Move into active five") : "Start training"}</button>
+                                                    {selectedPetCanTrain && Number(character.auraDust) >= 200 && <button className="admin-button" onClick={() => void startTraining(undefined, "dust")} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked}>25% faster · 200 Aura Dust</button>}
                                                     {prodigyAvailable && selectedPetCanTrain && (
                                                         <>
                                                             <button className="admin-button" onClick={() => void startTraining(undefined, true)} disabled={petTrainingBusy || !!selectedPet.expedition || selectedPetBreedingLocked}

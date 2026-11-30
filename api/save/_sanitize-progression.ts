@@ -158,6 +158,12 @@ export function sanitizeProgression(
             if (exChar[field] !== undefined) char[field] = exChar[field]; else delete char[field];
         }
     }
+    // storyTitle is granted only by story settlement (api/story/_settle.ts) and the
+    // Kage seat (api/village/kage.ts). It unlocks the "Storied" achievement and is
+    // shown on the public roster, so a generic save keeps the stored copy and a first
+    // save cannot bring one (full-game audit 2026-11-29, authority item 2).
+    if (!isFirstSave && exChar.storyTitle !== undefined) char.storyTitle = exChar.storyTitle;
+    else delete char.storyTitle;
     // Ranked Format weapon choice: locked to stored. Only
     // api/pvp/ranked-format-weapon.ts (which validates against
     // RANKED_FORMAT_LEGENDARY_WEAPON_IDS) may set it — a generic save cannot

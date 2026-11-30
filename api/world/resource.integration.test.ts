@@ -15,7 +15,7 @@ test('a rotated node gates, seals and holds the level it offers until its refill
     t.after(() => { process.env.SHINOBIX_QA_PIN_RESOURCE_NODES = '1'; });
     const { resourceNodeOffer } = await import('../../shared/resource-nodes.js');
     const { RESOURCE_REFILL_MS } = await import('../../shared/resource-gathering.js');
-    const { sharedResourceNodeKey, sharedResourceViews } = await import('./_shared-resource-nodes.js');
+    const { sharedResourceNodeKey, sharedResourceViews, resetSharedResourceRowCacheForTests } = await import('./_shared-resource-nodes.js');
     const base = resourceNode('resource-17')!;
     const cycleAt = (level: number) => {
         for (let i = 0; i < 500; i++) {
@@ -37,6 +37,7 @@ test('a rotated node gates, seals and holds the level it offers until its refill
     assert.equal(readResourceGathering((admitted.body.character as Json).resourceGathering).active?.deposit, seal.rules.trace ?? base.family);
     const refillAt = Date.now() + RESOURCE_REFILL_MS;
     await kv.set(sharedResourceNodeKey(base.id), { generation: 0, attempts: 3, refillAt, reservations: {} });
+    resetSharedResourceRowCacheForTests(); // planted directly, not through the module
     // Past the next cycle boundary but before the refill: still the emptied level.
     t.mock.timers.setTime(refillAt - 500);
     const empty = (await sharedResourceViews(29, Date.now()))[base.id];
@@ -102,10 +103,11 @@ test('retrying a replaced uncommitted claim refunds only its own node and pool r
 test('a late admission refund preserves a shared refill that has already elapsed', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const { withKvLock } = await import('../_lock.js');
-    const { sharedResourceNodeKey, sharedResourceViews, finishSharedResourceAdmission } = await import('./_shared-resource-nodes.js');
+    const { sharedResourceNodeKey, sharedResourceViews, finishSharedResourceAdmission, resetSharedResourceRowCacheForTests } = await import('./_shared-resource-nodes.js');
     const key = sharedResourceNodeKey('resource-17'), txId = 'late-uncommitted-admission';
     await kv.set(key, { generation: 0, attempts: 3, refillAt: Date.now() + 600_000,
         reservations: { [txId]: { generation: 0, committed: false } } });
+    resetSharedResourceRowCacheForTests(); // the row was planted directly, not through the module
     assert.equal((await sharedResourceViews(29, Date.now()))['resource-17'].remaining, 0);
     t.mock.timers.tick(600_001);
     assert.equal((await sharedResourceViews(29, Date.now()))['resource-17'].remaining, 3);

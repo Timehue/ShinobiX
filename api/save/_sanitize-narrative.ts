@@ -173,8 +173,13 @@ export function sanitizeNarrativeIdentity(
     } else {
         delete char.academyVow;
     }
-    for (const flag of ["academyIncidentSeen", "academyFieldSeal"] as const) {
-        if (Object.prototype.hasOwnProperty.call(char, flag)) char[flag] = char[flag] === true;
+    // The Academy path's gates are set only by /api/player/academy-narrative
+    // (incident, trace, seal), and "complete" pays the graduation level floor
+    // from them. A generic save keeps the stored flags, so a forged autosave can
+    // no longer skip to graduation (full-game audit 2026-11-29, authority item 3).
+    for (const flag of ["academyIncidentSeen", "academySectorVisited", "academyFieldSeal"] as const) {
+        if (exChar[flag] === true) char[flag] = true;
+        else delete char[flag];
     }
     if (Object.prototype.hasOwnProperty.call(char, "academyTraceSector")) {
         char.academyTraceSector = Math.max(1, Math.min(10_000, Math.floor(Number(char.academyTraceSector) || 1)));

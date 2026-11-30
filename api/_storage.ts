@@ -32,6 +32,7 @@
 import type { KvProjection } from './_storage-projection.js';
 import { signalKeyWritten } from './_kv-write-signal.js';
 import { assertKvLockContext, currentKvLockContext, LockOwnershipLostError, poisonKvLockContext } from './_kv-lock-context.js';
+import { countGameMetric } from './_game-metrics.js';
 import { runtimeTimeouts } from './_runtime-timeouts.js';
 import { makeGuardedRestKv } from './_storage-lock-rest.js';
 import { observePlayerSaveWrite } from './_save-write-guard.js';
@@ -531,7 +532,23 @@ const fencedPg: PgQueryExecutor = {
 
 function getPgDb(): PgQueryExecutor {
     assertKvLockContext();
-    return currentKvLockContext() ? fencedPg : getPool();
+    if (!currentKvLockContext()) return getPool();
+    countGameMetric('kv.fenced');
+    return fencedPg;
+}
+
+/**
+ * Plain reads (get, mget, mgetProjected, keys, hkeys) under a lock skip the
+ * per-statement fence: one pool round trip instead of a connection checkout plus
+ * BEGIN+check, the SELECT and COMMIT (full-game audit 2026-11-29, P6). The fence
+ * exists to stop a lost lease from WRITING, and every write still takes it, so a
+ * read made after a takeover can at worst feed a write that is then refused. A
+ * poisoned or closed lock context still refuses the read (assertKvLockContext).
+ */
+function getPgReadDb(): PgQueryExecutor {
+    assertKvLockContext();
+    if (currentKvLockContext()) countGameMetric('kv.lockedRead');
+    return getPool();
 }
 
 /** Returned by a transaction body to roll back cleanly: nothing applied, nothing failed. */
@@ -656,7 +673,7 @@ const pgKv = {
     async get<T = unknown>(key: string): Promise<T | null> {
         const hit = _cacheRead<T>(key);
         if (hit !== undefined) return hit;
-        const db = getPgDb();
+        const db = getPgReadDb();
         const ticket = _cacheTicket();
         const { rows } = await db.query<{ value: unknown; expires_at: string | null }>(
             `SELECT value, expires_at FROM public.kv_store WHERE key = $1`,
@@ -853,7 +870,7 @@ const pgKv = {
     },
 
     async keys(pattern: string): Promise<string[]> {
-        const { rows } = await getPgDb().query<{ key: string }>(
+        const { rows } = await getPgReadDb().query<{ key: string }>(
             `SELECT key FROM public.kv_store WHERE key LIKE $1 AND (expires_at IS NULL OR expires_at > now())`,
             [_toSqlPattern(pattern)]
         );
@@ -873,7 +890,7 @@ const pgKv = {
         }
         if (missKeys.length) {
             const ticket = _cacheTicket();
-            const { rows } = await getPgDb().query<{ key: string; value: unknown; expires_at: string | null }>(
+            const { rows } = await getPgReadDb().query<{ key: string; value: unknown; expires_at: string | null }>(
                 `SELECT key, value, expires_at FROM public.kv_store WHERE key = ANY($1::text[]) AND (expires_at IS NULL OR expires_at > now())`,
                 [missKeys]
             );
@@ -909,7 +926,7 @@ const pgKv = {
         // non-object becomes an array, which the typeof guard still maps to NULL.
         // Production 2026-10-11, the roster's 7-path read of 190 saves: 1,145 ms →
         // 183 ms, 36,738 → 2,960 shared buffers.
-        const { rows } = await getPgDb().query<{ key: string; value: Record<string, unknown> | null }>(
+        const { rows } = await getPgReadDb().query<{ key: string; value: Record<string, unknown> | null }>(
             `SELECT key, CASE WHEN jsonb_typeof(v) = 'object' THEN ${expression} ELSE NULL END AS value
              FROM (
                  SELECT key, value || '{}'::jsonb AS v
@@ -939,7 +956,7 @@ const pgKv = {
             // mgetProjected), list only its KEYS, and test each value in memory.
             // Same rows; shared:imgfields:jutsu (11 MB) went 1,455 temp blocks →
             // 0 and 50 → 31 ms.
-            const { rows } = await getPgDb().query<{ k: string }>(
+            const { rows } = await getPgReadDb().query<{ k: string }>(
                 `SELECT k FROM (
                      SELECT value || '{}'::jsonb AS v FROM public.kv_store
                      WHERE key = $1 AND (expires_at IS NULL OR expires_at > now())
@@ -955,7 +972,7 @@ const pgKv = {
         }
         // Extract field names IN SQL — never ships the (multi-MB) value itself.
         // jsonb_object_keys errors on non-objects, so guard on jsonb_typeof.
-        const { rows } = await getPgDb().query<{ k: string }>(
+        const { rows } = await getPgReadDb().query<{ k: string }>(
             `SELECT jsonb_object_keys(value) AS k FROM public.kv_store
              WHERE key = $1 AND (expires_at IS NULL OR expires_at > now())
                AND jsonb_typeof(value) = 'object'`,

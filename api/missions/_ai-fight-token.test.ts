@@ -49,10 +49,11 @@ describe('_ai-fight-token', () => {
         assert.equal(aiFightTokenKey('Player', 'abc123'), 'ai-fight-token:Player:abc123');
     });
 
-    it('accepts claims at or below the sealed ceiling', () => {
+    it('refuses a token with no server-sealed reward instead of paying the client\'s figure', () => {
+        // Owner ruling 2026-11-29 (audit E9): the request body never sets the payout.
         const token = createAiFightTokenRecord('Player', 'abc123');
-        assert.deepEqual(validateAiFightRewardClaim(token, 125.9, 90.1), { ok: true, xp: 125, ryo: 90 });
-        assert.deepEqual(validateAiFightRewardClaim(token, -10, 'x'), { ok: true, xp: 0, ryo: 0 });
+        assert.deepEqual(validateAiFightRewardClaim(token, 125, 90), { ok: false, reason: 'invalid-ai-fight-token' });
+        assert.deepEqual(validateAiFightRewardClaim(token, 0, 0), { ok: false, reason: 'invalid-ai-fight-token' });
     });
 
     it('uses server-sealed rewards when present instead of client-submitted amounts', () => {
@@ -105,15 +106,10 @@ describe('_ai-fight-token', () => {
         assert.equal(wrongRuntime.sessionId, undefined);
     });
 
-    it('rejects claims that exceed the sealed ceiling', () => {
-        const token = createAiFightTokenRecord('Player', 'abc123');
-        assert.deepEqual(validateAiFightRewardClaim(token, MAX_AI_FIGHT_XP + 1, 90), {
-            ok: false,
-            reason: 'reward-exceeds-ai-fight-token',
-        });
-        assert.deepEqual(validateAiFightRewardClaim(token, 100, MAX_AI_FIGHT_RYO + 1), {
-            ok: false,
-            reason: 'reward-exceeds-ai-fight-token',
-        });
+    it('a sealed reward is still capped by the token ceiling, whatever the client claims', () => {
+        const token = createAiFightTokenRecord('Player', 'abc123', 123, { baseXp: MAX_AI_FIGHT_XP + 50, baseRyo: MAX_AI_FIGHT_RYO + 50 });
+        const claim = validateAiFightRewardClaim(token, 0, 0);
+        assert.equal(claim.ok, true);
+        if (claim.ok) { assert.ok(claim.xp <= MAX_AI_FIGHT_XP); assert.ok(claim.ryo <= MAX_AI_FIGHT_RYO); }
     });
 });

@@ -151,6 +151,8 @@ import { regenerateIdleVitals } from "./lib/loaded-vitals";
 import { hasEmbeddedCombat } from "./lib/embedded-combat";
 import { useSelfRosterRow } from "./lib/use-self-roster-row";
 import { acceptVersionedSnapshot } from "./lib/versioned-snapshot";
+import { fetchBattleLockWithinDeadline, pullSaveWithinDeadline } from "./lib/save-pull";
+import { createRosterDelta } from "./lib/roster-delta";
 export { dailyMissionsCompleted, dailyHuntsCompleted };
 // Install the global fetch interceptor once at module load. From here on,
 // every fetch('/api/...') call automatically picks up x-player-name and
@@ -197,7 +199,7 @@ const StoryBoss = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({
 const TownHall = lazyWithRetry(() => import("./screens/TownHall").then(m => ({ default: m.TownHall })));
 const ClanTown = lazyWithRetry(() => import("./screens/world-map/ClanTown"));
 const ClanHall = lazyWithRetry(() => import("./screens/ClanHall").then(m => ({ default: m.ClanHall })));
-import { BATTLE_LOCK_ID_KEY, BATTLE_LOCK_RESOLVED_KEY, postBattleLock, arenaStoryCtxKey, fetchBattleLockStatus, battleResumeStateExists, readArenaStoryContext, type ClientBattleLock } from "./lib/battle-save";
+import { BATTLE_LOCK_ID_KEY, BATTLE_LOCK_RESOLVED_KEY, postBattleLock, arenaStoryCtxKey, battleResumeStateExists, readArenaStoryContext, type ClientBattleLock } from "./lib/battle-save";
 import { notifyFieldTrailStateChanged, postFieldTrail } from "./lib/field-trail-api";
 import { loadPlayerApi, warmPlayerApi } from "./lib/player-api-loader";
 const WorldMap = lazyWithRetry(() => import("./screens/WorldMap").then(m => ({ default: m.WorldMap })));
@@ -518,8 +520,9 @@ import { useSealedFightPresence } from "./lib/use-sealed-fight-presence";
 import { dismissStorySceneForSession, isSessionDismissableStoryScene } from "./lib/vn-session-dismissal";
 import { useWorldMapOverview } from "./lib/use-world-map-overview";
 import { launchTriggeredEventBattle, type EventEncounterBattle, type PendingEventEncounter } from "./lib/triggered-event-battle";
-import { StoryBossFightHost } from "./components/StoryBossFightHost";
-import { AiFightHost } from "./components/AiFightHost";
+// Fight hosts: one chunk split from startup, mounted from the first render (see the render comment).
+const StoryBossFightHost = lazyWithRetry(() => import("./components/fight-hosts").then(m => ({ default: m.StoryBossFightHost })));
+const AiFightHost = lazyWithRetry(() => import("./components/fight-hosts").then(m => ({ default: m.AiFightHost })));
 import { projectHollowGateMovement, type HollowGateMoveEffect } from "./lib/hollow-gate-movement-projection";
 import { useHollowGateWalk } from "./features/hollowGate/use-hollow-gate-walk";
 import { hollowGateRunMaxFloor, hollowGateBossDisplayName, variantFromEventConfig, normalizeHollowGateEventConfig } from "./lib/hollow-gate-variant";
@@ -1230,7 +1233,7 @@ export default function App() {
         if (screen !== "pvpBattle" && pvpCompletionConfirmed && pvpBattleId) clearPvpBattleState();
     }, [screen, pvpCompletionConfirmed, pvpBattleId]);
     const [temporaryStoryAi, setTemporaryStoryAi] = useState<CreatorAi | null>(null);
-    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, engagedRef: sealedFightEngagedRef } = useSealedFightPresence();
+    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, engagedRef: sealedFightEngagedRef } = useSealedFightPresence(!!character);
     // Set when a sector gambler deals the player into Chronicle Showdown.
     const [cardAutoStart, setCardAutoStart] = useState(false);
     const [raidBattleKind, setRaidBattleKind] = useState<"none" | "raidAi" | "raidPlayer" | "defense">("none");
@@ -2165,19 +2168,22 @@ export default function App() {
         if (!gameplayViewOpen || !character?.name || restoringSession) return;
         const controller = new AbortController();
         const rosterAccountName = character.name;
+        // Only the rows changed since the last poll come back (lib/roster-delta.ts).
+        const roster = createRosterDelta();
         async function fetchRoster() {
             try {
-                const res = await fetch('/api/player/roster', {
+                const res = await fetch(roster.url(), {
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
                 });
                 if (!res.ok) return;
-                const data = await res.json() as { players?: ServerPlayerSummary[] };
+                const data = await res.json();
                 if (controller.signal.aborted) return;
-                if (data.players?.length) {
-                    const serverPlayers = data.players.filter(p => p.name.toLowerCase() !== rosterAccountName.toLowerCase());
-                    setAllServerPlayers(serverPlayers);
+                const reply = roster.apply(data);
+                if (reply) {
+                    const notSelf = (p: ServerPlayerSummary) => p.name.toLowerCase() !== rosterAccountName.toLowerCase();
+                    setAllServerPlayers(reply.all.filter(notSelf));
                     const records: PlayerRecord[] = [];
-                    for (const incoming of serverPlayers) {
+                    for (const incoming of reply.changed.filter(notSelf)) {
                         if (!incoming.character) continue;
                         const normalized = normalizeCharacter(incoming.character);
                         const eligiblePets = Array.isArray(incoming.eligiblePets)
@@ -2881,7 +2887,8 @@ export default function App() {
                 // backstop already cleared.
                 setRestoringSession(false);
                 setRestoreFailed(true);
-                if (didOptimisticPaint) { unwindToLoginForm(); setOptimisticRestore(false); }
+                // currentAccountNameRef is set only by a paint, so it also catches an applySnapshot that threw midway.
+                if (didOptimisticPaint || currentAccountNameRef.current) { unwindToLoginForm(); setOptimisticRestore(false); }
             };
 
             // Shared admin content no longer waits for the restore round trip: it is read alongside it and still
@@ -2891,7 +2898,8 @@ export default function App() {
                 accountName: localAccountName,
                 scope: restoreLoad,
                 pullSave: pullSaveFromServer,
-                fetchBattleLock: fetchBattleLockStatus,
+                // Same deadline and retry as the save; an unreadable lock fails the restore (lib/save-pull.ts).
+                fetchBattleLock: (name) => fetchBattleLockWithinDeadline<ClientBattleLock>(name),
                 resumeGuest: async () => {
                     resumedGuest = true;
                     // Credentials stay bound to this restore generation.
@@ -3085,22 +3093,8 @@ export default function App() {
     }
 
     async function pullSaveFromServer(name: string): Promise<ReturnType<typeof buildPlayerSavePayload> | null> {
-        // Retry once on a TRANSIENT failure (network blip or a Supabase cold-start
-        // 5xx) — mirrors the login path's cold-start handling so a refresh/restore
-        // doesn't silently strand the player on stale localStorage state with no
-        // recovery until they manually refresh again. A 4xx (401/404) is
-        // authoritative (logged out / no save) and is never retried.
-        for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-                const res = await fetch(`/api/save/${encodeURIComponent(name.toLowerCase())}`);
-                if (res.ok) return await res.json();
-                if (res.status < 500) return null; // not transient — don't retry
-            } catch {
-                // network error — fall through and retry once
-            }
-            if (attempt === 0) await new Promise((r) => setTimeout(r, 2000));
-        }
-        return null;
+        // Retries one transient failure and settles before the restore's 12 s backstop (lib/save-pull.ts).
+        return pullSaveWithinDeadline(name);
     }
 
     function mergeById<T extends { id: string }>(current: T[], incoming: T[]) {
@@ -3943,8 +3937,9 @@ export default function App() {
         prevCharRef.current = serverCharacter;
         charDirtyRef.current = normalized !== serverCharacter;
         scopeSaveAuthorityToAccount(snap.character.name);
-        // Capture server-issued save version (for multi-tab clobber detection).
-        if (typeof incomingSaveVersion === "number" && Number.isFinite(incomingSaveVersion)) {
+        // Capture server-issued save version (for multi-tab clobber detection). A cache paint never adopts its
+        // version: after a reset or restore the server's is lower, and the real save would be refused as stale.
+        if (opts.authoritative !== false && typeof incomingSaveVersion === "number" && Number.isFinite(incomingSaveVersion)) {
             latestSaveVersionRef.current = adoptSaveVersion(latestSaveVersionRef.current, incomingSaveVersion);
         }
         currentAccountNameRef.current = snap.character.name;
@@ -4050,7 +4045,7 @@ export default function App() {
         // or if it predates a schema change and throws.
         const cachedPreview = readSavePreview(name);
         if (cachedPreview && cachedPreview.character) {
-            try { applyServerSnapshot(cachedPreview as ReturnType<typeof buildPlayerSavePayload>); } catch { /* stale schema */ }
+            try { applyServerSnapshot(cachedPreview as ReturnType<typeof buildPlayerSavePayload>, { authoritative: false }); } catch { /* stale schema */ }
         }
 
         // Always pull the full server save — this is where the real character
@@ -5237,12 +5232,12 @@ export default function App() {
                 (flag off + screen change in one render) remounted it, so the
                 lock was never resolved and held the player for an hour. */}
             {character && <BattleLockKeeper active={hollowGateTileGameActive} kind="hollowGateTiles" screen="hollowGateTiles" playerName={character.name} />}
-            <StoryBossFightHost character={character} sharedImages={sharedImages} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} onSettled={handleServerStoryBossSettled} onOutcome={commitVersionedCharacter} onFightOpenChange={setStoryFightOpen} />
+            <Suspense fallback={null}><StoryBossFightHost character={character} sharedImages={sharedImages} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} onSettled={handleServerStoryBossSettled} onOutcome={commitVersionedCharacter} onFightOpenChange={setStoryFightOpen} /></Suspense>
             {character && <Suspense fallback={null}><StoryDeliveryHost {...storyDeliveryProps} /></Suspense>}
             {character && <PlayGameServicesLoader character={character} commitVersionedCharacter={commitVersionedCharacter} confirm={gameConfirm} toast={gameToast} />}
             {character?.guardQueued && gameplayMutationsOpen && <Suspense fallback={null}><GuardDutyRefresher character={character} setCharacter={setCharacter} notify={gameToast} /></Suspense>}
             {/* Sealed AI fights (hunts, guards, ambushes, raids, field missions). The host fails closed unless it receives a canonical solo-PvE session; there is no rewarding local-Arena fallback. Hooks only mirror the remaining non-world UI side effects. Both hosts are code-split (fallback null — they render nothing until a fight is requested); their chunks are fetched from App's FIRST render, i.e. before any lazy launch screen is even requested, so the request-bus listener is live long before a launch site can exist. */}
-            <AiFightHost character={character} sharedImages={sharedImages} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} hooks={{ onMissionRaidComplete: (sector, missionIds) => recordMissionRaid(sector, undefined, missionIds, character?.name ?? "") }} onSettled={(result) => {
+            <Suspense fallback={null}><AiFightHost character={character} sharedImages={sharedImages} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} hooks={{ onMissionRaidComplete: (sector, missionIds) => recordMissionRaid(sector, undefined, missionIds, character?.name ?? "") }} onSettled={(result) => {
                 if (result.character && !commitVersionedCharacter(result.character, result._saveVersion)) return;
                 if ((result.raidProgression?.territoryDamage ?? 0) > 0) void refreshWorldStateSnapshot();
                 for (const mission of result.raidProgression?.missionsCompleted ?? []) {
@@ -5250,7 +5245,7 @@ export default function App() {
                         detail: { name: mission.name, xp: mission.xpReward, profession: "vanguard" },
                     }));
                 }
-            }} onFightOpenChange={setAiFightOpen} onClose={handleAiFightClosed} onRecordBattle={recordBattle} />
+            }} onFightOpenChange={setAiFightOpen} onClose={handleAiFightClosed} onRecordBattle={recordBattle} /></Suspense>
 
             <main
                 className={`center-game screen-${screen}${hideBattleChrome ? " battle-focus" : ""}`}

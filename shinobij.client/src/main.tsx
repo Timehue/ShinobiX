@@ -22,7 +22,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { LiveCapabilitiesProvider } from './components/LiveCapabilitiesProvider.tsx'
 import { liveCapabilitiesStore } from './lib/live-capabilities.ts'
 import { legalPageForPath } from './data/legal.ts'
-import { hasPlayerIdentity } from './authFetch.ts'
+import { hasPlayerIdentity, isActiveTokenExpired } from './authFetch.ts'
 
 // Keep the mobile-only product layer out of the desktop initial graph. Request
 // it immediately on phones/tablets, touch-enabled large screens, and once on a
@@ -107,11 +107,15 @@ const legalSlug = (() => {
 const introPreview = qaPreviewsEnabled && new URLSearchParams(window.location.search).get('preview') === 'intro'
 const cinematicVnPreview = qaPreviewsEnabled && new URLSearchParams(window.location.search).get('preview') === 'vn'
 
+// Will a refresh restore straight into the game? Only with a session that can:
+// an expired token lands on the start screen. public/boot-watchdog.js makes the
+// same test for the landing hero preload (full-game audit 2026-11-29, L6).
+const willRestore = hasPlayerIdentity() && !isActiveTokenExpired()
 // The first-time landing is the only place that needs landing-home.css during
 // cold boot. Start fetching it as soon as the entry module evaluates instead of
 // waiting for React to resolve StartScreen's lazy chunk; authenticated restores
 // and standalone policy/preview routes keep the stylesheet out of their path.
-if (!hasPlayerIdentity() && !legalSlug && !introPreview && !cinematicVnPreview) {
+if (!willRestore && !legalSlug && !introPreview && !cinematicVnPreview) {
     void import('./styles/landing-home.css').catch(() => {})
 }
 // The session restore waits on capability truth, and the provider would only
@@ -122,7 +126,7 @@ if (!legalSlug && !introPreview && !cinematicVnPreview) {
 }
 // A returning player lands in the world: start the fitted-figure flags and model
 // registry now, so the first figure does not wait on them one after the other.
-if (hasPlayerIdentity() && !legalSlug && !introPreview && !cinematicVnPreview) {
+if (willRestore && !legalSlug && !introPreview && !cinematicVnPreview) {
     void import('./lib/sector-model-prefetch.ts').then((m) => m.prefetchSectorModels()).catch(() => {})
 }
 

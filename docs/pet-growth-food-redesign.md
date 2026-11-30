@@ -102,7 +102,7 @@ happiness before consumption.
 
 | Food | Shop price | XP |
 | --- | --- | ---: |
-| Treats | 400 ryo (was 80) | 100 |
+| Treats | 1,600 ryo on the shelf (authored 400, then the x4 consumable shelf scale in `shared/shop-pricing.ts`; was 80) | 100 |
 | Golden Apple | 40 Fate Shards (was 20) | 2,000 |
 | Elemental Treats | Crafter only (was 260 ryo) | 250 |
 | Ancient Treats | Crafter only (was 520 ryo) | 500 |

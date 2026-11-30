@@ -25,7 +25,9 @@ describe("guest social lock — client wiring", () => {
         // never issues a request the server is going to refuse. The chat feed
         // (fetch, socket room join, reconcile poll) takes the guard as its
         // `enabled` argument; the Kage lookup keeps its own early return.
-        assert.match(tavern, /useVillageChat<TavernMsg>\(character\.village, !locked && !lockLoading\)/);
+        // The room is the player's village or the Global room (its tab); the guard is the same.
+        assert.match(tavern, /useVillageChat<TavernMsg>\(room, !locked && !lockLoading\)/);
+        assert.match(tavern, /const room = tab === "global" \? GLOBAL_CHAT_ROOM : character\.village;/);
         assert.equal((tavern.match(/if \(locked \|\| lockLoading\) return;/g) ?? []).length, 1);
         assert.match(tavern, /\}, \[character\.village, locked, lockLoading\]\);/);
         const feed = source("./use-village-chat.ts");

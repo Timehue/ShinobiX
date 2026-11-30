@@ -29,6 +29,11 @@ const petItemImage = (id: string) => `/items/item-${id}-v1.webp`;
 
 type LegendarySetEffect = "damagePercent" | "pveDamagePercent" | "absorbPercent" | "lifeStealPercent" | "shield" | "reflectPercent";
 
+/** The same bonus on all eight offense and defense stats (standard armor tiers). */
+function allStats(n: number): GameItem["bonuses"] {
+    return { ninjutsuOffense: n, taijutsuOffense: n, bukijutsuOffense: n, genjutsuOffense: n, ninjutsuDefense: n, taijutsuDefense: n, bukijutsuDefense: n, genjutsuDefense: n };
+}
+
 function legendarySetBonuses(effect: LegendarySetEffect, value: number, offense = 30): GameItem["bonuses"] {
     return {
         ninjutsuOffense: offense,
@@ -514,11 +519,11 @@ const baseStarterItems: GameItem[] = [
     // +30-all-stats magnitude as every other legendary set, but deliberately
     // carries NO passive: ranked equalizes gear without adding a new always-on
     // combat effect that doesn't exist anywhere else in the game.
-    { id: "ranked-format-crown", name: "Ranked Seal Crown", image: "/items/ranked-seal-crown-v1.webp", slot: "head", rarity: "legendary", cost: 0, description: "Ceremonial headpiece worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: { ninjutsuOffense: 30, taijutsuOffense: 30, bukijutsuOffense: 30, genjutsuOffense: 30, ninjutsuDefense: 30, taijutsuDefense: 30, bukijutsuDefense: 30, genjutsuDefense: 30 } },
-    { id: "ranked-format-mantle", name: "Ranked Seal Mantle", image: "/items/ranked-seal-mantle-v1.webp", slot: "body", rarity: "legendary", cost: 0, description: "Ceremonial armor worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: { ninjutsuOffense: 30, taijutsuOffense: 30, bukijutsuOffense: 30, genjutsuOffense: 30, ninjutsuDefense: 30, taijutsuDefense: 30, bukijutsuDefense: 30, genjutsuDefense: 30 } },
-    { id: "ranked-format-obi", name: "Ranked Seal Obi", image: "/items/ranked-seal-obi-v1.webp", slot: "waist", rarity: "legendary", cost: 0, description: "Ceremonial sash worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: { ninjutsuOffense: 30, taijutsuOffense: 30, bukijutsuOffense: 30, genjutsuOffense: 30, ninjutsuDefense: 30, taijutsuDefense: 30, bukijutsuDefense: 30, genjutsuDefense: 30 } },
-    { id: "ranked-format-greaves", name: "Ranked Seal Greaves", image: "/items/ranked-seal-greaves-v1.webp", slot: "legs", rarity: "legendary", cost: 0, description: "Ceremonial leg guards worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: { ninjutsuOffense: 30, taijutsuOffense: 30, bukijutsuOffense: 30, genjutsuOffense: 30, ninjutsuDefense: 30, taijutsuDefense: 30, bukijutsuDefense: 30, genjutsuDefense: 30 } },
-    { id: "ranked-format-sabatons", name: "Ranked Seal Sabatons", image: "/items/ranked-seal-sabatons-v1.webp", slot: "feet", rarity: "legendary", cost: 0, description: "Ceremonial footwear worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: { ninjutsuOffense: 30, taijutsuOffense: 30, bukijutsuOffense: 30, genjutsuOffense: 30, ninjutsuDefense: 30, taijutsuDefense: 30, bukijutsuDefense: 30, genjutsuDefense: 30 } },
+    { id: "ranked-format-crown", name: "Ranked Seal Crown", image: "/items/ranked-seal-crown-v1.webp", slot: "head", rarity: "legendary", cost: 0, description: "Ceremonial headpiece worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: allStats(30) },
+    { id: "ranked-format-mantle", name: "Ranked Seal Mantle", image: "/items/ranked-seal-mantle-v1.webp", slot: "body", rarity: "legendary", cost: 0, description: "Ceremonial armor worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: allStats(30) },
+    { id: "ranked-format-obi", name: "Ranked Seal Obi", image: "/items/ranked-seal-obi-v1.webp", slot: "waist", rarity: "legendary", cost: 0, description: "Ceremonial sash worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: allStats(30) },
+    { id: "ranked-format-greaves", name: "Ranked Seal Greaves", image: "/items/ranked-seal-greaves-v1.webp", slot: "legs", rarity: "legendary", cost: 0, description: "Ceremonial leg guards worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: allStats(30) },
+    { id: "ranked-format-sabatons", name: "Ranked Seal Sabatons", image: "/items/ranked-seal-sabatons-v1.webp", slot: "feet", rarity: "legendary", cost: 0, description: "Ceremonial footwear worn by every combatant entering a ranked match.", armorQuality: "Legendary", levelReq: 65, bonuses: allStats(30) },
     // -- Head armor ----------------------------------------------------------
     {
         id: "cloth-hood",
@@ -529,7 +534,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-cloth-hood-v2.webp",
         description: "A simple cloth hood. Offers minimal protection.",
         armorQuality: "Standard", levelReq: 1,
-        bonuses: { ninjutsuOffense: 10, taijutsuOffense: 10, bukijutsuOffense: 10, genjutsuOffense: 10, ninjutsuDefense: 10, taijutsuDefense: 10, bukijutsuDefense: 10, genjutsuDefense: 10 },
+        bonuses: allStats(10),
     },
     {
         id: "leather-headband",
@@ -540,7 +545,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-leather-headband-v2.webp",
         description: "Reinforced leather headband worn by field shinobi.",
         armorQuality: "Reinforced", levelReq: 5,
-        bonuses: { ninjutsuOffense: 14, taijutsuOffense: 14, bukijutsuOffense: 14, genjutsuOffense: 14, ninjutsuDefense: 14, taijutsuDefense: 14, bukijutsuDefense: 14, genjutsuDefense: 14 },
+        bonuses: allStats(14),
     },
     {
         id: "iron-kabuto",
@@ -551,7 +556,19 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-iron-kabuto-v2.webp",
         description: "A fitted iron helmet offering solid protection.",
         armorQuality: "Rare", levelReq: 20,
-        bonuses: { ninjutsuOffense: 20, taijutsuOffense: 20, bukijutsuOffense: 20, genjutsuOffense: 20, ninjutsuDefense: 20, taijutsuDefense: 20, bukijutsuDefense: 20, genjutsuDefense: 20 },
+        bonuses: allStats(20),
+    },
+    // Epic "Tempered War" ryo armor (owner 2026-11-29, docs/epic-ryo-armor-plan.md): +25 all, no passive.
+    {
+        id: "epic-war-helm",
+        name: "Tempered War Helm",
+        slot: "head",
+        rarity: "epic",
+        cost: 600,
+        image: "/items/shop-epic-war-helm-v1.webp",
+        description: "A blued-steel helm with a laced neck guard, made for long campaigns.",
+        armorQuality: "Elite", levelReq: 25,
+        bonuses: allStats(25),
     },
     // -- Chest armor ---------------------------------------------------------
     {
@@ -563,7 +580,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-cloth-robe-v2.webp",
         description: "A basic robe offering minimal defense.",
         armorQuality: "Standard", levelReq: 1,
-        bonuses: { ninjutsuOffense: 10, taijutsuOffense: 10, bukijutsuOffense: 10, genjutsuOffense: 10, ninjutsuDefense: 10, taijutsuDefense: 10, bukijutsuDefense: 10, genjutsuDefense: 10 },
+        bonuses: allStats(10),
     },
     {
         id: "reinforced-vest",
@@ -574,7 +591,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-reinforced-vest-v2.webp",
         description: "Padded vest with metal plating sewn in.",
         armorQuality: "Reinforced", levelReq: 5,
-        bonuses: { ninjutsuOffense: 14, taijutsuOffense: 14, bukijutsuOffense: 14, genjutsuOffense: 14, ninjutsuDefense: 14, taijutsuDefense: 14, bukijutsuDefense: 14, genjutsuDefense: 14 },
+        bonuses: allStats(14),
     },
     {
         id: "rare-chest-plate",
@@ -585,7 +602,18 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-rare-chest-plate-v2.webp",
         description: "Polished rare-alloy plate for veteran shinobi.",
         armorQuality: "Rare", levelReq: 20,
-        bonuses: { ninjutsuOffense: 20, taijutsuOffense: 20, bukijutsuOffense: 20, genjutsuOffense: 20, ninjutsuDefense: 20, taijutsuDefense: 20, bukijutsuDefense: 20, genjutsuDefense: 20 },
+        bonuses: allStats(20),
+    },
+    {
+        id: "epic-war-cuirass",
+        name: "Tempered War Cuirass",
+        slot: "body",
+        rarity: "epic",
+        cost: 730,
+        image: "/items/shop-epic-war-cuirass-v1.webp",
+        description: "Layered blued-steel plates laced with red cord over worn leather.",
+        armorQuality: "Elite", levelReq: 25,
+        bonuses: allStats(25),
     },
     // -- Waist armor ---------------------------------------------------------
     {
@@ -597,7 +625,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-cloth-sash-v2.webp",
         description: "A plain cloth sash worn around the waist.",
         armorQuality: "Standard", levelReq: 1,
-        bonuses: { ninjutsuOffense: 10, taijutsuOffense: 10, bukijutsuOffense: 10, genjutsuOffense: 10, ninjutsuDefense: 10, taijutsuDefense: 10, bukijutsuDefense: 10, genjutsuDefense: 10 },
+        bonuses: allStats(10),
     },
     {
         id: "leather-belt",
@@ -608,7 +636,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-leather-belt-v2.webp",
         description: "Sturdy leather belt reinforced at the core.",
         armorQuality: "Reinforced", levelReq: 5,
-        bonuses: { ninjutsuOffense: 14, taijutsuOffense: 14, bukijutsuOffense: 14, genjutsuOffense: 14, ninjutsuDefense: 14, taijutsuDefense: 14, bukijutsuDefense: 14, genjutsuDefense: 14 },
+        bonuses: allStats(14),
     },
     {
         id: "chain-obi",
@@ -619,7 +647,18 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-chain-obi-v2.webp",
         description: "A woven chain obi that absorbs impact at the midsection.",
         armorQuality: "Rare", levelReq: 20,
-        bonuses: { ninjutsuOffense: 20, taijutsuOffense: 20, bukijutsuOffense: 20, genjutsuOffense: 20, ninjutsuDefense: 20, taijutsuDefense: 20, bukijutsuDefense: 20, genjutsuDefense: 20 },
+        bonuses: allStats(20),
+    },
+    {
+        id: "epic-war-obi",
+        name: "Tempered War Obi",
+        slot: "waist",
+        rarity: "epic",
+        cost: 620,
+        image: "/items/shop-epic-war-obi-v1.webp",
+        description: "A wide obi of riveted steel bands that guards the midsection.",
+        armorQuality: "Elite", levelReq: 25,
+        bonuses: allStats(25),
     },
     // -- Leg armor -----------------------------------------------------------
     {
@@ -631,7 +670,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-cloth-pants-v2.webp",
         description: "Light cloth trousers offering basic leg coverage.",
         armorQuality: "Standard", levelReq: 1,
-        bonuses: { ninjutsuOffense: 10, taijutsuOffense: 10, bukijutsuOffense: 10, genjutsuOffense: 10, ninjutsuDefense: 10, taijutsuDefense: 10, bukijutsuDefense: 10, genjutsuDefense: 10 },
+        bonuses: allStats(10),
     },
     {
         id: "padded-leggings",
@@ -642,7 +681,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-padded-leggings-v2.webp",
         description: "Reinforced leggings for extended field missions.",
         armorQuality: "Reinforced", levelReq: 5,
-        bonuses: { ninjutsuOffense: 14, taijutsuOffense: 14, bukijutsuOffense: 14, genjutsuOffense: 14, ninjutsuDefense: 14, taijutsuDefense: 14, bukijutsuDefense: 14, genjutsuDefense: 14 },
+        bonuses: allStats(14),
     },
     {
         id: "rare-greaves",
@@ -653,7 +692,18 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-rare-greaves-v2.webp",
         description: "Fitted rare-metal greaves protecting the thighs and shins.",
         armorQuality: "Rare", levelReq: 20,
-        bonuses: { ninjutsuOffense: 20, taijutsuOffense: 20, bukijutsuOffense: 20, genjutsuOffense: 20, ninjutsuDefense: 20, taijutsuDefense: 20, bukijutsuDefense: 20, genjutsuDefense: 20 },
+        bonuses: allStats(20),
+    },
+    {
+        id: "epic-war-greaves",
+        name: "Tempered War Greaves",
+        slot: "legs",
+        rarity: "epic",
+        cost: 660,
+        image: "/items/shop-epic-war-greaves-v1.webp",
+        description: "Banded blued-steel greaves with knee plates, built for the march.",
+        armorQuality: "Elite", levelReq: 25,
+        bonuses: allStats(25),
     },
     // -- Footwear ------------------------------------------------------------
     {
@@ -665,7 +715,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-cloth-sandals-v2.webp",
         description: "Simple sandals offering minimal protection.",
         armorQuality: "Standard", levelReq: 1,
-        bonuses: { ninjutsuOffense: 10, taijutsuOffense: 10, bukijutsuOffense: 10, genjutsuOffense: 10, ninjutsuDefense: 10, taijutsuDefense: 10, bukijutsuDefense: 10, genjutsuDefense: 10 },
+        bonuses: allStats(10),
     },
     {
         id: "shinobi-boots",
@@ -676,7 +726,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-shinobi-boots-v2.webp",
         description: "Reinforced boots worn by chuunin-rank shinobi.",
         armorQuality: "Reinforced", levelReq: 5,
-        bonuses: { ninjutsuOffense: 14, taijutsuOffense: 14, bukijutsuOffense: 14, genjutsuOffense: 14, ninjutsuDefense: 14, taijutsuDefense: 14, bukijutsuDefense: 14, genjutsuDefense: 14 },
+        bonuses: allStats(14),
     },
     {
         id: "rare-tabi",
@@ -687,7 +737,7 @@ const baseStarterItems: GameItem[] = [
         image: "/items/shop-rare-tabi-v2.webp",
         description: "Rare-crafted tabi with embedded guard plating.",
         armorQuality: "Rare", levelReq: 20,
-        bonuses: { ninjutsuOffense: 20, taijutsuOffense: 20, bukijutsuOffense: 20, genjutsuOffense: 20, ninjutsuDefense: 20, taijutsuDefense: 20, bukijutsuDefense: 20, genjutsuDefense: 20 },
+        bonuses: allStats(20),
     },
     // -- Common Weapons / Standard tier (Shop — ryo) — 14 EP -------------------------
     {

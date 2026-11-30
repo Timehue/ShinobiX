@@ -19,6 +19,7 @@
 import './api/_force-ipv4.js';
 
 import { startGameLoop, stopGameLoop } from './api/_realtime/game-loop.js';
+import { createHashedAssetTest } from './api/_static-hashed-assets.js';
 import { startNpcPresence } from './api/_npc-presence.js';
 import { startNpcDuelDriver } from './api/_npc-duel-driver.js';
 import { startNpcVillageCampaign } from './api/_npc-village-campaign.js';
@@ -47,6 +48,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { startTournamentClock } from './api/tournaments/_store.js';
 import { enforceRateLimit, flushRefusalLog } from './api/_ratelimit.js';
 import { readRequestMetrics, recordRequestMetric, requestSloAlert } from './api/_request-metrics.js';
+import { readGameMetrics } from './api/_game-metrics.js';
+import { readSaveFieldMetrics } from './api/save/_save-field-metrics.js';
 import { safeLogValue } from './api/_safe-log.js';
 import { clientIp, noteRealIpAgreementOnce } from './api/_client-ip.js';
 
@@ -725,6 +728,10 @@ app.get(['/health/runtime', '/api/health/runtime'], (req, res) => {
             onlinePlayers: () => onlineStore.size(),
         }),
         requestMetrics: readRequestMetrics(),
+        // Live game-load counters: saves, world fan-out, locks, roster, fenced storage (api/_game-metrics.ts).
+        gameMetrics: readGameMetrics(),
+        // Save-split phase 0: sampled save field sizes and writer touches (api/save/_save-field-metrics.ts).
+        saveFields: readSaveFieldMetrics(),
         ..._BUILD_INFO,
     });
 });
@@ -927,6 +934,8 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
 });
 
 const staticDir = process.env.STATIC_DIR ?? join(__dirname, '..', 'shinobij.client', 'dist');
+// Read once: the deployed dist does not change for the life of the process.
+const isHashedAsset = createHashedAssetTest(staticDir);
 
 // Cache-Control for static assets. Cloudflare (the edge cache in front of
 // Railway) only caches what the origin marks cacheable, so without these
@@ -952,7 +961,8 @@ const staticDir = process.env.STATIC_DIR ?? join(__dirname, '..', 'shinobij.clie
 //   EXCLUDES verbatim public files that happen to live under assets/ (e.g.
 //   public/assets/dungeon/atlas-floor.png), which are fixed-name and must stay on
 //   the revalidating media rule below.
-const _HASHED_ASSET_RE = /[\\/]assets[\\/].*-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/i;
+//   A name that only LOOKS hashed (`kunai-steel-v3.webp`: a Vite hash may contain
+//   `-`) must also be a file Vite emitted; see api/_static-hashed-assets.ts.
 // Fixed-name media copied verbatim from the client's public/ dir (pet-poses,
 // badges, music, sfx, sector-map, arena floors, favicon, dungeon tiles, …). These
 // keep their original, reusable names, so they must NOT be immutable: an in-place
@@ -1049,7 +1059,14 @@ app.use(express.static(staticDir, {
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html')) {
             res.setHeader('Cache-Control', 'no-cache');
-        } else if (_HASHED_ASSET_RE.test(filePath)) {
+        } else if (/[\\/]boot-watchdog\.js$/.test(filePath)) {
+            // A blocking <head> script, fixed-name and loosely coupled to index.html
+            // (audit L7). It used express.static's max-age=0, so every page load waited
+            // on a revalidation round trip before anything painted. Five minutes fresh,
+            // then a day stale-while-revalidate: after a deploy a page may run the
+            // previous watchdog once, which only matters for its hero preload URL.
+            res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+        } else if (isHashedAsset(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (_STATIC_MEDIA_RE.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');

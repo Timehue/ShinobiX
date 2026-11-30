@@ -236,12 +236,48 @@ test('mission point interruption retries the sealed contributor set even after c
  assert.equal((await state()).clan!.treasury.ryo,3500);
 });
 
-test('new weekly mission claims remain distinct from prior-week receipts',async()=>{
+test('new weekly mission claims remain distinct from prior-week receipts, and each week needs new progress',async()=>{
  assert.equal((await post(mission,{missionKey:'battle'})).status,200);
  time+=7*86_400_000;
+ // Weekly by design (owner ruling 2026-11-29): the month's 20 battles already paid.
+ assert.equal((await post(mission,{missionKey:'battle'})).status,409);
+ assert.equal((await state()).clan!.treasury.ryo,3500);
+ // A fresh target of battles this week pays the second claim, under its own receipt.
+ const clan=(await state()).clan!;
+ clan.members[0].battleContrib=40;
+ await kv.set(clanKey,clan);
  assert.equal((await post(mission,{missionKey:'battle'})).status,200);
  assert.equal((await state()).player!.character.clanPoints,4130);
  assert.equal((await state()).clan!.treasury.ryo,6000);
+});
+
+test('the claimed list keeps a paid mission until new progress makes it payable again',async()=>{
+ const listed=async()=>{
+  const output={status:200,body:{} as Record<string,any>};
+  const res={setHeader(){return res;},status(n:number){output.status=n;return res;},json(body:Record<string,any>){output.body=body;return res;},end(){return res;}};
+  await mission({method:'GET',query:{clan:clanName},headers:{},socket:{remoteAddress:'127.0.0.89'}} as never,res as never);
+  return output.body.claimed as string[];
+ };
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200);
+ time+=7*86_400_000;
+ assert.ok((await listed()).includes('battle'),'no new battles yet: still claimed, so no Claim button');
+ const clan=(await state()).clan!;
+ clan.members[0].battleContrib=40;
+ await kv.set(clanKey,clan);
+ assert.ok(!(await listed()).includes('battle'),'twenty new battles: claimable again');
+});
+
+test('a replayed claim in the same week keeps the baseline, so later work still counts',async()=>{
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200);
+ const clan=(await state()).clan!;
+ clan.members[0].battleContrib=30; // ten more battles after the claim
+ await kv.set(clanKey,clan);
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200, 'the same-week replay answers as before');
+ time+=7*86_400_000;
+ const later=(await state()).clan!;
+ later.members[0].battleContrib=40; // ten more again: twenty new since the claim
+ await kv.set(clanKey,later);
+ assert.equal((await post(mission,{missionKey:'battle'})).status,200, 'the replay did not reset the baseline to 30');
 });
 
 test('a clan mission proof pre-seeded before the new field was protected cannot mint personal points',async()=>{

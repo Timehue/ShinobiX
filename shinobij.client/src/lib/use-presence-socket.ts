@@ -13,6 +13,7 @@ import {
     resetLiveSectorPlayers,
     upsertLiveSectorPlayer,
 } from "./presence-store";
+import { publishSeamMove, setSeamSocketLive } from "./world-seam-peers";
 
 type PresenceSocketApi = typeof import("./presence-socket");
 
@@ -88,7 +89,7 @@ export function usePresenceSocket({
         void loadPresenceSocket().then((api) => {
             if (!alive) return;
             api.connectRealtime(initialFrame);
-            const offStatus = api.onStatus((connected) => setSocketConnected(connected));
+            const offStatus = api.onStatus((connected) => { setSocketConnected(connected); setSeamSocketLive(connected); });
             const offSector = api.onSector((sector, players) => {
                 if (sector === currentSectorRef.current) pushLiveSectorPlayers(players, sector);
             });
@@ -103,6 +104,8 @@ export function usePresenceSocket({
             });
             const offWorld = api.onWorldMove(data => {
                 if (data.sector === currentSectorRef.current) moveLiveWorldPlayer(data.name, data.sector, data.worldPosition, data.sequence, data.gaitPresentation);
+                // A neighbouring sector's walker within view of our border (world-seam-peers.ts).
+                else publishSeamMove(data);
             });
             const offGone = api.onGone((names, sector) => {
                 removeLiveSectorPlayers(names, sector);
@@ -130,6 +133,7 @@ export function usePresenceSocket({
             cleanup();
             resetLiveSectorPlayers();
             setSocketConnected(false);
+            setSeamSocketLive(false);
         };
     }, [characterName, characterRef, currentSectorRef, heartbeatRef, screenRef, setSocketConnected]);
 }

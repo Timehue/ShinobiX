@@ -66,7 +66,8 @@ test('quiet village to lavafront journey',async({page,request,context},info)=>{
  const board=page.locator('.pixel-map[data-ground-floor="true"]');await expect(board).toBeVisible();
  await expect(board).toHaveAttribute('aria-busy','false');
  await expect(page.locator('html')).not.toHaveClass(/lite-fx/);
- await expect(page.getByRole('button',{name:'Enter Ashen Leaf Village',exact:true})).toBeEnabled();
+ // The continuous world has no "Enter <village>" button any more; at the village gates the way in is the gate counter.
+ await expect(page.getByRole('button',{name:'Visit Ashen Leaf Village gate counter',exact:true})).toBeEnabled();
  await page.screenshot({path:info.outputPath('journey-village.png'),fullPage:true});
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.evaluate(()=>{

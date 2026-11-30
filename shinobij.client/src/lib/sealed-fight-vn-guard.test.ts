@@ -65,7 +65,9 @@ test("both sealed hosts announce themselves engaged from acceptance, not from th
 test("App tracks both hosts and the VN auto-triggers consult them", () => {
     assert.match(app, /onFightOpenChange=\{setStoryFightOpen\}/, "App must track the story host");
     assert.match(app, /onFightOpenChange=\{setAiFightOpen\}/, "App must track the AI host");
-    assert.match(app, /useSealedFightPresence\(\)/, "both must feed one presence value");
+    // The account flag lets a loaded account count as the AI host's recovery claim
+    // until the code-split host has announced (use-sealed-fight-presence.ts).
+    assert.match(app, /useSealedFightPresence\(!!character\)/, "both must feed one presence value");
     // The ref, not the state: a host announces from a CHILD effect, which React
     // flushes before App's own effects in the same commit, so the state the effect
     // closed over is still stale exactly when the VN would re-open.

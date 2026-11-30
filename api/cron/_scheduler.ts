@@ -730,6 +730,23 @@ async function fireCore(): Promise<void> {
  * snapshot-specific kill switch; DISABLE_SCHEDULED_JOBS remains the global
  * stop. Timers are unref'd so they never hold the process open on their own.
  */
+// The five 5-minute sweeps used to make their first pass at listen time, while
+// /health was already green and the post-deploy reconnect wave (save pulls,
+// battle-lock checks) was landing on the same 15-connection pool. Their first
+// pass now follows boot by 20-60 s, one at a time. That is well under one tick,
+// so the worst-case delay of a settlement barely moves.
+const BOOT_SWEEP_STAGGER_MS = { settlement: 20_000, clanBossParty: 30_000, territoryLifecycle: 40_000, sectorWar: 50_000, coastLand: 60_000 } as const;
+const _bootSweepTimeouts: ReturnType<typeof setTimeout>[] = [];
+function afterBoot(delayMs: number, run: () => void): void {
+    const timer = setTimeout(() => {
+        const at = _bootSweepTimeouts.indexOf(timer);
+        if (at >= 0) _bootSweepTimeouts.splice(at, 1);
+        run();
+    }, delayMs);
+    timer.unref?.();
+    _bootSweepTimeouts.push(timer);
+}
+
 export function startSnapshotCron(): void {
     if (scheduledJobsDisabled()) {
         console.log('[cron-scheduler] all scheduled jobs disabled via DISABLE_SCHEDULED_JOBS=1');
@@ -764,7 +781,7 @@ export function startSnapshotCron(): void {
         if (process.env.DISABLE_SETTLEMENT_RECONCILIATION !== '1') {
             _settlementInterval = setInterval(() => void fireSettlementReconciliation(), SETTLEMENT_RECONCILIATION_TICK_MS);
             _settlementInterval.unref?.();
-            void fireSettlementReconciliation(true);
+            afterBoot(BOOT_SWEEP_STAGGER_MS.settlement, () => void fireSettlementReconciliation(true));
         } else {
             console.log('[cron-scheduler] durable-settlement reconciliation disabled via DISABLE_SETTLEMENT_RECONCILIATION=1');
         }
@@ -772,22 +789,22 @@ export function startSnapshotCron(): void {
     if (!_clanBossPartySweepInterval) {
         _clanBossPartySweepInterval = setInterval(() => void fireClanBossPartySweep(), CLAN_BOSS_PARTY_SWEEP_TICK_MS);
         _clanBossPartySweepInterval.unref?.();
-        void fireClanBossPartySweep();
+        afterBoot(BOOT_SWEEP_STAGGER_MS.clanBossParty, () => void fireClanBossPartySweep());
     }
     if (!_territoryLifecycleInterval) {
         _territoryLifecycleInterval = setInterval(() => void fireTerritoryLifecycleSweep(), TERRITORY_LIFECYCLE_TICK_MS);
         _territoryLifecycleInterval.unref?.();
-        void fireTerritoryLifecycleSweep();
+        afterBoot(BOOT_SWEEP_STAGGER_MS.territoryLifecycle, () => void fireTerritoryLifecycleSweep());
     }
     if (!_sectorWarSettleInterval) {
         _sectorWarSettleInterval = setInterval(() => void fireSectorWarSettlement(), SECTOR_WAR_SETTLE_TICK_MS);
         _sectorWarSettleInterval.unref?.();
-        void fireSectorWarSettlement();
+        afterBoot(BOOT_SWEEP_STAGGER_MS.sectorWar, () => void fireSectorWarSettlement());
     }
     if (!_coastLandSettleInterval) {
         _coastLandSettleInterval = setInterval(() => void fireCoastLandSettlement(), COAST_LAND_SETTLE_TICK_MS);
         _coastLandSettleInterval.unref?.();
-        void fireCoastLandSettlement();
+        afterBoot(BOOT_SWEEP_STAGGER_MS.coastLand, () => void fireCoastLandSettlement());
     }
     if (!_villageWarCatchUpInterval) {
         _villageWarCatchUpInterval = setInterval(() => void fireVillageWarDailyCatchUp(), VILLAGE_WAR_CATCHUP_TICK_MS);
@@ -915,6 +932,7 @@ export function stopSnapshotCron(): void {
     if (_territoryLifecycleInterval) { clearInterval(_territoryLifecycleInterval); _territoryLifecycleInterval = null; }
     if (_sectorWarSettleInterval) { clearInterval(_sectorWarSettleInterval); _sectorWarSettleInterval = null; }
     if (_coastLandSettleInterval) { clearInterval(_coastLandSettleInterval); _coastLandSettleInterval = null; }
+    for (const timer of _bootSweepTimeouts.splice(0)) clearTimeout(timer);
     if (_villageWarCatchUpInterval) { clearInterval(_villageWarCatchUpInterval); _villageWarCatchUpInterval = null; }
     if (_villageWarCatchUpBootTimeout) { clearTimeout(_villageWarCatchUpBootTimeout); _villageWarCatchUpBootTimeout = null; }
     if (_dailyPassCatchUpBootTimeout) { clearTimeout(_dailyPassCatchUpBootTimeout); _dailyPassCatchUpBootTimeout = null; }

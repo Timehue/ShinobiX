@@ -64,6 +64,12 @@ export function restoreAccountFromServer<Snapshot extends NamedSnapshot, Lock>({
             }
         }
         onFailure();
+    }).catch((error: unknown) => {
+        // A rejected request, or a throw while applying a malformed save, takes the
+        // failure path. Completing the gate instead lifted the overlay on a
+        // half-applied (or only cached) character with no notice.
+        console.warn("Session restore failed:", error);
+        if (scope.isCurrent()) onFailure();
     }).finally(() => {
         onSettled();
         cancelTimeout();

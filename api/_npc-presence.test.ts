@@ -324,7 +324,11 @@ test('every step reaches the sector as a player\'s world move does, so the conti
         for (let i = 0; i < 20; i++) { now += journeys.NPC_WALK_TICK_MS; journeys.stepNpcJourneys(now); }
     } finally { notify.setRealtimeEmitter(null); }
     const tiles = emits.filter((e) => e.event === 'presence:move');
-    const worlds = emits.filter((e) => e.event === 'presence:world');
+    // A step near a border is also pushed to the neighbouring sector's room
+    // (_realtime/world-seam-rooms.ts); those frames still name the NPC's own sector.
+    const allWorlds = emits.filter((e) => e.event === 'presence:world');
+    for (const w of allWorlds) assert.equal(w.payload.sector, sector, 'every world frame names the mover\'s own sector');
+    const worlds = allWorlds.filter((e) => e.room === `sector:${sector}`);
     assert.ok(tiles.length >= 2, `it walked (${tiles.length} steps)`);
     // One world delta per step, in step order, on the same sequence the row carries.
     assert.deepEqual(worlds.map((e) => [e.room, e.payload.tile, e.payload.sequence]), tiles.map((e) => [e.room, e.payload.tile, e.payload.sequence]));

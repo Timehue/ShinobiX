@@ -17,10 +17,13 @@ export function useWarShrine({ character, state, sharedImages, onVersionedCharac
     const [room, setRoom] = useState<{ warId: string; objective: CampaignObjective; version: CampaignView['version'] } | null>(null);
     // Standing in a shrine sector, fetch the room before the player taps it. A failed
     // warm-up is the tap's failure too (the browser keeps a failed import).
-    const shrineHere = !!state && sector !== null && sector === currentSector && state.campaign.shrine.some(objective => objective.sector === sector);
+    const shrineInSector = !!state && sector !== null && state.campaign.shrine.some(objective => objective.sector === sector);
+    const shrineHere = shrineInSector && sector === currentSector;
     useEffect(() => { if (shrineHere) void loadRoom().catch(() => undefined); }, [shrineHere]);
     // The landmark follows the terrain; the order tracker belongs to the fixed HUD.
-    return { open: !!room, entrance: state && sector !== null ? <VillageWarShrineEntrance campaign={state.campaign}
+    // Mounted only in a shrine's sector: its once-a-second clock has nothing to show
+    // anywhere else during a war (full-game audit 2026-11-29, P12).
+    return { open: !!room, entrance: state && sector !== null && shrineInSector ? <VillageWarShrineEntrance campaign={state.campaign}
         sector={sector} present={sector === currentSector} blocked={blocked || !!room}
         onEnter={objective => setRoom({ warId: state.warId, objective, version: state.campaign.version })} /> : null,
         tracker: !room ? <WarFieldMissionHud name={character.name} warId={state?.warId} mission={state?.mission} currentSector={currentSector} onEnter={onEnterStronghold} /> : null,

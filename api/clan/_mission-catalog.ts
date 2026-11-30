@@ -101,22 +101,41 @@ function activeGuard(member: Member, now: number): boolean {
     return (Number(member.level) || 0) >= 5 && (counters.battle > 0 || counters.mission > 0);
 }
 
+/** The clan's summed counters this month: what a claim's baseline records. */
+export function clanRosterTotals(clanRec: ClanRec, now: number = Date.now()): ClanRosterCounters {
+    const members = Array.isArray(clanRec.members) ? (clanRec.members as Member[]) : [];
+    return members.map((m) => memberMonthCounters(m, now))
+        .reduce((sum, m) => ({ battle: sum.battle + m.battle, mission: sum.mission + m.mission, event: sum.event + m.event }), { battle: 0, mission: 0, event: 0 });
+}
+
+/**
+ * Missions fed by the roster's counters. Weekly by design (owner ruling
+ * 2026-11-29): the claim latch is weekly but the counters are monthly, so each
+ * claim records the counters it used (a baseline) and the next claim needs a
+ * full target of NEW progress on top. Guard and territory read standing state
+ * and stay weekly as they were; hush counts only its battle part from the baseline.
+ */
+export const COUNTER_CLAN_MISSIONS: readonly ClanMissionKey[] = ['battle', 'mission', 'hush', 'donation', 'training', 'raid'];
+
 // Server mirror of clanMissionProgress(data, key). `territories` is the set of
 // world:territory:* records (the caller filters/loads them); only this clan's
 // owned sectors are considered, matching the client's
 // loadAllSectorTerritories().filter(t => t.ownerClan === data.name).
+// `baseline`: the counters already used by an earlier claim this month.
 export function clanMissionProgressServer(
     clanRec: ClanRec,
     clanName: string,
     territories: Territory[],
     key: ClanMissionKey,
     now: number = Date.now(),
+    baseline?: ClanRosterCounters | null,
 ): number {
     const members = Array.isArray(clanRec.members) ? (clanRec.members as Member[]) : [];
-    const monthly = members.map((m) => memberMonthCounters(m, now));
-    const battle = monthly.reduce((s, m) => s + m.battle, 0);
-    const mission = monthly.reduce((s, m) => s + m.mission, 0);
-    const event = monthly.reduce((s, m) => s + m.event, 0);
+    const totals = clanRosterTotals(clanRec, now);
+    const used = baseline && COUNTER_CLAN_MISSIONS.includes(key) ? baseline : { battle: 0, mission: 0, event: 0 };
+    const battle = Math.max(0, totals.battle - used.battle);
+    const mission = Math.max(0, totals.mission - used.mission);
+    const event = Math.max(0, totals.event - used.event);
     const owned = territories.filter((t) => String(t.ownerClan ?? '') === clanName
         && !territoryRewardsSuspended(t, now));
     const territoryGuards = owned.reduce((sum, t) => sum + (Array.isArray(t.guards) ? t.guards.length : 0), 0);

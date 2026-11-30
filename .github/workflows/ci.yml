@@ -1657,12 +1657,14 @@ jobs:
       # both. It sat outside CI, so when the sector became the continuous world
       # it broke on main and nothing noticed. Its own step is its own server.
       # The tavern push journey is the same shape (a desktop listener and the
-      # spec's own phone speaker) and needs the same realtime server.
+      # spec's own phone speaker) and needs the same realtime server. So does the
+      # border push: a walker just over a sector edge must reach the neighbouring
+      # sector by socket, with no nearby poll (owner: gate it, 2026-11-29).
       - name: Live Express two-client sector presence and tavern push
         if: ${{ matrix.shard == 3 }}
         env:
           LIVE_E2E_REALTIME: '1'
-        run: npm run test:e2e:live --prefix shinobij.client -- connected-sector-presence.spec.ts tavern-chat-push.spec.ts --project=chromium-desktop-live --workers=1 --retries=0 --forbid-only --output=test-results/sector-presence-ci 2>&1 | tee .ci-evidence/e2e-village-stores/sector-presence.log
+        run: npm run test:e2e:live --prefix shinobij.client -- connected-sector-presence.spec.ts tavern-chat-push.spec.ts continuous-world-nearby.spec.ts --project=chromium-desktop-live --workers=1 --retries=0 --forbid-only --output=test-results/sector-presence-ci 2>&1 | tee .ci-evidence/e2e-village-stores/sector-presence.log
       # The Hollow Gate "Send pet" duel walks the shrine on both viewports. It
       # sat outside CI, so when PR #347 put hunting wanderers on the first floor
       # it failed 2 runs of 4 and nothing noticed for two days. Its own step is

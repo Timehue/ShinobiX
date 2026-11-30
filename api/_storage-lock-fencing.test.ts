@@ -316,6 +316,33 @@ test('a locked statement costs three round trips: BEGIN + lease check share one 
     assert.equal(rows.get('round-trip-value')?.value, 1);
 });
 
+test('a locked READ is one round trip with no fence, and the write after it is still fenced (audit P6)', async () => {
+    rows.set('p6-read', { value: 5, expiresAt: null });
+    await locks.withKvLock('p6-owner', async () => {
+        messages.length = 0;
+        const before = commands.length;
+        assert.equal(await storage.kv.get('p6-read'), 5);
+        const read = commands.slice(before);
+        // One pooled statement: no checked-out client, no BEGIN+check, no COMMIT.
+        assert.deepEqual(read.map(command => [command.text.slice(0, 25), command.client]), [['SELECT value, expires_at ', false]]);
+        assert.equal(messages.length, 0, messages.join('\n---\n'));
+        messages.length = 0;
+        await storage.kv.set('p6-read', 6);
+        assert.equal(messages.length, 3, 'the write keeps BEGIN+check, the statement and COMMIT');
+    }, critical);
+    assert.equal(rows.get('p6-read')?.value, 6);
+});
+
+test('after a takeover, an unfenced read may run but the write it feeds is refused (audit P6)', async () => {
+    rows.set('p6-stale', { value: 1, expiresAt: null });
+    await locks.withKvLock('p6-stale-owner', async () => {
+        clock += 6000; // the lease has expired; another holder could now take it
+        assert.equal(await storage.kv.get('p6-stale'), 1);
+        await assert.rejects(storage.kv.set('p6-stale', 2), locks.LockOwnershipLostError);
+    }, critical);
+    assert.equal(rows.get('p6-stale')?.value, 1);
+});
+
 test('inlined lease keys are escaped literals, so a quote or backslash in a lock target is checked as written', async () => {
     const target = String.raw`it's a \odd' target`;
     await locks.withKvLock(target, () => storage.kv.set('escaped-value', 1), critical);

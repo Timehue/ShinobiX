@@ -9,10 +9,12 @@ The trading hall supports browsing, text search, category, rarity, and listing-c
 Supported assets are owned pets, named weapons and armor, regular equipment and accessories, consumables, crafting materials, extra Chronicle cards, and Fate Shards, Bone Charms and Aura Stones. Honor Seals and Mythic Seals cannot be listed, as player trades refuse them; the sell picker marks them unavailable, and listings made before that rule still settle. Sellers choose ryo or Fate Shards for each listing. Buyers pay the listed currency; there is no automatic conversion.
 
 - Listings are free. The seller pays a 5% fee in the listing currency when a sale completes, rounded down to a whole unit. A 201 Fate Shards sale deducts 10 Shards and pays the seller 191 Shards.
-- Prices are for the entire lot. There are no auctions or partial fills.
+- Prices are for the entire lot. There are no partial fills.
+- A listing is either a fixed price or an auction. An auction runs for 6, 24 or 48 hours, and its price is the opening amount. Each bid must beat the current high bid (or the opening amount) in the listing's currency. Bids are not escrowed: placing one only checks the bidder's balance. The seller cannot bid on their own auction, and an auction cannot be bought outright.
+- When an auction ends, the highest bid buys the lot at its bid amount, with the usual 5% fee. With no bids, or if the winner can no longer pay or hold the lot, the goods return to the seller. Closing runs when the listing is next touched and in the five-minute settlement pass.
 - Limits: 30 open listings per seller, 2,000 open listings overall, 9,999 units per lot, and 1,000,000,000 units of the selected currency per lot.
 - Both wallet balances appear in the hall. Budget filtering uses each listing’s currency; price sorting groups ryo and Fate Shards separately. Checkout and trade history retain the exact currency.
-- Listings remain open until purchased or cancelled. Nothing expires out of escrow.
+- Fixed-price listings remain open until purchased or cancelled. Only an auction ends on its own, as described above.
 - Equipped items must be returned to the backpack. Active, assigned, training, breeding, expedition, and equipped pets must be freed before listing. Sanctuary pets must first move into the carried roster.
 - Starter card quantities and Chronicle progression unlocks remain with the character. Extra copies of starter cards can trade.
 - Existing gear level requirements and inventory, stack, card, and carried-pet capacity rules apply before charging the buyer.

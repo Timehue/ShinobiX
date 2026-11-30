@@ -13,6 +13,8 @@ import type { PlayerRecord } from '../types/character';
 import { worldPeerRoster, sameContinuousWorldPeersProps, type ContinuousWorldPeersProps } from '../lib/world-peer-roster';
 import { sharedAvatarFor } from '../lib/shared-avatar';
 import { GameIcon } from './icons/GameIcon';
+import { applySeamMove, dropSeamPeer, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
+import { playerSlug } from '../lib/utils';
 import { playerGaitTilesPerSecond, sectorGaitTilesPerSecond } from '../../../shared/sector-model-motion';
 // Player peers replay at the player pace. The player walk is faster than the
 // authored rate the run/walk split below was tuned on, so it is named outright.
@@ -24,7 +26,7 @@ type Motion = { cursor: WorldPosition; point: PeerWaypoint; points: PeerWaypoint
 type PeerFigure = { name: string; level: PlayerRecord['level']; sleeping: boolean; local: boolean; starter: ReturnType<typeof starterModel>;
     model?: PlayerModel; style?: NonNullable<PlayerRecord['gaitPresentation']>['style'] };
 // A poll reply is plain JSON, so equal text means equal records.
-const samePlayers = (a: PlayerRecord[], b: PlayerRecord[]) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+const samePlayers = (a: readonly PlayerRecord[], b: readonly PlayerRecord[]) => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 const sameFigures = (a: PeerFigure[], b: PeerFigure[]) => a.length === b.length
     && a.every((figure, i) => figure.name === b[i].name && Object.is(figure.level, b[i].level) && figure.starter === b[i].starter && figure.local === b[i].local && figure.sleeping === b[i].sleeping && figure.style === b[i].style && figure.model?.assetId===b[i].model?.assetId && figure.model?.version===b[i].model?.version);
 /** The figures alone: a peer walking changes none of their inputs, so a move message skips this subtree. */
@@ -54,19 +56,42 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
     const live = useLiveSectorPlayers();
     const artBase=useWorldModelArtBase(), gaits=usePlayerGaits();
     const models=useRef(new Map<string,SectorModelHandle>());
-    const [nearby, setNearby] = useState<PlayerRecord[]>([]);
+    const [nearby, setNearby] = useState<readonly PlayerRecord[]>([]);
+    // Full records seen lately, so a border push can place a player without a poll.
+    const known = useRef(new Map<string, PlayerRecord>()), nearbyNow = useRef(nearby);
+    useEffect(() => { if (known.current.size > 500) known.current.clear(); for (const p of live) known.current.set(playerSlug(p.name), p); }, [live]);
+    // Players over the border: pushed while the socket is live, reconciled by a poll (lib/world-seam-peers.ts).
     useEffect(() => {
-        const abort = new AbortController(); let timer: ReturnType<typeof setTimeout>, acceptedAt = 0;
-        const poll = async () => {
-            try { if (!document.hidden) { const reply = await worldMovementRequest(undefined, undefined, abort.signal);
-                if (!abort.signal.aborted && reply.ok) { acceptedAt = Date.now(); const players = reply.players ?? [];
-                    setNearby(previous => samePlayers(previous, players) ? previous : players); } } }
-            catch { /* Reconcile below, including expiry after a lost connection. */ }
-            if (!abort.signal.aborted && Date.now() - acceptedAt > 6000) setNearby(previous => previous.length ? [] : previous);
-            if (!abort.signal.aborted) timer = setTimeout(() => void poll(), 2000);
+        let alive = true, model: Awaited<ReturnType<typeof loadContinuousWorld>>['model'] | null = null;
+        void loadContinuousWorld(space).then(world => { if (alive) model = world.model; }).catch(() => { /* Pushes wait for the poll. */ });
+        const show = (players: readonly PlayerRecord[]) => { nearbyNow.current = players; setNearby(players); };
+        const poller = startSeamPoller({
+            request: signal => worldMovementRequest(undefined, undefined, signal),
+            onPlayers: players => { for (const p of players) known.current.set(playerSlug(p.name), p);
+                if (!samePlayers(nearbyNow.current, players)) show(players); },
+            onExpire: () => { if (nearbyNow.current.length) show([]); },
+        });
+        // Within the server's nearby radius of us; null while our own position or the map is unknown.
+        const inView = (position: WorldPosition): boolean | null => {
+            const me = getLocalWorldPosition(), a = me && model?.read(me), b = model?.read(position);
+            if (!model || !a) return null;
+            if (!b) return false;
+            const p = model.point(a), q = model.point(b);
+            return Math.hypot(p.x - q.x, p.y - q.y) <= SEAM_VIEW_RADIUS;
         };
-        void poll(); return () => { abort.abort(); clearTimeout(timer); };
-    }, [selfName]);
+        const offMove = onSeamMove(move => {
+            const view = inView(move.worldPosition);
+            // Walked out of range (or a farewell frame): drop them now, as the poll would.
+            if (view === false) { const kept = dropSeamPeer(nearbyNow.current, move.name); if (kept !== nearbyNow.current) show(kept); return; }
+            const shown = nearbyNow.current.some(p => playerSlug(p.name) === playerSlug(move.name));
+            if (view === null && !shown) return; // Can't tell yet; the reconcile poll will.
+            const next = applySeamMove(nearbyNow.current, move, known.current);
+            if (next.unknown) poller.soon();
+            else if (next.players !== nearbyNow.current) show(next.players);
+        });
+        const offLive = onSeamSocketLive(isLive => { if (!isLive) poller.soon(); });
+        return () => { alive = false; poller.stop(); offMove(); offLive(); };
+    }, [selfName, space]);
     const allPeers = worldPeerRoster(sector, selfName, nearby, live, sleepers);
     const peers = allPeers.slice(0, 48);
     // Mounted by name, not in the server's nearest-first order: that order changes

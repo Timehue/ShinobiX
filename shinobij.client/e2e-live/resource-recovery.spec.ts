@@ -10,6 +10,7 @@ import { resourceNode } from '../../shared/resource-nodes';
 import { readResourceGathering } from '../../shared/resource-gathering';
 import { FRACTURE_TEMPLATES } from '../../shared/fracture-chain';
 import { expectVisibleTouchTarget } from '../e2e/helpers/visible-target';
+import { walkUntilOnMap } from '../e2e/helpers/world-camera';
 
 const qaServer = liveQaConfig.webServer;
 if (!qaServer || Array.isArray(qaServer) || !qaServer.env?.ADMIN_PASSWORD) throw new Error('Local QA admin configuration is required.');
@@ -61,7 +62,11 @@ for (const activity of ['mining', 'fishing'] as const) {
         }
         await page.reload({ waitUntil: 'domcontentloaded' });
         await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
-        await page.getByRole('button', { name: new RegExp(`^${node.name}, ${activity}`) }).click();
+        // On a phone the camera may lean toward a nearby resident and leave the node
+        // off the map after the reload: walk until it shows, as resource-gathering does.
+        const nodeButton = page.getByRole('button', { name: new RegExp(`^${node.name}, ${activity}`) });
+        await walkUntilOnMap(page, nodeButton);
+        await nodeButton.click();
         const approach = page.getByRole('button', { name: activity === 'mining' ? 'Approach rock base' : 'Approach shore', exact: true });
         if (await approach.isVisible()) {
             await approach.click();

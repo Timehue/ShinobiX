@@ -39,8 +39,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const body = parsed.body as Record<string, unknown>;
     const identity = await authedPlayerOrAdmin(req);
     if (!identity || identity.admin) return res.status(401).json({ error: 'Player authentication required.' });
-    if (!(await enforceRateLimitKv(req, res, 'world-resource', 90, 60_000, identity.name))) return;
     const action = body.action;
+    // The read-only `nodes` view is polled every 5 s by everyone in a sector with
+    // nodes. Its limit lives in process memory (owner-approved 2026-11-29, audit
+    // P7): a database increment per poll cost more than the answer, which the
+    // sector cache below serves from memory. It resets on a deploy. Every action
+    // that changes anything keeps the durable limit.
+    if (action === 'nodes') { if (!(await enforceRateLimitKv(req, res, 'world-resource-nodes', 90, 60_000, identity.name, { local: true }))) return; }
+    else if (!(await enforceRateLimitKv(req, res, 'world-resource', 90, 60_000, identity.name))) return;
     if (!['nodes', 'status', 'start', 'resolve', 'cancel', 'equip', 'refine'].includes(String(action))) return res.status(400).json({ error: 'Unknown Outpost action.' });
     const id = typeof body.requestId === 'string' ? body.requestId : '';
     if (action !== 'nodes' && action !== 'status' && action !== 'equip' && !/^[A-Za-z0-9_-]{16,80}$/.test(id)) return res.status(400).json({ error: 'A valid attempt ID is required.' });

@@ -34,6 +34,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { kv, type KvLike } from './_storage.js';
 import { alreadyHoldsKvLock, withKvLeaseContext } from './_kv-lock-context.js';
+import { countGameMetric, observeGameMetric } from './_game-metrics.js';
 export { LockOwnershipLostError } from './_kv-lock-context.js';
 
 export type LockOptions = {
@@ -102,6 +103,7 @@ export async function withLockCore<T>(
     const lockKey = `lock:${target}`;
 
     let ownerToken: string | null = null;
+    const waitStartedAt = Date.now();
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
             ownerToken = await primitives.tryAcquire(lockKey, ttlSec);
@@ -122,6 +124,10 @@ export async function withLockCore<T>(
 
     // Critical sections opt into failing closed: abort BEFORE running `fn`
     // (which holds the unlocked RMW) rather than racing.
+    // Live load counters (api/_game-metrics.ts): how long acquisition waited, and
+    // how often a lock was contended (fail-closed) or ran unlocked (fall-through).
+    if (ownerToken) { countGameMetric('lock.acquired'); observeGameMetric('lock.waitMs', Date.now() - waitStartedAt); }
+    else countGameMetric(opts.failClosed ? 'lock.contended' : 'lock.unlockedRun');
     if (!ownerToken && opts.failClosed) {
         throw new LockContendedError(target);
     }

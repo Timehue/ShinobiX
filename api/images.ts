@@ -492,6 +492,26 @@ async function servedByLegacyRows(cat: string, id: string): Promise<boolean> {
     return ids === null || ids.includes(id);
 }
 
+/**
+ * For /api/img's miss path: false only when this category's MEMOISED legacy id
+ * list is known and lacks the id, so the 9-16 MB legacy rows need not be read to
+ * answer a 404. Anything it cannot tell cheaply (a category without a memo, an
+ * unread version, a failed list) answers true and the caller reads the rows as
+ * before. Deletes only shrink those rows and the rollback write-back clears the
+ * memo, so a stale list can cost a read but never hide an image.
+ */
+export async function legacyRowsMayHold(cat: string, id: string): Promise<boolean> {
+    if (!isManifestCategory(cat)) return true;
+    try {
+        const versions = await readCategoryVersions(cat);
+        if (versions.version === null || (cat === 'leader' && versions.miscVersion === null)) return true;
+        const ids = await legacyManifestIds(cat, readNow, versions);
+        return ids === null || ids.includes(id);
+    } catch {
+        return true;
+    }
+}
+
 /** Keys per batched image read, so no single read carries more than ~25 images. */
 const IMAGE_READ_CHUNK = 25;
 

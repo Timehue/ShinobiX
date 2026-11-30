@@ -42,6 +42,9 @@
     // literal because this file is a pre-module classic script and cannot import
     // from the bundle; if that constant is ever renamed, rename it here too.
     var PLAYER_ACCOUNTS_STORAGE = 'ninjav-player-accounts-v1';
+    // Prefix of the session keys in src/authFetch.ts (ACTIVE_PLAYER_KEY etc.); the
+    // suffixes are spelled where they are read below. Same literal-copy rule.
+    var SESSION_KEY = 'shinobix:active';
     var LANDING_HERO_DESKTOP = '/landing/hero-shinobi.webp?v=20261001-1440-q84';
     var LANDING_HERO_MOBILE = '/landing/hero-shinobi-mobile.webp?v=20261001-mobile-q82';
 
@@ -53,14 +56,25 @@
      * this change (the preload fires for someone who may not need it); guessing
      * true costs a first-time visitor their LCP preload. So private mode, a parse
      * failure, and an empty store all fall through to preloading.
+     *
+     * A saved account alone is not enough: a logged-out player, or one whose
+     * session token has expired, lands on the start screen and needs the hero.
+     * So it also needs what a restore needs, the same test main.tsx uses
+     * (hasPlayerIdentity() && !isActiveTokenExpired() in src/authFetch.ts): an
+     * active player and a token whose own expiry (field 3) has not passed.
      */
     function hasSavedAccount() {
         try {
             var raw = window.localStorage.getItem(PLAYER_ACCOUNTS_STORAGE);
             if (!raw) return false;
             var accounts = JSON.parse(raw);
-            if (!accounts || typeof accounts !== 'object') return false;
-            return Object.keys(accounts).length > 0;
+            if (!accounts || typeof accounts !== 'object' || Object.keys(accounts).length === 0) return false;
+            var s = window.sessionStorage, l = window.localStorage;
+            var token = s.getItem(SESSION_KEY + 'Token') || l.getItem(SESSION_KEY + 'TokenPersist');
+            if (!token || !(s.getItem(SESSION_KEY + 'Player') || l.getItem(SESSION_KEY + 'PlayerPersist'))) return false;
+            var parts = token.split('.');
+            // A non-numeric field 3 compares false, so it counts as live, as in authFetch.
+            return !(/^v[123]$/.test(parts[0]) && parts[2] <= Date.now());
         } catch (_error) {
             return false;
         }

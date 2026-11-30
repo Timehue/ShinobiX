@@ -6,6 +6,11 @@ import { masteryBonus } from '../_profession-mastery.js';
  * (levels 30-40). Both are the same timed lesson in the same two slots; only
  * the price, the currency and the level ceiling differ. A lesson without
  * `currency` is a ryo lesson, which is every lesson written before Seal lessons.
+ *
+ * `currency: 'ryo'` (explicit) is a levels 30-40 lesson bought with ryo instead
+ * of Seals: the late-game ryo sink the owner approved on 2026-11-29 (audit E7).
+ * It shares the Seal lessons' ceiling, not jutsuRyoTrainingCap, which also sets
+ * PvE opponents' mastery and so must stay at 30.
  */
 export type LessonCurrency = 'ryo' | 'honorSeals';
 
@@ -67,9 +72,49 @@ export const jutsuSealTrainingCap = (characterLevel: unknown): number =>
     Math.min(SEAL_LESSON_MAX_LEVEL, jutsuLevelCapForLevel(Math.max(1, whole(characterLevel))));
 
 const isSealLesson = (lesson: { currency?: unknown }) => lesson.currency === 'honorSeals';
+/** Seal lessons and the explicit 30-40 ryo lessons share the Seal ceiling. */
+const isPastRyoCapLesson = (lesson: { currency?: unknown }) => lesson.currency === 'honorSeals' || lesson.currency === 'ryo';
 /** The level ceiling a lesson settles against. */
 function lessonCap(character: Record<string, unknown>, lesson: { currency?: unknown }): number {
-    return isSealLesson(lesson) ? jutsuSealTrainingCap(character.level) : jutsuRyoTrainingCap(character.level);
+    return isPastRyoCapLesson(lesson) ? jutsuSealTrainingCap(character.level) : jutsuRyoTrainingCap(character.level);
+}
+
+/** Ryo price of the 30-40 lesson that trains FROM `fromLevel`: 45,000 at 30, +6,000 a level (about 720k for 30 to 40). */
+export const jutsuHighRyoTrainingCost = (fromLevel: number): number => 45_000 + Math.max(0, whole(fromLevel) - SEAL_LESSON_MIN_LEVEL) * 6_000;
+
+/** Price a 30-40 ryo lesson from `fromLevel`, or say why it can't be bought. Same gates as a Seal lesson. */
+function priceHighRyoLesson(character: Record<string, unknown>, fromLevel: number) {
+    if (fromLevel < SEAL_LESSON_MIN_LEVEL) return { ok: false as const, reason: 'ryo-lesson-below-level-30' as const };
+    if (fromLevel >= jutsuSealTrainingCap(character.level)) return { ok: false as const, reason: 'jutsu-at-seal-training-cap' as const };
+    const cost = jutsuHighRyoTrainingCost(fromLevel);
+    if (whole(character.ryo) < cost) return { ok: false as const, reason: 'not-enough-ryo' as const };
+    return { ok: true as const, cost };
+}
+
+/** Start a timed Lv 30-40 lesson paid in ryo (the same lesson a Seal lesson is). */
+export function startJutsuHighRyoTraining(character: Record<string, unknown>, jutsuId: string, label: string, token: string, now: number, bonusPct: unknown, moraleTimeMult: unknown = 1) {
+    const fromLevel = currentJutsuLevel(character, jutsuId);
+    const price = priceHighRyoLesson(character, fromLevel);
+    if (!price.ok) return price;
+    const duration = jutsuRyoTrainingDuration(fromLevel, bonusPct, moraleTimeMult);
+    const active: ServerJutsuTraining = {
+        serverToken: token, jutsuId, label: label.slice(0, 80), fromLevel, toLevel: fromLevel + 1,
+        ryoCost: price.cost, currency: 'ryo', startedAt: now, endsAt: now + duration,
+    };
+    return { ok: true as const, character: { ...character, ryo: whole(character.ryo) - price.cost }, active, cost: price.cost };
+}
+
+/** Queue a Lv 30-40 ryo lesson in the second slot, behind any active lesson. */
+export function queueJutsuHighRyoTraining(character: Record<string, unknown>, active: ServerJutsuTraining, jutsuId: string, label: string, token: string, bonusPct: unknown, moraleTimeMult: unknown = 1) {
+    if (active.next) return { ok: false as const, reason: 'jutsu-training-queue-full' as const };
+    const fromLevel = active.jutsuId === jutsuId ? active.toLevel : currentJutsuLevel(character, jutsuId);
+    const price = priceHighRyoLesson(character, fromLevel);
+    if (!price.ok) return price;
+    const queued: ServerQueuedJutsuTraining = {
+        serverToken: token, jutsuId, label: label.slice(0, 80), fromLevel, toLevel: fromLevel + 1,
+        ryoCost: price.cost, currency: 'ryo', durationMs: jutsuRyoTrainingDuration(fromLevel, bonusPct, moraleTimeMult),
+    };
+    return { ok: true as const, character: { ...character, ryo: whole(character.ryo) - price.cost }, active: { ...active, next: queued }, cost: price.cost, refund: 0 };
 }
 
 const whole = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
@@ -189,6 +234,8 @@ export function promoteQueuedLesson(queued: ServerQueuedJutsuTraining, startedAt
         toLevel: queued.toLevel,
         ryoCost: queued.ryoCost,
         ...(isSealLesson(queued) ? { currency: 'honorSeals' as const, sealCost: whole(queued.sealCost) } : {}),
+        // A 30-40 ryo lesson keeps its marker, or it would settle under the 30 cap.
+        ...(queued.currency === 'ryo' ? { currency: 'ryo' as const } : {}),
         startedAt,
         endsAt: startedAt + queued.durationMs,
         next: null,

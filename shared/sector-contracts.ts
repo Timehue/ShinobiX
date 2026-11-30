@@ -60,6 +60,44 @@ export const CONTRACT_RYO_PER_SECTOR = 4;      // → 204 (s1) .. 464 (s66)
  */
 export const CONTRACT_NIGHT_SHARE = 3;         // 1 in N postings is night work
 
+/*
+ * Sectors that react (owner ruling 2026-11-29). Up to REACTIVE_CONTRACT_SLOTS of
+ * the day's postings follow the world instead of the hash: the week's clan-boss
+ * sector while its pressure holds, the world boss's sector while it is up, a
+ * sector under an active village war, and a quiet neighbour of ground that was
+ * gathered out yesterday. The server seals that list once per UTC day
+ * (api/_sector-contracts.ts), so a claim always recomputes from the same board,
+ * and the client marks the same board after one small read. A reacting posting
+ * pays REACTIVE_CONTRACT_RYO_PERCENT more; the work it asks is unchanged.
+ */
+export const REACTIVE_CONTRACT_SLOTS = 2;
+export const REACTIVE_CONTRACT_RYO_PERCENT = 25;
+export type ReactiveContractReason = "clan-boss" | "world-boss" | "war" | "spent-ground";
+export type ReactiveContract = { sector: number; reason: ReactiveContractReason };
+const REACTIVE_REASONS: readonly ReactiveContractReason[] = ["clan-boss", "world-boss", "war", "spent-ground"];
+
+/** The player-facing reason a reacting sector is posted. */
+export function reactiveContractLine(reason: ReactiveContractReason): string {
+    return reason === "clan-boss" ? "The clans' weekly threat is here."
+        : reason === "world-boss" ? "The world boss walks here."
+            : reason === "war" ? "Villages are at war here."
+                : "The next valley was gathered bare.";
+}
+
+/** Keep only valid, distinct, playable entries, at most REACTIVE_CONTRACT_SLOTS. */
+export function cleanReactiveContracts(value: unknown): ReactiveContract[] {
+    if (!Array.isArray(value)) return [];
+    const out: ReactiveContract[] = [];
+    for (const raw of value) {
+        const sector = Math.floor(Number((raw as { sector?: unknown })?.sector));
+        const reason = (raw as { reason?: unknown })?.reason as ReactiveContractReason;
+        if (!isPlayableWildSector(sector) || !REACTIVE_REASONS.includes(reason) || out.some(r => r.sector === sector)) continue;
+        out.push({ sector, reason });
+        if (out.length >= REACTIVE_CONTRACT_SLOTS) break;
+    }
+    return out;
+}
+
 export type SectorContract = {
     sector: number;
     /** UTC day the contract belongs to, `YYYY-MM-DD`. */
@@ -70,6 +108,8 @@ export type SectorContract = {
     ryo: number;
     /** Progress only counts while the world is in night. */
     nightOnly: boolean;
+    /** Set when the sector is posted because the world reacted to it. */
+    reason?: ReactiveContractReason;
 };
 
 /** FNV-1a over a string — stable across machines, unlike any hash of object order. */
@@ -94,22 +134,24 @@ export function utcDayOf(now: number): string {
  * day (some days two sectors, some days eleven), and the promise this makes to
  * the player is that there are always exactly SECTOR_CONTRACT_SLOTS to find.
  */
-export function contractSectorsForDay(day: string, pool: readonly number[] = PLAYABLE_WILD_SECTOR_IDS): readonly number[] {
+export function contractSectorsForDay(day: string, pool: readonly number[] = PLAYABLE_WILD_SECTOR_IDS,
+    reactive: readonly ReactiveContract[] = []): readonly number[] {
     // Memoised for the default pool, and it matters: the world map asks whether
     // each of ~67 markers is posted, several times per marker, on every render.
     // Unmemoised that is hundreds of 66-element sorts per frame on the heaviest
     // screen in the game. A day's board never changes, so compute it once.
     if (pool === PLAYABLE_WILD_SECTOR_IDS) {
-        const cached = boardCache.get(day);
+        const key = `${day}|${reactive.map(r => r.sector).join(",")}`;
+        const cached = boardCache.get(key);
         if (cached) return cached;
-        const board = rankBoard(day, pool);
-        // One day in, one day out: the board rolls at midnight UTC and yesterday's
-        // is never asked for again, so the cache can never grow.
-        if (boardCache.size > 1) boardCache.clear();
-        boardCache.set(day, board);
+        const board = rankBoard(day, pool, reactive);
+        // One day in, one day out (and its reacting form): the board rolls at
+        // midnight UTC and yesterday's is never asked for again.
+        if (boardCache.size > 3) boardCache.clear();
+        boardCache.set(key, board);
         return board;
     }
-    return rankBoard(day, pool);
+    return rankBoard(day, pool, reactive);
 }
 
 // `readonly` on the return type is load-bearing, not decoration: the memo hands
@@ -117,12 +159,14 @@ export function contractSectorsForDay(day: string, pool: readonly number[] = PLA
 // rewrite the board for all of them.
 const boardCache = new Map<string, readonly number[]>();
 
-function rankBoard(day: string, pool: readonly number[]): readonly number[] {
-    const ranked = pool.filter(isPlayableWildSector)
+function rankBoard(day: string, pool: readonly number[], reactive: readonly ReactiveContract[]): readonly number[] {
+    const reacting = cleanReactiveContracts(reactive).map(r => r.sector).filter(s => pool.includes(s));
+    const ranked = pool.filter(isPlayableWildSector).filter(s => !reacting.includes(s))
         .map((sector) => ({ sector, rank: hash(`${day}:${sector}`) }))
         .sort((a, b) => (a.rank - b.rank) || (a.sector - b.sector));
-    return ranked.slice(0, Math.min(SECTOR_CONTRACT_SLOTS, ranked.length))
-        .map((entry) => entry.sector)
+    // The reacting sectors take their slots first; the hash fills the rest.
+    return [...reacting, ...ranked.slice(0, Math.max(0, Math.min(SECTOR_CONTRACT_SLOTS - reacting.length, ranked.length)))
+        .map((entry) => entry.sector)]
         .sort((a, b) => a - b);
 }
 
@@ -131,18 +175,22 @@ export function sectorContractFor(
     sector: number,
     day: string,
     pool: readonly number[] = PLAYABLE_WILD_SECTOR_IDS,
+    reactive: readonly ReactiveContract[] = [],
 ): SectorContract | null {
     const id = Math.floor(Number(sector));
-    if (!isPlayableWildSector(id) || !contractSectorsForDay(day, pool).includes(id)) return null;
+    if (!isPlayableWildSector(id) || !contractSectorsForDay(day, pool, reactive).includes(id)) return null;
     const seed = hash(`${day}:contract:${id}`);
+    const reason = cleanReactiveContracts(reactive).find(r => r.sector === id)?.reason;
+    const ryo = CONTRACT_RYO_BASE + sectorRewardTier(id) * CONTRACT_RYO_PER_SECTOR;
     return {
         sector: id,
         day,
         target: CONTRACT_TARGET_MIN + (seed % CONTRACT_TARGET_SPREAD),
-        ryo: CONTRACT_RYO_BASE + sectorRewardTier(id) * CONTRACT_RYO_PER_SECTOR,
+        ryo: reason ? Math.round(ryo * (100 + REACTIVE_CONTRACT_RYO_PERCENT) / 100) : ryo,
         // Its own hash, not a slice of `seed`: the target already consumes the
         // low bits, and reusing them would tie night work to specific targets.
         nightOnly: hash(`${day}:night:${id}`) % CONTRACT_NIGHT_SHARE === 0,
+        ...(reason ? { reason } : {}),
     };
 }
 
@@ -167,7 +215,8 @@ export function parseSectorContract(value: unknown): SectorContract | null {
     if (!Number.isFinite(target) || target <= 0) return null;
     if (!Number.isFinite(ryo) || ryo < 0) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-    return { sector, day, target, ryo, nightOnly: raw.nightOnly === true };
+    const reason = REACTIVE_REASONS.includes(raw.reason as ReactiveContractReason) ? raw.reason as ReactiveContractReason : undefined;
+    return { sector, day, target, ryo, nightOnly: raw.nightOnly === true, ...(reason ? { reason } : {}) };
 }
 
 /** Can work on this contract count right now? Night contracts only count at night. */

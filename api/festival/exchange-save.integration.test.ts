@@ -30,6 +30,8 @@ beforeEach(async () => {
     clock += 65_000;
     for (const key of await kv.keys('sunscar-exchange:*')) await kv.del(key);
     for (const key of await kv.keys('offline-notices:*')) await kv.del(key);
+    // Purchases share the buyer's rolling transfer budget; each test starts unspent.
+    for (const key of await kv.keys('xfer:*')) await kv.del(key);
     for (const name of ['tradeseller', 'tradebuyer', 'tradeguest']) {
         await kv.set(`save:${name}`, { _saveVersion: 1, _saveAt: clock, _regenAt: clock, creatorItems: name === 'tradeseller' ? [named, armor] : [], character: {
             name, level: 100, ryo: 10_000, stats: {}, hp: 100, maxHp: 100, chakra: 100, maxChakra: 100, stamina: 100, maxStamina: 100,
@@ -68,6 +70,27 @@ it('accepts a signed player session, rejects account impersonation and explains 
         assert.equal(guest.status, 403);
         assert.match(guest.body.error, /set a password to trade/);
     } finally { await kv.del(authKey('tradeguest')); }
+});
+
+it('a purchase is charged to the buyer\'s rolling transfer budget, like a direct trade', async () => {
+    const { transferBudgetKey, TRUSTED_OUTBOUND } = await import('../player/_transfer-budget.js');
+    // Owner ruling 2026-11-29: a junk listing must not move more off an account than trade allows.
+    await kv.set(transferBudgetKey('tradebuyer', 'ryo'), { stamps: [[clock - 1000, TRUSTED_OUTBOUND.ryo - 50]] });
+    const listingId = await list('item', namedId);
+    const refused = await trade('tradebuyer', { action: 'buy', listingId, expectedPrice: 100, expectedCurrency: 'ryo' });
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.match(String(refused.body.error), /daily transfer limit/);
+    assert.equal((await stored('tradebuyer')).character.ryo, 10_000, 'a refused purchase takes nothing');
+    assert.ok(!(await stored('tradebuyer')).character.inventory.includes(namedId));
+    // Once the window has room again, the same listing is still on sale and the buy lands.
+    await kv.del(transferBudgetKey('tradebuyer', 'ryo'));
+    const bought = await trade('tradebuyer', { action: 'buy', listingId, expectedPrice: 100, expectedCurrency: 'ryo' });
+    assert.equal(bought.status, 200, JSON.stringify(bought.body));
+    const ledger = await kv.get<{ stamps: [number, number][] }>(transferBudgetKey('tradebuyer', 'ryo'));
+    assert.deepEqual(ledger?.stamps.map(([, amount]) => amount), [100], 'the price is stamped on the buyer\'s budget, once');
+    const replay = await trade('tradebuyer', { action: 'buy', listingId, expectedPrice: 100, expectedCurrency: 'ryo' });
+    assert.equal(replay.status, 200);
+    assert.equal((await kv.get<{ stamps: unknown[] }>(transferBudgetKey('tradebuyer', 'ryo')))?.stamps.length, 1, 'a replayed buy is not charged twice');
 });
 
 for (const currency of ['ryo', 'fateShards']) it(`delivers a completed ${currency} sale through the seller's authenticated heartbeat until acknowledged`, async () => {

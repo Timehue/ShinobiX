@@ -13,6 +13,7 @@ import {
     CONTRACT_TTL_SECONDS, contractClaimKey, contractProgressKey,
     readSectorContractStatus, sectorContractStatus,
 } from '../_sector-contracts.js';
+import { reactiveContractsFor } from '../_sector-contract-reactive.js';
 
 /*
  * /api/sector/contract — GET status, POST claim
@@ -50,6 +51,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? (typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})) as Record<string, unknown>
             : {};
         const source = req.method === 'POST' ? body : (req.query ?? {}) as Record<string, unknown>;
+        // The day's reacting sectors, so the map can mark the same board the server
+        // pays on. Public and identical for everyone: no player, no save read.
+        if (req.method === 'GET' && source.board === '1') {
+            const now = Date.now();
+            res.setHeader('Cache-Control', 'public, max-age=300');
+            return res.status(200).json({ ok: true, day: utcDayOf(now), reactive: await reactiveContractsFor(now) });
+        }
         const playerName = safeName(String(source.playerName ?? ''));
         if (!playerName) return res.status(400).json({ error: 'Missing playerName.' });
         const sector = Math.floor(Number(source.sector ?? 0));
@@ -74,8 +82,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const refuse = (body: Reply) => ({ ok: true as const, write: false, character: char, value: body });
             const now = Date.now();
             const day = utcDayOf(now);
-            // Recomputed here, inside the lock, from the sealed sector and day.
-            const contract = sectorContractFor(sector, day);
+            // Recomputed here, inside the lock, from the sealed sector and day (and
+            // the day's sealed reacting sectors, api/_sector-contract-reactive.ts).
+            const contract = sectorContractFor(sector, day, undefined, await reactiveContractsFor(now));
             if (!contract) return refuse({ ok: false, reason: 'no-contract' });
 
             const claimKey = contractClaimKey(playerName, sector, day);

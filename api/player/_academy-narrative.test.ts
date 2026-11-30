@@ -78,7 +78,7 @@ describe("Academy narrative milestones", () => {
     });
 
     it("requires the trace before the seal and the seal before completion", () => {
-        const step = { onboardingStep: "sectorReturn" };
+        const step = { onboardingStep: "sectorReturn", academyTrialClaimed: true };
         assert.equal(applyAcademyNarrativeAction(step, {}, "seal").ok, false);
         assert.equal(applyAcademyNarrativeAction({ ...step, academySectorVisited: true }, {}, "complete").ok, false);
         const sealed = applyAcademyNarrativeAction({ ...step, academySectorVisited: true }, {}, "seal");
@@ -87,6 +87,13 @@ describe("Academy narrative milestones", () => {
         const complete = applyAcademyNarrativeAction(sealed.character, {}, "complete");
         assert.equal(complete.ok, true);
         if (complete.ok) assert.equal(complete.character.onboardingStep, "done");
+    });
+
+    it("refuses graduation without the server-latched Academy Trial (audit 2026-11-29)", () => {
+        const forged = { onboardingStep: "sectorReturn", academySectorVisited: true, academyFieldSeal: true };
+        assert.deepEqual(applyAcademyNarrativeAction(forged, {}, "complete"), {
+            ok: false, status: 409, error: "Claim the Academy Trial before completing the Academy path.",
+        });
     });
 
     it("replays completed actions without manufacturing another write", () => {

@@ -1133,6 +1133,12 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // in lib/screen-guards.ts and App.tsx) and the file names of the coast's lazy
 // chunks, which the entry chunk lists. Re-baselined to 400,000 B, which leaves
 // ~575 B. The next startup addition should still trim its own code first.
+// 2026-11-29 TRIM: the two sealed-fight hosts (AiFightHost, StoryBossFightHost)
+// were static App imports, pinning the AI fight API, the solo-PvE adapter, raid
+// launch and wanderer settlement into startup. They now load as one lazy chunk
+// (components/fight-hosts.ts) from App's first render. With the production env
+// the graph went 400,363 B -> 383,341 B gzip, 18 -> 14 files; the gate is
+// unchanged, leaving ~16.6 KB. fight-hosts-startup.test.ts keeps them lazy.
 const INITIAL_GRAPH_GZIP_FAIL_BYTES = 400_000;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
@@ -1583,6 +1589,20 @@ const COAST_CLUES_JS_CSS_FAIL_BYTES = COAST_TOWN_JS_CSS_FAIL_BYTES + 7 * 1024;
 // shorter status lines) brought it to 9,987,238 B, 213 B under, after main's #169 (+~240 B).
 // All of it loads only inside the Card Hall. Revert this line to drop it.
 const HALL_LADDER_JS_CSS_FAIL_BYTES = COAST_CLUES_JS_CSS_FAIL_BYTES + 8 * 1024;
+// 2026-11-29: the full-game audit branch. It cut the STARTUP graph ~17 KB gzip (the two fight
+// hosts now load as one lazy chunk, 400,363 -> 383,630 B with the production settings), and
+// that split costs lazy-chunk overhead; the Tavern's Global/Village tabs, the restore's
+// battle-lock deadline and the moderation room option add ~2.4 KB more. With the production
+// settings the branch read 9,989,274 B, 1,823 B over. Dead CSS was already exhausted (the
+// 11-17 scan). The owner approved "a +3 KB step" (AUDIT_2026_11_29). The startup gate above is
+// unchanged. Revert this line to drop it.
+const AUDIT_2026_11_29_JS_CSS_FAIL_BYTES = HALL_LADDER_JS_CSS_FAIL_BYTES + 3 * 1024;
+// Roster deltas (architecture item 2, 2026-11-29): clients fetch only the players that
+// changed instead of the whole roster each minute (lib/roster-delta.ts). The branch read
+// 9,990,773 B, 250 B over (about 340 B with the production image). A dead-code hunt found
+// nothing safe: dead CSS is exhausted, the duplicate rules are deliberate overrides, and
+// unused exports are already tree-shaken. The owner approved "a +1 KB step". Revert to drop it.
+const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1591,7 +1611,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     NPC_ARRIVAL_LAYER_JS_CSS_FAIL_BYTES,
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
-    HALL_LADDER_JS_CSS_FAIL_BYTES,
+    HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
 );
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

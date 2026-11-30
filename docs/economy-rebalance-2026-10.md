@@ -201,7 +201,8 @@ Two pet values in this pass were replaced by newer owner-merged designs on `main
   not a valid maximum. Pet XP and material odds are not scaled. The older x0.4
   `TAMER_RYO_MULT` applies only to expeditions launched before version 2.
 - Pet food. Pet growth v2 (`docs/pet-growth-food-redesign.md`) makes Elemental and
-  Ancient Treats Crafter-only, prices Treats at 400 ryo and Golden Apples at 40 Fate
+  Ancient Treats Crafter-only, prices Treats at 1,600 ryo on the shelf (authored 400,
+  scaled x4 like every consumable in `shared/shop-pricing.ts`) and Golden Apples at 40 Fate
   Shards, and caps food XP at 2,000 per pet per day. The rebalance's 200 / 400 shop
   prices for the two premium treats are gone.
 

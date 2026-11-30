@@ -41,6 +41,6 @@ test("client and server Nindo banner allowlists stay in exact parity", () => {
 test("saved Nindo fields survive the public roster projection and render in UserView", () => {
     assert.match(saveHandler, /if \('nindo' in char\)[\s\S]*?char\.nindo = v;/);
     assert.match(saveHandler, /if \('nindoBg' in char\)[\s\S]*?char\.nindoBg =/);
-    assert.match(roster, /for \(const k of \['nindo', 'nindoBg'\]\)/);
+    assert.match(roster, /for \(const k of \['nindo', 'nindoBg'(, '\w+')*\]\)/);
     assert.match(userView, /<NindoCard nindo=\{viewedCharacter\.nindo\} nindoBg=\{viewedCharacter\.nindoBg\}/);
 });
