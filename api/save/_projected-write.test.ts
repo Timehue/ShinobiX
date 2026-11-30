@@ -19,7 +19,7 @@ test('commits over the exact row it read', async () => {
     const previous = record(3, 10);
     await kv.set(key, previous);
     await projected.writeSaveProjected(key, record(4, 25), previous);
-    assert.deepEqual(await kv.get(key), record(4, 25));
+    assert.deepEqual(await kv.get(key), { ...record(4, 25), _writeSeq: 1 });
 });
 
 test('a row changed by another writer is never overwritten; the caller gets a conflict', async () => {
@@ -46,10 +46,10 @@ test('a lost response is recognised by read-back, any other transport error is r
         throw new Error('socket hang up');
     });
     await projected.writeSaveProjected(key, record(4, 25), previous);
-    assert.deepEqual(await kv.get(key), record(4, 25), 'the write landed, so the call succeeds');
+    assert.deepEqual(await kv.get(key), { ...record(4, 25), _writeSeq: 1 }, 'the write landed, so the call succeeds');
 
     landed = false;
-    await assert.rejects(projected.writeSaveProjected(key, record(5, 40), record(4, 25)), /socket hang up/);
+    await assert.rejects(projected.writeSaveProjected(key, record(5, 40), { ...record(4, 25), _writeSeq: 1 }), /socket hang up/);
 });
 
 test('a lost response is still recognised when Postgres hands back the JSON form of the record', async (t) => {
@@ -70,6 +70,6 @@ test('a lost response is still recognised when Postgres hands back the JSON form
     });
     const next = { _saveVersion: 4, character: { name: 'proj', ryo: 25, title: undefined, shield: -0 } };
     await projected.writeSaveProjected(key, next, previous);
-    assert.deepEqual(await kv.get(key), { _saveVersion: 4, character: { name: 'proj', ryo: 25, shield: 0 } },
+    assert.deepEqual(await kv.get(key), { _saveVersion: 4, _writeSeq: 1, character: { name: 'proj', ryo: 25, shield: 0 } },
         'the write landed, so the call succeeds');
 });

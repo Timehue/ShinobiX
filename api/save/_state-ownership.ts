@@ -520,6 +520,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('worldGeoV', 'top', 'server-owned', 'world', [], 'world-geo migration stamp; stored wins, new saves stamped current'),
     f('_saveVersion', 'top', 'server-owned', 'save-meta', [], 'optimistic-concurrency stamp (_save-version.ts); never client-writable'),
     f('_saveAt', 'top', 'server-owned', 'save-meta', [], 'write timestamp'),
+    f('_writeSeq', 'top', 'server-owned', 'save-meta', [], 'write counter (_save-write-seq.ts): raised by every commit, the compare-and-set key; the client never sends or reads it'),
     f('_regenAt', 'top', 'server-owned', 'save-meta', [], 'regeneration cursor (api/_elapsed-state.ts settleVitalsRegen); fenced by every write, advanced by whole ticks on settle'),
 
     // ── Per-pet identity/progression (character.pets[] entries) ─────────────

@@ -23,7 +23,8 @@
 import type { KvCasOp, KvLike } from '../_storage.js';
 import { safeLogValue } from '../_safe-log.js';
 import { storedValueEquals } from '../_stored-value.js';
-import { withinPlayerSaveCommit } from '../_save-write-guard.js';
+import { isGuardedPlayerSaveKey, withinPlayerSaveCommit } from '../_save-write-guard.js';
+import { SAVE_WRITE_MATCH_FIELDS, SAVE_WRITE_SEQ_FIELD, nextSaveWriteSeq, saveWriteSeq } from './_save-write-seq.js';
 import {
     CURRENCY_LEDGER_FIELDS,
     balancesDiffer,
@@ -122,6 +123,8 @@ export type PlayerSaveCommitOptions = {
     atomicProof?: AtomicSaveTransaction;
     /** Test seam for the fail-closed gate (defaults to CURRENCY_LEDGER_GATE_ENFORCED). */
     gateEnforced?: boolean;
+    /** Test seam for the counter compare (defaults to SAVE_WRITE_SEQ_COMPARE); false matches the whole document. */
+    counterCompare?: boolean;
     now?: number;
 };
 
@@ -143,6 +146,7 @@ export function commitPlayerSaveRecord(
     // The scope the runtime raw-write guard (api/_save-write-guard.ts) treats
     // as the sanctioned path for a player-save write.
     return withinPlayerSaveCommit(async () => {
+        commit = stampSaveWriteSeq(commit);
         if (await commitInScope(store, commit, opts)) return true;
         const proof = opts.atomicProof;
         if (!proof?.rebase) return false;
@@ -159,12 +163,55 @@ export function commitPlayerSaveRecord(
     });
 }
 
+/*
+ * ── The write counter (full-game audit P5, phase 2) ──────────────────────────
+ * Every commit raises the save's `_writeSeq` (api/save/_save-write-seq.ts) to
+ * one above both the row it replaces and the record it writes, and the row is
+ * replaced only if the stored counter is still the one the caller read. So no
+ * two committed states of a save share a counter, including the two writers
+ * that deliberately leave `_saveVersion` alone (the idle-recovery settle in
+ * api/_elapsed-state.ts and api/admin/slim-player-saves.ts), and a restore
+ * lands above the live row AND the backup, where no writer holding either can
+ * match it.
+ *
+ * The counter is written into the caller's own `intended` object, on purpose:
+ * callers confirm a lost reply by reading the save back and comparing it with
+ * that object, and chain a second write on it as the next `expected`.
+ *
+ * A stored row with no counter (written before this existed, or by a build
+ * that predates it) is matched on the whole document, exactly as before, and
+ * the write that replaces it adopts counter 1.
+ */
+export const SAVE_WRITE_SEQ_COMPARE = true;
+
+function stampSaveWriteSeq(commit: PlayerSaveCommit): PlayerSaveCommit {
+    // A caller that passes one object as both sides keeps its base counter.
+    const expected = commit.expected && commit.expected === commit.intended ? { ...commit.expected } : commit.expected;
+    commit.intended[SAVE_WRITE_SEQ_FIELD] = nextSaveWriteSeq(expected, commit.intended);
+    return expected === commit.expected ? commit : { ...commit, expected };
+}
+
+/**
+ * The save's own compare-and-set step: on the counter when the stored row has
+ * one. A `save:` row that is not a player save (the admin content slots) keeps
+ * the whole-document match: those rows also have a sanctioned raw writer
+ * (api/admin/content-publish.ts), which does not raise the counter.
+ */
+function saveCasMatch(saveKey: string, expected: SaveRecord | null, opts: PlayerSaveCommitOptions): { matchFields: readonly string[] } | undefined {
+    if (saveKey.startsWith('save:') && !isGuardedPlayerSaveKey(saveKey)) return undefined;
+    return (opts.counterCompare ?? SAVE_WRITE_SEQ_COMPARE) && saveWriteSeq(expected) > 0
+        ? { matchFields: SAVE_WRITE_MATCH_FIELDS }
+        : undefined;
+}
+
 async function commitInScope(
     store: CommitStore,
     commit: PlayerSaveCommit,
     opts: PlayerSaveCommitOptions,
 ): Promise<boolean> {
     const { playerName, saveKey, expected, intended } = commit;
+    const match = saveCasMatch(saveKey, expected, opts);
+    const saveOp: KvCasOp = { op: 'cas', key: saveKey, expected, value: intended, ...match };
     const proof = opts.atomicProof;
     if (proof && (proof.key.startsWith('save:') || proof.key.startsWith('ledger:') || !store.compareSetMany)) {
         throw new Error('Invalid atomic player-save proof');
@@ -188,12 +235,12 @@ async function commitInScope(
     // Fast path: currency did not move, so the ledger cannot have become more
     // wrong. One compare-and-set, exactly as before this helper existed.
     if (!movesCurrency) return proof
-        ? await store.compareSetMany!([{ op: 'cas', key: saveKey, expected, value: intended }, ...proofOps])
-        : await store.compareSet(saveKey, expected, intended);
+        ? await store.compareSetMany!([saveOp, ...proofOps])
+        : await store.compareSet(saveKey, expected, intended, match);
 
     if (!store.compareSetMany || currencyLedgerAtomicDisabled()) {
         if (proof) throw new Error('Atomic authority proofs require the currency ledger transaction');
-        const committed = await store.compareSet(saveKey, expected, intended);
+        const committed = await store.compareSet(saveKey, expected, intended, match);
         if (committed && store.set) {
             await syncCurrencyLedger(playerName, intended, {
                 kv: store as Pick<KvLike, 'get' | 'set'>,
@@ -217,7 +264,7 @@ async function commitInScope(
         // An orphan belongs to a deleted account: nothing of it carries over.
         const continuing = status === 'orphan' ? null : ledger;
         const ops: KvCasOp[] = [
-            { op: 'cas', key: saveKey, expected, value: intended },
+            saveOp,
             { op: 'cas', key: ledgerKey, expected: ledger ?? null, value: buildCurrencyLedgerRow(playerName, intended, continuing, opts.now) },
             ...proofOps,
         ];

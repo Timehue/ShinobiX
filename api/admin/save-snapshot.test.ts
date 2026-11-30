@@ -48,7 +48,7 @@ describe('restoreSnapshotUnderLock', () => {
 
         assert.deepEqual(seen, [{ target: 'save:alice', failClosed: true }]);
         assert.equal(result.restoredVersion, 5);
-        assert.deepEqual(data.get('save:alice'), { _saveVersion: 5, _saveAt: 200, character: { ryo: 3 } });
+        assert.deepEqual(data.get('save:alice'), { _saveVersion: 5, _saveAt: 200, _writeSeq: 1, character: { ryo: 3 } });
         assert.equal(data.get('reset-signal:alice'), 1);
         assert.deepEqual(data.get('save-snapshot:Alice:200'), { _saveVersion: 4, character: { ryo: 9 } });
     });
@@ -92,6 +92,7 @@ describe('restoreSnapshotUnderLock', () => {
         assert.deepEqual(data.get('save:alice'), {
             _saveVersion: 8,
             _saveAt: 100,
+            _writeSeq: 1,
             character: { marker: 'snapshot' },
         });
     });
