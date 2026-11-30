@@ -105,7 +105,6 @@ const TREASURY_KEYS = ['ryo', 'fateShards', 'boneCharms', 'auraStones', 'mythicS
 // blob delta in either direction is rejected below (admin bypasses): an increase
 // is credit-without-debit, a decrease is a stale re-assert. Honor Seals use the
 // /api/clan/seal-pool/donate endpoint.
-const MAX_ACTIVE_WAR_SCORE_PER_WRITE = 100;
 // Auto-finalize stale clan wars. A war whose endsAt is more than 24h
 // in the past is treated as abandoned on the next write — moved into
 // warHistory as a draw and cleared from activeWar so the clan can
@@ -363,109 +362,29 @@ export function validateClanSaveWrite(
         }
     }
 
-    // ── activeWar ───────────────────────────────────────────────────
-    // Score deltas bounded; startedAt immutable; endsAt locked once set.
-    // Field-edit allowed only by admin-role callers (these wars are
-    // declared by leadership; if a regular member tries to set one,
-    // reject).
-    if (incoming.activeWar !== undefined) {
-        const prevWar = (prev.activeWar ?? null) as Record<string, unknown> | null;
-        const inWar = incoming.activeWar as Record<string, unknown> | null;
-
-        if (inWar === null) {
-            // Ending the war. Only admin-role callers may.
-            if (!callerIsAdminRole) {
-                next.activeWar = prevWar ?? undefined;
-                suppressed.push('activeWar end (admin role only)');
-            } else {
-                delete next.activeWar;
-            }
-        } else if (!prevWar) {
-            // Declaring a new war. Only admin-role callers; clamp scores
-            // to 0 and stamp startedAt to now. endsAt accepted as-is but
-            // must be in the future and within 14 days.
-            if (!callerIsAdminRole) {
-                next.activeWar = undefined;
-                suppressed.push('activeWar declare (admin role only)');
-            } else {
-                const now = Date.now();
-                const maxEnds = now + 14 * 24 * 60 * 60 * 1000;
-                const endsAt = Math.min(maxEnds, Math.max(now + 60_000, num(inWar.endsAt, now + 24 * 60 * 60 * 1000)));
-                next.activeWar = {
-                    opponentClan: String(inWar.opponentClan ?? ''),
-                    enemyVillage: String(inWar.enemyVillage ?? ''),
-                    ourScore: 0,
-                    enemyScore: 0,
-                    startedAt: now,
-                    endsAt,
-                };
-            }
-        } else {
-            // Updating an existing war. Scores can grow within per-write
-            // cap. startedAt + opponent + endsAt immutable.
-            const prevOur = num(prevWar.ourScore, 0);
-            const prevEnemy = num(prevWar.enemyScore, 0);
-            const incOur = num(inWar.ourScore, prevOur);
-            const incEnemy = num(inWar.enemyScore, prevEnemy);
-            const ourDelta = Math.max(0, Math.min(MAX_ACTIVE_WAR_SCORE_PER_WRITE, incOur - prevOur));
-            const enemyDelta = Math.max(0, Math.min(MAX_ACTIVE_WAR_SCORE_PER_WRITE, incEnemy - prevEnemy));
-            if (incOur - prevOur > MAX_ACTIVE_WAR_SCORE_PER_WRITE) {
-                suppressed.push(`activeWar.ourScore +${incOur - prevOur} > cap ${MAX_ACTIVE_WAR_SCORE_PER_WRITE}`);
-            }
-            if (incEnemy - prevEnemy > MAX_ACTIVE_WAR_SCORE_PER_WRITE) {
-                suppressed.push(`activeWar.enemyScore +${incEnemy - prevEnemy} > cap ${MAX_ACTIVE_WAR_SCORE_PER_WRITE}`);
-            }
-            if (incOur < prevOur && !ctx.isAdmin) suppressed.push('activeWar.ourScore decrease (admin only)');
-            if (incEnemy < prevEnemy && !ctx.isAdmin) suppressed.push('activeWar.enemyScore decrease (admin only)');
-            next.activeWar = {
-                ...prevWar,
-                ourScore: prevOur + ourDelta,
-                enemyScore: prevEnemy + enemyDelta,
-                startedAt: prevWar.startedAt,
-                endsAt: prevWar.endsAt,
-                opponentClan: prevWar.opponentClan,
-                enemyVillage: prevWar.enemyVillage,
-            };
+    // ── activeWar + warHistory: SERVER-OWNED ────────────────────────
+    // The legacy point war on the clan row. Wars are declared, fought and
+    // settled through /api/clan/war/* on the `clan-war:*` records, and war
+    // crates are claimed against those records too, so nothing on the server
+    // reads these two fields for a reward. Leadership could still raise the
+    // scores by up to 100 a write and append a history entry of its own
+    // making, so a non-admin blob may no longer change either one: stored
+    // always wins (the client re-sends what it read on every clan write). The
+    // only server change to them is the stale-war finalize at the end of this
+    // function. Admin bypasses.
+    for (const field of ['activeWar', 'warHistory'] as const) {
+        if (ctx.isAdmin) {
+            if (field === 'activeWar' && incoming.activeWar === null) delete next.activeWar;
+            if (field === 'warHistory' && Array.isArray(incoming.warHistory)) next.warHistory = incoming.warHistory.slice(0, MAX_WAR_HISTORY);
+            continue;
         }
-    }
-
-    // ── warHistory ──────────────────────────────────────────────────
-    // Append-only; only admin-role can add. New entries: at most 1 per
-    // write so members can't mass-mint Legendary War Crates by jamming
-    // the array. Total length capped.
-    if (Array.isArray(incoming.warHistory)) {
-        const prevHistory = Array.isArray(prev.warHistory) ? prev.warHistory : [];
-        const inHistory = incoming.warHistory.slice(0, MAX_WAR_HISTORY);
-        if (inHistory.length < prevHistory.length && !ctx.isAdmin) {
-            next.warHistory = prevHistory;
-            suppressed.push('warHistory shortened (admin only)');
-        } else if (inHistory.length === prevHistory.length) {
-            // Same length: a verbatim re-assert (the client re-saves the
-            // unchanged history on every clan write) is fine for anyone. A
-            // CONTENT change at the same length is either a leadership
-            // war-finalization at the 12-entry cap (prepend + drop oldest) or an
-            // abuse attempt to swap an existing entry's result / reward /
-            // warCrateId to mint a War Crate claim without adding an entry.
-            // Allow it only for admin-role callers — same trust as adding an
-            // entry (closes #16's same-length warHistory swap gap).
-            if (callerIsAdminRole || JSON.stringify(inHistory) === JSON.stringify(prevHistory)) {
-                next.warHistory = inHistory;
-            } else {
-                next.warHistory = prevHistory;
-                suppressed.push('warHistory in-place content edit (admin role only)');
-            }
-        } else {
-            const added = inHistory.length - prevHistory.length;
-            if (added > 1) {
-                next.warHistory = [...inHistory.slice(0, prevHistory.length + 1)];
-                suppressed.push(`warHistory added ${added} entries (cap 1/write)`);
-            } else if (!callerIsAdminRole) {
-                next.warHistory = prevHistory;
-                suppressed.push('warHistory add (admin role only)');
-            } else {
-                next.warHistory = inHistory;
-            }
+        if (incoming[field] !== undefined && JSON.stringify(incoming[field]) !== JSON.stringify(prev[field] ?? null)) {
+            // A re-sent empty history on a clan that has none is no edit.
+            const emptyEcho = field === 'warHistory' && Array.isArray(incoming.warHistory) && incoming.warHistory.length === 0 && !prev.warHistory;
+            if (!emptyEcho) suppressed.push(`${field} change via save blob blocked (server-owned; clan wars run on /api/clan/war)`);
         }
+        if (prev[field] !== undefined) (next as Record<string, unknown>)[field] = prev[field];
+        else delete next[field];
     }
 
     // ── treasury: SERVER-OWNED ──────────────────────────────────────

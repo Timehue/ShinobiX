@@ -8,6 +8,7 @@ import { withKvLock } from '../_lock.js';
 import { invalidateProcCache } from '../_proc-cache.js';
 import { purchaseVillageUpgrade } from './_upgrade.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { CONTRIBUTION_POINTS, withContributionPoints } from './_contribution-points.js';
 
 /*
  * /api/village/upgrade — POST { playerName, key }
@@ -58,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { status: 409, body: { error: message, reason: result.reason } };
             }
             const treasury = (state.treasury && typeof state.treasury === 'object') ? state.treasury as Record<string, unknown> : {};
-            await kv.set(stateKey, { ...state, treasury: { ...treasury, honorSeals: result.nextSeals }, upgrades: result.upgrades });
+            await kv.set(stateKey, withContributionPoints({ ...state, treasury: { ...treasury, honorSeals: result.nextSeals }, upgrades: result.upgrades }, CONTRIBUTION_POINTS.upgrade));
             invalidateProcCache('game-state:frame');
             return {
                 status: 200,

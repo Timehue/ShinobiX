@@ -190,6 +190,9 @@ test('only the current Kage can spend village funds or pay to extend the Hollow 
     assert.equal(second.body.hollowGateUnlockedUntil - first.body.hollowGateUnlockedUntil, 30 * 86400000);
     assert.equal((await kv.get<any>(stateKey)).treasury.honorSeals, 990);
     assert.equal((await kv.get<any>('save:kage')).character.honorSeals, 30000, 'personal seals are unchanged');
+    // The server counts the village's contributionPoints: 10 for the upgrade,
+    // 25 for each paid unlock. Refused calls above added nothing.
+    assert.equal((await kv.get<any>(stateKey)).contributionPoints, 10 + 25 + 25);
 });
 
 test('new Elders can inherit former leaders terrain while current quotas and authority remain enforced', async () => {

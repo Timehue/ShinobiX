@@ -10,6 +10,7 @@ import { seededVillageAgenda, verifyAgendaCompletion } from '../_village-agenda.
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { MERIT_DAILY_AGENDA, meritNum } from './_village-merit.js';
+import { CONTRIBUTION_POINTS, withContributionPoints } from './_contribution-points.js';
 import { heldSectorsForVillage } from '../_war-held-sectors.js';
 import { assessVillageTax } from '../_war-tax-apply.js';
 import { villageTaxEcho } from './_village-tax-echo.js';
@@ -258,7 +259,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const state = (await kv.get<Record<string, unknown>>(villageStateKey)) ?? {};
             const applied = applyAgendaTreasuryReward(state, claimId, isVanguardClaimer);
             if (!applied.alreadyClaimed) {
-                await kv.set(villageStateKey, applied.state);
+                // The day's claim ID guards the points as it guards the tithe.
+                await kv.set(villageStateKey, withContributionPoints(applied.state, CONTRIBUTION_POINTS.dailyAgenda));
                 invalidateProcCache('game-state:frame');
             }
             return { alreadyClaimed: applied.alreadyClaimed, treasury: applied.treasury };

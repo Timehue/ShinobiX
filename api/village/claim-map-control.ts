@@ -8,6 +8,7 @@ import { withKvLock } from '../_lock.js';
 import { computeMapControlReward } from '../_map-control-reward.js';
 import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from '../save/_mutate-player-save.js';
 import { MERIT_MAP_CONTROL, meritNum } from './_village-merit.js';
+import { creditVillageContribution } from './_contribution-points.js';
 import { heldSectorsForVillage } from '../_war-held-sectors.js';
 import { assessVillageTax } from '../_war-tax-apply.js';
 import { villageTaxEcho } from './_village-tax-echo.js';
@@ -41,10 +42,9 @@ import { recordEconomyTxn } from '../_economy.js';
  * sources — missions/raids/hunts — until later Stage-3 phases move those too).
  * This closes the map-control claim-repeatedly / inflate-the-sector-count vector.
  *
- * The village-state contributionPoints credit stays client-side (village state,
- * not personal currency — the village-state validator governs it), but the
- * client now increments it by the SERVER-returned sector count, so it can't be
- * inflated past the true owned-sector count.
+ * The village's contributionPoints (a display stat) gain one point per held
+ * sector on a fresh claim, counted here (api/village/_contribution-points.ts);
+ * the client can no longer raise them.
  *
  * Body: { playerName, village }. Caller MUST be the player (or admin) and a
  * member of `village`. Rate-limited 30/min per actor.
@@ -184,6 +184,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         if (!result.alreadyClaimed) {
+            // One village contribution point per held sector, once per member
+            // per day (the day stamp above). Best effort: the reward has landed.
+            await creditVillageContribution(village, sectors);
             // Economy telemetry (framework I-19): map control is a daily war faucet.
             for (const currency of ['ryo', 'honorSeals', 'boneCharms', 'fateShards'] as const) {
                 const delta = Number(result.granted[currency]) || 0;
