@@ -422,3 +422,36 @@ describe('gathered village supply containers', () => {
         }finally{delete process.env.DISABLE_VILLAGE_STORES;}
     });
 });
+
+// The village's contributionPoints (a Town Hall display stat) are counted by
+// the donation itself, with the amounts Town Hall used to add on the client
+// (api/village/_contribution-points.ts). The client can no longer raise them.
+describe('village donation contribution points', () => {
+    const points = async () => Number((await kv.get<{ contributionPoints?: number }>(VILLAGE_KEY))?.contributionPoints ?? 0);
+
+    it('counts one point per 1,000 ryo, at least one, with the treasury credit', async () => {
+        await seedDonor({ ryo: 100_000 });
+        assert.equal((await post({ currency: 'ryo', amount: 7_500 })).statusCode, 200);
+        assert.equal(await points(), 7);
+        assert.equal((await post({ currency: 'ryo', amount: 400 })).statusCode, 200);
+        assert.equal(await points(), 8, 'a small gift still counts one');
+    });
+
+    it('counts five for a seal or a stores item', async () => {
+        await seedDonor({ honorSeals: 1_000, itemStacks: [{ itemId: 'ration-pack', count: 4 }] });
+        assert.equal((await post({ currency: 'honorSeals', amount: 400 })).statusCode, 200);
+        assert.equal(await points(), 5);
+        assert.equal((await post({ itemId: 'ration-pack', count: 4 })).statusCode, 200);
+        assert.equal(await points(), 10);
+    });
+
+    it('counts a retried donation once, and a refused one not at all', async () => {
+        await seedDonor({ ryo: 100_000, itemStacks: [{ itemId: 'item-smoke-bomb', count: 1 }] });
+        const body = { currency: 'ryo', amount: 3_000, requestId: 'village-contribution-retry-001' };
+        assert.equal((await post(body)).statusCode, 200);
+        assert.equal((await post(body)).statusCode, 200);
+        assert.equal(await points(), 3);
+        assert.equal((await post({ itemId: 'item-smoke-bomb', count: 1 })).statusCode, 409);
+        assert.equal(await points(), 3);
+    });
+});

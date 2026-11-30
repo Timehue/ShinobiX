@@ -113,7 +113,11 @@ test('a player-filled seat unlocks only its focus, with idempotent repeated sele
     const again = await request('villager');
     assert.equal(again.body.unchanged, true);
     assert.equal(again.body._saveVersion, chosen.body._saveVersion);
+    // A real change earns the village 10 contribution points; a repeat earns none.
+    assert.equal((await kv.get<any>(stateKey)).contributionPoints, 10);
+    assert.equal((await kv.get<any>(stateKey)).treasury.ryo, 123, 'the rest of the village row is kept');
     assert.equal((await request('villager', { focus: 'training' })).status, 403);
+    assert.equal((await kv.get<any>(stateKey)).contributionPoints, 10, 'a refused focus earns nothing');
     assert.equal((await request('villager', { playerName: 'mei' })).status, 401);
 });
 

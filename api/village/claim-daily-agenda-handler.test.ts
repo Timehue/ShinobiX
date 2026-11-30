@@ -88,6 +88,11 @@ describe('the agenda control task counts held WAR sectors only', { concurrency: 
         const out = await claim();
         assert.equal(out.status, 200, JSON.stringify(out.body));
         assert.equal(out.body?.personalAlreadyClaimed, false);
+        // The treasury half also counts the village's 15 contribution points, once a day.
+        const villageKey = 'game:village-state:frostfangvillage';
+        assert.equal((await kv.get<Record<string, any>>(villageKey))?.contributionPoints, 15);
+        assert.equal((await claim()).body?.treasuryAlreadyClaimed, true);
+        assert.equal((await kv.get<Record<string, any>>(villageKey))?.contributionPoints, 15);
     });
 
     test('a failed territory scan answers 503 and pays nothing', async (t) => {

@@ -4,6 +4,7 @@ import { SaveDebitNeedsReconcile, type SaveDebitDefinition } from './_save-debit
 import { applyOffering, parseShrineState, type ShrineState } from './sector/_traces.js';
 import { BOUNTY_KEY, creditBountyPlacement, normalizeBoard, type BountyBoard, type BountyPlacementPlan } from './pvp/_bounty.js';
 import { applyTreasuryCredit, type TreasuryCreditPlan } from './_treasury-donate.js';
+import { CONTRIBUTION_POINTS, donationContribution, withContributionPoints } from './village/_contribution-points.js';
 import { addClanXpServer } from './clan/_mission-catalog.js';
 import {applyClanProjectFunding,type ClanProjectPlan} from './clan/_program-rules.js';
 import { applyCoastLandingContribution, type CoastLanding, type CoastLandingContribution } from './coast/_landing-rules.js';
@@ -103,10 +104,12 @@ export const VILLAGE_DONATION_SAGA: SaveDebitDefinition<Record<string, unknown>,
         // rebuild, as for the other village writers.
         invalidateProcCache('game-state:frame');
     },
-    applyCredit: (state, plan) => ({
+    // The donation's contributionPoints land with the treasury credit, so a
+    // retry that finishes an interrupted donation counts them exactly once.
+    applyCredit: (state, plan) => withContributionPoints({
         ...state,
         treasury: applyTreasuryCredit(state.treasury as Record<string, unknown> | undefined, plan.treasury),
-    }),
+    }, donationContribution(plan.treasury)),
 };
 
 export type VillageTaxPlan = { toTreasury: number };
@@ -150,10 +153,10 @@ export const HOLLOW_GATE_UNLOCK_SAGA: SaveDebitDefinition<Record<string, unknown
         await kv.set(key, next);
         invalidateProcCache('game-state:frame');
     },
-    applyCredit: (state, plan, now) => ({
+    applyCredit: (state, plan, now) => withContributionPoints({
         ...state,
         hollowGateUnlockedUntil: Math.max(now, Math.max(0, Number(state.hollowGateUnlockedUntil) || 0)) + plan.windowMs,
-    }),
+    }, CONTRIBUTION_POINTS.hollowGateUnlock),
     refund: (character, plan) => ({ ...character, honorSeals: sealsOf(character) + plan.cost }),
 };
 

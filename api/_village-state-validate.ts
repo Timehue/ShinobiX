@@ -59,10 +59,8 @@ const TREASURY_KEYS = ['ryo', 'honorSeals', 'fateShards', 'boneCharms', 'auraSto
 // /api/village/treasury/transfer. Each moves source and treasury atomically,
 // so a blob delta in either direction is rejected below (admin bypasses): an
 // increase is credit-without-debit, a decrease is a stale re-assert.
-// contributionPoints stays client-credited (a per-player stat, not the shared
-// currency pool) and keeps its per-call cap.
+// contributionPoints is pinned the same way below; the server counts it.
 
-const MAX_CONTRIBUTION_INCREASE_PER_CALL = 5_000;
 const MAX_NOTICE_POSTS = 60;     // matches client cap
 const MAX_NOTICES = 8;           // the activity log; matches the client's slice
 // Moderation reads no more of an incoming line than this. Its result is cut to
@@ -186,8 +184,6 @@ export async function validateVillageStateWrite(
     else delete next.elderAppointees;
     delete next.elderTerm;
 
-    const authoritativeSeatedKage = safeName(String(kageState?.seatedKage ?? ''));
-    const callerIsSeatedKage = ctx.isAdmin || (!!ctx.callerName && ctx.callerName === authoritativeSeatedKage);
 
     // ── seatedKage / firstLiberator / kageSystemUnlocked ────────────
     // Mirror the authoritative source. Whatever the client sent is
@@ -319,18 +315,21 @@ export async function validateVillageStateWrite(
         next.treasury = outTreasury;
     }
 
-    // ── contributionPoints ──────────────────────────────────────────
-    if (typeof incoming.contributionPoints === 'number') {
-        const before = num(prev.contributionPoints, 0);
+    // ── contributionPoints: SERVER-COUNTED ──────────────────────────
+    // Counted only by the endpoints whose actions earn it
+    // (api/village/_contribution-points.ts). A non-admin blob may not move it
+    // in either direction: a higher figure is a self-credit, and a lower one is
+    // a stale copy that would erase points another member just earned. Only a
+    // raise is noted, since every Town Hall write re-sends its last read.
+    if (Object.prototype.hasOwnProperty.call(incoming, 'contributionPoints')) {
+        const before = Math.max(0, num(prev.contributionPoints, 0));
         const after = num(incoming.contributionPoints, before);
-        if (after - before > MAX_CONTRIBUTION_INCREASE_PER_CALL) {
-            next.contributionPoints = before + MAX_CONTRIBUTION_INCREASE_PER_CALL;
-            suppressed.push(`contributionPoints +${after - before} > cap`);
-        } else if (after < before && !callerIsSeatedKage) {
-            next.contributionPoints = before;
-            suppressed.push('contributionPoints decrease (only seatedKage)');
+        if (ctx.isAdmin && typeof incoming.contributionPoints === 'number') {
+            next.contributionPoints = Math.max(0, Math.floor(after));
         } else {
-            next.contributionPoints = Math.max(0, after);
+            if (prev.contributionPoints !== undefined) next.contributionPoints = prev.contributionPoints;
+            else delete next.contributionPoints;
+            if (after > before) suppressed.push('contributionPoints increase via save blob blocked (server-counted)');
         }
     }
 
