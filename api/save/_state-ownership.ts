@@ -475,6 +475,41 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('academyTraceSector', 'character', 'client-state', 'academy', ['combat-strip-char'], 'bounded presentation record of the first trace'),
     f('academyFieldSeal', 'character', 'client-state', 'academy', ['combat-strip-char'], 'cosmetic narrative keepsake; no reward authority'),
 
+    // ── Classified 2026-11-30 when unknown fields stopped passing through ───
+    // Until then these rode the generic save unclassified. The server-owned ones
+    // are written by their own endpoints (the client only mirrors the reply), so
+    // the stored copy now wins; the client-owned ones keep today's behaviour.
+    f('activeQuestbook', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'mirror of activeQuestbookSeal; sector/questbook and the World fight settlement write it'),
+    f('activeRiftQuest', 'character', 'server-owned', 'hollow-gate', ['server-mirror-char'], 'mirror of activeRiftQuestSeal; sector/rift-quest writes it'),
+    f('activeTrackerTrail', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'sector/wanderer-service only'),
+    f('activeWandererFavor', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'mirror of the favor record; sector/wanderer-service only'),
+    f('activeWandererQuest', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'mirror of activeWandererQuestSeal; sector/wanderer-quest writes it'),
+    f('aiKills', 'character', 'server-owned', 'counters', ['server-mirror-char'], 'per-AI kill counts; missions/claim-mission only'),
+    f('battleTowerSpireWeekKey', 'character', 'server-owned', 'towers', ['server-mirror-char'], 'towers/_tower-store only'),
+    f('battleTowerSpireWeeklyBest', 'character', 'server-owned', 'towers', ['server-mirror-char'], 'towers/_tower-store only'),
+    f('petRankedWins', 'character', 'server-owned', 'pets', ['server-mirror-char'], 'pet ranked settlement only (api/_ranked-rating.ts)'),
+    f('petRankedLosses', 'character', 'server-owned', 'pets', ['server-mirror-char'], 'pet ranked settlement only (api/_ranked-rating.ts)'),
+    f('ranked2v2Rating', 'character', 'server-owned', 'pvp', ['server-mirror-char'], '2v2 ranked settlement only'),
+    f('ranked2v2Wins', 'character', 'server-owned', 'pvp', ['server-mirror-char'], '2v2 ranked settlement only'),
+    f('ranked2v2Losses', 'character', 'server-owned', 'pvp', ['server-mirror-char'], '2v2 ranked settlement only'),
+    f('questStandings', 'character', 'server-owned', 'quest-lines', ['server-mirror-char'], 'quest-line and questbook standings; api/quests/_engine.ts and sector/questbook write them'),
+    f('questTitles', 'character', 'server-owned', 'titles', ['server-mirror-char'], 'titles earned from questbooks and story reckonings; those endpoints write them'),
+    f('riftCooldownUntil', 'character', 'server-owned', 'hollow-gate', ['server-mirror-char'], 'sector/rift-quest only'),
+    f('robberStreak', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'World fight settlement only'),
+    f('wandererNemesis', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'World fight settlement and sector/questbook only'),
+    f('warMercs', 'character', 'server-owned', 'village-war', ['server-mirror-char'], 'village/hire-mercenary only'),
+    f('dailyBlackMarketCrates', 'character', 'deprecated', 'shop', ['server-mirror-char'], 'retired; nothing writes or reads it, kept frozen to stored'),
+    f('dailyBlackMarketCratesDay', 'character', 'deprecated', 'shop', ['server-mirror-char'], 'retired; nothing writes or reads it, kept frozen to stored'),
+    f('equippedDiscipline', 'character', 'derived', 'bloodlines', [], 'stamped on every save from the equipped bloodline (api/save/_equipped-discipline.ts)'),
+    f('equippedBloodlineId', 'character', 'client-state', 'bloodlines', [], 'the bloodline the player wears; validated against the owned roster (preserveEquippedBloodline)'),
+    f('guardQueued', 'character', 'client-state', 'village', [], 'Village Guard queue flag the client sets after the guard queue call succeeds'),
+    f('wandererCooldowns', 'character', 'client-state', 'wanderers', [], 'anti-spam cooldowns; the client and the encounter endpoints both write them'),
+    f('wandererMoves', 'character', 'client-state', 'wanderers', [], 'where a wanderer walked off to; written with wandererCooldowns'),
+    f('wandererMemories', 'character', 'client-state', 'wanderers', [], 'bounded per-wanderer meeting counts; dialogue flavour only'),
+    f('seenHints', 'character', 'client-preference', 'onboarding', [], 'screen hints already shown'),
+    f('cardClashTutorialSeen', 'character', 'client-preference', 'card-clash', [], 'tutorial-seen flag'),
+    f('geninCeremonySeen', 'character', 'client-preference', 'academy', [], 'ceremony-seen flag'),
+
     // ── Forbidden at character scope ────────────────────────────────────────
     f('creatorJutsus', 'character', 'forbidden', 'authored-content', ['forbidden-creator-char'], 'authored content lives on save:admin1/2, never on a player character'),
     f('creatorItems', 'character', 'forbidden', 'authored-content', ['forbidden-creator-char']),
@@ -612,6 +647,13 @@ export const PET_IDENTITY_FIELDS: readonly string[] = fieldsFor('pet-identity', 
 export function classifiedFieldSet(scope: FieldScope): ReadonlySet<string> {
     return new Set(SAVE_FIELD_CONTRACT.filter((d) => d.scope === scope).map((d) => d.field));
 }
+
+/**
+ * Every classified field per scope, built once. A generic save keeps the stored
+ * copy of any field outside these sets (api/save/_unknown-fields.ts).
+ */
+export const CLASSIFIED_CHARACTER_FIELDS: ReadonlySet<string> = classifiedFieldSet('character');
+export const CLASSIFIED_TOPLEVEL_FIELDS: ReadonlySet<string> = classifiedFieldSet('top');
 
 /** Look up a field's definitions (a name may exist at several scopes). */
 export function definitionsFor(field: string): readonly SaveFieldDef[] {

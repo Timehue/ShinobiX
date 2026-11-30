@@ -247,6 +247,14 @@ const FROZEN = {
         // First Pact Aura Stone payout stamp: only first-pact/state writes it,
         // in the same save write as the stones (2026-10-26).
         'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
+        // Classified 2026-11-30 when unclassified fields stopped passing through
+        // a generic save (api/save/_unknown-fields.ts): endpoint-written state
+        // that had ridden the save unclassified.
+        'activeQuestbook', 'activeRiftQuest', 'activeTrackerTrail', 'activeWandererFavor',
+        'activeWandererQuest', 'aiKills', 'battleTowerSpireWeekKey', 'battleTowerSpireWeeklyBest',
+        'petRankedWins', 'petRankedLosses', 'ranked2v2Rating', 'ranked2v2Wins', 'ranked2v2Losses',
+        'questStandings', 'questTitles', 'riftCooldownUntil', 'robberStreak', 'wandererNemesis',
+        'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay',
     ],
     PROGRESSION_ENTITLEMENT_CHARACTER_FIELDS: [
         'auraSphereLevel', 'redeemedAuraFeeds', 'battleTowerAscension', 'rankedSeasonsWon',
