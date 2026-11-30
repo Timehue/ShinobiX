@@ -11,6 +11,7 @@ import { getPvpJutsuLoadout } from "../lib/jutsu-loadout";
 import { VillageCampaignPanel } from '../features/villageWar/VillageCampaignPanel';
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 import "../styles/index/29-clan-exchange-storefront.css";
 import "../styles/index/19-town-hall.css";
 import "../styles/town-hall-aaa.css";
@@ -321,6 +322,8 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
             .filter(player => player.village === character.village)
             .map(player => player.name),
     ].filter((name, index, names) => Boolean(name) && names.indexOf(name) === index).sort((a, b) => a.localeCompare(b));
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => {
         if (!elderTerm || !Number.isFinite(elderTerm.nextSelectionAt)) return;
         let timer: ReturnType<typeof setTimeout>;

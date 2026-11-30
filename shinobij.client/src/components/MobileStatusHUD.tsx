@@ -19,15 +19,18 @@ import type { Character } from "../types/character";
 import { formatCompact, formatExact } from "../lib/format-number";
 import { GameIcon } from "./icons/GameIcon";
 import { useOwnAvatar } from "../lib/own-avatar";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 
 export const MobileStatusHUD = memo(function MobileStatusHUD({
-    character,
+    character: committedCharacter,
     onBack,
 }: {
     character: Character;
     /** When provided, a back arrow appears in the HUD's left edge. */
     onBack?: () => void;
 }) {
+    // Idle regen ticks reach the bars here, without re-rendering App (lib/idle-vitals-store).
+    const character = useLiveVitals(committedCharacter);
     // Name-keyed shared image as the fallback, so the HUD doesn't drop to
     // initials before character.avatarImage hydrates (lib/own-avatar.ts).
     const avatarSrc = useOwnAvatar(character);

@@ -64,8 +64,11 @@ if (DATABASE_URL) {
 const pgTest = (name: string, fn: () => Promise<void>) => test(name, { skip: SKIP, timeout: 60_000 }, fn);
 
 /** Every row this suite may write. Anything else marks a database that is not a throwaway. */
+// The currency-ledger gate cases also write the real `lock:save:pgit-*` lock
+// the sweep's reconcile takes, and the ledger's daily telemetry counters.
 const SUITE_ROWS = `(key LIKE 'pgit:%' OR key LIKE 'lock:pgit:%'
-    OR key LIKE 'era:receipt:warBattles:pgit-%' OR key LIKE 'era:contrib-sum:warBattles:%')`;
+    OR key LIKE 'era:receipt:warBattles:pgit-%' OR key LIKE 'era:contrib-sum:warBattles:%'
+    OR key LIKE 'lock:save:pgit-%' OR key LIKE 'telemetry:currency-ledger:%')`;
 
 let storage: typeof import('./_storage.js');
 let locks: typeof import('./_lock.js');
@@ -1445,6 +1448,53 @@ describe('kv.compareSetMany on a real Postgres', () => {
         }
     });
 
+    // Phase 3 of the shared-row split retires the frozen legacy image rows
+    // (api/_image-retire.ts): 9-16 MB jsonb rows, removed with kv.del, one row
+    // per call. Its disk budget rests on what a DELETE of such a row costs on a
+    // real Postgres, which the memory store cannot show. A DELETE only marks
+    // the row's TOAST chunks dead: it stores no new copy, so the table does not
+    // grow, and its WAL is at worst one page image per TOAST page, about the
+    // row's own size. (A field-level rewrite of the same row stores the whole
+    // row again: the 2026-09-19 disk-full outage.) The checkpoint first makes
+    // this the worst case, since every page then logs a full image.
+    pgTest('kv.del of a multi-MB row is one DELETE: no table growth, and WAL of about the row size at most', async () => {
+        const fields: Record<string, string> = {};
+        // ~4 MB of base64 noise, which, like image data, does not compress.
+        for (let i = 0; i < 16; i++) fields[`avatar:${i}`] = `data:image/png;base64,${randomBytes(192_000).toString('base64')}`;
+        await seed('pgit:retire:fields:avatar', fields);
+        await seed('pgit:retire:fields:avatarx', { 'avatarx:a': 'data:other-row' });
+        await seed('pgit:retire:img:avatar:0', fields['avatar:0']);
+        const { rows: [{ stored }] } = await admin.query<{ stored: number }>(
+            "SELECT pg_column_size(value)::int AS stored FROM public.kv_store WHERE key = 'pgit:retire:fields:avatar'",
+        );
+        assert.ok(stored > 3_000_000, `the row is stored at multi-MB size (${stored} bytes)`);
+
+        // Needs pg_checkpoint; CI's and the local runner's roles are superusers.
+        await admin.query('CHECKPOINT');
+        const measure = async () => (await admin.query<{ lsn: string; size: string }>(
+            "SELECT pg_current_wal_insert_lsn()::text AS lsn, pg_total_relation_size('public.kv_store')::text AS size",
+        )).rows[0];
+        const before = await measure();
+        const writes = await dataWrites();
+
+        assert.equal(await storage.kv.del('pgit:retire:fields:avatar'), 1);
+
+        const after = await measure();
+        const { rows: [{ wal }] } = await admin.query<{ wal: string }>('SELECT pg_wal_lsn_diff($1::pg_lsn, $2::pg_lsn)::text AS wal', [after.lsn, before.lsn]);
+        assert.equal(await dataWrites() - writes, 1, 'one row-level write');
+        assert.equal(await row('pgit:retire:fields:avatar'), null);
+        assert.notEqual(await row('pgit:retire:fields:avatarx'), null, 'a row whose key only starts the same is untouched');
+        assert.equal((await row('pgit:retire:img:avatar:0'))?.value, fields['avatar:0'], 'the per-image row keeps its bytes');
+        // A rewrite would add the row's full size. The slack covers a free-space
+        // or visibility map page that autovacuum may add in between.
+        assert.ok(Number(after.size) < Number(before.size) + 500_000, `the table did not grow (${before.size} -> ${after.size})`);
+        assert.ok(Number(wal) < stored * 1.5 + 1_000_000, `WAL ${wal} bytes for a ${stored}-byte row`);
+
+        // Deleting it again is a no-op the retirement can repeat.
+        assert.equal(await storage.kv.del('pgit:retire:fields:avatar'), 0);
+        assert.equal(await dataWrites() - writes, 1);
+    });
+
     // Era receipt-backed contributions (api/_era.ts) commit a receipt row and a
     // counter-row update in one compareSetMany. The memory store runs them one
     // at a time; only Postgres shows settlements racing for one counter row,
@@ -1749,5 +1799,99 @@ describe('kv.compareSetMany on a real Postgres', () => {
         const stale = { ...counted, _saveVersion: 10, character: { name: 'seqfixture', hp: 1 } };
         assert.equal(await commitSave(storage.kv, 'pgit:rs:save:counted', counted, stale), false);
         assert.equal(((await row('pgit:rs:save:counted'))?.value as SaveRow)._writeSeq, 42);
+    });
+
+    /*
+     * The fail-closed currency-ledger gate (step 4 of
+     * docs/runbooks/currency-ledger-cutover.md). The memory store proves the
+     * decisions; only Postgres proves that a refusal sends no statement at all,
+     * that a held row keeps its exact bytes, and that the operator repair
+     * commits the ledger row alone, asserting the save, under the real save lock.
+     */
+    const ledgerGateStore = (prefix: string) => ({
+        get: <T>(k: string) => storage.kv.get<T>(prefix + k),
+        set: (k: string, value: unknown, options?: { ex?: number; nx?: boolean }) => storage.kv.set(prefix + k, value, options),
+        mget: (...keys: string[]) => storage.kv.mget(...keys.map(k => prefix + k)),
+        ...(storage.kv.mgetProjected ? {
+            mgetProjected: (keys: string[], projection: Parameters<NonNullable<KvLike['mgetProjected']>>[1]) =>
+                storage.kv.mgetProjected!(keys.map(k => prefix + k), projection),
+        } : {}),
+        keys: async (pattern: string) => (await storage.kv.keys(prefix + pattern)).map(k => k.slice(prefix.length)),
+        compareSet: (k: string, expected: unknown, value: unknown, options?: { ex?: number; matchFields?: readonly string[] }) =>
+            storage.kv.compareSet(prefix + k, expected, value, options),
+        compareSetMany: (ops: readonly KvCasOp[]) => many(ops.map(op => ({ ...op, key: prefix + op.key }))),
+    });
+
+    pgTest('an enforced divergence refuses the money write without sending a statement; the operator repair releases it', async () => {
+        const [{ commitPlayerSaveRecord }, ledgerMod, sweep] = await Promise.all([
+            import('./save/_commit-player-save.js'),
+            import('./_currency-ledger.js'),
+            import('./cron/_currency-ledger-sweep.js'),
+        ]);
+        const prefix = 'pgit:lg:';
+        const name = 'pgit-ledgergate';
+        const saveKey = `save:${name}`, ledgerKey = `ledger:currency:${name}`;
+        const store = ledgerGateStore(prefix);
+        const character = (ryo: number) => ({ name, createdAt: 1_700_000_000_000, ryo, fateShards: 2 });
+        const live = { _saveVersion: 7, _saveAt: 7_000, _writeSeq: 3, character: character(1_000) };
+        // Same account, same version, other balances: a writer that skipped the helper.
+        const divergent = ledgerMod.buildCurrencyLedgerRow(name, { _saveVersion: 7, character: character(400) }, null, 1);
+        await seed(prefix + saveKey, live);
+        await seed(prefix + ledgerKey, divergent);
+        const saveBefore = (await row(prefix + saveKey))!, ledgerBefore = (await row(prefix + ledgerKey))!;
+        const pay = (expected: SaveRow, ryo: number) => commitPlayerSaveRecord(store, {
+            playerName: name, saveKey, expected: structuredClone(expected),
+            intended: { ...structuredClone(expected), _saveVersion: Number(expected._saveVersion) + 1, character: character(ryo) },
+        }, { gateEnforced: true });
+
+        const writes = await dataWrites();
+        assert.equal(await pay(live, 1_250), false, 'the refusal is a definite false, never a throw');
+        assert.equal(await dataWrites(), writes, 'a refused money write sends nothing to either row');
+        assert.equal((await row(prefix + saveKey))!.xmin, saveBefore.xmin);
+        assert.equal((await row(prefix + ledgerKey))!.xmin, ledgerBefore.xmin);
+
+        // The sweep (and `npm run ledger:repair`) holds the row while enforced.
+        assert.deepEqual(await sweep.reconcileCurrencyLedger(name, { store, gateEnforced: true }), { name, status: 'divergent', action: 'held' });
+        assert.deepEqual((await row(prefix + ledgerKey))!.value, divergent, 'a held row keeps its evidence byte for byte');
+        assert.equal((await sweep.inspectCurrencyLedger(name, { store })).status, 'divergent');
+
+        // The operator repair: the ledger row alone, rebuilt from the save.
+        assert.deepEqual(await sweep.reconcileCurrencyLedger(name, { store, gateEnforced: false }), { name, status: 'divergent', action: 'written' });
+        const repairedSave = (await row(prefix + saveKey))!, repairedLedger = (await row(prefix + ledgerKey))!;
+        assert.equal(repairedSave.xmin, saveBefore.xmin, 'the repair never writes the save');
+        assert.deepEqual((repairedLedger.value as SaveRow).balances, { ryo: 1_000, fateShards: 2 });
+        assert.equal(await row(`lock:save:${name}`), null, 'the save lock is released');
+        assert.deepEqual(await sweep.inspectCurrencyLedger(name, { store }), {
+            name, status: 'match', saveVersion: 7, ledgerVersion: 7, mismatched: [],
+        });
+
+        // Released: the next money write commits save and ledger in one transaction.
+        assert.equal(await pay(live, 1_250), true);
+        const paidSave = (await row(prefix + saveKey))!, paidLedger = (await row(prefix + ledgerKey))!;
+        assert.equal(paidSave.xmin, paidLedger.xmin, 'save and ledger commit in the same transaction');
+        assert.deepEqual((paidLedger.value as SaveRow).balances, { ryo: 1_250, fateShards: 2 });
+    });
+
+    pgTest('the operator repair refuses to build a ledger from a save that moves under it', async () => {
+        const sweep = await import('./cron/_currency-ledger-sweep.js');
+        const ledgerMod = await import('./_currency-ledger.js');
+        const prefix = 'pgit:lgr:';
+        const name = 'pgit-ledgerrace';
+        const store = ledgerGateStore(prefix);
+        const character = (ryo: number) => ({ name, createdAt: 1_700_000_000_000, ryo });
+        await seed(`${prefix}save:${name}`, { _saveVersion: 3, character: character(50) });
+        const divergent = ledgerMod.buildCurrencyLedgerRow(name, { _saveVersion: 3, character: character(5) }, null, 1);
+        await seed(`${prefix}ledger:currency:${name}`, divergent);
+        // A writer that does not take the save lock (the ranked-season
+        // rollover) commits between the repair's read and its transaction.
+        const racing = { ...store, get: async <T>(k: string) => {
+            const value = await store.get<T>(k);
+            if (k === `save:${name}`) {
+                await admin.query(`UPDATE public.kv_store SET value = jsonb_set(value, '{character,ryo}', '75') WHERE key = $1`, [`${prefix}save:${name}`]);
+            }
+            return value;
+        } };
+        assert.deepEqual(await sweep.reconcileCurrencyLedger(name, { store: racing, gateEnforced: false }), { name, status: 'divergent', action: 'raced' });
+        assert.deepEqual((await row(`${prefix}ledger:currency:${name}`))!.value, divergent, 'nothing was written for the moved save');
     });
 });

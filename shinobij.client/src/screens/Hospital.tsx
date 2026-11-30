@@ -1,6 +1,7 @@
 import { discountCost, getHospitalDiscountPercent } from "../lib/village-upgrades";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import type { VersionedCharacterCommit } from "../types/character";
 import { HealerInjuredList } from "../components/HealerInjuredList";
 import { clearSectorReopen } from "../lib/sector-return";
@@ -23,7 +24,8 @@ function discountLabel(percent: number): string {
 }
 
 export
-function Hospital({ town, character, updateCharacter, setScreen, playerRoster, onServerVersion, onVersionedCharacter }: { town?: boolean; character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; setScreen: (s: Screen, authoritativeCharacter?: Character) => void; playerRoster: PlayerRecord[]; onServerVersion: (version: unknown) => boolean; onVersionedCharacter: VersionedCharacterCommit }) {
+function Hospital({ town, character: committedCharacter, updateCharacter, setScreen, playerRoster, onServerVersion, onVersionedCharacter }: { town?: boolean; character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; setScreen: (s: Screen, authoritativeCharacter?: Character) => void; playerRoster: PlayerRecord[]; onServerVersion: (version: unknown) => boolean; onVersionedCharacter: VersionedCharacterCommit }) {
+    const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const isHealer = character.profession === "healer";
     const healerRank = isHealer ? (character.professionRank ?? 1) : 0;
     const hospitalDiscount = getHospitalDiscountPercent(character);

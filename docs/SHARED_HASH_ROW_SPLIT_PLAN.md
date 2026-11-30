@@ -42,6 +42,21 @@
 
 **Deploy 2: built,** on branch `claude/image-store-switch` (see §3). Its tests are `api/images-split.test.ts` (25) and the pg-integration key-scan test. All 7 mutants of a mutation check, run in a scratch worktree, were caught. Two final reviews added the "as built" items in §3.2 and §3.3; every test for them fails on the code before it, in a scratch copy.
 
+**Phase 3: tool built 2026-11-30, nothing deleted yet.** `api/_image-retire.ts` plans,
+copies and drops the frozen rows through `POST /api/admin/image-store` (modes
+`retire-status`, `retire-plan`, `retire-copy`, `retire-export`, `retire-drop`), driven by
+`scripts/retire-legacy-image-rows.mts`. The production dry run of 2026-11-30 found 19
+rows, 83.7 MB, and no image that only they hold. The steps, the budget and the owner's
+sign-off point are in `docs/runbooks/retire-legacy-image-rows.md`. Two changes from this
+plan, both part of the owner's sign-off there:
+- §3.5: a category with differing bytes is no longer held back. Since the split,
+  replacing an image writes only its own row, so the frozen copy of any replaced image is
+  simply the older art, and players have always been served the own row first. The plan
+  report names each such image.
+- §3.8: the Deploy 2 rollback ends with the first dropped row. `write-back` now refuses
+  when a category's hash row does not exist, because it would store the whole category in
+  one row write.
+
 The rest of this document is plan v2, unchanged except where marked.
 
 ## What changed from v1, after a second check

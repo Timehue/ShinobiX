@@ -64,25 +64,38 @@ function characterOf(record: SaveRecord | null | undefined): SaveRecord | null {
     return character && typeof character === 'object' && !Array.isArray(character) ? character as SaveRecord : null;
 }
 
-/** Thrown only once the fail-closed step is enforced: a same-version disagreement refuses the money write. */
-export class CurrencyLedgerDivergenceError extends Error {
-    constructor(playerName: string) {
-        super(`Currency ledger disagrees with the save for ${playerName}; the write was refused.`);
-        this.name = 'CurrencyLedgerDivergenceError';
-    }
-}
-
 /**
  * Whether a `divergent` ledger refuses the write. Report-only until the soak
  * gate in docs/runbooks/currency-ledger-cutover.md is met; that step flips
  * CURRENCY_LEDGER_GATE_ENFORCED in code. DISABLE_CURRENCY_LEDGER_GATE=1 is the
  * emergency opt-out once it is on.
  *
- * ⛔ Do not flip it alone: the runbook's step 4 lists what must land with it
- * (this error mapped to the clean-refusal path, and an operator repair route).
+ * What the runbook's step 4 said must land with the flip is in place:
+ * - The refusal is the clean one. The commit answers `false`, the same
+ *   "nothing was written" every caller already handles as a lost
+ *   compare-and-set: mutatePlayerSave runs the decision's onConflict (never
+ *   onUnconfirmedWrite) and throws player-save-version-conflict, so handlers
+ *   reply with the retryable SAVE_VERSION_CONFLICT_REPLY, and the generic
+ *   autosave answers its 409. A thrown error would have reached the player as
+ *   a 500, and the autosave has no catch for one.
+ * - The operator repair: POST /api/admin/economy with
+ *   `{ action: 'repair-currency-ledger', name }` rebuilds one held account's
+ *   row from its save (reconcileCurrencyLedger with the gate bypassed), and
+ *   `inspect-currency-ledger` shows the disagreement first. `npm run
+ *   ledger:repair` does not: it honours the gate, so it holds the row too.
  */
 export const CURRENCY_LEDGER_GATE_ENFORCED = false;
-export function currencyLedgerGateEnforced(env: NodeJS.ProcessEnv = process.env, enforced = CURRENCY_LEDGER_GATE_ENFORCED): boolean {
+
+/** Test seam: forces the gate for writers that take no options (mutatePlayerSave). null = the shipped default. */
+let gateOverrideForTests: boolean | null = null;
+export function _setCurrencyLedgerGateForTests(enforced: boolean | null): void {
+    gateOverrideForTests = enforced;
+}
+
+export function currencyLedgerGateEnforced(
+    env: NodeJS.ProcessEnv = process.env,
+    enforced: boolean = gateOverrideForTests ?? CURRENCY_LEDGER_GATE_ENFORCED,
+): boolean {
     return enforced && env.DISABLE_CURRENCY_LEDGER_GATE !== '1';
 }
 
@@ -272,8 +285,11 @@ async function commitInScope(
         const ledger = await store.get<CurrencyLedger>(ledgerKey);
         const status = classifyCurrencyLedger(expected, ledger);
         if (status === 'divergent' && currencyLedgerGateEnforced(process.env, opts.gateEnforced)) {
+            // Refused before anything is sent: a definite "nothing written",
+            // answered exactly like a lost compare-and-set (see the gate above).
             reportStatus(playerName, status, expected, ledger);
-            throw new CurrencyLedgerDivergenceError(playerName);
+            console.error('[currency-ledger] money write REFUSED: the ledger is held for review', safeLogValue(playerName));
+            return false;
         }
         // An orphan belongs to a deleted account: nothing of it carries over.
         const continuing = status === 'orphan' ? null : ledger;

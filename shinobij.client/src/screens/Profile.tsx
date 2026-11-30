@@ -4,6 +4,7 @@ import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import { profileActivityProgress } from "../lib/profile-activity-progress";
 import { getAllJutsus, liveEquippedJutsuIds } from "../lib/jutsu-loadout";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, type ChangeEvent, type ReactNode } from "react";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import "../styles/index/25-mobile-profile-tabs.css";
 import "../styles/profile-skin.css";
 import "../styles/jutsu-frames.css";
@@ -66,7 +67,7 @@ type ProfileDossierSection = {
 };
 
 export function Profile({
-    character,
+    character: committedCharacter,
     updateCharacter,
     savedBloodlines,
     creatorJutsus,
@@ -88,6 +89,7 @@ export function Profile({
     /** Authoritative bloodline save; rejects when the server does not keep the equip. */
     onSaveBloodlines: (bloodlines: SavedBloodline[], character?: Character) => Promise<void>;
 }) {
+    const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const legacyAvailable = useLegacyAvailability();
     const ownAvatar = useOwnAvatar(character);
     const legacyActionsAvailable = useLegacyMutationAvailability();

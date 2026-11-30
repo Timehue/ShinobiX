@@ -2,7 +2,7 @@ import type { Character } from "../types/character";
 import type { RefObject } from "react";
 import type { usePlayerSaveState } from "./use-player-save-state";
 import type { createPlayerSaveCoordinator } from "./player-save-coordinator";
-import { isIdleVitalsOnlyChange } from "./loaded-vitals";
+import { isIdleRegenOnlyChange } from "./loaded-vitals";
 import { nextSavePayloadRevision } from "./save-flight";
 
 type SaveState = ReturnType<typeof usePlayerSaveState>;
@@ -60,7 +60,7 @@ export function refreshPlayerSaveSnapshot(character: Character | null, currentAc
     // Detect genuine local character changes (reference inequality = new React state).
     if (character !== prevCharRef.current) {
         // ⛔ A pure idle-regen tick must NOT dirty the save, or a merely-open tab autosaves forever: lib/loaded-vitals.ts isIdleVitalsOnlyChange.
-        if (!isIdleVitalsOnlyChange(prevCharRef.current, character)) charDirtyRef.current = true;
+        if (!isIdleRegenOnlyChange(prevCharRef.current, character)) charDirtyRef.current = true;
         prevCharRef.current = character;
     }
     const payloadIdentity: readonly unknown[] = [
@@ -103,7 +103,7 @@ export function refreshPlayerSaveSnapshot(character: Character | null, currentAc
         // an in-flight acknowledgement either: otherwise every slow logout save
         // finishes behind the next regen tick and can never clear its dirty flag.
         const onlyIdleRegen = previousIdentity?.length === payloadIdentity.length
-            && isIdleVitalsOnlyChange(previousIdentity[0], character)
+            && isIdleRegenOnlyChange(previousIdentity[0], character)
             && payloadIdentity.every((value, index) => index === 0 || Object.is(value, previousIdentity[index]));
         if (!onlyIdleRegen) savePayloadRevisionRef.current = nextSavePayloadRevision(savePayloadRevisionRef.current);
         savePayloadIdentityRef.current = payloadIdentity;

@@ -31,9 +31,10 @@ import { sanitizeCharacterSave } from './[name].js';
  * (c) leak a server-private field through a public projection, or (d) weaken
  * the autosave boundary through manifest drift — without a test failing.
  *
- * The ratchet is TEST-enforced, deliberately not runtime-enforced: current
- * behavior passes unknown harmless fields through the save path, and P0-1 is
- * behavior-preserving.
+ * Since 2026-11-30 the save path is also runtime-enforced: a field with no
+ * manifest entry keeps its stored copy (api/save/_unknown-fields.ts). This
+ * ratchet still matters — an unclassified field the client legitimately writes
+ * would otherwise freeze silently, apart from a once-a-minute log line.
  */
 
 const handlerSource = readFileSync(join(process.cwd(), 'api', 'save', '[name].ts'), 'utf8');

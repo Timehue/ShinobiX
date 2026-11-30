@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CapabilityAvailability } from "./live-capabilities";
 import { capabilityAdmissionAllowed } from "./live-capability-admission";
 import { AUTOSAVE_RETRY } from "./save-persistence";
-import { isIdleVitalsOnlyChange } from "./loaded-vitals";
+import { isIdleRegenOnlyChange } from "./loaded-vitals";
 
 type MutableBox<T> = { current: T };
 
@@ -36,7 +36,8 @@ export function isIdleRegenTickOnly(previous: DebounceTriggers | null, next: Deb
         && Object.is(previous.sector, next.sector)
         && Object.is(previous.pendingTravel, next.pendingTravel)
         && previous.missionBattleActive === next.missionBattleActive
-        && isIdleVitalsOnlyChange(previous.character, next.character);
+        // App now renders several ticks at once (lib/idle-vitals-store), so this must hold across more than one tick.
+        && isIdleRegenOnlyChange(previous.character, next.character);
 }
 
 type ImmediateTriggers = Readonly<{

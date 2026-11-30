@@ -374,10 +374,13 @@ describe('client-writable preferences and cosmetics (scenarios 11/12)', () => {
 });
 
 describe('unknown-field behavior (scenarios 19/20)', () => {
-    it('passes unknown top-level and character fields through the sanitizer (current behavior)', () => {
+    // Since 2026-11-30 an unclassified field is never taken from the client
+    // (api/save/_unknown-fields.ts): the stored copy wins, and these were never
+    // stored, so they are dropped.
+    it('drops unknown top-level and character fields that were never stored', () => {
         const out = autosaveOut();
-        assert.equal(out.someUnknownTopLevel, 'kept-by-current-behavior');
-        assert.equal(charOf(out).someUnknownCharField, 'kept-by-current-behavior');
+        assert.equal(out.someUnknownTopLevel, undefined);
+        assert.equal(charOf(out).someUnknownCharField, undefined);
     });
 
     it('never exposes unknown fields through the public DTO (private-by-default)', () => {

@@ -385,7 +385,8 @@ test("fresh World fights keep art only after the server seal matches the launch"
 
 test("fresh generic fights use the server-sealed identity just like refresh recovery", () => {
     assert.match(host, /requestForStartedGenericFight\(started, request\)/);
-    assert.match(host, /return adoptRequestedFightPresentation\(sealed, requested\)/);
+    // `rt` is the host's on-demand runtime module (lib/ai-fight-host-runtime).
+    assert.match(host, /return rt\.adoptRequestedFightPresentation\(sealed, requested\)/);
     assert.doesNotMatch(host, /started\.worldContext[\s\S]{0,120}: request;/,
         "initial generic presentation must not keep a client-suggested explore opponent");
 });

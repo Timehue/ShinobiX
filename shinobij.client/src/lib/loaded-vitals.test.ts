@@ -123,7 +123,12 @@ test("App gates its dirty detection on the tick check", () => {
     assert.match(app, /usePlayerSaveLifecycle\(\{/);
     assert.match(
         readFileSync(new URL("./player-save-tracking.ts", import.meta.url), "utf8"),
-        /if \(!isIdleVitalsOnlyChange\(prevCharRef\.current, character\)\) charDirtyRef\.current = true;/u,
+        /if \(!isIdleRegenOnlyChange\(prevCharRef\.current, character\)\) charDirtyRef\.current = true;/u,
         "App must not flip charDirtyRef for a pure idle-regen tick",
+    );
+    // isIdleRegenOnlyChange is this file's one-tick check, plus the store's own record of the regen it produced.
+    assert.match(
+        readFileSync(new URL("./loaded-vitals.ts", import.meta.url), "utf8"),
+        /return sameIdleVitalsRoot\(prev, next\) \|\| isIdleVitalsOnlyChange\(prev, next\);/u,
     );
 });

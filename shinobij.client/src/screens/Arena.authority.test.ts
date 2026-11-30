@@ -46,7 +46,8 @@ test("practice admission reaches AiFightHost and MissionArenaFight only through 
     assert.match(aiHost, /onAiFightRequest\(/);
     assert.match(aiHost, /<AiFightScreen/);
     assert.match(aiHost, /runId=\{currentFight\.sessionId\}/);
-    assert.match(aiHost, /initialSession=\{soloPveSessionForArena\(currentFight\.session\)\}/);
+    // `rt` is the host's on-demand runtime module (lib/ai-fight-host-runtime).
+    assert.match(aiHost, /initialSession=\{rt\.soloPveSessionForArena\(currentFight\.session\)\}/);
 });
 
 test("PvP acceptance delegates to App and routes with the server battle id", () => {

@@ -1,6 +1,7 @@
 import { getPvpJutsuLoadout } from "../lib/jutsu-loadout";
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 import { visiblePoll } from "../lib/poll";
 import type { Screen } from "../types/core";
 import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
@@ -125,6 +126,8 @@ export function Arena({
         try { if (sessionStorage.getItem('tournament-resume')) return 'tournaments'; } catch { /* optional recovery marker */ }
         return returnToSpectateTab ? 'spectate' : readArenaTab(character.name, 'district');
     });
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => {
         if (!returnToSpectateTab) return;
         setActiveArenaTab("spectate");

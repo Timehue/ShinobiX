@@ -441,11 +441,31 @@ describe('rollback write-back', () => {
         assert.equal(hset.mock.callCount(), 1);
     });
 
+    // Phase 3 (api/_image-retire.ts) deletes the hash rows. With no row, every
+    // image looks missing from it, and the one write would store the whole
+    // category at once: the multi-MB row write this rollback was built to avoid.
+    it('refuses when the hash row is gone, and writes nothing', async (t) => {
+        await kv.set('shared:img:card:x', png('x'));
+        const hset = t.mock.method(kv, 'hset');
+        await assert.rejects(imageStore.writeBackImageCategory('card', { store: kv }), imageStore.LegacyHashAbsentError);
+        const refused = await call(imageStoreHandler, 'POST', { cat: 'card', mode: 'write-back', confirm: 'card' });
+        assert.equal(refused.statusCode, 409);
+        assert.equal((refused.body as { reason: string }).reason, 'hash-absent');
+        assert.equal(hset.mock.callCount(), 0);
+        assert.equal(await kv.get('shared:imgfields:card'), null);
+
+        // A category that never had a hash can still be built, when asked for by name.
+        const created = await call(imageStoreHandler, 'POST', { cat: 'card', mode: 'write-back', confirm: 'card', create: 'card' });
+        assert.equal(created.statusCode, 200);
+        assert.deepEqual(await kv.get('shared:imgfields:card'), { 'card:x': png('x') });
+    });
+
     it('needs confirm=<category> on the endpoint', async () => {
         await kv.set('shared:img:card:x', png('x'));
+        await kv.set('shared:imgfields:card', {});
         const refused = await call(imageStoreHandler, 'POST', { cat: 'card', mode: 'write-back' });
         assert.equal(refused.statusCode, 400);
-        assert.equal(await kv.get('shared:imgfields:card'), null);
+        assert.deepEqual(await kv.get('shared:imgfields:card'), {});
         const wrongConfirm = await call(imageStoreHandler, 'POST', { cat: 'card', mode: 'write-back', confirm: 'pet' });
         assert.equal(wrongConfirm.statusCode, 400);
         const ok = await call(imageStoreHandler, 'POST', { cat: 'card', mode: 'write-back', confirm: 'card' });

@@ -16,7 +16,8 @@ export type GameMetricName =
     | 'save.commit' | 'save.conflict'
     | 'world.move' | 'world.frame' | 'world.seamRooms'
     | 'lock.acquired' | 'lock.waitMs' | 'lock.contended' | 'lock.unlockedRun'
-    | 'roster.build' | 'roster.full' | 'roster.delta'
+    // roster.active: a first load of this week's players only; roster.full: `?all=1`.
+    | 'roster.build' | 'roster.full' | 'roster.active' | 'roster.delta'
     | 'kv.fenced' | 'kv.lockedRead';
 
 type Bucket = { start: number; counts: Map<GameMetricName, number>; sums: Map<GameMetricName, number>; maxes: Map<GameMetricName, number> };
@@ -84,7 +85,7 @@ export function readGameMetrics(now = Date.now()): GameMetricsSnapshot {
         derived: {
             framesPerMove: ratio(total('world.frame'), total('world.move')),
             lockContentionRate: ratio(total('lock.contended') + total('lock.unlockedRun'), total('lock.acquired') + total('lock.contended') + total('lock.unlockedRun')),
-            rosterDeltaShare: ratio(total('roster.delta'), total('roster.delta') + total('roster.full')),
+            rosterDeltaShare: ratio(total('roster.delta'), total('roster.delta') + total('roster.full') + total('roster.active')),
             saveConflictRate: ratio(total('save.conflict'), total('save.commit') + total('save.conflict')),
         },
     };

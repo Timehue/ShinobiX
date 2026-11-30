@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import { readPendingEconomyIntent } from '../lib/economy-request-intent';
 import "../styles/index/19-town-hall.css";
 import type { Character, VersionedCharacterCommit } from "../types/character";
@@ -50,7 +51,7 @@ function poolPercent(current: number, max: number) {
 }
 
 export function Cafeteria({
-    character,
+    character: committedCharacter,
     onVersionedCharacter,
     onBack, settlement,
 }: {
@@ -58,6 +59,7 @@ export function Cafeteria({
     onVersionedCharacter: VersionedCharacterCommit;
     onBack: () => void; settlement?: string;
 }) {
+    const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const [busyMeal, setBusyMeal] = useState<CafeteriaMealId | null>(null);
     const [busyRecipe, setBusyRecipe] = useState<CookRecipeId | null>(null);
     // Hunting recipes require Village Stores; fish recipes remain available.

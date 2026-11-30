@@ -1,3 +1,5 @@
+import { sameIdleVitalsRoot } from "./idle-vitals-store";
+
 export type LoadedVital = {
     current: number;
     maximum: number;
@@ -160,4 +162,13 @@ export function isIdleVitalsOnlyChange(prev: unknown, next: unknown): boolean {
         else if (bonus !== implied) return false;      // inconsistent across vitals — a grant
     }
     return rose;
+}
+
+/**
+ * `isIdleVitalsOnlyChange`, also true across several ticks at once, which that
+ * one-tick check cannot recognise. App renders regen in batches now
+ * (lib/idle-vitals-store), and the store knows exactly which objects it made.
+ */
+export function isIdleRegenOnlyChange(prev: unknown, next: unknown): boolean {
+    return sameIdleVitalsRoot(prev, next) || isIdleVitalsOnlyChange(prev, next);
 }

@@ -5,6 +5,7 @@ import "../styles/index/40-village-social-panels.css";
 // Relative-time display reads Date.now() in render by design; verbatim-moved from App.tsx (rule disabled file-wide there).
 /* eslint-disable react-hooks/purity */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 // Compact local chrome glyphs shared with the rest of the game.
 import {
     type Character,
@@ -103,6 +104,8 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
         setWeeklyBossLoaded(false); setWeeklyBossError("");
         setWeeklyBossRequest((request) => request + 1);
     }
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => {
         if (tab !== "weeklyBoss") return;
         let alive = true;

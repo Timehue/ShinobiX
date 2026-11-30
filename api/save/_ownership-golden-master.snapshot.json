@@ -151,7 +151,6 @@
       "claimedMapControlDate": "",
       "battleTowerBestFloor": 6,
       "battleTowerRating": 1010,
-      "someUnknownCharField": "kept-by-current-behavior",
       "storyChoices": [],
       "pendingStoryReports": [],
       "storyEpilogues": [],
@@ -213,8 +212,7 @@
     "savedBloodlines": [],
     "pendingBloodlineForges": [],
     "worldGeoV": 2,
-    "_saveVersion": 7,
-    "someUnknownTopLevel": "kept-by-current-behavior"
+    "_saveVersion": 7
   },
   "existing-player-autosave.strict": {
     "character": {
@@ -368,7 +366,6 @@
       "claimedMapControlDate": "",
       "battleTowerBestFloor": 6,
       "battleTowerRating": 1010,
-      "someUnknownCharField": "kept-by-current-behavior",
       "storyChoices": [],
       "pendingStoryReports": [],
       "storyEpilogues": [],
@@ -429,8 +426,7 @@
     "savedBloodlines": [],
     "pendingBloodlineForges": [],
     "worldGeoV": 2,
-    "_saveVersion": 7,
-    "someUnknownTopLevel": "kept-by-current-behavior"
+    "_saveVersion": 7
   },
   "first-save.nonstrict": {
     "character": {
@@ -564,7 +560,6 @@
       "hunterRank": 0
     },
     "creatorItems": [],
-    "someUnknownTopLevel": "kept",
     "activeJutsuTraining": null,
     "pendingBloodlineForges": [],
     "currentSector": 40,
@@ -702,7 +697,6 @@
       "hunterRank": 0
     },
     "creatorItems": [],
-    "someUnknownTopLevel": "kept",
     "activeJutsuTraining": null,
     "pendingBloodlineForges": [],
     "currentSector": 40,

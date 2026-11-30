@@ -47,7 +47,8 @@ test('roster projection preserves settled vitals, travel, public profile and pet
         creatorEvents: [{ script: 'x'.repeat(100_000) }], savedImages: { private: 'large' },
     };
     await kv.set('save:projectionninja', save);
-    await kv.hset('player:registry', { projectionninja: { name: 'Projection Ninja', level: 20 } });
+    // Seen recently: a first load carries only players active this week (_roster-delta.ts).
+    await kv.hset('player:registry', { projectionninja: { name: 'Projection Ninja', level: 20, lastSeen: now } });
     let projections = 0;
     kv.mgetProjected = async (keys, projection) => {
         projections++;

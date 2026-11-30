@@ -500,7 +500,11 @@ import { readFileSync } from "node:fs";
 // → 6,289 after the self-roster row moved to lib/use-self-roster-row.ts and
 // the Hollow Gate shrine/fight warm-up to lib/hollow-gate-app-flow.ts.
 // Heartbeat forced-reload recovery now has one transport owner in lib/forced-save-reload.
-const MAX_LINES = 6258;
+// → 6,069 after hydrateImages moved verbatim to lib/hydrate-images.ts (App keeps a
+// same-signature wrapper that passes its state setters in), and the PvP owner-save
+// read became an on-demand import. App.tsx is 6,064 lines; the budget had also been
+// left 45 lines above the file by earlier drains, and this takes that slack back too.
+const MAX_LINES = 6069;
 
 test("App.tsx stays within its line budget (drain, don't regrow)", () => {
   const src = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
