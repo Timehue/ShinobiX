@@ -47,6 +47,10 @@ shop,crimson-waist,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary wa
 shop,eclipse-fang-dagger,fateShards,100,per unit,api/pvp/_item-catalog.ts,mythic hand
 shop,elderbranch-katana,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
 shop,embercoil-scythe,fateShards,100,per unit,api/pvp/_item-catalog.ts,legendary hand
+shop,epic-war-cuirass,ryo,54750,per unit,api/pvp/_item-catalog.ts,epic body
+shop,epic-war-greaves,ryo,49500,per unit,api/pvp/_item-catalog.ts,epic legs
+shop,epic-war-helm,ryo,45000,per unit,api/pvp/_item-catalog.ts,epic head
+shop,epic-war-obi,ryo,46500,per unit,api/pvp/_item-catalog.ts,epic waist
 shop,evo-stone-ascension,fateShards,400,per unit,api/pvp/_item-catalog.ts,mythic item
 shop,evo-stone-awakening,fateShards,150,per unit,api/pvp/_item-catalog.ts,legendary item
 shop,frostbite-cleaver,ryo,39200,per unit,api/pvp/_item-catalog.ts,epic hand

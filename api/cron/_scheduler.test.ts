@@ -80,7 +80,7 @@ test('the 5-minute sweeps make their first pass after boot, staggered, never at 
     for (const [key, fire] of [['settlement', 'fireSettlementReconciliation(true)'], ['clanBossParty', 'fireClanBossPartySweep()'],
         ['territoryLifecycle', 'fireTerritoryLifecycleSweep()'], ['sectorWar', 'fireSectorWarSettlement()'], ['coastLand', 'fireCoastLandSettlement()']] as const) {
         assert.ok(start.includes(`afterBoot(BOOT_SWEEP_STAGGER_MS.${key}, () => void ${fire});`), `${fire} waits for its boot slot`);
-        assert.ok(!new RegExp(`^\\s*void ${fire.replace(/[()]/g, '\\$&')};`, 'm').test(start), `${fire} no longer fires at listen time`);
+        assert.ok(!new RegExp(`^\\s*void ${fire.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')};`, 'm').test(start), `${fire} no longer fires at listen time`);
     }
     const stagger = source.match(/const BOOT_SWEEP_STAGGER_MS = \{([^}]*)\}/)![1];
     const delays = [...stagger.matchAll(/(\d+)_000/g)].map(m => Number(m[1]) * 1000);

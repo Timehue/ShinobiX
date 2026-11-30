@@ -151,7 +151,7 @@ import { regenerateIdleVitals } from "./lib/loaded-vitals";
 import { hasEmbeddedCombat } from "./lib/embedded-combat";
 import { useSelfRosterRow } from "./lib/use-self-roster-row";
 import { acceptVersionedSnapshot } from "./lib/versioned-snapshot";
-import { fetchBattleLockWithinDeadline, pullSaveWithinDeadline } from "./lib/save-pull";
+import { fetchBattleLockWithinDeadline, pullSaveNoDeadline, pullSaveWithinDeadline } from "./lib/save-pull";
 import { createRosterDelta } from "./lib/roster-delta";
 export { dailyMissionsCompleted, dailyHuntsCompleted };
 // Install the global fetch interceptor once at module load. From here on,
@@ -2893,7 +2893,7 @@ export default function App() {
 
             // Shared admin content no longer waits for the restore round trip: it is read alongside it and still
             // applied on completion. A guest resume swaps credentials mid-restore, so that path pulls afresh.
-            const adminPrefetch = pullSharedAdminSnapshots(pullSaveFromServer); adminPrefetch.catch(() => undefined); let resumedGuest = false;
+            const adminPrefetch = pullSharedAdminSnapshots(pullSaveNoDeadline); adminPrefetch.catch(() => undefined); let resumedGuest = false;
             void restoreAccountFromServer({
                 accountName: localAccountName,
                 scope: restoreLoad,
@@ -3157,7 +3157,7 @@ export default function App() {
 
     async function pullSharedAdminContent(scope: ReturnType<typeof beginSessionLoad>, prefetched?: Promise<Array<ReturnType<typeof buildPlayerSavePayload>>>) {
         const isCurrent = () => sessionLoadMatchesAccount(scope, currentAccountNameRef.current);
-        const available = await (prefetched ?? pullSharedAdminSnapshots(pullSaveFromServer));
+        const available = await (prefetched ?? pullSharedAdminSnapshots(pullSaveNoDeadline));
         if (!isCurrent()) return;
         if (!available.length) return;
         const petTemplatesChanged = available.map((snap) => applySharedAdminContentSnapshot(snap, scope.accountKey, isCurrent)).some(Boolean);

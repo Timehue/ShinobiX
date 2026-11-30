@@ -70,6 +70,14 @@ export async function pullSaveWithinDeadline<T>(name: string, { fetchImpl = glob
     return result.settled ? result.value : null;
 }
 
+/**
+ * The same pull with no deadline: one retry on a transient failure, and no
+ * attempt is cut short. Shared admin content is read beside the restore, not
+ * as part of it, so a slow read must finish rather than be aborted and re-sent.
+ */
+export const pullSaveNoDeadline = <T>(name: string): Promise<T | null> =>
+    pullSaveWithinDeadline<T>(name, { now: () => 0, timeoutSignal: () => new AbortController().signal });
+
 /** Thrown when the battle-lock status could not be read in time; the restore fails. */
 export class RestoreLockUnavailable extends Error {
     constructor() { super('Battle lock status unavailable.'); this.name = 'RestoreLockUnavailable'; }
