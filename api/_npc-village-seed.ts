@@ -220,9 +220,9 @@ function seededInt(seed: string): (min: number, max: number) => number {
     };
 }
 
-/** What a build is, minus its version stamp: equal fingerprints mean nothing to write. */
+/** What a build is, minus its version stamp and write counter: equal fingerprints mean nothing to write. */
 function buildFingerprint(save: SaveRecord): string {
-    const { _saveVersion: _v, ...rest } = save;
+    const { _saveVersion: _v, _writeSeq: _w, ...rest } = save;
     return createHash('sha256').update(JSON.stringify(rest)).digest('hex').slice(0, 24);
 }
 

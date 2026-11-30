@@ -141,6 +141,9 @@ export async function restoreSnapshotUnderLock(args: {
         // Compare-and-set over the exact live row read under the lock, with the
         // currency ledger following the restored balances in the same
         // transaction: a restore is the admin's statement of the truth.
+        // The commit writes the restored row with a write counter above BOTH
+        // the live row and the snapshot (nextSaveWriteSeq), never the
+        // snapshot's own: a writer still holding either cannot match it.
         const committed = await commitPlayerSaveRecord(store, {
             playerName: args.playerName,
             saveKey: args.saveKey,

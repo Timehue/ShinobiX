@@ -101,6 +101,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!freshParity.equal) return 'parity' as const;
                 // The row's own `_saveVersion` is left alone: nothing a player
                 // owns changed, so an open client must not be forced to refetch.
+                // The commit still raises the row's write counter (`_writeSeq`),
+                // so no server writer holding the pre-slim row can match it.
                 return await commitPlayerSave(kv, key, fresh, freshSlim.record as Record<string, unknown>) ? 'written' as const : 'busy' as const;
             }, { failClosed: true }).catch(() => 'busy' as const);
             if (outcome === 'written') report.written += 1;
