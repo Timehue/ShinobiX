@@ -2893,7 +2893,7 @@ export default function App() {
 
             // Shared admin content no longer waits for the restore round trip: it is read alongside it and still
             // applied on completion. A guest resume swaps credentials mid-restore, so that path pulls afresh.
-            const adminPrefetch = pullSharedAdminSnapshots(pullSaveNoDeadline); adminPrefetch.catch(() => undefined); let resumedGuest = false;
+            const adminPrefetch = pullSharedAdminSnapshots(pullSaveNoDeadline<ReturnType<typeof buildPlayerSavePayload>>); adminPrefetch.catch(() => undefined); let resumedGuest = false;
             void restoreAccountFromServer({
                 accountName: localAccountName,
                 scope: restoreLoad,
@@ -3157,7 +3157,7 @@ export default function App() {
 
     async function pullSharedAdminContent(scope: ReturnType<typeof beginSessionLoad>, prefetched?: Promise<Array<ReturnType<typeof buildPlayerSavePayload>>>) {
         const isCurrent = () => sessionLoadMatchesAccount(scope, currentAccountNameRef.current);
-        const available = await (prefetched ?? pullSharedAdminSnapshots(pullSaveNoDeadline));
+        const available = await (prefetched ?? pullSharedAdminSnapshots(pullSaveNoDeadline<ReturnType<typeof buildPlayerSavePayload>>));
         if (!isCurrent()) return;
         if (!available.length) return;
         const petTemplatesChanged = available.map((snap) => applySharedAdminContentSnapshot(snap, scope.accountKey, isCurrent)).some(Boolean);
