@@ -1448,6 +1448,53 @@ describe('kv.compareSetMany on a real Postgres', () => {
         }
     });
 
+    // Phase 3 of the shared-row split retires the frozen legacy image rows
+    // (api/_image-retire.ts): 9-16 MB jsonb rows, removed with kv.del, one row
+    // per call. Its disk budget rests on what a DELETE of such a row costs on a
+    // real Postgres, which the memory store cannot show. A DELETE only marks
+    // the row's TOAST chunks dead: it stores no new copy, so the table does not
+    // grow, and its WAL is at worst one page image per TOAST page, about the
+    // row's own size. (A field-level rewrite of the same row stores the whole
+    // row again: the 2026-09-19 disk-full outage.) The checkpoint first makes
+    // this the worst case, since every page then logs a full image.
+    pgTest('kv.del of a multi-MB row is one DELETE: no table growth, and WAL of about the row size at most', async () => {
+        const fields: Record<string, string> = {};
+        // ~4 MB of base64 noise, which, like image data, does not compress.
+        for (let i = 0; i < 16; i++) fields[`avatar:${i}`] = `data:image/png;base64,${randomBytes(192_000).toString('base64')}`;
+        await seed('pgit:retire:fields:avatar', fields);
+        await seed('pgit:retire:fields:avatarx', { 'avatarx:a': 'data:other-row' });
+        await seed('pgit:retire:img:avatar:0', fields['avatar:0']);
+        const { rows: [{ stored }] } = await admin.query<{ stored: number }>(
+            "SELECT pg_column_size(value)::int AS stored FROM public.kv_store WHERE key = 'pgit:retire:fields:avatar'",
+        );
+        assert.ok(stored > 3_000_000, `the row is stored at multi-MB size (${stored} bytes)`);
+
+        // Needs pg_checkpoint; CI's and the local runner's roles are superusers.
+        await admin.query('CHECKPOINT');
+        const measure = async () => (await admin.query<{ lsn: string; size: string }>(
+            "SELECT pg_current_wal_insert_lsn()::text AS lsn, pg_total_relation_size('public.kv_store')::text AS size",
+        )).rows[0];
+        const before = await measure();
+        const writes = await dataWrites();
+
+        assert.equal(await storage.kv.del('pgit:retire:fields:avatar'), 1);
+
+        const after = await measure();
+        const { rows: [{ wal }] } = await admin.query<{ wal: string }>('SELECT pg_wal_lsn_diff($1::pg_lsn, $2::pg_lsn)::text AS wal', [after.lsn, before.lsn]);
+        assert.equal(await dataWrites() - writes, 1, 'one row-level write');
+        assert.equal(await row('pgit:retire:fields:avatar'), null);
+        assert.notEqual(await row('pgit:retire:fields:avatarx'), null, 'a row whose key only starts the same is untouched');
+        assert.equal((await row('pgit:retire:img:avatar:0'))?.value, fields['avatar:0'], 'the per-image row keeps its bytes');
+        // A rewrite would add the row's full size. The slack covers a free-space
+        // or visibility map page that autovacuum may add in between.
+        assert.ok(Number(after.size) < Number(before.size) + 500_000, `the table did not grow (${before.size} -> ${after.size})`);
+        assert.ok(Number(wal) < stored * 1.5 + 1_000_000, `WAL ${wal} bytes for a ${stored}-byte row`);
+
+        // Deleting it again is a no-op the retirement can repeat.
+        assert.equal(await storage.kv.del('pgit:retire:fields:avatar'), 0);
+        assert.equal(await dataWrites() - writes, 1);
+    });
+
     // Era receipt-backed contributions (api/_era.ts) commit a receipt row and a
     // counter-row update in one compareSetMany. The memory store runs them one
     // at a time; only Postgres shows settlements racing for one counter row,
