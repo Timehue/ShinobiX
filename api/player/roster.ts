@@ -8,14 +8,15 @@ import { isNpcAccount } from '../../shared/npc-village-roster.js';
 import { readPublicPlayerIndex } from './_public-index-store.js';
 import { clearSleeperCamp, listSleeperCamps, setSleeperCamp, type SleeperCamp } from '../_realtime/sleeper-camps.js';
 import { parseTravelLease, settleTravelLeases, sleeperSectorForTravelLease, travelLeaseKey } from '../_realtime/travel-lease.js';
-import { cachedFor } from '../_proc-cache.js';
+import { cachedFor, invalidateProcCache } from '../_proc-cache.js';
+import { noteRosterBuilt, setRosterRebuild } from '../_realtime/roster-hint.js';
 import { earnedStatPoints } from '../_xp-engine.js';
 import { activeCarriedPets } from '../_entitlements.js';
 import { readKvProjection } from '../_storage-projection.js';
 import { publicAchievementRecord } from '../achievements/_public.js';
 import { sectorSleepers } from './_sector-sleepers.js';
 import { isWildSector } from '../../shared/sector-geo.js';
-import { rosterReply } from './_roster-delta.js';
+import { rosterReply, rosterRevision } from './_roster-delta.js';
 
 const FULL_ROSTER_CACHE_KEY = 'player:roster:full';
 const FULL_ROSTER_CACHE_TTL_MS = 60_000;
@@ -218,46 +219,23 @@ async function compactLeaderboardRoster(onlineNames: Set<string>) {
         ));
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-    cors(res, req);
-    if (req.method === 'OPTIONS') return res.status(200).end();
-    if (req.method !== 'GET') return res.status(405).end();
-
-    // Intentionally unauthenticated — StartScreen renders the public
-    // leaderboard pre-login. The security boundary for this endpoint is
-    // `rosterProjection` below, NOT an auth gate: only the fields in
-    // ROSTER_PUBLIC_CHAR_FIELDS go out, and pet entries get their own
-    // PET_PUBLIC_FIELDS whitelist.
-
-    try {
-        if (req.query.sector !== undefined) {
-            const sector = Number(req.query.sector);
-            if (typeof req.query.sector !== 'string' || (!isWildSector(sector) && sector !== 99))
-                return res.status(400).json({ error: 'Invalid sector.' });
-            res.setHeader('Cache-Control', 'no-store');
-            return res.status(200).json({ sector, sleepers: await sectorSleepers(sector) });
-        }
-        // Live presence comes from the in-memory store (no DB scan). `name` is
-        // already lowercased; `character` is the slim presence character.
+/**
+ * The full public roster.
+ * Railway serves this API from one long-lived process, so keep the
+ * expensive all-save projection in the shared process cache. This
+ * makes simultaneous public-roster polls join one in-flight mget and
+ * reuses the finished snapshot for a minute instead of rescanning
+ * every player save once per caller.
+ *
+ * Each finished build gets a revision (_roster-delta.ts); a new one is announced
+ * to every socket as `roster:rev` (api/_realtime/roster-hint.ts).
+ */
+async function loadFullRoster(): Promise<RosterPlayer[]> {
+    const players = await cachedFor<RosterPlayer[]>(FULL_ROSTER_CACHE_KEY, FULL_ROSTER_CACHE_TTL_MS, async () => {
+        // Live presence comes from the in-memory store (no DB scan).
         const presenceEntries = onlineStore.list();
         const livePresenceByName = new Map(presenceEntries.map(p => [p.name, p]));
         const onlineNames = new Set(livePresenceByName.keys());
-
-        if (req.query.leaderboards === '1') {
-            const players = await compactLeaderboardRoster(onlineNames);
-            res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=10');
-            return res.status(200).json({ players });
-        }
-
-        // Railway serves this API from one long-lived process, so keep the
-        // expensive all-save projection in the shared process cache. This
-        // makes simultaneous public-roster polls join one in-flight mget and
-        // reuses the finished snapshot for a minute instead of rescanning
-        // every player save once per caller.
-        const cachedPlayers = await cachedFor<RosterPlayer[]>(
-            FULL_ROSTER_CACHE_KEY,
-            FULL_ROSTER_CACHE_TTL_MS,
-            async () => {
 
         // Primary: persistent registry (every player who ever connected)
         const [rawRegistry, sleeperCamps] = await Promise.all([
@@ -453,8 +431,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
 
                 return players;
-            },
-        );
+    });
+    noteRosterBuilt(rosterRevision(players).rev);
+    return players;
+}
+
+// A login or logout rebuilds the roster a few seconds later (roster-hint.ts).
+setRosterRebuild(() => { invalidateProcCache(FULL_ROSTER_CACHE_KEY); return loadFullRoster(); });
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+    cors(res, req);
+    if (req.method === 'OPTIONS') return res.status(200).end();
+    if (req.method !== 'GET') return res.status(405).end();
+
+    // Intentionally unauthenticated — StartScreen renders the public
+    // leaderboard pre-login. The security boundary for this endpoint is
+    // `rosterProjection` below, NOT an auth gate: only the fields in
+    // ROSTER_PUBLIC_CHAR_FIELDS go out, and pet entries get their own
+    // PET_PUBLIC_FIELDS whitelist.
+
+    try {
+        if (req.query.sector !== undefined) {
+            const sector = Number(req.query.sector);
+            if (typeof req.query.sector !== 'string' || (!isWildSector(sector) && sector !== 99))
+                return res.status(400).json({ error: 'Invalid sector.' });
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({ sector, sleepers: await sectorSleepers(sector) });
+        }
+        if (req.query.leaderboards === '1') {
+            // Live presence comes from the in-memory store (no DB scan).
+            const players = await compactLeaderboardRoster(new Set(onlineStore.list().map(p => p.name)));
+            res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=10');
+            return res.status(200).json({ players });
+        }
+
+        const cachedPlayers = await loadFullRoster();
 
         // Two caches sit in front of this: the 60s process cache above (which owns the
         // expensive all-save projection AND bakes in the online flags) and the shared
@@ -472,8 +483,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // player-visible. `stale-while-revalidate` keeps the edge serving instantly
         // while it refreshes in the background.
         res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=30');
-        // `?since=<rev>`: only the rows changed since that build (api/player/_roster-delta.ts).
-        return res.status(200).json(rosterReply(cachedPlayers, req.query.since));
+        // `?since=<rev>`: only the rows changed since that build. Without one, the
+        // players active in the last week unless `?all=1` (api/player/_roster-delta.ts).
+        // A hinted poll adds `&to=<rev>` only to miss an edge copy cached before that build.
+        return res.status(200).json(rosterReply(cachedPlayers, req.query.since, { all: req.query.all === '1' }));
     } catch (err) {
         console.error('[roster]', err);
         return res.status(500).json({ error: 'Internal server error.' });

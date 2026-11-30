@@ -13,6 +13,7 @@
 
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useState, useEffect, useMemo, useRef, type FormEvent } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 import "../styles/profile-skin.css";
 import type { PlayerRecord, ServerPlayerSummary } from "../types/character";
 import { addFriend, follow, removeFriend, subscribeFollowing, subscribeFriends, unfollow } from "../lib/friends";
@@ -58,6 +59,8 @@ export function UserHub({
     const followInFlight = useRef(false);
     const [listNotice, setListNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => subscribeFollowing(currentName, setFollowing), [currentName]);
     useEffect(() => subscribeFriends(currentName, setFriends), [currentName]);
     useEffect(() => {

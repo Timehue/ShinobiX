@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRosterDelta } from "./roster-delta";
+import { __resetRosterDeltaForTests, createRosterDelta, requestFullRoster } from "./roster-delta";
 import type { ServerPlayerSummary } from "../types/character";
 
 const row = (name: string, online: boolean, level = 1): ServerPlayerSummary => ({ name, online, level, village: "V" });
@@ -36,4 +36,37 @@ test("an empty full roster is ignored and keeps the old revision", () => {
     roster.apply({ rev: "r1", players: [row("Aki", true)] });
     assert.equal(roster.apply({ rev: "r9", players: [] }), null);
     assert.equal(roster.url(), "/api/player/roster?since=r1");
+});
+
+test("a hinted poll names the new revision so the edge cache cannot answer from before it", () => {
+    const roster = createRosterDelta();
+    assert.equal(roster.url("r2"), "/api/player/roster");
+    roster.apply({ rev: "r1", players: [row("Aki", true)] });
+    assert.equal(roster.held(), "r1");
+    assert.equal(roster.url("r2"), "/api/player/roster?since=r1&to=r2");
+});
+
+test("a stubbed reply (no revision, not partial) keeps its plain URL and gets no extra poll", () => {
+    __resetRosterDeltaForTests();
+    let kicks = 0;
+    const stub = createRosterDelta(() => { kicks++; });
+    stub.apply({ players: [row("Rival", true)] });
+    requestFullRoster();
+    assert.equal(kicks, 0);
+    assert.equal(stub.url(), "/api/player/roster");
+});
+
+test("a screen asking for every account turns a partial list into a full one, once", () => {
+    __resetRosterDeltaForTests();
+    let kicks = 0;
+    const roster = createRosterDelta(() => { kicks++; });
+    roster.apply({ rev: "r1", partial: true, players: [row("Aki", true)] });
+    assert.equal(roster.url(), "/api/player/roster?since=r1");
+    requestFullRoster(); requestFullRoster();
+    assert.equal(kicks, 1);
+    // The partial list cannot grow by deltas, so the next poll starts over.
+    assert.equal(roster.url(), "/api/player/roster?all=1");
+    roster.apply({ rev: "r1", players: [row("Aki", true), row("Old", false)] });
+    // From then on deltas, still marked all=1 so a server restart answers in full.
+    assert.equal(roster.url(), "/api/player/roster?since=r1&all=1");
 });

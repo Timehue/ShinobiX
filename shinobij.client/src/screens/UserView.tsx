@@ -23,6 +23,7 @@ import type { SavedBloodline, Jutsu } from "../types/combat";
 import { type Achievement, ACHIEVEMENTS, isAchievementUnlocked } from "../constants/achievements";
 import { getCharacterElements } from "../lib/elements";
 import { sendStandardDuel } from "../lib/duel-challenge";
+import { requestFullRoster } from "../lib/roster-delta";
 import { RankBadge } from "../components/RankBadge";
 import { subscribeFollowing, follow, unfollow } from "../lib/friends";
 import { NindoCard } from "../components/NindoCard";
@@ -84,6 +85,8 @@ export function UserView({
     const rosterEntry = playerRoster.find(p => p.name.toLowerCase() === lower);
     const serverEntry = allServerPlayers.find(p => p.name.toLowerCase() === lower);
     const viewedCharacter: Character | null = rosterEntry?.character ?? serverEntry?.character ?? null;
+    // The first roster holds only players active this week; an older one comes with the full list.
+    useEffect(() => { if (!viewedCharacter) requestFullRoster(); }, [viewedCharacter]);
 
     const [tab, setTab] = useState<'overview' | 'achievements'>('overview');
     const followInFlight = useRef(false);

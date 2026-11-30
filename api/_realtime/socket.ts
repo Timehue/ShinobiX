@@ -44,6 +44,7 @@ import { queuePresenceUpdate, registerPresenceClient, setPresenceBroadcastIo } f
 import { setOnSweep } from './game-loop.js';
 import { wireChatRooms } from './chat-rooms.js';
 import { setRealtimeDisconnector, setRealtimeEmitter } from './notify.js';
+import { requestRosterRebuild, setRosterHintBroadcast } from './roster-hint.js';
 import { warmSeamGrids } from './world-seam-rooms.js';
 import { registerWorldMoveClient, setWorldMoveBatchIo } from './world-move-batch.js';
 import { clearSleeperCampOnBeat } from './sleeper-camps.js';
@@ -74,6 +75,7 @@ export async function closeSocketServer(): Promise<void> {
     const io = _io;
     _io = null;
     setOnSweep(null);
+    setRosterHintBroadcast(null);
     setRealtimeEmitter(null);
     setRealtimeDisconnector(null);
     setPresenceBroadcastIo(null);
@@ -171,7 +173,13 @@ function wireRealtime(io: IOServer): void {
         for (const [sector, names] of bySector) {
             io.to(sectorRoom(sector)).emit('presence:leave', { sector, names });
         }
+        // They went offline: the public roster's online dots follow soon after.
+        if (removedPlayers.length) requestRosterRebuild();
     });
+
+    // A new roster revision is announced to every socket as `roster:rev`
+    // (roster-hint.ts); each client then fetches only the changed rows.
+    setRosterHintBroadcast((event, payload) => { io.emit(event, payload); });
 
     // Let request handlers (attack.ts / challenge.ts) kick a specific player to
     // poll immediately — emit to that player's `user:<canonical>` room.
@@ -245,6 +253,8 @@ function wireRealtime(io: IOServer): void {
         // the per-player `presence:update` frames (presence-broadcast.ts).
         registerPresenceClient(socket, (socket.handshake.auth as HandshakeAuth)?.presenceBatch === 1);
         registerWorldMoveClient(socket, (socket.handshake.auth as HandshakeAuth)?.worldBatch === 1);
+        // A login: rebuild the public roster soon (debounced and capped in roster-hint.ts).
+        requestRosterRebuild();
 
         // Accept the client's display-cased name ONLY when it canonicalizes to
         // this socket's authed identity — preserves nice casing, blocks anyone

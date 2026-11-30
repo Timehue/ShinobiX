@@ -29,6 +29,7 @@
 import { displayPlayerName } from "../../../shared/player-name";
 import { SHOWDOWN_DAILY_WIN_CAP } from "../../../shared/pet-showdown-contract";
 import { useState, useEffect, useMemo, useRef, Suspense, type CSSProperties } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 import { createPortal } from "react-dom";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
 import { readPendingWarfrontReceipt, queueWarfrontReceipt, sendQueuedWarfrontReceipt, clearPendingWarfrontReceipt, type PendingWarfrontReceipt } from "../lib/warfront-pending-receipt";
@@ -394,6 +395,8 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             generation: playerScopeRef.current.generation + 1,
         };
     }
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => {
         mountedRef.current = true;
         return () => { mountedRef.current = false; };

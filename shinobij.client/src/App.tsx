@@ -153,6 +153,8 @@ import { useSelfRosterRow } from "./lib/use-self-roster-row";
 import { acceptVersionedSnapshot } from "./lib/versioned-snapshot";
 import { fetchBattleLockWithinDeadline, pullSaveNoDeadline, pullSaveWithinDeadline } from "./lib/save-pull";
 import { createRosterDelta } from "./lib/roster-delta";
+import { createRosterHintScheduler } from "./lib/roster-rev-hint";
+import { onRosterRev } from "./lib/presence-socket";
 export { dailyMissionsCompleted, dailyHuntsCompleted };
 // Install the global fetch interceptor once at module load. From here on,
 // every fetch('/api/...') call automatically picks up x-player-name and
@@ -2168,11 +2170,12 @@ export default function App() {
         if (!gameplayViewOpen || !character?.name || restoringSession) return;
         const controller = new AbortController();
         const rosterAccountName = character.name;
-        // Only the rows changed since the last poll come back (lib/roster-delta.ts).
-        const roster = createRosterDelta();
-        async function fetchRoster() {
+        // Only the rows changed since the last poll come back (lib/roster-delta.ts); a
+        // screen asking for every account polls at once, and so does a `roster:rev` hint.
+        const roster = createRosterDelta(() => void fetchRoster());
+        async function fetchRoster(to?: string) {
             try {
-                const res = await fetch(roster.url(), {
+                const res = await fetch(roster.url(to), {
                     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
                 });
                 if (!res.ok) return;
@@ -2210,8 +2213,9 @@ export default function App() {
         // forcing every poll past the CDN to the origin — the most amplified request in
         // the game, re-serialising EVERY player's save each time. The response is already
         // ≤60s stale by design (the server's process cache bakes the online flags in).
-        const stop = visiblePoll(fetchRoster, 60000, 0.1, { immediate: true });
-        return () => { controller.abort(); stop(); };
+        const stop = visiblePoll(fetchRoster, 60000, 0.1, { immediate: true }), hints = createRosterHintScheduler({ heldRev: roster.held, poll: fetchRoster });
+        const offRev = onRosterRev(hints.hint);
+        return () => { controller.abort(); stop(); offRev(); hints.dispose(); };
     }, [character?.name, gameplayViewOpen, restoringSession]);
 
     // Sector-attack auto-routing: the defender goes to the shared PvP battle, or a Pet/Card war's open battle.

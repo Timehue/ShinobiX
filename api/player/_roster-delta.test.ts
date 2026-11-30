@@ -32,12 +32,46 @@ test('the same built array keeps its revision, and an up-to-date client gets an 
     assert.ok('delta' in again && again.players.length === 0 && again.removed.length === 0);
 });
 
+test('a rebuild with identical rows keeps its revision', () => {
+    const { rev } = rosterReply([{ name: 'Aki', level: 3, online: true }], undefined);
+    assert.equal(rosterReply([{ name: 'Aki', level: 3, online: true }], undefined).rev, rev);
+    assert.notEqual(rosterReply([{ name: 'Aki', level: 4, online: true }], undefined).rev, rev);
+});
+
 test('a row that changed and changed back is not resent', () => {
     const a: P[] = [{ name: 'Aki', level: 3, online: true }];
     const { rev } = rosterReply(a, undefined);
     rosterReply([{ name: 'Aki', level: 3, online: false }], undefined);
     const back = rosterReply([{ name: 'Aki', level: 3, online: true }], rev);
     assert.ok('delta' in back && back.players.length === 0);
+});
+
+test('a first load carries online and recently seen players; ?all=1 carries everyone', () => {
+    const now = 1_000_000_000_000, day = 86_400_000;
+    const players = [
+        { name: 'Aki', online: true, lastSeenAt: now - 30 * day },
+        { name: 'Bo', online: false, lastSeenAt: now - 6 * day },
+        { name: 'Cyd', online: false, lastSeenAt: now - 8 * day },
+        { name: 'Dee', online: false },
+    ];
+    const first = rosterReply(players, undefined, { now });
+    assert.deepEqual(first.players.map(p => p.name), ['Aki', 'Bo']);
+    assert.ok('partial' in first && first.partial);
+    const all = rosterReply(players, 'unknown-rev', { all: true, now });
+    assert.equal(all.players.length, 4);
+    assert.ok(!('partial' in all) && !('delta' in all));
+    // Same build, same revision: the partial and full clients share deltas.
+    assert.equal(first.rev, all.rev);
+    // An old account that logs in arrives in the next delta.
+    const later = players.map(p => p.name === 'Cyd' ? { ...p, online: true, lastSeenAt: now } : p);
+    const delta = rosterReply(later, first.rev, { now });
+    assert.ok('delta' in delta);
+    assert.deepEqual(delta.players.map(p => p.name), ['Cyd']);
+});
+
+test('a first load with nobody inactive is not marked partial', () => {
+    const reply = rosterReply([{ name: 'Aki', online: true }], undefined);
+    assert.ok(!('partial' in reply));
 });
 
 test('a revision older than the kept history falls back to the full roster', () => {

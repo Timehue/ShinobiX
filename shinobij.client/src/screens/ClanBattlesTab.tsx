@@ -1,6 +1,7 @@
 import {warSectionCard,warActionRow,warFlexibleField,warMutedHeading,warPrimaryButton,warSmallButton} from '../lib/clan-battles-styles';
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { requestFullRoster } from "../lib/roster-delta";
 import { visiblePoll } from "../lib/poll";
 import { GameArtIcon } from "../components/GameArtIcon";
 import type { Character, PlayerRecord } from "../types/character";
@@ -53,6 +54,8 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
         setWars(list);
         setLoading(false);
     }, []);
+    // Lists every account, not just those active this week (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
     useEffect(() => {
         return visiblePoll(refresh, 15_000, 0.1, { immediate: true });
     }, [refresh]);

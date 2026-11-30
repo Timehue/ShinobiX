@@ -30,6 +30,7 @@ import { getFingerprintSync } from '../fingerprint';
 import { RECONNECT_DELAY_MAX_MS, RECONNECT_RANDOMIZATION_FACTOR, reconnectBaseDelayMs } from './reconnect-spread';
 import { SECTOR_CHAT_EVENT } from '../../../shared/sector-chat';
 import { CHAT_PUSH_EVENT, parseChatPush, type ChatPush } from '../../../shared/chat-push';
+import { ROSTER_REV_EVENT, readRosterRevHint } from '../../../shared/roster-hint';
 import type { PlayerRecord } from '../types/character';
 import type { WorldPosition } from '../../../shared/world-position';
 import { presenceForTransport } from '../../../shared/account-presence';
@@ -94,6 +95,7 @@ const kickHandlers = new Set<KickHandler>();
 const towerKickHandlers = new Set<TowerKickHandler>();
 const sectorChatHandlers = new Set<SectorChatHandler>();
 const chatPushHandlers = new Set<ChatPushHandler>();
+const rosterRevHandlers = new Set<(rev: string) => void>();
 const statusHandlers = new Set<StatusHandler>();
 
 // Keepalive cadence — the "15-30s client heartbeat" that keeps server presence
@@ -252,6 +254,11 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
         const push = parseChatPush(data);
         if (push) chatPushHandlers.forEach((handler) => handler(push));
     });
+    // The public roster has a new revision; the rows are refetched (lib/roster-rev-hint.ts).
+    socket.on(ROSTER_REV_EVENT, (data: unknown) => {
+        const rev = readRosterRevHint(data);
+        if (rev) rosterRevHandlers.forEach((handler) => handler(rev));
+    });
     // A save version the server committed with no response of ours to carry it
     // (a travel arrival settled by the heartbeat). Routed through the same event
     // authFetch raises for `_saveVersion` bodies, so adoption stays monotonic and
@@ -369,6 +376,11 @@ export function onSectorChat(fn: SectorChatHandler): () => void {
 export function onChatPush(fn: ChatPushHandler): () => void {
     chatPushHandlers.add(fn);
     return () => { chatPushHandlers.delete(fn); };
+}
+/** Subscribe before or after the shared socket connects; handlers survive reconnects. */
+export function onRosterRev(fn: (rev: string) => void): () => void {
+    rosterRevHandlers.add(fn);
+    return () => { rosterRevHandlers.delete(fn); };
 }
 export function onStatus(fn: StatusHandler): () => void {
     statusHandlers.add(fn);

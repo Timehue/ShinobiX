@@ -42,21 +42,40 @@ export function rosterRevision(players: readonly Row[]): Revision {
     countGameMetric('roster.build');
     const hashes = new Map<string, number>();
     for (const row of players) hashes.set(safeName(row.name), rowHash(row));
+    // A rebuild with identical rows keeps its revision: no `roster:rev` hint, no client poll.
+    const prev = history[history.length - 1];
+    if (prev && prev.hashes.size === hashes.size && [...hashes].every(([slug, h]) => prev.hashes.get(slug) === h)) return prev;
     const revision = { rev: `${bootId}.${++counter}`, hashes };
     history = [...history.slice(-(ROSTER_DELTA_HISTORY - 1)), revision];
     return revision;
 }
 
 export type RosterReply<T extends Row> =
-    | { rev: string; players: T[] }
+    | { rev: string; players: T[]; partial?: true }
     | { rev: string; delta: true; players: T[]; removed: string[] };
 
+/**
+ * A first load (no usable `since`) carries the players who are online or were
+ * seen in this window, and says `partial`. Older accounts come with `?all=1`,
+ * which the screens that list or rank everyone ask for once. Revisions still
+ * fingerprint every row, so a later delta brings an old account the moment it
+ * changes (it logged in).
+ */
+export const ROSTER_ACTIVE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Full roster, or (for a known `since`) only what changed since it. */
-export function rosterReply<T extends Row>(players: readonly T[], since: unknown): RosterReply<T> {
+export function rosterReply<T extends Row & { online?: boolean; lastSeenAt?: number }>(
+    players: readonly T[], since: unknown, opts: { all?: boolean; now?: number } = {},
+): RosterReply<T> {
     const current = rosterRevision(players);
     const base = typeof since === 'string' ? history.find(r => r.rev === since) : undefined;
-    countGameMetric(base ? 'roster.delta' : 'roster.full');
-    if (!base) return { rev: current.rev, players: [...players] };
+    countGameMetric(base ? 'roster.delta' : opts.all ? 'roster.full' : 'roster.active');
+    if (!base) {
+        if (opts.all) return { rev: current.rev, players: [...players] };
+        const cutoff = (opts.now ?? Date.now()) - ROSTER_ACTIVE_WINDOW_MS;
+        const active = players.filter(row => row.online || (row.lastSeenAt ?? 0) >= cutoff);
+        return active.length === players.length ? { rev: current.rev, players: active } : { rev: current.rev, players: active, partial: true };
+    }
     const changed = players.filter(row => base.hashes.get(safeName(row.name)) !== current.hashes.get(safeName(row.name)));
     const removed = [...base.hashes.keys()].filter(slug => !current.hashes.has(slug));
     return { rev: current.rev, delta: true, players: changed, removed };

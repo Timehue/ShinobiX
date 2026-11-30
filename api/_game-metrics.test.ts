@@ -40,7 +40,7 @@ test('the counters are wired into the hot paths and read through /health/runtime
     assert.match(read('api/save/_commit-player-save.ts'), /countGameMetric\(committed \? 'save\.commit' : 'save\.conflict'\)/);
     assert.match(read('api/_realtime/notify.ts'), /countGameMetric\('world\.move'\)/);
     assert.match(read('api/_realtime/world-move-batch.ts'), /countGameMetric\('world\.frame', batch\.length\)/);
-    assert.match(read('api/player/_roster-delta.ts'), /countGameMetric\(base \? 'roster\.delta' : 'roster\.full'\)/);
+    assert.match(read('api/player/_roster-delta.ts'), /countGameMetric\(base \? 'roster\.delta' : opts\.all \? 'roster\.full' : 'roster\.active'\)/);
     assert.match(read('api/_storage.ts'), /countGameMetric\('kv\.fenced'\)/);
     assert.match(read('server.ts'), /gameMetrics: readGameMetrics\(\)/);
 });
