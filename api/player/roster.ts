@@ -430,9 +430,11 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
             return a.name.localeCompare(b.name);
         });
 
-                return players;
+        // Once per BUILD, never per request: the early-rebuild gap in
+        // roster-hint.ts is measured from here, and a cached read is not a build.
+        noteRosterBuilt(rosterRevision(players).rev);
+        return players;
     });
-    noteRosterBuilt(rosterRevision(players).rev);
     return players;
 }
 

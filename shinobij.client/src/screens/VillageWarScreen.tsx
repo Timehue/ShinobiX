@@ -6,6 +6,7 @@ import { serverNow } from "../lib/server-clock";
 import { GiCrossedSwords, GiTrophy, GiEyeball } from "../components/icons/LightweightGameIcons";
 const VW_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 import { visiblePoll } from "../lib/poll";
+import { requestFullRoster } from "../lib/roster-delta";
 import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
 import { applyAuthoritativeVillageWar, postVillageWarUpdate, type VillageWarRecord } from "../lib/world-state";
 import { clearWarMapCache } from "../lib/village-war-map";
@@ -130,6 +131,8 @@ export function VillageWarScreen({
     // Cinderhold has no players, so the roster never names it; it is a real
     // target all the same (Push 4b: a Kage may declare a village war on it).
     const villages = Array.from(new Set([...playerRoster.map(p => p.village).filter(Boolean), NPC_VILLAGE])).filter(v => v !== myVillage);
+    // A village nobody played this week is still a target: the first roster holds only active players (lib/roster-delta.ts).
+    useEffect(requestFullRoster, []);
 
     // The declare panel is the Kage's alone, and only while no war runs, so the
     // price is read only then. With the war system on (the default) the village's

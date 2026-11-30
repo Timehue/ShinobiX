@@ -139,7 +139,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'activeWandererQuest', 'aiKills', 'battleTowerSpireWeekKey', 'battleTowerSpireWeeklyBest',
     'petRankedWins', 'petRankedLosses', 'ranked2v2Rating', 'ranked2v2Wins', 'ranked2v2Losses',
     'questStandings', 'questTitles', 'riftCooldownUntil', 'robberStreak', 'wandererNemesis',
-    'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay', 'equippedDiscipline',
+    'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay', 'equippedDiscipline', 'publicBloodline',
     // Forbidden at character scope (deleted from the character on every save)
     'creatorJutsus', 'creatorItems', 'creatorAis', 'creatorMissions', 'creatorEvents',
     'creatorCards', 'creatorRaids',

@@ -503,6 +503,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('dailyBlackMarketCrates', 'character', 'deprecated', 'shop', ['server-mirror-char'], 'retired; nothing writes or reads it, kept frozen to stored'),
     f('dailyBlackMarketCratesDay', 'character', 'deprecated', 'shop', ['server-mirror-char'], 'retired; nothing writes or reads it, kept frozen to stored'),
     f('equippedDiscipline', 'character', 'derived', 'bloodlines', [], 'stamped on every save from the equipped bloodline (api/save/_equipped-discipline.ts)'),
+    f('publicBloodline', 'character', 'derived', 'bloodlines', ['server-mirror-char'], 'roster-only display built from the equipped bloodline (api/player/roster.ts); never stored, so a save that carries it has it removed'),
     f('equippedBloodlineId', 'character', 'client-state', 'bloodlines', [], 'the bloodline the player wears; validated against the owned roster (preserveEquippedBloodline)'),
     f('guardQueued', 'character', 'client-state', 'village', [], 'Village Guard queue flag the client sets after the guard queue call succeeds'),
     f('wandererCooldowns', 'character', 'client-state', 'wanderers', [], 'anti-spam cooldowns; the client and the encounter endpoints both write them'),

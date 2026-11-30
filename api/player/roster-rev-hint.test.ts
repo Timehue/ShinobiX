@@ -44,3 +44,33 @@ test('a login rebuilds the roster and announces the new revision; the hinted del
     // The row's top-level level is the registry's; the public character is the save's.
     assert.deepEqual(delta.players.map(p => p.character?.level), [4]);
 });
+
+test('a cached roster read is not a build: it does not push the next early rebuild back', async t => {
+    const { kv } = await import('../_storage.js');
+    const { __clearProcCache } = await import('../_proc-cache.js');
+    const { __resetRosterDeltaForTests } = await import('./_roster-delta.js');
+    const hint = await import('../_realtime/roster-hint.js');
+    const handler = (await import('./roster.js')).default as unknown as (req: never, res: never) => Promise<unknown>;
+    let clock = 0;
+    __clearProcCache(); __resetRosterDeltaForTests(); hint.__resetRosterHintForTests(() => clock);
+    t.after(() => { __clearProcCache(); hint.__resetRosterHintForTests(); });
+    const sent: unknown[] = [];
+    hint.setRosterHintBroadcast((_event, payload) => sent.push(payload));
+    const get = () => handler({ method: 'GET', query: {}, headers: {} } as never,
+        { setHeader() {}, status() { return this; }, json() {}, end() {} } as never);
+
+    await kv.hset('player:registry', { hintbo: { name: 'Hint Bo', level: 3, lastSeen: Date.now() } });
+    await kv.set('save:hintbo', { character: { name: 'Hint Bo', level: 3, village: 'Stormveil Village', specialty: 'Ninjutsu' } });
+    await get(); // the build, at clock 0
+    clock = hint.MIN_REBUILD_GAP_MS + 10_000;
+    await get(); // served from the process cache, long after the build
+
+    await kv.set('save:hintbo', { character: { name: 'Hint Bo', level: 4, village: 'Stormveil Village', specialty: 'Ninjutsu' } });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    hint.requestRosterRebuild();
+    // The gap since the BUILD has passed, so only the debounce is left.
+    t.mock.timers.tick(hint.REBUILD_DEBOUNCE_MS);
+    t.mock.timers.reset();
+    for (let i = 0; i < 200 && !sent.length; i++) await new Promise(r => setImmediate(r));
+    assert.equal(sent.length, 1, 'the rebuild ran after the debounce, not a further 30 s');
+});

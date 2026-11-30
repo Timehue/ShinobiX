@@ -255,6 +255,8 @@ const FROZEN = {
         'petRankedWins', 'petRankedLosses', 'ranked2v2Rating', 'ranked2v2Wins', 'ranked2v2Losses',
         'questStandings', 'questTitles', 'riftCooldownUntil', 'robberStreak', 'wandererNemesis',
         'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay',
+        // Roster-only display field on the client Character type: never stored.
+        'publicBloodline',
     ],
     PROGRESSION_ENTITLEMENT_CHARACTER_FIELDS: [
         'auraSphereLevel', 'redeemedAuraFeeds', 'battleTowerAscension', 'rankedSeasonsWon',

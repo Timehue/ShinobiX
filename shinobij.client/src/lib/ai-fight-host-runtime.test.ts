@@ -5,8 +5,8 @@ import test from "node:test";
 /*
  * Startup-download guards (2026-11-30 headroom pass).
  *
- * App mounts AiFightHost eagerly, so every module the host imports statically is
- * downloaded before first paint. The host's settle call, arena adapter and
+ * App mounts AiFightHost on every screen, so every module the host imports
+ * statically is downloaded with it. The host's settle call, arena adapter and
  * raid/wanderer/presentation helpers were moved behind lib/ai-fight-host-runtime,
  * which the host loads alongside a fight: about 30 KB of minified code left the
  * startup graph.
@@ -69,10 +69,14 @@ test("AiFightHost reaches its fight-time modules only through the runtime", () =
     assert.match(host, /const recoveryPending = aiFightRecoveryPending\(/);
 });
 
-test("App mounts the host eagerly and loads the PvP reward claim on demand", () => {
+test("App loads the host with the other sealed-fight host and the PvP reward claim on demand", () => {
     const app = read("../App.tsx");
-    assert.match(app, /import \{ AiFightHost \} from "\.\/components\/AiFightHost";/);
+    // Since the 2026-11-29 audit the host itself is one lazy chunk with the story
+    // boss host (components/fight-hosts.ts; fight-hosts-startup.test.ts keeps it
+    // lazy). The runtime split above still keeps fight-time code out of that chunk.
+    assert.match(app, /const AiFightHost = lazyWithRetry\(\(\) => import\("\.\/components\/fight-hosts"\)/);
     const eager = valueImports(app);
+    assert.ok(!eager.includes("./components/AiFightHost"), "App must not statically import the host");
     assert.ok(!eager.includes("./lib/pvp-reward-claim"), "App must not statically import lib/pvp-reward-claim");
     assert.match(app, /import\("\.\/lib\/pvp-reward-claim"\)\.then\(\(claim\) => claim\.readPvpOwnerSaveForContinuation\(\.\.\.args\)\)/);
 });
