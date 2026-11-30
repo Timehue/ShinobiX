@@ -3,6 +3,7 @@ import { before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHollowGateCombatBinding, hollowGateCombatBindingKey } from './_combat-session.js';
 import { validateHollowGateFloorManifest } from './_floor-manifest.js';
+import { generateSeededHollowGateBoard } from '../../shared/hollow-gate-seeded-floor.js';
 import type { HollowGateRunToken } from './_run-token.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 
@@ -122,11 +123,12 @@ test('a floor reseal matches its sealed manifest once Postgres has reordered the
 });
 
 test('a server-sealed weekly Rift signal survives repeated floor seals', async () => {
-    const board = floor();
-    const fresh = { ...run(board.manifest), floorManifests: {}, riftDistortionId: 'echoed-threat' };
+    // A new floor seals only the board the run's seed draws.
+    const fresh = { ...run(floor().manifest), floorManifests: {}, position: undefined, riftDistortionId: 'echoed-threat' };
+    const board = generateSeededHollowGateBoard(1, false, { width: 31, height: 21 }, fresh.seed, false, true, 'auto');
     await kv.set('hg-run:riftplayer:token', fresh);
     const body = { token: 'token', floor: 1, width: board.width, height: board.height,
-        playerX: 1, playerY: 1, tiles: board.tiles };
+        playerX: board.playerX, playerY: board.playerY, tiles: board.tiles };
     const sealed = await call(floorSealHandler, body);
     assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
     const signal = sealed.body?.riftSignal as { tileIndex: number; kind: string; distortionId: string };

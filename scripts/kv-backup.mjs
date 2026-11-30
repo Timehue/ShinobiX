@@ -530,6 +530,24 @@ export async function verifyRestoreRepresentatives(target, payload, requestedKey
     return expected.map((sample) => ({ ...sample, verified: true }));
 }
 
+/*
+ * A restored player save must not keep the backup's own write counter
+ * (`_writeSeq`, api/save/_save-write-seq.ts): the server replaces a save only
+ * when the stored counter is the one the writer read, so a row put back at its
+ * old counter could be matched and overwritten by a writer that read the save
+ * at that counter. Every restored player save is raised to one above its backup
+ * value (a row with no counter gets 1). The target is empty, so the backup
+ * value is also the highest stored one. Clan blobs carry no counter and are
+ * left alone. Runs inside the restore transaction, after the digest and
+ * representative checks: those compare the rows byte for byte with the backup.
+ */
+export const RESTORE_RAISE_WRITE_SEQ_SQL = `update public.kv_store
+    set value = jsonb_set(value, '{_writeSeq}', to_jsonb(
+        case when jsonb_typeof(value -> '_writeSeq') = 'number' and (value ->> '_writeSeq') ~ '^[0-9]{1,15}$'
+             then (value ->> '_writeSeq')::bigint else 0 end + 1))
+    where key like 'save:%' and key not like 'save:clan-%'
+      and jsonb_typeof(value) = 'object' and jsonb_typeof(value -> 'character') = 'object'`;
+
 async function restoreBackup(inPath, requestedKeys = []) {
     if (process.env.ALLOW_ISOLATED_RESTORE !== '1') throw new Error('Set ALLOW_ISOLATED_RESTORE=1 for an explicitly isolated target.');
     if (sameConnection(process.env.DATABASE_URL, process.env.TARGET_DATABASE_URL)) throw new Error('Refusing to restore into the source database endpoint.');
@@ -565,6 +583,8 @@ async function restoreBackup(inPath, requestedKeys = []) {
             if (rows.length !== payload.base.rowCount || digestRows(rows) !== payload.base.sha256) throw new Error('Post-restore base-store verification mismatch.');
             const representatives = await verifyRestoreRepresentatives(target, payload, requestedKeys);
             const storagePlan = restoreApplicationStoragePlan(rows, []);
+            // After the byte-for-byte checks above, never before them.
+            const writeSeqRaised = (await target.query(RESTORE_RAISE_WRITE_SEQ_SQL)).rowCount ?? 0;
             await target.query('commit');
             transactionOpen = false;
             return {
@@ -572,7 +592,7 @@ async function restoreBackup(inPath, requestedKeys = []) {
                 applicationValidation: storagePlan.applicationValidation,
                 baseRowCount: rows.length, overlayKeyCount: 0,
                 saveCount: storagePlan.saveCount, baseSaveCount: storagePlan.baseSaveCount, overlaySaveCount: storagePlan.overlaySaveCount,
-                baseSha256: digestRows(rows), overlaySha256: digestOverlay([]), representatives,
+                baseSha256: digestRows(rows), overlaySha256: digestOverlay([]), representatives, writeSeqRaised,
                 durationMs: Date.now() - started,
             };
         } catch (error) {

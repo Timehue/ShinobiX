@@ -24,7 +24,7 @@ export function adminActorLabel(role: AdminRole | null | undefined): string {
 // ─── Compact save diff ───────────────────────────────────────────────────────
 
 /** Bookkeeping fields that change on every write and say nothing. */
-const SKIP_FIELDS = new Set(['_saveVersion', '_saveAt', '_regenAt', '_baseSaveVersion']);
+const SKIP_FIELDS = new Set(['_saveVersion', '_saveAt', '_regenAt', '_baseSaveVersion', '_writeSeq']);
 /** Field names whose values are never recorded, only the fact that they changed. */
 const SECRET_FIELD_RE = /pass(?:word)?|token|secret|hash|salt|session|recovery|api_?key/i;
 export const MAX_DIFF_FIELDS = 30;

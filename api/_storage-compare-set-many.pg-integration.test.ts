@@ -1523,4 +1523,231 @@ describe('kv.compareSetMany on a real Postgres', () => {
             else process.env.ENABLE_LEGACY = previousFlag;
         }
     });
+
+    /*
+     * The player-save write counter (`_writeSeq`, api/save/_save-write-seq.ts).
+     * A counted save is matched on three top-level fields instead of the whole
+     * document. Only Postgres can show that the field predicate is re-checked
+     * against the row a concurrent writer just committed, that it treats an
+     * absent field and a JSON null differently, and that the restore statement
+     * in scripts/kv-backup.mjs really raises the stored counter.
+     */
+    type SaveRow = Record<string, unknown>;
+    const seqSave = (seq: number | null, version: number, extra: SaveRow = {}): SaveRow => ({
+        _saveVersion: version, _saveAt: 1_000 + version, ...(seq === null ? {} : { _writeSeq: seq }),
+        character: { name: 'seqfixture', hp: 10, ...extra },
+    });
+    const commitSave = async (store: Pick<KvLike, 'get' | 'compareSet'> & Partial<Pick<KvLike, 'compareSetMany' | 'set'>>, saveKey: string,
+        expected: SaveRow | null, intended: SaveRow, atomicProof?: { key: string; expected?: unknown; value: unknown }) => {
+        const { commitPlayerSaveRecord } = await import('./save/_commit-player-save.js');
+        return commitPlayerSaveRecord(store, { playerName: 'seqfixture', saveKey, expected, intended }, atomicProof ? { atomicProof } : {});
+    };
+
+    pgTest('matchFields compares only the named top-level fields: absent equals absent, null does not', async () => {
+        await seed('pgit:seq:fields', { _writeSeq: 3, _saveVersion: 7, body: 'x'.repeat(5_000) });
+        const set = (expected: unknown, value: unknown, matchFields: string[]) => storage.kv.compareSet('pgit:seq:fields', expected, value, { matchFields });
+        // Only the named fields travel: an expected object with no body still matches.
+        assert.equal(await set({ _writeSeq: 3, _saveVersion: 7 }, { _writeSeq: 4, _saveVersion: 7 }, ['_writeSeq', '_saveVersion', '_saveAt']), true);
+        assert.deepEqual((await row('pgit:seq:fields'))?.value, { _writeSeq: 4, _saveVersion: 7 });
+        const refused: Array<[string, unknown]> = [
+            ['a stale counter', { _writeSeq: 3, _saveVersion: 7 }],
+            ['a moved companion field', { _writeSeq: 4, _saveVersion: 8 }],
+            ['a field the row lacks', { _writeSeq: 4, _saveVersion: 7, _saveAt: 5 }],
+            ['a JSON null is not an absent field', { _writeSeq: 4, _saveVersion: 7, _saveAt: null }],
+            ['a string is not a number', { _writeSeq: '4', _saveVersion: 7 }],
+        ];
+        for (const [why, expected] of refused) {
+            assert.equal(await set(expected, { lost: true }, ['_writeSeq', '_saveVersion', '_saveAt']), false, why);
+        }
+        assert.deepEqual((await row('pgit:seq:fields'))?.value, { _writeSeq: 4, _saveVersion: 7 });
+        // 4 and 4.0 are one jsonb number, as in the whole-value compare.
+        await admin.query(`UPDATE public.kv_store SET value = '{"_writeSeq": 4.0, "_saveVersion": 7}'::jsonb WHERE key = 'pgit:seq:fields'`);
+        assert.equal(await set({ _writeSeq: 4, _saveVersion: 7 }, { _writeSeq: 5 }, ['_writeSeq', '_saveVersion']), true);
+
+        // Never an absent, expired or non-object row.
+        assert.equal(await storage.kv.compareSet('pgit:seq:none', { a: 1 }, { a: 2 }, { matchFields: ['a'] }), false);
+        assert.equal(await row('pgit:seq:none'), null);
+        await seed('pgit:seq:expired', { a: 1 }, 'past');
+        assert.equal(await storage.kv.compareSet('pgit:seq:expired', { a: 1 }, { a: 2 }, { matchFields: ['a'] }), false);
+        await seed('pgit:seq:scalar', 5);
+        assert.equal(await storage.kv.compareSet('pgit:seq:scalar', { a: 1 }, { a: 2 }, { matchFields: ['missing'] }), false);
+        assert.deepEqual((await row('pgit:seq:scalar'))?.value, 5);
+        // The same predicate inside a multi-key transaction, with rollback.
+        await seed('pgit:seq:many', { _writeSeq: 1, n: 0 });
+        assert.equal(await many([
+            { op: 'cas', key: 'pgit:seq:many', expected: { _writeSeq: 1 }, value: { _writeSeq: 2, n: 1 }, matchFields: ['_writeSeq'] },
+            { op: 'cas', key: 'pgit:seq:many-side', expected: null, value: { n: 1 } },
+        ]), true);
+        assert.equal(await many([
+            { op: 'cas', key: 'pgit:seq:many', expected: { _writeSeq: 1 }, value: { _writeSeq: 9, n: 9 }, matchFields: ['_writeSeq'] },
+            { op: 'cas', key: 'pgit:seq:many-other', expected: null, value: { n: 1 } },
+        ]), false);
+        assert.deepEqual((await row('pgit:seq:many'))?.value, { _writeSeq: 2, n: 1 });
+        assert.equal(await row('pgit:seq:many-other'), null);
+    });
+
+    pgTest('every save commit raises the write counter, and a legacy save adopts it on its first write', async () => {
+        const key = 'pgit:seq:legacy';
+        const legacy = seqSave(null, 40);
+        await seed(key, legacy);
+        // A legacy row is matched on the whole document: same version, different body, refused.
+        assert.equal(await commitSave(storage.kv, key, seqSave(null, 40, { hp: 99 }), seqSave(null, 41)), false);
+        assert.deepEqual((await row(key))?.value, legacy);
+
+        const first = seqSave(null, 41, { hp: 11 });
+        assert.equal(await commitSave(storage.kv, key, legacy, first), true);
+        assert.equal(first._writeSeq, 1, 'the counter is written into the record the caller holds');
+        assert.deepEqual((await row(key))?.value, first);
+
+        // A write that publishes NO version (the idle-recovery settle, the slim
+        // migration) is still counted, and the row it replaced cannot be matched again.
+        const reader = structuredClone(first);
+        const unversioned = { ...first, character: { name: 'seqfixture', hp: 55 } };
+        assert.equal(await commitSave(storage.kv, key, first, unversioned), true);
+        const settled = (await row(key))?.value as SaveRow;
+        assert.equal(settled._saveVersion, 41);
+        assert.equal(settled._writeSeq, 2);
+        assert.equal(await commitSave(storage.kv, key, reader, { ...reader, _saveVersion: 42, character: { name: 'seqfixture', hp: 1 } }), false);
+        assert.deepEqual((await row(key))?.value, settled);
+
+        // The transaction path (an authority proof rides along) uses the same match.
+        const proofed = { ...settled, _saveVersion: 42 };
+        assert.equal(await commitSave(storage.kv, key, settled, proofed, { key: 'pgit:seq:legacy-proof', value: { token: 1 } }), true);
+        assert.equal(((await row(key))?.value as SaveRow)._writeSeq, 3);
+        assert.equal(await commitSave(storage.kv, key, settled, { ...settled, _saveVersion: 43 }, { key: 'pgit:seq:legacy-proof-2', value: { token: 2 } }), false);
+        assert.equal(await row('pgit:seq:legacy-proof-2'), null, 'a stale counter refuses the whole transaction');
+    });
+
+    pgTest('a counter write that waited for a concurrent writer judges the row that writer committed, on both write paths', async () => {
+        // The deterministic form of the race below. A second session changes the
+        // save and holds its row lock; the commit under test must wait, then
+        // re-check its match against the NEW row and refuse. The first version of
+        // the statement re-checked an anti-join instead and let the write through.
+        for (const path of ['compareSet', 'compareSetMany'] as const) {
+            const key = `pgit:seq:waited:${path}`;
+            const base = seqSave(4, 9);
+            await seed(key, base);
+            const other = await openClient();
+            try {
+                await other.query('BEGIN');
+                // Another writer's commit: same version and write time, counter raised.
+                await other.query(`UPDATE public.kv_store SET value = jsonb_set(jsonb_set(value, '{_writeSeq}', '5'), '{character,hp}', '77') WHERE key = $1`, [key]);
+                const waiting = settleLater(commitSave(storage.kv, key, structuredClone(base),
+                    { ...structuredClone(base), character: { name: 'seqfixture', hp: 1 } },
+                    path === 'compareSetMany' ? { key: `pgit:seq:waited-proof:${path}`, value: { n: 1 } } : undefined));
+                await waitForLockWaiters(1);
+                await other.query('COMMIT');
+                assert.equal(await waiting, false, `${path}: the write that waited is refused`);
+            } finally {
+                await other.query('ROLLBACK').catch(() => undefined);
+                await other.end();
+            }
+            const after = (await row(key))!.value as SaveRow;
+            assert.equal(after._writeSeq, 5);
+            assert.equal((after.character as SaveRow).hp, 77, `${path}: the concurrent writer's row survives`);
+            assert.equal(await row(`pgit:seq:waited-proof:${path}`), null);
+
+            // Control: when the concurrent writer rolls back, the waiting write commits.
+            const retry = await openClient();
+            try {
+                await retry.query('BEGIN');
+                await retry.query(`UPDATE public.kv_store SET value = jsonb_set(value, '{_writeSeq}', '6') WHERE key = $1`, [key]);
+                const waiting = settleLater(commitSave(storage.kv, key, structuredClone(after), { ...structuredClone(after), character: { name: 'seqfixture', hp: 2 } }));
+                await waitForLockWaiters(1);
+                await retry.query('ROLLBACK');
+                assert.equal(await waiting, true, `${path}: nothing moved, so the waiting write commits`);
+            } finally {
+                await retry.end();
+            }
+            assert.equal(((await row(key))!.value as SaveRow)._writeSeq, 6);
+        }
+    });
+
+    pgTest('writers racing from one counter: exactly one commits each round, on both write paths', async () => {
+        const key = 'pgit:seq:race';
+        await seed(key, seqSave(1, 1));
+        const rounds = 20, writers = 6;
+        // Open the pool's connections first, so the first round races like the rest.
+        await Promise.all(Array.from({ length: writers }, () => admin.query('SELECT 1').then(() => storage.kv.keys('pgit:seq:none-*'))));
+        for (let round = 0; round < rounds; round++) {
+            const base = (await row(key))!.value as SaveRow;
+            const results = await Promise.allSettled(Array.from({ length: writers }, (_, writer) => commitSave(
+                storage.kv, key, structuredClone(base),
+                { ...structuredClone(base), _saveAt: Number(base._saveAt) + 1, character: { name: 'seqfixture', hp: writer } },
+                // Odd writers go through compareSetMany, even ones through compareSet.
+                writer % 2 ? { key: `pgit:seq:race-proof:${round}:${writer}`, value: { writer } } : undefined,
+            )));
+            assert.deepEqual(results.filter(result => result.status === 'rejected'), [], `round ${round}: no writer may fail`);
+            assert.equal(results.filter(result => result.status === 'fulfilled' && result.value === true).length, 1, `round ${round}: exactly one writer commits`);
+            assert.equal(((await row(key))!.value as SaveRow)._writeSeq, round + 2);
+        }
+        const { rows: [proofs] } = await admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.kv_store WHERE key LIKE 'pgit:seq:race-proof:%'`);
+        assert.ok(proofs.n <= rounds, 'a losing transaction never leaves its proof row behind');
+    });
+
+    pgTest('a stale autosave cannot overwrite a restored save: the restore lands above the live row and the backup', async () => {
+        const { restoreSnapshotUnderLock } = await import('./admin/save-snapshot.js');
+        const prefix = 'pgit:restore:';
+        const store = {
+            get: <T>(k: string) => storage.kv.get<T>(prefix + k),
+            set: (k: string, value: unknown, options?: { ex?: number; nx?: boolean }) => storage.kv.set(prefix + k, value, options),
+            compareSet: (k: string, expected: unknown, value: unknown, options?: { ex?: number; matchFields?: readonly string[] }) =>
+                storage.kv.compareSet(prefix + k, expected, value, options),
+            compareSetMany: (ops: readonly KvCasOp[]) => many(ops.map(op => ({ ...op, key: prefix + op.key }))),
+        };
+        const saveKey = 'save:seqfixture', stored = async () => (await row(prefix + saveKey))!.value as SaveRow;
+        const live0 = seqSave(5, 9, { marker: 'backed-up' });
+        await seed(prefix + saveKey, live0);
+        const snapshot = structuredClone(live0);          // the backup: the row as it was
+        const autosaveRead = await stored();              // an autosave reads the same row
+
+        // A reward lands, then the admin rolls the save back to the snapshot.
+        assert.equal(await commitSave(store, saveKey, structuredClone(live0), seqSave(5, 10, { marker: 'reward' })), true);
+        assert.equal((await stored())._writeSeq, 6);
+        await restoreSnapshotUnderLock({
+            playerName: 'seqfixture', saveKey, snapshotKey: 'save-snapshot:seqfixture:1', snapshot, store,
+            lock: <T>(_target: string, fn: () => Promise<T>) => fn(), now: () => 5_000,
+        });
+        const restored = await stored();
+        assert.equal(restored._writeSeq, 7, 'max(live 6, backup 5) + 1, never the backup\'s own 5');
+        assert.equal((restored.character as SaveRow).marker, 'backed-up');
+
+        const stale = { ...autosaveRead, _saveVersion: 10, _saveAt: 6_000, character: { name: 'seqfixture', hp: 1, marker: 'stale-autosave' } };
+        assert.equal(await commitSave(store, saveKey, autosaveRead, stale), false, 'the autosave that read the pre-restore row is refused');
+        assert.deepEqual(await stored(), restored);
+
+        // Control: the same row put back byte for byte, with its old counter,
+        // IS matched by that autosave. This is the hazard the raise removes.
+        await admin.query('UPDATE public.kv_store SET value = $2::jsonb WHERE key = $1', [prefix + saveKey, JSON.stringify(live0)]);
+        assert.equal(await commitSave(store, saveKey, autosaveRead, structuredClone(stale)), true);
+    });
+
+    pgTest('the backup restore statement raises every player save one above its backup counter', async () => {
+        const { pathToFileURL } = await import('node:url');
+        const { RESTORE_RAISE_WRITE_SEQ_SQL } = await import(pathToFileURL(resolve('scripts/kv-backup.mjs')).href) as { RESTORE_RAISE_WRITE_SEQ_SQL: string };
+        // The real statement, pointed at this suite's rows instead of `save:`.
+        const sql = RESTORE_RAISE_WRITE_SEQ_SQL.replace("key like 'save:%'", "key like 'pgit:rs:save:%'").replace("key not like 'save:clan-%'", "key not like 'pgit:rs:save:clan-%'");
+        assert.notEqual(sql, RESTORE_RAISE_WRITE_SEQ_SQL);
+        assert.ok(!sql.includes("'save:"), 'no pattern still reaches a real save key');
+        const counted = seqSave(41, 9), legacy = seqSave(null, 3);
+        await seed('pgit:rs:save:counted', counted);
+        await seed('pgit:rs:save:legacy', legacy);
+        await seed('pgit:rs:save:odd', { ...seqSave(null, 1), _writeSeq: 'not-a-counter' });
+        await seed('pgit:rs:save:clan-fixture', { name: 'clan blob', _writeSeq: 5 });
+        await seed('pgit:rs:save:no-character', { _saveVersion: 1 });
+        await seed('pgit:rs:other', { _writeSeq: 5, character: {} });
+        const result = await admin.query(sql);
+        assert.equal(result.rowCount, 3);
+        assert.deepEqual((await row('pgit:rs:save:counted'))?.value, { ...counted, _writeSeq: 42 });
+        assert.deepEqual((await row('pgit:rs:save:legacy'))?.value, { ...legacy, _writeSeq: 1 });
+        assert.equal(((await row('pgit:rs:save:odd'))?.value as SaveRow)._writeSeq, 1);
+        assert.deepEqual((await row('pgit:rs:save:clan-fixture'))?.value, { name: 'clan blob', _writeSeq: 5 });
+        assert.deepEqual((await row('pgit:rs:save:no-character'))?.value, { _saveVersion: 1 });
+        assert.deepEqual((await row('pgit:rs:other'))?.value, { _writeSeq: 5, character: {} });
+
+        // A writer that read the save before the restore holds the backup's counter and is refused.
+        const stale = { ...counted, _saveVersion: 10, character: { name: 'seqfixture', hp: 1 } };
+        assert.equal(await commitSave(storage.kv, 'pgit:rs:save:counted', counted, stale), false);
+        assert.equal(((await row('pgit:rs:save:counted'))?.value as SaveRow)._writeSeq, 42);
+    });
 });

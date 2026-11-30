@@ -34,35 +34,10 @@ import type { StoryFieldProgress, StoryFieldRecords } from "../../../shared/stor
 
 // ── Hollow Gate Shrine run state ──────────────────────────────────────────
 
-export type HollowGateTileKind =
-    | "empty"
-    | "wall"       // impassable stone — gives the dungeon real geometry
-    | "battle"
-    | "elite"
-    | "trap"
-    | "chest"
-    | "pet_event"
-    | "pet_battle" // LEGACY: dedicated Hollow Hound walk-on tile — no longer placed (ambush
-                   // still spawns these); kind kept for saved-run compatibility.
-    | "tile_game"  // LEGACY: Card Clash walk-on tile — no longer placed (ambush
-                   // still spawns these); kind kept for saved-run compatibility.
-    | "shard_vein" // Findable Hollow Shard cache (depth-scaled payout).
-    | "shrine"
-    | "story"
-    | "boss"
-    | "exit"
-    | "locked"
-    | "npc"        // Shrine Keeper — once-per-floor blessing
-    | "descend";   // Staircase to next floor (Floors 1-4 only)
-
-// Geometry layer — how a cell is *drawn*. Independent of `kind` (the event/
-// content on the cell). The BSP generator labels every walkable cell as one
-// of room_floor / corridor_floor / door; non-walkable cells get terrain:"wall".
-//
-// Old saved runs from the blob-wall generator don't have this field. The
-// renderer falls back to deriving terrain from `kind === "wall"` when
-// `terrain` is undefined, so saved-run resume still works.
-export type HollowGateTerrain = "wall" | "room_floor" | "corridor_floor" | "door";
+// Tile kinds (content) and terrain (geometry) live in shared/hollow-gate-board,
+// beside the floor generator the server also runs.
+import type { HollowGateTileKind, HollowGateTerrain } from "../../../shared/hollow-gate-board";
+export type { HollowGateTileKind, HollowGateTerrain };
 
 export type HollowGateTile = {
     solid?: boolean;

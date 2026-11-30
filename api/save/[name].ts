@@ -32,6 +32,7 @@ import { isKnownEarnedTitle, appendCustomTitleLog } from '../_titles-registry.js
 import { withoutKvLeaseContext } from '../_kv-lock-context.js';
 import { legacyEnabled } from '../_legacy-track.js';
 import { clientRyoDecreaseAllowed } from '../_release-flags.js';
+import { carryStoredSaveWriteSeq } from './_save-write-seq.js';
 import { parseBaseSaveVersion, saveVersionTelemetryKey, isVersionlessPlayerSave, matchesStoredSaveVersion, nextSaveVersion, storedSaveVersion } from './_save-version.js';
 import { recordHollowGateExternalCredits } from '../hollow-gate/_external-credits.js';
 import { keepStoredPvpRewardReceipts } from '../pvp/_reward-settlement.js';
@@ -1397,6 +1398,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Stamp when we actually (re)wrote the registry so the next save can
                     // measure drift. Non-clan only — clan payloads stay byte-identical.
                     if (!isClanSave) (payload as Record<string, unknown>)._registryAt = writeRegistry ? Date.now() : prevRegistryAt;
+                    // The write counter is the server's (api/save/_save-write-seq.ts):
+                    // whatever the request body carried is replaced by the stored one,
+                    // and the commit below raises it.
+                    if (!isClanSave) carryStoredSaveWriteSeq(payload as Record<string, unknown>, existing);
 
                     // Commit only over the exact row this request validated. The lock
                     // above has a 5s TTL and no renewal, so a write stalled on the
@@ -1608,6 +1613,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         _saveAt: Date.now(),
                         _regenAt: Date.now(),
                     };
+                    // The editor's copy of the write counter is as old as its load.
+                    if (!isClanSave) carryStoredSaveWriteSeq(payload as Record<string, unknown>, existing);
                     const adminCharacter = (payload as Record<string, unknown>).character;
                     if (adminCharacter && typeof adminCharacter === 'object' && !Array.isArray(adminCharacter)) {
                         // Derive credits from the locked wallet delta; a stale editor

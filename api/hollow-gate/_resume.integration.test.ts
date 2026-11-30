@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { hollowGateMarkVisited, validateHollowGateFloorManifest } from './_floor-manifest.js';
 import { hollowGateCombatBindingKey } from './_combat-session.js';
 import { hollowGateRunKey, type HollowGateRunToken } from './_run-token.js';
+import { generateSeededHollowGateBoard } from '../../shared/hollow-gate-seeded-floor.js';
 
 // A reload mid-run drops the drawn board: the save keeps only the server's
 // projection of the run. /api/hollow-gate/resume hands the browser the sealed
@@ -119,18 +120,23 @@ test('hollowGateMarkVisited marks one tile per floor, idempotently, and ignores 
 });
 
 test('a step and a first floor seal record the tiles stepped on', async () => {
-    await seed({ currentFloor: 1, floorManifests: {}, position: undefined, visitedTiles: undefined, divinerUsed: false });
-    const sealed = await invoke('floorSeal', { token: TOKEN, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: tiles() });
+    const seeded = await seed({ currentFloor: 1, floorManifests: {}, position: undefined, visitedTiles: undefined, divinerUsed: false });
+    // A new floor seals only the board the run's seed draws.
+    const board = generateSeededHollowGateBoard(1, false, { width: 31, height: 21 }, seeded.seed, false, true, 'auto');
+    const { width, playerX: x, playerY: y } = board;
+    const sealed = await invoke('floorSeal', { token: TOKEN, floor: 1, width, height: board.height, playerX: x, playerY: y, tiles: board.tiles });
     assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
     let run = (await kv.get<HollowGateRunToken>(runKey))!;
-    assert.equal(run.visitedTiles?.['1']?.[1 * WIDTH + 1], '1', 'the spawn is stepped on');
+    assert.equal(run.visitedTiles?.['1']?.[y * width + x], '1', 'the spawn is stepped on');
 
-    const moved = await invoke('step', { token: TOKEN, requestId: 'resume-step-0001', fromX: 1, fromY: 1, toX: 2, toY: 1 });
+    // The spawn's open neighbours are always empty floor.
+    const [dx, dy] = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).find(([ox, oy]) => board.tiles[(y + oy) * width + x + ox]?.terrain !== 'wall')!;
+    const moved = await invoke('step', { token: TOKEN, requestId: 'resume-step-0001', fromX: x, fromY: y, toX: x + dx, toY: y + dy });
     assert.equal(moved.status, 200, JSON.stringify(moved.body));
     run = (await kv.get<HollowGateRunToken>(runKey))!;
     const mask = run.visitedTiles!['1'];
-    assert.equal(mask.length, WIDTH * HEIGHT);
-    assert.equal(mask[1 * WIDTH + 2], '1');
+    assert.equal(mask.length, width * board.height);
+    assert.equal(mask[(y + dy) * width + x + dx], '1');
     assert.equal([...mask].filter((bit) => bit === '1').length, 2);
 });
 
@@ -193,10 +199,12 @@ test('Eye activation, accepted steps, retries and resume preserve only post-acti
 });
 
 test('Eye bought before sealing records spawn, and legacy active Eye records its next accepted path', async () => {
-    await seed({ currentFloor: 1, floorManifests: {}, position: undefined, visitedTiles: undefined, divinerUsed: true });
-    assert.equal((await invoke('floorSeal', { token: TOKEN, floor: 1, width: WIDTH, height: HEIGHT,
-        playerX: 1, playerY: 1, tiles: tiles() })).status, 200);
-    assert.equal((await kv.get<HollowGateRunToken>(runKey))!.divinerVisitedTiles?.['1'][WIDTH + 1], '1');
+    const fresh = await seed({ currentFloor: 1, floorManifests: {}, position: undefined, visitedTiles: undefined, divinerUsed: true });
+    // A new floor seals only the board the run's seed draws.
+    const board = generateSeededHollowGateBoard(1, false, { width: 31, height: 21 }, fresh.seed, false, true, 'auto');
+    assert.equal((await invoke('floorSeal', { token: TOKEN, floor: 1, width: board.width, height: board.height,
+        playerX: board.playerX, playerY: board.playerY, tiles: board.tiles })).status, 200);
+    assert.equal((await kv.get<HollowGateRunToken>(runKey))!.divinerVisitedTiles?.['1'][board.playerY * board.width + board.playerX], '1');
     await seed({ currentFloor: 1, position: { x: 1, y: 1 }, divinerUsed: true, divinerVisitedTiles: undefined });
     assert.equal((await invoke('step', { token: TOKEN, requestId: 'legacy-eye-step', fromX: 1, fromY: 1, toX: 2, toY: 1 })).status, 200);
     const memory = (await invoke('resume', {})).body.run.divinerVisited;

@@ -5,6 +5,7 @@ import { riftQuestRyo, riftTargetSector } from '../sector/_rift-quest.js';
 import { hollowGateCombatReward } from './_combat-session.js';
 import { hollowGateRunEventCredit, rollEvent } from './event.js';
 import { hollowGateRunRyoScale } from './_gate-scale.js';
+import { hollowGateMarkVisited, validateHollowGateFloorManifest } from './_floor-manifest.js';
 import { hollowGateRunKey, rewardMultiplierForToken, type HollowGateRunToken } from './_run-token.js';
 
 // The intro rift's real audience, end to end through the real handlers: a
@@ -160,6 +161,15 @@ test('an unprepared level-12 player descends the intro rift and resolves every e
     assert.equal((await readRun(token)).entryLevel, 12);
     const ryoScale = hollowGateRunRyoScale(await readRun(token));
     assert.ok(ryoScale > 0.2 && ryoScale < 0.3, `level-12 ryo scale ${ryoScale}`);
+    // Fixture shortcut: floor-seal seals only the floor the run's seed draws,
+    // so this walk's hand-drawn board is pinned in the run as already sealed.
+    // floor-seal then reseals it as it would after a reload.
+    const unsealed = await readRun(token);
+    const pinned = validateHollowGateFloorManifest({ floor: 1, finalFloor: true, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1,
+        tiles: riftBoard(), riftDistortionId: unsealed.riftDistortionId });
+    if (!pinned.ok) throw new Error(pinned.reason);
+    await kv.set(hollowGateRunKey(PLAYER, token), { ...unsealed, floorManifests: { '1': pinned.manifest }, position: pinned.manifest.spawn,
+        visitedTiles: hollowGateMarkVisited(unsealed.visitedTiles, pinned.manifest, pinned.manifest.spawn) });
     const sealed = await call('floorSeal', { token, floor: 1, width: WIDTH, height: HEIGHT, playerX: 1, playerY: 1, tiles: riftBoard() });
     assert.equal(sealed.status, 200, JSON.stringify(sealed.body));
 

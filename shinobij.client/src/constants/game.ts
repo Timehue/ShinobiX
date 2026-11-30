@@ -220,7 +220,10 @@ export function isProtectedAdminName(name: string | undefined | null): boolean {
 // corridors, explored through a scrolling camera viewport (handheld
 // dungeon scale) instead of the old cramped single-screen board.
 // 2026-11-04: 31x21, the crypt board: a 4x3 graph of painted prefab rooms
-// (lib/hollow-gate-crypt-layout). Runs sealed at 25x17 keep that size.
+// (shared/hollow-gate-crypt-layout). Runs sealed at 25x17 keep that size.
+// shared/hollow-gate-board repeats these for the generator the server runs;
+// hollow-gate-seeded-floor-parity.test.ts keeps the two equal. (Re-exporting
+// them from there moved hollow-gate-variant into its own startup file.)
 export const HOLLOW_GATE_SHRINE_W = 31;
 export const HOLLOW_GATE_SHRINE_H = 21;
 

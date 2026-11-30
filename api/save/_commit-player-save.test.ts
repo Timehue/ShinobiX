@@ -340,7 +340,7 @@ describe('classification at commit time', () => {
         await store.set(SAVE, before);
         await store.set(LEDGER, ledgerMod.buildCurrencyLedgerRow('coinkeeper', saveRecord(4, { ryo: 999 }), null));
         assert.equal(await commit(store, before, saveRecord(5, { ryo: 900 }), { gateEnforced: true }), true);
-        assert.deepEqual(await store.get(SAVE), saveRecord(5, { ryo: 900 }));
+        assert.deepEqual(await store.get(SAVE), saveRecord(5, { ryo: 900 }, { _writeSeq: 1 }));
     });
 });
 
@@ -366,7 +366,7 @@ describe('fallbacks', () => {
             compareSet: async (_key: string, _expected: unknown, value: unknown) => { stored = value; return true; },
         };
         assert.equal(await commit(fake as unknown as Store, before, saveRecord(5, { ryo: 1 })), true);
-        assert.deepEqual(stored, saveRecord(5, { ryo: 1 }));
+        assert.deepEqual(stored, saveRecord(5, { ryo: 1 }, { _writeSeq: 1 }));
     });
 
     test('a transport error propagates unchanged so the caller\'s read-back decides', async () => {

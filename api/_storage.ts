@@ -619,19 +619,88 @@ const PG_CAS_UPDATE_IF_EQUAL_SQL = `UPDATE public.kv_store
                    AND value = $2::jsonb
                    AND (expires_at IS NULL OR expires_at > now())
                  RETURNING true AS swapped`;
+// The `matchFields` form: the row matches when each NAMED top-level field of
+// the stored object equals the same field of $2 (absent on both sides counts as
+// equal; a JSON null is not absent). $2 carries only those fields, so a large
+// document is neither sent nor compared. Used for player saves, which match on
+// their write counter (api/save/_save-write-seq.ts).
+//
+// ⛔ Every condition must be a plain expression on the row itself, one per
+// field. The first version tested the fields with `NOT EXISTS (SELECT ... FROM
+// unnest($5::text[]) ...)`. Postgres plans that as an anti-join, and when an
+// UPDATE has waited for a concurrent writer it re-checks a join against the
+// rows that joined the FIRST time. For an anti-join that is "no row", so the
+// re-check passed whatever the concurrent writer had just committed: three
+// writers won from one counter in CI (2026-11-29, PR 173). A plain condition is
+// re-evaluated on the new row version, exactly like `value = $2::jsonb` above.
+const PG_CAS_MAX_MATCH_FIELDS = 16;
+const pgCasFieldsSqlByCount = new Map<number, string>();
+function pgCasUpdateIfFieldsEqualSql(fieldCount: number): string {
+    let sql = pgCasFieldsSqlByCount.get(fieldCount);
+    if (!sql) {
+        const conditions = Array.from({ length: fieldCount }, (_, index) =>
+            `AND (value -> $${5 + index}::text) IS NOT DISTINCT FROM ($2::jsonb -> $${5 + index}::text)`);
+        sql = `UPDATE public.kv_store
+                 SET value = $3::jsonb,
+                     expires_at = $4::timestamptz,
+                     updated_at = now()
+                 WHERE key = $1
+                   AND jsonb_typeof(value) = 'object'
+                   ${conditions.join('\n                   ')}
+                   AND (expires_at IS NULL OR expires_at > now())
+                 RETURNING true AS swapped`;
+        pgCasFieldsSqlByCount.set(fieldCount, sql);
+    }
+    return sql;
+}
+/** The statement and its values for one `matchFields` compare-and-set. */
+function pgCasFieldsQuery(key: string, projection: { names: string[]; fields: Record<string, unknown> }, value: unknown, exp: string | null): [string, unknown[]] {
+    return [pgCasUpdateIfFieldsEqualSql(projection.names.length), [key, JSON.stringify(projection.fields), JSON.stringify(value), exp, ...projection.names]];
+}
+
+/** Validate a `matchFields` compare and return the named fields of `expected`, or null for a whole-value compare. */
+function casFieldProjection(key: string, expected: unknown, matchFields: readonly string[] | undefined): { names: string[]; fields: Record<string, unknown> } | null {
+    if (matchFields === undefined) return null;
+    if (!Array.isArray(matchFields) || matchFields.length === 0 || matchFields.some((name) => typeof name !== 'string' || !name)) {
+        throw new Error(`kv compare-and-set(${key}): matchFields must name at least one field.`);
+    }
+    if (matchFields.length > PG_CAS_MAX_MATCH_FIELDS || new Set(matchFields).size !== matchFields.length) {
+        throw new Error(`kv compare-and-set(${key}): matchFields takes at most ${PG_CAS_MAX_MATCH_FIELDS} distinct fields.`);
+    }
+    if (!expected || typeof expected !== 'object' || Array.isArray(expected)) {
+        throw new Error(`kv compare-and-set(${key}): matchFields needs an expected object.`);
+    }
+    const fields: Record<string, unknown> = {};
+    for (const name of matchFields) {
+        if (Object.hasOwn(expected, name)) fields[name] = (expected as Record<string, unknown>)[name];
+    }
+    return { names: [...matchFields], fields };
+}
+
+/** The memory-store counterpart of pgCasUpdateIfFieldsEqualSql. */
+function storedFieldsEqual(stored: unknown, projection: { names: string[]; fields: Record<string, unknown> }): boolean {
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
+    const picked: Record<string, unknown> = {};
+    for (const name of projection.names) {
+        if (Object.hasOwn(stored, name)) picked[name] = (stored as Record<string, unknown>)[name];
+    }
+    return _jsonValueEqual(picked, projection.fields);
+}
 
 /**
  * One step of an all-or-nothing multi-key write (KvLike.compareSetMany).
  *
  *   cas    — replace the live row only if it equals `expected` (null: the key
- *            must be absent or expired), exactly as compareSet.
+ *            must be absent or expired), exactly as compareSet. With
+ *            `matchFields`, only those top-level fields of `expected` are
+ *            compared (and sent); `expected` must then be an object.
  *   delete — remove the live row only if it equals `expected`.
  *   assert — write nothing; the live row must equal `expected` (null: absent)
  *            for the whole transaction to commit. A matching row is held
  *            FOR SHARE until COMMIT, so it cannot change underneath the write.
  */
 export type KvCasOp =
-    | { op: 'cas'; key: string; expected: unknown | null; value: unknown; ex?: number }
+    | { op: 'cas'; key: string; expected: unknown | null; value: unknown; ex?: number; matchFields?: readonly string[] }
     | { op: 'delete'; key: string; expected: unknown }
     | { op: 'assert'; key: string; expected: unknown | null };
 
@@ -643,6 +712,7 @@ function prepareCasOps(ops: readonly KvCasOp[]): KvCasOp[] {
         if (!op || typeof op.key !== 'string' || !op.key) throw new Error('compareSetMany operation needs a key.');
         if (op.op !== 'cas' && op.op !== 'delete' && op.op !== 'assert') throw new Error(`compareSetMany: unknown operation ${String((op as { op?: unknown }).op)}.`);
         if (op.op === 'delete' && (op.expected === null || op.expected === undefined)) throw new Error('compareSetMany delete needs the expected value.');
+        if (op.op === 'cas') casFieldProjection(op.key, op.expected, op.matchFields);
         if (seen.has(op.key)) throw new Error(`compareSetMany: key ${op.key} appears twice.`);
         seen.add(op.key);
     }
@@ -730,7 +800,8 @@ const pgKv = {
         return 'OK';
     },
 
-    async compareSet(key: string, expected: unknown | null, value: unknown, options?: { ex?: number }): Promise<boolean> {
+    async compareSet(key: string, expected: unknown | null, value: unknown, options?: { ex?: number; matchFields?: readonly string[] }): Promise<boolean> {
+        const projection = casFieldProjection(key, expected, options?.matchFields);
         _cacheInvalidate(key);
         const ticket = _cacheTicket();
         observePlayerSaveWrite(key, 'compareSet');
@@ -738,7 +809,10 @@ const pgKv = {
         const db = getPgDb();
         let swapped = false;
         try {
-            if (expected === null) {
+            if (projection) {
+                const { rows } = await db.query<{ swapped: boolean }>(...pgCasFieldsQuery(key, projection, value, exp));
+                swapped = rows[0]?.swapped === true;
+            } else if (expected === null) {
                 // One statement handles both allowed absence cases. A conflicting
                 // LIVE row makes the ON CONFLICT WHERE false and changes nothing;
                 // an expired row is atomically replaced while PostgreSQL holds the
@@ -780,7 +854,10 @@ const pgKv = {
                 if (op.op === 'cas') {
                     const exp = op.ex ? expiresAt(op.ex) : null;
                     expiries.set(op.key, exp);
-                    const { rows } = op.expected === null
+                    const projection = casFieldProjection(op.key, op.expected, op.matchFields);
+                    const { rows } = projection
+                        ? await client.query<{ swapped: boolean }>(...pgCasFieldsQuery(op.key, projection, op.value, exp))
+                        : op.expected === null
                         ? await client.query<{ swapped: boolean }>(PG_CAS_INSERT_IF_ABSENT_SQL, [op.key, JSON.stringify(op.value), exp])
                         : await client.query<{ swapped: boolean }>(PG_CAS_UPDATE_IF_EQUAL_SQL, [op.key, JSON.stringify(op.expected), JSON.stringify(op.value), exp]);
                     matched = rows[0]?.swapped === true;
@@ -1327,8 +1404,13 @@ export function jsonValueEqual(a: unknown, b: unknown): boolean {
 export interface KvLike {
     get<T = unknown>(key: string): Promise<T | null>;
     set(key: string, value: unknown, options?: { ex?: number; nx?: boolean }): Promise<'OK' | null>;
-    /** Atomically replace a row only when its complete live JSON equals expected. */
-    compareSet(key: string, expected: unknown | null, value: unknown, options?: { ex?: number }): Promise<boolean>;
+    /**
+     * Atomically replace a row only when its complete live JSON equals expected.
+     * With `matchFields`, only those top-level fields of `expected` (an object)
+     * must equal the stored row's; a backend that ignores the option compares
+     * the whole value, which is stricter and never wrong.
+     */
+    compareSet(key: string, expected: unknown | null, value: unknown, options?: { ex?: number; matchFields?: readonly string[] }): Promise<boolean>;
     /**
      * All-or-nothing compareSet across several keys, in ONE transaction: every
      * operation's predecessor must still match or none of them is applied.
@@ -1415,8 +1497,10 @@ export function _makeMemoryKv(): KvLike {
             return 'OK';
         },
         async compareSet(key, expected, value, options) {
+            const projection = casFieldProjection(key, expected, options?.matchFields);
             const entry = liveEntry(key);
-            if (expected === null ? entry !== null : !entry || !_jsonValueEqual(entry.value, expected)) return false;
+            if (projection ? !entry || !storedFieldsEqual(entry.value, projection)
+                : expected === null ? entry !== null : !entry || !_jsonValueEqual(entry.value, expected)) return false;
             write(key, value, options?.ex);
             return true;
         },
@@ -1424,6 +1508,8 @@ export function _makeMemoryKv(): KvLike {
             const ordered = prepareCasOps(ops);
             const matches = (op: KvCasOp): boolean => {
                 const entry = liveEntry(op.key);
+                const projection = op.op === 'cas' ? casFieldProjection(op.key, op.expected, op.matchFields) : null;
+                if (projection) return !!entry && storedFieldsEqual(entry.value, projection);
                 return op.expected === null ? entry === null : !!entry && _jsonValueEqual(entry.value, op.expected);
             };
             // Every predecessor is checked before anything is written.
@@ -1468,7 +1554,8 @@ export function _makeMemoryKv(): KvLike {
                 let ok: boolean;
                 try {
                     ok = op.op === 'cas'
-                        ? await self.compareSet(op.key, op.expected, op.value, op.ex ? { ex: op.ex } : undefined)
+                        ? await self.compareSet(op.key, op.expected, op.value, op.ex || op.matchFields
+                            ? { ...(op.ex ? { ex: op.ex } : {}), ...(op.matchFields ? { matchFields: op.matchFields } : {}) } : undefined)
                         : await self.delIfEqual(op.key, op.expected);
                 } catch (error) {
                     const landed = op.op === 'cas'
