@@ -2,11 +2,10 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { createPortal } from 'react-dom';
 import type { Character, BattleHistoryEntry } from "../types/character";
 import type { SoloPveSession } from "../lib/solo-pve-api";
-import { aiFightExitScreen } from "../lib/ai-fight-result";
 import { aiFightStartErrorMessage } from '../lib/ai-fight-start-error';
 import { beginAiFightClose, consumeCommittedAiFightClose, type AiFightCloseHandoff } from '../lib/ai-fight-close-handoff';
 import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
-import { lazyWithRetry } from "../lib/lazyWithRetry";
+import { lazyWithRetry, retryDynamicImport } from "../lib/lazyWithRetry";
 import {
     recoverPendingWorldOutcome,
     resumeGenericAiFight,
@@ -15,26 +14,10 @@ import {
     type AiFightPendingWorldChain,
     type AiFightStart,
 } from "../lib/ai-fight-api";
-import { soloPveArenaTransport, soloPveSessionForArena } from "../lib/solo-pve-arena-adapter";
 import { onAiFightRequest, requestAiFight, type AiFightRequest } from "../lib/ai-fight-request";
-import {
-    settleAiFight,
-    shouldSettleOnClose,
-    type AiFightSettleHooks,
-    type AiFightSettleResult,
-} from "../lib/ai-fight-settle";
-import {
-    clearWandererFightPending,
-    ensureWandererFightPending,
-    recoverWandererFightAvatar,
-    stampWandererFightSettlement,
-} from "../lib/wanderer-fight";
+import type { AiFightSettleHooks, AiFightSettleResult } from "../lib/ai-fight-settle";
 import { playerSlug } from "../lib/utils";
 import { completeWorldRewardOperation, readPendingWorldRewards } from "../lib/world-reward-recovery";
-import { completeAiRaidLaunch } from "../lib/ai-raid-api";
-import { requestForResumedGenericFight, rememberCircuitCombatSession, forgetCircuitCombatSession } from '../lib/ai-fight-navigation';
-import { adoptRequestedFightPresentation, sameAiFightIdentity, resumedEncounterNotice } from '../lib/ai-fight-identity';
-import { namedPvePortrait, ordinaryPvePortrait } from '../lib/ordinary-pve-presentation';
 import { aiFightRecoveryOwner, aiFightRecoveryPending, completeAiFightRecovery, aiFightRecoveryIsCurrent } from '../lib/ai-fight-recovery-presence';
 
 // AI fights render through MissionArenaFight — the SAME server-authoritative arena
@@ -44,6 +27,21 @@ import { aiFightRecoveryOwner, aiFightRecoveryPending, completeAiFightRecovery, 
 // navigation is needed. App mounts THIS host eagerly so its request-bus listener is
 // always live; the screen is code-split and warmed on the request, in parallel with
 // the start round-trip, so it is resident by the time the session opens.
+//
+// The code this host needs only once a fight exists is code-split too
+// (lib/ai-fight-host-runtime): the settle call, the arena adapter, and the raid,
+// wanderer and presentation helpers. `rt` is that module. The start and resume
+// calls themselves stay in this bundle (lib/ai-fight-api), so the resume probe on
+// sign-in and the start round-trip go out exactly when they always did; the
+// runtime loads alongside a start, and after a probe only when it found something
+// to resume. A fight is only ever set after that load resolved, so every `rt.`
+// read below runs with it resident. A failed load rejects into the same catch as
+// a failed start or probe, and is tried again.
+type AiFightRuntime = typeof import("../lib/ai-fight-host-runtime");
+let rt!: AiFightRuntime;
+let rtLoad: Promise<AiFightRuntime> | undefined;
+const loadAiFightRuntime = () => rtLoad ??= retryDynamicImport(() => import("../lib/ai-fight-host-runtime"))
+    .then((loaded) => rt = loaded, (error) => { rtLoad = undefined; throw error; });
 const AiFightScreen = lazyWithRetry(() => import("../screens/AiFightScreen"));
 const AiFightResultCard = lazyWithRetry(() => import('./AiFightResultCard'));
 const CircuitCombatResult = lazyWithRetry(() => import('../features/dojo-circuit/CircuitCombatResult').then(m => ({ default: m.CircuitCombatResult })));
@@ -122,13 +120,13 @@ function acknowledgeExploreFightStart(playerName: string, started: AiFightStart,
 function acknowledgeRaidFightStart(playerName: string, started: AiFightStart, requestedToken?: string): void {
     if (started.battleKind !== "raidAi") return;
     const exactToken = started.raidToken ?? requestedToken;
-    if (exactToken) completeAiRaidLaunch(playerName, exactToken);
+    if (exactToken) rt.completeAiRaidLaunch(playerName, exactToken);
 }
 
 function requestForStartedGenericFight(started: AiFightStart, requested: AiFightRequest): AiFightRequest | null {
-    const sealed = requestForResumedGenericFight(started);
+    const sealed = rt.requestForResumedGenericFight(started);
     if (!sealed) return null;
-    return adoptRequestedFightPresentation(sealed, requested);
+    return rt.adoptRequestedFightPresentation(sealed, requested);
 }
 
 type StartFailure = {
@@ -292,7 +290,9 @@ export function AiFightHost({
                     // refresh without being misclassified as World encounters.
                     const generic = await resumeGenericAiFight(originatingPlayerName);
                     if (!generic || !requestIsCurrent(originatingPlayerKey, requestId)) return;
-                    const resumedRequest = requestForResumedGenericFight(generic, originatingPlayerName);
+                    await loadAiFightRuntime();
+                    if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
+                    const resumedRequest = rt.requestForResumedGenericFight(generic, originatingPlayerName);
                     if (!resumedRequest) throw new Error("Your unfinished battle could not be identified. Reopen the encounter to try again.");
                     acknowledgeExploreFightStart(originatingPlayerName, generic);
                     acknowledgeRaidFightStart(originatingPlayerName, generic);
@@ -308,9 +308,12 @@ export function AiFightHost({
                     });
                     return;
                 }
+                // The probe found a World handoff: everything below reads the runtime.
+                await loadAiFightRuntime();
+                if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
                 if ("pendingWorldChain" in started) {
                     const pending = started.pendingWorldChain;
-                    ensureWandererFightPending(originatingPlayerName, {
+                    rt.ensureWandererFightPending(originatingPlayerName, {
                         ...pending.request,
                         stage: pending.request.stage,
                         displayName: pending.displayName,
@@ -332,7 +335,7 @@ export function AiFightHost({
                 if ("pendingWorldOutcome" in started) {
                     const recovered = await recoverPendingWorldOutcome(originatingPlayerName, started.pendingWorldOutcome);
                     if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
-                    clearWandererFightPending(originatingPlayerName);
+                    rt.clearWandererFightPending(originatingPlayerName);
                     setStartFailure(null);
                     latestOnSettled.current({
                         settled: true,
@@ -350,10 +353,10 @@ export function AiFightHost({
                 }
                 if (!started.worldContext) return;
                 const context = started.worldContext;
-                const recoveredAvatar = recoverWandererFightAvatar(originatingPlayerName, context);
+                const recoveredAvatar = rt.recoverWandererFightAvatar(originatingPlayerName, context);
                 const resumedRequest = requestForResumedWorldFight(started, recoveredAvatar);
                 if (!resumedRequest) return;
-                ensureWandererFightPending(originatingPlayerName, context, resumedRequest.enemyAvatar);
+                rt.ensureWandererFightPending(originatingPlayerName, context, resumedRequest.enemyAvatar);
                 setStartFailure(null);
                 activeRef.current = true;
                 setFight({
@@ -403,7 +406,7 @@ export function AiFightHost({
                 // successor. Hold it until the player closes the result card;
                 // starting while the old overlay is live would replace its run.
                 if (settledRef.current && request.worldEncounter) {
-                    if (queuedWorldRequestRef.current && !sameAiFightIdentity(queuedWorldRequestRef.current, request)) return false;
+                    if (queuedWorldRequestRef.current && !rt.sameAiFightIdentity(queuedWorldRequestRef.current, request)) return false;
                     queuedWorldRequestRef.current = request;
                     setQueuedOpponentName(request.opponentName ?? 'the next opponent');
                     return true;
@@ -419,7 +422,7 @@ export function AiFightHost({
             // Warm-up only. A failed load resurfaces through the lazy MissionArenaFight
             // above (retries, then ErrorBoundary); it must not also escape unhandled here.
             void import("../screens/AiFightScreen").catch(() => {});
-            startAiFight({
+            Promise.all([startAiFight({
                 playerName: originatingPlayerName,
                 opponentId: request.opponentId,
                 opponentLevel: request.opponentLevel,
@@ -431,11 +434,11 @@ export function AiFightHost({
                 ...(request.dungeonRunToken ? { dungeonRunToken: request.dungeonRunToken } : {}),
                 ...(request.worldEncounter ? { worldEncounter: request.worldEncounter } : {}),
                 ...(request.encounter ? { encounterId: request.encounter.id } : {}),
-            })
-                .then((started) => {
+            }), loadAiFightRuntime()])
+                .then(([started]) => {
                     if (!requestIsCurrent(originatingPlayerKey, requestId)) return;
                     if ("pendingWorldChain" in started || "pendingWorldOutcome" in started) {
-                        if ('pendingWorldChain' in started && sameAiFightIdentity(
+                        if ('pendingWorldChain' in started && rt.sameAiFightIdentity(
                             requestForPendingWorldChain(started, request.opponentLevel), request,
                         )) throw new Error('world-chain-start-unconfirmed');
                         // The attempted launch met an older durable World handoff.
@@ -446,14 +449,14 @@ export function AiFightHost({
                     }
                     const sealedWorldRequest = started.worldContext ? requestForResumedWorldFight(started) : null;
                     const sealedRequest = sealedWorldRequest
-                        ? adoptRequestedFightPresentation(sealedWorldRequest, request)
+                        ? rt.adoptRequestedFightPresentation(sealedWorldRequest, request)
                         : requestForStartedGenericFight(started, request);
                     if (!sealedRequest) throw new Error("The battle could not be confirmed. Reopen the encounter to try again.");
-                    if (sealedRequest.returnScreen === 'dojoCircuit' && started.battleKind === 'practice') rememberCircuitCombatSession(originatingPlayerName, started.sessionId);
-                    const sameRequestedEncounter = sameAiFightIdentity(sealedRequest, request);
+                    if (sealedRequest.returnScreen === 'dojoCircuit' && started.battleKind === 'practice') rt.rememberCircuitCombatSession(originatingPlayerName, started.sessionId);
+                    const sameRequestedEncounter = rt.sameAiFightIdentity(sealedRequest, request);
                     acknowledgeExploreFightStart(originatingPlayerName, started, sameRequestedEncounter ? request.worldExploreRequestId : undefined);
                     acknowledgeRaidFightStart(originatingPlayerName, started, sameRequestedEncounter ? request.raidToken : undefined);
-                    if (started.worldContext) ensureWandererFightPending(originatingPlayerName, started.worldContext, sealedRequest.enemyAvatar);
+                    if (started.worldContext) rt.ensureWandererFightPending(originatingPlayerName, started.worldContext, sealedRequest.enemyAvatar);
                     // Do not arm the one-fight gate until the response has a
                     // complete sealed identity. A malformed rolling-deploy
                     // response must leave Retry able to submit a fresh request.
@@ -466,7 +469,7 @@ export function AiFightHost({
                         originatingPlayerName,
                         requestId,
                         ...(started.worldContext ? { worldContext: started.worldContext } : {}),
-                        ...(started.resumed ? { notice: resumedEncounterNotice(sealedRequest, request) } : {}),
+                        ...(started.resumed ? { notice: rt.resumedEncounterNotice(sealedRequest, request) } : {}),
                     });
                 })
                 .catch((error) => {
@@ -555,7 +558,7 @@ export function AiFightHost({
     const encounter = currentFight.worldContext?.encounter ?? request.encounter;
     const sealedAvatar = currentFight.session.enemy.character.avatarImage;
     const enemyAvatar = typeof sealedAvatar === 'string' && sealedAvatar ? sealedAvatar
-        : encounter ? ordinaryPvePortrait(encounter) ?? request.enemyAvatar : namedPvePortrait(opponentName) ?? request.enemyAvatar;
+        : encounter ? rt.ordinaryPvePortrait(encounter) ?? request.enemyAvatar : rt.namedPvePortrait(opponentName) ?? request.enemyAvatar;
     const originatingPlayerName = currentFight.originatingPlayerName;
     const originatingPlayerKey = aiFightPlayerKey(originatingPlayerName);
 
@@ -568,7 +571,7 @@ export function AiFightHost({
         if (settleInFlightRef.current) return settleInFlightRef.current;
         const scopeIsCurrent = () => requestIsCurrent(originatingPlayerKey, currentFight.requestId);
         const inFlight = (async () => {
-            const settled = await settleAiFight({
+            const settled = await rt.settleAiFight({
                 playerName: originatingPlayerName,
                 token: currentFight.token,
                 opponentId: currentFight.request.opponentId,
@@ -584,7 +587,7 @@ export function AiFightHost({
                 settledRef.current = true;
                 latestOnSettled.current(settled);
                 if (settled.worldContext && settled.outcome) {
-                    stampWandererFightSettlement({ outcome: settled.outcome, terminalReason: settled.terminalReason, worldContext: settled.worldContext, character: settled.character, _saveVersion: settled._saveVersion });
+                    rt.stampWandererFightSettlement({ outcome: settled.outcome, terminalReason: settled.terminalReason, worldContext: settled.worldContext, character: settled.character, _saveVersion: settled._saveVersion });
                 }
                 currentFight.request.onResolved?.(settled);
             } else if (activePlayerKeyRef.current === originatingPlayerKey) {
@@ -611,16 +614,16 @@ export function AiFightHost({
         if (!activeRef.current || !requestIsCurrent(originatingPlayerKey, currentFight.requestId)) return;
         if (!beginAiFightClose(closingRequestIdRef, currentFight.requestId)) return;
         const active = currentFight;
-        let returnScreen = aiFightExitScreen(!!latestCharacter.current?.hospitalized, active?.request.returnScreen);
+        let returnScreen = rt.aiFightExitScreen(!!latestCharacter.current?.hospitalized, active?.request.returnScreen);
         // Leaving an UNSETTLED fight is a forfeit, not an escape. Without this a
         // player about to lose could close the screen and take no damage at all,
         // making every fight free to retry — strictly better than winning
         // carefully. The server applies the forfeit cost and carries the actual
         // remaining HP; only a zero-HP outcome causes hospital admission.
-        if (shouldSettleOnClose(!!active, settledRef.current) && active) {
+        if (rt.shouldSettleOnClose(!!active, settledRef.current) && active) {
             try {
                 const result = await settle(active.sessionId, active.originatingPlayerName);
-                returnScreen = aiFightExitScreen(!!result.character?.hospitalized, active.request.returnScreen);
+                returnScreen = rt.aiFightExitScreen(!!result.character?.hospitalized, active.request.returnScreen);
             } catch {
                 if (!requestIsCurrent(originatingPlayerKey, active.requestId)) return;
                 closingRequestIdRef.current = null;
@@ -630,7 +633,7 @@ export function AiFightHost({
         }
         if (!requestIsCurrent(originatingPlayerKey, active.requestId)) return;
         activeRef.current = false;
-        if (active) forgetCircuitCombatSession(active.originatingPlayerName, active.sessionId);
+        if (active) rt.forgetCircuitCombatSession(active.originatingPlayerName, active.sessionId);
         pendingCloseRef.current = {
             playerKey: originatingPlayerKey, requestId: active.requestId, returnScreen,
             queued: queuedWorldRequestRef.current ?? undefined,
@@ -648,11 +651,11 @@ export function AiFightHost({
                 enemyAvatar={enemyAvatar}
                 character={character}
                 runId={currentFight.sessionId}
-                initialSession={soloPveSessionForArena(currentFight.session)}
+                initialSession={rt.soloPveSessionForArena(currentFight.session)}
                 eventLabel={request.returnScreen === 'dojoCircuit' ? 'Dojo Circuit' : undefined}
                 encounter={encounter}
                 encounterNotice={currentFight.notice}
-                transport={soloPveArenaTransport}
+                transport={rt.soloPveArenaTransport}
                 sharedImages={sharedImages}
                 savedBloodlines={savedBloodlines}
                 creatorJutsus={creatorJutsus}

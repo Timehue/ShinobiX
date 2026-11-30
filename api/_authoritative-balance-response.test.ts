@@ -115,7 +115,9 @@ describe('authoritative balance response migration', () => {
             'redeemedAiFightRewards must stay a server-owned redemption ledger on the save path',
         );
         assert.match(host, /startAiFight\(\{/);
-        assert.match(host, /const settled = await settleAiFight\(\{/);
+        // `rt` is the host's on-demand runtime module (lib/ai-fight-host-runtime), which
+        // re-exports settleAiFight from lib/ai-fight-settle unchanged.
+        assert.match(host, /const settled = await rt\.settleAiFight\(\{/);
         assert.match(host, /latestOnSettled\.current\(settled\)/);
         assert.match(settle, /const settledCharacter = \(reported\.character \?\? null\)/);
         assert.match(api, /applyAiFightSecondaryRewards/);

@@ -33,7 +33,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/first-pact-interiors.ts', ['FIRST_PACT_INTERIORS']],
     ['/src/lib/vn-retired-portraits.ts', ['groups']],
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
-    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS']],
+    ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
     ['/shared/pet-tactics-kits.ts', ['PET_TACTICS_KITS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
@@ -48,8 +48,8 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/combat-action-display.ts', ['COMBAT_REJECTION_COPY']],
     ['/src/lib/spire-catalog.ts', ['SPIRE_BOSS_META']],
     ['/src/components/PetShowdownVfx.tsx', ['SUPER_SET_PIECES']],
-    ['/src/lib/academy-narrative.ts', ['CEREMONIES']],
-    ['/src/lib/legacy-rumors.ts', ['TAVERN_GOSSIP']],
+    ['/src/lib/academy-narrative.ts', ['CEREMONIES', 'ACADEMY_VOWS']],
+    ['/src/lib/legacy-rumors.ts', ['TAVERN_GOSSIP', 'FALLBACK']],
     ['/shared/shrines.ts', ['ORIGINAL_SHRINE_DEFS']],
     ['/src/lib/pet-moves.ts', ['KIND_SPECS', 'BATTLE_STATUS_DEFS']],
     ['/src/lib/pet-gauntlet.ts', ['GAUNTLET_RELICS', 'GAUNTLET_ITEMS']],
@@ -75,8 +75,19 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/hunt-encounter.ts', ['SIGNS']],
     ['/src/lib/wanderers.ts', ['WANDERER_QUEST_CATALOG']],
     ['/src/data/sector-structure-placements.ts', ['STRONGHOLD_BY_ART', 'RIFT_BY_ART']],
+    // 2026-11-30 headroom pass: the remaining pure-literal tables of any size in lazy chunks.
+    ['/shared/world-boss-event.ts', ['WORLD_BOSS_DEFINITIONS']],
+    ['/shared/underground-floor-features.ts', ['BASE_PLANS']],
+    ['/src/lib/game-audio.ts', ['SFX_DEFINITIONS']],
+    ['/src/lib/save-ownership.ts', ['CONFLICT_AREA_PATHS']],
+    ['/src/lib/legacy.ts', ['TRIAL_STAT_LABELS']],
+    ['/src/lib/chronicle-scribe.ts', ['SCRIBE_PAGES']],
+    ['/src/lib/questbook.ts', ['QUEST_BOSSES']],
+    ['/src/components/ChroniclePackGallery.tsx', ['BASIC_PACKS']],
+    ['/src/components/ScreenHint.tsx', ['HINTS']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
+import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
@@ -570,6 +581,19 @@ export default defineConfig({
             },
         },
         progressionCatalogDelivery(SUPPORT_CARDS),
+        {
+            // One shared helper call in place of several hundred identical JSON POST
+            // option literals (scripts/json-post-init.mjs). Build only; sources unchanged.
+            name: 'json-post-init',
+            apply: 'build',
+            enforce: 'pre',
+            transform(source, id) {
+                const file = id.split('?')[0].replace(/\\/g, '/');
+                if (!/\/(?:src|shared)\/.*\.tsx?$/.test(file) || file.includes('/node_modules/') || file.endsWith(JSON_POST_INIT_MODULE)) return;
+                const compacted = compactJsonPostInit(source, file);
+                if (compacted) return { code: compacted.code, map: null };
+            },
+        },
         plugin(),
         runtimePublicAssetsPlugin(),
         ViteImageOptimizer({
@@ -1588,6 +1612,9 @@ export default defineConfig({
                         '/src/lib/gear-drop-store.ts',
                         '/src/lib/single-flight.ts',
                         '/src/lib/ambiguous-action.ts',
+                        // The JSON POST options helper the build substitutes at
+                        // ~240 call sites, eager and lazy alike.
+                        '/src/lib/json-post-init.ts',
                     ].some((modulePath) => normalizedId.endsWith(modulePath))) {
                         return 'world-authority';
                     }
