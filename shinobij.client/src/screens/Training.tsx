@@ -10,6 +10,7 @@ import { getAllJutsus } from "../lib/jutsu-loadout";
 import type React from "react";
 import { serverNow } from "../lib/server-clock";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import "../styles/training-skin.css";
 import "../styles/hub-screens-skin.css";
 import "../styles/jutsu-training-skin.css";
@@ -56,7 +57,8 @@ function formatTrainingRemaining(ms: number): string {
     return `${h > 0 ? `${h}h ` : ""}${h > 0 ? m.toString().padStart(2, "0") : m}m ${s.toString().padStart(2, "0")}s`;
 }
 
-export function Training({ character, savedBloodlines = [], onVersionedCharacter, activeTraining, setActiveTraining, onBack }: { character: Character; savedBloodlines?: SavedBloodline[]; onVersionedCharacter: VersionedCharacterCommit; activeTraining: ActiveTraining | null; setActiveTraining: (training: ActiveTraining | null) => void; onBack: () => void }) {
+export function Training({ character: committedCharacter, savedBloodlines = [], onVersionedCharacter, activeTraining, setActiveTraining, onBack }: { character: Character; savedBloodlines?: SavedBloodline[]; onVersionedCharacter: VersionedCharacterCommit; activeTraining: ActiveTraining | null; setActiveTraining: (training: ActiveTraining | null) => void; onBack: () => void }) {
+    const character = useLiveVitals(committedCharacter); // idle regen ticks arrive here, not through an App render
     const recommendation = trainingRecommendation(character, savedBloodlines);
     const [chosenStat, setSelectedStat] = useState<keyof Stats | null>(null);
     const selectedStat = chosenStat ?? recommendation.stat;

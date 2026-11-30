@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/purity */
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import type { ReactNode } from "react";
 // Compact local chrome glyphs shared with the rest of the game.
 import { GiOgre, GiTrophy, GiTombstone, GiPadlock, GiCrossedSwords } from "../components/icons/LightweightGameIcons";
@@ -32,7 +33,7 @@ import { setScreenFightActive } from "../lib/screen-guards";
 // The server derives each contribution from the terminal sealed session and
 // distributes the weekly leaderboard rewards after the spawn expires.
 export function WeeklyBossArena({
-    character,
+    character: committedCharacter,
     onVersionedCharacter,
     creatorAis,
     setScreen,
@@ -53,6 +54,7 @@ export function WeeklyBossArena({
     worldBossTabs?: ReactNode;
     screenGuardKey?: Screen;
 }) {
+    const character = useLiveVitals(committedCharacter); // the stamina gate follows idle regen without an App render
     const weeklyBossViewAvailability = useCapabilityViewAvailability();
     const weeklyBossMutationAvailability = useCapabilityMutationAvailability();
     const guardCycleAvailability = useCapabilityViewAvailability("weeklyBossGuardCycle");
