@@ -27,7 +27,10 @@ const character = (overrides: Record<string, unknown> = {}) => ({
     storyChoices: [{ id: 'keep-choice' }], clan: 'Kept Clan', ...overrides,
 });
 async function seed(overrides: Record<string, unknown> = {}) {
-    await kv.set(SAVE, { _saveVersion: 4, currentSector: 0, character: character(overrides) });
+    // A re-seeded save is a fresh account: an earlier test's ledger row at the
+    // same version would read as `divergent` (docs/runbooks/currency-ledger-cutover.md).
+    await kv.del(`ledger:currency:${PLAYER}`);
+    await kv.set(SAVE,{ _saveVersion: 4, currentSector: 0, character: character(overrides) });
 }
 async function readCharacter() { return (await kv.get<{ character: Record<string, any> }>(SAVE))!.character; }
 async function post(body: Record<string, unknown>, target = handler, authenticated: boolean | Record<string, string> = true) {

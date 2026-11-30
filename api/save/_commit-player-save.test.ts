@@ -313,25 +313,48 @@ describe('classification at commit time', () => {
         assert.equal(await counter('ledger-lagging-different'), laggingBefore + 1);
     });
 
-    test('divergence is report-only by default: counted, logged, and the save wins', async () => {
+    test('report-only divergence is counted and logged, and the save wins', async () => {
+        // The shipped value is pinned once, in _currency-ledger-gate.test.ts.
         const divergentBefore = await counter('ledger-divergent');
         const before = saveRecord(4, { ryo: 1_000 });
         await store.set(SAVE, before);
         await store.set(LEDGER, ledgerMod.buildCurrencyLedgerRow('coinkeeper', saveRecord(4, { ryo: 999 }), null));
-        assert.equal(commitMod.CURRENCY_LEDGER_GATE_ENFORCED, false, 'the fail-closed step has not been taken yet');
-        assert.equal(await commit(store, before, saveRecord(5, { ryo: 900 })), true);
+        assert.equal(await commit(store, before, saveRecord(5, { ryo: 900 }), { gateEnforced: false }), true);
         assert.deepEqual((await store.get<Rec>(LEDGER))?.balances, { ryo: 900, bankRyo: 0, fateShards: 3 });
         assert.equal(await counter('ledger-divergent'), divergentBefore + 1);
     });
 
-    test('once enforced, divergence refuses the money write and writes nothing', async () => {
+    test('once enforced, divergence refuses the money write as a definite "nothing written" and sends nothing', async () => {
+        const divergentBefore = await counter('ledger-divergent');
         const before = saveRecord(4, { ryo: 1_000 });
         const ledger = ledgerMod.buildCurrencyLedgerRow('coinkeeper', saveRecord(4, { ryo: 999 }), null);
         await store.set(SAVE, before);
         await store.set(LEDGER, ledger);
-        await assert.rejects(commit(store, before, saveRecord(5, { ryo: 900 }), { gateEnforced: true }), commitMod.CurrencyLedgerDivergenceError);
+        const { store: s, calls } = spied(store);
+        // false, not a throw: every caller answers false as a lost compare-and-set.
+        assert.equal(await commit(s, before, saveRecord(5, { ryo: 900 }), { gateEnforced: true }), false);
+        assert.equal(calls.some((c) => c.startsWith('compareSet')), false, 'no write is attempted');
         assert.deepEqual(await store.get(SAVE), before);
         assert.deepEqual(await store.get(LEDGER), ledger);
+        assert.equal(await counter('ledger-divergent'), divergentBefore + 1);
+    });
+
+    test('once enforced, a currency-neutral write still commits on a divergent account', async () => {
+        const before = saveRecord(4, { ryo: 1_000 });
+        await store.set(SAVE, before);
+        await store.set(LEDGER, ledgerMod.buildCurrencyLedgerRow('coinkeeper', saveRecord(4, { ryo: 999 }), null));
+        assert.equal(await commit(store, before, saveRecord(5, { ryo: 1_000 }, { note: 'xp only' }), { gateEnforced: true }), true);
+    });
+
+    test('the test override reaches writers that pass no options, and null restores the shipped default', () => {
+        commitMod._setCurrencyLedgerGateForTests(true);
+        try {
+            assert.equal(commitMod.currencyLedgerGateEnforced({}), true);
+            assert.equal(commitMod.currencyLedgerGateEnforced({ DISABLE_CURRENCY_LEDGER_GATE: '1' }), false);
+        } finally {
+            commitMod._setCurrencyLedgerGateForTests(null);
+        }
+        assert.equal(commitMod.currencyLedgerGateEnforced({}), commitMod.CURRENCY_LEDGER_GATE_ENFORCED);
     });
 
     test('DISABLE_CURRENCY_LEDGER_GATE=1 lets the save win even when enforced', async () => {
