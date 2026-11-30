@@ -35,6 +35,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import {
     ACADEMY_STARTER_GEAR_TARGET,
     academyEquippedItemCount,
@@ -128,7 +129,7 @@ const skipStyle: React.CSSProperties = {
 };
 
 export function OnboardingCoach({
-    character,
+    character: committedCharacter,
     savedBloodlines = [],
     screen,
     activeTraining,
@@ -158,6 +159,8 @@ export function OnboardingCoach({
     onStartSpar: () => void;
     onOpenAwakening?: (character: Character) => void;
 }) {
+    // The "rest until healed" step advances on full HP, so it follows idle regen as it ticks, not App's next render.
+    const character = useLiveVitals(committedCharacter);
     const step = normalizeOnboardingStep(character.onboardingStep);
     const coachMeta = companionStepMeta(step);
     const [confirmingSkip, setConfirmingSkip] = useState(false);

@@ -8,10 +8,12 @@ import { DailyProfessionMissions } from "../DailyProfessionMissions";
 import { ProfessionDestination, ProfessionMetric, ProfessionSectionHeading } from "./ProfessionHubUI";
 import type { Character, PlayerRecord, Screen } from "../../App";
 import type { VersionedCharacterCommit } from "../../types/character";
+import { useLiveVitals } from "../../lib/idle-vitals-store";
 
-export function HealerHub({ character, updateCharacter, setScreen, onBack, playerRoster, onServerVersion, onVersionedCharacter }: {
+export function HealerHub({ character: committedCharacter, updateCharacter, setScreen, onBack, playerRoster, onServerVersion, onVersionedCharacter }: {
     character: Character; updateCharacter: React.Dispatch<React.SetStateAction<Character | null>>; setScreen: (s: Screen) => void; onBack: () => void; playerRoster: PlayerRecord[]; onServerVersion: (version: unknown) => boolean; onVersionedCharacter: VersionedCharacterCommit;
 }) {
+    const character = useLiveVitals(committedCharacter); // "Chakra available" follows idle regen as it ticks
     const healerRank = character.professionRank ?? 1;
     return <div className="profession-hub profession-hub-healer ph-hub">
         <ProfessionHero image={healerBg} title="Healer" tagline="Mend what war breaks." chapter="The sanctuary / Healing arts" description="Be the reason your village lives to fight another day." village={character.village} onBack={onBack} />
