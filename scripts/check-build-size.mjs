@@ -1139,7 +1139,17 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // (components/fight-hosts.ts) from App's first render. With the production env
 // the graph went 400,363 B -> 383,341 B gzip, 18 -> 14 files; the gate is
 // unchanged, leaving ~16.6 KB. fight-hosts-startup.test.ts keeps them lazy.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 400_000;
+// 2026-11-30 HEADROOM PASS: LOWERED back to 399,000 B, returning the coast's 1 KB step.
+// With the image's VITE_* env main 97338d1dc4 read 399,502 B (498 B left). The sealed
+// AI fight host is still mounted at startup and still sends its start and resume calls
+// from the startup bundle, but the code it needs only once a fight exists (the settle
+// call, the arena adapter, and the raid and world-reward helpers they pull in, about
+// twenty modules) now loads alongside a fight (lib/ai-fight-host-runtime), and App
+// reads the PvP reward-claim module on demand. Startup went from 18 files to 14 and
+// reads 384,939 B, 14,563 B less; this gate keeps about 14 KB of that as headroom.
+// lib/ai-fight-host-runtime.test.ts names the imports that would put those modules
+// back, and why the host's sign-in probe must not wait for the runtime.
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
@@ -1603,6 +1613,21 @@ const AUDIT_2026_11_29_JS_CSS_FAIL_BYTES = HALL_LADDER_JS_CSS_FAIL_BYTES + 3 * 1
 // nothing safe: dead CSS is exhausted, the duplicate rules are deliberate overrides, and
 // unused exports are already tree-shaken. The owner approved "a +1 KB step". Revert to drop it.
 const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024;
+// 2026-11-30 HEADROOM PASS: the first step DOWN. With the image's VITE_* env main
+// 97338d1dc4 read 9,980,216 B, 7,235 B under the 9,987,451 B the steps above add up to.
+// Two trims, neither of which changes what any screen does, took about 26 KB out:
+//   - the build now replaces the JSON POST options literal, written out at 239 fetch()
+//     call sites, with a call to one shared helper (shinobij.client/scripts/
+//     json-post-init.mjs; the source files are unchanged): about 16.8 KB;
+//   - twelve more pure-literal tables in lazy chunks ship packed
+//     (STATIC_LITERAL_TABLES in vite.config.ts): about 9.1 KB.
+// Moving the AI fight host's runtime out of startup (see the startup gzip gate) gave
+// about 4 KB of that back as new chunk boundaries. Net the tree reads 9,958,621 B,
+// 21,595 B less. This takes 10,000 B of that off the limit for good, so the win
+// cannot be spent without a new owner-approved step, and leaves the rest as headroom
+// (about 19 KB, up from 7.2 KB). It is subtracted from the largest step so that a later
+// approved step still stacks on top of it. A future trim should grow this number.
+const HEADROOM_PASS_TRIM_BYTES = 10_000;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1612,7 +1637,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
-);
+) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
