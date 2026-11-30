@@ -31,6 +31,7 @@ import { formatCompact, formatExact } from "../lib/format-number";
 
 import { levelProgress } from "../lib/character-progress";
 import { useOwnAvatar } from "../lib/own-avatar";
+import { useLiveVitals } from "../lib/idle-vitals-store";
 import type { Character } from "../types/character";
 import type { DailyLoginCommitFactory } from "../lib/daily-login-api";
 import type { Biome, Screen } from "../types/core";
@@ -122,7 +123,7 @@ export const LeftProfileCard = memo(function LeftProfileCard({
 // mobile sheet never double-fires the daily briefing / rank-up / patch notes.
 // Memo'd + owns the useSharedNow tick so the timer rows refresh once a second.
 export const ProfileCardBody = memo(function ProfileCardBody({
-    character,
+    character: committedCharacter,
     currentSector,
     currentBiome,
     setScreen,
@@ -131,6 +132,8 @@ export const ProfileCardBody = memo(function ProfileCardBody({
     onOpenDailyBriefing = (opener) => window.dispatchEvent(new CustomEvent("shinobix:open-daily-briefing", { detail: opener })),
 }: ProfileCardProps) {
     useSharedNow(); // sync to global timer so mobile timers match desktop
+    // Idle regen ticks reach the vitals rows here, without re-rendering App (lib/idle-vitals-store).
+    const character = useLiveVitals(committedCharacter);
     // Falls back to the name-keyed shared image when the character field hasn't
     // hydrated yet, so the rail never shows initials to a player who has a
     // portrait everyone else can see (lib/own-avatar.ts).

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import type { Character, PlayerRecord } from "../types/character";
-import { isIdleVitalsOnlyChange } from "./loaded-vitals";
+import { isIdleRegenOnlyChange } from "./loaded-vitals";
 import { mergeSelfRosterRow } from './roster-merge';
 
 /**
@@ -19,7 +19,7 @@ export function useSelfRosterRow(character: Character | null, currentSector: num
         if (!character) return;
         const self = last.current, seen = self.seen;
         self.seen = character;
-        if (seen && self.sector === currentSector && Date.now() - self.at < 15_000 && isIdleVitalsOnlyChange(seen, character)) return;
+        if (seen && self.sector === currentSector && Date.now() - self.at < 15_000 && isIdleRegenOnlyChange(seen, character)) return;
         Object.assign(self, { sector: currentSector, at: Date.now() });
         setPlayerRoster((current) => {
             const record: PlayerRecord = {

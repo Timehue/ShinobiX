@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { liveIdleVitals, subscribeIdleVitals } from "./idle-vitals-store";
 import type { Character } from "../types/character";
 import type { RefObject } from "react";
 import type { CapabilityAvailability } from "./live-capabilities";
@@ -24,7 +25,17 @@ export function usePlayerSaveLifecycle({ character, currentAccountName, fields, 
     const { currentSector, pendingTravel, acceptedMissionIds, missionProgress, triggeredEvents, currentBiome, activeTraining, activeJutsuTraining, lastSnapshotMissionSigRef } = fields;
     const { charDirtyRef, flushSaveRef, latestSaveRef, saveSoonTimerRef, persistSave } = coordinator;
     const { lastSnapshotAppliedSectorRef, lastLocalSectorChangeRef } = sectorGuard;
-    useEffect(() => { refreshPlayerSaveSnapshot(character, currentAccountName, fields, coordinator); });
+    // Published after every App render AND on every idle-regen tick. The tick no
+    // longer renders App (lib/idle-vitals-store), but the snapshot a save sends
+    // must still carry that second's vitals, as it did when the tick rendered.
+    // Reading the live character here also keeps a render that committed just
+    // before a tick from publishing lower vitals after it, which would look like
+    // a spend and dirty the save.
+    useEffect(() => {
+        const refreshSnapshot = () => refreshPlayerSaveSnapshot(liveIdleVitals(character), currentAccountName, fields, coordinator);
+        refreshSnapshot();
+        return subscribeIdleVitals(refreshSnapshot);
+    });
     // What each tracker last acted on: an idle-regen `character` tick re-runs both
     // effects, and must not re-dirty an unchanged sector or mission state.
     const lastTrackedSectorRef = useRef<string | null>(null);

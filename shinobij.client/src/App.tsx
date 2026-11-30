@@ -10,7 +10,7 @@ import { towerBattleRecoveryScreen } from "./lib/arena-navigation";
 import { usePlayerSaveState, isContentAdminName as snapshotContentAdminName, savedJutsuPool as restoredJutsuPool } from './lib/use-player-save-state';
 import { retireStalePetDuel } from "./lib/pet-duel-legacy-challenge";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
-/* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
+/* eslint-disable react-hooks/exhaustive-deps */
 import type * as React from "react";
 import { installAuthFetch, setActivePlayer, setActiveToken, setAdminSession, SESSION_EXPIRED_EVENT } from "./authFetch";
 import { isReleaseSafeClientEvent } from "./lib/release-safe-content";
@@ -148,6 +148,7 @@ export { endlessScaleFactor, endlessWaveReward, endlessTowerMilestoneReward };
 import { dailyMissionsCompleted, dailyHuntsCompleted } from "./lib/character-progress";
 import { nextNarrativeDelivery, prepareStorySettlement } from "./lib/story-history";
 import { regenerateIdleVitals } from "./lib/loaded-vitals";
+import { tickIdleVitals, useIdleVitalsCharacter } from "./lib/idle-vitals-store";
 import { hasEmbeddedCombat } from "./lib/embedded-combat";
 import { useSelfRosterRow } from "./lib/use-self-roster-row";
 import { acceptVersionedSnapshot } from "./lib/versioned-snapshot";
@@ -776,7 +777,9 @@ export default function App() {
     const [viewedBattleId, setViewedBattleId] = useState<string | null>(null);
     usePetBattleMusicLifecycle(screen);
     const [worldMapKey, setWorldMapKey] = useState(0);
-    const [character, setCharacter] = useState<Character | null>(null);
+    // Idle regen lives in lib/idle-vitals-store, not this state: `character` carries the live vitals without a per-second App render.
+    const characterRef = useRef<Character | null>(null);
+    const [character, setCharacter] = useIdleVitalsCharacter(...useState<Character | null>(null), characterRef);
     usePlayerAccountNameMirror(character);
     const [currentAccountName, setCurrentAccountName] = useState("");
     const [viewingUserName, setViewingUserName] = useState<string | null>(null);
@@ -1656,8 +1659,7 @@ export default function App() {
     }, [raidBattleKind, character?.hospitalized, screen]);
 
     // Multiplayer heartbeat — keeps server presence alive and detects incoming attacks
-    const characterRef = useRef<Character | null>(null);
-    useLayoutEffect(() => { characterRef.current = character; }, [character]);
+    useLayoutEffect(() => { characterRef.current = character; }, [character]); // between renders the vitals store keeps it on the live character
     // Mirror the live shrine run into character.hollowGateRun (steps once walking pauses).
     useHollowGateRunMirror({ screen, run: hollowGateRun, characterRef, setCharacter });
     const currentAccountNameRef = useRef(currentAccountName);
@@ -3298,13 +3300,10 @@ export default function App() {
         // Anonymous landing/account views have no vitals to regenerate.
         if (!character?.name) return;
         const interval = setInterval(() => {
-            setCharacter((prev) => {
-                if (!prev) return prev;
-                if (isPresenceBattleActive(screen)) return prev;
-                if (prev.hp >= prev.maxHp && prev.chakra >= prev.maxChakra && prev.stamina >= prev.maxStamina) return prev; // idle at full vitals (common): same-ref no-op skips the per-second full-App reconcile; values are Math.min-clamped so identical — no gameplay change
-                const auraBonuses = getActiveAuraSphereBonuses(prev);
-                return regenerateIdleVitals(prev, 1 + auraBonuses.regen);
-            });
+            if (isPresenceBattleActive(screen)) return;
+            // The tick writes to the vitals store, so only the components that show vitals re-render (not all of App).
+            // At full vitals regenerateIdleVitals returns the same object, and the store then tells nobody.
+            tickIdleVitals<Character>((prev) => regenerateIdleVitals(prev, 1 + getActiveAuraSphereBonuses(prev).regen));
         }, 1000);
 
         return () => clearInterval(interval);

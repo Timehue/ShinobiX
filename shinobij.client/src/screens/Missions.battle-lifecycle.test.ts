@@ -12,7 +12,7 @@ const logbook = readFileSync(new URL("./Logbook.tsx", import.meta.url), "utf8");
 test("server-owned mission battles pause regeneration and every autosave timer", () => {
     assert.match(app, /arenaBattleActive: false, missionBattleActive,/,
         "mission state must feed the shared unresolved-battle predicate while retired local Arena combat stays disabled");
-    assert.match(app, /if \(isPresenceBattleActive\(screen\)\) return prev;/,
+    assert.match(app, /if \(isPresenceBattleActive\(screen\)\) return;\s+\/\/[^\n]*\s+\/\/[^\n]*\s+tickIdleVitals</,
         "the global regeneration tick must use the shared battle predicate");
     const delayedGuard = guardedAutosave.slice(
         guardedAutosave.indexOf("const persistDirtySnapshot"),
