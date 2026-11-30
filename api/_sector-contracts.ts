@@ -31,6 +31,7 @@ import { kv } from './_storage.js';
 import { withKvLock } from './_lock.js';
 import { isPlayableWildSector } from '../shared/sector-geo.js';
 import { contractAcceptsWorkAt, sectorContractFor, utcDayOf, type SectorContract } from '../shared/sector-contracts.js';
+import { reactiveContractsFor } from './_sector-contract-reactive.js';
 import { sectorContractsEnabled } from './_release-flags.js';
 
 export const CONTRACT_PROGRESS_KEY_PREFIX = 'world:contract:';
@@ -115,7 +116,7 @@ export async function creditSectorContractProgress(
     const name = String(playerName ?? '').trim();
     if (!name || !isPlayableWildSector(id)) return null;
     const day = utcDayOf(now);
-    const contract = sectorContractFor(id, day);
+    const contract = sectorContractFor(id, day, undefined, await reactiveContractsFor(now));
     if (!contract) return null;
     // The gate the SERVER enforces, on the server's own clock. A night contract
     // simply does not tick in daylight: the work still happens and still pays
@@ -170,7 +171,7 @@ export async function readSectorContractStatus(
     const name = String(playerName ?? '').trim();
     if (!name || !isPlayableWildSector(id)) return NO_CONTRACT;
     const day = utcDayOf(now);
-    const contract = sectorContractFor(id, day);
+    const contract = sectorContractFor(id, day, undefined, await reactiveContractsFor(now));
     if (!contract) return NO_CONTRACT;
     try {
         const [progress, claimedAt] = await Promise.all([

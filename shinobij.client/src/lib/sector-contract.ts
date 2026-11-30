@@ -11,7 +11,7 @@
  * endpoints, so plain `fetch` is correct here.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { contractAcceptsWorkAt, parseSectorContract, sectorContractFor, utcDayOf, type SectorContract } from "../../../shared/sector-contracts";
+import { cleanReactiveContracts, contractAcceptsWorkAt, parseSectorContract, sectorContractFor, utcDayOf, type ReactiveContract, type SectorContract } from "../../../shared/sector-contracts";
 import { serverNow } from "./server-clock";
 
 export type SectorContractStatus = {
@@ -39,10 +39,31 @@ export const NO_SECTOR_CONTRACT: SectorContractStatus =
  */
 let serverDisabled = false;
 
+/*
+ * The day's reacting sectors (shared/sector-contracts.ts): up to two postings the
+ * server seals each UTC day from world events. One small public read per day;
+ * until it lands, the board is the plain hashed one, and the arrival re-renders
+ * the map through the revision store below.
+ */
+let reactive: { day: string; list: ReactiveContract[] } | null = null;
+let reactiveAsked = "";
+function reactiveFor(day: string): ReactiveContract[] {
+    if (reactiveAsked !== day) {
+        reactiveAsked = day;
+        void fetch("/api/sector/contract?board=1").then(r => r.ok ? r.json() : null).then((data: { day?: string; reactive?: unknown } | null) => {
+            if (data?.day !== day) return;
+            reactive = { day, list: cleanReactiveContracts(data.reactive) };
+            bumpSectorContractRevision();
+        }).catch(() => { reactiveAsked = ""; });
+    }
+    return reactive?.day === day ? reactive.list : [];
+}
+
 /** Today's contract for a sector, computed locally — no request, no waiting. */
 export function localSectorContract(sector: number, now: number = Date.now()): SectorContract | null {
     if (serverDisabled) return null;
-    return sectorContractFor(sector, utcDayOf(now));
+    const day = utcDayOf(now);
+    return sectorContractFor(sector, day, undefined, reactiveFor(day));
 }
 
 /** Does this sector carry work today? Used to mark the world-map board. */
@@ -53,6 +74,7 @@ export function sectorHasContract(sector: number, now: number = Date.now()): boo
 /** Test hook. */
 export function __resetSectorContractFeatureState(): void {
     serverDisabled = false;
+    reactive = null; reactiveAsked = "";
 }
 
 function cleanStatus(data: unknown): SectorContractStatus {

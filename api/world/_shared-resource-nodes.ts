@@ -29,14 +29,31 @@ function offerFor(node: ResourceNode, row: SharedResourceNodeRow, now: number) {
     if (process.env.SHINOBIX_QA_MEMORY_KV === '1' && process.env.SHINOBIX_QA_PIN_RESOURCE_NODES === '1') return node;
     return resourceNodeOffer(node, row.refillAt ? row.refillAt - RESOURCE_REFILL_MS : now);
 }
-async function liveClaim(id: string, claim: Claim | undefined, now: number): Promise<Claim | undefined> {
+async function liveClaim(id: string, claim: Claim | undefined, now: number,
+    battleActive: (player: string) => Promise<boolean> = resourceBattleActive): Promise<Claim | undefined> {
     if (!claim || now >= claim.expiresAt) return;
     const node = resourceNode(id), player = onlineStore.get(claim.player);
     if (!node || !player || player.locationUnverified || player.inBattle || (player.travelingUntil ?? 0) > now
         || player.sector !== node.sector || player.tile !== node.approach
         || (player.movementSeq ?? 0) !== claim.movementSequence || (player.resourceEpoch ?? 0) !== claim.authorityEpoch) return;
-    if (await resourceBattleActive(claim.player)) return;
+    if (await battleActive(claim.player)) return;
     return claim;
+}
+
+// The node VIEW only labels who is gathering; every claimant in a sector was
+// re-checked for a battle on each 5 s poll by each viewer (full-game audit
+// 2026-11-29, P3). One check per claimant a second serves every viewer. Starting
+// and contesting a node keep the fresh check (liveClaim's default).
+const VIEW_BATTLE_CACHE_MS = 1_000;
+const viewBattleCache = new Map<string, { at: number; active: Promise<boolean> }>();
+function viewBattleActive(player: string): Promise<boolean> {
+    const now = Date.now(), hit = viewBattleCache.get(player);
+    if (hit && now >= hit.at && now - hit.at < VIEW_BATTLE_CACHE_MS) return hit.active;
+    if (viewBattleCache.size > 500) viewBattleCache.clear();
+    const active = resourceBattleActive(player);
+    viewBattleCache.set(player, { at: now, active });
+    active.catch(() => { if (viewBattleCache.get(player)?.active === active) viewBattleCache.delete(player); });
+    return active;
 }
 function assertLocked(id: string) {
     if (!alreadyHoldsKvLock(sharedResourceNodeKey(id))) throw new Error('Shared resource node must be locked before mutation.');
@@ -44,8 +61,29 @@ function assertLocked(id: string) {
 async function write(id: string, row: SharedResourceNodeRow) {
     assertLocked(id);
     // No TTL: unresolved admission receipts must survive until reconciled.
-    await kv.set(sharedResourceNodeKey(id), row);
+    try { await kv.set(sharedResourceNodeKey(id), row); }
+    finally { forgetSectorRows(resourceNode(id)?.sector); }
 }
+
+// Every player in a sector polls its nodes every 5 s, and the stored rows are the
+// same for all of them, so one read per sector a second serves the lot. Every
+// write through this module clears its sector at once, so a gatherer's own start,
+// refund or release is seen on the next poll. Claim liveness (who is still on
+// the approach tile, in a fight or travelling) is NOT cached: it is re-read from
+// the online store on every view.
+const ROW_CACHE_MS = 1_000;
+const rowCache = new Map<number, { at: number; rows: Promise<unknown[]> }>();
+function forgetSectorRows(sector: number | undefined): void { if (sector !== undefined) rowCache.delete(sector); }
+function sectorRows(sector: number, keys: string[]): Promise<unknown[]> {
+    const now = Date.now(), hit = rowCache.get(sector);
+    if (hit && now >= hit.at && now - hit.at < ROW_CACHE_MS) return hit.rows;
+    const rows = kv.mget(...keys);
+    rowCache.set(sector, { at: now, rows });
+    rows.catch(() => { if (rowCache.get(sector)?.rows === rows) rowCache.delete(sector); });
+    return rows;
+}
+/** Tests that write node rows with kv.set directly. */
+export function resetSharedResourceRowCacheForTests(): void { rowCache.clear(); viewBattleCache.clear(); }
 
 /** Lock order: sorted node keys -> player save -> sector pool. Snapshot the
  * active node, then verify it again under the save lock before any mutation. */
@@ -111,9 +149,9 @@ export async function releaseSharedResourceClaim(nodeId: string, player: string,
 export async function sharedResourceViews(sector: number, now: number): Promise<Record<string, SharedResourceNodeView>> {
     const nodes = [...RESOURCE_NODES, ...HARVEST_NODES, ...COAST_RESOURCE_NODES, ...WORLD_BOSS_CRYSTAL_NODES].filter(node => node.sector === sector);
     if (!nodes.length) return {};
-    const rows = await kv.mget(...nodes.map(node => sharedResourceNodeKey(node.id)));
+    const rows = await sectorRows(sector, nodes.map(node => sharedResourceNodeKey(node.id)));
     return Object.fromEntries(await Promise.all(nodes.map(async (node, i) => {
-        const row = normalize(rows[i] as SharedResourceNodeRow | null, now), claim = await liveClaim(node.id, row.claim, now);
+        const row = normalize(rows[i] as SharedResourceNodeRow | null, now), claim = await liveClaim(node.id, row.claim, now, viewBattleActive);
         // A meadow shows this half hour's bloom even while it waits to refill.
         const bloom = node.activity === 'harvesting' && !node.id.startsWith('coast-resource-') ? harvestBloom(node, now) : undefined;
         return [node.id, { remaining: Math.max(0, RESOURCE_NODE_ATTEMPTS - row.attempts), refillAt: row.refillAt,

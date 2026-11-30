@@ -25,6 +25,8 @@ import { safeLogValue } from '../_safe-log.js';
 import { storedValueEquals } from '../_stored-value.js';
 import { isGuardedPlayerSaveKey, withinPlayerSaveCommit } from '../_save-write-guard.js';
 import { SAVE_WRITE_MATCH_FIELDS, SAVE_WRITE_SEQ_FIELD, nextSaveWriteSeq, saveWriteSeq } from './_save-write-seq.js';
+import { countGameMetric } from '../_game-metrics.js';
+import { sampleSaveFieldMetrics } from './_save-field-metrics.js';
 import {
     CURRENCY_LEDGER_FIELDS,
     balancesDiffer,
@@ -146,6 +148,17 @@ export function commitPlayerSaveRecord(
     // The scope the runtime raw-write guard (api/_save-write-guard.ts) treats
     // as the sanctioned path for a player-save write.
     return withinPlayerSaveCommit(async () => {
+        const committed = await commitPlayerSaveAttempts(store, commit, opts);
+        // Live load counters (api/_game-metrics.ts): writes, and refused compares.
+        countGameMetric(committed ? 'save.commit' : 'save.conflict');
+        // Save-split phase 0: sampled field sizes and which writer changed what.
+        if (committed) sampleSaveFieldMetrics(commit.expected as Record<string, unknown> | null, commit.intended as Record<string, unknown>);
+        return committed;
+    });
+}
+
+async function commitPlayerSaveAttempts(store: CommitStore, commit: PlayerSaveCommit, opts: PlayerSaveCommitOptions): Promise<boolean> {
+    {
         commit = stampSaveWriteSeq(commit);
         if (await commitInScope(store, commit, opts)) return true;
         const proof = opts.atomicProof;
@@ -160,8 +173,9 @@ export function commitPlayerSaveRecord(
             atomicProof: { key: proof.key, expected: current, value: proof.rebase(current), ex: proof.ex,
                 additionalOps:proof.additionalOps },
         });
-    });
+    }
 }
+
 
 /*
  * ── The write counter (full-game audit P5, phase 2) ──────────────────────────

@@ -52,7 +52,9 @@ describe('solo-PvE published content compatibility', () => {
         // 360 to 363: Hushcrown Heights: three materials for the remade tools.
         // 363 to 365: the coast finale's two relics. A relic has no combat field
         // of its own: its PvE percentage is read by the multiplier layer.
-        assert.equal(items.length, 365, 'update the compatibility report when the generated catalog changes');
+        // 365 to 369: the Epic "Tempered War" ryo armor (2026-11-29): four armor
+        // pieces on the existing bonuses and armorQuality fields, no tags.
+        assert.equal(items.length, 369, 'update the compatibility report when the generated catalog changes');
     });
 
     it('resolves every catalog AI loadout to compatible server-sealed jutsu', () => {

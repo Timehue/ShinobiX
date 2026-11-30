@@ -7,6 +7,7 @@ import { isRealtimePresenceLive } from './use-presence-socket';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
 import { createTapIndex } from './world-tap';
 import { createWorldMovePacer } from './world-move-pacing';
+import { setLocalWorldPosition } from './world-seam-peers';
 import { playerGaitPace, playerGaitTilesPerSecond, type GroundStride } from '../../../shared/sector-model-motion';
 import { createGaitBrake } from './world-gait-brake';
 import { MOVEMENT_KEYS, heldDirection } from './held-direction';
@@ -149,6 +150,7 @@ export async function mountContinuousWorld(host: Host) {
             walker.restore(cursor); pace.reset();
         }
         confirmed = cursor;
+        setLocalWorldPosition(reply.worldPosition);
         host.onAuthority(sector, tile);
         if (reply.ok) checkArrival(); else if (!resumable(reply)) arrival = undefined;
         return true;
@@ -306,6 +308,16 @@ export async function mountContinuousWorld(host: Host) {
         } catch { if (!disposed) { retryAfter = performance.now() + 1000; host.onStatus('Connection interrupted. Movement paused.'); } }
         finally { resyncing = false; }
     }
+    // Read on resize, not per frame (as the renderer does): a per-frame clientWidth,
+    // read just after this loop's own style writes, can force a layout each frame.
+    let viewWidth = host.canvas.clientWidth, viewHeight = host.canvas.clientHeight;
+    const viewResize = typeof ResizeObserver === 'undefined' ? null
+        : new ResizeObserver(() => { viewWidth = host.canvas.clientWidth; viewHeight = host.canvas.clientHeight; });
+    viewResize?.observe(host.canvas);
+    // Standing still, the marker's style and the canvas data-* repeat frame after
+    // frame; writing the same values again still dirties style on a phone, so
+    // they are written only when one of them changes.
+    let lastShown = '';
     function tick(now: number) {
         // A fullscreen interior covers the world: draw and send nothing, but keep
         // the renderer and its decoded maps, so leaving costs one position read
@@ -379,8 +391,9 @@ export async function mountContinuousWorld(host: Host) {
         }
         lastSpeed = dt > 0 ? (walker.travelled - before) * 90 / dt : 0;
         if (!blocked && due) { lastSend = now; void send(false, figureGait); }
-        const across = worldTilesAcross(host.canvas.clientWidth);
-        tilePx = host.canvas.clientWidth / across;
+        if (!viewResize) { viewWidth = host.canvas.clientWidth; viewHeight = host.canvas.clientHeight; }
+        const across = worldTilesAcross(viewWidth);
+        tilePx = viewWidth / across;
         // A whole-sector view is always centred, at once after a rotation too.
         if (across >= 12) lean = leanGoal = [0, 0];
         else if (now >= leanAt) {
@@ -389,7 +402,7 @@ export async function mountContinuousWorld(host: Host) {
             leanAt = now + 250; const at = walker.position;
             if (!(Math.hypot(at.x - aimedFrom.x, at.y - aimedFrom.y) < .05) || across !== aimedAcross) { aimedFrom = { x: at.x, y: at.y }; aimedAcross = across; aimUntil = now + 1500; }
             if (now < aimUntil) {
-                const goal = cameraLean(leanTargets(), across, host.canvas.clientHeight / tilePx);
+                const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
             }
@@ -397,19 +410,22 @@ export async function mountContinuousWorld(host: Host) {
         // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
         lean = lean.map((v, i) => Math.abs(leanGoal[i] - v) < .01 ? leanGoal[i] : v + (leanGoal[i] - v) * Math.min(1, dt * 4));
         const view = renderer.draw({ x: walker.position.x + lean[0], y: walker.position.y + lean[1] }, sector);
-        host.marker.style.translate = `${-lean[0] * tilePx}px ${-lean[1] * tilePx}px`;
         place(view, walker.position, walker.travelled > before, figureGait);
         host.onPosition?.(sector, walker.position.x - view.chunk.x - .5, walker.position.y - view.chunk.y - .5);
         const under = view.crossings.some(c => walker.node.road === c.under && Math.abs(walker.position.x - c.x) < .7 && Math.abs(walker.position.y - c.y) < .7);
-        host.marker.style.opacity = under ? '.25' : '1';
         host.marker.classList.toggle('is-walking', walker.moving && !blocked);
-        host.canvas.dataset.worldX = String(walker.position.x); host.canvas.dataset.worldY = String(walker.position.y);
-        host.canvas.dataset.worldSector = String(sector); host.canvas.dataset.decodedMaps = String(renderer.imageCount);
+        const shown = [`${-lean[0] * tilePx}px ${-lean[1] * tilePx}px`, under ? '.25' : '1', walker.position.x, walker.position.y, sector, renderer.imageCount];
+        if (shown.join() !== lastShown) {
+            lastShown = shown.join();
+            [host.marker.style.translate, host.marker.style.opacity] = shown as string[];
+            const data = host.canvas.dataset;
+            [data.worldX, data.worldY, data.worldSector, data.decodedMaps] = shown.slice(2).map(String);
+        }
         frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
     return { go, externalSector(nextSector: number) { requestedSector = nextSector; pendingDestination = null; void resync(); }, dispose() {
-        disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose();
+        disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);
         host.canvas.removeEventListener('pointerdown', pointerdown); host.canvas.removeEventListener('pointermove', pointermove);

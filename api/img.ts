@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from './_vercel.js';
 import { kv } from './_storage.js';
 import { cors } from './_utils.js';
 import { canonicalHost } from './_canonical-domain.js';
-import { categoryFromId, isAdminAuthoredImageId, legacyBlobKey, legacyHashKey, legacyImageValue, perImageKey } from './images.js';
+import { categoryFromId, isAdminAuthoredImageId, legacyBlobKey, legacyHashKey, legacyImageValue, legacyRowsMayHold, perImageKey } from './images.js';
 import { r2ReadEnabled, r2ObjectExists, r2PublicUrl } from './_r2.js';
 import { isPublishedImageVersion, isValidImageVersion, readImageVersion } from './_image-version.js';
 
@@ -151,7 +151,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         //    racing an admin delete would bring the deleted image back.
         //    (docs/SHARED_HASH_ROW_SPLIT_PLAN.md §2: every listed id already
         //    has its row; this serves the few the legacy rows alone hold.)
-        if (!raw) {
+        //    Skipped when the memoised legacy id list says those rows lack the id:
+        //    a miss on an unknown id used to read every multi-MB legacy row of the
+        //    category, and anyone, signed in or not, could ask for one.
+        if (!raw && await legacyRowsMayHold(cat, id)) {
             const [hashResult, blobResult, miscResult] = await Promise.all([
                 withTimeout(kv.hgetall<Record<string, string>>(legacyHashKey(cat))),
                 withTimeout(kv.get<Record<string, string>>(legacyBlobKey(cat))),

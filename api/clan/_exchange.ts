@@ -191,6 +191,10 @@ export function eligibleCacheItems(
         // cost 0, so a cache copy was a worse legendary piece that could not even be
         // sold (2026-10 item-use pass). The ranked loadout itself is unchanged.
         if (item.id.startsWith('ranked-format-')) return false;
+        // The Epic "Tempered War" set (2026-11-29) is a ryo-shop sink, not cache
+        // stock. Before it the armor cache had no epic pieces at all, so adding it
+        // would quietly change the Vault's odds; the pool stays as it was.
+        if (item.id.startsWith('epic-war-')) return false;
         const rarity = String(item.rarity ?? '').toLowerCase();
         if (rarity !== 'epic' && rarity !== 'legendary') return false;
         return cache === 'weapon' ? isWeapon(item) : isArmor(item);

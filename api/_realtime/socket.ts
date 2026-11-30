@@ -44,6 +44,8 @@ import { queuePresenceUpdate, registerPresenceClient, setPresenceBroadcastIo } f
 import { setOnSweep } from './game-loop.js';
 import { wireChatRooms } from './chat-rooms.js';
 import { setRealtimeDisconnector, setRealtimeEmitter } from './notify.js';
+import { warmSeamGrids } from './world-seam-rooms.js';
+import { registerWorldMoveClient, setWorldMoveBatchIo } from './world-move-batch.js';
 import { clearSleeperCampOnBeat } from './sleeper-camps.js';
 import { refreshCoastTownVisit } from '../coast/_town-presence.js';
 import { getTravelLease, settleTravelLease, travelLeaseSectorAt } from './travel-lease.js';
@@ -75,6 +77,7 @@ export async function closeSocketServer(): Promise<void> {
     setRealtimeEmitter(null);
     setRealtimeDisconnector(null);
     setPresenceBroadcastIo(null);
+    setWorldMoveBatchIo(null);
     if (!io) return;
     await new Promise<void>((resolve) => io.close(() => resolve()));
 }
@@ -153,6 +156,7 @@ export function attachSocketServer(httpServer: HttpServer): void {
 function wireRealtime(io: IOServer): void {
     // Same-sector state changes are batched (presence-broadcast.ts).
     setPresenceBroadcastIo(io);
+    setWorldMoveBatchIo(io);
 
     // Push departures the instant the game loop sweeps timed-out players. Names
     // are canonical (lowercase); the client compares case-insensitively.
@@ -174,6 +178,8 @@ function wireRealtime(io: IOServer): void {
     setRealtimeEmitter((room, event, payload) => {
         io.to(room).emit(event, payload);
     });
+    // Border pushes read a walk-graph grid; build it now, off any player's move.
+    setTimeout(warmSeamGrids, 0).unref?.();
     // Revocation closes the player's sockets (notify.ts disconnectPlayerSockets).
     // A Socket.IO DISCONNECT packet disables automatic reconnection even when
     // disconnectSockets(true) also closes the transport. Close Engine.IO alone
@@ -238,6 +244,7 @@ function wireRealtime(io: IOServer): void {
         // Current clients take batched `presence:updates`; older open tabs keep
         // the per-player `presence:update` frames (presence-broadcast.ts).
         registerPresenceClient(socket, (socket.handshake.auth as HandshakeAuth)?.presenceBatch === 1);
+        registerWorldMoveClient(socket, (socket.handshake.auth as HandshakeAuth)?.worldBatch === 1);
 
         // Accept the client's display-cased name ONLY when it canonicalizes to
         // this socket's authed identity — preserves nice casing, blocks anyone

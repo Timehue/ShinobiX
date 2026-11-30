@@ -28,8 +28,17 @@ test('roster projection preserves settled vitals, travel, public profile and pet
         claimedAchievementRewards: ['exam-genin'],
         elderWinDays: [{ day: '2026-09-09', village: 'stormveilvillage', pvp: 1, pve: 2 }],
         elderRankedWinReceipts: [{ id: 'private-match', at: now }],
+        // Bookkeeping that only grows with play and no other player's screen reads.
+        redeemedDungeonRuns: Array.from({ length: 300 }, (_, i) => `run-${i}`),
+        petBreedingHatchReceipts: [{ sessionId: 'hatch-1' }], raidProgressionSettlements: [{ version: 1 }],
+        wandererCooldowns: { 'wanderer-a': now }, pendingCombatMissionClaims: ['claim-1'],
+        storyEpilogues: [{ id: 'epilogue-dropped' }],
+        // Owner ruling 2026-11-29 (P8): only named fields go out.
+        storyTitle: 'Ash-Walker', equippedBloodlineId: 'bl-1', equipment: { weapon: 'w' },
+        someFutureField: 'never-listed',
     };
     const save = {
+        savedBloodlines: [{ id: 'bl-1', name: 'Ember Line', lore: 'Born of the furnace.', rank: 'S Rank', totalPoints: 90, jutsus: [{ id: 'secret-jutsu' }] }],
         character, worldGeoV: WORLD_GEO_VERSION, currentSector: 39,
         pendingTravel: { destinationSector: 40, arrivalAt: Date.now() - 10_000 },
         // Live main settles regeneration from its independent cursor, even
@@ -67,6 +76,13 @@ test('roster projection preserves settled vitals, travel, public profile and pet
     assert.deepEqual(publicChar.playerModel, model);
     assert.ok(!('playerModelOwnerId' in publicChar) && !('playerModelSlots' in publicChar));
     assert.ok(!('elderWinDays' in publicChar) && !('elderRankedWinReceipts' in publicChar));
+    for (const field of ['redeemedDungeonRuns', 'petBreedingHatchReceipts', 'raidProgressionSettlements', 'wandererCooldowns', 'pendingCombatMissionClaims']) {
+        assert.ok(!(field in publicChar), `${field} is bookkeeping, not roster display data`);
+    }
+    assert.ok(!('storyEpilogues' in publicChar) && !('someFutureField' in publicChar), 'a field not on the public list never goes out');
+    assert.ok(!('equipment' in publicChar) && !('equippedBloodlineId' in publicChar));
+    assert.equal(publicChar.storyTitle, 'Ash-Walker');
+    assert.deepEqual(publicChar.publicBloodline, { name: 'Ember Line', lore: 'Born of the furnace.' }, 'bloodline shows name and lore only');
     assert.equal(player.currentSector, 39, 'a legacy client mask is not travel authority');
     assert.equal(player.sleeping, true);
     assert.deepEqual(player.eligiblePets, []);
@@ -89,4 +105,20 @@ test('roster projection preserves settled vitals, travel, public profile and pet
     assert.deepEqual(onlineCharacter.unlockedAchievements, publicChar.unlockedAchievements);
     assert.deepEqual(onlineCharacter.achievementUnlockedAt, publicChar.achievementUnlockedAt);
     assert.equal(onlineCharacter.nindo, 'Stay true.');
+    assert.equal(onlineCharacter.storyTitle, 'Ash-Walker', 'an online player still shows the saved story title');
+    assert.deepEqual(onlineCharacter.publicBloodline, publicChar.publicBloodline);
+});
+
+test('roster pets show looks only (owner ruling 2026-11-29)', async () => {
+    const { projectEligibleRosterPets, publicBloodline } = await import('./roster.js');
+    const pet = { id: 'p1', name: 'Kit', image: 'i', rarity: 'Rare', level: 12, element: 'Fire', species: 'fox', paletteVariantId: 'v2',
+        hp: 900, attack: 80, defense: 70, speed: 60, jutsus: ['bite'], xp: 400, trait: 'Ferocious', training: { endsAt: 1 } };
+    const [shown] = projectEligibleRosterPets({ pets: [pet], activePetIds: ['p1'] }) as Array<Record<string, unknown>>;
+    assert.ok(shown, 'the carried pet is listed');
+    for (const hidden of ['hp', 'attack', 'defense', 'speed', 'jutsus', 'xp', 'trait', 'training']) assert.ok(!(hidden in shown), hidden);
+    assert.equal(shown.name, 'Kit');
+    assert.equal(shown.paletteVariantId, 'v2');
+    assert.equal(publicBloodline([{ id: 'a', name: 'A' }], 'missing'), undefined);
+    assert.equal(publicBloodline(undefined, 'a'), undefined);
+    assert.deepEqual(publicBloodline([{ id: 'a', name: 'A', lore: 'x'.repeat(900) }], 'a'), { name: 'A', lore: 'x'.repeat(600) });
 });

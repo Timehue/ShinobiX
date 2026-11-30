@@ -331,6 +331,8 @@ export type Character = {
     rankTitle: string;
     customTitle?: string;
     storyTitle?: string;
+    /** Another player's equipped bloodline as the roster shows it: name and lore only. */
+    publicBloodline?: { name: string; lore?: string };
     // Last ~10 fights you've had, newest first — the Profile "Battles" tab reads
     // this to let you re-read recent combat logs. Display-only (no rewards);
     // the save handler caps its length. See lib/battle-log-history.

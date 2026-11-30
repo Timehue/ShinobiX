@@ -24,6 +24,19 @@ describe("boot watchdog / app constant parity", () => {
             `boot-watchdog.js must read '${PLAYER_ACCOUNTS_STORAGE}' — keep it in step with src/constants/game.ts`,
         );
     });
+
+    it("reads the same session keys authFetch writes (audit L6)", () => {
+        // The preload gate also needs a restorable session; a renamed key would make
+        // every player look logged out and pay the hero preload.
+        const authFetch = readFileSync(new URL("./authFetch.ts", import.meta.url), "utf8");
+        const prefix = /var SESSION_KEY = '([^']+)'/u.exec(watchdog)?.[1] ?? "";
+        assert.ok(prefix, "boot-watchdog.js must declare SESSION_KEY");
+        for (const name of ["ACTIVE_PLAYER_KEY", "ACTIVE_PLAYER_LS_KEY", "ACTIVE_TOKEN_KEY", "ACTIVE_TOKEN_LS_KEY"]) {
+            const value = new RegExp(`const ${name} = '([^']+)'`, "u").exec(authFetch)?.[1];
+            assert.ok(value?.startsWith(prefix), `authFetch.ts ${name} must start with '${prefix}'`);
+            assert.ok(watchdog.includes(`SESSION_KEY + '${value!.slice(prefix.length)}'`), `boot-watchdog.js must read ${value}`);
+        }
+    });
 });
 describe("landing hero preload", () => {
     it("is not a static preload in index.html", () => {

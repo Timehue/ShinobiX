@@ -38,6 +38,18 @@ export function villageChatSlug(village: string): string {
     return village.toLowerCase().replace(/\s+/g, '-');
 }
 
+/**
+ * The server-wide tavern room (owner request 2026-11-29: a Global tab beside
+ * Village). It rides the village tavern's endpoint, storage key scheme and push
+ * channel under this reserved name, so every tavern rule (auth, guest lock,
+ * silence, moderation, block lists, server-derived titles, rate limit) applies
+ * as written; only village membership is not required. No village is named this.
+ */
+export const GLOBAL_CHAT_ROOM = 'Global';
+export function isGlobalChatRoom(village: string): boolean {
+    return villageChatSlug(village.trim()) === villageChatSlug(GLOBAL_CHAT_ROOM);
+}
+
 /** The clan chat's room slug: api/_utils.ts clanBareSlug ("Storm Clan" → "stormclan"). */
 export function clanChatSlug(clan: string): string {
     return clan.trim().toLowerCase().replace(/[^a-z0-9]/g, '');

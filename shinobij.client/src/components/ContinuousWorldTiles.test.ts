@@ -67,10 +67,12 @@ test("the world peer layer is memoized by content, so a rebuilt-but-equal sleepe
     assert.equal(sameContinuousWorldPeersProps(base, { ...base, sharedImages: { ...images } }), false);
 });
 
-test("the peer layer keeps its own live subscription and 2 s poll (memo never gates presence)", () => {
+test("the peer layer keeps its own live subscription and nearby poll (memo never gates presence)", () => {
     const peers = readFileSync(join(root, "ContinuousWorldPeers.tsx"), "utf8");
     assert.match(peers, /export const ContinuousWorldPeers = memo\(function ContinuousWorldPeers\(/);
     assert.match(peers, /\}, sameContinuousWorldPeersProps\);/);
     assert.match(peers, /const live = useLiveSectorPlayers\(\);/);
-    assert.match(peers, /timer = setTimeout\(\(\) => void poll\(\), 2000\)/);
+    // 2 s without the socket, a 10 s reconcile plus border pushes with it (lib/world-seam-peers.ts).
+    assert.match(peers, /const poller = startSeamPoller\(\{/);
+    assert.match(peers, /onSeamMove\(/);
 });

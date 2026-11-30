@@ -16,7 +16,15 @@ const READ_ONLY_POLL_BUCKETS: Array<[file: string, bucket: string]> = [
     ['world-crisis-80.ts', 'world-crisis-80-read'],
     ['sector/contract.ts', 'sector-contract-read'],
     ['pet/sanctuary-list.ts', 'pet-sanctuary-list'],
+    ['world/resource.ts', 'world-resource-nodes'],
 ];
+
+test('gathering start/resolve/cancel/equip/refine keep the database window', () => {
+    // Only the read-only `nodes` view moved to memory (owner-approved 2026-11-29).
+    const source = readApi('world/resource.ts');
+    assert.match(source, /if \(action === 'nodes'\) \{ if \(!\(await enforceRateLimitKv\(req, res, 'world-resource-nodes',/);
+    assert.match(source, /else if \(!\(await enforceRateLimitKv\(req, res, 'world-resource', 90, 60_000, identity\.name\)\)\) return;/);
+});
 
 for (const [file, bucket] of READ_ONLY_POLL_BUCKETS) {
     test(`${bucket} counts its window in memory`, () => {

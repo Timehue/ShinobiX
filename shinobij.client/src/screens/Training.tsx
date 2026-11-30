@@ -374,6 +374,8 @@ function previewSealCost(fromLevel: number, character: Character): number {
 
 /** Seal lessons run from Lv 30 up to 40, never past the player's rank cap. */
 const SEAL_LESSON_MIN_LEVEL = 30;
+/** The same 30-40 lesson bought with ryo (server: jutsuHighRyoTrainingCost). */
+const highRyoCost = (fromLevel: number) => 45_000 + Math.max(0, fromLevel - SEAL_LESSON_MIN_LEVEL) * 6_000;
 function sealLessonCap(character: Character): number {
     return Math.min(40, jutsuLevelCapForLevel(Number(character.level) || 1));
 }
@@ -565,7 +567,7 @@ function JutsuSealPanel({
                 {stockpilePct > 0 && <span style={{ marginLeft: 8, color: "#f97316" }}> · Stockpile −{stockpilePct}% speed-ups</span>}
             </span>
             <p className="hint" style={{ margin: "6px 0 8px", fontSize: "0.8rem" }}>
-                Past level 30, jutsu lessons are paid in Honor Seals up to level 40 — the same
+                Past level 30, jutsu lessons are paid in Honor Seals (or ryo) up to level 40 — the same
                 30-minute lessons, started from the curriculum card above. Seals can also shave
                 time off an active lesson. Levels 40+ still require PvP.
             </p>
@@ -739,7 +741,10 @@ export function JutsuTrainingHall({
         setJutsuNotice({ tone: "error", message: friendlyJutsuTrainingError(error) });
     }
 
-    async function startPaidJutsuTraining() {
+    // `payRyo === true` buys a Lv 30-40 lesson with ryo instead of Seals (api/training/_jutsu-ryo.ts
+    // jutsuHighRyoTrainingCost; owner 2026-11-29). A click event passed as the argument is not `true`.
+    async function startPaidJutsuTraining(payRyo?: unknown) {
+        const ryoPast = payRyo === true;
         if (!requireServerSettlement("timedJutsuTraining")) return;
         if (activeJutsuTraining) return alert("You are already training a jutsu.");
         if (!selectedJutsuId) return alert("Pick a jutsu first.");
@@ -759,15 +764,15 @@ export function JutsuTrainingHall({
                     ? "Your rank caps this jutsu here. Rank up to keep training it."
                     : "That jutsu is at your rank's training cap. Rank up to train it further.");
         }
-        if (sealLesson && (character.honorSeals ?? 0) < sealLesson.cost) return alert(`Not enough Honor Seals. You need ${sealLesson.cost}.`);
+        if (!ryoPast && sealLesson && (character.honorSeals ?? 0) < sealLesson.cost) return alert(`Not enough Honor Seals. You need ${sealLesson.cost}.`);
 
-        const cost = jutsuTrainingCost(mastery.level);
-        if (!sealLesson && mastery.level > 0 && character.ryo < cost) return alert(`Not enough ryo. You need ${cost}.`);
+        const cost = ryoPast ? highRyoCost(mastery.level) : jutsuTrainingCost(mastery.level);
+        if ((ryoPast || !sealLesson) && mastery.level > 0 && character.ryo < cost) return alert(`Not enough ryo. You need ${cost}.`);
         if (!beginJutsuAction("start")) return;
         try {
             const result = await mutateJutsuRyoTraining(character.name, 'start', {
                 jutsuId: selectedJutsu.id, label: selectedJutsu.name, bonusPct: jutsuTrainingBonus,
-                ...(sealLesson ? { payWith: "honorSeals" } : {}),
+                ...(ryoPast ? { payWith: "ryo" } : sealLesson ? { payWith: "honorSeals" } : {}),
             });
             if (!result.character) return rejectJutsuAction(result.error);
             // Paid and started even if a newer save was adopted first and this
@@ -779,7 +784,7 @@ export function JutsuTrainingHall({
                 tone: "success",
                 message: mastery.level === 0
                     ? `${selectedJutsu.name} unlocked at level 1.`
-                    : `${selectedJutsu.name} training started. Your ${sealLesson ? "Honor Seal" : "ryo"} payment is saved.`,
+                    : `${selectedJutsu.name} training started. Your ${sealLesson && !ryoPast ? "Honor Seal" : "ryo"} payment is saved.`,
             });
         } finally {
             endJutsuAction();
@@ -1056,7 +1061,7 @@ export function JutsuTrainingHall({
             <header className="jutsu-hall-hero">
                 <span className="jutsu-eyebrow">Technique development</span>
                 <h2>Jutsu Training Hall</h2>
-                <p>Study techniques with ryo through level 30, then with Honor Seals through level 40. Mastery from levels 41–50 is earned in battle.</p>
+                <p>Study techniques with ryo through level 30, then with Honor Seals or ryo through level 40. Mastery from levels 41–50 is earned in battle.</p>
                 <div className="jutsu-hall-stats" aria-label="Training hall status">
                     <span><small>Hall cap</small><strong>Lv {ryoTrainCap}</strong></span>
                     <span><small>Available ryo</small><strong>{character.ryo.toLocaleString()}</strong></span>
@@ -1132,6 +1137,12 @@ export function JutsuTrainingHall({
                                                         ? "Unlock level 1 · free"
                                                         : `Pay ${selectedCost.toLocaleString()} ryo & train`}
                             </button>
+                            {selectedSealLesson && !activeJutsuTraining && (
+                                <button type="button" onClick={() => void startPaidJutsuTraining(true)}
+                                    disabled={!!jutsuAction || character.ryo < highRyoCost(selectedMastery.level)}>
+                                    Or pay {highRyoCost(selectedMastery.level).toLocaleString()} ryo
+                                </button>
+                            )}
                             <p className="jutsu-plan-footnote">Lesson purchases and collected mastery are saved to your character.</p>
                         </>
                     ) : <p className="jutsu-plan-empty">Choose a technique from the library below to preview its next lesson.</p>}

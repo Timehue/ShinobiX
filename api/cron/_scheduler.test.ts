@@ -72,6 +72,23 @@ test('the currency-ledger sweep runs on its own leased tick after boot and stops
     assert.match(source, /clearTimeout\(_currencyLedgerSweepBootTimeout\)/);
 });
 
+test('the 5-minute sweeps make their first pass after boot, staggered, never at listen time', () => {
+    // At listen time /health is already green and the reconnect wave is landing
+    // on the same small pool; the first passes wait 20-60 s, one at a time.
+    const source = readFileSync('api/cron/_scheduler.ts', 'utf8');
+    const start = source.slice(source.indexOf('export function startSnapshotCron'), source.indexOf('export function stopSnapshotCron'));
+    for (const [key, fire] of [['settlement', 'fireSettlementReconciliation(true)'], ['clanBossParty', 'fireClanBossPartySweep()'],
+        ['territoryLifecycle', 'fireTerritoryLifecycleSweep()'], ['sectorWar', 'fireSectorWarSettlement()'], ['coastLand', 'fireCoastLandSettlement()']] as const) {
+        assert.ok(start.includes(`afterBoot(BOOT_SWEEP_STAGGER_MS.${key}, () => void ${fire});`), `${fire} waits for its boot slot`);
+        assert.ok(!new RegExp(`^\\s*void ${fire.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')};`, 'm').test(start), `${fire} no longer fires at listen time`);
+    }
+    const stagger = source.match(/const BOOT_SWEEP_STAGGER_MS = \{([^}]*)\}/)![1];
+    const delays = [...stagger.matchAll(/(\d+)_000/g)].map(m => Number(m[1]) * 1000);
+    assert.deepEqual(delays, [...delays].sort((a, b) => a - b), 'one at a time');
+    assert.ok(delays.every(ms => ms < 5 * 60_000), 'each first pass lands well inside its own 5-minute tick');
+    assert.match(source, /for \(const timer of _bootSweepTimeouts\.splice\(0\)\) clearTimeout\(timer\);/, 'stop clears pending first passes');
+});
+
 test('clan-boss lease changes at the Monday UTC week boundary', () => {
     const sundayBoot = Date.UTC(2026, 7, 9, 23, 50);
     const mondayTick = Date.UTC(2026, 7, 10, 3, 0);

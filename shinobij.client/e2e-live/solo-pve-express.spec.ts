@@ -717,6 +717,10 @@ test('real built client completes and recovers a server-owned combat mission', a
 });
 
 test('real built client records a flee without queueing a mission reward', async ({ page, request }, testInfo) => {
+    // A failed flee can end in a KO, and the test then waits out the real hospital
+    // admission (up to 70 s below) before retrying. On the mobile project that left
+    // the retry click without time inside the 180 s default.
+    test.setTimeout(300_000);
     const runtimeErrors: string[] = [];
     const serverFailures: string[] = [];
     let navigationInProgress = false;
@@ -874,7 +878,19 @@ test('real built client records a flee without queueing a mission reward', async
     // must retire that terminal authority and mint a fresh unpaid attempt; only
     // terminal WINS remain resumable so their claim can be queued exactly once.
     const retryResponse = page.waitForResponse((response) => response.url().includes('/api/missions/combat-start') && response.request().method() === 'POST');
-    await page.locator('.mh-combat-card').filter({ hasText: 'E-Rank Drill' }).getByRole('button', { name: /Begin mission/ }).click();
+    const beginDrill = page.locator('.mh-combat-card').filter({ hasText: 'E-Rank Drill' }).getByRole('button', { name: /Begin mission/ });
+    // On the scaled mobile UI (lib/mobile-ui-scale) Playwright's click point for this
+    // button disagrees with the page's own hit-testing and lands on the hint above
+    // it. Assert what a player needs (centred, the topmost element under the
+    // button's centre is the button itself), then dispatch the click.
+    const tappable = await beginDrill.evaluate((button) => {
+        button.scrollIntoView({ block: 'center' });
+        const r = button.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!top && button.contains(top);
+    });
+    expect(tappable, 'nothing covers the Begin mission button').toBe(true);
+    await beginDrill.dispatchEvent('click');
     const retry = await (await retryResponse).json() as { runId: string; resumed: boolean; session: Session };
     expect(retry.runId).not.toBe(started.runId);
     expect(retry.resumed).toBe(false);

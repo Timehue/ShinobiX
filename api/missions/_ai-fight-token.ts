@@ -162,25 +162,24 @@ export function computeAiFightBaseReward(character: Record<string, unknown> | nu
     };
 }
 
-export function validateAiFightRewardClaim(token: AiFightToken | null | undefined, claimedXp: unknown, claimedRyo: unknown): AiFightRewardClaim {
-    if (!token || !Number.isFinite(Number(token.maxXp)) || !Number.isFinite(Number(token.maxRyo))) {
+/**
+ * The reward a token pays: its server-sealed baseXp/baseRyo, capped by its
+ * ceiling. The client's claimed amounts are never read (owner ruling
+ * 2026-11-29, full-game audit E9). Every mint since the server-save rebalance
+ * seals the base, so a token without one is a stale or forged record and is
+ * refused rather than paid from the request body. The claimed arguments stay
+ * in the signature for the callers that still pass them.
+ */
+export function validateAiFightRewardClaim(token: AiFightToken | null | undefined, _claimedXp?: unknown, _claimedRyo?: unknown): AiFightRewardClaim {
+    if (!token || !Number.isFinite(Number(token.maxXp)) || !Number.isFinite(Number(token.maxRyo))
+        || !Number.isFinite(Number(token.baseXp)) || !Number.isFinite(Number(token.baseRyo))) {
         return { ok: false, reason: 'invalid-ai-fight-token' };
     }
-    if (Number.isFinite(Number(token.baseXp)) && Number.isFinite(Number(token.baseRyo))) {
-        const maxXp = Math.max(0, Math.floor(Number(token.maxXp) || 0));
-        const maxRyo = Math.max(0, Math.floor(Number(token.maxRyo) || 0));
-        return {
-            ok: true,
-            xp: Math.max(0, Math.min(maxXp, Math.floor(Number(token.baseXp) || 0))),
-            ryo: Math.max(0, Math.min(maxRyo, Math.floor(Number(token.baseRyo) || 0))),
-        };
-    }
-    const xp = Math.max(0, Math.floor(Number(claimedXp) || 0));
-    const ryo = Math.max(0, Math.floor(Number(claimedRyo) || 0));
     const maxXp = Math.max(0, Math.floor(Number(token.maxXp) || 0));
     const maxRyo = Math.max(0, Math.floor(Number(token.maxRyo) || 0));
-    if (xp > maxXp || ryo > maxRyo) {
-        return { ok: false, reason: 'reward-exceeds-ai-fight-token' };
-    }
-    return { ok: true, xp, ryo };
+    return {
+        ok: true,
+        xp: Math.max(0, Math.min(maxXp, Math.floor(Number(token.baseXp) || 0))),
+        ryo: Math.max(0, Math.min(maxRyo, Math.floor(Number(token.baseRyo) || 0))),
+    };
 }

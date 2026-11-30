@@ -254,7 +254,7 @@ const FROZEN = {
         'apexWeekClaimed', 'element', 'elements', 'claimedAwakenings',
         'redeemedAwakeningActions', 'elderFocus', 'activeDungeonRun', 'redeemedDungeonRuns',
         'redeemedHollowGateRuns', 'redeemedPetBattleTokens', 'redeemedPetExpeditionTokens',
-        'claimedServerMissions', 'redeemedPetGauntletRuns', 'petGauntletRewardDate',
+        'claimedServerMissions', 'boneCharmClaimDays', 'petTrainingDustBoosts', 'redeemedPetGauntletRuns', 'petGauntletRewardDate',
         'petGauntletRewardCount', 'petGauntletPremiumDate', 'petGauntletFateClaimed',
         'petGauntletBoneClaimed', 'petGauntletEntryDate', 'petGauntletEntryCount',
         'redeemedWandererQuests', 'redeemedWandererAmbushes',

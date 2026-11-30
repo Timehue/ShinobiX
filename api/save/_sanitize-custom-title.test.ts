@@ -46,3 +46,20 @@ test('first save cannot bootstrap a custom title or paid cosmetics', () => {
     assert.equal(out.customTitleStyle, undefined);
     assert.equal(out.customTitleIcon, undefined);
 });
+
+test('storyTitle is server-granted: a generic save keeps the stored copy, a first save brings none (audit 2026-11-29)', () => {
+    assert.equal(sanitize({ storyTitle: 'Forged Liberator' }, { storyTitle: 'Stormbreaker' }).storyTitle, 'Stormbreaker');
+    assert.equal('storyTitle' in sanitize({ storyTitle: 'Forged Liberator' }, { customTitle: '' }), false);
+    assert.equal('storyTitle' in sanitize({ storyTitle: 'Forged Liberator' }, null), false);
+    // The client always sends "" for a player with no title; that stays absent.
+    assert.equal('storyTitle' in sanitize({ storyTitle: '' }, {}), false);
+});
+test('Academy path gates are server-set: a generic save keeps the stored flags (audit 2026-11-29)', () => {
+    const forged = { academyIncidentSeen: true, academySectorVisited: true, academyFieldSeal: true };
+    const fresh = sanitize(forged, { customTitle: '' });
+    for (const flag of Object.keys(forged)) assert.equal(flag in fresh, false, flag);
+    const kept = sanitize({ academyIncidentSeen: false }, { academyIncidentSeen: true, academySectorVisited: true });
+    assert.equal(kept.academyIncidentSeen, true);
+    assert.equal(kept.academySectorVisited, true);
+    assert.equal('academyFieldSeal' in kept, false);
+});

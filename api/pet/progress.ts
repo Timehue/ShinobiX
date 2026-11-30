@@ -9,6 +9,7 @@ import { getActiveSilence, silenceRefusal } from '../admin/moderation.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
 import { applyPetSummonCost, gainServerPetXp, PET_FEED_XP, PET_TRAINING_DURATIONS, PET_TRAINING_FOCI, petTrainingUpgradeBonusPct, removePetItem, settleFinishedTraining } from './_progress.js';
+import { PET_DUST_BOOST_PCT, petTrainingDustBoost } from './_dust-boost.js';
 import { grantPetHappiness, petFreeInteraction, settlePetHappiness } from './_happiness.js';
 import {
     PET_HAPPINESS_DAILY_PET_BUDGET,
@@ -179,7 +180,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         }
                         nextPet ={ ...workingPet, training: { type: focus, startedAt: now, endsAt: now, durationMs, sealedXp: sealedXp * 2, prodigy: true } };
                     } else {
-                        nextPet = { ...workingPet, training: { type: focus, startedAt: now, endsAt: now + effectiveMs, durationMs, sealedXp } };
+                        let runMs = effectiveMs;
+                        if (body.dustBoost === true) {
+                            // Aura Dust sink (owner ruling 2026-11-29, audit E4): 200 dust
+                            // makes this run 25% shorter, at most 3 runs a UTC day. Time,
+                            // never XP or power; the dust and the day's count land in the
+                            // same save write as the training.
+                            const boost = petTrainingDustBoost(character, now);
+                            if (!boost.ok) return { ok: false as const, status: 409, error: boost.error };
+                            runMs = Math.max(60_000, Math.floor(effectiveMs * (1 - PET_DUST_BOOST_PCT / 100)));
+                            nextCharacter = { ...nextCharacter, ...boost.fields };
+                        }
+                        nextPet = { ...workingPet, training: { type: focus, startedAt: now, endsAt: now + runMs, durationMs, sealedXp } };
                     }
                 }
             } else if (action === 'complete-training') {

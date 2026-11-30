@@ -410,7 +410,7 @@ test('a camp cannot be KOed before its arrival commits, and cleanup replay canno
 test('Academy trace sees a settled arrival and ceremony replay cannot teleport the player', async () => {
     const academy = (await import('./academy-narrative.js')).default as unknown as Handler;
     const saved = (await kv.get<Json>(SAVE))!;
-    await kv.set(SAVE, { ...saved, character: { ...(saved.character as Json), onboardingStep: 'sectorReturn', academyFieldSeal: true } });
+    await kv.set(SAVE, { ...saved, character: { ...(saved.character as Json), onboardingStep: 'sectorReturn', academyFieldSeal: true, academyTrialClaimed: true } });
     await travel.setTravelLease(PLAYER, { originSector: 12, destinationSector: 13, arrivalAt: Date.now() - 1, moveId: 'academy-arrival-test' });
     assert.equal((await request(academy, 'POST', { playerName: PLAYER, action: 'trace', sector: 13 })).status, 200);
     presence.onlineStore.upsert({ name: PLAYER, sector: 13, character: null });

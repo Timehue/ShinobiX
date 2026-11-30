@@ -10,7 +10,7 @@ import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 // that — the tavern's reconcile poll is two minutes (lib/use-chat-push.ts).
 test.skip(process.env.LIVE_E2E_REALTIME !== '1', 'needs the realtime layer: npm run test:e2e:live:realtime');
 
-async function account(request: APIRequestContext, side: string) {
+async function account(request: APIRequestContext, side: string, village = 'Stormveil Village') {
     const name = uniquePlayerName(stamp => `tav${side}${stamp}`);
     const registered = await request.post('/api/player-auth', {
         data: { action: 'register', name, password: 'TavernPush!1234' },
@@ -19,7 +19,11 @@ async function account(request: APIRequestContext, side: string) {
     const token = String((await registered.json()).token);
     const headers = { 'x-player-name': name, 'x-player-token': token };
     const save = uiAuditSave();
-    save.character = { ...save.character, name, equippedJutsuIds: [], jutsuMastery: [] };
+    save.character = { ...save.character, name, village, storyVillage: village, equippedJutsuIds: [], jutsuMastery: [] };
+    // The seed's finished story scenes are Stormveil's; rename them for another
+    // village, or that village's chapter scene opens over the tavern.
+    const slug = village.toLowerCase().replace(/\s+/g, '-');
+    save.triggeredEvents = (save.triggeredEvents as string[]).map(event => event.replace('stormveil-village', slug));
     const seeded = await request.post(`/api/save/${name}?signal=1`, {
         headers: { 'x-admin-password': 'live-express-e2e-admin' }, data: save,
     });
@@ -28,7 +32,7 @@ async function account(request: APIRequestContext, side: string) {
     const canonical = await request.get(`/api/save/${name}`, { headers });
     expect(canonical.status(), await canonical.text()).toBe(200);
     const current = await canonical.json() as { character?: { village?: string } };
-    expect(current.character?.village).toBe('Stormveil Village');
+    expect(current.character?.village).toBe(village);
     return { name, token, canonical: current };
 }
 
@@ -97,6 +101,45 @@ test('a tavern line reaches another open tavern by socket push, not by poll', as
         expect(errors).toEqual([]);
         await page.screenshot({ path: info.outputPath('tavern-push-listener.png'), fullPage: true });
         await info.attach('tavern-push', { body: JSON.stringify({ latencyMs, readsBeforePost: settled, readsAfter: reads.count }), contentType: 'application/json' });
+    } finally {
+        await speakerContext.close();
+    }
+});
+
+test('the Global tab joins two villages in one room, by socket push, and leaves each Village room private', async ({ browser, context, page, request, baseURL }, info) => {
+    test.setTimeout(150_000);
+    const listener = await account(request, 'g', 'Stormveil Village'), speaker = await account(request, 'h', 'Frostfang Village');
+    const speakerContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 },
+        isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    try {
+        await install(context, listener); await install(speakerContext, speaker);
+        const speaking = await speakerContext.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(`listener: ${error.message}`));
+        speaking.on('pageerror', error => errors.push(`speaker: ${error.message}`));
+        const reads = countTavernReads(page);
+
+        await openTavern(page);
+        await page.getByRole('tab', { name: 'Global' }).click();
+        await expect(page.getByRole('tab', { name: 'Global' })).toHaveAttribute('aria-selected', 'true');
+        await expect.poll(() => reads.count, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+        await page.waitForTimeout(1_000);
+        const settled = reads.count;
+
+        await openTavern(speaking);
+        await speaking.getByRole('tab', { name: 'Global' }).click();
+        const line = `Global check from ${speaker.name}`;
+        await speaking.locator('.tavern-input').fill(line);
+        await speaking.getByRole('button', { name: '→ Send' }).click();
+        await expect(speaking.locator('.tavern-text', { hasText: line })).toBeVisible();
+
+        await expect(page.locator('.tavern-text', { hasText: line })).toBeVisible({ timeout: 10_000 });
+        expect(reads.count, 'the Global line arrived on a push-triggered refetch').toBeGreaterThan(settled);
+        // Back in their own Village room, neither player sees the Global line.
+        await speaking.getByRole('tab', { name: 'Village' }).click();
+        await expect(speaking.locator('.tavern-text', { hasText: line })).toHaveCount(0);
+        expect(errors).toEqual([]);
+        await page.screenshot({ path: info.outputPath('tavern-global-listener.png'), fullPage: true });
     } finally {
         await speakerContext.close();
     }

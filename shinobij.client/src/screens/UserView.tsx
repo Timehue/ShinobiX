@@ -169,7 +169,9 @@ export function UserView({
         alert(r.ok ? `Challenge sent to ${displayPlayerName(viewingName)}.` : (r.error ?? "Challenge could not be sent."));
     }
 
-    const bloodlineName = equippedBloodline?.name || viewedCharacter.bloodline;
+    const shownBloodline = viewedCharacter.publicBloodline;
+    const bloodlineName = equippedBloodline?.name || shownBloodline?.name || viewedCharacter.bloodline;
+    const storyTitle = viewedCharacter.storyTitle;
     const professionLabel = viewedCharacter.profession ? PROFESSION_LABEL[viewedCharacter.profession] : "";
     const professionArt = viewedCharacter.profession === "healer" ? "healer" : viewedCharacter.profession === "vanguard" ? "vanguard" : viewedCharacter.profession === "petTamer" ? "petTamer" : null;
     const pets = viewedCharacter.pets ?? [];
@@ -256,11 +258,13 @@ export function UserView({
                             {viewedCharacter.village} · {viewedCharacter.rankTitle} · Lv {viewedCharacter.level}/100
                         </div>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+                            {storyTitle && <span style={chipStyle("var(--gold)")}>{storyTitle}</span>}
                             <span style={chipStyle("#a78bfa")}><GameArtIcon kind="fateShard" size={15} /> {bloodlineName}</span>
                             {ownedElements.map((el) => <span key={el} style={chipStyle(elementColor(el))}>{el}</span>)}
                             {viewedCharacter.clan && <span style={chipStyle("var(--gold)")}><GameArtIcon kind="clanHall" size={15} /> {viewedCharacter.clan}{viewedCharacter.clanFounder ? " · Leader" : ""}</span>}
                             {professionLabel && <span style={chipStyle("var(--cyan)")}>{professionArt && <GameArtIcon kind={professionArt} size={15} />} {professionLabel}{viewedCharacter.professionRank ? ` · R${viewedCharacter.professionRank}` : ""}</span>}
                         </div>
+                        {shownBloodline?.lore && <p className="hint"><i>{shownBloodline.lore}</i></p>}
                     </div>
                 </section>
 

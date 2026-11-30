@@ -116,6 +116,11 @@ export function applyAcademyNarrativeAction(
         if (step !== "sectorReturn" || character.academySectorVisited !== true || character.academyFieldSeal !== true) {
             return { ok: false, status: 409, error: "Accept the field seal before completing the Academy path." };
         }
+        // The graduation floor follows the Academy Trial, a server latch. The step
+        // itself is client-owned, so it alone cannot prove the path was walked.
+        if (character.academyTrialClaimed !== true) {
+            return { ok: false, status: 409, error: "Claim the Academy Trial before completing the Academy path." };
+        }
         const floor = grantAcademyLevelFloor(
             { ...character, onboardingStep: "done" },
             ACADEMY_LEVEL_FLOORS.graduation,

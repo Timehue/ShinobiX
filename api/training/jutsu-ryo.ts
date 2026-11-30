@@ -5,7 +5,7 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
-import { advanceQueuedJutsuRyoTraining, cancelQueuedJutsuRyoTraining, promoteQueuedLesson, queueJutsuRyoTraining, queueJutsuSealTraining, settleJutsuRyoTraining, startJutsuRyoTraining, startJutsuSealTraining, type ServerJutsuTraining } from './_jutsu-ryo.js';
+import { advanceQueuedJutsuRyoTraining, cancelQueuedJutsuRyoTraining, promoteQueuedLesson, queueJutsuHighRyoTraining, queueJutsuRyoTraining, queueJutsuSealTraining, settleJutsuRyoTraining, startJutsuHighRyoTraining, startJutsuRyoTraining, startJutsuSealTraining, type ServerJutsuTraining } from './_jutsu-ryo.js';
 import { JUTSU_CATALOG } from '../pvp/_jutsu-catalog.js';
 import { loadAdminJutsuObjects, type AdminJutsu } from '../_admin-jutsu-catalog.js';
 import { characterMayUseJutsu } from '../pvp/_bloodline-gate.js';
@@ -79,12 +79,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const trainingBonus = jutsuTrainingBonusPct(character);
             // Levels 30-40 are bought with Honor Seals as the same timed lesson.
             const paysWithSeals = body.payWith === 'honorSeals';
+            // ...or with ryo, as the late-game ryo sink (owner 2026-11-29). Without
+            // `payWith`, a lesson is the ordinary 1-30 ryo lesson, as before.
+            const paysHighRyo = body.payWith === 'ryo';
             if (action === 'start') {
                 if (record.activeJutsuTraining) return { ok: false as const, status: 409, error: 'jutsu-training-already-active' };
                 const jutsuId = String(body.jutsuId ?? '').trim().toLowerCase(); if (!JUTSU_ID.test(jutsuId)) return { ok: false as const, status: 400, error: 'invalid-jutsu-id' };
                 if (!jutsuIsKnown(jutsuId)) return { ok: false as const, status: 409, error: 'unknown-or-unowned-jutsu' };
                 if (jutsuBloodlineBlocked(jutsuId)) return { ok: false as const, status: 409, error: 'bloodline-required' };
-                const start = paysWithSeals ? startJutsuSealTraining : startJutsuRyoTraining;
+                const start = paysWithSeals ? startJutsuSealTraining : paysHighRyo ? startJutsuHighRyoTraining : startJutsuRyoTraining;
                 changed = start(character, jutsuId, String(body.label ?? jutsuId), randomUUID().replace(/-/g, ''), Date.now(), trainingBonus, jutsuMorale.jutsuTimeMult / jutsuEventBoost);
             } else {
                 const active = record.activeJutsuTraining && typeof record.activeJutsuTraining === 'object' ? record.activeJutsuTraining as ServerJutsuTraining : null;
@@ -104,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     const jutsuId = String(body.jutsuId ?? '').trim().toLowerCase();
                     if (!JUTSU_ID.test(jutsuId) || !jutsuIsKnown(jutsuId)) return { ok: false as const, status: 409, error: 'unknown-or-unowned-jutsu' };
                     if (jutsuBloodlineBlocked(jutsuId)) return { ok: false as const, status: 409, error: 'bloodline-required' };
-                    const queue = paysWithSeals ? queueJutsuSealTraining : queueJutsuRyoTraining;
+                    const queue = paysWithSeals ? queueJutsuSealTraining : paysHighRyo ? queueJutsuHighRyoTraining : queueJutsuRyoTraining;
                     changed = queue(character, active, jutsuId, String(body.label ?? jutsuId), randomUUID().replace(/-/g, ''), trainingBonus, jutsuMorale.jutsuTimeMult / jutsuEventBoost);
                 } else if (action === 'cancel-queue') {
                     changed = cancelQueuedJutsuRyoTraining(character, active);

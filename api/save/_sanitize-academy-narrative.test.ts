@@ -23,8 +23,9 @@ test("Academy narrative fields preserve authored values and remain non-economic"
         academyTraceSector: 17,
         academyFieldSeal: true,
         onboardingStep: "done",
-    }, {});
+    }, { academyIncidentSeen: true, academyFieldSeal: true });
     assert.equal(out.academyVow, "seeker");
+    // The path gates are server-set (audit 2026-11-29): the stored flags survive.
     assert.equal(out.academyIncidentSeen, true);
     assert.equal(out.academyTraceSector, 17);
     assert.equal(out.academyFieldSeal, true);
@@ -39,9 +40,10 @@ test("Academy narrative values are bounded at the save boundary", () => {
         academyFieldSeal: 1,
     }, {});
     assert.equal("academyVow" in out, false);
-    assert.equal(out.academyIncidentSeen, false);
+    // Nothing stored, so a forged gate flag never lands (audit 2026-11-29).
+    assert.equal("academyIncidentSeen" in out, false);
     assert.equal(out.academyTraceSector, 10_000);
-    assert.equal(out.academyFieldSeal, false);
+    assert.equal("academyFieldSeal" in out, false);
 });
 
 test("a stale invalid vow cannot overwrite the player's stored authored vow", () => {

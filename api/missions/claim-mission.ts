@@ -41,6 +41,7 @@ import {
 } from './_mission-progress-receipt.js';
 import { COMBAT_MISSION_CLIENT_TRUST_DISABLED_REASON } from '../_release-flags.js';
 import { canPlayerClaimMission, missionEligibilityFailureBody, type MissionEligibilityResult } from './_eligibility.js';
+import { boneCharmDailyGate } from './_bone-charm-daily.js';
 import { isPlayerSaveVersionConflict, retryOnSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY, writeSaveProjected } from '../save/_projected-write.js';
 import { commitPlayerSaveExact } from '../save/_commit-player-save.js';
 import { recordPetBreedingProgress } from '../pet/_breeding-requirements.js';
@@ -1311,6 +1312,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (items.length > 0) {
                 // Hunt materials stack in itemStacks (A12); other items stay in inventory[].
                 next = { ...next, ...grantItemsToCharacter(next, items) };
+            }
+            // Bone Charms pay on the FIRST field (fetch) claim and the first hunt
+            // claim of each UTC day only (owner ruling 2026-11-29, audit E5). They
+            // used to ride every claim, up to ~80 a day. Ryo and every other drop
+            // are untouched; the day is stamped in this same save write.
+            const charmType = missionType === 'field' || missionType === 'hunt' ? missionType : null;
+            if (charmType && Number(currencyBase?.boneCharms ?? 0) > 0) {
+                const gate = boneCharmDailyGate(next.boneCharmClaimDays, charmType, todayKey);
+                if (gate.pay) next = { ...next, boneCharmClaimDays: gate.next };
+                else currencyBase = { ...currencyBase, boneCharms: 0 };
             }
             const currencyFields = applyCurrencyRewardFields(next, currencyBase);
             next = { ...next, ...currencyFields };

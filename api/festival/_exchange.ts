@@ -133,8 +133,16 @@ async function cleanup(listing: StoredExchangeListing): Promise<void> {
 }
 
 async function applyLeg(listing: StoredExchangeListing, actor: string, leg: 'escrow' | 'purchase' | 'payment' | 'return', catalogs?: SettlementCatalogs) {
+    // Two legs move value off an account. Escrowing a resource lot of a trade
+    // currency charges the SELLER (the lot goes to whoever buys it). A purchase
+    // charges the BUYER the price, so a junk listing at any price can no longer
+    // move more out of an account than /api/player/trade would allow (owner
+    // ruling 2026-11-29). Both share the sender's rolling budget with trade and
+    // the treasury gifts.
+    const paid = exchangeCurrency(listing);
     const budgetCurrency = leg === 'escrow' && listing.asset.kind === 'resource'
-        && listing.asset.id !== 'ryo' && isTradeCurrency(listing.asset.id) ? listing.asset.id : null;
+        && listing.asset.id !== 'ryo' && isTradeCurrency(listing.asset.id) ? listing.asset.id
+        : leg === 'purchase' && isTradeCurrency(paid) ? paid : null;
     // Normal creation/recovery orders listing -> gate -> save. Account deletion
     // already holds a save, so its recovery scope only tries nested locks once
     // and defers on contention rather than waiting in the reverse order.
@@ -180,6 +188,12 @@ async function applyLegToSave(listing: StoredExchangeListing, actor: string, leg
             // funds up front, then preserve the delivered units when debiting.
             const delivered = grantAsset(character, listing.sealed, listing.quantity);
             next = { ...delivered, [currency]: balance(delivered[currency] ?? 0) - listing.price };
+            if (budgetCurrency) {
+                const tier = await senderTrustTier(actor, character);
+                const charge = await prepareAtomicOutboundBudgetCharge(actor, budgetCurrency, listing.price, tier);
+                if (!charge.ok) throw new ExchangeError(`Exchange purchases share your daily transfer limit. ${charge.error}`, 409);
+                atomicProof = charge.proof;
+            }
         } else if (leg === 'payment') {
             next = { ...character, [currency]: balance(balance(character[currency] ?? 0) + listing.proceeds) };
         } else next = grantAsset(character, listing.sealed, listing.quantity, true);
@@ -288,8 +302,9 @@ export async function createExchangeListing(player: string, input: { requestId: 
     // to 0). That made the Exchange a send door with no ceiling, next to
     // /api/player/trade and both treasury gifts, which all charge the rolling
     // outbound budget. Escrow happens at creation, so that is where this lot
-    // is charged, under the same per-sender gate. Items, pets and cards, and
-    // every purchase, are untouched.
+    // is charged, under the same per-sender gate. A purchase charges the buyer
+    // the price the same way (applyLeg), so a listing can no longer carry more
+    // value off an account than direct trade allows.
     return createExchangeListingLocked(player, input, currency, listingType, durationHours);
 }
 

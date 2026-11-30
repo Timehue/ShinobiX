@@ -116,6 +116,9 @@ function buildAuth(): Record<string, unknown> {
     // still arrive either way (a travel start, api/player/travel.ts), so that
     // handler below stays.
     auth.presenceBatch = 1;
+    // Also batched world moves: one `presence:worlds` frame per 100 ms instead of
+    // a `presence:world` frame per walker step (api/_realtime/world-move-batch.ts).
+    auth.worldBatch = 1;
     // Ride initial presence on the handshake for an instant first paint.
     if (latestFrame) auth.presence = presenceForTransport(latestFrame);
     return auth;
@@ -214,8 +217,13 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
         if (!data || typeof data.sector !== 'number' || typeof data.name !== 'string' || typeof data.tile !== 'number') return;
         moveHandlers.forEach((h) => h(data.sector!, data.name!, data.tile!, Number(data.sequence ?? 0)));
     });
-    socket.on('presence:world', (data: Parameters<WorldMoveHandler>[0] | null) => {
+    const worldMove = (data: Parameters<WorldMoveHandler>[0] | null) => {
         if (data && typeof data.name === 'string' && Number.isSafeInteger(data.sequence)) worldMoveHandlers.forEach(h => h(data));
+    };
+    socket.on('presence:world', worldMove);
+    // A batch is applied exactly like its moves one by one; one bad entry costs only itself.
+    socket.on('presence:worlds', (data: { moves?: Parameters<WorldMoveHandler>[0][] } | null) => {
+        if (Array.isArray(data?.moves)) data.moves.forEach(worldMove);
     });
     socket.on('presence:leave', (data: { names?: string[]; sector?: number } | null) => {
         if (!data?.names?.length) return;

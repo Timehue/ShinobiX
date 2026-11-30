@@ -37,6 +37,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'customTitle', 'profession', 'professionRank', 'professionXp', 'professionRespecUsed',
     // Wallet & currencies
     'ryo', 'bankRyo', 'lastBankInterestAt', 'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms',
+    'boneCharmClaimDays', 'petTrainingDustBoosts', 'storyTitle', 'academyIncidentSeen', 'academySectorVisited', 'academyFieldSeal',
     'auraStones', 'auraDust', 'mythicSeals', 'hollowShards',
     // Stats & progression ledger
     'xp', 'experience', 'stats', 'unspentStats', 'totalStatsTrained', 'rankTitle',

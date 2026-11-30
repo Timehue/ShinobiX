@@ -1,5 +1,5 @@
 import { GiScrollUnfurled } from "./icons/LightweightGameIcons";
-import { sectorContractObjective } from "../../../shared/sector-contracts";
+import { reactiveContractLine, sectorContractObjective } from "../../../shared/sector-contracts";
 import type { SectorContractStatus } from "../lib/sector-contract";
 
 /**
@@ -31,6 +31,8 @@ export function SectorContractCard({ status, busy, disabled = false, onClaim }: 
             {/* The objective is a sentence, not a field label — .sector-owner-line
                 <strong> is the panel's label slot and uppercases what it holds. */}
             <p className="sector-contract-objective">{sectorContractObjective(contract)}</p>
+            {/* Posted because the world reacted to this ground (it pays a premium). */}
+            {contract.reason && <p className="sector-contract-waiting">{reactiveContractLine(contract.reason)}</p>}
             {/* A night contract in daylight is not broken — it is waiting. Say so,
                 and only while it still matters (finished work claims at any hour). */}
             {contract.nightOnly && !status.acceptingWork && !status.claimed && !status.claimable && (

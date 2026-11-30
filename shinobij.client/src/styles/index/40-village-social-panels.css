@@ -488,6 +488,11 @@
 
 
 
+/* Village / Global room switch (owner request 2026-11-29). */
+.tavern-tabs { display: flex; gap: 6px; }
+.tavern-tabs button { min-height: 44px; padding: 0 16px; border: 1px solid #475569; border-radius: 8px; background: #0f172a; color: #e2e8f0; }
+.tavern-tabs .active { border-color: var(--gold); }
+
 .tavern-log {
     flex: 1;
     overflow-y: auto;

@@ -126,7 +126,10 @@ describe('GET /api/img for a prototype-named id', () => {
         const out = await call(imgHandler, 'GET', { id: 'constructor:x' }, {});
         assert.equal(out.statusCode, 404);
         const keysRead = [...get.mock.calls, ...hgetall.mock.calls].map((c) => String(c.arguments[0])).sort();
-        assert.deepEqual(keysRead, ['shared:images:misc', 'shared:img:constructor:x', 'shared:imgfields:misc']);
+        // The miss is answered from misc's memoised legacy id list (keys only), so
+        // the multi-MB misc rows are not read at all; nothing named after a
+        // function is read either way.
+        assert.deepEqual(keysRead, ['shared:img:constructor:x', 'shared:imgver:misc']);
     });
 });
 

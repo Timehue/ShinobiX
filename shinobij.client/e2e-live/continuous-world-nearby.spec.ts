@@ -28,7 +28,9 @@ test('quiet comparison measures incremental nearby visibility with one active ca
     const peer = page.locator(`.continuous-world-peer[title^="${driver.name} "]`), results = [];
     for (const enabled of [true, false]) {
         showNearby = enabled;
-        await expect(peer).toHaveCount(enabled ? 1 : 0);
+        // With the socket live the nearby poll is a 10 s reconcile (lib/world-seam-peers.ts),
+        // so a peer the reply stops naming leaves on the next reconcile, not within 2 s.
+        await expect(peer).toHaveCount(enabled ? 1 : 0, { timeout: 15_000 });
         const intervals = await page.evaluate(() => new Promise<number[]>(resolve => {
             const samples: number[] = [], start = performance.now(); let previous = start;
             const frame = (now: number) => { samples.push(now - previous); previous = now;
@@ -42,6 +44,38 @@ test('quiet comparison measures incremental nearby visibility with one active ca
     expect(errors).toEqual([]);
     await writeFile(info.outputPath('nearby-comparison.json'), JSON.stringify({ project: info.project.name, results, errors,
         scope: 'one active full-motion built-game camera; the neighbouring player remains server-owned; visibility-only response filtering for comparison' }, null, 2));
+});
+test('a walker over the border is pushed to the neighbouring sector without waiting for a poll', async ({ page, context, browser, request }, info) => {
+    // The push rides the socket; the plain live config runs without it (HTTP polling only).
+    test.skip(process.env.LIVE_E2E_REALTIME !== '1', 'needs the realtime layer: npm run test:e2e:live:realtime');
+    const viewerContext = await browser.newContext({ baseURL: String(info.project.use.baseURL), viewport: info.project.use.viewport,
+        isMobile: Boolean(info.project.use.isMobile), hasTouch: Boolean(info.project.use.hasTouch), reducedMotion: 'no-preference', serviceWorkers: 'block' });
+    try {
+        const driver = await actor(request, context, cursor(.2)), observer = await actor(request, viewerContext, cursor(.8));
+        expect(driver.sector).not.toBe(observer.sector);
+        const viewer = await viewerContext.newPage(), errors: string[] = [], polls: number[] = [];
+        for (const p of [page, viewer]) p.on('pageerror', error => errors.push(error.message));
+        viewer.on('request', r => { if (r.url().includes('/api/player/world-move') && r.method() === 'GET') polls.push(Date.now()); });
+        await open(page); await open(viewer);
+        const peer = viewer.locator(`.continuous-world-peer[title^="${driver.name} "]`);
+        await expect(peer).toBeVisible();
+        // Let the first reconcile settle, then move the driver along their own side of the seam.
+        await viewer.waitForTimeout(1_500);
+        const before = await peer.evaluate(el => (el as HTMLElement).style.transform);
+        const state = await (await request.get('/api/player/world-move', { headers: driver.headers })).json() as { sequence: number };
+        const pollsBefore = polls.length, movedAt = Date.now();
+        const moved = await (await request.post('/api/player/world-move', { headers: { ...driver.headers, 'Content-Type': 'application/json' },
+            data: { worldPosition: cursor(.05), expectedSequence: state.sequence } })).json() as { ok: boolean; sector: number };
+        expect(moved.ok).toBe(true);
+        expect(moved.sector, 'the driver stayed in their own sector').toBe(driver.sector);
+        await expect.poll(() => peer.evaluate(el => (el as HTMLElement).style.transform), { timeout: 4_000 }).not.toBe(before);
+        const arrivedAfter = Date.now() - movedAt;
+        // With the socket live the reconcile runs 10 s after the one made on opening, so a
+        // poll in this window would mean the position came from polling, not the push.
+        expect(polls.filter(at => at >= movedAt).length, 'the move arrived by push, not by the nearby poll').toBe(0);
+        expect(errors).toEqual([]);
+        await writeFile(info.outputPath('seam-push.json'), JSON.stringify({ arrivedAfterMs: arrivedAfter, pollsBefore, errors }, null, 2));
+    } finally { await viewerContext.close(); }
 });
 test('two clients remain visible across an invisible boundary with bounded polling and touch travel', async ({ page, context, browser, request }, info) => {
     const viewerContext = await browser.newContext({ baseURL: String(info.project.use.baseURL), viewport: info.project.use.viewport,

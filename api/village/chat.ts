@@ -15,6 +15,7 @@ import { rejectUnclaimedGuest } from '../_guest-gate.js';
 import { socialSurfacesLocked } from '../_guest-gate.js';
 import { kickVillageChat } from '../_realtime/notify.js';
 import { notifyTavernMentions } from './_tavern-mentions.js';
+import { isGlobalChatRoom } from '../../shared/chat-push.js';
 
 // A quoted reference to the message being replied to. Display-only — just the
 // original author + a short snippet so the client can render a quote block.
@@ -47,6 +48,8 @@ type ChatMessage = {
 const REPLY_SNIPPET_LIMIT = 140;
 
 const MAX_MESSAGES = 30; // hold the most recent 30 messages; the oldest drops as new ones arrive (count-based, no age expiry)
+// The whole server shares the Global room, so it keeps a longer tail.
+const GLOBAL_MAX_MESSAGES = 50;
 const KV_TTL_SECONDS = VILLAGE_CHAT_TTL_SECONDS; // the one TTL every writer of the key must use — see _chat-key.ts
 const chatKey = villageChatKey;
 
@@ -60,6 +63,8 @@ export function sameVillage(storedVillage: unknown, requestedVillage: unknown): 
 // gate runs once per member per message. It needs one string of the save, so it
 // reads that projection, not the whole row (avatar, inventory, jutsu, pets).
 async function memberCharacter(player: string, village: string): Promise<boolean> {
+    // The Global room has no membership: every signed-in player past the guest lock may read and post.
+    if (isGlobalChatRoom(village)) return true;
     const [row] = await readKvProjection(kv, [`save:${player}`], { village: ['character', 'village'] });
     return sameVillage(row?.village, village);
 }
@@ -261,7 +266,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // through and run unlocked rather than dropping the write.
             const updated = await withKvLock(key, async () => {
                 const existing = await kv.get<ChatMessage[]>(key) ?? [];
-                const next = [...existing, newMsg].slice(-MAX_MESSAGES);
+                const next = [...existing, newMsg].slice(-(isGlobalChatRoom(village) ? GLOBAL_MAX_MESSAGES : MAX_MESSAGES));
                 await kv.set(key, next, { ex: KV_TTL_SECONDS });
                 return next;
             });

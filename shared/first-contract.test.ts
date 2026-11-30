@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { offerFirstContract, readFirstContract, recordFirstContractActivity, firstContractReturnedLater } from './first-contract.js';
 import { applyAcademyNarrativeAction } from '../api/player/_academy-narrative.js';
 
-const rookie = { level: 2, onboardingStep: 'sectorReturn', academySectorVisited: true, academyFieldSeal: true, pets: [{ id: 'pet-1' }], hp: 72, ryo: 500 };
+const rookie = { level: 2, onboardingStep: 'sectorReturn', academySectorVisited: true, academyFieldSeal: true, academyTrialClaimed: true, pets: [{ id: 'pet-1' }], hp: 72, ryo: 500 };
 function action(character: Record<string, unknown>, next: Parameters<typeof applyAcademyNarrativeAction>[2], route?: unknown) {
     const result = applyAcademyNarrativeAction(character, {}, next, undefined, route);
     assert.equal(result.ok, true, JSON.stringify(result));

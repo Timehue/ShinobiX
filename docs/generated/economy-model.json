@@ -1268,6 +1268,42 @@
     },
     {
       "system": "shop",
+      "id": "epic-war-cuirass",
+      "currency": "ryo",
+      "amount": 54750,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "epic body"
+    },
+    {
+      "system": "shop",
+      "id": "epic-war-greaves",
+      "currency": "ryo",
+      "amount": 49500,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "epic legs"
+    },
+    {
+      "system": "shop",
+      "id": "epic-war-helm",
+      "currency": "ryo",
+      "amount": 45000,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "epic head"
+    },
+    {
+      "system": "shop",
+      "id": "epic-war-obi",
+      "currency": "ryo",
+      "amount": 46500,
+      "cadence": "per unit",
+      "authority": "api/pvp/_item-catalog.ts",
+      "notes": "epic waist"
+    },
+    {
+      "system": "shop",
       "id": "evo-stone-ascension",
       "currency": "fateShards",
       "amount": 400,
@@ -3193,6 +3229,42 @@
       "levelReq": 40,
       "baseCost": 100,
       "currency": "fateShards"
+    },
+    {
+      "id": "epic-war-cuirass",
+      "name": "Tempered War Cuirass",
+      "rarity": "epic",
+      "slot": "body",
+      "levelReq": 25,
+      "baseCost": 54750,
+      "currency": "ryo"
+    },
+    {
+      "id": "epic-war-greaves",
+      "name": "Tempered War Greaves",
+      "rarity": "epic",
+      "slot": "legs",
+      "levelReq": 25,
+      "baseCost": 49500,
+      "currency": "ryo"
+    },
+    {
+      "id": "epic-war-helm",
+      "name": "Tempered War Helm",
+      "rarity": "epic",
+      "slot": "head",
+      "levelReq": 25,
+      "baseCost": 45000,
+      "currency": "ryo"
+    },
+    {
+      "id": "epic-war-obi",
+      "name": "Tempered War Obi",
+      "rarity": "epic",
+      "slot": "waist",
+      "levelReq": 25,
+      "baseCost": 46500,
+      "currency": "ryo"
     },
     {
       "id": "evo-stone-ascension",

@@ -23,8 +23,15 @@
  *
  * Hosts announce from ACCEPTANCE, not from the opened session: the sealed start is
  * a network round-trip, and the VN trigger fires inside it.
+ *
+ * The AI host also claims a fight while its refresh-recovery probe is pending,
+ * from the first account render, so a passive trigger cannot paint over (or
+ * navigate away from) a fight that is about to resume. The host is code-split
+ * (components/fight-hosts.ts), so until it has announced once, a loaded account
+ * reads as that same claim. Its mount announces at once and takes over; nothing
+ * changes once it has.
  */
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export type SealedFightPresence = {
     /** A story-lane sealed fight (chapter boss / academy spar) is engaged. */
@@ -37,21 +44,30 @@ export type SealedFightPresence = {
     setAiFightOpen: (open: boolean) => void;
 };
 
-export function useSealedFightPresence(): SealedFightPresence {
+/** `accountLoaded`: a character is in state (the AI host's recovery claim covers it). */
+export function useSealedFightPresence(accountLoaded = false): SealedFightPresence {
     const [storyFightOpen, setStoryOpen] = useState(false);
     const [aiFightOpen, setAiOpen] = useState(false);
-    const sidesRef = useRef({ story: false, ai: false });
+    const [aiHostReported, setAiHostReported] = useState(false);
+    const sidesRef = useRef({ story: false, ai: false, aiReported: false, account: false });
     const engagedRef = useRef(false);
+    const recompute = useCallback(() => {
+        const s = sidesRef.current;
+        engagedRef.current = s.story || s.ai || (s.account && !s.aiReported);
+    }, []);
+    // A layout effect still runs before App's passive trigger effects in the same commit.
+    useLayoutEffect(() => { sidesRef.current.account = accountLoaded; recompute(); }, [accountLoaded, recompute]);
     const announce = useCallback((side: "story" | "ai", open: boolean, commit: (open: boolean) => void) => {
         sidesRef.current[side] = open;
-        engagedRef.current = sidesRef.current.story || sidesRef.current.ai;
+        if (side === "ai" && !sidesRef.current.aiReported) { sidesRef.current.aiReported = true; setAiHostReported(true); }
+        recompute();
         commit(open);
-    }, []);
+    }, [recompute]);
     const setStoryFightOpen = useCallback((open: boolean) => announce("story", open, setStoryOpen), [announce]);
     const setAiFightOpen = useCallback((open: boolean) => announce("ai", open, setAiOpen), [announce]);
     return {
         storyFightOpen,
-        sealedFightOpen: storyFightOpen || aiFightOpen,
+        sealedFightOpen: storyFightOpen || aiFightOpen || (accountLoaded && !aiHostReported),
         engagedRef,
         setStoryFightOpen,
         setAiFightOpen,

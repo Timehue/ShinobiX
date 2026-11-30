@@ -586,6 +586,23 @@ describe("save-conflict App and accessibility contracts", () => {
         assert.match(appSource, /function applyServerSnapshot\([^)]*opts: \{ authoritative\?: boolean \} = \{\}\)/);
     });
 
+    it("never lets a cached preview's save version refuse the real save", () => {
+        // After a server reset, backup restore or admin rollback the server's
+        // version is LOWER than the cached one. If the cache paint adopted its
+        // version, acceptVersionedSnapshot would refuse the real save and the
+        // player would keep playing the stale cached character.
+        assert.match(
+            appSource,
+            /if \(opts\.authoritative !== false && typeof incomingSaveVersion === "number"[^\n]*\) \{\s*latestSaveVersionRef\.current = adoptSaveVersion/,
+            "only an authoritative snapshot may adopt its save version",
+        );
+        assert.match(
+            appSource,
+            /applyServerSnapshot\(cachedPreview as ReturnType<typeof buildPlayerSavePayload>, \{ authoritative: false \}\)/,
+            "the login path's preview paint is a cache paint too",
+        );
+    });
+
     it("adopts the save version from every read of the player's OWN combat save", () => {
         // An own-character combat-save read settles elapsed state — a completed
         // journey, an expired Hollow Gate run — and can bump `_saveVersion`.

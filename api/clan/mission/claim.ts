@@ -17,7 +17,11 @@ import {
     clanMissionPointEligible,
     scaledClanXp,
     isClanMissionKey,
+    clanRosterMonthKey,
+    clanRosterTotals,
+    COUNTER_CLAN_MISSIONS,
     type ClanMissionKey,
+    type ClanRosterCounters,
 } from '../_mission-catalog.js';
 
 /*
@@ -50,6 +54,31 @@ const CLAIM_TTL = 10 * 24 * 60 * 60;
 
 function claimedSetKey(slug: string, weekKey: string): string { return `clan:missions-claimed:${slug}:${weekKey}`; }
 function claimLatchKey(slug: string, weekKey: string, key: ClanMissionKey): string { return `clan:mission-claimed:${slug}:${weekKey}:${key}`; }
+
+// Weekly by design (owner ruling 2026-11-29): a counter mission's claim records
+// the month's counters it used, keyed by clan + month + mission, with the week it
+// was set. The next week's claim then needs a full target of new progress.
+type ClaimBaseline = { week: string; totals: ClanRosterCounters };
+const BASELINE_TTL = 40 * 24 * 60 * 60;
+function baselineKey(slug: string, month: string, key: ClanMissionKey): string { return `clan:mission-baseline:${slug}:${month}:${key}`; }
+function cleanBaseline(value: unknown): ClaimBaseline | null {
+    const raw = value as { week?: unknown; totals?: Record<string, unknown> } | null;
+    if (!raw || typeof raw.week !== 'string' || !raw.totals) return null;
+    const n = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+    return { week: raw.week, totals: { battle: n(raw.totals.battle), mission: n(raw.totals.mission), event: n(raw.totals.event) } };
+}
+
+/** Counter missions whose new progress since their last claim this month is still short of the target. */
+async function awaitingNewProgress(slug: string, clan: Record<string, unknown> | null, now: number): Promise<ClanMissionKey[]> {
+    if (!clan) return [];
+    const month = clanRosterMonthKey(now);
+    const keys = COUNTER_CLAN_MISSIONS.filter((key) => key !== 'hush'); // hush also reads territory guards
+    const rows = await kv.mget<unknown[]>(...keys.map((key) => baselineKey(slug, month, key))).catch(() => [] as unknown[]);
+    return keys.filter((key, i) => {
+        const baseline = cleanBaseline(rows[i]);
+        return !!baseline && clanMissionProgressServer(clan, String(clan.name ?? ''), [], key, now, baseline.totals) < CLAN_MISSION_TARGETS[key];
+    });
+}
 
 type ClanMissionMember = {
     name?: string;
@@ -115,6 +144,9 @@ async function readClaimed(slug: string, weekKey: string): Promise<ClanMissionKe
         kv.get<Record<string, unknown>>(clanRecordKey(slug)),
     ]);
     const claimed = Array.isArray(raw) ? raw.filter(isClanMissionKey) : [];
+    // A mission paid in an earlier week stays "claimed" until new progress
+    // reaches its target again, so the Claim button shows exactly when it pays.
+    for (const key of await awaitingNewProgress(slug, clan, Date.now())) if (!claimed.includes(key)) claimed.push(key);
     // The listing is a projection. Repair a missed listing write from positive
     // shared credit plus the final receipt, never from a pending intent alone.
     for (const proof of clan ? missionProofs(clan) : []) {
@@ -187,14 +219,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const outcome = await withKvLock(clanSaveKey, async () => {
             const clanRec = await kv.get<Record<string, unknown>>(clanSaveKey);
             if (!clanRec) return { ok: false as const, status: 404, error: 'Clan not found.' };
+            const now = Date.now();
+            const counterMission = COUNTER_CLAN_MISSIONS.includes(missionKey);
+            const bKey = baselineKey(slug, clanRosterMonthKey(now), missionKey);
+            const baseline = counterMission ? cleanBaseline(await kv.get<unknown>(bKey)) : null;
 
-            return settleMissionCredit(clanRec, {
+            const settled = await settleMissionCredit(clanRec, {
                 clanKey: clanSaveKey, key: claimLatchKey(slug, weekKey, missionKey),
                 fingerprint: `clan-mission:${slug}:${weekKey}:${missionKey}`,
                 weekKey, missionKey, ttlSeconds: CLAIM_TTL,
                 prepare: () => {
                     const land = coastClaim ? [...territories, { ownerClan: String(clanRec.name ?? clan), sector: coastClaim.sector, guards: [] }] : territories;
-                    const progress = clanMissionProgressServer(clanRec, String(clanRec.name ?? clan), land, missionKey);
+                    const progress = clanMissionProgressServer(clanRec, String(clanRec.name ?? clan), land, missionKey, now, baseline?.totals);
                     if (progress < CLAN_MISSION_TARGETS[missionKey]) return null;
                     const members = Array.isArray(clanRec.members) ? clanRec.members.length : 0;
                     return {clanXp: scaledClanXp(reward.clanXp, members), treasury: reward.treasury ?? {},
@@ -202,6 +238,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         pointMembers: pointEligibleMembers(clanRec, String(clanRec.name ?? clan), land, missionKey)};
                 },
             });
+            // A new week's claim records what it used. A replay inside the same week
+            // keeps the first record, so it never erases progress made since.
+            if (settled.ok && counterMission && baseline?.week !== weekKey) {
+                await kv.set(bKey, { week: weekKey, totals: clanRosterTotals(clanRec, now) }, { ex: BASELINE_TTL })
+                    .catch((error) => console.error('[clan/mission/claim] baseline write failed', safeLogValue(String(error))));
+            }
+            return settled;
         }, { failClosed: true });
 
         if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });

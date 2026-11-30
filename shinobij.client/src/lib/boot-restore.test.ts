@@ -107,10 +107,48 @@ for (const phase of ["guest", "retry"] as const) {
     });
 }
 
-test("a rejected request retains rejection while clearing the timer and completing the current gate", async () => {
+test("a rejected request takes the failure path instead of completing the gate", async () => {
     const f = fixture(), pending = f.run();
     f.first.reject(new Error("offline")); f.lock.resolve({ id: "fight" });
-    await assert.rejects(pending, /offline/);
+    await pending;
     assert.deepEqual(f.applied, []);
-    assert.deepEqual(f.events, ["settled", "cancel-timeout", "complete"]);
+    assert.deepEqual(f.events, ["failure", "settled", "cancel-timeout"]);
+});
+
+test("a snapshot that throws while applying takes the failure path", async () => {
+    const generation = { current: 0 };
+    const scope = beginSessionLoad(generation, "Shinobi");
+    const events: string[] = [];
+    await restoreAccountFromServer({
+        accountName: "Shinobi", scope,
+        pullSave: async () => saved(),
+        fetchBattleLock: async () => null,
+        resumeGuest: async () => null,
+        applySnapshot: () => { events.push("apply"); throw new TypeError("malformed save"); },
+        onFailure: () => { scope.retire(); events.push("failure"); },
+        onTimeout: () => { events.push("timeout"); },
+        onSettled: () => { events.push("settled"); },
+        onComplete: () => { events.push("complete"); },
+        scheduleTimeout: () => () => { events.push("cancel-timeout"); },
+    });
+    assert.deepEqual(events, ["apply", "failure", "settled", "cancel-timeout"]);
+});
+
+test("a throw after the restore was superseded does not fail the newer session", async () => {
+    const generation = { current: 0 };
+    const scope = beginSessionLoad(generation, "Shinobi");
+    const events: string[] = [];
+    await restoreAccountFromServer({
+        accountName: "Shinobi", scope,
+        pullSave: async () => { beginSessionLoad(generation, "Other"); throw new Error("offline"); },
+        fetchBattleLock: async () => null,
+        resumeGuest: async () => null,
+        applySnapshot: () => { events.push("apply"); },
+        onFailure: () => { events.push("failure"); },
+        onTimeout: () => { events.push("timeout"); },
+        onSettled: () => { events.push("settled"); },
+        onComplete: () => { events.push("complete"); },
+        scheduleTimeout: () => () => { events.push("cancel-timeout"); },
+    });
+    assert.deepEqual(events, ["settled", "cancel-timeout"]);
 });

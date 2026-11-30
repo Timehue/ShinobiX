@@ -15,6 +15,7 @@ import { readKvProjection } from '../_storage-projection.js';
 import { publicAchievementRecord } from '../achievements/_public.js';
 import { sectorSleepers } from './_sector-sleepers.js';
 import { isWildSector } from '../../shared/sector-geo.js';
+import { rosterReply } from './_roster-delta.js';
 
 const FULL_ROSTER_CACHE_KEY = 'player:roster:full';
 const FULL_ROSTER_CACHE_TTL_MS = 60_000;
@@ -27,9 +28,8 @@ const FULL_ROSTER_CACHE_TTL_MS = 60_000;
 // the roster never returns own-save data, so we can safely strip everything
 // here.
 //
-// Blacklist (not whitelist) because the field set grows as new features land
-// and a forgotten whitelist entry would silently break opponent rendering.
-// Keep this list aligned with the "sensitive" half of save/[name].ts's
+// Since 2026-11-29 the roster sends only ROSTER_PUBLIC_CHAR_FIELDS (below);
+// this strip list stays as a second fence that always wins. Keep it aligned with the "sensitive" half of save/[name].ts's
 // COMBAT_STRIP_CHAR_FIELDS — anything that hands an attacker scouting info
 // (jutsu, equipment, stats) OR an economic target (currencies, inventory)
 // belongs here.
@@ -60,7 +60,8 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     'questLog', 'bankLog',
     'totalMissionsCompleted', 'totalStatsTrained',
     // Story-only persistence
-    'storyTraits', 'storyTitle', 'storyProgress',
+    // storyTitle is public since 2026-11-29 (owner ruling).
+    'storyTraits', 'storyProgress',
     'defeatedAiIds', 'elderFocus', 'examsPassed',
     'elderWinDays', 'elderRankedWinReceipts',
     'triggeredEvents',
@@ -78,24 +79,58 @@ const ROSTER_STRIP_CHAR_FIELDS = new Set<string>([
     'lastBankInterestAt',
     'creatorAis', 'creatorEvents', 'creatorMissions', 'creatorRaids', 'creatorCards',
     'createdAt', 'professionChosenAt', 'professionRespecUsed',
+    // Idempotency receipts and settlement bookkeeping: they only grow with play,
+    // no other player's screen reads them, and every client downloads the whole
+    // roster every minute (full-game audit 2026-11-29, P8).
+    'redeemedDungeonRuns', 'redeemedHollowGateRuns', 'redeemedCrafts', 'redeemedNamedForges',
+    'redeemedWandererQuests', 'redeemedQuestbookRuns', 'redeemedAwakeningActions',
+    'tournamentWinReceipts', 'sunscarExchangeReceipts', 'riftQuestBossReceipt',
+    'petBreedingReceipts', 'petBreedingHatchReceipts', 'petBreedingProgressReceipts',
+    'raidProgressionSettlements', 'serverFreeDungeonProbeReceipts', 'serverFieldMissionRuns',
+    'pendingGatherFinds', 'pendingCombatMissionClaims', 'expeditionStartAllowance', 'petExpeditionLog',
+    'wandererCooldowns', 'wandererMoves', 'wandererMemories',
 ]);
 
-// Pet entries: keep enough for the arena to use the OPPONENT'S actual
-// level-scaled stats (not the rarity-base template) AND for
-// isPetOnExpedition() to work for opponent pets. Without hp/attack/
-// defense/speed/jutsus, the client's normalizePet() backfills from
-// the petPool template — which uses base rarity stats, NOT level-
-// scaled — so every opponent pet fights at base stats regardless of
-// training. The metagame concern from the audit is real but secondary
-// to "opponent pets actually fight at their actual level". expedition
-// is a {expeditionId, endsAt} stamp — not sensitive, just needed for
-// the "available to battle" filter.
-const PET_PUBLIC_FIELDS = new Set<string>([
-    'id', 'name', 'image', 'rarity', 'level', 'element', 'trait', 'species',
-    'hp', 'attack', 'defense', 'speed',
-    'jutsus', 'xp', 'unlockedForPve',
-    'expedition',
+// Owner ruling 2026-11-29 (audit P8): the roster sends ONLY these character
+// fields. It used to send everything except a strip list, so a new private
+// field leaked until someone remembered to list it. Each field here is read by
+// another player's screen (directory, chat cards, profile, leaderboards, seats,
+// hospital list, sector sleepers). A new DISPLAY field must be added here, or
+// other players will not see it. Gear, jutsu, stats and the bloodline's build
+// stay private; the bloodline shows as `publicBloodline` (name and lore only).
+const ROSTER_PUBLIC_CHAR_FIELDS = new Set<string>([
+    'name', 'accountName', 'level', 'village', 'specialty', 'rank', 'rankTitle',
+    'customTitle', 'customTitleStyle', 'customTitleIcon', 'storyTitle',
+    'avatarImage', 'starterWorldModel', 'playerModel',
+    'clan', 'clanFounder', 'profession', 'professionRank', 'professionXp',
+    'rankedRating', 'rankedWins', 'rankedLosses', 'petRankedRating',
+    'totalPvpKills', 'totalPetWins', 'totalEndlessTowerWins', 'totalVillageRaids',
+    'totalTournamentsCompleted', 'warsWon', 'warMvpCount', 'lifetimeWarDamage',
+    'battleTowerBestFloor', 'battleTowerRating', 'loginStreak',
+    'equippedDiscipline', 'bloodline', 'element', 'elements', 'legacy',
+    'nindo', 'nindoBg', 'unlockedAchievements', 'achievementUnlockedAt',
+    'hospitalized', 'hospitalizedAt', 'hospitalizedUntil', 'hp', 'maxHp',
+    'pets',
 ]);
+
+// Pet entries show looks only (owner ruling 2026-11-29). No fight reads an
+// opponent's pet stats from the roster: pet fights take the challenge payload
+// or load the opponent's save on the server. `expedition` and `unlockedForPve`
+// stay for the "available to battle" counts.
+const PET_PUBLIC_FIELDS = new Set<string>([
+    'id', 'name', 'image', 'rarity', 'level', 'element', 'species', 'paletteVariantId',
+    'unlockedForPve', 'expedition',
+]);
+
+const BLOODLINE_LORE_MAX = 600;
+/** The equipped bloodline's name and lore, never its jutsu, rank or points. */
+export function publicBloodline(savedBloodlines: unknown, equippedId: unknown): { name: string; lore?: string } | undefined {
+    if (!Array.isArray(savedBloodlines) || typeof equippedId !== 'string' || !equippedId) return undefined;
+    const found = savedBloodlines.find((b) => b && typeof b === 'object' && (b as { id?: unknown }).id === equippedId) as { name?: unknown; lore?: unknown } | undefined;
+    if (!found || typeof found.name !== 'string' || !found.name) return undefined;
+    const lore = typeof found.lore === 'string' ? found.lore.slice(0, BLOODLINE_LORE_MAX) : '';
+    return lore ? { name: found.name, lore } : { name: found.name };
+}
 function projectPet(p: unknown): unknown {
     if (!p || typeof p !== 'object') return p;
     const src = p as Record<string, unknown>;
@@ -129,6 +164,9 @@ function rosterProjection(character: unknown): unknown {
     const src = character as Record<string, unknown>;
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(src)) {
+        if (!ROSTER_PUBLIC_CHAR_FIELDS.has(k)) continue;
+        // Kept as a second fence: a field on the public list that ever becomes
+        // private belongs in the strip list, and the strip list wins.
         if (ROSTER_STRIP_CHAR_FIELDS.has(k)) continue;
         // Belt-and-suspenders: drop anything that looks sensitive by name even
         // if it's not in the explicit strip list (future-field leak guard).
@@ -187,10 +225,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Intentionally unauthenticated — StartScreen renders the public
     // leaderboard pre-login. The security boundary for this endpoint is
-    // `rosterProjection` below, NOT an auth gate. Anything sensitive
-    // (ryo, inventory, jutsu, stats, currencies, daily ledgers) MUST be
-    // listed in ROSTER_STRIP_CHAR_FIELDS — and pet entries get their own
-    // PET_PUBLIC_FIELDS whitelist before going out.
+    // `rosterProjection` below, NOT an auth gate: only the fields in
+    // ROSTER_PUBLIC_CHAR_FIELDS go out, and pet entries get their own
+    // PET_PUBLIC_FIELDS whitelist.
 
     try {
         if (req.query.sector !== undefined) {
@@ -241,6 +278,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     character: ['character'], currentSector: ['currentSector'],
                     currentBiome: ['currentBiome'], pendingTravel: ['pendingTravel'],
                     worldGeoV: ['worldGeoV'], _saveAt: ['_saveAt'], _regenAt: ['_regenAt'],
+                    // Only for the equipped bloodline's public name and lore.
+                    savedBloodlines: ['savedBloodlines'],
                 }),
                 battleLockFlagsForPlayers(registryKeys),
                 kv.mget<unknown[]>(...travelLeaseKeys),
@@ -282,10 +321,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // Presence is deliberately slim and client-reported. Derive the
                     // public achievement display from the authoritative save instead.
                     Object.assign(character, publicAchievementRecord(fullChar));
-                    for (const k of ['nindo', 'nindoBg']) {
+                    for (const k of ['nindo', 'nindoBg', 'storyTitle']) {
                         const v = fullChar[k];
                         if (typeof v === 'string' && v) (character as Record<string, unknown>)[k] = v;
                     }
+                    const bloodline = publicBloodline((rawSave as Record<string, unknown> | null)?.savedBloodlines, fullChar.equippedBloodlineId);
+                    if (bloodline) (character as Record<string, unknown>).publicBloodline = bloodline;
                     // Hospital admission is server-owned and lives only in the
                     // save; the slim presence character cannot carry it. Without
                     // this an ONLINE patient's row said nothing about the stay —
@@ -431,7 +472,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // player-visible. `stale-while-revalidate` keeps the edge serving instantly
         // while it refreshes in the background.
         res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=30');
-        return res.status(200).json({ players: cachedPlayers });
+        // `?since=<rev>`: only the rows changed since that build (api/player/_roster-delta.ts).
+        return res.status(200).json(rosterReply(cachedPlayers, req.query.since));
     } catch (err) {
         console.error('[roster]', err);
         return res.status(500).json({ error: 'Internal server error.' });

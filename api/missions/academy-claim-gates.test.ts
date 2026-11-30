@@ -203,7 +203,10 @@ describe('hunt claims roll their drops on every claim (owner A2 / A3)', () => {
                 await seedReadyHunt(player, `academygateproof${i}`, {});
                 const out = await post(player, { missionType: 'hunt', missionId: HUNT });
                 assert.equal(out.body?.applied, true, JSON.stringify(out.body));
-                assert.deepEqual((out.body?.reward as Record<string, unknown>).currency, { ...catalogRow, fateShards: 1, auraStones: 1 });
+                // Bone Charms pay once per claim type per UTC day (owner ruling
+                // 2026-11-29, audit E5); the rolled drops still pay every hunt.
+                const boneCharms = i === 0 ? catalogRow?.boneCharms : 0;
+                assert.deepEqual((out.body?.reward as Record<string, unknown>).currency, { ...catalogRow, boneCharms, fateShards: 1, auraStones: 1 });
             }
         });
         const character = await saved(player);

@@ -158,15 +158,63 @@ function parseSessionEpoch(value: unknown): number {
     return epoch;
 }
 
+/*
+ * Session-epoch cache (owner-approved 2026-11-29, full-game audit P2).
+ *
+ * Every token-authenticated request read `auth-session:<name>` from Postgres,
+ * uncached: at 200 players that was 200+ reads a second before any handler
+ * work. Railway runs ONE process, and the only production writer of the epoch
+ * is rotatePlayerSessionEpoch below, which updates this cache the moment it
+ * rotates. So a revocation (sign-out of other devices, password change, ban
+ * follow-up, account deletion, guest sweep) still takes effect at once here.
+ *
+ * The accepted risk: during a deploy overlap a SECOND process may serve a
+ * revoked token for up to SESSION_EPOCH_CACHE_MS. Storage errors still fail
+ * closed (nothing is cached on a failed read).
+ *
+ * A read that started before a rotation must not write the old epoch back after
+ * it, so each rotation bumps a per-name generation that a pending read checks.
+ *
+ * Off inside the node:test runner (it sets NODE_TEST_CONTEXT in every test
+ * process) and under NODE_ENV=test, unless SHINOBIX_SESSION_EPOCH_CACHE=1: many
+ * security tests write the epoch row directly and expect the very next request
+ * to see it. api/_auth-epoch-cache.test.ts turns it on and pins its behaviour.
+ */
+export const SESSION_EPOCH_CACHE_MS = 10_000;
+const epochCache = new Map<string, { epoch: number; at: number }>();
+const epochRotations = new Map<string, number>();
+const epochCacheEnabled = () => process.env.SHINOBIX_SESSION_EPOCH_CACHE === '1'
+    || (!process.env.NODE_TEST_CONTEXT && process.env.NODE_ENV !== 'test');
+const EPOCH_CACHE_MAX = 20_000;
+
 /** Read the current per-account epoch. Missing keys are legacy epoch 0. */
 export async function readPlayerSessionEpoch(name: string): Promise<number> {
-    return parseSessionEpoch(await kv.get<unknown>(playerSessionEpochKey(name)));
+    if (!epochCacheEnabled()) return parseSessionEpoch(await kv.get<unknown>(playerSessionEpochKey(name)));
+    const key = safeName(name), now = Date.now(), hit = epochCache.get(key);
+    if (hit && now >= hit.at && now - hit.at < SESSION_EPOCH_CACHE_MS) return hit.epoch;
+    const generation = epochRotations.get(key) ?? 0;
+    const epoch = parseSessionEpoch(await kv.get<unknown>(playerSessionEpochKey(name)));
+    if ((epochRotations.get(key) ?? 0) === generation) {
+        if (epochCache.size >= EPOCH_CACHE_MAX) epochCache.clear();
+        epochCache.set(key, { epoch, at: now });
+    }
+    return epoch;
 }
+
+/** Tests only. */
+export function __resetSessionEpochCacheForTests(): void { epochCache.clear(); epochRotations.clear(); }
 
 /** Atomically revoke existing tokens and return the new epoch. */
 export async function rotatePlayerSessionEpoch(name: string): Promise<number> {
+    const key = safeName(name);
+    // Invalidate before the write too: a request racing the increment must not
+    // keep serving the old epoch from the cache.
+    epochRotations.set(key, (epochRotations.get(key) ?? 0) + 1);
+    epochCache.delete(key);
     const epoch = await kv.incr(playerSessionEpochKey(name));
     const parsed = parseSessionEpoch(epoch);
+    epochRotations.set(key, (epochRotations.get(key) ?? 0) + 1);
+    if (epochCacheEnabled()) epochCache.set(key, { epoch: parsed, at: Date.now() });
     // Every rotation revokes old tokens; close the live sockets too, or one
     // opened with a revoked token keeps working (see disconnectPlayerSockets).
     // Deferred a tick so the caller's reply, which carries the new token,

@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import { useState, useCallback, useEffect } from "react";
 import { villages } from "../data/sectors";
+import { GLOBAL_CHAT_ROOM } from "../../../shared/chat-push";
 import { isPlayerModel, type PlayerModel } from "../lib/player-model";
 import { ModerationModelReport } from "../components/ModerationModelReport";
 import { AvatarModelOperations } from "../components/AvatarModelOperations";
@@ -406,6 +407,8 @@ export function ModerationPanel({ adminPw }: { adminPw: string }) {
                     <select value={chatVillage} onChange={(e) => { setChatVillage(e.target.value); if (e.target.value) void loadVillageChat(e.target.value); }} style={{ padding: "0.4rem", flex: 1 }}>
                         <option value="">— Choose a village —</option>
                         {villages.map(v => <option key={v} value={v}>{v}</option>)}
+                        {/* The server-wide tavern room shares the same chat endpoint and delete action. */}
+                        <option value={GLOBAL_CHAT_ROOM}>{GLOBAL_CHAT_ROOM}</option>
                     </select>
                     <button onClick={() => loadVillageChat(chatVillage)} disabled={!chatVillage || loading}>Refresh</button>
                 </div>
