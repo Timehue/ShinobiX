@@ -16,7 +16,7 @@ import { petScenicPortraitImage } from '../lib/pet-scenic-portrait';
 import { journeyBattlePlace } from '../lib/journey-battle-place';
 import { PET_SCENIC_PORTRAITS } from '../lib/pet-portrait-assets.generated';
 import { JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, WICK_HOLLOW_COPY, earnedJourneyLevel, encounterGreeting, hasAllJourneyNotes, journeyBattleFormat, journeyEncounter, journeyHasSeal, validJourneyPartySize, journeyMayFight, journeyRoadNote, keeperMemory, resolveJourneyParty, winningJourneyLevels, type JourneyChoice, type JourneyProgress } from '../../../shared/first-pact-journey';
-import { fieldCompanionHome, journeyArea, journeyWindowScene, offeredJourneyDrill, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, walkingExitTile, type JourneySite } from '../../../shared/first-pact-journey-world';
+import { fieldCompanionHome, journeyArea, journeyWindowScene, offeredJourneyDrill, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, openSill, walkingExitTile, type JourneySite } from '../../../shared/first-pact-journey-world';
 import sceneBookUrl from '../../../shared/first-pact-scenes.json?url&no-inline';
 import JourneyMap from './first-pact/JourneyMap';
 import { JourneyAtlas } from './first-pact/JourneyAtlas';
@@ -291,11 +291,13 @@ function Journey(props:Props){
         const defaults=available.filter(o=>o.owned).slice(0,FIRST_PACT_TEAM_SIZE).map(o=>o.key);
         setOrder(p.party.length?p.party:defaults);setPanel('party');
     }
-    async function inspect(s:JourneySite){
+    async function inspect(s:JourneySite,through=false){
         const current=latest.current?.progress.journey;if(!current||lock.current)return;
         setSite(s);setError('');
         if(s.kind==='door'){
-            if(walkingExitTile(journeyArea(current.position.area)!,s)&&siteAvailable(s,current)){
+            // Walking into a wall door, or tapping it, goes through. Interact beside one still asks.
+            const here=journeyArea(current.position.area)!;
+            if((through?walkingExitTile(here,s):openSill(here,s))&&siteAvailable(s,current)){
                 await act('interact',{site:s.id});
             }else setPanel('talk');
             return;
@@ -575,7 +577,7 @@ function Journey(props:Props){
             speaker={panel==='talk'||panel==='rest'||panel==='formation'?site??undefined:undefined}
             sharedImages={sharedImages} self={{name:character.name,avatarImage:character.avatarImage,playerModel:character.playerModel,starterWorldModel:readStarterWorldModel(character.starterWorldModel,character.avatarImage)}}
             peers={roster?.area===area.id?roster.travelers:[]}
-            onWalk={tiles=>act('walk',{tiles})} onSite={s=>void inspect(s)} onPeer={p=>{setPeer(p.name);setInviteSent('');setPanel('traveler');}}/>
+            onWalk={tiles=>act('walk',{tiles})} onSite={(s,through)=>void inspect(s,through)} onPeer={p=>{setPeer(p.name);setInviteSent('');setPanel('traveler');}}/>
         {roadCue&&worldNotice&&!activeScene&&<p className="journey-field-reply" role="status">{roadCue}</p>}
         <div className="journey-status"><span>{seals} / 6 seals</span>{j.party.length&&!j.lobbyReturn
             ?<button type="button" className="journey-party-link" onClick={event=>{

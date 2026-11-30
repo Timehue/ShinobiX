@@ -90,7 +90,7 @@ function JourneyModel({actor,register,...props}:ComponentPropsWithoutRef<typeof 
     return <SectorModelFigure {...props} canvasFrames ref={attach}/>;
 }
 type Props={journey:JourneyProgress;mark?:ReturnType<typeof localAtlasMark>;speaker?:JourneySite;locked:boolean;self:Appearance & {avatarImage?:string};sharedImages:Record<string,string>;peers?:JourneyPeer[];
-    onWild:(slot:number)=>void;onWalk:(tiles:Tile[])=>Promise<JourneyProgress|null>;onSite:(site:JourneySite)=>void;onPeer:(peer:JourneyPeer)=>void};
+    onWild:(slot:number)=>void;onWalk:(tiles:Tile[])=>Promise<JourneyProgress|null>;onSite:(site:JourneySite,through?:boolean)=>void;onPeer:(peer:JourneyPeer)=>void};
 export default function JourneyMap(props:Props){
     const canvas=useRef<HTMLCanvasElement>(null),live=useRef(props),view=useRef<View>({area:'',left:0,top:0,size:32,stepX:32});
     const modelBase=useWorldModelArtBase(),gaits=usePlayerGaits(),style=useSprintStyle();
@@ -136,6 +136,8 @@ export default function JourneyMap(props:Props){
     const rendered=useRef({area:'',x:0,y:0});
     const footstep=useRef<Stride|null>(null);
     const selfLook=useRef<Tile|undefined>(undefined);
+    // A tap on a door goes through it on arrival. Interact (E) beside one asks first.
+    const tapped=useRef(false);
     const meeting=useRef<{site:JourneySite;at:Tile;start:number;steps:number} | null>(null);
     const faceHandler=useCallback((site:JourneySite|undefined,at:Tile,start:number)=>{
         if(!site?.watch){meeting.current=null;selfLook.current=undefined;return 0;}
@@ -225,12 +227,12 @@ export default function JourneyMap(props:Props){
                         if(live.current.locked||live.current.journey.position.area!==area.id)break;
                         stopWalking();
                     }
-                    live.current.onSite(arrival);break;
+                    live.current.onSite(arrival,arrival===exit);break;
                 }
             }
             const arrived=destination.current;
             if(mounted.current&&!live.current.locked&&arrived&&journeyArea(j.position.area)?.sites.includes(arrived)&&
-                visibleJourneySite(arrived,j)&&journeySiteDistance(arrived,[j.position.x,j.position.y])<=1)live.current.onSite(arrived);
+                visibleJourneySite(arrived,j)&&journeySiteDistance(arrived,[j.position.x,j.position.y])<=1)live.current.onSite(arrived,tapped.current);
         }finally{destination.current=null;footstep.current=null;walking.current=false;}
     },[faceHandler,stopWalking]);
     const approachPosition=useCallback(()=>{
@@ -238,9 +240,10 @@ export default function JourneyMap(props:Props){
         const p=stride?.area===saved.area?stride:saved;
         return [p.x,p.y] as Tile;
     },[]);
-    const inspectNearbySite=useCallback((site:JourneySite)=>{
+    const inspectNearbySite=useCallback((site:JourneySite,through=false)=>{
         if(live.current.locked)return;
-        if(!walking.current){live.current.onSite(site);return;}
+        tapped.current=through;
+        if(!walking.current){live.current.onSite(site,through);return;}
         // Stop at this stride. The confirmed landing decides whether the site opens.
         stopWalking();
         destination.current=site;footstep.current?.release?.();
@@ -258,7 +261,7 @@ export default function JourneyMap(props:Props){
             if(!ahead)return;
             const route=walkToSite(a,j,position,ahead).steps;
             if(!route.length)return;
-            stopWalking();destination.current=ahead;pending.current=route;void step();
+            stopWalking();tapped.current=false;destination.current=ahead;pending.current=route;void step();
         }
     },[approachPosition,inspectNearbySite,step,stopWalking]);
     useLayoutEffect(()=>{
@@ -389,7 +392,7 @@ export default function JourneyMap(props:Props){
             const lights=paintedRoom||fittedField||wharf||grove?artwork('slipway-light'):null;
             const shade=(x:number,y:number,width:number,height:number)=>{if(lights)floodbellLight(c,lights,0,x-width*.2,y-height*.16,width,height,.68);};
             const figures:FigureBounds[]=[];
-            const captions:{text:string;x:number;y:number;distance:number}[]=[];
+            const captions:{text:string;x:number;y:number;distance:number;site?:JourneySite}[]=[];
             const mask=journeyWalkMask(a,restored);
             const ridge=plan&&(plan.rows[0].includes('*')||a.id==='west-shaft');
             const terrain=cave?null:artwork(room&&!ridge&&!aboard?'terrain':'field-ground');
@@ -918,7 +921,10 @@ export default function JourneyMap(props:Props){
                     const kitchenLane=a.id==='lanternwood-town' && (s.target?.area==='siv-kitchen'||s.target?.area==='lanternwood-rest');
                     const lockedLanding=a.id==='floodbell-town' && s.kind==='door' && !siteAvailable(s,j);
                     const workDoor=s.target?.area==='rescue-skiff'||a.id==='reedglass-town'&&s.target?.area==='rag-mill'||a.id==='embervault-town'&&s.target?.area==='west-shaft';
-                    if(distance<(watch?7.1:room?1.4:3.1) || !room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance});
+                    // A room's way out, and a window or notice with no figure to tap, is named
+                    // from as far as E reaches for it. Its label is then the touch target.
+                    const bare=s.kind==='door'||!figures.some(f=>f.site===s);
+                    if(distance<(watch?7.1:room&&!bare?1.4:3.1) ||!room&&s.kind==='door'&&!kitchenLane&&!lockedLanding&&!workDoor)captions.push({text:caption,x:xx,y:captionY,distance,site:s});
                 }});
             }
             nearbyWild.current=undefined;
@@ -1013,6 +1019,8 @@ export default function JourneyMap(props:Props){
                     const rows=[caption.y,...overlaps.flatMap(r=>[r.top-14,r.bottom+14])].sort((a,b)=>Math.abs(a-caption.y)-Math.abs(b-caption.y));
                     const y=rows.find(y=>y>=12&&y<=h-12&&Math.abs(y-caption.y)<=figureHeight+24&&overlaps.every(r=>y+12<r.top||y-12>r.bottom));
                     if(y===undefined)continue;
+                    // A label is drawn above what it names. A tap on the words selects that site.
+                    if(caption.site)figures.push({left,right,top:y-11,bottom:y+11,site:caption.site});
                     if(meadow||lampWalk||fieldKit||wharf){
                         c.lineWidth=3;c.strokeStyle='#322b25';c.strokeText(caption.text,x,y);c.fillStyle='#fff0d4';c.fillText(caption.text,x,y);
                         occupied.push({left,right,top:y-11,bottom:y+11});break;
@@ -1103,8 +1111,8 @@ export default function JourneyMap(props:Props){
                 return;
             }
             const from=approachPosition();
-            if(site&&journeySiteDistance(site,from)<=1){inspectNearbySite(site);return;}
-            stopWalking();destination.current=site??null;
+            if(site&&journeySiteDistance(site,from)<=1){inspectNearbySite(site,true);return;}
+            stopWalking();tapped.current=true;destination.current=site??null;
             pending.current=site?walkToSite(a,j,from,site).steps:
                 pathTo(a,journeyWalkMask(a,journeyHasSeal(j,a.district)),from,tile,localWalkBarrier(a,j));
             void step();

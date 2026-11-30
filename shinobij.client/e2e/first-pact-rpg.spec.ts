@@ -2267,6 +2267,52 @@ test('road landmarks lead from the fork to six inhabited detours',async({page},i
     }
 });
 
+test('walking into the Floodbell gateway enters the shrine and walking onto its mat leaves again',async({page,isMobile})=>{
+    const save=uiAuditSave();
+    save.character={...save.character,level:50};
+    await installUiAuditRuntime(page,save);
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    const choices=journeyLoanChoices(),party=choices.map(p=>p.key),progress=createFirstPactProgress();
+    const town=journeyArea('floodbell-town')!,shrine=journeyArea('floodbell-shrine')!;
+    const gate=town.sites.find(s=>s.target?.area===shrine.id)!,mat=shrine.sites.find(s=>s.target?.area===town.id)!;
+    const acolytes=['floodbell-handler','floodbell-acolyte-a','floodbell-acolyte-b'];
+    progress.journey={...newJourney(),scene:null,party,scenes:['wake','doorstep','floodbell-entry'],cleared:acolytes,
+        position:{area:town.id,x:gate.tile[0],y:gate.tile[1]+2}};
+    const crossed:string[]=[];
+    await page.route('**/api/first-pact/state',route=>{
+        const body=route.request().postDataJSON(),j=progress.journey!;
+        if(body.action==='journey-walk'){
+            const [x,y]=body.tiles.at(-1);
+            progress.journey={...j,revision:j.revision+1,position:{...j.position,x,y}};
+        }else if(body.action==='journey-interact'){
+            const door=journeyArea(j.position.area)!.sites.find(s=>s.id===body.site)!;
+            crossed.push(door.id);
+            progress.journey={...j,revision:j.revision+1,position:{...door.target!}};
+        }
+        return json(route,{ok:true,progress,journeyChoices:choices});
+    });
+    await page.goto('/',{waitUntil:'domcontentloaded'});
+    await expect(page.getByRole('heading',{name:town.name,exact:true})).toBeVisible();
+    const walk=async(direction:'up'|'down',row:number)=>{
+        if(isMobile)await page.getByRole('button',{name:'Walk '+direction,exact:true}).tap();
+        else await page.keyboard.press(direction==='up'?'ArrowUp':'ArrowDown');
+        await expect.poll(()=>progress.journey?.position.y).toBe(row);
+    };
+    await walk('up',gate.tile[1]+1);
+    // The second step lands on the sill with the gateway wall ahead, and goes through.
+    if(isMobile)await page.getByRole('button',{name:'Walk up',exact:true}).tap();
+    else await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('heading',{name:shrine.name,exact:true})).toBeVisible();
+    expect(crossed).toEqual([gate.id]);
+    expect(progress.journey!.position).toEqual({area:shrine.id,x:mat.tile[0],y:mat.tile[1]});
+    // Arriving on the mat does not send the traveler back. Stepping in and then down onto it does.
+    await walk('up',mat.tile[1]-1);
+    if(isMobile)await page.getByRole('button',{name:'Walk down',exact:true}).tap();
+    else await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('heading',{name:town.name,exact:true})).toBeVisible();
+    expect(crossed).toEqual([gate.id,mat.id]);
+});
+
 test("the hill bell sounds once at the doorstep and its caption survives master mute",async({page},info)=>{
     const muted=info.project.name==='chromium-mobile';
     const save=uiAuditSave();

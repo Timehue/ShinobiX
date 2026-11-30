@@ -380,8 +380,8 @@ export function offeredJourneyDrill(j:JourneyProgress, site:JourneySite){
     const practice=area?.sites.find(s=>s.kind==='drill');
     if(practice&&siteAvailable(practice,j))return drill;
 }
-/** Doorsteps, service lanes and road boundaries that the traveler can cross on foot. */
-export function walkingExitTile(a: JourneyArea, site: JourneySite): Tile | undefined {
+/** Doorsteps, service lanes and road boundaries. Interact crosses these without asking. */
+export function openSill(a: JourneyArea, site: JourneySite): Tile | undefined {
     if (!site.target || site.kind !== 'door') return;
     if (site.passage || site.style==='mail-walk' || site.style==='lamp-lane' || site.style==='house-door' || site.style==='shelter-door' || site.target.area==='siv-kitchen') return site.approach ?? site.tile;
     const b = areas.get(site.target.area);
@@ -389,9 +389,30 @@ export function walkingExitTile(a: JourneyArea, site: JourneySite): Tile | undef
     if (outside(a.kind) && outside(b?.kind) && !/ferry|cross to lamp|coastal packet/i.test(site.name)
         && !(a.id === 'saltwake-road' && b?.id === 'floodbell-town')) return site.tile;
 }
+/**
+ * Shrine gates, room exits and trailheads open for a traveler who walks into the
+ * wall behind them. A boat, a lift and a keeper at a gate still wait to be asked.
+ */
+function wallDoor(site: JourneySite) {
+    return site.kind === 'door' && !!site.target && site.style !== 'grove-keeper' && site.style !== 'packet-berth'
+        && !/ferry|cross to lamp|coastal packet|boat|skiff|lift/i.test(site.name);
+}
+/** Doorsteps, service lanes, road boundaries and wall doors that the traveler can cross on foot. */
+export function walkingExitTile(a: JourneyArea, site: JourneySite): Tile | undefined {
+    return openSill(a, site) ?? (wallDoor(site) ? site.tile : undefined);
+}
 export function entersWalkingExit(area: JourneyArea, site: JourneySite, from: Tile, to: Tile) {
     const threshold = walkingExitTile(area, site);
     if (!threshold) return false;
+    if (!openSill(area, site)) {
+        // Crossing the sill sideways stays put. Only a step toward the wall behind it goes
+        // through. A room's doormat lies one tile inside its wall, so the wall may be two away.
+        if (journeyDistance(threshold,to) !== 0 || journeyDistance(from,to) !== 1) return false;
+        const [dx, dy] = [to[0]-from[0], to[1]-from[1]];
+        const wall = (paces: number) => !walkableJourneyTile(area,true,[to[0]+dx*paces,to[1]+dy*paces]);
+        const outdoors = area.kind === 'road' || area.kind === 'town' || area.kind === 'bank' || area.kind === 'city';
+        return wall(1) || !outdoors && wall(2);
+    }
     // South-facing doorways can also be crossed sideways along the porch.
     if ((site.target?.area==='siv-kitchen'||site.style==='shelter-door') && to[1]>=from[1]) return false;
     if (area.kind==='rest' && to[1]<=from[1]) return false;
