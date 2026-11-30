@@ -216,6 +216,13 @@ export async function auditImageCategory(cat: string, deps: {
     };
 }
 
+export class LegacyHashAbsentError extends Error {
+    constructor(cat: string) {
+        super(`shared:imgfields:${cat} does not exist, so a write-back would rebuild the whole category in one row write`);
+        this.name = 'LegacyHashAbsentError';
+    }
+}
+
 /** The storage calls a write-back makes: the audit's reads plus one hset. */
 export type WriteBackStore = AuditStore & Pick<KvLike, 'hset'>;
 
@@ -234,12 +241,17 @@ export type WriteBackResult = {
  * the multi-MB row is rewritten once however many images it restores (the
  * 2026-09-19 lesson). Turn the rollback lever on first
  * (IMAGE_LEGACY_HASH_WRITE=1), so no upload can land after the copy without also
- * reaching the hash.
+ * reaching the hash. It refuses when the category has no hash row at all (see
+ * below), unless `allowCreate` says a small category never had one.
  */
-export async function writeBackImageCategory(cat: string, deps: { store: WriteBackStore }): Promise<WriteBackResult> {
+export async function writeBackImageCategory(cat: string, deps: { store: WriteBackStore; allowCreate?: boolean }): Promise<WriteBackResult> {
     const { store } = deps;
+    const storedHash = await store.hgetall<Values>(legacyHashKey(cat));
+    // No hash row (the state Phase 3 leaves, api/_image-retire.ts): every image
+    // looks missing, so the one write would store the WHOLE category at once.
+    if ((storedHash === null || storedHash === undefined) && !deps.allowCreate) throw new LegacyHashAbsentError(cat);
     const scanned = await scanCategoryIds(cat, store);
-    const hash = asObject(await store.hgetall<Values>(legacyHashKey(cat)));
+    const hash = asObject(storedHash);
     const blob = asObject(await store.get<Values>(legacyBlobKey(cat)));
     const misc = cat === 'leader' ? asObject(await store.hgetall<Values>(legacyHashKey('misc'))) : {};
     const stored = await readInChunks(store, scanned.map(perImageKey));
