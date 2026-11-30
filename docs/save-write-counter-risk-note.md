@@ -36,6 +36,11 @@ document. No schema or `kv_store` change.
    `CI / pg-integration` job. The one thing only Postgres can show is that two
    writers racing from the same counter cannot both win. Do not deploy until
    that job is green.
+   This already happened once: the first version of the statement let three
+   writers win from one counter in CI (PR 173). It tested the fields with a
+   subquery, which Postgres does not re-check correctly after waiting for a
+   concurrent writer. The statement now uses one plain condition per field,
+   and a second test forces that exact wait.
 2. **Deploy overlap.** For the minutes when the old build and the new build
    both serve requests, the old build writes saves without raising the counter.
    Matching on `_saveVersion` and `_saveAt` as well covers this: every write

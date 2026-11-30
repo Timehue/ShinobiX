@@ -607,24 +607,48 @@ const PG_CAS_UPDATE_IF_EQUAL_SQL = `UPDATE public.kv_store
 // equal; a JSON null is not absent). $2 carries only those fields, so a large
 // document is neither sent nor compared. Used for player saves, which match on
 // their write counter (api/save/_save-write-seq.ts).
-const PG_CAS_UPDATE_IF_FIELDS_EQUAL_SQL = `UPDATE public.kv_store
+//
+// ⛔ Every condition must be a plain expression on the row itself, one per
+// field. The first version tested the fields with `NOT EXISTS (SELECT ... FROM
+// unnest($5::text[]) ...)`. Postgres plans that as an anti-join, and when an
+// UPDATE has waited for a concurrent writer it re-checks a join against the
+// rows that joined the FIRST time. For an anti-join that is "no row", so the
+// re-check passed whatever the concurrent writer had just committed: three
+// writers won from one counter in CI (2026-11-29, PR 173). A plain condition is
+// re-evaluated on the new row version, exactly like `value = $2::jsonb` above.
+const PG_CAS_MAX_MATCH_FIELDS = 16;
+const pgCasFieldsSqlByCount = new Map<number, string>();
+function pgCasUpdateIfFieldsEqualSql(fieldCount: number): string {
+    let sql = pgCasFieldsSqlByCount.get(fieldCount);
+    if (!sql) {
+        const conditions = Array.from({ length: fieldCount }, (_, index) =>
+            `AND (value -> $${5 + index}::text) IS NOT DISTINCT FROM ($2::jsonb -> $${5 + index}::text)`);
+        sql = `UPDATE public.kv_store
                  SET value = $3::jsonb,
                      expires_at = $4::timestamptz,
                      updated_at = now()
                  WHERE key = $1
                    AND jsonb_typeof(value) = 'object'
-                   AND NOT EXISTS (
-                       SELECT 1 FROM unnest($5::text[]) AS field(name)
-                       WHERE (value -> field.name) IS DISTINCT FROM ($2::jsonb -> field.name)
-                   )
+                   ${conditions.join('\n                   ')}
                    AND (expires_at IS NULL OR expires_at > now())
                  RETURNING true AS swapped`;
+        pgCasFieldsSqlByCount.set(fieldCount, sql);
+    }
+    return sql;
+}
+/** The statement and its values for one `matchFields` compare-and-set. */
+function pgCasFieldsQuery(key: string, projection: { names: string[]; fields: Record<string, unknown> }, value: unknown, exp: string | null): [string, unknown[]] {
+    return [pgCasUpdateIfFieldsEqualSql(projection.names.length), [key, JSON.stringify(projection.fields), JSON.stringify(value), exp, ...projection.names]];
+}
 
 /** Validate a `matchFields` compare and return the named fields of `expected`, or null for a whole-value compare. */
 function casFieldProjection(key: string, expected: unknown, matchFields: readonly string[] | undefined): { names: string[]; fields: Record<string, unknown> } | null {
     if (matchFields === undefined) return null;
     if (!Array.isArray(matchFields) || matchFields.length === 0 || matchFields.some((name) => typeof name !== 'string' || !name)) {
         throw new Error(`kv compare-and-set(${key}): matchFields must name at least one field.`);
+    }
+    if (matchFields.length > PG_CAS_MAX_MATCH_FIELDS || new Set(matchFields).size !== matchFields.length) {
+        throw new Error(`kv compare-and-set(${key}): matchFields takes at most ${PG_CAS_MAX_MATCH_FIELDS} distinct fields.`);
     }
     if (!expected || typeof expected !== 'object' || Array.isArray(expected)) {
         throw new Error(`kv compare-and-set(${key}): matchFields needs an expected object.`);
@@ -636,7 +660,7 @@ function casFieldProjection(key: string, expected: unknown, matchFields: readonl
     return { names: [...matchFields], fields };
 }
 
-/** The memory-store counterpart of PG_CAS_UPDATE_IF_FIELDS_EQUAL_SQL. */
+/** The memory-store counterpart of pgCasUpdateIfFieldsEqualSql. */
 function storedFieldsEqual(stored: unknown, projection: { names: string[]; fields: Record<string, unknown> }): boolean {
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return false;
     const picked: Record<string, unknown> = {};
@@ -769,10 +793,7 @@ const pgKv = {
         let swapped = false;
         try {
             if (projection) {
-                const { rows } = await db.query<{ swapped: boolean }>(
-                    PG_CAS_UPDATE_IF_FIELDS_EQUAL_SQL,
-                    [key, JSON.stringify(projection.fields), JSON.stringify(value), exp, projection.names],
-                );
+                const { rows } = await db.query<{ swapped: boolean }>(...pgCasFieldsQuery(key, projection, value, exp));
                 swapped = rows[0]?.swapped === true;
             } else if (expected === null) {
                 // One statement handles both allowed absence cases. A conflicting
@@ -818,7 +839,7 @@ const pgKv = {
                     expiries.set(op.key, exp);
                     const projection = casFieldProjection(op.key, op.expected, op.matchFields);
                     const { rows } = projection
-                        ? await client.query<{ swapped: boolean }>(PG_CAS_UPDATE_IF_FIELDS_EQUAL_SQL, [op.key, JSON.stringify(projection.fields), JSON.stringify(op.value), exp, projection.names])
+                        ? await client.query<{ swapped: boolean }>(...pgCasFieldsQuery(op.key, projection, op.value, exp))
                         : op.expected === null
                         ? await client.query<{ swapped: boolean }>(PG_CAS_INSERT_IF_ABSENT_SQL, [op.key, JSON.stringify(op.value), exp])
                         : await client.query<{ swapped: boolean }>(PG_CAS_UPDATE_IF_EQUAL_SQL, [op.key, JSON.stringify(op.expected), JSON.stringify(op.value), exp]);

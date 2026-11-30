@@ -1590,10 +1590,57 @@ describe('kv.compareSetMany on a real Postgres', () => {
         assert.equal(await row('pgit:seq:legacy-proof-2'), null, 'a stale counter refuses the whole transaction');
     });
 
+    pgTest('a counter write that waited for a concurrent writer judges the row that writer committed, on both write paths', async () => {
+        // The deterministic form of the race below. A second session changes the
+        // save and holds its row lock; the commit under test must wait, then
+        // re-check its match against the NEW row and refuse. The first version of
+        // the statement re-checked an anti-join instead and let the write through.
+        for (const path of ['compareSet', 'compareSetMany'] as const) {
+            const key = `pgit:seq:waited:${path}`;
+            const base = seqSave(4, 9);
+            await seed(key, base);
+            const other = await openClient();
+            try {
+                await other.query('BEGIN');
+                // Another writer's commit: same version and write time, counter raised.
+                await other.query(`UPDATE public.kv_store SET value = jsonb_set(jsonb_set(value, '{_writeSeq}', '5'), '{character,hp}', '77') WHERE key = $1`, [key]);
+                const waiting = settleLater(commitSave(storage.kv, key, structuredClone(base),
+                    { ...structuredClone(base), character: { name: 'seqfixture', hp: 1 } },
+                    path === 'compareSetMany' ? { key: `pgit:seq:waited-proof:${path}`, value: { n: 1 } } : undefined));
+                await waitForLockWaiters(1);
+                await other.query('COMMIT');
+                assert.equal(await waiting, false, `${path}: the write that waited is refused`);
+            } finally {
+                await other.query('ROLLBACK').catch(() => undefined);
+                await other.end();
+            }
+            const after = (await row(key))!.value as SaveRow;
+            assert.equal(after._writeSeq, 5);
+            assert.equal((after.character as SaveRow).hp, 77, `${path}: the concurrent writer's row survives`);
+            assert.equal(await row(`pgit:seq:waited-proof:${path}`), null);
+
+            // Control: when the concurrent writer rolls back, the waiting write commits.
+            const retry = await openClient();
+            try {
+                await retry.query('BEGIN');
+                await retry.query(`UPDATE public.kv_store SET value = jsonb_set(value, '{_writeSeq}', '6') WHERE key = $1`, [key]);
+                const waiting = settleLater(commitSave(storage.kv, key, structuredClone(after), { ...structuredClone(after), character: { name: 'seqfixture', hp: 2 } }));
+                await waitForLockWaiters(1);
+                await retry.query('ROLLBACK');
+                assert.equal(await waiting, true, `${path}: nothing moved, so the waiting write commits`);
+            } finally {
+                await retry.end();
+            }
+            assert.equal(((await row(key))!.value as SaveRow)._writeSeq, 6);
+        }
+    });
+
     pgTest('writers racing from one counter: exactly one commits each round, on both write paths', async () => {
         const key = 'pgit:seq:race';
         await seed(key, seqSave(1, 1));
         const rounds = 20, writers = 6;
+        // Open the pool's connections first, so the first round races like the rest.
+        await Promise.all(Array.from({ length: writers }, () => admin.query('SELECT 1').then(() => storage.kv.keys('pgit:seq:none-*'))));
         for (let round = 0; round < rounds; round++) {
             const base = (await row(key))!.value as SaveRow;
             const results = await Promise.allSettled(Array.from({ length: writers }, (_, writer) => commitSave(
