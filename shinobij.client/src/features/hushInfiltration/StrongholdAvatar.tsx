@@ -3,6 +3,7 @@ import { SectorModelFigure, type SectorModelHandle } from '../../components/Sect
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
 import type { StarterWorldModel } from '../../../../shared/player-model-ref';
 import { isPlayerModel, starterModel, type PlayerModel, type SprintStyle } from '../../lib/player-model';
+import { glideGraceMs, glidePaceMs } from '../../lib/glide-pace';
 
 /** Presentation only. The parent still submits and reconciles every stronghold step. */
 export function StrongholdAvatar({ tileX, tileY, tileSize, size, stepMs, name, portrait,
@@ -24,6 +25,12 @@ export function StrongholdAvatar({ tileX, tileY, tileSize, size, stepMs, name, p
     const frame = useRef(0);
     const previousTime = useRef(0);
     const lastTravel = useRef(0);
+    // Each step waits for the server, so on a slow link steps arrive further
+    // apart than one glide. Gliding at the fixed pace then reached every tile
+    // early and braked: run, stop, run. The glide instead takes as long as the
+    // steps are actually spaced, which reads as one steady, slower run.
+    const lastQueued = useRef(Number.NEGATIVE_INFINITY);
+    const pace = useRef(stepMs);
     const metrics = useRef({ tileSize, stepMs });
     const equipped = isPlayerModel(playerModel) ? playerModel : undefined;
     const kind = starterModel(portrait || '', starterWorldModel);
@@ -80,7 +87,12 @@ export function StrongholdAvatar({ tileX, tileY, tileSize, size, stepMs, name, p
             previousTime.current = 0;
             queue.current = [];
             position.current = next;
-        } else if (distance > .001) queue.current.push(next);
+        } else if (distance > .001) {
+            queue.current.push(next);
+            const queuedAt = performance.now();
+            pace.current = glidePaceMs(pace.current, metrics.current.stepMs, queuedAt - lastQueued.current);
+            lastQueued.current = queuedAt;
+        }
 
         const paint = (moving: boolean, immediate = false) => {
             const { tileSize: px } = metrics.current;
@@ -104,14 +116,14 @@ export function StrongholdAvatar({ tileX, tileY, tileSize, size, stepMs, name, p
                 const p = position.current;
                 const dx = head.x - p.x, dy = head.y - p.y;
                 const remaining = Math.hypot(dx, dy);
-                const step = dt / metrics.current.stepMs * (queue.current.length > 1 ? 1.3 : 1);
+                const step = dt / Math.max(metrics.current.stepMs, pace.current) * (queue.current.length > 1 ? 1.3 : 1);
                 if (remaining <= step || remaining < .001) {
                     position.current = head;
                     queue.current.shift();
                 } else position.current = { x: p.x + dx / remaining * step, y: p.y + dy / remaining * step };
                 paint(true);
                 lastTravel.current = now;
-            } else if (now - lastTravel.current > 1000 / 30 && !model.current?.stop()) {
+            } else if (now - lastTravel.current > glideGraceMs(pace.current, metrics.current.stepMs) && !model.current?.stop()) {
                 frame.current = 0;
                 previousTime.current = 0;
                 return;

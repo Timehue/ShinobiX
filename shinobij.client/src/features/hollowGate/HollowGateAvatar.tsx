@@ -17,10 +17,9 @@ import { HOLLOW_GATE_STEP_MS } from "./use-hollow-gate-walk";
 import { SectorModelFigure, type SectorModelHandle } from "../../components/SectorModelFigure";
 import { WorldStandingFigure } from '../../components/WorldStandingFigure';
 import type { PlayerModel, SprintStyle } from "../../lib/player-model";
+import { glideGraceMs, glidePaceMs } from "../../lib/glide-pace";
 
 const RESIDENT_STEP_MS = 300;
-// Allow two display frames for the next waypoint before playing the stop clip.
-const STEP_GAP_MS = 1000 / 30;
 
 function prefersReducedMotion(): boolean {
     return typeof window !== "undefined"
@@ -51,6 +50,8 @@ export function HollowGateAvatar({ tileX, tileY, tilePx, name, onSelect, disposi
     const facingRef = useRef(1);
     const rafRef = useRef(0);
     const lastTsRef = useRef(0);
+    const lastQueuedRef = useRef(Number.NEGATIVE_INFINITY);
+    const paceRef = useRef(0);
     const tileRef = useRef(tilePx);
     // Layout effects run in declaration order, so the tile-size mirror lands
     // before the first paint below (a ref write during render trips the
@@ -90,7 +91,17 @@ export function HollowGateAvatar({ tileX, tileY, tilePx, name, onSelect, disposi
         // Enqueue the new logical tile as a waypoint (skip exact duplicates).
         const q = waypointsRef.current;
         const tail = q.length > 0 ? q[q.length - 1] : posRef.current;
-        if (tail.x !== tileX || tail.y !== tileY) q.push({ x: tileX, y: tileY });
+        const stepMs = self ? HOLLOW_GATE_STEP_MS : RESIDENT_STEP_MS;
+        if (tail.x !== tileX || tail.y !== tileY) {
+            q.push({ x: tileX, y: tileY });
+            // The next step is issued only after this one commits and the shrine
+            // re-renders, so on a busy device steps land further apart than one
+            // glide. Pace the glide to them (lib/glide-pace) instead of braking
+            // on every tile.
+            const queuedAt = performance.now();
+            paceRef.current = glidePaceMs(paceRef.current || stepMs, stepMs, queuedAt - lastQueuedRef.current);
+            lastQueuedRef.current = queuedAt;
+        }
         if (q.length === 0) {
             // Nothing to glide to — make sure the walk styling is off (also
             // self-heals if a hot-reload interrupted a previous glide loop).
@@ -103,9 +114,9 @@ export function HollowGateAvatar({ tileX, tileY, tilePx, name, onSelect, disposi
 
         lastTsRef.current = 0;
         let lastTravel = 0;
-        const stepMs = self ? HOLLOW_GATE_STEP_MS : RESIDENT_STEP_MS;
-        const tilesPerSecond = 1000 / stepMs;
         const tick = (ts: number) => {
+            const paceMs = Math.max(stepMs, paceRef.current);
+            const tilesPerSecond = 1000 / paceMs;
             if (!lastTsRef.current) lastTsRef.current = ts;
             // A slow display can present a whole step in one frame. The single
             // queue head below still prevents crossing a corner in that frame.
@@ -114,7 +125,7 @@ export function HollowGateAvatar({ tileX, tileY, tilePx, name, onSelect, disposi
             const queue = waypointsRef.current;
             const head = queue[0];
             if (!head) {
-                if (model.current && ts - lastTravel < STEP_GAP_MS) {
+                if (model.current && ts - lastTravel < glideGraceMs(paceMs, stepMs)) {
                     rafRef.current = requestAnimationFrame(tick);
                     return;
                 }
