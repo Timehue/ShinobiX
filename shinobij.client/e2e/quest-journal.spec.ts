@@ -24,7 +24,9 @@ const lines = [
     line("tale-1", "The Lamp Keeper's Debt", "locked", { series: "coast-tales", reason: "level", needLevel: 80, note: "For shinobi of level 80 or higher." }),
 ];
 
-test("the quest journal lays its cards in columns with whole paintings and a state on each", async ({ page, isMobile }) => {
+test("the quest journal lays its cards in columns with whole paintings and a state on each", async ({ page }) => {
+    // One column on a phone, two on a tablet, three on a desktop. The phone crop follows the stylesheet's 520px rule.
+    const width = page.viewportSize()!.width, phone = width <= 520;
     const save = uiAuditSave();
     save.character = { ...save.character, level: 90 };
     await installUiAuditRuntime(page, save);
@@ -44,14 +46,14 @@ test("the quest journal lays its cards in columns with whole paintings and a sta
 
     const quests = journal.getByRole("region", { name: "Quests", exact: true });
     const columns = await quests.evaluate(group => getComputedStyle(group).gridTemplateColumns.split(" ").length);
-    expect(columns).toBe(isMobile ? 1 : 3);
+    expect(columns).toBe(phone ? 1 : width < 1000 ? 2 : 3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     // Each painting is shown at its own shape (3:2, or 16:9 on a phone), edge to edge in its card.
     const painting = card.first().locator(".quest-line-scene");
     await expect.poll(() => painting.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     const [art, frame] = [await painting.boundingBox(), await card.first().boundingBox()];
-    expect(art!.width / art!.height).toBeCloseTo(isMobile ? 16 / 9 : 3 / 2, 1);
+    expect(art!.width / art!.height).toBeCloseTo(phone ? 16 / 9 : 3 / 2, 1);
     expect(Math.abs(art!.width - frame!.width)).toBeLessThanOrEqual(3);
 
     // The state reads at a glance, and the title is one piece of text with its series set above the name.
