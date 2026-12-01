@@ -7,6 +7,7 @@ import { withScheduledJobLease } from '../cron/_job-lease.js';
 import { modelOwnerKey,validModelOwnerId,type ModelOwner } from './_owner.js';
 import { erasePrivateReference, tickPrivateModelCleanup } from './_private-cleanup.js';
 import { sweepDeletedModelOwners } from './_account-erasure.js';
+import { RECOGNITION_ASKS } from './_recognition.js';
 
 const prefix='avatar-model:';
 type Row=Record<string,unknown>;
@@ -72,10 +73,14 @@ async function cleanupAuthority(row:Cleanup) {
             throw new Error('Model cleanup has no private ownership index');
         privateRefs.add(job.privateRefKey);
         assets.add(job.assetId);
+        // Every likeness ask kept its own nonce, so each one left its own private journal (portrait and lineup).
         const recognition=job.recognition as {nonce?:unknown}|undefined;
-        if(recognition) {
-            if(!validDigest(job.masterSha256) || !validDigest(recognition.nonce)) throw new Error('Invalid model cleanup journal');
-            const journal={assetId:job.assetId,masterSha256:job.masterSha256,nonce:recognition.nonce};
+        const prior=job.priorRecognitions as Array<{nonce?:unknown}>|undefined;
+        if(prior!==undefined && (!Array.isArray(prior) || prior.length>=RECOGNITION_ASKS))
+            throw new Error('Invalid model cleanup journal');
+        for(const ask of [...(prior??[]),...(recognition ? [recognition] : [])]) {
+            if(!validDigest(job.masterSha256) || !validDigest(ask?.nonce)) throw new Error('Invalid model cleanup journal');
+            const journal={assetId:job.assetId,masterSha256:job.masterSha256,nonce:ask.nonce};
             journals.set(Object.values(journal).join('/'),journal);
         }
         // Late billing identities may still append to the job. Do not pin a stale whole job receipt.

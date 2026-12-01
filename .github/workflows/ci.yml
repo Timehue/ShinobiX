@@ -1809,7 +1809,9 @@ jobs:
       - name: Install the recognition subset of the pinned worker dependencies
         run: |
           mkdir -p .ci-evidence/avatar-recognition
-          python -c "from pathlib import Path; rows=Path('workers/avatar-model/requirements-linux-paint.txt').read_text().splitlines(); Path('.ci-evidence/avatar-recognition/requirements.txt').write_text('\n'.join(row for row in rows if row.startswith(('numpy==','pillow=='))) + '\n')"
+          # OpenCV and imageio-ffmpeg are for the player-finish tests (test_paint_player_finish.py). OpenCV is the
+          # headless build of the same pinned version, so the runner needs no libGL; the tests draw nothing on screen.
+          python -c "from pathlib import Path; rows=Path('workers/avatar-model/requirements-linux-paint.txt').read_text().splitlines(); Path('.ci-evidence/avatar-recognition/requirements.txt').write_text('\n'.join(row.replace('opencv-contrib-python==','opencv-contrib-python-headless==') for row in rows if row.startswith(('numpy==','pillow==','imageio-ffmpeg==','opencv-contrib-python=='))) + '\n')"
           python -m pip install --only-binary=:all: -r .ci-evidence/avatar-recognition/requirements.txt -r workers/avatar-model/requirements-dispatch.txt
           python -m pip check
       - name: Verify blind recognition challenges without provider calls

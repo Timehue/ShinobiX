@@ -53,16 +53,36 @@ test('a finished delivery remains private until its exact recognition receipt pa
     assert.equal(uploads,1); assert.equal((await f.kv.get<{state:string}>(f.key))?.state,'ready');
 });
 
-test('a mismatched or uncertain sprite refunds the slot, settles its fixed cost and keeps its verdict',async()=>{
+type AskedJob={state:string;errorCode?:string;attempt:number;recognitionAttempt?:number;callId?:string;
+    recognition:{nonce:string};recognitionReceipt?:RecognitionReceipt;providerCalls?:Record<string,string>;
+    priorRecognitions?:Array<{attempt:number;nonce:string;callId?:string;receipt?:RecognitionReceipt}>};
+
+test('a sprite that misses every one of its three asks refunds the slot, settles its fixed cost and keeps every verdict',async()=>{
     const {advanceSpriteJob,publishSpriteJob}=await import('./_dispatch.js');
+    const {RECOGNITION_ASKS}=await import('./_recognition.js');
+    assert.equal(RECOGNITION_ASKS,3);
     for(const correct of [0,6,8]) {
-        const f=await fixture('reject-'+correct), receipt={...f.receipt,correct,passed:false};
-        await advanceSpriteJob(f.id,f.policy,async()=>({status:'complete',callId:'fc-review',recognitionReceipt:receipt}),f.read);
+        const f=await fixture('reject-'+correct);
+        const asked:Array<{attempt:number;nonce:string}>=[];
+        // Each ask is answered for its own nonce, as the worker's receipt is.
+        const run:NonNullable<Parameters<typeof advanceSpriteJob>[2]>=async request=>{
+            asked.push({attempt:request.attempt,nonce:request.recognition!.nonce});
+            return {status:'complete',callId:'fc-review'+request.attempt,recognitionReceipt:{...f.receipt,correct,passed:false,
+                nonce:request.recognition!.nonce,responseId:'resp_ask'+request.attempt}};
+        };
+        for(let n=0;n<5;n++) await advanceSpriteJob(f.id,f.policy,run,f.read);
+        assert.deepEqual(asked.map(a=>a.attempt),[1,2,3]);
+        assert.equal(new Set(asked.map(a=>a.nonce)).size,3);
+        assert.equal(asked[0].nonce,f.job.recognition.nonce);
         let published=false;
         await publishSpriteJob(f.id,async()=>{published=true;throw Error('rejected art cannot publish');});
-        const job=await f.kv.get<{state:string;errorCode:string;recognitionReceipt:unknown}>(f.key);
+        const job=await f.kv.get<AskedJob>(f.key);
         assert.equal(job?.state,'failed'); assert.equal(job.errorCode,'output-validation');
-        assert.deepEqual(job.recognitionReceipt,receipt); assert.equal(published,false);
+        assert.equal(job.recognitionReceipt?.nonce,asked[2].nonce); assert.equal(job.recognitionReceipt?.correct,correct);
+        assert.deepEqual(job.priorRecognitions?.map(ask=>[ask.attempt,ask.nonce,ask.callId,ask.receipt?.responseId]),
+            [[1,asked[0].nonce,'fc-review1','resp_ask1'],[2,asked[1].nonce,'fc-review2','resp_ask2']]);
+        assert.deepEqual(job.providerCalls,{'recognize/1':'fc-review1','recognize/2':'fc-review2','recognize/3':'fc-review3'});
+        assert.equal(job.attempt,1); assert.equal(published,false);
         assert.equal(await f.kv.get(prefix+'slot:'+f.slug+':2026-11'),null);
         assert.equal(await f.kv.get(prefix+'active:'+f.slug),null);
         assert.deepEqual(await f.kv.get(prefix+'dispatch'),[]);
@@ -90,16 +110,57 @@ test('publication independently rejects missing, stale, swapped and malformed re
     }
 });
 
-test('a review failure never increments into another paid attempt',async()=>{
+test('a crashed review uses one ask: three crashes end the job without touching the render attempt',async()=>{
     const f=await fixture('provider-failure'); const {advanceSpriteJob}=await import('./_dispatch.js');
-    let calls=0;
-    for(let n=0;n<3;n++) await advanceSpriteJob(f.id,f.policy,async()=>{
-        calls++;return {status:'failed',callId:'fc-review'};
+    const attempts:number[]=[];
+    for(let n=0;n<6;n++) await advanceSpriteJob(f.id,f.policy,async request=>{
+        attempts.push(request.attempt);return {status:'failed',callId:'fc-review'+request.attempt};
     },f.read);
-    assert.equal(calls,1);
-    const ended=await f.kv.get<{state:string;attempt:number;providerCalls:unknown}>(f.key);
-    assert.equal(ended?.state,'failed'); assert.equal(ended.attempt,1);
-    assert.deepEqual(ended.providerCalls,{'recognize/1':'fc-review'});
+    assert.deepEqual(attempts,[1,2,3]);
+    const ended=await f.kv.get<AskedJob>(f.key);
+    assert.equal(ended?.state,'failed'); assert.equal(ended.errorCode,'provider-outage'); assert.equal(ended.attempt,1);
+    assert.deepEqual(ended.providerCalls,{'recognize/1':'fc-review1','recognize/2':'fc-review2','recognize/3':'fc-review3'});
+    assert.deepEqual(ended.priorRecognitions?.map(ask=>[ask.attempt,ask.callId,'receipt' in ask]),[[1,'fc-review1',false],[2,'fc-review2',false]]);
+});
+
+test('a missed first ask is asked again with a fresh lineup and publishes on the pass',async()=>{
+    const f=await fixture('second-ask'); const {advanceSpriteJob,publishSpriteJob}=await import('./_dispatch.js');
+    const asked:Array<{attempt:number;nonce:string;callId?:string}>=[];
+    const run:NonNullable<Parameters<typeof advanceSpriteJob>[2]>=async request=>{
+        asked.push({attempt:request.attempt,nonce:request.recognition!.nonce,callId:request.callId});
+        if (!request.callId) { assert.ok(request.portrait); return {status:'pending',callId:'fc-review'+request.attempt}; }
+        // The first ask comes back degenerate (one column for every row); the second reads the lineup.
+        const first=request.attempt===1;
+        return {status:'complete',callId:request.callId,recognitionReceipt:{...f.receipt,nonce:request.recognition!.nonce,
+            correct:first?4:8,passed:!first,responseId:'resp_ask'+request.attempt}};
+    };
+    for(let n=0;n<4;n++) await advanceSpriteJob(f.id,f.policy,run,f.read);
+    assert.deepEqual(asked.map(a=>[a.attempt,a.callId]),[[1,undefined],[1,'fc-review1'],[2,undefined],[2,'fc-review2']]);
+    assert.notEqual(asked[2].nonce,asked[0].nonce);
+    const job=await f.kv.get<AskedJob>(f.key);
+    assert.equal(job?.state,'validate'); assert.equal(job.recognitionReceipt?.passed,true);
+    assert.equal(job.recognition.nonce,asked[2].nonce); assert.equal(job.recognitionAttempt,2);
+    assert.deepEqual(job.priorRecognitions?.map(ask=>[ask.attempt,ask.nonce,ask.receipt?.correct]),[[1,asked[0].nonce,4]]);
+    assert.deepEqual(await f.kv.get(prefix+'publish'),[f.id]);
+    await publishSpriteJob(f.id,async request=>({status:'complete',callId:request.callId,model:request.model}));
+    assert.equal((await f.kv.get<{state:string}>(f.key))?.state,'ready');
+});
+
+test('a job whose first ask began before re-asks keeps that ask and re-asks under an unused attempt',async()=>{
+    const f=await fixture('legacy-ask'); const {advanceSpriteJob}=await import('./_dispatch.js');
+    // Rendered on attempt 3 (two style retries); its first ask was reserved as recognize/3 and is already running.
+    await f.kv.set(f.key,{...f.job,attempt:3,callId:'fc-legacy',providerCalls:{'A/1':'fc-a1','recognize/3':'fc-legacy'}});
+    const asked:Array<[number,string|undefined]>=[];
+    for(let n=0;n<3;n++) await advanceSpriteJob(f.id,f.policy,async request=>{
+        asked.push([request.attempt,request.callId]);
+        if (!request.callId) return {status:'pending',callId:'fc-review'+request.attempt};
+        return {status:'complete',callId:request.callId,recognitionReceipt:{...f.receipt,nonce:request.recognition!.nonce,
+            correct:request.attempt===3?2:8,passed:request.attempt!==3}};
+    },f.read);
+    assert.deepEqual(asked,[[3,'fc-legacy'],[1,undefined],[1,'fc-review1']]);
+    const job=await f.kv.get<AskedJob>(f.key);
+    assert.equal(job?.recognitionReceipt?.passed,true); assert.equal(job.attempt,3);
+    assert.deepEqual(job.providerCalls,{'A/1':'fc-a1','recognize/3':'fc-legacy','recognize/1':'fc-review1'});
 });
 
 test('cancel during a completed review keeps the cancellation and both provider billing identities',async()=>{

@@ -119,6 +119,28 @@ test('failed recognition and player cancellation queue their unpublished operati
     }
 });
 
+test('a job that asked three times erases the private journal of every ask',async()=>{
+    const f=await revoked('threeasks');const {endModelJob}=await import('./_settlement.js');
+    const {advanceModelCleanup}=await import('./_cleanup.js');
+    const jobId='terminal-cleanup-asks',assetId=randomUUID().replaceAll('-',''),month='2027-03';
+    // Each likeness ask ran under its own nonce (api/avatar-model/_dispatch.ts nextRecognitionAsk).
+    const prior=[{attempt:1,nonce:'a'.repeat(64),callId:'fc-ask1'},{attempt:2,nonce:'b'.repeat(64),callId:'fc-ask2'}];
+    await f.kv.set('avatar-model:job:'+jobId,{slug:f.owner,accountId:f.accountId,assetId,monthKey:month,state:'validate',attempt:1,
+        privateRefKey:'avatar-model:private-ref:'+randomUUID(),sourceSha256:'2'.repeat(64),masterSha256:'3'.repeat(64),
+        recognition:{nonce:'c'.repeat(64)},recognitionAttempt:3,priorRecognitions:prior,reserved:[]});
+    await f.kv.set('avatar-model:slot:'+f.owner+':'+month,{jobId,reservedAt:1});
+    await f.kv.set('avatar-model:active:'+f.owner,jobId);await f.kv.set('avatar-model:dispatch',[jobId]);
+    assert.equal(await endModelJob(jobId,f.owner,'output-validation'),'failed');
+    let nonces:string[]=[];
+    await advanceModelCleanup(assetId,async request=>{
+        nonces=request.journals.map(row=>row.nonce);
+        assert.ok(request.journals.every(row=>row.assetId===assetId && row.masterSha256==='3'.repeat(64)));
+        return reply(request);
+    },erasePrivate);
+    assert.deepEqual(nonces.sort(),['a'.repeat(64),'b'.repeat(64),'c'.repeat(64)]);
+    assert.equal((await f.kv.get<{state:string}>('avatar-model:cleanup:'+assetId))?.state,'complete');
+});
+
 test('public and CDN cleanup cannot complete while private-file erasure is still failing',async()=>{
     const f=await revoked('privatefailure');const {advanceModelCleanup}=await import('./_cleanup.js');
     await advanceModelCleanup(f.assetId,async request=>reply(request),async()=>{throw Error('private storage unavailable');});

@@ -98,7 +98,10 @@ def encode_bound_archive(entry, archive, archive_digest, asset_id, destination,
     if ffmpeg is None:
         from imageio_ffmpeg import get_ffmpeg_exe
         ffmpeg = get_ffmpeg_exe()
-    result = stage_fitted_player(archive, asset_id, portrait_digest, destination, ffmpeg)
+    from player_tiers import stage_player
+    # A 1.5x archive (new player models) is delivered with its 1x tier; a 1080 archive exactly as before.
+    result = stage_player(archive, asset_id, portrait_digest, destination, ffmpeg, stage_fitted_player,
+                          browser_motion_objects)
     folder = destination / "players" / asset_id
     objects = browser_motion_objects(folder, result["version"], portrait_digest)
     if len(objects) != result["objects"] or sum(map(len, objects.values())) != result["bytes"]:

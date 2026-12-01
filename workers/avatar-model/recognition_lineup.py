@@ -67,7 +67,8 @@ def posed_views(result, portrait, ffmpeg, gait, phase, directions=DIRECTIONS):
     root = json.loads(objects[model["version"] + ".json"])
     views = []
     for direction in directions:
-        index = root["styles"]["A"][DIRECTIONS.index(direction)]
+        # Compare like-sized delivered pixels when a figure has a 1× phone tier.
+        index = root.get("styles1x",root["styles"])["A"][DIRECTIONS.index(direction)]
         bank = json.loads(decompress(objects[index]))
         clip = bank["clips"][gait]
         page = bank["pages"][clip["file"]]

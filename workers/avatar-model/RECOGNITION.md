@@ -75,10 +75,23 @@ existing Modal Dict. See the official [Modal Dict lifetime documentation](https:
 and [R2 conditional-write semantics](https://developers.cloudflare.com/r2/api/s3/extensions/#conditional-operations-in-putobject).
 
 The server keeps the finished job on the dispatch queue until recognition passes.
-It rejects a mismatched, unreadable, malformed or stale verdict. Publication
-checks the receipt a second time. Recognition failures return the monthly slot
-and keep incurred costs reserved for reconciliation; they do not start another
-paid attempt. Automatic repair/rerender is not implemented. A new player request
+It rejects a malformed or stale verdict. Publication checks the receipt a second
+time.
+
+A job gets up to three asks (`RECOGNITION_ASKS` in `api/avatar-model/_recognition.ts`).
+The vision check is noisy: on 2026-11-30 one finished model and one easy lineup
+scored 4/8, 5/8 and 8/8 on three asks, and the 4/8 reply picked column 2 in every
+row. So an ask that misses, comes back unreadable or crashes is asked again under
+a fresh nonce (a fresh column order) and its own reserved worker attempt
+(`recognize/<n>`, never one an earlier ask used). The job passes on the first ask
+that reaches 7/8. A model that does not match the portrait passes one ask by luck
+about 0.04% of the time, so three asks keep the gate. Each earlier ask stays on
+the job in `priorRecognitions` with its nonce, call and receipt: cleanup erases
+every ask's private journal, and reconciliation expects every answered ask's
+response on the OpenAI statement.
+
+When all three asks miss, the job ends: the monthly slot is returned and incurred
+costs stay reserved for reconciliation. Automatic repair/rerender is not implemented. A new player request
 after a system refund has its own reservation and operation. The existing
 three-failures-per-source hold still applies.
 

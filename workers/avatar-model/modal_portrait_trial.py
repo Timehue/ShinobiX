@@ -60,7 +60,7 @@ if modal.is_local() and sys.argv[1:2] != ["collect"]:
         reader_image = reader_image.add_local_file(WORKER.with_name(name), (INSTALL / name).as_posix(), copy=True)
     for name in ("paint_sprite_style.py", "battle_pose.py"):
         motion_image = motion_image.add_local_file(WORKER.with_name(name), (INSTALL / name).as_posix(), copy=True)
-    for name in ("modal_trial_preview.py", "finish_sprite.py", "browser_motion.py"):
+    for name in ("modal_trial_preview.py", "finish_sprite.py", "player_tiers.py", "browser_motion.py"):
         assembly_image = assembly_image.add_local_file(WORKER.with_name(name), (INSTALL / name).as_posix(), copy=True)
     assembly_image = assembly_image.add_local_file(WORKER.parents[2] / "shinobij.client/public/sector-map/s46.webp",
                      "/opt/sprite/trial-sector.webp", copy=True)
