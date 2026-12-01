@@ -1234,7 +1234,7 @@ export default function App() {
         if (screen !== "pvpBattle" && pvpCompletionConfirmed && pvpBattleId) clearPvpBattleState();
     }, [screen, pvpCompletionConfirmed, pvpBattleId]);
     const [temporaryStoryAi, setTemporaryStoryAi] = useState<CreatorAi | null>(null);
-    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, engagedRef: sealedFightEngagedRef } = useSealedFightPresence(!!character);
+    const { storyFightOpen, setStoryFightOpen, setAiFightOpen, sealedFightOpen, engagedRef: sealedFightEngagedRef, lockedRef: sealedFightLockedRef } = useSealedFightPresence(!!character);
     // Set when a sector gambler deals the player into Chronicle Showdown.
     const [cardAutoStart, setCardAutoStart] = useState(false);
     const [raidBattleKind, setRaidBattleKind] = useState<"none" | "raidAi" | "raidPlayer" | "defense">("none");
@@ -4236,7 +4236,7 @@ export default function App() {
     const { canGoBack, goBack, inBattleRef } = useBattleNavigationGuard({
         screen, screenRef, setScreen, hospitalized: !!character?.hospitalized, fallbackScreen: () => safeFallbackScreen(isFieldSector(currentSectorRef.current)),
         account: character?.name,
-        navigationBlocked: () => isTraveling || homeVillageTravel.isBusy() || storyFightOpen || sealedFightEngagedRef.current,
+        navigationBlocked: () => isTraveling || homeVillageTravel.isBusy() || storyFightOpen || sealedFightLockedRef.current,
         navigateBack: navigate,
         returnOverride: screen === "pvpBattle" ? pvpResultReturn(pvpBattleContext, currentSector, !!character?.hospitalized).returnTarget : undefined,
         raidBattleKind, pvpBattleId: pvpBattleIdForPresence(pvpBattleId, pvpBattleContext), pvpBattleResolved: pvpCompletionConfirmed, endlessBattleActive,
@@ -4271,7 +4271,7 @@ export default function App() {
             return false;
         }
         // Lock: cannot leave during an active battle (any type — isUnresolvedBattle).
-        if (inBattleRef.current || storyFightOpen || sealedFightEngagedRef.current) {
+        if (inBattleRef.current || storyFightOpen || sealedFightLockedRef.current) {
             alert(BATTLE_LEAVE_NOTICE);
             return false;
         }

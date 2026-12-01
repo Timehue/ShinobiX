@@ -1,3 +1,4 @@
+import './lib/motion-preference.ts' // FIRST: the player's "Reduce motion" setting answers every later motion query
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { StorageNotice } from './components/StorageNotice'

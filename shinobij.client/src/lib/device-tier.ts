@@ -16,6 +16,7 @@
  * Consumers: SceneAmbience, SceneCritters, and
  * the `.lite-fx` CSS overrides applied to <html> by applyLiteFxClass().
  */
+import { reduceMotionEnabled } from "./motion-preference";
 
 let cached: boolean | undefined;
 
@@ -23,6 +24,8 @@ let cached: boolean | undefined;
  *  (not cached) — a user can toggle it mid-session. SSR-safe. */
 export function prefersReducedMotion(): boolean {
     if (typeof window === "undefined") return false;
+    // The in-game setting (Settings > Display) counts the same as the device's.
+    if (reduceMotionEnabled()) return true;
     try {
         return typeof window.matchMedia === "function"
             && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

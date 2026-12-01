@@ -52,6 +52,7 @@
    shadow on phones) must not be drawn over the painting. */
 .coast-site { position: absolute; transform: translate(-50%, -50%); min-height: 0 !important; padding: 0; border: 0; background: transparent; box-shadow: none !important; border-radius: 18%; display: grid; place-items: center; }
 .coast-site img.coast-site-boat { width: 130%; height: 130%; max-width: none; z-index: 2; }
+.coast-atlas-canvas > img.coast-atlas-boat { position: absolute; width: 3%; height: auto; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
 /* The global button:hover transform REPLACES the centring translate above, so a hovered
    landmark or patrol jumped by half its size. Pin each variant's resting transform. */
 @media (hover: hover) {

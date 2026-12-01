@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import sharp from 'sharp';
 import {fileURLToPath} from 'node:url';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {PET_CATALOG} from '../../../../api/pet/_catalog';
 import {journeyAreas,journeyWalkMask} from '../../../../shared/first-pact-journey-world';
 import {journeyPath} from '../../../../shared/first-pact-path';
@@ -84,6 +84,28 @@ it('every local pool rolls its exact catalog identity with calibrated directiona
     for(const pet of Object.values(PET_CATALOG).filter(p=>/^(standard|rare)-\d+$/.test(p.id))){
         assert.equal(found.has(pet.id),!outside.has(pet.name),pet.name);
     }
+});
+
+it('a tap on a far-off animal walks the traveler into reach instead of freezing them',()=>{
+    for(const area of journeyAreas())if(area.kind==='road'){
+        const walk=journeyWalkMask(area,false),start=area.trails[0].tiles[0];
+        for(let slot=0;slot<5;slot++){
+            const pet=meadowSlot(area.id,slot)!;
+            if(canApproachWild(pet,...start))continue;
+            const route=journeyPath(area,walk,start,([x,y])=>canApproachWild(pet,x,y));
+            assert.ok(route.length,area.id+' slot '+slot+' has no walk into reach');
+            assert.ok(canApproachWild(pet,...route.at(-1)!),area.id+' slot '+slot);
+        }
+    }
+    // The old answer was a notice that never cleared, and a notice disables taps, keys and the pad.
+    const map=readFileSync(new URL('./JourneyMap.tsx',import.meta.url),'utf8');
+    assert.doesNotMatch(map,/Walk into the clearing to approach/);
+    assert.match(map,/\(\[x,y\]\)=>canApproachWild\(pet,x,y\),localWalkBarrier\(a,j\)\);/);
+    assert.match(map,/if\(pending\.current\.length\|\|walking\.current\)\{wildGoal\.current=pet\.slot;void step\(\);\}/);
+    // Steering by key or pad drops the goal, so a later stop inside the clearing starts nothing.
+    assert.equal(map.match(/wildGoal\.current=undefined;pressedSteps\.current\.push\(dir\)/g)?.length,2);
+    assert.match(map,/pending\.current=\[\];wildGoal\.current=undefined;\s*pressedSteps\.current\.push\(dir\);held\.current=dir;/);
+    assert.match(map,/canApproachWild\(animal,j\.position\.x,j\.position\.y\)\)live\.current\.onWild\(animal\.slot\);/);
 });
 
 it('keeps standard and rare foragers in their habitats with a reachable shore or clearing',()=>{

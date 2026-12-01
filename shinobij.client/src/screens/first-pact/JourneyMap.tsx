@@ -151,9 +151,11 @@ export default function JourneyMap(props:Props){
     const pressedSteps=useRef<Facing[]>([]);
     const padPointer=useRef<number|null>(null);
     const mounted=useRef(false),repeatTimer=useRef(0);
+    // The wild animal a tap is walking toward. Reaching its clearing opens the approach.
+    const wildGoal=useRef<number|undefined>(undefined);
     const stopWalking=useCallback(()=>{
         clearTimeout(repeatTimer.current);
-        held.current=null;pressedSteps.current=[];pending.current=[];destination.current=null;
+        held.current=null;pressedSteps.current=[];pending.current=[];destination.current=null;wildGoal.current=undefined;
     },[]);
     const [wide,setWide]=useState(()=>{try{return localStorage.getItem('firstPact.wideView')!=='off';}catch{return true;}});
     const wideView=useRef(wide);
@@ -233,7 +235,11 @@ export default function JourneyMap(props:Props){
             const arrived=destination.current;
             if(mounted.current&&!live.current.locked&&arrived&&journeyArea(j.position.area)?.sites.includes(arrived)&&
                 visibleJourneySite(arrived,j)&&journeySiteDistance(arrived,[j.position.x,j.position.y])<=1)live.current.onSite(arrived,tapped.current);
-        }finally{destination.current=null;footstep.current=null;walking.current=false;}
+            const wanted=wildGoal.current;
+            const animal=wanted===undefined?undefined:meadowSlot(j.position.area,wanted,j.wildVisit?.rareSlots,j.wildVisit?.templates);
+            if(mounted.current&&!live.current.locked&&animal&&!j.wildVisit?.slots?.[animal.slot]&&
+                canApproachWild(animal,j.position.x,j.position.y))live.current.onWild(animal.slot);
+        }finally{destination.current=null;wildGoal.current=undefined;footstep.current=null;walking.current=false;}
     },[faceHandler,stopWalking]);
     const approachPosition=useCallback(()=>{
         const saved=live.current.journey.position,stride=footstep.current;
@@ -275,7 +281,7 @@ export default function JourneyMap(props:Props){
                 if(event.repeat || pressed===event.key)return;
                 footstep.current?.release?.();
                 pressed=event.key;clearTimeout(repeatTimer.current);held.current=null;
-                pending.current=[];destination.current=null;pressedSteps.current.push(dir);void step();
+                pending.current=[];destination.current=null;wildGoal.current=undefined;pressedSteps.current.push(dir);void step();
                 // Keep a deliberate tap to one stride even when a frame runs late.
                 repeatTimer.current=window.setTimeout(()=>{if(!live.current.locked){held.current=dir;void step();}},keyHoldMs);
             }
@@ -1106,8 +1112,16 @@ export default function JourneyMap(props:Props){
             selectedWild.current=wild?.wild;
             if(!site&&wild?.wild!==undefined){
                 const pet=meadowSlot(a.id,wild.wild,j.wildVisit?.rareSlots,j.wildVisit?.templates);
-                if(pet && !props.locked && canApproachWild(pet,j.position.x,j.position.y))props.onWild(wild.wild);
-                else setCallout(pet?.terrain==='water'?'Approach from the bank beside the animal.':'Walk into the clearing to approach.');
+                if(!pet)return;
+                if(canApproachWild(pet,j.position.x,j.position.y)){props.onWild(wild.wild);return;}
+                // Too far to approach: walk to the nearest spot in reach, and open the
+                // approach on arrival. This used to show a notice that never cleared,
+                // and a notice on screen switches off every walking control.
+                stopWalking();
+                pending.current=pathTo(a,journeyWalkMask(a,journeyHasSeal(j,a.district)),approachPosition(),
+                    ([x,y])=>canApproachWild(pet,x,y),localWalkBarrier(a,j));
+                // An empty walk mid-stride means the stride in progress already lands in reach.
+                if(pending.current.length||walking.current){wildGoal.current=pet.slot;void step();}
                 return;
             }
             const from=approachPosition();
@@ -1127,11 +1141,11 @@ export default function JourneyMap(props:Props){
             }}>{(['up','left','down','right'] as const).map(dir=><button key={dir} aria-label={'Walk '+dir} disabled={props.locked||!!callout}
             onPointerDown={e=>{
                 e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);padPointer.current=e.pointerId;
-                clearTimeout(repeatTimer.current);destination.current=null;pending.current=[];
+                clearTimeout(repeatTimer.current);destination.current=null;pending.current=[];wildGoal.current=undefined;
                 pressedSteps.current.push(dir);held.current=dir;void step();
             }}
             onLostPointerCapture={e=>{if(padPointer.current===e.pointerId){padPointer.current=null;held.current=null;}}}
-            onClick={e=>{if(e.detail===0){clearTimeout(repeatTimer.current);held.current=null;destination.current=null;pending.current=[];pressedSteps.current.push(dir);void step();}}}>
+            onClick={e=>{if(e.detail===0){clearTimeout(repeatTimer.current);held.current=null;destination.current=null;pending.current=[];wildGoal.current=undefined;pressedSteps.current.push(dir);void step();}}}>
             {{up:'↑',down:'↓',left:'←',right:'→'}[dir]}</button>)}</div>
         <button className="journey-talk" onClick={nearest} disabled={props.locked||!!callout}>
             {focus&&!challenger?.watch&&siteAvailable(focus,j)&&<strong>{focus.name}</strong>}

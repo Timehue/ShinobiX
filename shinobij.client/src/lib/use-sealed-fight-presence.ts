@@ -30,6 +30,13 @@
  * (components/fight-hosts.ts), so until it has announced once, a loaded account
  * reads as that same claim. Its mount announces at once and takes over; nothing
  * changes once it has.
+ *
+ * That recovery claim is a guess, not a fight. It holds passive triggers back, but
+ * it must not refuse navigation: for the second or two after a load, a tap or an
+ * automatic return (the hospital sending a discharged player home) used to get
+ * "Finish this fight before you leave." with no fight anywhere. `lockedRef` is the
+ * reading for navigation: true only for a fight that was accepted or is on screen.
+ * A fight the probe does find opens in its body portal over whatever screen is up.
  */
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
@@ -40,8 +47,11 @@ export type SealedFightPresence = {
     sealedFightOpen: boolean;
     /** `sealedFightOpen` read synchronously, before the state commit lands. */
     engagedRef: { readonly current: boolean };
+    /** A fight was accepted or is on screen. The recovery probe alone never sets it. */
+    lockedRef: { readonly current: boolean };
     setStoryFightOpen: (open: boolean) => void;
-    setAiFightOpen: (open: boolean) => void;
+    /** `probeOnly`: the host is open only because its refresh-recovery probe is pending. */
+    setAiFightOpen: (open: boolean, probeOnly?: boolean) => void;
 };
 
 /** `accountLoaded`: a character is in state (the AI host's recovery claim covers it). */
@@ -49,26 +59,30 @@ export function useSealedFightPresence(accountLoaded = false): SealedFightPresen
     const [storyFightOpen, setStoryOpen] = useState(false);
     const [aiFightOpen, setAiOpen] = useState(false);
     const [aiHostReported, setAiHostReported] = useState(false);
-    const sidesRef = useRef({ story: false, ai: false, aiReported: false, account: false });
+    const sidesRef = useRef({ story: false, ai: false, aiProbeOnly: false, aiReported: false, account: false });
     const engagedRef = useRef(false);
+    const lockedRef = useRef(false);
     const recompute = useCallback(() => {
         const s = sidesRef.current;
         engagedRef.current = s.story || s.ai || (s.account && !s.aiReported);
+        lockedRef.current = s.story || (s.ai && !s.aiProbeOnly);
     }, []);
     // A layout effect still runs before App's passive trigger effects in the same commit.
     useLayoutEffect(() => { sidesRef.current.account = accountLoaded; recompute(); }, [accountLoaded, recompute]);
-    const announce = useCallback((side: "story" | "ai", open: boolean, commit: (open: boolean) => void) => {
+    const announce = useCallback((side: "story" | "ai", open: boolean, commit: (open: boolean) => void, probeOnly = false) => {
         sidesRef.current[side] = open;
+        if (side === "ai") sidesRef.current.aiProbeOnly = open && probeOnly;
         if (side === "ai" && !sidesRef.current.aiReported) { sidesRef.current.aiReported = true; setAiHostReported(true); }
         recompute();
         commit(open);
     }, [recompute]);
     const setStoryFightOpen = useCallback((open: boolean) => announce("story", open, setStoryOpen), [announce]);
-    const setAiFightOpen = useCallback((open: boolean) => announce("ai", open, setAiOpen), [announce]);
+    const setAiFightOpen = useCallback((open: boolean, probeOnly?: boolean) => announce("ai", open, setAiOpen, probeOnly), [announce]);
     return {
         storyFightOpen,
         sealedFightOpen: storyFightOpen || aiFightOpen || (accountLoaded && !aiHostReported),
         engagedRef,
+        lockedRef,
         setStoryFightOpen,
         setAiFightOpen,
     };

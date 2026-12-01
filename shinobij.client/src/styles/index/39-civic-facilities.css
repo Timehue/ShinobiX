@@ -802,6 +802,7 @@
     .app-shell.screen-tavern .civic-tavern-screen > .tavern-log { margin: 8px 8px; padding: 8px; }
     .app-shell.screen-tavern .civic-tavern-screen > .tavern-compose { padding: 0 8px 8px; }
     .app-shell.screen-tavern .civic-tavern-screen > .tavern-gossip { margin: 7px 8px 0; padding: 6px 9px; font-size: 0.72rem; }
+    .app-shell.screen-tavern .civic-tavern-screen > .tavern-tabs { margin: 7px 8px 0; }
 }
 
 @media (max-width: 430px) {

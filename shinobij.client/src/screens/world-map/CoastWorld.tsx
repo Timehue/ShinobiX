@@ -290,6 +290,11 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         character={character} sector={sector} commit={onVersionedCharacter} enter={busy ? undefined : enterTown} />;
     const boatAt = (s: { id: string; boat?: boolean }) => s.boat || (s.id === "brackwater-dock-116" && quests?.coast.docks?.some(dock => dock.sector === sector));
     const boatArt = "/coast-map/boats/shuttered-boat-coast-v1.webp";
+    // The slip's footprint is the boatwright's hut, on dry ground. The boat is drawn
+    // moored in the water beside its pier (an offset in the boat's own size).
+    // Only this moored boat takes clicks: it lies over water, so it hides no ground a player would tap to walk on.
+    const boatMooring = (s: { id: string }) => s.id === "saltstair-dock-101"
+        ? { translate: "-58% 42%", pointerEvents: "auto", cursor: "pointer" } as const : undefined;
     const settlement = layout.sites.find(entry => entry.id === "saltstair-houses-105");
     if (settlement && site === settlement) return <Suspense fallback={entering}>
         <StairHouses site={site} character={character} creatorItems={creatorItems} avatar={avatar} leave={leaveSite}
@@ -309,6 +314,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     </div>}
                     <div className="coast-atlas-frame" ref={atlasFrame}><div className="coast-atlas-canvas">
                         <img src={ART + world.atlas.image} alt="" draggable={false} />
+                        {/* The player's boat, in the water at the end of the Saltstair pier painted on the map. */}
+                        {quests?.coast.boat && <img className="coast-atlas-boat" src={boatArt} alt="" draggable={false}
+                            style={{ left: `${817 / world.atlas.width * 100}%`, top: `${752 / world.atlas.height * 100}%` }} />}
                         {world.points.map(point => {
                             const destination = world.sectors[point.sector];
                             const reachable = isOpen(point.sector);
@@ -374,7 +382,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}
-                                    {boatAt(entry) && <img className="coast-site-boat" src={boatArt} alt="" draggable={false} />}
+                                    {boatAt(entry) && <img className="coast-site-boat" src={boatArt} alt="" draggable={false} style={boatMooring(entry)} />}
                                     {questHere(sector, entry.id) && questMark}
                                 </button>
                             );

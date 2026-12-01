@@ -14,7 +14,10 @@
         var screen = window.screen;
         var shortSide = Math.min(screen.width, screen.height);
         var type = screen.orientation && screen.orientation.type;
-        var phone = !(/iPad|iPhone|iPod/.test(ua)
+        // Settings > Display > Menu size "full": this phone asked for 1.0 menus.
+        var fullMenus = false;
+        try { fullMenus = window.localStorage.getItem('menuSize.v1') === 'full'; } catch (storageError) { /* blocked storage: the default */ }
+        var phone = !fullMenus && !(/iPad|iPhone|iPod/.test(ua)
                 || (nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1)
                 || (/AppleWebKit/.test(ua) && !/(Chrome|Chromium|Edg|OPR|SamsungBrowser)\//.test(ua)))
             && window.matchMedia('(pointer: coarse)').matches
