@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JOURNEY_ENCOUNTERS, JOURNEY_LOANS, JOURNEY_ROADS, JOURNEY_ROUNDS, newJourney, recordJourneyResult } from '../../../../shared/first-pact-journey';
-import { entersWalkingExit, journeyArea, journeyAreas, journeySiteDistance, journeyWalkMask, waitingJourneyEncounter, walkingExitTile, type Tile } from '../../../../shared/first-pact-journey-world';
+import { entersWalkingExit, journeyArea, journeyAreas, journeySiteDistance, journeyWalkMask, siteAvailable, waitingJourneyEncounter, walkingExitTile, type Tile } from '../../../../shared/first-pact-journey-world';
 import { journeyPath, localWalkBarrier, walkingDirections } from '../../../../shared/first-pact-path';
 import { TOWN_ERRANDS, TOWN_WORKERS } from '../../../../shared/first-pact-town-errands';
 import { currentDestination, fieldApproach, fieldInteraction, localAtlasMark, localDirections, openItinerary, readAtlasMark, rematchDestination, walkToSite, wildlifeReferral } from './journey-directions';
@@ -196,8 +196,53 @@ test('every open walking exit handles approaches from all four directions like a
             const targets=site.workSide&&site.paint?[sill,site.paint]:[sill];
             for(const to of targets)for(const [dx,dy] of Object.values(walkingDirections)){
                 const from:Tile=[to[0]-dx,to[1]-dy],cell=to[1]*area.width+to[0];
-                assert.equal(avoidExit(cell,from,to),entersWalkingExit(area,site,from,to),area.id+'/'+site.id);
+                // A bolted hatch is a wall door too. Only an open exit needs steering around.
+                assert.equal(avoidExit(cell,from,to),siteAvailable(site,j)&&entersWalkingExit(area,site,from,to),area.id+'/'+site.id);
                 assert.equal(blocksChosenExit(cell,from,to),false,site.name);
+            }
+        }
+    }
+});
+
+test('every shrine opens for a traveler who walks or taps into its gateway and lets them walk back out',()=>{
+    for(const road of JOURNEY_ROADS){
+        const town=journeyArea(road.id+'-town')!,shrine=journeyArea(road.id+'-shrine')!;
+        const gate=town.sites.find(s=>s.target?.area===shrine.id)!;
+        const [x,y]=gate.tile;
+        assert.equal(town.buildings.find(b=>b.art==='shrine')!.entrance,gate,road.id+' gateway tap');
+        assert.equal(entersWalkingExit(town,gate,[x,y+1],[x,y]),true,road.id+' walking in');
+        assert.equal(entersWalkingExit(town,gate,[x+1,y],[x,y]),false,road.id+' passing the gate');
+        const out=shrine.sites.find(s=>s.target?.area===town.id)!;
+        const [ox,oy]=out.tile;
+        assert.deepEqual([gate.target!.x,gate.target!.y],out.tile);
+        assert.equal(entersWalkingExit(shrine,out,[ox,oy-1],[ox,oy]),true,road.id+' walking out');
+        // A traveler arrives on the sill. Their first steps inside leave them in the shrine.
+        assert.equal(entersWalkingExit(shrine,out,[ox,oy+1],[ox,oy]),false,road.id+' stepping back');
+        assert.equal(entersWalkingExit(shrine,out,[ox+1,oy],[ox,oy]),false,road.id+' crossing the mat');
+    }
+});
+
+test('a wall door never opens under a traveler who arrives on it, and boats and lifts wait to be asked',()=>{
+    for(const area of journeyAreas()){
+        const floor=journeyWalkMask(area,true);
+        for(const site of area.sites){
+            if(site.kind!=='door'||!site.target)continue;
+            if(/ferry|cross to lamp|coastal packet|boat|skiff|lift/i.test(site.name)||site.style==='grove-keeper'||site.style==='packet-berth'){
+                assert.equal(walkingExitTile(area,site),undefined,site.name);
+                continue;
+            }
+            const sill=walkingExitTile(area,site);
+            assert.ok(sill,area.id+'/'+site.id);
+            // Whichever way a traveler comes through, walking on in the same direction keeps them there.
+            const dest=journeyArea(site.target.area)!,back=dest.sites.find(s=>s.target?.area===area.id&&
+                s.tile[0]===site.target!.x&&s.tile[1]===site.target!.y);
+            // A companion's latch is worked from one side and has its own approach rules.
+            if(!back||back.passage)continue;
+            for(const [dx,dy] of Object.values(walkingDirections)){
+                const from:Tile=[sill[0]-dx,sill[1]-dy];
+                if(!floor[from[1]*area.width+from[0]]||!entersWalkingExit(area,site,from,sill))continue;
+                const [bx,by]=back.tile,next:Tile=[bx+dx,by+dy];
+                assert.equal(entersWalkingExit(dest,back,back.tile,next),false,area.id+'/'+site.id+' bounces back');
             }
         }
     }

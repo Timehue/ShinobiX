@@ -35,7 +35,10 @@ export function placeJourneyBuildings(a:JourneyArea): JourneyBuilding[] {
         for(const site of a.sites){
             const target=site.target?.area;
             if(target?.endsWith('-rest'))add('healer',site.tile[0]+1.05,site.tile[1]-.95);
-            if(target?.endsWith('-shrine'))add('shrine',site.tile[0],site.tile[1]-.95);
+            if(target?.endsWith('-shrine')){
+                // A tap on the painted gateway walks to the sill below it.
+                add('shrine',site.tile[0],site.tile[1]-.95);result[result.length-1].entrance=site;
+            }
         }
     }else if(a.kind==='road'){
         if(a.id==='lanternwood-road')add('wick-mouth',38,18.9);

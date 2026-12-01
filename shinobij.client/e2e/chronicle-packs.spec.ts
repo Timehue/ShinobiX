@@ -1,6 +1,20 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CardPackOpen, CardPackType } from '../../api/card-clash/_pack';
 import { packArtUrl, packTheme } from '../src/lib/card-pack-reveal';
+
+// The fixture runs on a Vite dev server that cannot pre-bundle its dependencies.
+// The first visit discovers them and Vite reloads the page once, which destroyed
+// the context under a read made right after goto. Wait until the same document
+// has stayed loaded through a quiet network before touching it.
+async function openPackFixture(page: Page) {
+    await page.goto('/e2e/fixtures/chronicle-packs.html');
+    await expect(async () => {
+        const loaded = await page.evaluate(() => performance.timeOrigin);
+        await page.waitForLoadState('networkidle');
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(loaded);
+        expect(await page.evaluate(() => '__qaPackTypes' in window)).toBe(true);
+    }).toPass({ timeout: 60_000 });
+}
 
 async function tearOpenPack(opening: Locator) {
     // The tear button travels with the bouncing wrapper entrance. A momentary
@@ -32,7 +46,7 @@ test('elemental purchase adopts the save, uses its wrapper art, and opens the ex
             },
         }) });
     });
-    await page.goto('/e2e/fixtures/chronicle-packs.html');
+    await openPackFixture(page);
     fireIds = await page.evaluate(() => (window as Window & { __qaFireIds: string[] }).__qaFireIds);
     expect(fireIds).toHaveLength(3);
     await expect(page.getByRole('heading', { name: 'Choose your next draw' })).toBeVisible();
@@ -77,7 +91,7 @@ for (const [packType, rarity, label, cost] of [
                     chroniclePoints: 200, fateShards: 200 - cost * requests.length, tileCards: Array(requests.length).fill(cards).flat() },
             }) });
         });
-        await page.goto('/e2e/fixtures/chronicle-packs.html');
+        await openPackFixture(page);
         cards = await page.evaluate((tier) => (window as Window & {
             __qaPremiumIds: Record<string, string[]>;
         }).__qaPremiumIds[tier], rarity);
@@ -140,7 +154,7 @@ test('every pack connects its listing to the server draw, foil, duplicate summar
             ...opened, character, _saveVersion: ++version,
         }) });
     });
-    await page.goto('/e2e/fixtures/chronicle-packs.html');
+    await openPackFixture(page);
     const packTypes = await page.evaluate(() => (window as Window & { __qaPackTypes: CardPackType[] }).__qaPackTypes);
     // Fund the deterministic server fixture and match it to the displayed wallet.
     // Each Basic purchase is followed by a refill in the next server response.
