@@ -292,7 +292,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const boatArt = "/coast-map/boats/shuttered-boat-coast-v1.webp";
     // The slip's footprint is the boatwright's hut, on dry ground. The boat is drawn
     // moored in the water beside its pier (an offset in the boat's own size).
-    const boatMooring = (s: { id: string }) => s.id === "saltstair-dock-101" ? { translate: "-58% 42%" } : undefined;
+    // Only this moored boat takes clicks: it lies over water, so it hides no ground a player would tap to walk on.
+    const boatMooring = (s: { id: string }) => s.id === "saltstair-dock-101"
+        ? { translate: "-58% 42%", pointerEvents: "auto", cursor: "pointer" } as const : undefined;
     const settlement = layout.sites.find(entry => entry.id === "saltstair-houses-105");
     if (settlement && site === settlement) return <Suspense fallback={entering}>
         <StairHouses site={site} character={character} creatorItems={creatorItems} avatar={avatar} leave={leaveSite}

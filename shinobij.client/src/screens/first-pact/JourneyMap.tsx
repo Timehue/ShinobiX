@@ -281,7 +281,7 @@ export default function JourneyMap(props:Props){
                 if(event.repeat || pressed===event.key)return;
                 footstep.current?.release?.();
                 pressed=event.key;clearTimeout(repeatTimer.current);held.current=null;
-                pending.current=[];destination.current=null;pressedSteps.current.push(dir);void step();
+                pending.current=[];destination.current=null;wildGoal.current=undefined;pressedSteps.current.push(dir);void step();
                 // Keep a deliberate tap to one stride even when a frame runs late.
                 repeatTimer.current=window.setTimeout(()=>{if(!live.current.locked){held.current=dir;void step();}},keyHoldMs);
             }
@@ -1120,7 +1120,8 @@ export default function JourneyMap(props:Props){
                 stopWalking();
                 pending.current=pathTo(a,journeyWalkMask(a,journeyHasSeal(j,a.district)),approachPosition(),
                     ([x,y])=>canApproachWild(pet,x,y),localWalkBarrier(a,j));
-                if(pending.current.length){wildGoal.current=pet.slot;void step();}
+                // An empty walk mid-stride means the stride in progress already lands in reach.
+                if(pending.current.length||walking.current){wildGoal.current=pet.slot;void step();}
                 return;
             }
             const from=approachPosition();
@@ -1140,11 +1141,11 @@ export default function JourneyMap(props:Props){
             }}>{(['up','left','down','right'] as const).map(dir=><button key={dir} aria-label={'Walk '+dir} disabled={props.locked||!!callout}
             onPointerDown={e=>{
                 e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);padPointer.current=e.pointerId;
-                clearTimeout(repeatTimer.current);destination.current=null;pending.current=[];
+                clearTimeout(repeatTimer.current);destination.current=null;pending.current=[];wildGoal.current=undefined;
                 pressedSteps.current.push(dir);held.current=dir;void step();
             }}
             onLostPointerCapture={e=>{if(padPointer.current===e.pointerId){padPointer.current=null;held.current=null;}}}
-            onClick={e=>{if(e.detail===0){clearTimeout(repeatTimer.current);held.current=null;destination.current=null;pending.current=[];pressedSteps.current.push(dir);void step();}}}>
+            onClick={e=>{if(e.detail===0){clearTimeout(repeatTimer.current);held.current=null;destination.current=null;pending.current=[];wildGoal.current=undefined;pressedSteps.current.push(dir);void step();}}}>
             {{up:'↑',down:'↓',left:'←',right:'→'}[dir]}</button>)}</div>
         <button className="journey-talk" onClick={nearest} disabled={props.locked||!!callout}>
             {focus&&!challenger?.watch&&siteAvailable(focus,j)&&<strong>{focus.name}</strong>}

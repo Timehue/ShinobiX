@@ -100,7 +100,11 @@ it('a tap on a far-off animal walks the traveler into reach instead of freezing 
     // The old answer was a notice that never cleared, and a notice disables taps, keys and the pad.
     const map=readFileSync(new URL('./JourneyMap.tsx',import.meta.url),'utf8');
     assert.doesNotMatch(map,/Walk into the clearing to approach/);
-    assert.match(map,/\(\[x,y\]\)=>canApproachWild\(pet,x,y\),localWalkBarrier\(a,j\)\);\s*if\(pending\.current\.length\)\{wildGoal\.current=pet\.slot;void step\(\);\}/);
+    assert.match(map,/\(\[x,y\]\)=>canApproachWild\(pet,x,y\),localWalkBarrier\(a,j\)\);/);
+    assert.match(map,/if\(pending\.current\.length\|\|walking\.current\)\{wildGoal\.current=pet\.slot;void step\(\);\}/);
+    // Steering by key or pad drops the goal, so a later stop inside the clearing starts nothing.
+    assert.equal(map.match(/wildGoal\.current=undefined;pressedSteps\.current\.push\(dir\)/g)?.length,2);
+    assert.match(map,/pending\.current=\[\];wildGoal\.current=undefined;\s*pressedSteps\.current\.push\(dir\);held\.current=dir;/);
     assert.match(map,/canApproachWild\(animal,j\.position\.x,j\.position\.y\)\)live\.current\.onWild\(animal\.slot\);/);
 });
 
