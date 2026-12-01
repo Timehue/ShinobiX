@@ -105,6 +105,7 @@
     "vite-plugin-image-optimizer": "^2.0.3"
   },
   "overrides": {
-    "postcss": "^8.5.18"
+    "postcss": "^8.5.18",
+    "ws": "^8.23.0"
   }
 }
