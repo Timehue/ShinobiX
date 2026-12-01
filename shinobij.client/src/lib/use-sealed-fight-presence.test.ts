@@ -17,6 +17,22 @@ test("only the AI host's first announcement ends the bridge, whether it opens or
     assert.match(source, /if \(side === "ai" && !sidesRef\.current\.aiReported\) \{ sidesRef\.current\.aiReported = true; setAiHostReported\(true\); \}/);
 });
 
+test("the recovery probe holds passive triggers back but never locks navigation", () => {
+    // A discharged player reloading in the Hospital got "Finish this fight before
+    // you leave." with no fight: the auto-return ran while the probe was pending.
+    assert.match(source, /lockedRef\.current = s\.story \|\| \(s\.ai && !s\.aiProbeOnly\)/,
+        "neither the unmounted-host bridge nor a pending probe counts as a fight");
+    assert.match(source, /if \(side === "ai"\) sidesRef\.current\.aiProbeOnly = open && probeOnly;/);
+    const host = readFileSync(new URL("../components/AiFightHost.tsx", import.meta.url), "utf8");
+    assert.match(host, /const committed = starting \|\| !!activeFight \|\| !!activeStartFailure;/);
+    assert.match(host, /onFightOpenChange\?\.\(open, open && !committed\);/);
+    const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+    assert.match(app, /if \(inBattleRef\.current \|\| storyFightOpen \|\| sealedFightLockedRef\.current\) \{\s*alert\(BATTLE_LEAVE_NOTICE\);/);
+    assert.match(app, /navigationBlocked: \(\) => isTraveling \|\| homeVillageTravel\.isBusy\(\) \|\| storyFightOpen \|\| sealedFightLockedRef\.current,/);
+    // Passive triggers and presence keep the wider claim.
+    assert.match(app, /vnTriggerClaimRef\.current \|\| sealedFightEngagedRef\.current \|\| isBattleFlowScreen\(\)\) return;/);
+});
+
 test("the account flag reaches the ref before App's passive trigger effects", () => {
     assert.match(source, /useLayoutEffect\(\(\) => \{ sidesRef\.current\.account = accountLoaded; recompute\(\); \}/);
 });

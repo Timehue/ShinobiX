@@ -56,7 +56,8 @@ test("both sealed hosts announce themselves engaged from acceptance, not from th
     // auto-trigger fires in.
     for (const [name, host] of [["StoryBossFightHost", storyHost], ["AiFightHost", aiHost]] as const) {
         assert.match(host, /onFightOpenChange/, `${name} must announce open/close`);
-        assert.match(host, /const open = starting \|\| !!activeFight/, `${name} must count an accepted-but-unopened start as engaged`);
+        // The AI host names the same expression `committed`, then adds its recovery probe.
+        assert.match(host, /const (?:open|committed) = starting \|\| !!activeFight/, `${name} must count an accepted-but-unopened start as engaged`);
         assert.match(host, /setStarting\(true\)/, `${name} must mark acceptance`);
         assert.match(host, /setStarting\(false\)/, `${name} must release it when the start settles`);
     }

@@ -182,7 +182,7 @@ export function AiFightHost({
      * changes and screen-keyed guards would otherwise read "not in a battle" for
      * the whole fight — which is how an auto-triggered VN ends up painted over it.
      */
-    onFightOpenChange?: (open: boolean) => void;
+    onFightOpenChange?: (open: boolean, probeOnly?: boolean) => void;
     /** Profile → Battles reflection log projected after server settlement. */
     onRecordBattle?: (entry: BattleHistoryEntry) => void;
 }) {
@@ -504,11 +504,14 @@ export function AiFightHost({
     // Announced from an effect, with a cleanup so an unmount mid-fight still closes
     // it out. The failure card counts too: it is a blocking overlay on the same
     // portal, and nothing else should be allowed to open on top of it.
-    const open = starting || !!activeFight || !!activeStartFailure || recoveryPending;
+    const committed = starting || !!activeFight || !!activeStartFailure;
+    const open = committed || recoveryPending;
+    // The probe alone is reported as such: it holds passive triggers back, but it
+    // is not a fight and must not refuse navigation (lib/use-sealed-fight-presence).
     useLayoutEffect(() => {
-        onFightOpenChange?.(open);
+        onFightOpenChange?.(open, open && !committed);
         return () => { if (open) onFightOpenChange?.(false); };
-    }, [open, onFightOpenChange]);
+    }, [open, committed, onFightOpenChange]);
 
     // Notify App only after the portal is gone and its presence was released.
     // App then commits its mission guard before following the return target.
