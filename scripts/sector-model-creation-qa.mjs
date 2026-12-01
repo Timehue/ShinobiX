@@ -48,7 +48,8 @@ async function readObject(file, extension) {
 }
 const manifest = JSON.parse(await readObject(version + '.json', 'json'));
 assert.equal(manifest.portraitSha256, source);
-const indexes = new Set(Object.values(manifest.styles).flat());
+// A 1.5x model (mapWidth 1620) also carries its 1080 tier for low-memory phones.
+const indexes = new Set([...Object.values(manifest.styles), ...Object.values(manifest.styles1x ?? {})].flat());
 const pages = new Set();
 for (const file of indexes) {
     const bank = JSON.parse(gunzipSync(await readObject(file, 'gz')));

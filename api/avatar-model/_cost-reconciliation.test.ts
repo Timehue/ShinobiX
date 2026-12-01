@@ -61,6 +61,24 @@ test('recognition costs require the retained response identity, including a refu
     assert.deepEqual(await kv.get('avatar-model:budget:openai:'+cycle),{reservedMicros:0,spentMicros:27});
 });
 
+test('a job that asked more than once must have every answered ask on its OpenAI statement',async()=>{
+    Object.assign(process.env,{NODE_ENV:'test',SHINOBIX_QA_MEMORY_KV:'1'});
+    const {kv}=await import('../_storage.js'); const {reconcileModelCost}=await import('./_cost-reconciliation.js');
+    const jobId='review-three-asks',assetId='8'.repeat(32),cycle='review-asks';
+    // Ask 1 was answered, ask 2 crashed before any response, ask 3 passed.
+    await kv.set('avatar-model:job:'+jobId,{state:'ready',assetId,recognitionReceipt:{responseId:'resp_third'},
+        priorRecognitions:[{attempt:1,nonce:'a'.repeat(64),receipt:{responseId:'resp_first'}},{attempt:2,nonce:'b'.repeat(64)}],
+        reserved:[{provider:'openai',cycle,micros:300}],
+        providerCalls:{'recognize/1':'fc-ask1','recognize/2':'fc-ask2','recognize/3':'fc-ask3'}});
+    await kv.set('avatar-model:budget:openai:'+cycle,{reservedMicros:300,spentMicros:0});
+    const line=(eventId:string,responseId:string)=>({eventId,cycle,micros:9,responseId});
+    const statement={final:true as const,currency:'USD' as const,provider:'openai' as const,jobId,assetId,
+        charges:[line('third','resp_third')]};
+    await assert.rejects(reconcileModelCost(statement,true),/omits the recorded recognition response/);
+    const full={...statement,charges:[line('first','resp_first'),line('third','resp_third')]};
+    assert.equal((await reconcileModelCost(full,true)).status,'settled');
+});
+
 test('Modal statements record time only when every charge has a confirmed duration', async () => {
     Object.assign(process.env, { NODE_ENV: 'test', SHINOBIX_QA_MEMORY_KV: '1' });
     const { kv } = await import('../_storage.js');

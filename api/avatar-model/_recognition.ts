@@ -1,3 +1,9 @@
+/** Likeness asks per job. The vision check is noisy: one finished model and one easy lineup scored 4/8, 5/8 and 8/8
+ *  on three asks (2026-11-30; one reply picked column 2 in every row). Each ask gets a fresh nonce, so a fresh column
+ *  order, and the job passes on the first ask that reaches 7/8. A model that does not match the portrait passes one
+ *  ask by luck about 0.04% of the time, so three asks keep the gate (owner, 2026-11-30: "Up to 3 asks").
+ *  workers/avatar-model/cleanup_sprite.py erases up to this many journals per job. */
+export const RECOGNITION_ASKS = 3;
 export type RecognitionPolicy = {model:string; poolSha256:string};
 export type RecognitionOperation = RecognitionPolicy & {nonce:string};
 export type RecognitionReceipt = {

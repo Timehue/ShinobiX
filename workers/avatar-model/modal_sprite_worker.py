@@ -43,7 +43,7 @@ def worker_image():
     manifest = Path(os.environ.get("SPRITE_WORKER_RELEASE_MANIFEST", str(HERE / release))).resolve(strict=True)
     image = image.add_local_file(manifest, "/opt/sprite/sprite-worker-release.json", copy=True)
     for name in (".python-version", "requirements-linux-paint.txt",
-                 "install_sprite_worker.py", "finish_sprite.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
+                 "install_sprite_worker.py", "finish_sprite.py", "player_tiers.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
                  "verify_moderated_frame.py", "recognition_lineup.py", "recognition_worker.py", "requirements-recognition.txt"):
         image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     if painted:
@@ -594,16 +594,22 @@ def deliver(asset_id, descriptor, master_sha256, *, styles=None, archive=None, a
         return {"model": delivery, "objects": objects}
 
 
-@app.function(image=cpu_image, cpu=2, memory=4096, max_containers=PARALLEL_JOBS, min_containers=0,
-              timeout=1800, retries=0, block_network=False)
+# The finish machine. A 1.5x model holds three ~108 MB style archives and encodes two tiers: Nero's took 728 s
+# and ~1 GB on two cores (2026-11-30), so these keep five times that (owner: a job must never fail on a limit).
+FINISH_MEMORY_MB = 8192
+FINISH_TIMEOUT_S = 7200
+
+
+@app.function(image=cpu_image, cpu=2, memory=FINISH_MEMORY_MB, max_containers=PARALLEL_JOBS, min_containers=0,
+              timeout=FINISH_TIMEOUT_S, retries=0, block_network=False)
 def finish_sprite(asset_id: str, descriptor: bytes, master_sha256: str,
                   archive: bytes, archive_sha256: str):
     """Re-deliver a previously audited, combined movement archive."""
     return deliver(asset_id, descriptor, master_sha256, archive=archive, archive_sha256=archive_sha256)
 
 
-@app.function(image=cpu_image, cpu=2, memory=4096, max_containers=PARALLEL_JOBS, min_containers=0,
-              timeout=1800, retries=0, block_network=False)
+@app.function(image=cpu_image, cpu=2, memory=FINISH_MEMORY_MB, max_containers=PARALLEL_JOBS, min_containers=0,
+              timeout=FINISH_TIMEOUT_S, retries=0, block_network=False)
 def finish_styles(asset_id: str, descriptor: bytes, master_sha256: str, styles: dict,
                   attempt: int | None = None, movement: str | None = None):
     """Assemble the three successful render_style stage results for one admitted job."""
@@ -714,9 +720,12 @@ def health_render():
 def health_finish():
     """finish_sprite and finish_styles's image."""
     return health([
-        ("files", installed("finish_sprite.py", "paint/bin/python")),
+        ("files", installed("finish_sprite.py", "player_tiers.py", "paint/bin/python")),
         ("entry", entry_files()),
         ("modules", imports_from_install("browser_motion")),
+        # finish_sprite.py runs in the paint interpreter and imports player_tiers there.
+        ("finish-modules", runs(INSTALL / "paint/bin/python", "-c",
+                                f"import sys; sys.path.insert(0, {str(INSTALL)!r}); import finish_sprite, player_tiers")),
     ])
 
 

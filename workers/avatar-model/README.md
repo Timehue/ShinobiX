@@ -55,7 +55,16 @@ does not read files from the owner's PC. `SPRITE_BLENDER_ARCHIVE` can supply the
 existing pinned Blender tarball. Without it, the image build fetches that exact
 tarball and verifies its checksum.
 
-The stocky candidate is pinned in `sprite-worker-painted-review.json`. Its guide and
+The current movement pin is the player-finish release (2026-11-30): arms that hang beside the
+body and reach 8% further, a crisp repaint of every fitted part, walk-to-run changes with no
+backward-bent knees, a running pump that carries the leading fist to the chest, compact CRF 20
+sprite pages, and 1.5x resolution (`mapWidth` 1620, with a
+1080 `styles1x` tier for low-memory phones) for new player models. Deploy it only after the NPC
+branch's client, which can show 1620 models, is on main. It is built from the stocky movement archive below; the intake archive is unchanged.
+See [player-finish/README.md](player-finish/README.md) for the pipeline map, what changed and why,
+and how to rebuild it. Rollback is the stocky movement pin `d79f4cb1…`.
+
+The stocky candidate was pinned in `sprite-worker-painted-review.json` before that. Its guide and
 source patches live in `stocky/`. To reproduce the two archives, run
 `python stocky/package_bundles.py <previous-intake.zip> <previous-movement.zip> <new-directory>`
 from this directory. The command verifies the base hashes and writes both ZIPs, their

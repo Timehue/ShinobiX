@@ -141,6 +141,17 @@ class CleanupTest(unittest.TestCase):
             with self.subTest(request=request),self.assertRaises(ValueError):
                 validate_request(request)
 
+    def test_two_jobs_of_three_likeness_asks_each_erase_all_six_journals_and_no_more(self):
+        # api/avatar-model/_dispatch.ts asks up to three times, each under its own nonce, and one cleanup covers
+        # the revoked job and a cancelled one: six private journals at most.
+        journals=[{"assetId":asset,"masterSha256":"c"*64,"nonce":str(n)*64}
+                  for asset in (self.asset,self.other) for n in range(3)]
+        assets,keys=validate_request({"assets":[self.asset,self.other],"journals":journals})
+        self.assertEqual(len(keys),6)
+        with self.assertRaises(ValueError):
+            validate_request({"assets":[self.asset,self.other],
+                              "journals":journals+[{**journals[0],"nonce":"9"*64}]})
+
     def test_cache_purge_targets_only_this_avatar_directory_and_refuses_bad_configuration(self):
         env={"AVATAR_MODEL_CDN_ZONE_ID":"a"*32,"AVATAR_MODEL_CDN_PURGE_TOKEN":"fixture-token","R2_PUBLIC_BASE":"https://art.example.test"}
         response=Mock();response.read.return_value=b'{"success":true,"errors":[],"result":{"id":"fixture_purge"}}'

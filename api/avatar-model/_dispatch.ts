@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
@@ -13,7 +13,7 @@ import { safeLogValue } from '../_safe-log.js';
 import { endModelJob } from './_settlement.js';
 import { fixedSettlementOps } from './_fixed-cost.js';
 import { modelOwnerProof } from './_owner.js';
-import { isRecognitionPolicy, validRecognition, type RecognitionOperation, type RecognitionReceipt } from './_recognition.js';
+import { isRecognitionPolicy, RECOGNITION_ASKS, validRecognition, type RecognitionOperation, type RecognitionReceipt } from './_recognition.js';
 import { tickPortraitChecks } from './_auto-start.js';
 
 const styles = ['A','B','C'] as const;
@@ -35,6 +35,12 @@ type DispatchJob = {
     /** All three styles were rendered again once after a failed assembly. */
     rebuiltStyles?: true;
     recognition?:RecognitionOperation; recognitionReceipt?:RecognitionReceipt;
+    /** The worker attempt of the current likeness ask (its reserved key is <asset>/<master>/recognize/<attempt>).
+     *  Absent on a job that began its first ask before re-asks existed: that ask used `attempt`. */
+    recognitionAttempt?:number;
+    /** Earlier likeness asks that failed, crashed or came back unreadable. Each kept its own nonce, so each has its
+     *  own private journal (erased with the job) and its own billed response. */
+    priorRecognitions?:PriorRecognition[];
     reserved:Array<{provider:string; cycle:string; micros:number}>;
     settledCosts?:Record<string,unknown>;
 };
@@ -53,6 +59,30 @@ const callIdPattern = /^fc-[A-Za-z0-9]{1,100}$/;
 const MAX_ATTEMPTS = 5;
 /** A crashed costume painting is painted once more (dispatch_stage.py accepts paint attempts 1 and 2). */
 const PAINT_ATTEMPTS = 2;
+export type PriorRecognition = {attempt:number; nonce:string; callId?:string; receipt?:RecognitionReceipt};
+
+/** The worker attempt the current likeness ask is reserved under. */
+const recognitionAttemptOf = (job:DispatchJob) => job.recognitionAttempt ?? job.attempt;
+
+/** The job set up for its next likeness ask, or undefined once every ask is used. The finished model, its delivery
+ *  and the pinned model and pool stay; only the nonce and the reserved worker attempt are new. */
+function nextRecognitionAsk(job:DispatchJob, callId:string|undefined, receipt:RecognitionReceipt|undefined):DispatchJob|undefined {
+    const current=recognitionAttemptOf(job);
+    const prior=[...(job.priorRecognitions??[]),
+        {attempt:current, nonce:job.recognition!.nonce, ...(callId ? {callId} : {}), ...(receipt ? {receipt} : {})}];
+    if (prior.length>=RECOGNITION_ASKS) return undefined;
+    // The worker accepts attempts 1..MAX_ATTEMPTS; each ask needs a key no earlier ask reserved.
+    const used=new Set([...prior.map(ask=>ask.attempt),
+        ...Object.keys(job.providerCalls??{}).filter(op=>op.startsWith('recognize/')).map(op=>Number(op.slice(10)))]);
+    const attempt=Array.from({length:MAX_ATTEMPTS},(_,i)=>i+1).find(n=>!used.has(n));
+    if (attempt===undefined) return undefined;
+    const next:DispatchJob={...job, priorRecognitions:prior, recognitionAttempt:attempt,
+        recognition:{...job.recognition!, nonce:randomBytes(32).toString('hex')}};
+    delete next.callId;
+    delete next.recognitionReceipt;
+    delete next.unknownSince;
+    return next;
+}
 // Allow the longest style invocation to finish and its started call to become discoverable.
 const unknownSubmissionGraceMs = 6 * 60 * 60_000;
 
@@ -224,9 +254,11 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
             catch (error) { console.warn('[avatar-model] Unable to start a style early for job',id,style,safeLogValue(error)); }
         }
     }
+    // A likeness ask has its own attempt numbers, so a re-ask never reuses a reserved key.
+    const stageAttempt=stage==='recognize' ? recognitionAttemptOf(job) : job.attempt;
     const request:StageRequest = {stage, assetId:job.assetId, sourceSha256:job.sourceSha256,
         // A style started ahead of its turn did not know the movement revision; the result is checked below.
-        masterSha256:job.masterSha256, attempt:job.attempt, movement:isStyle(stage) && job.callId ? undefined : job.movement,
+        masterSha256:job.masterSha256, attempt:stageAttempt, movement:isStyle(stage) && job.callId ? undefined : job.movement,
         completed:job.completed, callId:job.callId,
         ...(stage==='recognize' ? {recognition:job.recognition,finishedCall:job.finishedCall,model:job.delivery} : {})};
     if (!job.callId) {
@@ -243,7 +275,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
             if (ended.erasedAt!==undefined) return; // Erased account records cannot regain portrait evidence.
             // A cancellation can win while the paid review is running. Retain both billing identities.
             if (!await kv.compareSetMany?.([{op:'cas',key,expected:ended,value:{...ended,
-                providerCalls:{...ended.providerCalls,['recognize/'+job.attempt]:result.callId},
+                providerCalls:{...ended.providerCalls,['recognize/'+stageAttempt]:result.callId},
                 recognitionReceipt:result.recognitionReceipt}}])) throw new Error('Late recognition receipt could not be recorded');
             return;
         }
@@ -270,7 +302,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
     if (!reportedExistingStyle) {
         if (!result.callId || !callIdPattern.test(result.callId) || (job.callId && job.callId!==result.callId))
             throw new Error('Invalid provider call receipt');
-        const operation = stage+'/'+job.attempt;
+        const operation = stage+'/'+stageAttempt;
         const recorded = job.providerCalls?.[operation];
         if (recorded && recorded!==result.callId) throw new Error('Conflicting provider operation');
         // A style started ahead of its turn is already recorded under the attempt it started in.
@@ -337,7 +369,15 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
             }
             next={...job,recognitionReceipt:result.recognitionReceipt};
             if (!result.recognitionReceipt.passed) {
-                // Keep the exact rejected verdict and its provider usage when returning the monthly slot.
+                // A missed ask is asked again with a fresh column order, up to RECOGNITION_ASKS asks in all.
+                const again=nextRecognitionAsk(job,result.callId,result.recognitionReceipt);
+                if (again) {
+                    console.warn('[avatar-model] Likeness ask for job',id,'did not pass ('+result.recognitionReceipt.correct+'/8);',
+                        'asking again with a fresh lineup');
+                    await kv.compareSetMany?.([...ownerGuards,active,guard,{op:'cas',key,expected:job,value:again}]);
+                    return;
+                }
+                // Every ask missed. Keep the exact rejected verdict and its provider usage when returning the monthly slot.
                 if (await kv.compareSetMany?.([...ownerGuards,active,guard,{op:'cas',key,expected:job,value:next}]))
                     await endModelJob(id,job.slug,'output-validation',next);
                 return;
@@ -355,13 +395,17 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         }
         delete next.callId;
     } else if (result.status==='failed') {
-        console.warn('[avatar-model] Worker step failed for job',id,stage+'/'+job.attempt,workerFailureDetail(result));
+        console.warn('[avatar-model] Worker step failed for job',id,stage+'/'+stageAttempt,workerFailureDetail(result));
         // A crashed painting is retried once (owner, 2026-11-25: a worker fault, not the portrait, must not cost a
         // player their model). A refused one comes back as invalid-art and ends above; the worker takes attempt 2 only.
-        if ((stage==='paint' && job.attempt>=PAINT_ATTEMPTS) || stage==='recognize' || job.attempt>=MAX_ATTEMPTS) {
+        if (stage==='recognize') {
+            // A crashed or refused likeness ask uses one of the job's asks; the model itself is finished.
+            const again=nextRecognitionAsk(job,result.callId,undefined);
+            if (!again) { await endModelJob(id,job.slug,'provider-outage',job); return; }
+            next=again;
+        } else if ((stage==='paint' && job.attempt>=PAINT_ATTEMPTS) || job.attempt>=MAX_ATTEMPTS) {
             await endModelJob(id,job.slug,'provider-outage',job); return;
-        }
-        if (stage==='finish') {
+        } else if (stage==='finish') {
             // Assembling the same three renders again fails the same way (Nero, 2026-11-20: three identical
             // failures). Render all three afresh instead: started side by side they share one machine, so their
             // shared poses match byte for byte. A second assembly failure after that rebuild ends the job.

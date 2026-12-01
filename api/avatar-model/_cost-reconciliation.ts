@@ -14,6 +14,8 @@ type Job = {
     assetId: string; state: string; reserved: Reservation[]; providerCalls?: Record<string,string>;
     completed?: Record<string,string>; finishedCall?: string; callId?: string;
     recognitionReceipt?:{responseId:string};
+    /** Earlier likeness asks (api/avatar-model/_dispatch.ts); each one that answered was billed. */
+    priorRecognitions?:Array<{receipt?:{responseId?:string}}>;
     settledCosts?: Partial<Record<Provider, { digest: string; releasedMicros: number; spentMicros: number; billedMilliseconds?:number;
         basis?: 'fixed'; cycle?: string }>>;
 };
@@ -65,9 +67,11 @@ export async function reconcileModelCost(statement: Statement, apply = false) {
                 job.finishedCall, job.callId];
             if (known.some(call => call && !calls.has(call))) throw new Error('Statement omits a recorded Modal call');
         }
-        if (provider==='openai' && job.recognitionReceipt?.responseId &&
-            !charges.some(line=>line.responseId===job.recognitionReceipt!.responseId))
-            throw new Error('Statement omits the recorded recognition response');
+        if (provider==='openai') {
+            const responses=[...(job.priorRecognitions??[]).map(ask=>ask?.receipt?.responseId), job.recognitionReceipt?.responseId];
+            if (responses.some(response=>response && !charges.some(line=>line.responseId===response)))
+                throw new Error('Statement omits the recorded recognition response');
+        }
         const previous = job.settledCosts?.[provider];
         // A job settles a fixed cost when it ends (_fixed-cost.ts). A real statement replaces that
         // estimate once: the fixed charge leaves its cycle and the billed charges take its place.

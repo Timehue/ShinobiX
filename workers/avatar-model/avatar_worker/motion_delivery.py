@@ -56,7 +56,10 @@ def stage_motion(source, cache, asset_id, portrait, content, *, omit_encoder_ban
         payloads[filename] = data
         return filename
 
-    header = dict(format="sector-motion-v2", mapWidth=1080, heightFraction=.068, portraitSha256=portrait,
+    width = model.get("mapWidth", 1080)
+    if width not in (1080, 1620):
+        raise ValueError("Unknown map width")
+    header = dict(format="sector-motion-v2", mapWidth=width, heightFraction=.068, portraitSha256=portrait,
                   directions=DIRECTIONS, styles={})
     verified = {}
     for style, field in zip("ABC", ("banks", "styleBBanks", "styleCBanks")):

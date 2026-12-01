@@ -10,6 +10,10 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from publish_sprite import public_destination
 from recognition_worker import private_claims
 
+# Likeness asks per job (api/avatar-model/_recognition.ts RECOGNITION_ASKS). Each ask kept its own nonce and so its
+# own private journal, and one cleanup covers at most two jobs (the revoked one and a cancelled one).
+RECOGNITION_ASKS = 3
+
 
 def validate_request(request):
     if not isinstance(request,dict) or set(request) != {"assets","journals"}:
@@ -17,7 +21,7 @@ def validate_request(request):
     assets,journals=request["assets"],request["journals"]
     if (not isinstance(assets,list) or not 1<=len(assets)<=2 or
             any(not isinstance(asset,str) or not re.fullmatch(r"[a-f0-9]{32}",asset) for asset in assets) or len(set(assets))!=len(assets) or
-            not isinstance(journals,list) or len(journals)>2):
+            not isinstance(journals,list) or len(journals)>2*RECOGNITION_ASKS):
         raise ValueError("Invalid cleanup scope")
     journal_keys=[]
     for journal in journals:

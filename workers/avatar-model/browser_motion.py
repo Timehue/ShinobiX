@@ -31,7 +31,7 @@ def checked_style_battle_sprite(style, expected, data):
     return data
 
 
-def check_facing(bank):
+def check_facing(bank, map_width=1080):
     clips, pages = bank["clips"], bank["pages"]
     required = {"idle", "walk", "run", "start-walk", "start-run", "pivot"}
     transitions = {("walk", "idle"), ("run", "idle"), ("run", "walk"), ("walk", "run")}
@@ -39,6 +39,11 @@ def check_facing(bank):
     if not (required <= clips.keys() and transitions <= available and
             {clip["file"] for clip in clips.values()} == pages.keys()):
         raise ValueError("Incomplete fitted facing")
+    if map_width != 1080:
+        # Movement is authored in delivered map pixels: a 1.5x figure walks 46.5 and runs 180 px/s.
+        for gait, speed in (("walk", 31), ("run", 120)):
+            if abs(clips[gait].get("speed", 0) - speed * map_width / 1080) > 1e-6:
+                raise ValueError("Incorrect native movement speed")
     for page in pages.values():
         width, height = page["cell"]
         cols, frames = page["cols"], page["frames"]
@@ -103,13 +108,22 @@ def checked_browser_objects(read_bytes, revision, portrait):
     header = read(root, "json", HEADER_BYTES)
     model = json.loads(header)
     if (model["format"] != "sector-motion-v2" or model["portraitSha256"] != portrait or
-            model["mapWidth"] != 1080 or model["heightFraction"] != .068 or model["directions"] != DIRECTIONS or
+            model["mapWidth"] not in (1080, 1620) or model["heightFraction"] != .068 or model["directions"] != DIRECTIONS or
             set(model["styles"]) != set("ABC") or any(len(bank) != 8 for bank in model["styles"].values())):
         raise ValueError("Incompatible fitted character")
+    # A 1.5x figure (mapWidth 1620) carries its 1080 tier for low-memory phones (player_tiers.py).
+    tiers = [(model["styles"], model["mapWidth"])]
+    if model["mapWidth"] == 1620 or "styles1x" in model:
+        standard = model.get("styles1x")
+        if (model["mapWidth"] != 1620 or not isinstance(standard, dict) or set(standard) != set("ABC")
+                or any(len(bank) != 8 for bank in standard.values())):
+            raise ValueError("Incompatible standard resolution facings")
+        tiers.append((standard, 1080))
     pages = set()
-    for name in sorted({name for indexes in model["styles"].values() for name in indexes}):
-        objects[name] = read(name, "gz", INDEX_BYTES)
-        pages.update(check_facing(json.loads(decompress(objects[name]))))
+    for styles, width in tiers:
+        for name in sorted({name for indexes in styles.values() for name in indexes}):
+            objects[name] = read(name, "gz", INDEX_BYTES)
+            pages.update(check_facing(json.loads(decompress(objects[name])), width))
     for name in sorted(pages):
         objects[name] = read(name, "264", PAGE_BYTES)
     if "battleSprite" in model:
