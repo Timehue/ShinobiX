@@ -2990,6 +2990,10 @@
             "line": 168
           },
           {
+            "source": "shinobij.client/src/components/QuestLinesPanel.css",
+            "line": 52
+          },
+          {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
             "line": 1078
           },

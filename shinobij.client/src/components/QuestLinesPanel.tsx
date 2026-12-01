@@ -51,6 +51,19 @@ function placeLine(place: { sectorName: string; name?: string } | undefined): st
     return place.name && place.name !== place.sectorName ? `${place.name}, ${place.sectorName}` : place.sectorName;
 }
 
+const STATE_LABEL: Record<QuestLine["state"], string> = { locked: "Locked", open: "On offer", active: "Under way", ready: "Ready to claim", done: "Finished" };
+
+/**
+ * A quest's name. Most are "Series: Name"; the journal sets the series above
+ * the name so a column of cards does not repeat it at full size. The text is
+ * unchanged, so it reads and searches as the one title.
+ */
+function QuestTitle({ title, split }: { title: string; split: boolean }) {
+    const at = split ? title.indexOf(": ") : -1;
+    if (at < 1) return <strong>{title}</strong>;
+    return <strong><span className="quest-line-series">{title.slice(0, at)}<i>: </i></span>{title.slice(at + 2)}</strong>;
+}
+
 function QuestIcon({ id }: { id: string }) {
     const image = questItem(id)?.image;
     return image ? <img src={image} alt="" width="32" height="32" loading="lazy" /> : null;
@@ -210,13 +223,15 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                     const foe = stage?.fight;
                     const holds = foe?.hold ? [foe.hold, ...(foe.thenHolds ?? [])] : [];
                     return (
-                        <div key={line.id} className={`mh-fetch-card quest-line-card${line.state === "ready" ? " mh-fetch-complete" : ""}`}>
-                            {painting && <img className="quest-line-scene" loading="lazy" src={painting} alt="" />}
+                        <div key={line.id} className={`mh-fetch-card quest-line-card quest-is-${line.state}${line.state === "ready" ? " mh-fetch-complete" : ""}`}>
+                            {painting && <img className="quest-line-scene" loading="lazy" src={painting} alt="" width="1536" height="1024" />}
                             <div className="mh-fetch-info">
-                                <strong>{line.title}</strong>
+                                {/* The journal says where each quest stands at a glance; the note below says why. */}
+                                {mode === "journal" && STATE_LABEL[line.state] && <span className="quest-line-state">{STATE_LABEL[line.state]}</span>}
+                                <QuestTitle title={line.title} split={mode === "journal"} />
                                 {line.state === "active" && stage && <span className="mh-fetch-meta">Step {stage.index + 1} of {line.stages}</span>}
                                 {/* Where the quest stands when it is not under way, worded by the server (questStateNote). */}
-                                {line.note && mode !== "sage" && <span className="mh-fetch-meta">{line.note}</span>}
+                                {line.note && mode !== "sage" && !(mode === "journal" && line.note === STATE_LABEL[line.state]) && <span className="mh-fetch-meta">{line.note}</span>}
                                 {!(line.state === "open" && hasScene(line)) && line.talk?.map((say, i) => <span key={i} className="mh-fetch-meta quest-line-text">{say.speaker && <b>{say.speaker}: </b>}{say.text}</span>)}
                                 {stage && <span className="mh-fetch-meta quest-line-text">{stage.choice?.prompt ?? stage.text}</span>}
                                 {stage?.place && !atStage && <span className="mh-fetch-meta">Where: {placeLine(stage.place)}</span>}
@@ -228,7 +243,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                     <div className="mission-progress"><span style={{ width: `${Math.min(100, (stage.need.have / Math.max(1, materialTarget)) * 100)}%` }} /></div>
                                 </div>
                             )}
-                            {mode === "journal" && !!line.gearChance && <span className="mh-fetch-meta">{line.gearChance}% chance of a gear piece</span>}
+                            {mode === "journal" && !!line.gearChance && <span className="mh-fetch-meta quest-line-reward">{line.gearChance}% chance of a gear piece</span>}
                             {mode === "journal" && line.rewardArtKeys?.map(key => {
                                 const artwork = coastRewardArt(key);
                                 return artwork && <img key={key} src={artwork.image} alt={artwork.name} title={artwork.name} width="48" height="48" loading="lazy" />;

@@ -14,7 +14,48 @@
 .quest-line-note.is-good { color: var(--green-300, #86efac); }
 .quest-lines--sage .quest-line-card, .quest-lines--sector .quest-line-card { margin: 0; }
 
-.quest-line-scene { width: 100%; max-height: 10rem; object-fit: cover; border-radius: .25rem; }
+.quest-line-scene { width: 100%; height: auto; max-height: 10rem; object-fit: cover; border-radius: .25rem; }
+
+/* The quest journal (Missions, World Quests). Cards sit in columns, each with
+   its whole painting above its name. A full-width card cropped the 3:2 painting
+   to a strip and left the text adrift in an empty row. The Mission Hall skin
+   sets its small print to 10px with !important (styles/hub-screens-skin.css);
+   these lines are read, not skimmed, so they are set larger here. */
+.quest-lines--journal .quest-line-group {
+    display: grid; gap: 14px; align-items: stretch;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.quest-lines--journal .quest-line-group > h3 { grid-column: 1 / -1; margin: .5rem 0 0; }
+.quest-lines--journal .quest-line-card { margin: 0; padding: 0 0 14px; gap: 10px; overflow: hidden; }
+.quest-lines--journal .quest-line-card > * { margin-inline: 14px; }
+.quest-lines--journal .quest-line-card > :first-child:not(.quest-line-scene) { margin-top: 14px; }
+.quest-lines--journal .quest-line-card > .quest-line-scene {
+    margin: 0; width: 100%; max-height: none; aspect-ratio: 3 / 2; border-radius: 0; display: block;
+}
+.quest-lines--journal .mh-fetch-info { flex: 0 0 auto; gap: 5px; }
+.quest-lines--journal .mh-fetch-info strong { font-size: 1.05rem; line-height: 1.25; color: #f8fafc; }
+.quest-line-series { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sj-text-secondary, #94a3b8); }
+.quest-line-series i { font-size: 0; }
+.mission-hall .quest-lines--journal .mh-fetch-meta { font: 400 .82rem/1.45 Inter, sans-serif !important; color: var(--sj-text-secondary, #cbd5e1) !important; }
+.mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-text { color: var(--sj-text-primary, #e2e8f0) !important; }
+.mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-reward { color: var(--sj-gold-bright, #f2cf7d) !important; }
+.quest-line-state {
+    align-self: flex-start; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor;
+    font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8;
+}
+.quest-is-open .quest-line-state { color: #7dd3fc; }
+.quest-is-active .quest-line-state { color: var(--sj-gold-bright, #f2cf7d); }
+.quest-is-ready .quest-line-state, .quest-is-done .quest-line-state { color: #86efac; }
+/* A quest that cannot be taken yet steps back, so the ones that can stand out. */
+.quest-lines--journal .quest-is-locked > .quest-line-scene { filter: saturate(.6) brightness(.8); }
+/* One column on a phone: a wider crop keeps two quests in reach of one screen. */
+@media (max-width: 520px) {
+    .quest-lines--journal .quest-line-card > .quest-line-scene { aspect-ratio: 16 / 9; }
+}
+.quest-lines--journal .quest-is-locked > .mh-fetch-info strong { color: #cbd5e1; }
+.quest-lines--journal .quest-line-actions { margin-top: auto; }
+.quest-lines--journal .quest-line-actions:empty { display: none; }
+.quest-lines--journal .quest-line-actions button { flex: 1 1 auto; }
 .quest-line-card img[width="32"] { vertical-align: middle; object-fit: contain; }
 /* A quest scene opened from a card. The cinematic reader portals itself to the
    body at z-index 1000000 (styles/cinematic-vn.css); this sits one layer under
