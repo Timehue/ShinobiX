@@ -109,10 +109,9 @@
    broadcastToVillageChats). `system` is server-authored only, so this styling
    can't be claimed by a player mimicking the herald's name. */
 .tavern-message.tavern-herald {
-    border-left: 2px solid rgba(192,132,252,.75);
+    /* Same border width, radius and padding as a player's row, so avatars and text share one left edge. */
+    border-left: 3px solid rgba(192,132,252,.75);
     background: rgba(192,132,252,.07);
-    border-radius: 6px;
-    padding-left: 8px;
 }
 .tavern-herald .tavern-author { color: var(--purple-400); }
 .tavern-herald .tavern-rank { color: var(--purple-400); opacity: .8; }
