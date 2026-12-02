@@ -165,6 +165,29 @@ for(const [id,pageIndex,art,portrait] of ferryPages){
     });
 }
 
+test('the Floodbell stair stages each speaker as a character cutout',async({page},info)=>{
+    const save=uiAuditSave(),progress=createFirstPactProgress();
+    save.character={...save.character,level:50};
+    const runtime=await installUiAuditRuntime(page,save);
+    await page.addInitScript(()=>localStorage.setItem('lastScreen.v1','firstPact'));
+    progress.journey={...newJourney(),scene:{id:'floodbell-entry',page:0}};
+    await page.route('**/api/first-pact/state',route=>{
+        if(route.request().postDataJSON()?.action==='journey-page')progress.journey!.scene!.page++;
+        return json(route,{ok:true,progress,journeyChoices:[]});
+    });
+    await expectUiAuditBoot(page,runtime,'firstPact');
+    const scene=page.getByRole('dialog',{name:'The bell stair visual novel scene'});
+    for(const name of ['Ona','Tev']){
+        const actor=scene.locator('.cvn-actor.is-speaking');
+        await expect(actor.locator('figcaption')).toHaveText(name);
+        const image=actor.locator(`img[src*="/portraits/cinematic/first-pact/${name.toLowerCase()}-v1.webp"]`);
+        await expect(image).toBeVisible();
+        await image.evaluate((el:HTMLImageElement)=>el.decode());
+        await scene.screenshot({path:info.outputPath(name.toLowerCase()+'-at-floodbell.png'),animations:'disabled'});
+        if(name==='Ona')await scene.getByRole('button',{name:'Next',exact:true}).click();
+    }
+});
+
 test('the saved kitchen conversation restores each sibling with transparent character art',async({page},info)=>{
     const save=uiAuditSave(),progress=createFirstPactProgress();
     save.character={...save.character,level:50};

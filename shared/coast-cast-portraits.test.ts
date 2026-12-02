@@ -42,11 +42,10 @@ test('no painting sits in the folder unlisted, where no scene would ever show it
     assert.deepEqual(files.sort(), COAST_CAST_PORTRAITS.map(expectedFile).sort());
 });
 
-test('the Sage keeps the cut-out he already has, and an unlisted member has none', () => {
+test('every Coast cast member has a scene cutout', () => {
     const sage = coastCastPortrait('wandering-sage');
     assert.ok(sage && existsSync(join(publicDir, sage)), 'the Sage’s existing cut-out');
     assert.equal(COAST_CAST_PORTRAITS.includes('wandering-sage'), false, 'he is not repainted for the coast');
-    const unlisted = Object.keys(COAST_CAST).find(id => id !== 'wandering-sage' && !COAST_CAST_PORTRAITS.includes(id));
-    if (unlisted) assert.equal(coastCastPortrait(unlisted), undefined);
+    assert.deepEqual([...COAST_CAST_PORTRAITS, 'wandering-sage'].sort(), Object.keys(COAST_CAST).sort());
     assert.equal(coastCastPortrait('nobody'), undefined);
 });
