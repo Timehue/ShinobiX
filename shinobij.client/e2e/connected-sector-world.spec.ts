@@ -64,7 +64,7 @@ test('the 2D/3D avatar setting swaps the live world model for the standing figur
         window.dispatchEvent(new StorageEvent('storage', { key, newValue: next, storageArea: localStorage }));
     }, value);
     await choose('2d');
-    await expect(standing).toHaveAttribute('src', /^\/world-figures\/v1\/starter-(one|two)\.webp$/);
+    await expect(standing).toHaveAttribute('src', /^\/world-figures\/v1\/starter-(one|two)\.webp\?v=[a-f0-9]{16}$/);
     await expect.poll(() => standing.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(standing).toHaveCSS('border-radius', '0px');
     await expect(model).toHaveCount(0);
