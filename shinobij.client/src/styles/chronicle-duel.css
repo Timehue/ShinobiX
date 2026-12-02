@@ -7,7 +7,7 @@
       rgba(166, 124, 62, 0.18),
       transparent 34rem
     ),
-    linear-gradient(145deg, rgba(5, 11, 18, 0.97), rgba(12, 20, 28, 0.98));
+    linear-gradient(145deg, var(--sj-background), var(--sj-surface-low));
   padding: clamp(10px, 2vw, 24px);
 }
 .chronicle-encounter {
@@ -66,7 +66,7 @@
 .chronicle-deck button {
   border: 1px solid #445061;
   border-radius: 6px;
-  background: #121d28;
+  background: var(--sj-surface);
   color: #dce4ee;
   padding: 8px 12px;
   font-weight: 700;
@@ -78,13 +78,13 @@ button.chronicle-card {
 .chronicle-tabs button[aria-pressed="true"] {
   border-color: #d0a85f;
   color: #f3d79f;
-  background: #202817;
+  background: color-mix(in srgb, var(--sj-gold) 12%, var(--sj-surface-low));
 }
 @media (hover: hover) {
   .chronicle-actions button:hover:not(:disabled) {
     border-color: #d0a85f;
     color: #f3d79f;
-    background: #202817;
+    background: color-mix(in srgb, var(--sj-gold) 12%, var(--sj-surface-low));
   }
 }
 .chronicle-tabs button:focus-visible,

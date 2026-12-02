@@ -17,7 +17,7 @@
               "cssVariable": "--accent",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 269
+              "line": 270
             }
           }
         },
@@ -29,7 +29,7 @@
               "cssVariable": "--accent-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 270
+              "line": 271
             }
           }
         },
@@ -41,7 +41,7 @@
               "cssVariable": "--blue-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 151
+              "line": 152
             }
           }
         },
@@ -53,7 +53,7 @@
               "cssVariable": "--blue-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 152
+              "line": 153
             }
           }
         },
@@ -65,7 +65,7 @@
               "cssVariable": "--blue-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 153
+              "line": 154
             }
           }
         },
@@ -77,7 +77,7 @@
               "cssVariable": "--border",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 255
+              "line": 256
             }
           }
         },
@@ -89,7 +89,7 @@
               "cssVariable": "--border-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 256
+              "line": 257
             }
           }
         },
@@ -101,7 +101,7 @@
               "cssVariable": "--cyan-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 154
+              "line": 155
             }
           }
         },
@@ -113,7 +113,7 @@
               "cssVariable": "--cyan-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 155
+              "line": 156
             }
           }
         },
@@ -125,7 +125,7 @@
               "cssVariable": "--danger",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 273
+              "line": 274
             }
           }
         },
@@ -137,7 +137,7 @@
               "cssVariable": "--gold-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 266
+              "line": 267
             }
           }
         },
@@ -149,7 +149,7 @@
               "cssVariable": "--gold-200",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 130
+              "line": 131
             }
           }
         },
@@ -161,7 +161,7 @@
               "cssVariable": "--gold-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 131
+              "line": 132
             }
           }
         },
@@ -173,7 +173,7 @@
               "cssVariable": "--gold-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 132
+              "line": 133
             }
           }
         },
@@ -185,7 +185,7 @@
               "cssVariable": "--gold-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 133
+              "line": 134
             }
           }
         },
@@ -197,7 +197,7 @@
               "cssVariable": "--gold-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 134
+              "line": 135
             }
           }
         },
@@ -209,7 +209,7 @@
               "cssVariable": "--gold-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 135
+              "line": 136
             }
           }
         },
@@ -221,7 +221,7 @@
               "cssVariable": "--green-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 145
+              "line": 146
             }
           }
         },
@@ -233,7 +233,7 @@
               "cssVariable": "--green-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 146
+              "line": 147
             }
           }
         },
@@ -245,7 +245,7 @@
               "cssVariable": "--green-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 147
+              "line": 148
             }
           }
         },
@@ -257,7 +257,7 @@
               "cssVariable": "--green-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 148
+              "line": 149
             }
           }
         },
@@ -269,7 +269,7 @@
               "cssVariable": "--info",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 276
+              "line": 277
             }
           }
         },
@@ -281,7 +281,7 @@
               "cssVariable": "--ink",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 248
+              "line": 249
             }
           }
         },
@@ -293,7 +293,7 @@
               "cssVariable": "--line",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 254
+              "line": 255
             }
           }
         },
@@ -305,7 +305,7 @@
               "cssVariable": "--panel",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 249
+              "line": 250
             }
           }
         },
@@ -317,7 +317,7 @@
               "cssVariable": "--panel-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 250
+              "line": 251
             }
           }
         },
@@ -329,7 +329,7 @@
               "cssVariable": "--paper",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 268
+              "line": 269
             }
           }
         },
@@ -341,7 +341,7 @@
               "cssVariable": "--purple-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 158
+              "line": 159
             }
           }
         },
@@ -353,7 +353,7 @@
               "cssVariable": "--purple-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 159
+              "line": 160
             }
           }
         },
@@ -365,7 +365,7 @@
               "cssVariable": "--rarity-common",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 96
+              "line": 97
             }
           }
         },
@@ -377,7 +377,7 @@
               "cssVariable": "--rarity-epic",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 99
+              "line": 100
             }
           }
         },
@@ -389,7 +389,7 @@
               "cssVariable": "--rarity-legendary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 100
+              "line": 101
             }
           }
         },
@@ -401,7 +401,7 @@
               "cssVariable": "--rarity-mythic",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 101
+              "line": 102
             }
           }
         },
@@ -413,7 +413,7 @@
               "cssVariable": "--rarity-rare",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 98
+              "line": 99
             }
           }
         },
@@ -425,7 +425,7 @@
               "cssVariable": "--rarity-uncommon",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 97
+              "line": 98
             }
           }
         },
@@ -437,7 +437,7 @@
               "cssVariable": "--red-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 138
+              "line": 139
             }
           }
         },
@@ -449,7 +449,7 @@
               "cssVariable": "--red-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 139
+              "line": 140
             }
           }
         },
@@ -461,7 +461,7 @@
               "cssVariable": "--red-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 140
+              "line": 141
             }
           }
         },
@@ -473,7 +473,7 @@
               "cssVariable": "--red-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 141
+              "line": 142
             }
           }
         },
@@ -485,19 +485,19 @@
               "cssVariable": "--red-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 142
+              "line": 143
             }
           }
         },
         "sj-background": {
-          "$value": "#0d1218",
+          "$value": "#131212",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-background",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 57
+              "line": 58
             }
           }
         },
@@ -509,7 +509,7 @@
               "cssVariable": "--sj-border-faint",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 63
+              "line": 64
             }
           }
         },
@@ -521,7 +521,7 @@
               "cssVariable": "--sj-border-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 64
+              "line": 65
             }
           }
         },
@@ -533,7 +533,7 @@
               "cssVariable": "--sj-border-strong",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 65
+              "line": 66
             }
           }
         },
@@ -545,7 +545,7 @@
               "cssVariable": "--sj-danger",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 81
+              "line": 82
             }
           }
         },
@@ -557,7 +557,7 @@
               "cssVariable": "--sj-gold",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 72
+              "line": 73
             }
           }
         },
@@ -569,7 +569,7 @@
               "cssVariable": "--sj-gold-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 73
+              "line": 74
             }
           }
         },
@@ -581,7 +581,7 @@
               "cssVariable": "--sj-info",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 82
+              "line": 83
             }
           }
         },
@@ -593,7 +593,7 @@
               "cssVariable": "--sj-seal",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 76
+              "line": 77
             }
           }
         },
@@ -605,7 +605,7 @@
               "cssVariable": "--sj-seal-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 77
+              "line": 78
             }
           }
         },
@@ -617,7 +617,7 @@
               "cssVariable": "--sj-spirit",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 74
+              "line": 75
             }
           }
         },
@@ -629,7 +629,7 @@
               "cssVariable": "--sj-spirit-bright",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 75
+              "line": 76
             }
           }
         },
@@ -641,79 +641,79 @@
               "cssVariable": "--sj-success",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 79
+              "line": 80
             }
           }
         },
         "sj-surface": {
-          "$value": "#18212b",
+          "$value": "#222020",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-surface",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 59
+              "line": 60
             }
           }
         },
         "sj-surface-high": {
-          "$value": "#202c38",
+          "$value": "#2b2828",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-surface-high",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 60
+              "line": 61
             }
           }
         },
         "sj-surface-low": {
-          "$value": "#121820",
+          "$value": "#1a1919",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-surface-low",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 58
+              "line": 59
             }
           }
         },
         "sj-surface-raised": {
-          "$value": "#293744",
+          "$value": "#373230",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-surface-raised",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 61
+              "line": 62
             }
           }
         },
         "sj-text-disabled": {
-          "$value": "#56616b",
+          "$value": "#847e77",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-text-disabled",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 70
+              "line": 71
             }
           }
         },
         "sj-text-muted": {
-          "$value": "#7f8c98",
+          "$value": "#a9a29a",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-text-muted",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 69
+              "line": 70
             }
           }
         },
@@ -725,31 +725,31 @@
               "cssVariable": "--sj-text-primary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 67
+              "line": 68
             }
           }
         },
         "sj-text-secondary": {
-          "$value": "#b7c0c8",
+          "$value": "#cec7bc",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-text-secondary",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 68
+              "line": 69
             }
           }
         },
         "sj-void": {
-          "$value": "#080b0f",
+          "$value": "#0c0b0b",
           "$type": "color",
           "$extensions": {
             "com.shinobix": {
               "cssVariable": "--sj-void",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 56
+              "line": 57
             }
           }
         },
@@ -761,7 +761,7 @@
               "cssVariable": "--sj-warning",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 80
+              "line": 81
             }
           }
         },
@@ -773,7 +773,7 @@
               "cssVariable": "--slate-100",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 118
+              "line": 119
             }
           }
         },
@@ -785,7 +785,7 @@
               "cssVariable": "--slate-200",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 119
+              "line": 120
             }
           }
         },
@@ -797,7 +797,7 @@
               "cssVariable": "--slate-300",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 120
+              "line": 121
             }
           }
         },
@@ -809,7 +809,7 @@
               "cssVariable": "--slate-400",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 121
+              "line": 122
             }
           }
         },
@@ -821,7 +821,7 @@
               "cssVariable": "--slate-50",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 117
+              "line": 118
             }
           }
         },
@@ -833,7 +833,7 @@
               "cssVariable": "--slate-500",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 122
+              "line": 123
             }
           }
         },
@@ -845,7 +845,7 @@
               "cssVariable": "--slate-600",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 123
+              "line": 124
             }
           }
         },
@@ -857,7 +857,7 @@
               "cssVariable": "--slate-700",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 124
+              "line": 125
             }
           }
         },
@@ -869,7 +869,7 @@
               "cssVariable": "--slate-800",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 125
+              "line": 126
             }
           }
         },
@@ -881,7 +881,7 @@
               "cssVariable": "--slate-900",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 126
+              "line": 127
             }
           }
         },
@@ -893,7 +893,7 @@
               "cssVariable": "--slate-950",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 127
+              "line": 128
             }
           }
         },
@@ -905,7 +905,7 @@
               "cssVariable": "--status-control",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 107
+              "line": 108
             }
           }
         },
@@ -917,7 +917,7 @@
               "cssVariable": "--status-negative",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 105
+              "line": 106
             }
           }
         },
@@ -929,7 +929,7 @@
               "cssVariable": "--status-neutral",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 106
+              "line": 107
             }
           }
         },
@@ -941,7 +941,7 @@
               "cssVariable": "--status-positive",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 104
+              "line": 105
             }
           }
         },
@@ -953,7 +953,7 @@
               "cssVariable": "--status-shield",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 108
+              "line": 109
             }
           }
         },
@@ -965,7 +965,7 @@
               "cssVariable": "--success",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 275
+              "line": 276
             }
           }
         },
@@ -977,7 +977,7 @@
               "cssVariable": "--surface",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 251
+              "line": 252
             }
           }
         },
@@ -989,7 +989,7 @@
               "cssVariable": "--surface-2",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 252
+              "line": 253
             }
           }
         },
@@ -1001,7 +1001,7 @@
               "cssVariable": "--surface-3",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 253
+              "line": 254
             }
           }
         },
@@ -1013,7 +1013,7 @@
               "cssVariable": "--text",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 259
+              "line": 260
             }
           }
         },
@@ -1025,7 +1025,7 @@
               "cssVariable": "--text-dim",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 260
+              "line": 261
             }
           }
         },
@@ -1037,7 +1037,7 @@
               "cssVariable": "--text-muted",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 261
+              "line": 262
             }
           }
         },
@@ -1049,7 +1049,7 @@
               "cssVariable": "--text-on-accent",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 262
+              "line": 263
             }
           }
         },
@@ -1061,7 +1061,7 @@
               "cssVariable": "--village-ashen",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 86
+              "line": 87
             }
           }
         },
@@ -1073,7 +1073,7 @@
               "cssVariable": "--village-ashen-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 87
+              "line": 88
             }
           }
         },
@@ -1085,7 +1085,7 @@
               "cssVariable": "--village-frost",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 90
+              "line": 91
             }
           }
         },
@@ -1097,7 +1097,7 @@
               "cssVariable": "--village-frost-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 91
+              "line": 92
             }
           }
         },
@@ -1109,7 +1109,7 @@
               "cssVariable": "--village-moon",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 92
+              "line": 93
             }
           }
         },
@@ -1121,7 +1121,7 @@
               "cssVariable": "--village-moon-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 93
+              "line": 94
             }
           }
         },
@@ -1133,7 +1133,7 @@
               "cssVariable": "--village-storm",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 88
+              "line": 89
             }
           }
         },
@@ -1145,7 +1145,7 @@
               "cssVariable": "--village-storm-soft",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 89
+              "line": 90
             }
           }
         },
@@ -1157,7 +1157,7 @@
               "cssVariable": "--warning",
               "category": "color",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 277
+              "line": 278
             }
           }
         }
@@ -1171,7 +1171,7 @@
               "cssVariable": "--buff",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 302
+              "line": 303
             }
           }
         },
@@ -1183,7 +1183,7 @@
               "cssVariable": "--cyan",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 267
+              "line": 268
             }
           }
         },
@@ -1195,7 +1195,7 @@
               "cssVariable": "--damage",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 301
+              "line": 302
             }
           }
         },
@@ -1207,7 +1207,7 @@
               "cssVariable": "--debuff",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 303
+              "line": 304
             }
           }
         },
@@ -1219,7 +1219,7 @@
               "cssVariable": "--gold",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 265
+              "line": 266
             }
           }
         },
@@ -1231,7 +1231,7 @@
               "cssVariable": "--heal",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 300
+              "line": 301
             }
           }
         },
@@ -1243,7 +1243,7 @@
               "cssVariable": "--red",
               "category": "other",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 274
+              "line": 275
             }
           }
         }
@@ -1257,7 +1257,7 @@
               "cssVariable": "--dialog-viewport-margin",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 296
+              "line": 297
             }
           }
         },
@@ -1269,7 +1269,7 @@
               "cssVariable": "--shell-content-max",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 285
+              "line": 286
             }
           }
         },
@@ -1281,7 +1281,7 @@
               "cssVariable": "--shell-gap",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 286
+              "line": 287
             }
           }
         },
@@ -1293,7 +1293,7 @@
               "cssVariable": "--shell-left-rail",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 280
+              "line": 281
             }
           }
         },
@@ -1305,7 +1305,7 @@
               "cssVariable": "--shell-left-rail-compact",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 282
+              "line": 283
             }
           }
         },
@@ -1317,7 +1317,7 @@
               "cssVariable": "--shell-left-rail-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 292
+              "line": 293
             }
           }
         },
@@ -1329,7 +1329,7 @@
               "cssVariable": "--shell-mobile-nav-clearance",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 291
+              "line": 292
             }
           }
         },
@@ -1341,7 +1341,7 @@
               "cssVariable": "--shell-mobile-nav-height",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 290
+              "line": 291
             }
           }
         },
@@ -1353,7 +1353,7 @@
               "cssVariable": "--shell-mobile-page-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 289
+              "line": 290
             }
           }
         },
@@ -1365,7 +1365,7 @@
               "cssVariable": "--shell-page-padding-block",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 288
+              "line": 289
             }
           }
         },
@@ -1377,7 +1377,7 @@
               "cssVariable": "--shell-page-padding-inline",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 287
+              "line": 288
             }
           }
         },
@@ -1389,7 +1389,7 @@
               "cssVariable": "--shell-rail-content-gap",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 294
+              "line": 295
             }
           }
         },
@@ -1401,7 +1401,7 @@
               "cssVariable": "--shell-rail-font-size",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 295
+              "line": 296
             }
           }
         },
@@ -1413,7 +1413,7 @@
               "cssVariable": "--shell-right-rail",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 281
+              "line": 282
             }
           }
         },
@@ -1425,7 +1425,7 @@
               "cssVariable": "--shell-right-rail-collapsed",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 284
+              "line": 285
             }
           }
         },
@@ -1437,7 +1437,7 @@
               "cssVariable": "--shell-right-rail-compact",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 283
+              "line": 284
             }
           }
         },
@@ -1449,7 +1449,7 @@
               "cssVariable": "--shell-right-rail-padding",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 293
+              "line": 294
             }
           }
         },
@@ -1461,7 +1461,7 @@
               "cssVariable": "--touch-target-min",
               "category": "layout",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 297
+              "line": 298
             }
           }
         }
@@ -1475,7 +1475,7 @@
               "cssVariable": "--font-body",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 188
+              "line": 189
             }
           }
         },
@@ -1487,7 +1487,7 @@
               "cssVariable": "--font-display",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 189
+              "line": 190
             }
           }
         },
@@ -1499,7 +1499,7 @@
               "cssVariable": "--font-mono",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 190
+              "line": 191
             }
           }
         },
@@ -1511,7 +1511,7 @@
               "cssVariable": "--fs-2xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 199
+              "line": 200
             }
           }
         },
@@ -1523,7 +1523,7 @@
               "cssVariable": "--fs-2xs",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 192
+              "line": 193
             }
           }
         },
@@ -1535,7 +1535,7 @@
               "cssVariable": "--fs-3xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 200
+              "line": 201
             }
           }
         },
@@ -1547,7 +1547,7 @@
               "cssVariable": "--fs-base",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 195
+              "line": 196
             }
           }
         },
@@ -1559,7 +1559,7 @@
               "cssVariable": "--fs-lg",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 197
+              "line": 198
             }
           }
         },
@@ -1571,7 +1571,7 @@
               "cssVariable": "--fs-md",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 196
+              "line": 197
             }
           }
         },
@@ -1583,7 +1583,7 @@
               "cssVariable": "--fs-sm",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 194
+              "line": 195
             }
           }
         },
@@ -1595,7 +1595,7 @@
               "cssVariable": "--fs-xl",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 198
+              "line": 199
             }
           }
         },
@@ -1607,7 +1607,7 @@
               "cssVariable": "--fs-xs",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 193
+              "line": 194
             }
           }
         },
@@ -1619,7 +1619,7 @@
               "cssVariable": "--fw-black",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 208
+              "line": 209
             }
           }
         },
@@ -1631,7 +1631,7 @@
               "cssVariable": "--fw-bold",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 207
+              "line": 208
             }
           }
         },
@@ -1643,7 +1643,7 @@
               "cssVariable": "--fw-medium",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 206
+              "line": 207
             }
           }
         },
@@ -1655,7 +1655,7 @@
               "cssVariable": "--fw-normal",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 205
+              "line": 206
             }
           }
         },
@@ -1667,7 +1667,7 @@
               "cssVariable": "--lh-base",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 203
+              "line": 204
             }
           }
         },
@@ -1679,7 +1679,7 @@
               "cssVariable": "--lh-tight",
               "category": "typography",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 202
+              "line": 203
             }
           }
         }
@@ -1693,7 +1693,7 @@
               "cssVariable": "--motion-fast",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 111
+              "line": 112
             }
           }
         },
@@ -1705,7 +1705,7 @@
               "cssVariable": "--motion-instant",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 110
+              "line": 111
             }
           }
         },
@@ -1717,7 +1717,7 @@
               "cssVariable": "--motion-normal",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 112
+              "line": 113
             }
           }
         },
@@ -1729,7 +1729,7 @@
               "cssVariable": "--motion-scene",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 114
+              "line": 115
             }
           }
         },
@@ -1741,7 +1741,7 @@
               "cssVariable": "--motion-slow",
               "category": "motion",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 113
+              "line": 114
             }
           }
         }
@@ -1755,7 +1755,7 @@
               "cssVariable": "--r-full",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 185
+              "line": 186
             }
           }
         },
@@ -1767,7 +1767,7 @@
               "cssVariable": "--r-lg",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 182
+              "line": 183
             }
           }
         },
@@ -1779,7 +1779,7 @@
               "cssVariable": "--r-md",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 181
+              "line": 182
             }
           }
         },
@@ -1791,7 +1791,7 @@
               "cssVariable": "--r-pill",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 184
+              "line": 185
             }
           }
         },
@@ -1803,7 +1803,7 @@
               "cssVariable": "--r-sm",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 180
+              "line": 181
             }
           }
         },
@@ -1815,7 +1815,7 @@
               "cssVariable": "--r-xl",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 183
+              "line": 184
             }
           }
         },
@@ -1827,7 +1827,7 @@
               "cssVariable": "--r-xs",
               "category": "radius",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 179
+              "line": 180
             }
           }
         }
@@ -1841,7 +1841,7 @@
               "cssVariable": "--shadow-inset-top",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 214
+              "line": 215
             }
           }
         },
@@ -1853,7 +1853,7 @@
               "cssVariable": "--shadow-lg",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 213
+              "line": 214
             }
           }
         },
@@ -1865,7 +1865,7 @@
               "cssVariable": "--shadow-md",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 212
+              "line": 213
             }
           }
         },
@@ -1877,7 +1877,7 @@
               "cssVariable": "--shadow-sm",
               "category": "shadow",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 211
+              "line": 212
             }
           }
         }
@@ -1891,7 +1891,7 @@
               "cssVariable": "--sp-0",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 164
+              "line": 165
             }
           }
         },
@@ -1903,7 +1903,7 @@
               "cssVariable": "--sp-1",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 165
+              "line": 166
             }
           }
         },
@@ -1915,7 +1915,7 @@
               "cssVariable": "--sp-10",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 172
+              "line": 173
             }
           }
         },
@@ -1927,7 +1927,7 @@
               "cssVariable": "--sp-12",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 173
+              "line": 174
             }
           }
         },
@@ -1939,7 +1939,7 @@
               "cssVariable": "--sp-16",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 174
+              "line": 175
             }
           }
         },
@@ -1951,7 +1951,7 @@
               "cssVariable": "--sp-2",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 166
+              "line": 167
             }
           }
         },
@@ -1963,7 +1963,7 @@
               "cssVariable": "--sp-20",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 175
+              "line": 176
             }
           }
         },
@@ -1975,7 +1975,7 @@
               "cssVariable": "--sp-24",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 176
+              "line": 177
             }
           }
         },
@@ -1987,7 +1987,7 @@
               "cssVariable": "--sp-3",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 167
+              "line": 168
             }
           }
         },
@@ -1999,7 +1999,7 @@
               "cssVariable": "--sp-4",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 168
+              "line": 169
             }
           }
         },
@@ -2011,7 +2011,7 @@
               "cssVariable": "--sp-5",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 169
+              "line": 170
             }
           }
         },
@@ -2023,7 +2023,7 @@
               "cssVariable": "--sp-6",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 170
+              "line": 171
             }
           }
         },
@@ -2035,7 +2035,7 @@
               "cssVariable": "--sp-8",
               "category": "spacing",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 171
+              "line": 172
             }
           }
         }
@@ -2049,7 +2049,7 @@
               "cssVariable": "--z-background",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 217
+              "line": 218
             }
           }
         },
@@ -2061,7 +2061,7 @@
               "cssVariable": "--z-base",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 218
+              "line": 219
             }
           }
         },
@@ -2073,7 +2073,7 @@
               "cssVariable": "--z-combat",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 227
+              "line": 228
             }
           }
         },
@@ -2085,7 +2085,7 @@
               "cssVariable": "--z-combat-hud",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 228
+              "line": 229
             }
           }
         },
@@ -2097,7 +2097,7 @@
               "cssVariable": "--z-drawer",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 223
+              "line": 224
             }
           }
         },
@@ -2109,7 +2109,7 @@
               "cssVariable": "--z-mobile-nav",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 221
+              "line": 222
             }
           }
         },
@@ -2121,7 +2121,7 @@
               "cssVariable": "--z-modal",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 225
+              "line": 226
             }
           }
         },
@@ -2133,7 +2133,7 @@
               "cssVariable": "--z-notice",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 222
+              "line": 223
             }
           }
         },
@@ -2145,7 +2145,7 @@
               "cssVariable": "--z-overlay",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 224
+              "line": 225
             }
           }
         },
@@ -2157,7 +2157,7 @@
               "cssVariable": "--z-rail",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 220
+              "line": 221
             }
           }
         },
@@ -2169,7 +2169,7 @@
               "cssVariable": "--z-reauth",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 235
+              "line": 236
             }
           }
         },
@@ -2181,7 +2181,7 @@
               "cssVariable": "--z-sticky",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 219
+              "line": 220
             }
           }
         },
@@ -2193,7 +2193,7 @@
               "cssVariable": "--z-toast",
               "category": "z-index",
               "source": "shinobij.client/src/styles/tokens.css",
-              "line": 226
+              "line": 227
             }
           }
         }
@@ -2324,7 +2324,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1005
+            "line": 1006
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -2407,7 +2407,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1013
+            "line": 1014
           }
         ]
       },
@@ -2721,7 +2721,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 1118
+            "line": 1042
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -3023,7 +3023,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1052
+            "line": 1053
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
@@ -3035,7 +3035,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-refined.css",
-            "line": 128
+            "line": 132
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -3141,7 +3141,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 647
+            "line": 648
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -3619,15 +3619,15 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 497
+            "line": 521
           },
           {
             "source": "shinobij.client/src/styles/pet-home.css",
-            "line": 569
+            "line": 593
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 860
+            "line": 791
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
@@ -4037,7 +4037,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 629
+            "line": 599
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
@@ -4584,7 +4584,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-refined.css",
-            "line": 71
+            "line": 67
           }
         ]
       },
@@ -4618,7 +4618,7 @@
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
-            "line": 875
+            "line": 806
           },
           {
             "source": "shinobij.client/src/styles/pet-warfront-rite.css",
@@ -4927,15 +4927,15 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 662
+            "line": 663
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 740
+            "line": 741
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 1023
+            "line": 1024
           },
           {
             "source": "shinobij.client/src/styles/profile-skin.css",
@@ -5077,7 +5077,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 698
+            "line": 699
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
@@ -5525,7 +5525,7 @@
           },
           {
             "source": "shinobij.client/src/styles/mobile-noncombat-aaa.css",
-            "line": 726
+            "line": 727
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",
