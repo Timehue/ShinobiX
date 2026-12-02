@@ -21,7 +21,7 @@ import { GameArtIcon } from "./GameArtIcon";
 import type { Biome } from "../types/core";
 import { safeSectorTile, useWorldModelArtBase } from "../lib/sector-obstacles";
 import { createSectorNavigator } from "../lib/sector-path-waypoint";
-import { SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_BOSS_SCALE, SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
 import { wandererAvatar } from "../lib/wanderer-art";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import { SectorModelFigure, type SectorModelHandle } from "./SectorModelFigure";
@@ -46,15 +46,8 @@ const ARM_DELAY_MS = 1400;      // a beat after you enter before it lunges
 const REDUCED_STEP_MS = 200;
 const SMOOTH_MAX_DT = 0.05;
 
-const AURA: Record<Biome, string> = {
-    snow: "#cfe8ff", volcano: "#ff8a3d", shadow: "#c9a2ff", forest: "#9bf0a6", central: "#ffe9a6",
-};
 function prefersReducedMotion(): boolean {
     return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-function cellCentre(size: number, count: number, n: number, pad: number, gap: number): number {
-    const tile = (size - 2 * pad - (count - 1) * gap) / count;
-    return pad + n * (tile + gap) + tile / 2;
 }
 const colOf = (t: number) => t % GRID_W;
 const rowOf = (t: number) => Math.floor(t / GRID_W);
@@ -140,12 +133,7 @@ export function SectorWeeklyBossActor({
             const r = grid.getBoundingClientRect();
             sizeRef.current = { w: r.width, h: r.height };
             const cs = getComputedStyle(grid);
-            metricsRef.current = {
-                padX: parseFloat(cs.paddingLeft) || 0,
-                padY: parseFloat(cs.paddingTop) || 0,
-                gapX: parseFloat(cs.columnGap) || 0,
-                gapY: parseFloat(cs.rowGap) || 0,
-            };
+            metricsRef.current = sectorGridSpacing(cs);
             const fig = figRef.current;
             if (fig) {
                 const box = sectorMarkerBox(tileSizePx(), SECTOR_BOSS_SCALE);
@@ -242,7 +230,7 @@ export function SectorWeeklyBossActor({
             >
                 {modelKind && modelArtBase && <SectorModelFigure key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-shadow" />
-                <span className="sector-avatar-aura" style={{ ["--aura"]: AURA[biome] } as CSSProperties} />
+                <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         <WorldStandingFigure kind={standingKind} name={name} />

@@ -190,8 +190,8 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 
 /* Painted close-ups use the same frame and foot anchor as the live world model. */
 :is(.stairs-person, .stairs-player) .sector-model-detail { display: none; }
-.stair-houses .has-room-detail > .sector-model-figure[data-clip="idle"][data-facing="0"][data-frame="0"] {
-    background-image: none !important;
+.stair-houses .has-room-detail > .sector-model-figure[data-clip="idle"][data-facing="0"][data-frame="0"] > .sector-model-frame {
+    display: none;
 }
 .stair-houses .has-room-detail > .sector-model-figure[data-clip="idle"][data-facing="0"][data-frame="0"] > .sector-model-detail {
     display: block; position: absolute; max-width: none; object-fit: fill;

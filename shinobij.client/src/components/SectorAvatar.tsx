@@ -21,7 +21,7 @@ import type { StarterWorldModel } from "../../../shared/player-model-ref";
  */
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import type { Biome } from "../types/core";
-import { SECTOR_MARKER_ANCHOR, SECTOR_RING_SELF, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, SECTOR_RING_SELF, sectorMarkerBox } from "../lib/sector-marker";
 import { nearestWalkableTile, sectorWalkMask, walkPath } from "../../../shared/sector-walk-mask";
 import { useSectorObstacles } from "../lib/sector-obstacles";
 import type { SectorDirection } from "../../../shared/sector-links";
@@ -38,27 +38,12 @@ const WALK_TILES_PER_SEC = 6.5; // glide speed across the grid
 // All sector figures plant their feet at the tile centre.
 const BASE_ANCHOR = SECTOR_MARKER_ANCHOR;
 
-// Soft glow tint per biome — same palette family as <SceneAmbience>.
-const AURA: Record<Biome, string> = {
-    snow: "#cfe8ff",
-    volcano: "#ff8a3d",
-    shadow: "#c9a2ff",
-    forest: "#9bf0a6",
-    central: "#ffe9a6",
-};
 
 function prefersReducedMotion(): boolean {
     return typeof window !== "undefined"
         && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Centre (px) of grid cell `n` along an axis of length `size` with `count`
-// tracks, accounting for the .pixel-map padding + gaps so the avatar lines up
-// with the actual tile the player clicked.
-function cellCentre(size: number, count: number, n: number, pad: number, gap: number): number {
-    const tile = (size - 2 * pad - (count - 1) * gap) / count;
-    return pad + n * (tile + gap) + tile / 2;
-}
 
 type Puff = { id: number; x: number; y: number };
 
@@ -140,12 +125,7 @@ export function SectorAvatar({
             const r = grid.getBoundingClientRect();
             sizeRef.current = { w: r.width, h: r.height };
             const cs = getComputedStyle(grid);
-            metricsRef.current = {
-                padX: parseFloat(cs.paddingLeft) || 0,
-                padY: parseFloat(cs.paddingTop) || 0,
-                gapX: parseFloat(cs.columnGap) || 0,
-                gapY: parseFloat(cs.rowGap) || 0,
-            };
+            metricsRef.current = sectorGridSpacing(cs);
             const fig = figRef.current;
             if (fig) {
                 const box = sectorMarkerBox(tileSizePx());
@@ -246,7 +226,7 @@ export function SectorAvatar({
             ))}
             <div className="sector-avatar-figure" ref={figRef} style={{ ["--marker-ring"]: SECTOR_RING_SELF } as CSSProperties}>
                 <span className="sector-avatar-shadow" />
-                <span className="sector-avatar-aura" style={{ ["--aura"]: AURA[biome] } as CSSProperties} />
+                <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         <WorldStandingFigure kind={starterModel(avatarImage ?? '', starterWorldModel)} name={name} />

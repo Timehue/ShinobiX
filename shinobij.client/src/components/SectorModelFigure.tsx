@@ -2,11 +2,12 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react"
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import "./sector-model-figure.css";
 import type { PlayerModel, SprintStyle } from "../lib/player-model";
-import { advanceSectorStride, fitSectorStride, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
+import { advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type GroundStride } from "../../../shared/sector-model-motion";
 import type { DecodePriority, SheetImage, SpriteClip, SpriteView } from "../lib/sector-pose-delivery";
 import { sectorFetchPriority } from "../lib/sector-model-object";
-import { loadSectorModel as loadModel, sectorModelFolder, type SectorModel as Model } from "../lib/sector-model-manifest";
+import { loadSectorModel as loadModel, sectorModelFolder, selectSectorGaits, type SectorModel as Model } from "../lib/sector-model-manifest";
 import { peerStandingKind } from "../lib/peer-standing-kind";
+import { nearestSectorGait, playerGaitPace } from "../../../shared/sector-gait-rates";
 import { createPosePrerequisite } from "../lib/sector-pose-prerequisite";
 import { missingSectorModelFeature, reportSectorModelUnavailable, reportSectorModelUnsupported, type SectorModelStage } from "../lib/sector-model-health";
 
@@ -26,11 +27,13 @@ function trackRoomDetail(image: HTMLImageElement | null) {
 
 type MovingGait = "walk" | "run";
 type LookDirection = readonly [number, number];
-type Position = { x: number; y: number; width: number; moving: boolean; now: number; gait?: MovingGait; snapped?: boolean; routed?: boolean; look?: LookDirection };
+type Position = { x: number; y: number; width: number; moving: boolean; now: number; gait?: MovingGait; snapped?: boolean; routed?: boolean; look?: LookDirection; remainingRoadPx?: number };
 export type SectorModelHandle = {
+    roadDepartureReady: (dx: number, dy: number, tilesPerSecond: number) => boolean;
+    pace: (gait: MovingGait) => number;
     /** Composite the current decoded pose at its foot anchor in a depth-sorted map. */
     paintAt?: (context:CanvasRenderingContext2D,x:number,y:number)=>boolean;
-    place: (x: number, y: number, mapWidth: number, moving: boolean, gait?: MovingGait, routed?: boolean, look?: LookDirection) => void;
+    place: (x: number, y: number, mapWidth: number, moving: boolean, gait?: MovingGait, routed?: boolean, look?: LookDirection, remainingRoadPx?: number) => void;
     snap: (x: number, y: number, mapWidth: number) => void;
     ground: GroundStride;
     /** The caller stopped driving the stride (Reduce Motion turned on mid-walk):
@@ -42,7 +45,8 @@ export type SectorModelHandle = {
 
 /** How long a figure other than the player's own waits on its next page before its motion stops waiting for the art. */
 const PAINTED_GRACE_MS = 2_000;
-const loadPoseDelivery = () => import("../lib/sector-pose-delivery");
+let poseDelivery: typeof import("../lib/sector-pose-delivery") | undefined;
+const loadPoseDelivery = async () => poseDelivery ??= await import("../lib/sector-pose-delivery");
 
 export type FrontIdleDetail = { revision: string; src: string; bounds: [number, number, number, number] };
 
@@ -50,22 +54,28 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     kind: string; artBase: string; equipped?: PlayerModel; style?: SprintStyle; accountName?: string;
     /** The player's own figure: its pages decode ahead of every other figure's. */
     self?: boolean;
+    playerGaits?: boolean;
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, frontIdleDetail, accountName = "", canvasFrames = false }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions} = useSectorModelPins();
         const revision = equipped?.version ?? revisions[peerStandingKind(accountName, kind)];
         const folder = sectorModelFolder(artBase, kind, equipped?.assetId);
         const element = useRef<HTMLSpanElement>(null);
-        const canvasFrame=useRef<{image:HTMLImageElement;sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
+        const frame = useRef<HTMLCanvasElement>(null);
+        const canvasFrame=useRef<{image:SheetImage["image"];sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
         const latest = useRef<Position | null>(null);
         const notify = useRef<(() => void) | null>(null);
         const ground = useRef<GroundStride | null>(null);
+        const roadDeparture = useRef<SectorModelHandle["roadDepartureReady"] | null>(null);
         const unground = useRef<(() => void) | null>(null);
         const settling = useRef(false);
+        const playerLoops = useRef(false);
         useImperativeHandle(ref, () => ({
+            roadDepartureReady: (dx, dy, speed) => roadDeparture.current?.(dx, dy, speed) ?? true,
+            pace: gait => playerLoops.current ? 1 : playerGaitPace[gait],
             paintAt(context,x,y) {
                 const frame=canvasFrame.current;
                 if(!frame || !element.current?.parentElement?.classList.contains('has-sector-model')) return false;
@@ -75,9 +85,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             },
             ground: (...args) => ground.current?.(...args),
             unground: () => unground.current?.(),
-            place(x, y, width, moving, gait, routed, look) {
+            place(x, y, width, moving, gait, routed, look, remainingRoadPx) {
                 if (width <= 0) return;
-                latest.current = { x, y, width, moving, gait, routed, look, now: performance.now() };
+                latest.current = { x, y, width, moving, gait, routed, look, remainingRoadPx, now: performance.now() };
                 notify.current?.();
             },
             snap(x, y, width) {
@@ -100,6 +110,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             if (!revision) return;
             const layer = element.current!;
             const figure = layer.parentElement!;
+            const surface = frame.current!;
+            const context = surface.getContext("2d");
             let model: Model | undefined;
             let prior: Position | null = null;
             let view = 0;
@@ -120,13 +132,13 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let index = 0;
             let live = true;
             let frameKey = "";
-            let lastSheet: HTMLImageElement | null = null;
+            let lastSheet: SheetImage["image"] | null = null;
             let lastScale = 0;
             let lastCellWidth = 0, lastCellHeight = 0, lastColumns = 0, lastAtlasIndex = -1;
             let lastGait = "", lastFacing = -1, lastFrame = -1, lastClip = "";
             let currentUrl = "";
             let paintedUrl = "";
-            let page: HTMLImageElement | null = null;
+            let page: SheetImage["image"] | null = null;
             let pendingUrl = "";
             let painted: SheetImage | undefined;
             const pendingFacings = new Set<number>();
@@ -156,12 +168,15 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 else requestModel();
             }
 
+            function selectGaits(bank: SpriteView): SpriteView {
+                playerLoops.current = playerGaits && Boolean(bank["player-walk"] && bank["player-run"]);
+                return selectSectorGaits(bank,style,playerGaits);
+            }
+
             function requestModel() {
                 void loadModel(folder, revision, sectorFetchPriority(decodePriority)).then(asset => {
                     if (live) {
-                        model = { ...asset, banks: asset.banks.map(bank => ({
-                            ...bank, run: bank["run"+style] ?? bank.run!,
-                        })) };
+                        model = { ...asset, banks: asset.banks.map(selectGaits) };
                         draw();
                     }
                 }).catch(error => {
@@ -179,6 +194,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let warmKey = "", warmRun = 0;
             const warmStartPages: SheetImage[] = [];
             const startArt=createPosePrerequisite<SheetImage>();
+            const roadLoopArt=createPosePrerequisite<SheetImage>();
+            const lastDepartureArt=createPosePrerequisite<SheetImage>();
             const startReleaseArt=createPosePrerequisite<SheetImage>();
             const releaseArt=createPosePrerequisite<SheetImage>();
             // The loop's braking page, held while its start clip plays: moving on into the
@@ -205,11 +222,11 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     (clip.source ?? clip.entryGait) === pageName && clip.target === "idle")?.page;
             }
             function loadPage(spec: NonNullable<SpriteClip["page"]>) {
-                return loadPoseDelivery().then(delivery => delivery.loadPackedImage(folder, spec, decodePriority));
+                return loadPoseDelivery().then(delivery => delivery.loadPackedImage(folder, spec, decodePriority,model?.mapWidth));
             }
             function retainPage(slot: typeof releaseArt, spec: SpriteClip["page"], onFailure?: () => void) {
                 return !spec || slot.ready(spec.file,
-                    () => loadPage(spec), onFailure);
+                    () => poseDelivery?.retainDecodedPage(folder,spec) ?? loadPage(spec), onFailure);
             }
             function prepareGaitChange(bank: SpriteView, from: MovingGait) {
                 if (preparedChange === bank[from]) return;
@@ -258,7 +275,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 const file = model.packed.styles[style][facing];
                 void loadPoseDelivery().then(m=>m.loadFacing(folder,file,decodePriority)).then(bank=>{
                     pendingFacings.delete(facing);
-                    if (model && live) { model.banks[facing]=bank; if (!driven) draw(); }
+                    if (model && live) {
+                        model.banks[facing] = selectGaits(bank);
+                        if (!driven) draw();
+                    }
                 }).catch(error=>{
                     pendingFacings.delete(facing);
                     if (!live) return;
@@ -275,14 +295,16 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     pendingUrl = currentUrl;
                     frameKey = "";
                     // Keep the latest painted frame on screen while a new facing loads.
-                    const ready = (next: SheetImage) => {
+                    const ready = (next: SheetImage, redraw = true) => {
                         if (!live || currentUrl !== clip.url) {next.release(); return;}
                         const previous = painted;
-                        painted=next; paintedUrl=clip.url; page=next.image; pendingUrl=""; if (!driven) draw(); previous?.release();
+                        painted=next; paintedUrl=clip.url; page=next.image; pendingUrl=""; if (redraw && !driven) draw(); previous?.release();
                     };
                     const fail = (error?: unknown) => {if (live && currentUrl===clip.url) {pendingUrl=""; failed("page", error);}};
                     if (clip.page) {
-                        void loadPage(clip.page).then(ready,fail);
+                        const decoded = poseDelivery?.retainDecodedPage(folder,clip.page);
+                        if (decoded) ready(decoded,false);
+                        else void loadPage(clip.page).then(ready,fail);
                     } else {
                         const image=new Image();
                         image.onload=()=>ready({image,release:()=>{}});
@@ -292,10 +314,21 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         image.src=clip.url;
                     }
                 }
-                return paintedUrl===clip.url && Boolean(page?.complete && page.naturalWidth);
+                return paintedUrl===clip.url && Boolean(page?.width && context);
             }
 
             const facingFor = (dx: number, dy: number) => (Math.round(Math.atan2(dx,dy)/(Math.PI/4))+8)%8;
+            roadDeparture.current = (dx, dy, speed) => {
+                if (driven || playerGaits || !model?.packed || !lastSheet || performance.now()<retryAfter) return true;
+                const bank = facingBank(facingFor(dx,dy));
+                const next = nearestSectorGait(speed,false);
+                if (bank) {
+                    const start = retainPage(startArt,(bank['start-'+next] ?? bank[next])?.page,failed);
+                    const loop = retainPage(roadLoopArt,bank[next]?.page,failed);
+                    if (start && loop) { waitingSince=undefined; return true; }
+                }
+                return !waitForArt(PAINTED_GRACE_MS);
+            };
             // While a gait loops, keep that gait's pages decoded for every heading a
             // turn can reach without braking: the 45-degree neighbours (diagonal
             // roads and corners) and the 90-degree ones (WASD). A reversal brakes
@@ -332,13 +365,16 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 warmKey = key;
                 const run = ++warmRun, origin = view, banks = model!.banks;
                 void loadPoseDelivery().then(async delivery => {
-                    let remainingBytes = 12 * 1024 ** 2;
+                    let remainingBytes = 12 * 1024 ** 2 * (model!.mapWidth/1080)**2;
                     for (const facing of [origin, ...[2, 6, 4, 0, 1, 3, 5, 7].filter(to => to !== origin)]) {
                         if (!live || run !== warmRun) return;
-                        const bank = banks[facing] ??
-                            await delivery.loadFacing(folder, packed.styles[style][facing], 2).catch(() => undefined);
+                        let bank = banks[facing];
+                        if (!bank) {
+                            const raw = await delivery.loadFacing(folder, packed.styles[style][facing], 2).catch(() => undefined);
+                            if (!live || run !== warmRun) return;
+                            if (raw) bank = banks[facing] = selectGaits(raw);
+                        }
                         if (!bank) continue;
-                        banks[facing] ??= bank;
                         for (const spec of [bank[start]?.page, brakePage(bank, start)]) {
                             if (!live || run !== warmRun) return;
                             if (!spec) continue;
@@ -347,13 +383,14 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                             remainingBytes -= bytes;
                             // Warm-up waits behind every figure's visible pages; a real move
                             // that needs one of these pages raises it on request.
-                            const warmed = await delivery.loadPackedImage(folder, spec, 2).catch(() => undefined);
+                            const warmed = await delivery.loadPackedImage(folder, spec, 2,model!.mapWidth).catch(() => undefined);
                             // The crowd can exhaust the shared idle cache before the next
                             // input. Keep this self-only budget until playback owns it.
                             if (warmed && live && run === warmRun) warmStartPages.push(warmed);
                             else warmed?.release();
                         }
                     }
+                    if (live && run === warmRun) lastDepartureArt.clear();
                 }).catch(() => {});
             }
             unground.current = () => {
@@ -422,16 +459,18 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 }
                 // Keep the foot and its ground travel on the same clock when one
                 // slow display frame contains several simulation updates.
-                const stopping = bank[state.page]?.target === "idle";
                 const visible = paintedClip === state.page ? paintedTime : 0;
-                const elapsed = stopping ? Math.min(dt,Math.max(0,visible+bank[state.page]!.period/4-state.time)) : dt;
-                const pose = fitSectorStride(bank,state,desired,elapsed,allowance,fitX,fitY);
+                const modelScale = model.mapWidth / 1080;
+                const pose = fitSectorStride(bank,state,desired,dt,allowance*modelScale,fitX,fitY,visible);
                 const poseReady = sheetReady(bank[pose.page]);
                 const releaseReady = !desired || retainPage(releaseArt, brakePage(bank, pose.page), failed);
                 if (!poseReady || !releaseReady) return waitForArt();
                 if (desired) releaseWarmStarts();
                 if (!afterBrake) { startArt.clear(); startReleaseArt.clear(); }
                 if (desired && pose.page==="start-"+desired) {
+                    // A crowded cache can evict this road's start as soon as the walk loop
+                    // takes over. Hold just the last departure until idle warming owns it again.
+                    retainPage(lastDepartureArt, bank[pose.page]?.page);
                     prepareNext(bank[desired]);
                     retainPage(loopReleaseArt, brakePage(bank, desired));
                 }
@@ -466,10 +505,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 index = pose.cell;
                 gait = desired ?? "idle";
                 // Recenter the small lateral settling offset as the next stride travels.
-                const retain = Math.max(0,1-pose.travel/24);
+                const retain = Math.max(0,1-pose.travel/(24*modelScale));
                 offsetX = offsetX*retain+pose.offsetX;
                 offsetY = offsetY*retain+pose.offsetY;
-                return {distance:pose.distance,idle:pose.page==="idle",gait:sectorClipGait(bank,pose.page)};
+                return {distance:pose.distance/modelScale,idle:pose.page==="idle",gait:sectorClipGait(bank,pose.page)};
             };
 
             function draw() {
@@ -480,11 +519,12 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     const dx = prior ? pos.x - prior.x : 0;
                     const dy = prior ? pos.y - prior.y : 0;
                     const distance = Math.hypot(dx, dy) / scale;
+                    const referenceDistance = distance * 1080 / model.mapWidth;
                     const dt = prior ? (pos.now - prior.now) / 1000 : 0;
                     // Reduce Motion places every actor as standing (no stride), but it still
                     // travels: face the way it goes rather than sliding in its old facing.
                     // A snap or a jump is a teleport, not a heading.
-                    const heading = pos.moving || (reducedMotion.matches && !pos.snapped && distance <= 45);
+                    const heading = pos.moving || (reducedMotion.matches && !pos.snapped && referenceDistance <= 45);
                     if (heading && distance > .001 && prior?.width === pos.width) view = facingFor(dx,dy);
                     else if (!pos.moving && pos.look) view = facingFor(...pos.look);
                     // Until its first paint, a figure stands in its front standing pose:
@@ -496,20 +536,29 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     if (!lastSheet) view = 0;
                     const bank = facingBank(view);
                     if (!bank) { waitForArt(painted ? PAINTED_GRACE_MS : 400); return; }
-                    if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || (!pos.routed && (dt > .35 || distance > 45))) {
+                    if (!lastSheet || pos.snapped || !prior || prior.width !== pos.width || (!pos.routed && (dt > .35 || referenceDistance > 45))) {
                         gait = "idle";
                         stride = {page:"idle",time:0};
                         index = 0;
                     } else if (dt > 0 && (!pos.moving || distance > .001)) {
                         if (!bank[stride.page]) stride = {page:"idle", time:0};
-                        gait = pos.moving ? pos.gait ?? (distance/dt > (gait === "run" ? 55 : 78) ? "run" : "walk") : "idle";
+                        gait = pos.moving ? pos.gait ?? nearestSectorGait(referenceDistance/(dt*90),playerGaits) : "idle";
                         const desired = gait === "idle" ? null : gait;
                         // Loops follow ground travel. A route with a known gait also carries its
                         // starts and gait changes at that pace, even during a short sprint.
                         const followsGround = !bank[stride.page]?.times || (pos.routed && pos.gait);
                         const speed = desired && bank[desired]?.speed;
-                        const elapsed = followsGround && speed ? distance / speed : dt;
-                        const pose = advanceSectorStride(bank, stride, desired, elapsed);
+                        let elapsed = followsGround && speed ? distance / speed : dt;
+                        if (playerLoops.current && desired && distance > 0)
+                            elapsed = Math.min(1.25*dt, Math.max(.8*dt, elapsed));
+                        const pose = advanceSectorStride(bank, stride, desired, elapsed, !desired && !playerLoops.current);
+                        if (desired && !playerLoops.current && pos.remainingRoadPx !== undefined &&
+                            pos.remainingRoadPx <= pos.width/12) {
+                            const release = roadArrivalRelease(bank,pose,desired,pos.remainingRoadPx/scale);
+                            if (release) retainPage(releaseArt,bank[release]?.page);
+                        } else if (pose.page === 'idle') {
+                            releaseArt.clear();
+                        }
                         stride = pose;
                         index = pose.cell;
                     }
@@ -566,12 +615,11 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     layer.style.width = w*scale+"px";
                     layer.style.height = h*scale+"px";
                 }
-                if (page !== lastSheet) layer.style.backgroundImage = 'url("'+page.src+'")';
-                if (page !== lastSheet || scaleChanged) {
-                    layer.style.backgroundSize = page.naturalWidth*scale+"px "+page.naturalHeight*scale+"px";
-                }
-                if (atlasIndex !== lastAtlasIndex || scaleChanged || cellChanged || clip.cols !== lastColumns) {
-                    layer.style.backgroundPosition = -(atlasIndex%clip.cols)*w*scale+"px "+(-Math.floor(atlasIndex/clip.cols)*h*scale)+"px";
+                if (page !== lastSheet || cellChanged || atlasIndex !== lastAtlasIndex || clip.cols !== lastColumns) {
+                    if (page !== lastSheet) layer.dataset.sheet = clip.url;
+                    if (cellChanged) { surface.width = w; surface.height = h; }
+                    context!.clearRect(0, 0, w, h);
+                    context!.drawImage(page, (atlasIndex%clip.cols)*w, Math.floor(atlasIndex/clip.cols)*h, w, h, 0, 0, w, h);
                 }
                 lastSheet = page;
                 lastScale = scale;
@@ -610,18 +658,22 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             return () => {
                 live = false;
                 ground.current = null;
+                roadDeparture.current = null;
                 unground.current = null;
                 settling.current = false;
+                playerLoops.current = false;
                 notify.current = null;
                 window.clearTimeout(retryTimer);
                 window.clearTimeout(idleTimer);
                 window.removeEventListener("online", retry);
                 document.removeEventListener("visibilitychange", retry);
                 reducedMotion.removeEventListener("change", idlePreferenceChanged);
-                if (page) { page.onload = null; page.onerror = null; }
+                if (page instanceof HTMLImageElement) { page.onload = null; page.onerror = null; }
                 painted?.release();
                 releaseWarmStarts();
                 startArt.dispose();
+                roadLoopArt.dispose();
+                lastDepartureArt.dispose();
                 startReleaseArt.dispose();
                 releaseArt.dispose();
                 loopReleaseArt.dispose();
@@ -632,9 +684,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 figure.style.removeProperty("--sector-model-height");
                 canvasFrame.current=null;
             };
-        }, [folder, revision, style, decodePriority, canvasFrames]);
+        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames]);
         const detail = !equipped && frontIdleDetail?.revision === revision ? frontIdleDetail : undefined;
         return <span aria-hidden="true" className="sector-model-figure" ref={element}>
+            <canvas ref={frame} className="sector-model-frame" />
             {detail && <img key={detail.src} className="sector-model-detail" src={detail.src} alt="" draggable={false}
                 style={{ left: detail.bounds[0] + "%", top: detail.bounds[1] + "%", width: detail.bounds[2] + "%", height: detail.bounds[3] + "%" }}
                 ref={trackRoomDetail} />}

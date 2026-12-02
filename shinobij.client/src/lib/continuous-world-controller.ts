@@ -15,6 +15,7 @@ import type { WorldRunWindow } from '../../../shared/world-run';
 
 type Host = { space?: import('../../../shared/continuous-world-space').VersionedWorldSpace; canvas: HTMLCanvasElement; chunk: HTMLDivElement; marker: HTMLDivElement;
     groundStride?: GroundStride;
+    clipPace?: (gait: 'walk' | 'run') => number | undefined;
     sprintStyle?: () => import('../../../shared/player-model-ref').SprintStyle;
     gait?: () => 'walk' | 'run' | undefined;
     onRunWindow?: (run: WorldRunWindow) => void;
@@ -363,7 +364,7 @@ export async function mountContinuousWorld(host: Host) {
             // The network allowance can still shorten a step; the fit then trims the
             // clip clock to the ground admitted, so the feet stay planted.
             const clipGait = playingGait ?? figureGait;
-            const clipRate = clipGait ? playerGaitPace[clipGait] : 1;
+            const clipRate = clipGait ? host.clipPace?.(clipGait) ?? playerGaitPace[clipGait] : 1;
             const direction = brake && fittedActive ? releaseDirection : held;
             if (direction && !walker.moving && !blocked && !resyncing) walker.step(direction,!!gait);
             const budget = Math.max(0, Math.min(slice * pace.rate(interval / 1000), pace.room));

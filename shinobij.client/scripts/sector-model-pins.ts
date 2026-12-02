@@ -11,8 +11,15 @@ export function sectorModelPins(client: string): Plugin {
     const directory = path.join(client, 'src/data/sector-models');
     const portraitFiles = new Set<string>();
     let serving = false;
+    let emitsPortraitFile: (file: string, bytes: Buffer) => boolean = () => false;
     return {
         name: 'sector-model-pins',
+        configResolved(config) {
+            if (config.command !== 'build' || config.build.lib || config.base !== '/' || config.experimental.renderBuiltUrl) return;
+            const limit = config.build.assetsInlineLimit;
+            emitsPortraitFile = (file, bytes) => typeof limit === 'number'
+                ? bytes.length >= limit : limit(file, bytes) === false;
+        },
         configureServer(server) {
             serving = true;
             // Dev import analysis treats addWatchFile entries as module imports.
@@ -74,7 +81,8 @@ export function sectorModelPins(client: string): Plugin {
                 const source = path.join(client,pin.portrait);
                 portraitFiles.add(source);
                 if (!serving) this.addWatchFile(source);
-                if (createHash('sha256').update(readFileSync(source)).digest('hex') !== pin.portraitSha256)
+                const bytes = readFileSync(source);
+                if (createHash('sha256').update(bytes).digest('hex') !== pin.portraitSha256)
                     throw new Error('Sector model needs a new fit for '+pin.portrait);
                 models.push([slug,pin.manifestSha256]);
                 if (slug === 'starter-one' || slug === 'starter-two') {
@@ -87,6 +95,12 @@ export function sectorModelPins(client: string): Plugin {
                 if (pin.portrait.startsWith('public/')) {
                     models[models.length - 1]![2] = '/'+pin.portrait.slice('public/'.length);
                     url = 'null';
+                } else if (emitsPortraitFile(source, bytes)) {
+                    // Keep the published URL with its pin. Other imports of this portrait
+                    // resolve to the same content-addressed file in the game bundle.
+                    const ref = this.emitFile({type:'asset', name:path.basename(source), originalFileName:pin.portrait, source:bytes});
+                    models[models.length - 1]![2] = '/' + this.getFileName(ref);
+                    url = 'null';
                 } else {
                     url = 'portrait'+imports.length;
                     imports.push('import '+url+' from '+JSON.stringify('/'+pin.portrait+'?url')+';');
@@ -98,8 +112,9 @@ export function sectorModelPins(client: string): Plugin {
                 const reference = this.emitFile({type:'asset', name:'sector-model-pins.json', source:JSON.stringify(models)});
                 return 'fetch(import.meta.ROLLUP_FILE_URL_'+reference+').then(r=>{if(!r.ok)throw Error("Model registry unavailable");return r.json()})';
             })();
+            const urls = imports.length ? '['+portraits.join(',')+']' : 'Array('+models.length+').fill(null)';
             return [...imports,'import {createSectorModelPinStore} from '+JSON.stringify(store)+';',
-                'export const {revisions,portraitModels,loadPins,subscribe,snapshot}=createSectorModelPinStore(['+portraits.join(',')+'],()=>'+reader+');'].join('\n');
+                'export const {revisions,portraitModels,loadPins,subscribe,snapshot}=createSectorModelPinStore('+urls+',()=>'+reader+');'].join('\n');
         },
     };
 }

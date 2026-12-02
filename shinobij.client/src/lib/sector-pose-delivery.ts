@@ -1,12 +1,13 @@
 import type { MotionClip } from '../../../shared/sector-model-motion';
 import type { SprintStyle } from './player-model';
 import { readSectorModelObject, sectorFetchPriority } from './sector-model-object';
+import { sectorSpriteCost } from './sector-model-tier';
 
 export type Page = { file: string; cell: number[]; frames: number; cols: number };
 export type SpriteClip = MotionClip & {endView?: number; reverse?: boolean; cell: number[]; cols: number; origins: number[][]; url: string; firstCell?: number; page?: Page};
 export type SpriteView = Record<string,SpriteClip>;
 export type PackedMotion = {format: 'sector-motion-v2'; mapWidth: number; styles: Record<SprintStyle,string[]>};
-export type SheetImage = {image: HTMLImageElement; release: () => void};
+export type SheetImage = {image: HTMLImageElement | ImageBitmap | HTMLCanvasElement; release: () => void};
 
 // A facing index is small and immutable (named by its hash), and figures only read it. Sharing one
 // read means a travel warm-up, a crowd of the same NPC and a remount do not each download, hash and
@@ -98,7 +99,7 @@ const workers: Array<Worker | undefined> = [];
 const decodes = createDecodeQueue([0, 2]);
 const spawnDecoder = () => new Worker(new URL('./sector-pose.worker.ts',import.meta.url),{type:'module'});
 function unpack(bytes: ArrayBuffer,page: Page,ticket: DecodeTicket) {
-    return decodes.run(ticket, lane => new Promise<Blob | ImageData>((resolve,reject)=>{
+    return decodes.run(ticket, lane => new Promise<ImageBitmap | ImageData>((resolve,reject)=>{
         // Both start together, so neither lane's first page also waits on its decoder starting up.
         if (!workers[lane]) for (let i = 0; i < 2; i++) workers[i] ??= spawnDecoder();
         const worker = workers[lane]!;
@@ -108,51 +109,55 @@ function unpack(bytes: ArrayBuffer,page: Page,ticket: DecodeTicket) {
         worker.onmessage=({data})=>{
             clearTimeout(timer);
             if(data.error) reject(Error(data.error));
-            else if(data.blob instanceof Blob) resolve(data.blob);
+            else if(data.sheet) resolve(data.sheet);
             else resolve(new ImageData(data.pixels,data.width,data.height));
         };
-        worker.postMessage({...page,bytes,encodePng:true},[bytes]);
+        worker.postMessage({...page,bytes,bitmap:true},[bytes]);
     }));
-}
-
-async function encodePixels(pixels: ImageData): Promise<Blob> {
-    const canvas=document.createElement('canvas');
-    canvas.width=pixels.width; canvas.height=pixels.height;
-    canvas.getContext('2d')!.putImageData(pixels,0,0);
-    try {
-        return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(data=>data?resolve(data):reject(Error('Empty pose sheet'))));
-    } finally {
-        canvas.width=canvas.height=0;
-    }
 }
 
 async function decodeImage(folder: string,page: Page,ticket: DecodeTicket): Promise<SheetImage> {
     const bytes=await readSectorModelObject(folder,page.file,'.264',512*1024,sectorFetchPriority(ticket.priority));
     const decoded=await unpack(bytes,page,ticket);
-    const blob=decoded instanceof Blob ? decoded : await encodePixels(decoded);
-    const url=URL.createObjectURL(blob), image=new Image();
-    try {
-        image.src=url;
-        await image.decode();
-        return {image,release:()=>URL.revokeObjectURL(url)};
-    } catch(error) {URL.revokeObjectURL(url);throw error;}
+    if (!(decoded instanceof ImageData)) return {image:decoded, release:()=>decoded.close()};
+    const canvas = document.createElement('canvas');
+    canvas.width = decoded.width;
+    canvas.height = decoded.height;
+    canvas.getContext('2d')!.putImageData(decoded,0,0);
+    return {image:canvas, release:()=>{ canvas.width=canvas.height=0; }};
 }
 
-type CachedPage = {bytes:number;users:number;pending:Promise<SheetImage>;ready?:SheetImage;ticket:DecodeTicket};
+type CachedPage = {cost:number;users:number;pending:Promise<SheetImage>;ready?:SheetImage;ticket:DecodeTicket};
 const decodedPages = new Map<string,CachedPage>();
-let reservedBytes = 0;
+let reservedCost = 0;
+function pageLease(entry: CachedPage, result: SheetImage): SheetImage {
+    return {image:result.image, release(){entry.users--;trim();}};
+}
+
+/** Acquire an already decoded sheet in the current animation frame. */
+export function retainDecodedPage(folder: string, page: Page): SheetImage | undefined {
+    const key = folder + page.file;
+    const entry = decodedPages.get(key);
+    if (!entry?.ready) return;
+    decodedPages.delete(key);
+    decodedPages.set(key,entry);
+    entry.users++;
+    return pageLease(entry,entry.ready);
+}
+
 function trim() {
+    const budget = 12*1024**2;
     for (const [key,entry] of decodedPages) {
-        if (reservedBytes<=12*1024**2) break;
+        if (reservedCost<=budget) break;
         if (entry.users || !entry.ready) continue;
         entry.ready.release();
-        reservedBytes-=entry.bytes;
+        reservedCost-=entry.cost;
         decodedPages.delete(key);
     }
 }
 
 /** Figures share a decoded page. The displayed sheet stays valid while unused pages can be evicted. */
-export async function loadPackedImage(folder:string,page:Page,priority:DecodePriority=1):Promise<SheetImage> {
+export async function loadPackedImage(folder:string,page:Page,priority:DecodePriority=1,mapWidth=1080):Promise<SheetImage> {
     const key=folder+page.file;
     let entry=decodedPages.get(key);
     if (entry) {
@@ -160,19 +165,19 @@ export async function loadPackedImage(folder:string,page:Page,priority:DecodePri
         // Another figure (or a warm-up) asked first: a more urgent ask moves it up.
         if (priority<entry.ticket.priority) {entry.ticket.priority=priority;decodes.pump();}
     } else {
-        const bytes=page.cell[0]*page.cols*page.cell[1]*Math.ceil(page.frames/page.cols)*4;
+        const cost=sectorSpriteCost(page.cell[0]*page.cols*page.cell[1]*Math.ceil(page.frames/page.cols)*4,mapWidth);
         const ticket:DecodeTicket={priority};
         const pending=decodeImage(folder,page,ticket);
-        entry={bytes,users:0,pending,ticket};
-        reservedBytes+=bytes;
+        entry={cost,users:0,pending,ticket};
+        reservedCost+=cost;
         const fresh=entry;
         void pending.then(ready=>{fresh.ready=ready;trim();},()=>{
-            decodedPages.delete(key);reservedBytes-=bytes;
+            decodedPages.delete(key);reservedCost-=cost;
         });
     }
     decodedPages.set(key,entry);
     entry.users++;
     trim();
     const result=await entry.pending;
-    return {image:result.image,release(){entry.users--;trim();}};
+    return pageLease(entry,result);
 }
