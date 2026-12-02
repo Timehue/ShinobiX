@@ -314,7 +314,10 @@ export function SectorWanderer({
                 routineDebtMs = motion.unconsumedMs;
                 const traveled = Math.hypot(motion.position.col-p.col, motion.position.row-p.row);
                 posRef.current = motion.position;
-                remainingRoadTiles.current = motion.remainingDistance;
+                // The live target moves every tick. Predict the arrival pose at
+                // the authored waypoint so a long stride does not fetch a stop at every phase.
+                const endpoint = lifeActorPosition(sector, life, now - routineDebtMs, "next-waypoint");
+                remainingRoadTiles.current = Math.hypot(endpoint.col - motion.position.col, endpoint.row - motion.position.row);
                 if (Math.abs(motion.facingDelta) > .005) facingRef.current = motion.facingDelta < 0 ? -1 : 1;
                 applyFacing(); setWalking(motion.remainingDistance > .02 && !reduced, traveled > .00001 && !reduced); paint();
                 if(indoors(life,posRef.current,now)){if(figRef.current)figRef.current.style.visibility='hidden';schedule();return;}

@@ -27,7 +27,7 @@ export function lifeActivityAtPosition<T extends LifePresentation>(actor:T,p:{co
 }
 
 /** Follow server-authored ground paths; pauses are repeated tiles in the timeline. */
-export function lifeActorPosition(_sector: number, actor: { restTile: number; motion?: LifeMotion }, now: number) {
+export function lifeActorPosition(_sector: number, actor: { restTile: number; motion?: LifeMotion }, now: number, sample: "current" | "next-waypoint" = "current") {
     const motion=actor.motion;
     let tile=actor.restTile,col=tile%12,row=Math.floor(tile/12),walking=false;
     if(motion?.frames.length) {
@@ -36,7 +36,7 @@ export function lifeActorPosition(_sector: number, actor: { restTile: number; mo
         const next=frames.findIndex(frame=>frame[0]>time);
         const a=frames[next<0?frames.length-1:Math.max(0,next-1)];
         const b=frames[next<0?frames.length-1:next];
-        const fraction=b[0]>a[0]?Math.max(0,(time-a[0])/(b[0]-a[0])):0;
+        const fraction=sample === "next-waypoint" ? 1 : b[0]>a[0]?Math.max(0,(time-a[0])/(b[0]-a[0])):0;
         tile=a[1];col=tile%12+(b[1]%12-tile%12)*fraction;
         row=Math.floor(tile/12)+(Math.floor(b[1]/12)-Math.floor(tile/12))*fraction;
         walking=now>=start&&a[1]!==b[1];

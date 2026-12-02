@@ -10,6 +10,16 @@ import { COURIER_REST_MS } from './sector-life-courier.js';
 import {DOCK_SHIPMENT_SCENARIO,DOCK_SHIPMENT_SITES} from './sector-dock-shipment.js';
 
 const now = 100 * LIFE_WINDOW_MS + 60_000;
+test('a moving resident forecasts one arrival tile throughout a timed leg', () => {
+    const actor = {restTile: 64, motion: {start: 0, frames: [[0,64],[1000,65],[2000,65],[3000,53]] as const}};
+    assert.deepEqual(lifeActorPosition(46,actor,500), {col:4.5,row:5,walking:true});
+    for (const time of [1,500,999]) {
+        assert.deepEqual(lifeActorPosition(46,actor,time,"next-waypoint"), {col:5,row:5,walking:true});
+    }
+    assert.deepEqual(lifeActorPosition(46,actor,1500,"next-waypoint"), {col:5,row:5,walking:false});
+    assert.deepEqual(lifeActorPosition(46,actor,2500,"next-waypoint"), {col:5,row:4,walking:true});
+});
+
 test('village workers keep their actual jobs while reacting to outsiders, even after an errand',()=>{
     for(const [sector,village] of [[2,'Stormveil Village'],[15,'Ashen Leaf Village'],[21,'Moonshadow Village'],[31,'Frostfang Village']] as const) {
         for(const step of [0,3]) {
