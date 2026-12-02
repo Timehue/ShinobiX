@@ -29,6 +29,8 @@ async function warHallRuntime(page: Page, atWar: boolean) {
     });
     await page.route('**/api/village/war-campaign', route => route.fulfill({ json: { campaign: null, defense: null, run: null } }));
     await expectUiAuditBoot(page, runtime, 'townHall');
+    // The war board is on the Town Hall War tab; Command opens on the village overview.
+    await page.getByRole('navigation', { name: 'Town Hall sections' }).getByRole('button', { name: 'War', exact: true }).click();
     await page.getByRole('button', { name: 'War Hall', exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="villageWar"]')).toBeVisible();
     return { village, commands };

@@ -378,6 +378,8 @@ test("product truth and player focus visual matrix", async ({ page }, testInfo) 
     await capture(page, testInfo, "11-live-towers-no-stale-warning.png");
 
     await loadScreen(page, "townHall");
+    // The war board is on the Town Hall War tab; Command opens on the village overview.
+    await page.getByRole("navigation", { name: "Town Hall sections" }).getByRole("button", { name: "War", exact: true }).click();
     const warActions = page.locator(".town-war-actions");
     await expect(warActions.getByRole("button", { name: "War Hall" })).toBeEnabled();
     await expect(warActions.getByRole("button", { name: "Sector Map" })).toBeEnabled();
