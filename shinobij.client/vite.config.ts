@@ -186,6 +186,18 @@ const MAX_DEV_IMAGE_CHARS = 3_000_000;
 const MAX_DEV_AVATAR_BYTES = 2 * 1024 * 1024;
 const CLIENT_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_ROOT = path.join(CLIENT_ROOT, 'public');
+// The story portraits and battle cutouts can be edited independently. Share the
+// public URL only while the imported image is exactly the same file.
+const battlePortraits = new Map([
+    ['clan-boss-golem-idle.webp', 'portraits/story-anchor-warden.webp'],
+    ['hunt-ai-moon-serpent-idle.webp', 'portraits/story-sand-wyrm.webp'],
+]);
+function identicalPublicPortrait(names: string[], source: string | Uint8Array): string | undefined {
+    for (const name of names) {
+        const portrait = battlePortraits.get(name);
+        if (portrait && fs.readFileSync(path.join(PUBLIC_ROOT, portrait)).equals(Buffer.from(source))) return portrait;
+    }
+}
 const PUBLIC_AUTHORING_PREFIXES = [
     'pet-models/qa',
     'pet-models/sources',
@@ -1499,7 +1511,7 @@ export default defineConfig({
                 // repeat throughout JS/CSS. Keep identity/portrait filenames.
                 // Keep content hashes and manifest source mappings with short
                 // prefixes, preserving immutable caching and standalone HUD CSS names.
-                assetFileNames: (asset) => asset.originalFileNames.some((name) => /\/assets\/fx\/[^/]+\/[^/]+\.png$/.test(name.replace(/\\/g, '/')))
+                assetFileNames: (asset) => identicalPublicPortrait(asset.names, asset.source) ?? (asset.originalFileNames.some((name) => /\/assets\/fx\/[^/]+\/[^/]+\.png$/.test(name.replace(/\\/g, '/')))
                     ? 'assets/f-[hash][extname]'
                     : asset.originalFileNames.some((name) => {
                         const source = name.replace(/\\/g, '/');
@@ -1516,7 +1528,7 @@ export default defineConfig({
                         : asset.names.some((name) => name.endsWith('.css'))
                             && !asset.names.some((name) => /^(?:index|battle-skin|chronicle-duel|profile-skin|landing-home)\.css$/.test(name))
                             ? 'assets/s-[hash][extname]'
-                    : 'assets/[name]-[hash][extname]',
+                    : 'assets/[name]-[hash][extname]'),
                 chunkFileNames: (chunk) => chunk.name.endsWith('-vendor')
                     ? 'assets/[name]-[hash].js'
                     : 'assets/c-[hash].js',
