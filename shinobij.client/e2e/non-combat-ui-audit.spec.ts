@@ -1120,6 +1120,10 @@ test("user directory routes into a production-safe public profile", async ({ pag
     // before the fetch landed, the screen had no tabs at all, so the audit
     // passed most runs and reported the phone tabs only when the data won.
     await expect(page.getByText("Viewing another shinobi's profile.", { exact: true })).toBeVisible();
+    // Another player's picture is a rounded square like your own in the side panel, not a circle.
+    const viewedAvatar = page.locator(".user-view-avatar");
+    await expect(viewedAvatar).toBeVisible();
+    await expect(viewedAvatar).toHaveCSS("border-top-left-radius", "12px");
     // Same gap one screen later: <UserView> owns .profile-mobile-tabs, also an
     // allowlisted horizontal scroller everywhere else in this file.
     await expectViewportSafe(page, { horizontalScrollers: [".profile-mobile-tabs"] });

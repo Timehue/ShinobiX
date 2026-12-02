@@ -237,9 +237,12 @@ export function UserView({
 
                 {followError && <p role="status">{followError}</p>}
                 <section className="profile-build-panel" style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
+                    {/* A rounded square, the same shape as the player's own picture in the
+                        side panel (.left-profile-avatar). Avatars are uploaded square, and a
+                        circle cut off their corners. */}
                     <div
-                        className={`art-backdrop${(viewedCharacter.legacy?.stage ?? 0) >= 2 ? ` legacy-aura-s${Math.min(5, viewedCharacter.legacy!.stage)}` : ""}`}
-                        style={{ ...artBackdropStyle(avatar), width: 110, height: 110, borderRadius: "50%", border: "3px solid var(--gold)", boxShadow: "0 0 0 3px rgba(230, 196, 119, 0.15)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.3)" }}
+                        className={`art-backdrop user-view-avatar${(viewedCharacter.legacy?.stage ?? 0) >= 2 ? ` legacy-aura-s${Math.min(5, viewedCharacter.legacy!.stage)}` : ""}`}
+                        style={{ ...artBackdropStyle(avatar), width: 110, height: 110, borderRadius: 12, border: "3px solid var(--gold)", boxShadow: "0 0 0 3px rgba(230, 196, 119, 0.15)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.3)" }}
                     >
                         {avatar
                             ? <img src={avatar} alt={viewedCharacter.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
