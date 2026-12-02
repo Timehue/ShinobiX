@@ -47,7 +47,7 @@ const ease = (u: number) => u*u*(3-2*u);
 
 /** Advance one tick. Ground travel and the painted pose come from the same clip clock.
  * The caller commits this result only after the route and artwork are available. */
-export function advanceSectorStride(bank: Bank, state: {page: string; time: number}, desired: SectorGait | null, dt: number, stoppedOnTile = false) {
+export function advanceSectorStride(bank: Bank, state: {page: string; time: number}, desired: SectorGait | null, dt: number, stoppedOnTile = false, paintedStopTime?: number) {
     let {page,time} = state;
     let remaining = dt, travel = 0, cx = 0, cy = 0;
     while (remaining > EPSILON) {
@@ -82,6 +82,12 @@ export function advanceSectorStride(bank: Bank, state: {page: string; time: numb
         const releaseTime = !desired ? clip.times?.[cell] ?? clip.period*cell/clip.count : time;
         const contact = options?.find(key => key.time >= releaseTime-EPSILON);
         const boundary = contact?.time ?? clip.period;
+        // The same display tick can cross a contact and enter its stop. Keep its
+        // ground travel within a quarter clip of the last paint, even on entry.
+        if (stopping && paintedStopTime !== undefined) {
+            const visible = page === state.page ? paintedStopTime : 0;
+            remaining = Math.min(remaining, Math.max(0, visible + clip.period / 4 - time));
+        }
         const elapsed = Math.min(remaining,Math.max(0,boundary-time));
         const end = Math.min(clip.period,time+elapsed);
         travel += sample(clip,end).distance-sample(clip,time).distance;
@@ -132,9 +138,9 @@ export function sectorStartEntry(start: MotionClip | undefined, gaitSpeed: numbe
  * The fitted correction parallel to the road moves the cursor. The perpendicular
  * correction belongs to the figure's registration on that road. */
 export function fitSectorStride(bank: Bank, state: {page:string;time:number}, desired: SectorGait | null,
-    dt: number, allowance: number, dx: number, dy: number) {
+    dt: number, allowance: number, dx: number, dy: number, paintedStopTime?: number) {
     function at(elapsed: number) {
-        const pose = advanceSectorStride(bank,state,desired,elapsed);
+        const pose = advanceSectorStride(bank,state,desired,elapsed,false,paintedStopTime);
         const parallel = pose.cx*dx + pose.cy*dy;
         return {...pose, distance: Math.max(0,pose.travel+parallel),
             offsetX:pose.cx-dx*parallel, offsetY:pose.cy-dy*parallel};

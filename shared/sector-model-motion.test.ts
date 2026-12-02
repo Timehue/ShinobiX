@@ -50,6 +50,22 @@ test('interrupting a start uses its authored contact and preserves travel across
     assert.ok(Math.abs(first.travel+stopped.travel-.45)<1e-9);
 });
 
+test('a slow display tick shows the first part of the stop and preserves its ground distance', () => {
+    const first = fitSectorStride(bank,{page:'run',time:.48},null,.4,12,1,0,.48);
+    assert.equal(first.page,'stop-right');
+    assert.equal(first.time,.05);
+    const waiting = fitSectorStride(bank,first,null,.4,12,1,0,0);
+    assert.equal(waiting.time,first.time);
+    assert.equal(waiting.distance,0);
+    let pose=first, distance=first.distance;
+    for (let paint=0; paint<3; paint++) {
+        pose = fitSectorStride(bank,pose,null,.4,12,1,0,pose.time);
+        distance += pose.distance;
+    }
+    assert.equal(pose.page,'idle');
+    assert.ok(Math.abs(distance-(.02*12+1))<1e-9);
+});
+
 test('network allowance limits the painted time and preserves the fitted endpoint when motion resumes', () => {
     const state={page:'stop-left',time:0};
     const waiting=fitSectorStride(bank,state,null,.2,0,0,1);

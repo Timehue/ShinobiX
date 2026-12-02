@@ -459,11 +459,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 }
                 // Keep the foot and its ground travel on the same clock when one
                 // slow display frame contains several simulation updates.
-                const stopping = bank[state.page]?.target === "idle";
                 const visible = paintedClip === state.page ? paintedTime : 0;
-                const elapsed = stopping ? Math.min(dt,Math.max(0,visible+bank[state.page]!.period/4-state.time)) : dt;
                 const modelScale = model.mapWidth / 1080;
-                const pose = fitSectorStride(bank,state,desired,elapsed,allowance*modelScale,fitX,fitY);
+                const pose = fitSectorStride(bank,state,desired,dt,allowance*modelScale,fitX,fitY,visible);
                 const poseReady = sheetReady(bank[pose.page]);
                 const releaseReady = !desired || retainPage(releaseArt, brakePage(bank, pose.page), failed);
                 if (!poseReady || !releaseReady) return waitForArt();
