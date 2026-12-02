@@ -9,6 +9,8 @@ import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import sharp from "sharp";
+import { standingFigureRevision } from "./world-standing-revision.mjs";
+import { worldStandingFigureUrl } from "../shared/world-standing-figure.ts";
 
 const client = new URL("../shinobij.client/", import.meta.url);
 const manifests = new URL("src/data/sector-models/", client);
@@ -27,7 +29,10 @@ test("each pinned actor has a small transparent standing figure for the map", as
     const figures = new URL("public/world-figures/v1/", client);
     const pins = (await readdir(manifests)).filter(name => name.endsWith(".json"));
     const names = [...pins.map(pin => pin.replace(/\.json$/, ".webp")), ...residents.map(row => "cinderhold-" + row.id + ".webp")];
+    const revision = await standingFigureRevision(fileURLToPath(figures));
     for (const name of names) {
+        const kind = name.slice(0, -".webp".length);
+        assert.equal(worldStandingFigureUrl(kind), "/world-figures/v1/" + name + "?v=" + revision);
         const bytes = await readFile(new URL(name, figures));
         const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
         assert.ok(bytes.length < 8192 && info.channels === 4 && info.height > 20, name);

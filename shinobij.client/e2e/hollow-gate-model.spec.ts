@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -89,7 +90,7 @@ for (const reduced of [false, true]) test(`Hollow Hound encounter uses its ${red
 for (const mode of ['2d', 'missing'] as const) test(`Hollow Hound keeps its body with ${mode} model art`, async ({ page }, info) => {
     const { errors } = await openNpc(page, 'hound', false, mode);
     const sprite = page.locator('.hg-hound-standing');
-    await expect(sprite).toHaveAttribute('src', '/world-figures/v1/hollow-hound.webp');
+    await expect(sprite).toHaveAttribute('src', worldStandingFigureUrl('hollow-hound'));
     await expect(sprite).toBeVisible();
     await expect.poll(() => sprite.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('.hg-hound-figure:visible')).toHaveCount(0);

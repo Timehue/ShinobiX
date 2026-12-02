@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../../shared/world-standing-figure';
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useWorldMapScouts, scoutDotTitle } from "../lib/use-world-map-scouts";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
@@ -5101,7 +5102,7 @@ function WorldMapContent({
                         )}
                         {legacyAvailable && sageOffer?.status === "spawned" && sageOffer.sector === sector.id && (
                             <img
-                                src="/world-figures/v1/wandering-sage.webp"
+                                src={worldStandingFigureUrl('wandering-sage')}
                                 alt=""
                                 style={{ position: "absolute", top: -12, left: -12, width: 22, height: 22, pointerEvents: "none", filter: "drop-shadow(0 0 5px var(--purple-400))" }}
                                 title="A Wandering Sage waits here"
