@@ -33,7 +33,7 @@ for (const [role, name, kind] of [
     const actor = page.getByRole('button', { name: new RegExp('^' + name + ',') });
     const sprite = actor.locator('.sector-model-figure');
     await expect(actor).toHaveClass(/has-sector-model/);
-    await expect(sprite).toHaveCSS('background-image', /blob:/);
+    await expect(sprite).toHaveAttribute('data-sheet', /[a-f0-9]{64}\.264$/);
     const pin = JSON.parse(await readFile(resolve('src/data/sector-models', kind + '.json'), 'utf8'));
     expect(requests.has('/fixture-art/' + kind + '/' + pin.manifestSha256 + '.json')).toBe(true);
     if (role !== 'keeper') {

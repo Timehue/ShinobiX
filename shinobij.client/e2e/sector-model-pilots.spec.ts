@@ -17,6 +17,25 @@ import { storyInterludesByVillage } from "../src/data/story-interludes";
 import { storyReckonings } from "../src/data/story-reckonings";
 import { villageOutskirtsSectorNumber } from "../src/data/sectors";
 import { defaultVnPortrait } from "../src/lib/vn";
+import { prefersStandardSectorSprites } from "../src/lib/sector-model-tier";
+import type { PackedMotion } from "../src/lib/sector-pose-delivery";
+
+type PilotManifest = PackedMotion & {styles1x?: PackedMotion["styles"]};
+async function pilotStyles(page: Page, manifest: PilotManifest) {
+    return manifest.styles1x && await page.evaluate(prefersStandardSectorSprites) ? manifest.styles1x : manifest.styles;
+}
+
+async function equippedBank(page: Page, folder: string, manifest: PilotManifest, style: keyof PackedMotion["styles"], view: number) {
+    const styles = await pilotStyles(page,manifest);
+    const {clips,pages} = JSON.parse(gunzipSync(await readFile(resolve(folder,styles[style][view]))).toString());
+    const prefix = clips["player-run"] && clips["player-walk"] ? "player-" : "";
+    // A facing can carry both resident and player gaits. Follow the equipped actor's authored exits.
+    const brakeNames = (gait:string) => Object.keys(clips).filter(name => {
+        const clip = clips[name];
+        return (clip.source ?? clip.entryGait) === prefix+gait && clip.target === "idle";
+    });
+    return {clips,pages,prefix,brakeNames,mapWidth:styles===manifest.styles ? manifest.mapWidth : 1080};
+}
 
 // Bound a release from the actual displayed source frame, using the authored
 // travel tables. The compact portrait brake has a different distance limit.
@@ -58,11 +77,12 @@ test.beforeEach(({page}) => {
 });
 async function installPilotResidents(page: Page, sector: number, now: () => number = Date.now, weather = "clear", kinds: readonly ("patrol" | "medic" | "merchant" | "bell-wraith" | "riftspawn" | "beast" | "raiju-storm-hound" | "hollow-hound")[] = ["patrol", "medic"], routePattern?:{tile:number;repeat:number;frames:[number,number][]}) {
     const customPortraits:Record<string,string>={};
-    for(const [kind,prefix] of [["bell-wraith","bell-wraith"],["riftspawn","riftspawn"],["beast","demo-emberfox"],["raiju-storm-hound","raiju-storm-hound"]]){
+    for(const [kind,prefix] of [["riftspawn","riftspawn"],["beast","demo-emberfox"],["raiju-storm-hound","raiju-storm-hound"]]){
         if(!kinds.includes(kind as typeof kinds[number]))continue;
         const matches=readdirSync(resolve("dist/assets")).filter(file=>file.startsWith(prefix+'-')&&file.endsWith('.webp'));
         expect(matches).toHaveLength(1);customPortraits[kind]='/assets/'+matches[0];
     }
+    if(kinds.includes("bell-wraith"))customPortraits["bell-wraith"]="/portraits/quest-bosses/bell-wraith.webp";
     if(kinds.includes("hollow-hound"))customPortraits["hollow-hound"]="/hollow-gate/hollow-hound-idle.webp";
     await page.route("**/api/sector/life**", async route => {
         const start = now();
@@ -110,8 +130,8 @@ async function expectStarterArtwork(page: Page, figure: Locator, kind: string) {
     // actual responses for the test lifetime instead of consulting that buffer.
     await expect.poll(() => receivedModelObjects.get(page)?.has(
         artBase+"/"+kind+"/"+revision+".json")).toBe(true);
-    await expect(figure).toHaveCSS("background-image", manifest.format === "sector-motion-v2"
-        ? /blob:/ : new RegExp("/"+kind+"/"));
+    await expect(figure).toHaveAttribute("data-sheet", manifest.format === "sector-motion-v2"
+        ? /[a-f0-9]{64}\.264$/ : new RegExp("/"+kind+"/"));
 }
 
 async function enterEquippedSector(page: Page, account: string, model: {assetId:string;version:string}, style: string, tile = 66) {
@@ -143,21 +163,25 @@ async function tapWalkThenRun(page: Page, canvas: Locator, actor: Locator) {
     await expect(toggle).toHaveAttribute("aria-pressed","true");
     await toggle.tap();
     await expect(toggle).toHaveAttribute("aria-pressed","false");
+    // Recharge before starting the short road so the walk-to-run input lands during travel.
+    await expect(toggle).toBeEnabled({timeout:25_000});
     await canvas.scrollIntoViewIfNeeded();
-    const destination = await canvas.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        // Walk east along the same sector road the keyboard control just used.
-        const tile = rect.width / 12;
-        const x = rect.left + rect.width / 2 + 2 * tile;
-        const y = rect.top + rect.height / 2;
-        for (const offset of [0, -.2, .2]) {
-            if (document.elementFromPoint(x,y+tile*offset) === el) return {x,y:y+tile*offset};
-        }
-        throw new Error("The east road is covered by another touch target");
-    });
     const start = Number(await canvas.getAttribute("data-world-x"));
-    await page.touchscreen.tap(destination.x,destination.y);
-    await expect(actor).toHaveAttribute("data-clip","walk",{timeout:10_000});
+    const world = worldPositionModel();
+    const center = world.point(world.fallback(46,66)!).x;
+    const direction = start > center ? -1 : 1;
+    const destination = await canvas.evaluate((el,heading) => {
+        const rect = el.getBoundingClientRect();
+        // The keyboard leg can end near either sector edge. Use the longer side of its road.
+        const x = rect.left + rect.width / 2 + heading * rect.width * .46;
+        const y = rect.top + rect.height / 2;
+        for (const offset of [0, -5, 5]) {
+            if (document.elementFromPoint(x,y+offset) === el) return {x,y:y+offset};
+        }
+        throw new Error("The test road is covered by another touch target");
+    },direction);
+    const button = await toggle.boundingBox();
+    if (!button) throw new Error("Missing Run touch target");
     await actor.evaluate(el=>{
         delete el.dataset.touchRunFrames;
         const frames=new Set<string>();
@@ -170,14 +194,16 @@ async function tapWalkThenRun(page: Page, canvas: Locator, actor: Locator) {
         });
         observer.observe(el,{attributes:true,attributeFilter:['data-frame','data-clip']});
     });
-    await expect(toggle).toBeEnabled({timeout:25_000});
-    await toggle.tap();
+    await page.touchscreen.tap(destination.x,destination.y);
+    await page.waitForFunction(() => document.querySelector('[data-world-self] .sector-model-figure')?.getAttribute('data-clip')==='walk',
+        undefined,{timeout:10_000});
+    await page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2);
     await expect(toggle).toHaveAttribute("aria-pressed","true");
     await expect.poll(async()=>JSON.parse(await actor.getAttribute('data-touch-run-frames')??'[]').length,
         {timeout:10_000,message:'The touch route must paint three distinct fitted run poses'}).toBeGreaterThanOrEqual(3);
     await expect(actor).toHaveAttribute("data-clip","idle",{timeout:12_000});
     const landed = Number(await canvas.getAttribute("data-world-x"));
-    expect(landed-start).toBeGreaterThan(.75);
+    expect((landed-start)*direction).toBeGreaterThan(.75);
     await page.waitForTimeout(180);
     expect(Number(await canvas.getAttribute("data-world-x"))).toBe(landed);
 }
@@ -228,7 +254,7 @@ async function enterNamedNpcSector(page: Page, sector: number, tile: number, now
 async function expectNamedNpcModel(page: Page, name: string, slug: string) {
     const actor = page.locator(".sector-wanderer-figure").filter({ has: page.getByAltText(name, { exact: true }) });
     await expect(actor).toHaveClass(/has-sector-model/, { timeout: 30_000 });
-    await expect(actor.locator(".sector-model-figure")).toHaveCSS("background-image", /blob:/);
+    await expect(actor.locator(".sector-model-figure")).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/);
     expect(receivedModelObjects.get(page)?.has(`${artBase}/${slug}/${npcRevisions.get(slug)}.json`)).toBe(true);
     return actor;
 }
@@ -423,7 +449,7 @@ if (process.env.SECTOR_MODEL_LIGHTING_REVIEW) test.describe("Frostfang pilot rev
             if (peer) selectors.push('.continuous-world-peer[title^="Raccoon ("]');
             for (const selector of selectors) {
                 const figure = map.locator(selector + " .sector-model-figure");
-                await expect(figure).toHaveCSS("background-image", /blob:/, {timeout:20_000});
+                await expect(figure).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/, {timeout:20_000});
                 const box = await figure.boundingBox();
                 if (!box) throw new Error("Missing fitted character " + selector);
                 expect(box.x).toBeGreaterThanOrEqual(bounds.x);
@@ -756,10 +782,10 @@ test("Profile previews an owned model, equips it after a lapse and restores the 
         await expect(sprite).toHaveAttribute("data-facing","2");
         const folder = resolve(content, "players", ref.assetId);
         const manifest = JSON.parse(await readFile(resolve(folder, ref.version + ".json"), "utf8"));
-        const bank = manifest.format === "sector-motion-v2"
-            ? JSON.parse(gunzipSync(await readFile(resolve(folder, manifest.styles.A[2]))).toString()).clips
-            : manifest.banks[2];
-        const count = bank.walk.count ?? bank.walk.origins.length;
+        const fitted = manifest.format === "sector-motion-v2" ? await equippedBank(page,folder,manifest,"A",2) : undefined;
+        const walk = fitted ? fitted.clips[fitted.prefix+"walk"] : manifest.banks[2].walk;
+        const count = walk.count ?? walk.origins.length;
+        const pace = fitted?.prefix ? 1 : playerGaitPace.walk;
         const rate = await sprite.evaluate(async (el, clip: { count: number; period: number }) => {
             const nextFrame = () => new Promise<number>(done => requestAnimationFrame(done));
             const start = await nextFrame();
@@ -771,9 +797,9 @@ test("Profile previews an owned model, equips it after a lapse and restores the 
                 previous = current;
             }
             return frames / clip.count * clip.period * 1000 / (now - start);
-        }, { count, period: bank.walk.period });
-        expect(rate).toBeGreaterThan(playerGaitPace.walk * .75);
-        expect(rate).toBeLessThan(playerGaitPace.walk * 1.1);
+        }, { count, period: walk.period });
+        expect(rate).toBeGreaterThan(pace * .75);
+        expect(rate).toBeLessThan(pace * 1.1);
         await dialog.getByRole("button",{name:"Preview walk"}).click();
         await expect(sprite).toHaveAttribute("data-clip","idle",{timeout:20000});
         await expect(sprite).toHaveAttribute("data-facing","2");
@@ -984,7 +1010,8 @@ test.describe("equipped player upload", () => {
         let resume!:()=>void;
         const gate=new Promise<void>(ok=>{resume=ok;});
         let facingRequested=false;
-        await page.route("**/"+manifest.styles.A[4],async route=>{facingRequested=true;await gate;await route.continue();});
+        const delayedIndex=(await pilotStyles(page,manifest)).A[4];
+        await page.route("**/"+delayedIndex,async route=>{facingRequested=true;await gate;await route.continue();});
         const save=uiAuditSave();save.currentSector=46;save.currentTile=70;
         save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([46])};
         const runtime=await installUiAuditRuntime(page,save);
@@ -1040,7 +1067,7 @@ test.describe("equipped player upload", () => {
                 await writeFile(info.outputPath('npc-restored-direction.json'),JSON.stringify(directionSamples));
             }
             await page.screenshot({path:info.outputPath('npc-animation-restored.png')});
-            await writeFile(info.outputPath('npc-delivery.json'),JSON.stringify({kind:"patrol",revision,delayedIndex:manifest.styles.A[4],routeContinued:true,restoredFacingMatchesGround:true}));
+            await writeFile(info.outputPath('npc-delivery.json'),JSON.stringify({kind:"patrol",revision,delayedIndex,routeContinued:true,restoredFacingMatchesGround:true}));
         }finally{resume();}
     });
     for (const sharedStyle of ["C",undefined] as const) test("default starter peer uses "+(sharedStyle??"legacy A")+" running style",async ({page},info)=>{
@@ -1094,6 +1121,38 @@ test.describe("equipped player upload", () => {
         await info.attach("default-peer-style",{path:evidence,contentType:"application/json"});
     });
     const fittedPlayers = roster ?? {upload:{assetId:uploadId,version:process.env.SECTOR_MODEL_TEST_MOTION_VERSION ?? ""}};
+    for (const profile of [
+        {memory:4,saveData:false,tier:"styles1x"},
+        {memory:8,saveData:true,tier:"styles1x"},
+        {memory:8,saveData:false,tier:"styles"},
+    ] as const) test(`equipped gait pages use ${profile.tier} at ${profile.memory} GiB with Save-Data ${profile.saveData}`, async ({page}) => {
+        const model=roster?.Raccoon ?? Object.values(fittedPlayers)[0];
+        test.skip(!model?.assetId || !model?.version || !artBase,"Mount a fitted player package");
+        const folder=resolve(content,"players",model.assetId);
+        const manifest=JSON.parse(await readFile(resolve(folder,model.version+".json"),"utf8"));
+        test.skip(!manifest.styles1x,"Requires a two-tier player package");
+        await page.addInitScript(({memory,saveData})=>{
+            Object.defineProperty(navigator,"deviceMemory",{configurable:true,value:memory});
+            Object.defineProperty(navigator,"connection",{configurable:true,value:{saveData}});
+        },profile);
+        // Read both immutable streams independently of the client tier selector.
+        const streams=await Promise.all((["styles1x","styles"] as const).map(async tier=>{
+            const index=JSON.parse(gunzipSync(await readFile(resolve(folder,manifest[tier].C[2]))).toString());
+            return index.pages[index.clips["player-run"].file].file as string;
+        }));
+        expect(streams[0]).not.toBe(streams[1]);
+        const standard=profile.tier==="styles1x";
+        const prefix=artBase+"/players/"+model.assetId+"/";
+        const {canvas,actor}=await enterEquippedSector(page,"AuditNinja",model,"C");
+        await page.getByRole("button",{name:"Run",exact:true}).click();
+        await canvas.focus();
+        await page.keyboard.down("ArrowRight");
+        try {
+            await expect(actor).toHaveAttribute("data-clip","run",{timeout:15_000});
+            await expect(actor).toHaveAttribute("data-sheet",prefix+streams[standard?0:1]);
+            expect(receivedModelObjects.get(page)?.has(prefix+streams[standard?1:0])).toBe(false);
+        } finally { await page.keyboard.up("ArrowRight"); }
+    });
     if (process.env.SECTOR_MODEL_TURN_REVIEW) {
         for (const [name, model] of Object.entries(fittedPlayers)) {
             test(name+" faces the chosen road at once and steps off without a planted turn", async ({page},info) => {
@@ -1158,7 +1217,7 @@ test.describe("equipped player upload", () => {
                         if (gait === "run") await page.getByRole("button",{name:"Run",exact:true}).click();
                         await expect(actor).toHaveAttribute("data-clip",gait,{timeout:15000});
                         await expect(actor).toHaveAttribute("data-facing",String(facing));
-                        await expect(actor).toHaveCSS("background-image",/blob:/);
+                        await expect(actor).toHaveAttribute("data-sheet",/[a-f0-9]{64}\.264$/);
                         const start = await position();
                         await expect.poll(async () => {
                             const p = await position();
@@ -1182,7 +1241,7 @@ test.describe("equipped player upload", () => {
         const folder=resolve(content,"players",assetId!);
         const manifest=JSON.parse(await readFile(resolve(folder,version+".json"),"utf8"));
         test.skip(manifest.format!=="sector-motion-v2","This revision contains steady gaits only");
-        const {clips}=JSON.parse(gunzipSync(await readFile(resolve(folder,manifest.styles[style][2]))).toString());
+        const {clips,prefix,mapWidth}=await equippedBank(page,folder,manifest,style,2);
         const account = roster ? name : "AuditNinja";
         const {canvas,actor}=await enterEquippedSector(page,account,{assetId,version},style);
         const label=page.locator("[data-world-self] .sector-self-label");
@@ -1194,7 +1253,7 @@ test.describe("equipped player upload", () => {
             const world=document.querySelector<HTMLCanvasElement>(".continuous-world-map > canvas")!;
             const record=()=>{
                 const clip=el.getAttribute("data-clip")!;
-                if (clip.startsWith("stop-run-")) samples.push([clip,Number(el.getAttribute("data-frame")),Number(world.dataset.worldX)]);
+                if (/^(stop|brake)-run-/.test(clip)) samples.push([clip,Number(el.getAttribute("data-frame")),Number(world.dataset.worldX)]);
                 if (samples.length && clip==="idle") {
                     el.setAttribute("data-release-path",JSON.stringify({samples,end:Number(world.dataset.worldX)}));
                 } else requestAnimationFrame(record);
@@ -1217,7 +1276,7 @@ test.describe("equipped player upload", () => {
             await expect(actor).toHaveAttribute("data-facing","2");
             if (capture) await page.waitForTimeout(1500);
         } finally { await page.keyboard.up("ArrowRight"); }
-        await expect(actor).toHaveAttribute("data-observed",/^(idle,)?start-run,run,stop-run-\d+,idle/,{timeout:8000});
+        await expect(actor).toHaveAttribute("data-observed",/^(idle,)?start-run,run,(stop|brake)-run-\d+,idle/,{timeout:8000});
         await expect(actor).toHaveAttribute("data-release-path",/.+/);
         const path=JSON.parse((await actor.getAttribute("data-release-path"))!) as {samples:[string,number,number][];end:number};
         await info.attach("fitted-release-path",{body:JSON.stringify(path),contentType:"application/json"});
@@ -1226,16 +1285,16 @@ test.describe("equipped player upload", () => {
         ),contentType:"text/plain"});
         expect(new Set(path.samples.map(s=>s[1])).size).toBeGreaterThan(2);
         for (const [name,cell,x] of path.samples) {
-            const clip=clips[name];
+            const clip=clips[prefix+name];
             const remaining=(i:number)=>{
                 const t=clip.times[i]/clip.period;
-                return clip.travel.at(-1)-clip.travel[i]+clip.correction[0]*(1-t*t*(3-2*t));
+                return clip.travel.at(-1)-clip.travel[i]+(clip.correction?.[0]??0)*(1-t*t*(3-2*t));
             };
-            const observed=(path.end-x)*90;
+            const observed=(path.end-x)*mapWidth/12;
             expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
             expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
         }
-        await expect(actor).toHaveCSS("background-image",/blob:/);
+        await expect(actor).toHaveAttribute("data-sheet",/[a-f0-9]{64}\.264$/);
         await page.keyboard.down("ArrowRight");
         try {
             await expect(actor).toHaveAttribute("data-clip","run",{timeout:15000});
@@ -1243,7 +1302,7 @@ test.describe("equipped player upload", () => {
             await page.keyboard.up("ArrowRight");
             await expect(actor).toHaveAttribute("data-facing","6",{timeout:10000});
             await expect(actor).toHaveAttribute("data-clip","run",{timeout:10000});
-            await expect(actor).toHaveAttribute("data-observed",/run,stop-run-[0-9]+,idle,start-run,run$/);
+            await expect(actor).toHaveAttribute("data-observed",/run,(stop|brake)-run-[0-9]+,idle,start-run,run$/);
         } finally {
             await page.keyboard.up("ArrowRight");
             await page.keyboard.up("ArrowLeft");
@@ -1254,7 +1313,7 @@ test.describe("equipped player upload", () => {
             await page.screencast.stop();
         }
         const painted = await actor.screenshot();
-        const ground = await actor.screenshot({style:".sector-model-figure { background-image:none !important }"});
+        const ground = await actor.screenshot({style:".sector-model-frame { visibility:hidden !important }"});
         const coverage = await page.evaluate(async ([before, after])=>{
             async function pixels(png:string) {
                 const image=new Image(); image.src="data:image/png;base64,"+png; await image.decode();
@@ -1276,7 +1335,7 @@ test.describe("equipped player upload", () => {
             await actor.screenshot({path:info.outputPath("equipped-idle.png")});
             await writeFile(info.outputPath("paint.json"),JSON.stringify(await actor.evaluate(async el=>{
                 const style=getComputedStyle(el);
-                const image=new Image(); image.src=style.backgroundImage.slice(5,-2); await image.decode();
+                const image=el.querySelector("canvas")!;
                 const c=document.createElement("canvas");c.width=image.width;c.height=image.height;
                 const ctx=c.getContext("2d")!;ctx.drawImage(image,0,0);
                 const pixels=ctx.getImageData(0,0,c.width,c.height).data;
@@ -1344,7 +1403,8 @@ test.describe("equipped player upload", () => {
             });
             firstRun.observe(el,{attributes:true,attributeFilter:["data-gait","data-clip"]});
         });
-        const ninjaFacing=page.waitForRequest(request=>request.url().endsWith(manifest.styles.C[2]));
+        const eastIndex=(await pilotStyles(page,manifest)).C[2];
+        const ninjaFacing=page.waitForRequest(request=>request.url().endsWith(eastIndex));
         tile=WALK_TO;
         await ninjaFacing;
         tile=RUN_TO;
@@ -1411,8 +1471,8 @@ test.describe("equipped player upload", () => {
         test.skip(!model?.assetId || !model?.version || !artBase, "Mount a fitted player package");
         const folder = resolve(content, "players", model.assetId!);
         const manifest = JSON.parse(await readFile(resolve(folder, model.version! + ".json"), "utf8"));
-        const east = JSON.parse(gunzipSync(await readFile(resolve(folder, manifest.styles.C[2]))).toString());
-        const start = east.pages[east.clips["start-run"].file].file;
+        const east = await equippedBank(page,folder,manifest,"C",2);
+        const start = east.pages[east.clips[east.prefix+"start-run"].file].file;
         let requests = 0;
         await page.route("**/" + start, route => {
             requests++;
@@ -1445,9 +1505,8 @@ test.describe("equipped player upload", () => {
         test.skip(!model?.assetId || !model?.version || !artBase, "Mount a fitted player package");
         const folder = resolve(content, "players", model.assetId!);
         const manifest = JSON.parse(await readFile(resolve(folder, model.version! + ".json"), "utf8"));
-        const west = JSON.parse(gunzipSync(await readFile(resolve(folder, manifest.styles.A[6]))).toString());
-        const startBrake = Object.values(west.clips as Record<string, {source?:string; entryGait?:string; target?:string; file:string}>)
-            .find(clip => (clip.source ?? clip.entryGait) === "start-run" && clip.target === "idle");
+        const west = await equippedBank(page,folder,manifest,"A",6);
+        const startBrake = west.clips[west.brakeNames("start-run")[0]];
         expect(startBrake).toBeDefined();
         const pageFile = west.pages[startBrake!.file].file;
         const {canvas, actor} = await enterEquippedSector(page, "AuditNinja", model, "A");
@@ -1489,19 +1548,21 @@ test.describe("equipped player upload", () => {
         test.skip(!assetId || !version || !artBase,"Mount a fitted player package");
         const folder=resolve(content,'players',assetId!);
         const manifest=JSON.parse(await readFile(resolve(folder,version+'.json'),'utf8'));
-        const bank=JSON.parse(gunzipSync(await readFile(resolve(folder,manifest.styles.A[2]))).toString());
-        const brake=bank.pages[bank.clips['stop-run-0'].file].file;
+        const bank=await equippedBank(page,folder,manifest,'A',2);
+        const releases=bank.brakeNames('run');
+        expect(releases.length).toBeGreaterThan(0);
+        const brake=bank.pages[bank.clips[releases[0]].file].file;
         let resume!:()=>void,requested=false;
         const gate=new Promise<void>(resolve=>{resume=resolve;});
         await page.route('**/'+brake,async route=>{requested=true;await gate;await route.continue();});
         const {canvas,actor}=await enterEquippedSector(page,'AuditNinja',{assetId,version},'A');
         const marker=page.locator('[data-world-self]');
-        await actor.evaluate(el=>{
+        await actor.evaluate((el,brakes)=>{
             const clips:string[]=[],frames=new Set<string>();
             const record=()=>{
                 const clip=el.getAttribute('data-clip')!;
                 if(clips.at(-1)!==clip)clips.push(clip);
-                if(clip.startsWith('stop-run-')) {
+                if(brakes.includes(clip)) {
                     if(!el.parentElement?.classList.contains('has-sector-model'))el.dataset.hiddenBrake='true';
                     frames.add(el.getAttribute('data-frame')!);
                 }
@@ -1509,7 +1570,7 @@ test.describe("equipped player upload", () => {
                 requestAnimationFrame(record);
             };
             requestAnimationFrame(record);
-        });
+        },releases.map(name=>name.slice(bank.prefix.length)));
         await page.getByRole('button',{name:'Run',exact:true}).click();
         await canvas.focus();await page.keyboard.down('ArrowRight');
         try {
@@ -1523,7 +1584,8 @@ test.describe("equipped player upload", () => {
         await expect(actor).toHaveAttribute('data-clip','idle',{timeout:10000});
         const probe=JSON.parse((await actor.getAttribute('data-brake-probe'))!);
         await info.attach('cold-brake-release',{body:JSON.stringify(probe),contentType:'application/json'});
-        expect(probe.clips.join(',')).toMatch(/run,stop-run-\d+,idle$/);
+        expect(probe.clips.slice(-3)).toEqual(['run',expect.any(String),'idle']);
+        expect(releases).toContain(bank.prefix+probe.clips.at(-2));
         expect(probe.frames.length).toBeGreaterThan(2);
         expect(await actor.getAttribute('data-hidden-brake')).toBeNull();
         await expect(marker).toHaveClass(/has-sector-model/);
@@ -1548,9 +1610,8 @@ test.describe("equipped player upload", () => {
         const styles = ["A","B","C"] as const;
         const east = await Promise.all(styles.map(async style => {
             if (fitted) {
-                const shard = await readFile(resolve(content,folder,manifest.styles[style][2]));
-                const {pages,clips} = JSON.parse(gunzipSync(shard).toString());
-                return {style,run:String(pages[clips.run.file].file),walk:String(pages[clips.walk.file].file)};
+                const {pages,clips,prefix} = await equippedBank(page,resolve(content,folder),manifest,style,2);
+                return {style,run:String(pages[clips[prefix+"run"].file].file),walk:String(pages[clips[prefix+"walk"].file].file)};
             }
             const bank = manifest.banks[2];
             return {style,run:String((style==="A" ? bank.run : bank["run"+style]).url),walk:String(bank.walk.url)};
@@ -1595,7 +1656,7 @@ test.describe("equipped player upload", () => {
             await returnToTerrain(back);
             const figure = page.locator("[data-world-self] .sector-model-figure");
             if (starter) await expectStarterArtwork(page,figure,starter);
-            else await expect(figure).toHaveCSS("background-image", fitted ? /blob:/ : new RegExp("/players/"+id+"/"));
+            else await expect(figure).toHaveAttribute("data-sheet", fitted ? /[a-f0-9]{64}\.264$/ : new RegExp("/players/"+id+"/"));
             await expect(page.locator("[data-world-self]")).toHaveClass(/has-sector-model/);
             const run = page.getByRole("button", {name:"Run", exact:true});
             // Reloading Settings preserves the server's current run and refill.
@@ -1609,7 +1670,7 @@ test.describe("equipped player upload", () => {
                     await expect(figure).toHaveAttribute("data-clip","run");
                     await expect(figure).toHaveAttribute("data-facing","2");
                     expect(received.has(modelBase+runFile)).toBe(true);
-                } else await expect(figure).toHaveCSS("background-image", new RegExp(runFile));
+                } else await expect(figure).toHaveAttribute("data-sheet", new RegExp(runFile));
                 await expect(figure).toHaveAttribute("data-gait", "run");
                 await expect.poll(() => reported.has(style + "/run")).toBe(true);
                 const map = page.locator(".continuous-world-map");
@@ -1632,7 +1693,7 @@ test.describe("equipped player upload", () => {
                     if (fitted) {
                         await expect(figure).toHaveAttribute("data-clip","walk");
                         expect(received.has(modelBase+walkFile)).toBe(true);
-                    } else await expect(figure).toHaveCSS("background-image", new RegExp(walkFile));
+                    } else await expect(figure).toHaveAttribute("data-sheet", new RegExp(walkFile));
                 }
             } finally { await page.keyboard.up("ArrowRight"); }
         }
@@ -2002,7 +2063,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await expect(actor).toHaveClass(/has-sector-model/, {timeout:15_000});
             const layer = actor.locator(".sector-model-figure");
             await expect(layer).toBeVisible();
-            await expect(layer).toHaveCSS("background-image", /blob:/);
+            await expect(layer).toHaveAttribute("data-sheet", /[a-f0-9]{64}\.264$/);
             expect(received.has(artBase+"/merchant/"+npcRevisions.get("merchant")+".json")).toBe(true);
             if(reducedMotion === "reduce") await expect(layer).toHaveAttribute("data-gait", "idle");
             else {
@@ -2064,7 +2125,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 await expect(figure).toHaveClass(/has-sector-model/);
                 const layer = figure.locator(".sector-model-figure");
                 await expect(layer).toBeVisible();
-                await expect(layer).toHaveCSS("background-image", new RegExp("blob:|/sector-models/"+kind+"/"));
+                await expect(layer).toHaveAttribute("data-sheet", new RegExp("/sector-models/"+kind+"/"));
                 const manifestUrl = artBase + "/" + kind + "/" + npcRevisions.get(kind) + ".json";
                 expect(resources.some(item => item.url === manifestUrl)).toBe(true);
                 expect(resources.some(item => item.url.startsWith(artBase+"/"+kind+"/") && /\.(webp|264)$/.test(item.url))).toBe(true);
