@@ -3829,6 +3829,17 @@ button.chronicle-card {
 .chronicle-shell--duel-active > .chronicle-scribe-note {
   display: none;
 }
+/* A Keeper's Path duel is its own full-screen encounter (CardClashDuel) drawn
+   inside the Card Hall. The Hall's title, notes and tabs step aside so the
+   board, and the hand along its bottom edge, fit on the screen. */
+.chronicle-shell--hosting-duel {
+  padding: 0;
+}
+.chronicle-shell--hosting-duel > .chronicle-header,
+.chronicle-shell--hosting-duel > .chronicle-tabs,
+.chronicle-shell--hosting-duel > .chronicle-scribe-note {
+  display: none;
+}
 .chronicle-room-banner__actions {
   display: flex;
   align-items: center;
