@@ -35,7 +35,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
     ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
-    ['/shared/pet-tactics-kits.ts', ['PET_TACTICS_KITS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
     ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
     ['/src/lib/pet-sfx.ts', ['PET_CUES']],
