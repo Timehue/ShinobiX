@@ -1738,7 +1738,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await expectStarterArtwork(page,layer,"starter-"+(second ? "two" : "one"));
             const kind="starter-"+(second ? "two" : "one");
             const header=JSON.parse(await readFile(resolve(content,kind,npcRevisions.get(kind)+".json"),"utf8"));
-            const {clips}=JSON.parse(gunzipSync(await readFile(resolve(content,kind,header.styles.A[2]))).toString());
+            const {clips,mapWidth}=await equippedBank(page,resolve(content,kind),header,"A",2);
             function authoredReleaseLimit(gait: "walk" | "run") {
                 const cycle=clips[gait];
                 const stops=Object.values(clips).filter((clip: unknown) => {
@@ -1836,7 +1836,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                 expect(glide).toBeGreaterThanOrEqual(0);
                 // Portrait/reduced-motion braking uses the compact fallback. A fitted
                 // sprite reaches its next authored contact before settling into idle.
-                const releaseLimit=reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk");
+                const releaseLimit=reduced ? (running ? 8.034 : 3.224) : authoredReleaseLimit(running ? "run" : "walk") * 1080 / mapWidth;
                 expect(glide).toBeLessThanOrEqual(releaseLimit + .1);
                 if(!reduced) {
                     await expect(layer).toHaveAttribute("data-starter-release-path",/.+/);
@@ -1849,7 +1849,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                             const t=clip.times[i]/clip.period;
                             return clip.travel.at(-1)-clip.travel[i]+clip.correction[0]*(1-t*t*(3-2*t));
                         };
-                        const observed=(path.end-x)*90;
+                        const observed=(path.end-x)*mapWidth/12;
                         expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
                         expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
                     }
