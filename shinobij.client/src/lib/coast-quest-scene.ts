@@ -8,6 +8,7 @@
  * of the server by the journal that opened it.
  */
 import type { CreatorEvent } from "../types/vn";
+import { coastCastPortraitForSpeaker } from "../../../shared/coast-cast-portraits";
 import type { QuestLine } from "./quest-lines-api";
 import type { WandererArchetypeId } from "./wanderers";
 import { coastStoryArt } from "./coast-journal-art";
@@ -22,12 +23,19 @@ export const OFFER_TAKE = "take";
 
 /**
  * The picture a member of the coast's cast is shown with. The server sends
- * either the path of their own cut-out (shared/coast-cast.ts) or the name of
+ * either the path of their own cut-out or the name of
  * the wanderer face their model wears (castFaceOf in api/quests/_views.ts).
  */
 export function castPortrait(face: string): string {
     if (face[0] === "/") return face;
     return face === "boss" ? WANDERER_BOSS_PORTRAIT : wandererAvatar(face as WandererArchetypeId) || wandererAvatar("bandit");
+}
+
+function sceneSpeakerImage(speaker: string, face?: string): string | undefined {
+    if (!speaker || speaker === "You") return undefined;
+    if (face?.startsWith("/portraits/cinematic/")) return face;
+    // Older quest payloads may carry the model's face key instead of its cutout.
+    return coastCastPortraitForSpeaker(speaker) ?? (face ? castPortrait(face) : undefined);
 }
 
 /**
@@ -41,13 +49,14 @@ export function coastSceneEvent(line: QuestLine, playerName: string, caption: st
     const talk = [...line.talk ?? []];
     if (choice) talk.push({ speaker: "", text: choice.prompt });
     for (const say of talk) {
-        const named = say.face ? say.speaker : "";
+        const portrait = sceneSpeakerImage(say.speaker, say.face);
+        const named = portrait ? say.speaker : "";
         let page = pages.at(-1);
         if (!page || (named && page.rightName && page.rightName !== named)) {
             page = { title: line.title, scene: caption, speaker: "Narrator", dialogue: [], lines: [], leftName: "Player", image };
             pages.push(page);
         }
-        if (named && !page.rightName) Object.assign(page, { speaker: named, rightName: named, rightImage: castPortrait(say.face!) });
+        if (named && !page.rightName) Object.assign(page, { speaker: named, rightName: named, rightImage: portrait });
         const speaker = say.speaker === "You" ? playerName : say.speaker || "Narrator";
         page.lines!.push({ speaker, text: say.text });
         page.dialogue.push(`${speaker}: ${say.text}`);

@@ -23,7 +23,7 @@ test("a quest's lines become a scene with one page per speaker and the player's 
         { speaker: "Urabe", text: "You came over on the old boat.", face: "angler" },
         { speaker: "You", text: "I did." },
         { speaker: "Urabe", text: "Then the keeper will want a word.", face: "angler" },
-        { speaker: "Orito", text: "Then sign here.", face: "courier" },
+        { speaker: "Orito", text: "Then sign here." },
     ] }), "Kaede", "Saltstair Slip");
 
     assert.ok(event.id.startsWith(COAST_SCENE_ID));
@@ -32,7 +32,7 @@ test("a quest's lines become a scene with one page per speaker and the player's 
     assert.equal(event.image, "/scenes/story/coast-first-footing-v1.webp");
     const pages = event.vnPages!;
     assert.deepEqual(pages.map(page => page.rightName), ["Urabe", "Orito"]);
-    assert.deepEqual(pages.map(page => page.rightImage), [castPortrait("angler"), castPortrait("courier")]);
+    assert.deepEqual(pages.map(page => page.rightImage), [coastCastPortrait("slip-boatwright"), coastCastPortrait("record-keeper")]);
     assert.deepEqual(pages[0].lines!.map(line => line.speaker), ["Narrator", "Urabe", "Kaede", "Urabe"]);
     assert.equal(pages[0].scene, "Saltstair Slip");
     for (const page of pages) assert.equal(page.dialogue.length, page.lines!.length, "the reader counts lines from `dialogue`");
@@ -83,9 +83,14 @@ test("every face the server can name is a painting the client has", () => {
     assert.equal(castPortrait("not-a-face"), castPortrait("bandit"), "an unknown name still shows someone");
     // A member with their own cut-out is sent as its path, and the path is the picture.
     assert.equal(castPortrait("/portraits/cinematic/coast/quay-defector-v1.webp"), "/portraits/cinematic/coast/quay-defector-v1.webp");
-    for (const id of Object.keys(COAST_CAST)) {
-        const path = coastCastPortrait(id);
-        if (path) assert.equal(castPortrait(path), path, id);
+    for (const member of Object.values(COAST_CAST)) {
+        const path = coastCastPortrait(member.id);
+        assert.ok(path, member.id);
+        assert.equal(castPortrait(path), path, member.id);
+        for (const face of [castFaceOf(member.model), undefined]) {
+            const event = coastSceneEvent(quest({ talk: [{ speaker: member.name, text: "Listen.", face }] }), "Kaede", "");
+            assert.equal(event.vnPages?.[0].rightImage, path, member.id);
+        }
     }
 });
 
@@ -114,6 +119,7 @@ test("a finished quest's story, read back from the server, plays as one scene fr
     assert.equal(event.image, "/scenes/story/coast-bitter-tide-v1.webp");
     assert.equal(resolveVnScoreKey(event.id), "moonshadow");
     assert.deepEqual(event.vnPages!.map(page => page.rightName), ["Urabe", "Orito"]);
+    assert.deepEqual(event.vnPages!.map(page => page.rightImage), [coastCastPortrait("slip-boatwright"), coastCastPortrait("record-keeper")]);
     assert.deepEqual(event.vnPages!.flatMap(page => page.lines!.map(line => line.text)), reply.talk.map(say => say.text));
     assert.equal(event.vnPages!.some(page => page.choices), false, "a story told again asks nothing");
 
