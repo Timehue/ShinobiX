@@ -211,6 +211,8 @@ function CardHallInner({
   const [busy, setBusy] = useState(false);
   const [aiActing, setAiActing] = useState(false);
   const [resolutionReady, setResolutionReady] = useState(false);
+  /** A Keeper's Path duel is open: the Hall's title and tabs step aside for it. */
+  const [keeperDuel, setKeeperDuel] = useState(false);
   const [progressionReceipt, setProgressionReceipt] = useState<string[]>([]);
   const [progressionSyncError, setProgressionSyncError] = useState("");
   const [resumableMatchId, setResumableMatchId] = useState<string | null>(
@@ -553,7 +555,7 @@ function CardHallInner({
 
   return (
     <main
-      className={`chronicle-shell ${duel && !resolutionReady ? "chronicle-shell--duel-active" : ""}`}
+      className={`chronicle-shell ${duel && !resolutionReady ? "chronicle-shell--duel-active" : ""}${keeperDuel && tab === "play" && pathOpen && !duel ? " chronicle-shell--hosting-duel" : ""}`}
     >
       <header className="chronicle-header">
         <button onClick={() => void leaveShowdown().then((left) => { if (left) onBack(); })}>Back</button>
@@ -674,7 +676,7 @@ function CardHallInner({
             updateCharacter(next);
             return true;
           }}
-          onClose={() => setPathOpen(false)} />
+          onClose={() => setPathOpen(false)} onDuelChange={setKeeperDuel} />
       ) : tab === "play" ? (
         duel ? (
           <div>

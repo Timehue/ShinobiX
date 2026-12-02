@@ -65,12 +65,14 @@ const KIND_LABEL: Record<KeeperNode["kind"], string> = { fight: "Duel", elite: "
  * boons between them. Every rule and reward is the server's; this view shows
  * the map, sends the chosen node or boon, and hosts the duel.
  */
-export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter, onClose }: {
+export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter, onClose, onDuelChange }: {
     character: Character;
     creatorCards: TileCard[];
     deck: string[];
     onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
     onClose: () => void;
+    /** Told when a duel opens or closes, so the Card Hall can give it the whole screen. */
+    onDuelChange?: (active: boolean) => void;
 }) {
     const [record, setRecord] = useState<KeeperPathRecord | null>(null);
     const [busy, setBusy] = useState(false);
@@ -124,7 +126,14 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
 
     const run = record?.run ?? null;
     const current = run ? keeperNode(run, run.current) : null;
-    if (fighting && current?.opponent) {
+    const dueling = fighting && !!current?.opponent;
+    // The duel board fills the screen. Drawn under the Card Hall's title and
+    // tabs, its bottom edge, where the hand sits, fell below the screen.
+    const duelChangeRef = useRef(onDuelChange);
+    useEffect(() => { duelChangeRef.current = onDuelChange; });
+    useEffect(() => { duelChangeRef.current?.(dueling); }, [dueling]);
+    useEffect(() => () => duelChangeRef.current?.(false), []);
+    if (dueling && current?.opponent) {
         const owner = `${character.name}:${run!.runId}:${current.id}`;
         const back = () => { writeResume(null); setFighting(false); void send("state"); };
         const resumeMatchId = readResume(owner) ?? undefined;
