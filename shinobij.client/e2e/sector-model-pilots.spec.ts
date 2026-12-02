@@ -1028,11 +1028,20 @@ test.describe("equipped player upload", () => {
             await expect(actor).toHaveClass(/has-sector-model/,{timeout:25_000});
             await expect(figure).toHaveAttribute("data-facing","2");
             await expect.poll(()=>facingRequested,{timeout:20_000}).toBe(true);
-            // The figure keeps its last painted pose instead of blinking to the
-            // portrait, and its ground travel does not wait on the download.
-            const start=await actor.evaluate(el=>el.style.transform);
-            await expect.poll(()=>actor.evaluate(el=>el.style.transform),{timeout:3000}).not.toBe(start);
-            await expect(actor).toHaveClass(/has-sector-model/);
+            // At this waypoint the patrol has finished its eastbound step. Its
+            // next departure is north, whose index is still being held above.
+            // Sample actual painted frames so a one-frame slide or fallback fails.
+            const held = await actor.evaluate(async element => {
+                const samples: {position: string; painted: boolean}[] = [];
+                const started = performance.now();
+                do {
+                    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+                    samples.push({position: element.style.transform, painted: element.classList.contains('has-sector-model')});
+                } while (performance.now() - started < 350 || samples.length < 3);
+                return samples;
+            });
+            expect(held.every(sample => sample.painted)).toBe(true);
+            expect(new Set(held.map(sample => sample.position)).size).toBe(1);
             await page.screenshot({path:info.outputPath('npc-held-pose.png')});
             resume();
             await expect(actor).toHaveClass(/has-sector-model/,{timeout:10_000});
