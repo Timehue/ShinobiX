@@ -9,6 +9,7 @@ export function advanceAuthoredGroundMotion(options: {
     speed: number;
     targetAt: (timeMs: number) => GroundPosition;
     navigate: (position: GroundPosition, target: GroundPosition) => GroundPosition;
+    canDepart?: (dx: number, dy: number, speed: number) => boolean;
 }) {
     const { now, targetAt, navigate, speed } = options;
     const delayedMs = Math.max(0, options.elapsedMs);
@@ -27,6 +28,13 @@ export function advanceAuthoredGroundMotion(options: {
         const dx = next.col - position.col, dy = next.row - position.row;
         const distance = Math.hypot(dx, dy);
         const step = Math.min(distance, Math.max(0, speed) * stepMs / 1000);
+        if (step > 0 && position.col === options.position.col && position.row === options.position.row &&
+            options.canDepart?.(dx, dy, speed) === false) {
+            // Start at the normal road pace when the facing is ready. Banking
+            // time spent standing here would produce a jump on that first tick.
+            consumed = elapsed;
+            break;
+        }
         if (Math.abs(dx) > .005) facingDelta = dx;
         if (distance > 0) position = {
             col: position.col + dx / distance * step,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {advanceSectorStride, fitSectorStride, sectorClipGait, sectorStartEntry, type MotionClip} from './sector-model-motion';
+import {advanceSectorStride, fitSectorStride, roadArrivalRelease, sectorClipGait, sectorStartEntry, type MotionClip} from './sector-model-motion';
 
 const bank: Record<string, MotionClip> = {
     idle:{count:1,period:1,speed:0},
@@ -8,6 +8,24 @@ const bank: Record<string, MotionClip> = {
     'stop-left':{source:'run',target:'idle',entry:0,count:3,period:.2,times:[0,.1,.2],travel:[0,.8,1],correction:[0,.5]},
     'stop-right':{source:'run',target:'idle',entry:2,count:3,period:.2,times:[0,.1,.2],travel:[0,.8,1],correction:[0,-.5]},
 };
+
+test('an arrived road actor enters the nearest stationary settle on the first tick', () => {
+    const road:Record<string,MotionClip>={idle:bank.idle!,run:bank.run!};
+    for(let i=0;i<4;i++)road['brake-run-'+i]={
+        source:'run',entry:i,target:'idle',count:3,period:.2,times:[0,.1,.2],travel:[0,0,0],
+    };
+    for (const [time,frame] of [[.08,0],[.18,1],[.64,3],[.97,0]] as const) {
+        const settled=advanceSectorStride(road,{page:'run',time},null,.016,true);
+        assert.equal(settled.page,'brake-run-'+frame);
+        assert.equal(settled.travel,0);
+        assert.equal(advanceSectorStride(road,settled,null,.21,true).page,'idle');
+    }
+    const legacy=advanceSectorStride(bank,{page:'run',time:.48},null,.12,true);
+    assert.equal(roadArrivalRelease(road,{page:'run',time:.12},'run',6),'brake-run-2');
+    assert.equal(roadArrivalRelease(road,{page:'run',time:.97},'run',.36),'brake-run-0');
+    assert.equal(roadArrivalRelease(bank,{page:'run',time:.48},'run',1),undefined);
+    assert.deepEqual(legacy,advanceSectorStride(bank,{page:'run',time:.48},null,.12));
+});
 
 test('a release in flight enters the next matching foot plant, including across the loop boundary', () => {
     for (const [time,page,sign] of [[.48,'stop-right',-1],[.98,'stop-left',1]] as const) {

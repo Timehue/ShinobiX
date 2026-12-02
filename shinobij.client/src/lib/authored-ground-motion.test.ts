@@ -90,3 +90,23 @@ test("a clock jump keeps the physical navigator bounded instead of replaying a w
         assert.equal(result.unconsumedMs, 0, "discard the clock discontinuity rather than replaying it next frame");
     }
 });
+test('a road departure paints its first step at normal speed after the requested facing is ready', () => {
+    const start = {col: 3, row: 4};
+    const goal = {col: 3, row: 2};
+    let ready = false;
+    const advance = (elapsedMs: number) => advanceAuthoredGroundMotion({
+        position: start, targetAt: () => goal, navigate: (_, target) => target,
+        elapsedMs, now: 1000, maxStepMs: 16, speed: 120 / 90,
+        canDepart: (dx, dy, speed) => {
+            assert.equal(dx, 0);
+            assert.ok(dy < 0);
+            assert.equal(speed, 120 / 90);
+            return ready;
+        },
+    });
+    const cold = advance(160);
+    assert.deepEqual(cold.position, start);
+    assert.equal(cold.unconsumedMs, 0);
+    ready = true;
+    assert.equal(advance(16).position.row, start.row - (120 / 90) * .016);
+});

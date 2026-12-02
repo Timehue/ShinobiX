@@ -13,16 +13,22 @@ export function createPosePrerequisite<T extends {release:()=>void}>(retryMs = 2
         resource?.release(); resource=undefined;
     }
     return {
-        ready(next:string,load:()=>Promise<T>,failed?:()=>void) {
+        ready(next:string,load:()=>T|Promise<T>,failed?:()=>void) {
             if(closed) return false;
             // A required ask (one that passes `failed`) retries a miss at once.
             if(key===next && (missedAt<0 || (!failed && now()-missedAt<retryMs))) return loaded;
             clear(); key=next;
             const request=generation;
-            void load().then(value=>{
+            const retain = (value:T) => {
                 if(closed || request!==generation) value.release();
                 else {resource=value;loaded=true;}
-            },()=>{
+            };
+            const result=load();
+            if ('release' in result) {
+                retain(result);
+                return loaded;
+            }
+            void result.then(retain,()=>{
                 if(closed || request!==generation) return;
                 if(failed) {clear();failed();}
                 else missedAt=now();

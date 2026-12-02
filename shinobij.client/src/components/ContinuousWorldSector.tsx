@@ -58,6 +58,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 model.current?.unground();
                 return undefined;
             },
+            clipPace: gait => model.current?.pace(gait),
             onFigure: (x, y, width, moving, gait) => model.current?.place(x, y, width, moving && !motion.matches, gait),
             paused: () => Boolean(latest.current.suspended || latest.current.paused),
             blocked: () => Boolean(latest.current.suspended || latest.current.worldMovementBlocked?.()

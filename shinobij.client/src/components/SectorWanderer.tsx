@@ -199,6 +199,7 @@ export function SectorWanderer({
     const standingKind = modelKind ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
         ?? (wanderer.avatarKey === 'beast' ? 'ember-fox' : wanderer.avatarKey === 'riftspawn' ? 'riftspawn' : 'patrol');
     const modelWalking = useRef(false);
+    const remainingRoadTiles = useRef<number | undefined>(undefined);
     const travelGait = useRef<SectorGait | undefined>(undefined);
     function tileSizePx(): number {
         const { padX, gapX } = metricsRef.current;
@@ -220,7 +221,9 @@ export function SectorWanderer({
         fig.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -${BASE_ANCHOR}%)`;
         layerNpcByDepth(wrapRef.current,posRef.current.row);
         publishFigureGroundPosition(fig,posRef.current);
-        modelRef.current?.place(cx,cy,w,modelWalking.current && !reducedTool.current,travelGait.current);
+        const roadPx = remainingRoadTiles.current === undefined ? undefined :
+            remainingRoadTiles.current * (w-2*padX+gapX)/GRID_W;
+        modelRef.current?.place(cx,cy,w,modelWalking.current && !reducedTool.current,travelGait.current,undefined,undefined,roadPx);
         layoutWandererLabels(fig);
         if(workToolRef.current)paintGroundWorkTool(workToolRef.current,!!presentation&&'working' in presentation&&presentation.working===true,cx/w*1200,cy/h*1200,now,reducedTool.current);
         const fishing=routineRef.current?.fishing;
@@ -269,6 +272,8 @@ export function SectorWanderer({
         let navigate = createSectorNavigator(worldPlayer !== null,clearance);
         const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
         let routineDebtMs = 0;
+        const canDepart = (dx: number, dy: number, speed: number) =>
+            reduced || modelWalking.current || (modelRef.current?.roadDepartureReady(dx, dy, speed) ?? true);
         let armedAt: number | undefined;
         const schedule = () => {
             if ((routineRef.current||nativeWork) && (document.hidden || isCoveredByCombat())) return;
@@ -314,12 +319,14 @@ export function SectorWanderer({
                 const motion = advanceAuthoredGroundMotion({
                     position: p, elapsedMs: elapsedMs + routineDebtMs, now,
                     maxStepMs: maxDt * 1000, speed: .6,
+                    canDepart,
                     targetAt: at => lifeActorPosition(sector, life, reduced ? Math.floor(at / REDUCED_STEP_MS) * REDUCED_STEP_MS : at),
                     navigate: (position, target) => navigate(sector, position, target),
                 });
                 routineDebtMs = motion.unconsumedMs;
                 const traveled = Math.hypot(motion.position.col-p.col, motion.position.row-p.row);
                 posRef.current = motion.position;
+                remainingRoadTiles.current = motion.remainingDistance;
                 if (Math.abs(motion.facingDelta) > .005) facingRef.current = motion.facingDelta < 0 ? -1 : 1;
                 applyFacing(); setWalking(motion.remainingDistance > .02 && !reduced, traveled > .00001 && !reduced); paint();
                 if(indoors(life,posRef.current,now)){if(figRef.current)figRef.current.style.visibility='hidden';schedule();return;}
@@ -408,9 +415,11 @@ export function SectorWanderer({
                 position:p, elapsedMs:gait ? elapsedMs : dt*1000, now:ts,
                 maxStepMs:(gait ? SMOOTH_MAX_DT : maxDt)*1000,
                 speed:gait ? sectorGaitTilesPerSecond[gait] : WALK_TILES_PER_SEC,
+                canDepart,
                 targetAt:()=>target, navigate:(position,goal)=>navigate(sector,position,goal),
             });
             posRef.current = motion.position;
+            remainingRoadTiles.current = motion.remainingDistance;
             if (Math.abs(motion.facingDelta) > .02) { facingRef.current = motion.facingDelta < 0 ? -1 : 1; applyFacing(); }
             const moving = !reduced && Math.hypot(motion.position.col-p.col,motion.position.row-p.row) > .00001;
             setWalking(moving,moving,gait);

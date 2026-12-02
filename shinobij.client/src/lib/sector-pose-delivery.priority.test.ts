@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 /*
  * The decode order through the real loadPackedImage path: fetch, hash check,
  * the worker, and the shared page cache. Only the browser edges are stubbed
- * (network, Worker, object URLs, Image). Each worker answers one page at a
+ * (network, Worker, decoded bitmaps). Each worker answers one page at a
  * time, when the test releases it, as the real ones do. There are two: one
  * that only the player's own figure uses, and one for everything.
  */
@@ -22,16 +22,14 @@ class FakeWorker {
         const label = new TextDecoder().decode(message.bytes);
         releases.push(() => {
             decoded.push(label);
-            this.onmessage?.({ data: { blob: new Blob([label]) } });
+            this.onmessage?.({ data: { sheet: {close() {}} } });
         });
     }
     terminate() {}
 }
-class FakeImage { src = ""; decode() { return Promise.resolve(); } }
-
 Object.assign(globalThis, {
     Worker: FakeWorker,
-    Image: FakeImage,
+    ImageData: class {},
     fetch: async (url: string, init?: RequestInit) => {
         const body = bodies.get(url.split("/").pop()!);
         if (body) fetched.set(new TextDecoder().decode(body), init?.priority);
@@ -133,4 +131,24 @@ test("the network hint follows the same order: own figure high, warm-up low", as
     assert.equal(fetched.get("peer-e idle"), "auto");
     assert.equal(fetched.get("self warm-brake"), "low");
     images.forEach(image => image.release());
+});
+
+test("playback can take an independent lease on a decoded warm page in the same frame", async () => {
+    const { loadPackedImage, retainDecodedPage } = await import("./sector-pose-delivery");
+    const folder = "/art/first-step/";
+    const start = {...page("warmed departure"), cell:[128,128], cols:16, frames:256};
+    const loading = loadPackedImage(folder, start, 2);
+    assert.equal(retainDecodedPage(folder, start), undefined);
+    await drain();
+    const warm = await loading;
+    const playing = retainDecodedPage(folder, start);
+    assert.ok(playing);
+    assert.equal(playing.image, warm.image);
+    warm.release();
+    const other = retainDecodedPage(folder, start);
+    assert.ok(other);
+    other.release();
+    playing.release();
+    // This sheet exceeds the idle cache budget and retires with its final lease.
+    assert.equal(retainDecodedPage(folder, start), undefined);
 });

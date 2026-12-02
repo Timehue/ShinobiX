@@ -47,7 +47,7 @@ const ease = (u: number) => u*u*(3-2*u);
 
 /** Advance one tick. Ground travel and the painted pose come from the same clip clock.
  * The caller commits this result only after the route and artwork are available. */
-export function advanceSectorStride(bank: Bank, state: {page: string; time: number}, desired: SectorGait | null, dt: number) {
+export function advanceSectorStride(bank: Bank, state: {page: string; time: number}, desired: SectorGait | null, dt: number, stoppedOnTile = false) {
     let {page,time} = state;
     let remaining = dt, travel = 0, cx = 0, cy = 0;
     while (remaining > EPSILON) {
@@ -59,6 +59,17 @@ export function advanceSectorStride(bank: Bank, state: {page: string; time: numb
         let clip = bank[page];
         const options = exits(bank,page,desired ?? 'idle');
         const stopping = clip.target === 'idle';
+        if (stoppedOnTile && !desired && !clip.times && options?.length === clip.count) {
+            // The road actor has already used the fractional ground travel of
+            // its last displayed cell. Settle from the closest painted plant.
+            const frame = Math.round(time * clip.count / clip.period) % clip.count;
+            const release = options[frame];
+            if (release && bank[release.name]?.entry === frame && bank[release.name]?.travel?.at(-1) === 0) {
+                page = release.name;
+                time = 0;
+                continue;
+            }
+        }
         if (!desired && !stopping && !options?.length) { page = 'idle'; time = 0; break; }
         if (desired && desired !== page && !clip.times && !options?.length) {
             time = time / clip.period * bank[desired].period;
@@ -88,6 +99,16 @@ export function advanceSectorStride(bank: Bank, state: {page: string; time: numb
         } else time = 0;
     }
     return {page,time,cell:sample(bank[page],time).cell,travel,cx,cy};
+}
+
+/** Which stationary settle will a routed painted NPC need at this destination? */
+export function roadArrivalRelease(bank: Bank, state: {page:string;time:number}, gait: SectorGait, distance: number) {
+    const loop=bank[gait];
+    if (!loop?.speed || !Number.isFinite(distance) || distance < 0 ||
+        bank['brake-'+gait+'-'+(loop.count-1)]?.travel?.at(-1)!==0) return;
+    const arrival=advanceSectorStride(bank,state,gait,distance/loop.speed);
+    const settle=advanceSectorStride(bank,arrival,null,1e-6,true).page;
+    if (bank[settle]?.target==='idle' && bank[settle]?.travel?.at(-1)===0) return settle;
 }
 
 /** The time at which a commanded start joins its start clip.
