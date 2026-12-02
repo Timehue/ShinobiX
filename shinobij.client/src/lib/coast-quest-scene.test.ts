@@ -83,9 +83,14 @@ test("every face the server can name is a painting the client has", () => {
     assert.equal(castPortrait("not-a-face"), castPortrait("bandit"), "an unknown name still shows someone");
     // A member with their own cut-out is sent as its path, and the path is the picture.
     assert.equal(castPortrait("/portraits/cinematic/coast/quay-defector-v1.webp"), "/portraits/cinematic/coast/quay-defector-v1.webp");
-    for (const id of Object.keys(COAST_CAST)) {
-        const path = coastCastPortrait(id);
-        if (path) assert.equal(castPortrait(path), path, id);
+    for (const member of Object.values(COAST_CAST)) {
+        const path = coastCastPortrait(member.id);
+        assert.ok(path, member.id);
+        assert.equal(castPortrait(path), path, member.id);
+        for (const face of [castFaceOf(member.model), undefined]) {
+            const event = coastSceneEvent(quest({ talk: [{ speaker: member.name, text: "Listen.", face }] }), "Kaede", "");
+            assert.equal(event.vnPages?.[0].rightImage, path, member.id);
+        }
     }
 });
 

@@ -8,7 +8,7 @@
  * of the server by the journal that opened it.
  */
 import type { CreatorEvent } from "../types/vn";
-import { COAST_CAST, coastCastPortrait } from "../../../shared/coast-cast";
+import { coastCastPortraitForSpeaker } from "../../../shared/coast-cast-portraits";
 import type { QuestLine } from "./quest-lines-api";
 import type { WandererArchetypeId } from "./wanderers";
 import { coastStoryArt } from "./coast-journal-art";
@@ -23,7 +23,7 @@ export const OFFER_TAKE = "take";
 
 /**
  * The picture a member of the coast's cast is shown with. The server sends
- * either the path of their own cut-out (shared/coast-cast.ts) or the name of
+ * either the path of their own cut-out or the name of
  * the wanderer face their model wears (castFaceOf in api/quests/_views.ts).
  */
 export function castPortrait(face: string): string {
@@ -31,13 +31,11 @@ export function castPortrait(face: string): string {
     return face === "boss" ? WANDERER_BOSS_PORTRAIT : wandererAvatar(face as WandererArchetypeId) || wandererAvatar("bandit");
 }
 
-const castCutoutsByName = new Map(Object.values(COAST_CAST).map(({ id, name }) => [name, coastCastPortrait(id)]));
-
 function sceneSpeakerImage(speaker: string, face?: string): string | undefined {
     if (!speaker || speaker === "You") return undefined;
     if (face?.startsWith("/portraits/cinematic/")) return face;
     // Older quest payloads may carry the model's face key instead of its cutout.
-    return castCutoutsByName.get(speaker) ?? (face ? castPortrait(face) : undefined);
+    return coastCastPortraitForSpeaker(speaker) ?? (face ? castPortrait(face) : undefined);
 }
 
 /**
