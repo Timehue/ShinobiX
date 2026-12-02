@@ -16,6 +16,7 @@ import type { Character } from "../types/character";
 import type { Biome, Screen } from "../types/core";
 import type { ActiveTraining, ActiveJutsuTraining } from "../types/combat";
 import { DISCORD_INVITE_URL, isProtectedAdminName } from "../constants/game";
+import { LaunchNotice } from "./LaunchNotice";
 import { PROFESSION_LABEL } from "../data/professions";
 import { preloadScreen } from "../lib/screen-preload";
 import { savedRunScreen } from "../lib/notifications-core";
@@ -192,6 +193,7 @@ export const MobileNav = memo(function MobileNav({
                         before onClick's go()/navigate fires — see lib/screen-preload.
                         onClick is unchanged; the preload is best-effort + side-effect-free. */}
                     <div className="mobile-menu-groups">
+                        <LaunchNotice />
                         {PLAYER_MENU_GROUPS.map((group) => (
                             <section className="mobile-menu-section" aria-labelledby={`mobile-menu-${group.id}`} key={group.id}>
                                 <h2 id={`mobile-menu-${group.id}`}>{group.label}</h2>

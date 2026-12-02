@@ -1,0 +1,42 @@
+/* Pre-launch reset notice (LaunchNotice.tsx). Sits over the night art of the
+   desktop menu rail, so it carries its own dark plate for contrast. */
+.launch-notice {
+    position: relative;
+    z-index: 1;
+    margin: 0 0 9px;
+    padding: 9px 10px 2px;
+    display: grid;
+    gap: 2px;
+    text-align: left;
+    border: 1px solid rgba(232, 196, 119, 0.55);
+    border-left: 3px solid #e8c477;
+    border-radius: 3px;
+    background: linear-gradient(180deg, rgba(20, 16, 8, 0.92), rgba(9, 12, 18, 0.94));
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+.launch-notice strong {
+    color: #f2cf7d;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+.launch-notice p {
+    margin: 0;
+    color: #e2e8f0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+.launch-notice a {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    color: #f2cf7d;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.launch-notice a:focus-visible { outline: 2px solid #f2cf7d; outline-offset: 2px; }
