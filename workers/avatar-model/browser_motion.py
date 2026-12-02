@@ -9,7 +9,9 @@ import re
 # The bundled NPC roster's per-character budget (scripts/sector-model-release.py). A player model has no
 # total size cap (owner, 2026-11-20: an 8 MiB cap failed a finished model at 8,431,780 B); every file
 # below keeps its own limit, so the browser still never fetches an oversized page.
-PACKAGE_BYTES = 8 * 1024**2
+# 2026-12-01 owner-approved for the repainted starters
+# Larger complete starter (47,392,028 bytes), plus 5%, rounded up to a byte.
+PACKAGE_BYTES = 49_761_630
 # The client reads a revision header up to 8 MiB (shinobij.client/src/lib/sector-model-manifest.ts).
 HEADER_BYTES = 8 * 1024**2
 INDEX_BYTES = 128 * 1024

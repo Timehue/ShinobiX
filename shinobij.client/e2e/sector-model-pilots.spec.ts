@@ -1087,7 +1087,8 @@ test.describe("equipped player upload", () => {
         if(process.env.SECTOR_MODEL_REQUIRE_COMPLETE_ROSTER==="1")expect(manifest.format).toBe("sector-motion-v2");
         test.skip(manifest.format!=="sector-motion-v2","The replacement starter is still rendering");
         const style=sharedStyle??"A";
-        const index=JSON.parse(gunzipSync(await readFile(resolve(content,kind,manifest.styles[style][2]))).toString());
+        const facingFile=(await pilotStyles(page,manifest))[style][2];
+        const index=JSON.parse(gunzipSync(await readFile(resolve(content,kind,facingFile))).toString());
         const expectedRun=index.pages[index.clips.run.file].file;
         const received=new Set<string>();
         page.on("response",response=>{if(response.ok())received.add(response.url());});
@@ -1121,7 +1122,7 @@ test.describe("equipped player upload", () => {
         tile=70;
         await expect(sprite).toHaveAttribute("data-facing","2",{timeout:15_000});
         await expect(sprite).toHaveAttribute("data-clip","run",{timeout:15_000});
-        expect(received.has(artBase+"/"+kind+"/"+manifest.styles[style][2])).toBe(true);
+        expect(received.has(artBase+"/"+kind+"/"+facingFile)).toBe(true);
         expect(received.has(artBase+"/"+kind+"/"+expectedRun)).toBe(true);
         const first=await sprite.getAttribute("data-frame");
         await expect.poll(()=>sprite.getAttribute("data-frame")).not.toBe(first);

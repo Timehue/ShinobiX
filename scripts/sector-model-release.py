@@ -13,6 +13,7 @@ from browser_motion import PACKAGE_BYTES, browser_motion_objects, worker_deliver
 from publish_sprite import put_verified_public_object
 
 BUNDLED_MODEL_COUNT = 63
+ENCOUNTER_IMAGE_BYTES = 8 * 1024**2
 
 
 def digest(data):
@@ -107,7 +108,7 @@ def build_release(client, content, expected_count=BUNDLED_MODEL_COUNT, cinderhol
                 if not re.fullmatch(r"[a-f0-9]{64}\.webp", name):
                     raise ValueError("Invalid encounter object")
                 data = (folder / name).read_bytes()
-                if len(data) > PACKAGE_BYTES or digest(data) + ".webp" != name:
+                if len(data) > ENCOUNTER_IMAGE_BYTES or digest(data) + ".webp" != name:
                     raise ValueError("Encounter object checksum mismatch")
                 payload[name] = data
         if sum(map(len, payload.values())) > PACKAGE_BYTES:

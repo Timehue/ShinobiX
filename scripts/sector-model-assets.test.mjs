@@ -66,6 +66,12 @@ async function verifyPackedNpc(model, slug, styles, width) {
     assert.equal(model.heightFraction, .068);
     assert.deepEqual(model.directions, ["s","se","e","ne","n","nw","w","sw"]);
     assert.deepEqual(Object.keys(styles).sort(), ["A","B","C"]);
+    const starter = slug === "starter-one" || slug === "starter-two";
+    if (starter) {
+        assert.notDeepEqual(styles.A, styles.B, slug);
+        assert.notDeepEqual(styles.A, styles.C, slug);
+        assert.notDeepEqual(styles.B, styles.C, slug);
+    }
     const pages = new Set();
     for (const indexes of Object.values(styles)) {
         assert.equal(indexes.length, 8);
@@ -76,17 +82,17 @@ async function verifyPackedNpc(model, slug, styles, width) {
             const bank = JSON.parse(gunzipSync(data));
             // The five creature/spirit packages have an authored breathing or
             // hovering idle; humanoids retain the single planted idle pose.
-            const native = model.mapWidth === 1620;
+            const roadCycles = model.mapWidth === 1620 && !starter;
             const beast = ["bell-wraith", "ember-fox", "hollow-hound", "raiju-storm-hound", "riftspawn"].includes(slug);
-            const idleFrames = beast ? (native ? 24 : 48) : 1;
+            const idleFrames = beast ? (roadCycles ? 24 : 48) : 1;
             // Ember Fox keeps its approved original cycles. The revised hounds
             // have a 48-frame run, and the two other revised creatures use 64.
             const originalFox = slug === "ember-fox";
             const hound = slug === "hollow-hound" || slug === "raiju-storm-hound";
-            const walkFrames = native ? (originalFox ? 28 : 56) : 64;
-            const runFrames = native ? (originalFox ? 16 : hound ? 48 : beast ? 64 : 32) : 36;
+            const walkFrames = roadCycles ? (originalFox ? 28 : 56) : 64;
+            const runFrames = roadCycles ? (originalFox ? 16 : hound ? 48 : beast ? 64 : 32) : 36;
             const gaits = [["idle",idleFrames,0],["walk",walkFrames,31],["run",runFrames,120]];
-            if (native) {
+            if (roadCycles) {
                 const aliased = bank.clips["player-walk"].file === bank.clips.walk.file &&
                     bank.clips["player-walk"].firstCell === bank.clips.walk.firstCell;
                 assert.equal(aliased, !originalFox, slug);
@@ -148,7 +154,12 @@ test("the separately staged models have complete, immutable gait pages", { skip:
         assert.equal(hash(bytes), pin.manifestSha256);
         const model = JSON.parse(bytes.toString("utf8"));
         assert.equal(model.portraitSha256, pin.portraitSha256);
-        assert.ok(model.mapWidth===1080 || model.mapWidth===1620 && !slug.startsWith("starter-"));
+        assert.ok(model.mapWidth===1080 || model.mapWidth===1620);
+        if (slug === "starter-one" || slug === "starter-two") {
+            assert.equal(model.mapWidth,1620);
+            assert.equal(model.format,"sector-motion-v2");
+            assert.ok(model.styles1x, slug + " has a standard-resolution tier");
+        }
         if (model.format === "sector-motion-v2") {
             await verifyPackedNpc(model,slug,model.styles,model.mapWidth);
             if (model.mapWidth===1620) await verifyPackedNpc(model,slug,model.styles1x,1080);
