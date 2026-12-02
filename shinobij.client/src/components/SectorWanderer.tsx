@@ -26,7 +26,7 @@ import { advanceAuthoredGroundMotion } from "../lib/authored-ground-motion";
 import { safeSectorTile, sectorObstaclesOn, useWorldModelArtBase, usePlayerGaits } from "../lib/sector-obstacles";
 import { sectorGaitTilesPerSecond, type SectorGait } from "../../../shared/sector-model-motion";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
-import { SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
 import type { LifeActor } from '../../../shared/sector-life';
 import { lifeActorPosition,lifeActivityAt,lifeActivityAtPosition } from '../../../shared/sector-life-motion';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
@@ -90,16 +90,9 @@ const LABEL_LANES = 3;      // vertical lanes the name pill can sit in
 let nextAmbientGreetingAt = 0;
 let activeRoadSpeechUntil = 0;
 
-const AURA: Record<Biome, string> = {
-    snow: "#cfe8ff", volcano: "#ff8a3d", shadow: "#c9a2ff", forest: "#9bf0a6", central: "#ffe9a6",
-};
 
 function prefersReducedMotion(): boolean {
     return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-function cellCentre(size: number, count: number, n: number, pad: number, gap: number): number {
-    const tile = (size - 2 * pad - (count - 1) * gap) / count;
-    return pad + n * (tile + gap) + tile / 2;
 }
 /** Stable 0..LABEL_LANES-1 lane for a wanderer's name pill (FNV-1a over the id). */
 function labelLaneFor(id: string): number {
@@ -246,12 +239,7 @@ export function SectorWanderer({
             const r = grid.getBoundingClientRect();
             sizeRef.current = { w: r.width, h: r.height };
             const cs = getComputedStyle(grid);
-            metricsRef.current = {
-                padX: parseFloat(cs.paddingLeft) || 0,
-                padY: parseFloat(cs.paddingTop) || 0,
-                gapX: parseFloat(cs.columnGap) || 0,
-                gapY: parseFloat(cs.rowGap) || 0,
-            };
+            metricsRef.current = sectorGridSpacing(cs);
             const fig = figRef.current;
             if (fig) {
                 const box = sectorMarkerBox(tileSizePx());
@@ -495,7 +483,7 @@ export function SectorWanderer({
                 {bubble && <span className="sector-wanderer-bubble">{bubble}</span>}
                 <span className="sector-avatar-shadow" />
                 {modelKind && modelArtBase && <SectorModelFigure key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
-                <span className="sector-avatar-aura" style={{ ["--aura"]: AURA[biome] } as CSSProperties} />
+                <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         {wanderer.roadBeastArt
