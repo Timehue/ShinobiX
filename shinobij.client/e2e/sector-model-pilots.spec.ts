@@ -1864,7 +1864,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
             await info.attach("ground-speed", {path:report,contentType:"application/json"});
             if (info.project.name === "chromium-mobile" && !reduced) {
                 const touch = await page.context().newCDPSession(page);
-                const touchClips:Record<string,MotionClip>=JSON.parse(gunzipSync(await readFile(resolve(content,kind,header.styles.A[6]))).toString()).clips;
+                const westBank=await equippedBank(page,resolve(content,kind),header,"A",6);
+                const touchClips:Record<string,MotionClip>=westBank.clips;
                 for (const ending of ["touchEnd","touchCancel"] as const) {
                     const {x,y} = await canvas.evaluate(el => {
                         const rect = el.getBoundingClientRect();
@@ -1907,7 +1908,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                     await expect(page.locator('[data-world-self]')).not.toHaveClass(/is-walking/);
                     await expect(canvas).toHaveAttribute("data-touch-release-path",/.+/);
                     const stopped = Number(await canvas.getAttribute("data-world-x"));
-                    const distance = (at-stopped)*90;
+                    const distance = (at-stopped)*westBank.mapWidth/12;
                     const path=JSON.parse((await canvas.getAttribute("data-touch-release-path"))!) as {samples:[string,number,number][];end:number};
                     await info.attach(ending+'-authored-release',{body:JSON.stringify({phase,distance,...path}),contentType:'application/json'});
                     expect(distance).toBeGreaterThanOrEqual(0);
@@ -1919,7 +1920,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
                             const t=clip.times![i]/clip.period;
                             return clip.travel!.at(-1)!-clip.travel![i]-(clip.correction?.[0]??0)*(1-t*t*(3-2*t));
                         };
-                        const observed=(x-path.end)*90;
+                        const observed=(x-path.end)*westBank.mapWidth/12;
                         expect(observed).toBeLessThanOrEqual(remaining(cell)+.05);
                         expect(observed).toBeGreaterThanOrEqual(remaining(Math.min(cell+1,clip.count-1))-.05);
                     }
