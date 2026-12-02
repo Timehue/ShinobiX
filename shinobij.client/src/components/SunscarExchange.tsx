@@ -394,7 +394,7 @@ export function SunscarExchange({ character, onVersionedCharacter, setCreatorIte
     }
 
     return <div className="sx-hall sx-refined">
-        <header className="sx-hero" style={{ backgroundImage: `linear-gradient(90deg, #090f16ef, #090f1660 60%, #090f1610), linear-gradient(0deg, #0c1115, transparent 70%), url(${exchangeArt})` }}>
+        <header className="sx-hero" style={{ backgroundImage: `linear-gradient(90deg, #090f16ef, #090f1660 60%, #090f1610), linear-gradient(0deg, var(--sj-background), transparent 70%), url(${exchangeArt})` }}>
             <button className="sx-back" onClick={onBack}>← Sunscar Festival</button>
             <div className="sx-hero-copy"><span className="sx-eyebrow">SUNSCAR / THE TRADING QUARTER</span><h1>Sunscar <em>Exchange</em></h1><p>A new chapter for every treasure.</p></div>
             <div className="sx-hero-footer"><span>Player marketplace</span><span>Free to list · {EXCHANGE_FEE_PERCENT}% fee on sales</span></div>

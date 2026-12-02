@@ -1,5 +1,5 @@
 /* A trading hall within the game, sized to the actual center column. */
-.sx-hall.sx-refined { --sx-text: #eee9dd; container: exchange / inline-size; background: #0c1115; border-color: #d6b77b38; border-radius: 10px; font-family: var(--font-body,sans-serif); }
+.sx-hall.sx-refined { --sx-text: #eee9dd; container: exchange / inline-size; background: var(--sj-background); border-color: #d6b77b38; border-radius: 10px; font-family: var(--font-body,sans-serif); }
 .sx-refined :is(h1,h2,h3), .sx-dialog h3 { font-family: var(--font-display,Georgia,serif); }
 .sx-refined .sx-hero { min-height: 295px; padding: 24px 30px 0; background-position: 65% center; border-color: #d6b77b38; }
 .sx-refined .sx-hero::after { content: ''; position: absolute; inset: 10px 10px 0; border: 1px solid #ead5ab24; border-bottom: 0; pointer-events: none; }
@@ -8,14 +8,14 @@
 .sx-refined .sx-hero h1 { font-size: clamp(36px,6.2cqi,59px); letter-spacing: -.025em; margin: 10px 0 13px; max-width: 370px; }
 .sx-refined .sx-hero-copy p { font: 400 17px/1.5 var(--font-display,serif); color: #cfc6b5; }
 .sx-refined .sx-eyebrow { color: #d6b77b; font-family: var(--font-body,sans-serif); font-size: 9px; }
-.sx-refined .sx-wallet { z-index: 1; background: #0b131ad9; border-color: #d6b77b38; border-radius: 4px; }
+.sx-refined .sx-wallet { z-index: 1; background: color-mix(in srgb,var(--sj-background) 88%,transparent); border-color: #d6b77b38; border-radius: 4px; }
 .sx-refined .sx-wallet strong { color: #ead3a4; font-weight: 500; }
 .sx-refined .sx-hero-footer { color: #aeb5af; border-color: #d6b77b25; font-size: 10px; }
-.sx-refined .sx-tabs { background: #10181e; padding: 0 18px; border-color: #d6b77b38; }
+.sx-refined .sx-tabs { background: var(--sj-surface-low); padding: 0 18px; border-color: #d6b77b38; }
 .sx-refined .sx-tabs > button { font-family: var(--font-body,sans-serif); font-size: 12px; padding: 15px 12px; }
 .sx-refined .sx-tabs > button[aria-current] { color: #ead3a4; border-bottom-color: #d6b77b; }
 .sx-refined .sx-workspace { grid-template-columns: 156px minmax(0,1fr); }
-.sx-refined .sx-categories { background: #0e151a; padding: 26px 10px; border-color: #d6b77b25; }
+.sx-refined .sx-categories { background: var(--sj-surface-low); padding: 26px 10px; border-color: #d6b77b25; }
 .sx-refined .sx-categories > button { justify-content: space-between; color: #aeb7b7; font-size: 12px; border-radius: 3px; padding: 10px; }
 .sx-refined .sx-categories > button[aria-pressed="true"] { background: #d6b77b0c; color: #ead3a4; border-color: #d6b77b45; }
 .sx-category-mark { color: #c4ad7b; opacity: .7; }
@@ -24,7 +24,7 @@
 .sx-refined .sx-section-heading { margin-bottom: 21px; }
 .sx-refined .sx-section-heading h2 { font-size: 25px; }
 .sx-refined .sx-count { color: #a6b1b2; }
-.sx-refined :is(input,select), .sx-dialog :is(input,select) { color: #e1e1d8; background: #0b1319; border-color: #70808055; border-radius: 4px; min-height: 44px; }
+.sx-refined :is(input,select), .sx-dialog :is(input,select) { color: #e1e1d8; background: var(--sj-background); border-color: #70808055; border-radius: 4px; min-height: 44px; }
 .sx-refined .sx-filters { gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
 .sx-refined .sx-filters > label { grid-column: auto; }
 .sx-refined .sx-filters > .sx-search { grid-column: 1/-1; }
@@ -32,10 +32,10 @@
 .sx-refined .sx-filters-inventory { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .sx-refined .sx-affordable { margin-bottom: 12px; color: #aab5b3; }
 .sx-refined .sx-listings { gap: 10px; }
-.sx-hall.sx-refined .sx-listing { position: relative; min-height: 115px; padding: 15px 12px; gap: 15px; border-radius: 4px; background: linear-gradient(115deg,#17232b,#111a20); border-color: #8b978b30; box-shadow: inset 0 1px #ffffff03; }
+.sx-hall.sx-refined .sx-listing { position: relative; min-height: 115px; padding: 15px 12px; gap: 15px; border-radius: 4px; background: linear-gradient(115deg,var(--sj-surface),var(--sj-surface-low)); border-color: #8b978b30; box-shadow: inset 0 1px #ffffff03; }
 .sx-refined .sx-listing-name > strong { font: 400 18px/1.35 var(--font-display,Georgia,serif); color: #f0e7d5; }
 .sx-refined .sx-listing-name > small { color: #9faeb0; }
-.sx-refined .sx-asset-art { flex-basis: 76px; width: 76px; height: 80px; border-radius: 4px; background: radial-gradient(ellipse at 50% 65%,#74644540,#0b151c 80%); border-color: #d6b77b35; }
+.sx-refined .sx-asset-art { flex-basis: 76px; width: 76px; height: 80px; border-radius: 4px; background: radial-gradient(ellipse at 50% 65%,#74644540,var(--sj-background) 80%); border-color: #d6b77b35; }
 .sx-refined .sx-asset-art img { object-fit: contain; padding: 4px; }
 .sx-refined .sx-listing-meta > strong { font-size: 16px; color: #e6c78d; }
 .sx-refined .sx-listing-meta small { color: #a6b1b2; }
@@ -44,15 +44,15 @@
 .sx-refined .sx-empty > svg { width: 32px; height: 32px; opacity: .65; }
 .sx-refined .sx-empty > .sx-eyebrow { display: none; }
 .sx-refined .sx-empty p { color: #aeb9b8; }
-.sx-dialog { background: #101a21 !important; border-color: #d6b77b66 !important; color: #ece7dc; }
-.sx-dialog .sx-asset-art { background: radial-gradient(ellipse,#74644540,#0b151c); border-color: #d6b77b44; }
+.sx-dialog { background: var(--sj-surface-low) !important; border-color: #d6b77b66 !important; color: #ece7dc; }
+.sx-dialog .sx-asset-art { background: radial-gradient(ellipse,#74644540,var(--sj-background)); border-color: #d6b77b44; }
 .sx-dialog .sx-asset-art img { object-fit: contain; }
 .sx-refined .sx-primary,.sx-dialog .sx-primary { background: linear-gradient(#d9be84,#b6955e); border-color: #d6b77b88; border-radius: 4px; color: #10171b; }
 .sx-refined button:focus-visible { outline-color: #ead3a4; }
 .sx-refined .sx-affordable { cursor: pointer; min-height: 44px; }
 .sx-hall.sx-refined .sx-affordable input[type=checkbox] { width: 16px; height: 16px; min-inline-size: 16px !important; min-block-size: 16px !important; padding: 0; flex: 0 0 16px; }
 .sx-asset-monogram { color: #d6b77b; font: 400 23px var(--font-display,serif); letter-spacing: .06em; }
-@media(hover:hover) { .sx-hall.sx-refined .sx-listing:hover { background: linear-gradient(115deg,#20313a,#162229); border-color: #d6b77b88; } }
+@media(hover:hover) { .sx-hall.sx-refined .sx-listing:hover { background: linear-gradient(115deg,var(--sj-surface-high),var(--sj-surface)); border-color: #d6b77b88; } }
 @container exchange (max-width: 700px) {
     .sx-refined .sx-hero { padding: 20px 22px 0; }
     .sx-refined .sx-hero-copy { max-width: 100%; }
