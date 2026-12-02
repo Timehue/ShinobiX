@@ -1,6 +1,7 @@
 import { petVisualId } from "../data/pet-evolutions";
 import type { Pet } from "../types/pet";
 import { approvedRosterCombatModel } from "./pet-3d-roster";
+import { HOLLOW_HOUND_MODEL_SOURCE_ID, isHollowHoundEncounterId } from "../../../shared/hollow-gate-contract";
 import { petShowdownAnimationModelUrl, petShowdownAnimationYawOffset } from "./pet-showdown-animation-assets";
 import { PET_RIG_REPAIR_REVISIONS, PROPER_PET_ANIMATION_ASSET_REVISION } from "./pet-proper-animation-assets";
 
@@ -169,9 +170,15 @@ export function showdownFighterIdentity(
     ownPets?: readonly Pet[],
 ): Pet {
     const owned = ownPets?.find((p) => p.id === view.id);
+    // A Hollow Hound's id is `hollow-hound-encounter-<10+ digits>`. The model
+    // lookup strips a `-<10+ digits>` suffix as an encounter timestamp, which
+    // left `hollow-hound-encounter`: no model, no portrait, and the generic
+    // Guard Hound standee in the arena. The server names no species for it, so
+    // name the Abyssal Oni Hound it is built on (shared/hollow-gate-contract).
+    const templateId = view.templateId ?? (isHollowHoundEncounterId(view.id) ? HOLLOW_HOUND_MODEL_SOURCE_ID : undefined);
     const identity = owned ?? {
-        id: view.templateId ?? view.id,
-        templateId: view.templateId,
+        id: templateId ?? view.id,
+        templateId,
         name: view.name,
         rarity: view.rarity,
         element: view.element,
