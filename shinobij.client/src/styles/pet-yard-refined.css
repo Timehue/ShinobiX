@@ -40,10 +40,6 @@
 .pet-yard-refined .pet-slot-card { position: relative; width: 100% !important; min-width: 0; min-height: 172px !important; gap: 5px !important; padding: 12px 8px !important; background: var(--sj-surface-low) !important; border: 1px solid #66716b40 !important; border-radius: 8px !important; box-shadow: none !important; }
 .pet-yard-refined .pet-slot-card.pet-selected { border-color: #d6b77b; background: linear-gradient(145deg,#d6b77b18,var(--sj-background)) !important; box-shadow: inset 0 -2px #d6b77b !important; }
 .pet-yard-refined .pet-slot-card.pet-active:not(.pet-selected) { border-color: #a7bea866; }
-.pet-yard-screen.pet-yard-refined .pet-slot-avatar { width: 78px !important; height: 78px !important; border-radius: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
-.pet-yard-refined .pet-slot-avatar img { object-fit: contain !important; filter: drop-shadow(0 5px 6px #0007); }
-.pet-yard-screen.pet-yard-refined .pet-slot-name { font: 600 13px/1.3 var(--font-body,sans-serif) !important; color: #ece7db !important; max-width: 100% !important; overflow-wrap: anywhere; }
-.pet-yard-refined .pet-slot-level { font-size: 10px; color: #a7ada8 !important; }
 .pet-yard-refined .pet-rarity-tag { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; font-size: 8px; font-weight: 500; letter-spacing: .1em !important; text-transform: uppercase !important; }
 .pet-yard-screen.pet-yard-refined :is(.pet-active-tag,.pet-2v2-tag,.pet-ready-tag,.pet-training-tag) { margin: 0 !important; padding: 2px 4px !important; border: 0 !important; border-radius: 2px !important; font-size: 9px; letter-spacing: 0 !important; color: #b9cdb6 !important; background: #a7c69d0c !important; }
 .pet-yard-refined .pet-empty { opacity: .4; border-style: dashed; }
