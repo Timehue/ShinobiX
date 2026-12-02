@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { expectViewportSafe } from './helpers/adaptive-assertions';
 
+/** The war board is on the Town Hall War tab; Command opens on the village overview. */
+async function openTownHallWarTab(page: Page) {
+    await page.getByRole('navigation', { name: 'Town Hall sections' }).getByRole('button', { name: 'War', exact: true }).click();
+}
+
 async function campaignRuntime(page: Page, version: 2 | 3 = 2, startsAt = Date.now() - 3_600_000) {
     const save = uiAuditSave();
     const runtime = await installUiAuditRuntime(page, save);
@@ -131,6 +136,7 @@ test('Town Hall intel fills live and reveals only the earned enemy specialties w
 test('village campaign shows a locked shrine, mode-specific strongholds and capped support', async ({ page }, testInfo) => {
     const { runtime, commands } = await campaignRuntime(page);
     await expectUiAuditBoot(page, runtime, 'townHall');
+    await openTownHallWarTab(page);
     await page.getByRole('button', { name: 'War Hall', exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="villageWar"]')).toBeVisible();
     const campaign = page.getByRole('region', { name: 'Village war campaign' });
@@ -199,6 +205,7 @@ for (const [timezoneId, elapsedHours] of [['America/Chicago', -0.5], ['Asia/Kath
             await page.clock.setFixedTime(new Date(startsAt + elapsedHours * 3_600_000));
             const { runtime, campaign } = await campaignRuntime(page, 3, startsAt);
             await expectUiAuditBoot(page, runtime, 'townHall');
+            await openTownHallWarTab(page);
             const operations = page.getByRole('region', { name: 'War operations' });
             await expect(operations.getByText(elapsedHours < 0 ? 'Shrine window opens in 2h 30m' : 'Shrine window opens in 1d 2h 0m', { exact: true })).toBeVisible();
             await operations.getByText('Locked shrine schedule · your local time', { exact: true }).click();
