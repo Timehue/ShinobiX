@@ -18,6 +18,7 @@ import rightMenuBg from "../assets/rightmenu.webp";
 import type { Profession, Screen } from "../types/core";
 import { PROFESSION_LABEL } from "../data/professions";
 import { DISCORD_INVITE_URL, isProtectedAdminName } from "../constants/game";
+import { LaunchNotice } from "./LaunchNotice";
 import { preloadScreen } from "../lib/screen-preload";
 import { MailUnreadBadge } from "./MailUnreadBadge";
 import { NotificationBar } from "./NotificationBar";
@@ -99,6 +100,9 @@ export const RightMenu = memo(function RightMenu({
                 savedRun={savedRun}
                 compact={!menuOpen}
             />
+
+            {/* The collapsed rail is 74px wide, too narrow for the notice. */}
+            {menuOpen && <LaunchNotice />}
 
             <div className="right-menu-header-row">
                 <button onClick={() => setMenuOpen((open) => !open)}>
