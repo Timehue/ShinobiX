@@ -22,7 +22,6 @@
 .kp-map small { color: var(--sj-text-muted); }
 .kp-map .k-elite img { border-color: var(--sj-seal-bright); }
 .kp-map .k-boss img { width: 54px; height: 54px; border-color: var(--sj-gold); }
-.kp-map .is-open { cursor: pointer; }
 .kp-map .is-open img { border-color: var(--sj-gold-bright); box-shadow: 0 0 0 3px rgba(230, 196, 119, .3); }
 .kp-map .is-here img, .kp-map .is-current img { border-color: var(--sj-gold-bright); box-shadow: 0 0 0 3px var(--sj-gold); }
 .keeper-path .kp-map button.is-past { opacity: .45; }

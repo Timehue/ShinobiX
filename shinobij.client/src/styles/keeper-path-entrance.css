@@ -135,18 +135,8 @@
   color: #1a1205;
   font: 750 .84rem/1.4 system-ui, sans-serif;
   white-space: normal;
-  cursor: pointer;
-}
-.keeper-path-entrance__enter:focus-visible {
-  outline: 3px solid #7cc8ff;
-  outline-offset: 4px;
 }
 .keeper-path-entrance__enter:disabled { opacity: .5; cursor: not-allowed; }
-@media (hover: hover) {
-  .keeper-path-entrance__enter:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-}
 @media (max-width: 760px) {
   .chronicle-panel.keeper-path-entrance { grid-template-columns: minmax(0, 1fr); }
   .keeper-path-entrance__art { min-height: 0; aspect-ratio: 2.2 / 1; }

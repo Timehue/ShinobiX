@@ -49,26 +49,56 @@ async function enterWorld(page:Page,sector:number){
 }
 async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|'keyboard'='pointer'){
     const b=sectorBuilding(id)!;
+    const counter=page.getByRole('dialog',{name:b.name,exact:true});
+    const defenses=b.kind==='village'?page.getByRole('dialog',{name:`${b.village} defenses`,exact:true}):null;
+    const arrival=defenses?counter.or(defenses):counter;
     const opener=b.kind==='stronghold'?page.locator('.sector-ground-stronghold'):b.kind==='village'?page.locator('.sector-village-entrance'):b.kind==='shrine'?page.locator('.sector-ground-shrine'):page.locator(`[data-building-id="${id}"]`);
     await expect(opener).toBeVisible();
     if(input==='keyboard'){await opener.focus();await opener.press('Enter');}
     else{
-        // The upper frontage stays clear of the player and staff at its feet.
-        // Exercise real pointer/touch dispatch, without force or synthetic clicks.
-        // A phone shows ~7 tiles around the player. Tap the part of the frontage on screen,
-        // and only walk up when too little of it is (a walk would leave an evidence point).
-        const shown=async()=>{const box=(await opener.boundingBox())!,world=page.locator('.continuous-world-map'),map=await world.count()?(await world.boundingBox())!:{x:0,y:0,...page.viewportSize()!};
-            const left=Math.max(box.x,map.x+12),right=Math.min(box.x+box.width,map.x+map.width-12),top=Math.max(box.y,map.y+12),bottom=Math.min(box.y+box.height,map.y+map.height-12);
-            return{box,left,right,top,bottom,usable:right-left>=24&&bottom-top>=24};};
-        let view=await shown();if(!view.usable){await walkUntilOnMap(page,opener);view=await shown();}
-        const {box}=view;expect(box).not.toBeNull();
-        const position={x:(view.left+view.right)/2-box.x,y:Math.min(view.bottom-box.y-2,Math.max(2,box.height*.2,view.top-box.y))};
-        if(test.info().project.use.hasTouch)await opener.tap({position});else await opener.click({position});
+        // The follow camera can move after a counter closes. Recheck the visible
+        // frontage before each real tap, including clipping by the screen and HUD.
+        const frontage = () => opener.evaluate(node => {
+            const box = node.getBoundingClientRect();
+            const map = node.closest('.continuous-world-map')?.getBoundingClientRect();
+            const left = Math.max(0, map?.left ?? 0, box.left) + 2;
+            const right = Math.min(innerWidth, map?.right ?? innerWidth, box.right) - 2;
+            const top = Math.max(0, map?.top ?? 0, box.top) + 2;
+            const bottom = Math.min(innerHeight, map?.bottom ?? innerHeight, box.bottom) - 2;
+            if (left >= right || top >= bottom) return null;
+            for (const row of [.2, .5, .8]) {
+                for (const col of [.5, .25, .75]) {
+                    const x = left + (right - left) * col, y = top + (bottom - top) * row;
+                    if (node.contains(document.elementFromPoint(x, y))) {
+                        return {x: x - box.left - node.clientLeft, y: y - box.top - node.clientTop};
+                    }
+                }
+            }
+            return null;
+        });
+        await expect(async () => {
+            // A tap dispatched as its action timeout expires can still open the
+            // dialog. Check the destination before retrying the covered frontage.
+            if (await arrival.isVisible()) return;
+            let position = await frontage();
+            if (!position) {
+                // Closing the work book restores focus below the sector on phones.
+                // Scroll the map back onto the screen before moving the character.
+                await page.locator('.sector-image-map').scrollIntoViewIfNeeded();
+                position = await frontage();
+            }
+            if (!position) {
+                await walkUntilOnMap(page, opener);
+                position = await frontage();
+            }
+            if (!position) throw new Error(`No visible frontage for ${b.name}`);
+            if (test.info().project.use.hasTouch) await opener.tap({position, timeout: 2000});
+            else await opener.click({position, timeout: 2000});
+            await expect(arrival).toBeVisible({timeout: 2000});
+        }).toPass({timeout: 30_000});
     }
-    const counter=page.getByRole('dialog',{name:b.name,exact:true});
-    if(b.kind==='village'){
-        const defenses=page.getByRole('dialog',{name:`${b.village} defenses`,exact:true});
-        await expect(counter.or(defenses)).toBeVisible();
+    if(defenses){
+        await expect(arrival).toBeVisible();
         if(await defenses.isVisible()){
             await expect(defenses.getByRole('button',{name:'Raid village garrison',exact:true})).toBeVisible();
             await defenses.getByRole('button',{name:'Visit the public gate counter',exact:true}).click();
@@ -253,6 +283,15 @@ test('sealed courier work follows both real road relays and resumes away from th
     await counter.screenshot({path:info.outputPath('courier-delivered-away-from-issuer.png')});
 });
 
+test('the South Watch Post invites the first patrol when its board is empty',async({page,request,context})=>{
+    const owner=await player(request,context,'south-watch-post');
+    await enterWorld(page,owner.building.sector);
+    const counter=await openCounter(page,owner.building.id);
+    await expect(counter).toContainText('The board is empty.');
+    await counter.getByRole('button',{name:'Take a patrol'}).click();
+    await expect(counter.locator('.building-current-work')).toContainText('Check the snow-road approach');
+});
+
 test('a physical ruin investigation keeps its evidence, testimony and unanswered question after reconnect',async({page,request,context},info)=>{
     test.setTimeout(300_000);const owner=await player(request,context,'esplanade-record-house');await enterWorld(page,owner.building.sector);
     for(let step=0;step<3;step++){
@@ -262,7 +301,11 @@ test('a physical ruin investigation keeps its evidence, testimony and unanswered
         if(await walk.isVisible()){
             await walk.click();await waitAt(page,target);counter=await openCounter(page,owner.building.id,false);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
         }
-        await counter.getByRole('button',{name:'Record this evidence',exact:true}).click();await expect(counter).toContainText(`${step+1} / 3 evidence`);await page.keyboard.press('Escape');
+        if (step === 0) {
+            await counter.getByRole('button',{name:'An unresolved household name'}).click();
+            await expect(counter.getByRole('alert')).toContainText('shelf cuts');
+        }
+        await counter.getByRole('button',{name:['Narrow record trays','More than one roof repair','An unresolved household name'][step],exact:true}).click();await expect(counter).toContainText(`${step+1} / 3 evidence`);await page.keyboard.press('Escape');
     }
     let counter=await openCounter(page,owner.building.id,false);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
     const back=counter.getByRole('button',{name:'Return to the keeper',exact:true});if(await back.isVisible()){
@@ -273,6 +316,14 @@ test('a physical ruin investigation keeps its evidence, testimony and unanswered
     counter=await openCounter(page,owner.building.id);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
     await expect(counter.getByRole('heading',{name:'Recorded Chronicle account',exact:true})).toBeVisible();await expect(counter).toContainText('Which households used');
     await counter.screenshot({path:info.outputPath('retained-chronicle-evidence-account.png')});
+    await page.keyboard.press('Escape');
+    let yard=await openCounter(page,'esplanade-work-yard',false);
+    await yard.getByLabel('Supply recipe').selectOption('consum-cleansing-incense');
+    await yard.getByRole('button',{name:'Find Field Herb',exact:true}).click();
+    await expect(yard.getByRole('button',{name:'Walk to the gathering site'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    yard=await openCounter(page,'esplanade-work-yard');
+    await expect(yard.getByLabel('Supply recipe')).toHaveValue('consum-cleansing-incense');
 });
 
 test('tea completes existing recovery and the road book keeps its receipt after reconnect',async({page,request,context},info)=>{
@@ -319,10 +370,23 @@ test('regional workshop consumes exact existing ingredients without unlocking a 
     for(const[id,stock]of spent)expect(saved.character.itemStacks.find((s:{itemId:string})=>s.itemId===id)?.count??0).toBe(stock.owned-stock.count);
     await expect(counter.locator('.building-recipe-list article').nth(2).getByRole('button')).toBeDisabled();
     await counter.screenshot({path:info.outputPath('regional-workshop-crafted.png')});
+    await page.keyboard.press('Escape');
+    const shelter=await openCounter(page,'flower-pickers-shelter',false);
+    await shelter.getByRole('button',{name:'Find a patch',exact:true}).click();
+    const route=shelter.getByRole('button',{name:'Walk to the gathering site'});
+    const empty=shelter.getByRole('status').filter({hasText:'No patch is ready'});
+    await expect(route.or(empty)).toBeVisible();
+    if(await empty.isVisible())return;
+    const read=page.waitForResponse(response=>response.url().includes('guide=flower-pickers-shelter'));
+    await route.click();
+    const {lead}=await (await read).json();
+    if(!lead || await shelter.isVisible() && await shelter.getByText('The gathering conditions changed.',{exact:false}).count())return;
+    await expect(shelter).toBeHidden();
+    await waitAt(page,lead.target);
 });
 
 test('keeper workshop discloses the Pet Treat fee and refuses short ryo without spending inventory',async({page,request,context},info)=>{
-    const owner=await player(request,context,'stronghold-28',85,0,{ryo:319,inventory:[],itemStacks:[{itemId:'gather-river-fish',count:9},{itemId:'gather-field-herb',count:17}]});
+    const owner=await player(request,context,'stronghold-28',85,0,{hp:100,maxHp:100,chakra:100,maxChakra:100,stamina:100,maxStamina:100,ryo:319,inventory:[],itemStacks:[{itemId:'gather-river-fish',count:9},{itemId:'gather-field-herb',count:17}]});
     await enterWorld(page,owner.building.sector);
     const counter=await openCounter(page,owner.building.id);await counter.getByRole('button',{name:'Workshop',exact:true}).click();
     const recipes=(await world(request,owner)).buildings.find(b=>b.building.id===owner.building.id)!.recipes;
@@ -339,6 +403,10 @@ test('keeper workshop discloses the Pet Treat fee and refuses short ryo without 
     expect(after.character.itemStacks).toEqual(before.character.itemStacks);
     expect(after.character.sectorBuildings.receipts).toEqual(before.character.sectorBuildings.receipts);
     await counter.screenshot({path:info.outputPath('keeper-workshop-short-ryo.png')});
+    await page.keyboard.press('Escape');
+    const kitchen=await openCounter(page,'lower-road-kitchen',false);
+    await expect(kitchen.getByRole('button',{name:'Order a bowl'})).toBeDisabled();
+    await expect(kitchen).toContainText('30 ryo · served in 15 seconds');
 });
 
 test('festival premises have different duties and fit the crowded painted square',async({page,request,context},info)=>{
@@ -347,8 +415,24 @@ test('festival premises have different duties and fit the crowded painted square
         const owner=await player(request,context,id);await enterWorld(page,owner.building.sector);
         if(id==='festival-welcome')await page.screenshot({path:info.outputPath('festival-frontages-world.png'),fullPage:true});
         const counter=await openCounter(page,id);await counter.getByRole('button',{name:'Festival',exact:true}).click();await counter.getByRole('button',{name:'Accept this work',exact:true}).click();
+        if(id === 'festival-steps-house'){
+            await counter.getByRole('button',{name:'Step right',exact:true}).click();
+            await expect(counter.getByRole('alert')).toContainText('beat 1');
+        }
         for(const task of buildingFestivalTasks(id)){const next=counter.getByRole('button',{name:task.label,exact:true});await expect(next).toBeEnabled({timeout:20_000});await next.click();}
         await expect(counter).toContainText('No building order is active');expect((await world(request,owner)).progress.standing[id].festivalDay).toBeTruthy();
+        if(id === 'festival-steps-house'){
+            const paid=(await world(request,owner)).progress.rewardsToday;
+            await counter.getByRole('button',{name:'Welcome',exact:true}).click();
+            await counter.getByRole('button',{name:'Practice the mirror routine'}).click();
+            await counter.getByRole('button',{name:'Bow',exact:true}).click();
+            await expect(counter.locator('.building-current-work')).toContainText('beat 2 of 4');
+            await page.reload();await enterWorld(page,owner.building.sector);
+            await page.locator('.sector-building-work-chip').click();
+            for(const name of ['Step right','Step left','Bow'])await page.getByRole('dialog').getByRole('button',{name,exact:true}).click();
+            await expect(page.getByRole('dialog')).toContainText('You finished the practice routine');
+            expect((await world(request,owner)).progress.rewardsToday).toBe(paid);
+        }
         await counter.screenshot({path:info.outputPath(`${id}-duty-complete.png`)});await page.keyboard.press('Escape');
     }
 });

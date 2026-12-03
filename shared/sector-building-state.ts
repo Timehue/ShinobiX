@@ -38,6 +38,9 @@ export function readBuildingProgress(value: unknown, now: number): SectorBuildin
             startedAt: buildingWhole(activeRaw.startedAt,Number.MAX_SAFE_INTEGER), stepAt: buildingWhole(activeRaw.stepAt,Number.MAX_SAFE_INTEGER),
             step: buildingWhole(activeRaw.step,12), day: text(activeRaw.day,10),
             ...(['cedar','reed','stone'].includes(String(activeRaw.protocol))?{protocol:activeRaw.protocol as BuildingWorkOrder['protocol']}:{}),
+            ...(activeBuilding.id === 'festival-steps-house' && activeRaw.kind === 'festival' &&
+                (activeRaw.practice === 'mirror' || activeRaw.practice === 'cross' || activeRaw.practice === 'opening')
+                ? { practice: activeRaw.practice as BuildingWorkOrder['practice'] } : {}),
             ...(activeRaw.kind==='watch'?{watchStage:buildingWhole(activeRaw.watchStage,3)}:{}),
             ...(activeRaw.restored===true&&activeRaw.kind!=='repair'&&activeRaw.kind!=='tea'?{restored:true}:{}),
             ...(activeRaw.materials ? { materials: Object.fromEntries(Object.entries(object(activeRaw.materials)).filter(([id,n]) => /^(gather-|hunt-)/.test(id) && buildingWhole(n,100) > 0).map(([id,n]) => [id,buildingWhole(n,100)])) } : {}),

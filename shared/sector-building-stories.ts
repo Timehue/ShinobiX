@@ -72,7 +72,15 @@ const performer: readonly FestivalTask[] = [
     {choice:'right',label:'Step right',instruction:'Return right with the guide’s answering step.'},
     {choice:'bow',label:'Bow',instruction:'Close with a bow and clear the practice space for the next group.'},
 ];
-export function buildingFestivalTasks(id:string):readonly FestivalTask[]{
+export const ARCHIVE_MATCHES = [
+    { choice: 'trays', label: 'Narrow record trays', hint: 'Chise points to the spacing of the shelf cuts. What would fit between them?' },
+    { choice: 'repairs', label: 'More than one roof repair', hint: 'Chise sets the glazed and plain tiles together. Look at what was replaced.' },
+    { choice: 'unknown', label: 'An unresolved household name', hint: 'Chise leaves the tray unassigned. The surviving strokes cannot identify a household.' },
+] as const;
+
+export function buildingFestivalTasks(id:string, practice?: 'opening' | 'mirror' | 'cross'):readonly FestivalTask[]{
+    if (id === 'festival-steps-house' && practice === 'mirror') return [performer[0], performer[2], performer[1], performer[3]];
+    if (id === 'festival-steps-house' && practice === 'cross') return [performer[1], performer[0], performer[2], performer[3]];
     if(id==='festival-welcome')return [
         {choice:'receive',label:'Receive the arriving group',instruction:'Nao lends you the arrival slate. Acknowledge the arriving practice group before giving directions.'},
         {choice:'count',label:'Confirm the party count',instruction:'Match the practice group’s count to the slate so nobody is sent ahead alone.'},

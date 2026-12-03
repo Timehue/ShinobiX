@@ -1622,9 +1622,10 @@ const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024
 // three blessings that set the board were added; that read 9,989,787 B after trimming,
 // 2,096 B over the 6 KiB step. The owner was shown what cutting would remove and approved
 // "Raise it to 8 KiB". More style trims then brought it to 9,989,607 B, 132 B under. All
-// of it loads only inside the Card Hall; the startup gate is unchanged. Revert this line
-// to drop it.
-const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 8 * 1024;
+// of it loads only inside the Card Hall; the startup gate is unchanged. It stacks on the
+// Building Activities step below, which landed on main first from the same base. Merged
+// with that main (47b8c8b9d1) and with redundant button rules removed, it reads
+// 9,995,781 B, 102 B under. Revert its line to drop it.
 // 2026-11-30 HEADROOM PASS: the first step DOWN. With the image's VITE_* env main
 // 97338d1dc4 read 9,980,216 B, 7,235 B under the 9,987,451 B the steps above add up to.
 // Two trims, neither of which changes what any screen does, took about 26 KB out:
@@ -1640,6 +1641,11 @@ const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 8 * 
 // (about 19 KB, up from 7.2 KB). It is subtracted from the largest step so that a later
 // approved step still stacks on top of it. A future trim should grow this number.
 const HEADROOM_PASS_TRIM_BYTES = 10_000;
+// Six world-map counter activities measure 9,987,604 B with the CI build settings.
+// The approved 6 KiB allocation covers the 6,057 B above the prior ceiling.
+const BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 6 * 1024;
+// Keeper's Path game mode: the owner-approved 8 KiB step (see the 2026-12-03 note above).
+const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES + 8 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1648,9 +1654,9 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     NPC_ARRIVAL_LAYER_JS_CSS_FAIL_BYTES,
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
-    HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
+    HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES,
-) -HEADROOM_PASS_TRIM_BYTES;
+) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

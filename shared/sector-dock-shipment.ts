@@ -5,6 +5,7 @@ import {lifeActivityAt,type LifeEventPhase} from './sector-life-motion.js';
 export const DOCK_SHIPMENT_SECTOR=2;
 export const DOCK_SHIPMENT_SCENARIO='dock-shipment-v1' as const;
 export const DOCK_SHIPMENT_SITES=Object.freeze({merchant:67,guard:69,inspect:68,cargo:56,dock:100,worker:113,meet:101,guardExit:71,merchantExit:5,merchantEntry:71,guardEntry:5});
+const CRATE_CHECK_TILE=99, STORE_CHECK_TILE=114;
 /** Reviewed paved resting places; the old shore-edge camp is not a standing spot. */
 export const DOCK_TRAVELER_REST_TILES=[125,89,77,65,66,101] as const;
 export const DOCK_SHIPMENT_PACK_MS=6000,DOCK_SHIPMENT_UNLOAD_MS=5000,DOCK_SHIPMENT_REST_MS=90_000,DOCK_SHIPMENT_STEP_MS=3000;
@@ -64,6 +65,31 @@ const guardClearance:readonly number[]=[DOCK_SHIPMENT_SITES.merchant,DOCK_SHIPME
 const guardMask=sectorWalkMask(2)!.map((row,y)=>[...row].map((cell,x)=>guardClearance.includes(y*12+x)?'#':cell).join(''));
 const guardEntry=pathInMask(guardMask,DOCK_SHIPMENT_SITES.guardEntry,DOCK_SHIPMENT_SITES.guard)!;
 const workerPath=walkPath(2,DOCK_SHIPMENT_SITES.dock,DOCK_SHIPMENT_SITES.worker)!;
+type DockFrame = readonly [at: number, tile: number];
+const POST_STEP_MS = 2000, POST_LOOK_MS = 1000;
+const POST_TRIP_MS = 2 * POST_STEP_MS + POST_LOOK_MS;
+
+// Use the same clock for everyone at the docks, including a tab that misses a
+// poll. A helper can secure the cargo anywhere in one of these short walks.
+function postWalk(origin:number, home:number, nearby:number, first:number, until:number, period:number, exitViaNearby=false) {
+ if(until<=first) return {frames:[] as DockFrame[],loops:[]};
+ const phase=(until-first)%period;
+ const viaNearby=exitViaNearby && phase>0 && phase<=POST_STEP_MS+POST_LOOK_MS;
+ const finish=phase===0?until:until+Math.max(0,(viaNearby?POST_STEP_MS:POST_TRIP_MS)-phase);
+ const frames:DockFrame[]=[[first,home],[finish,viaNearby?nearby:home]];
+ const cycle:DockFrame[]=[[0,home],[POST_STEP_MS,nearby],[POST_STEP_MS+POST_LOOK_MS,nearby],[POST_TRIP_MS,home],[period,home]];
+ return {frames,loops:[{start:origin+first,until:origin+finish,repeat:period,frames:cycle}]};
+}
+
+// Finish the footstep already in progress, then meet the original arrival
+// time. The first tile of Iori's and Ume's departure is also their walk point.
+function leavePost(walk:DockFrame[], path:readonly number[], start:number) {
+ const last=walk.at(-1);
+ const arrival=start+(path.length-1)*DOCK_SHIPMENT_STEP_MS;
+ const skip=last?.[1]===path[1]?1:0;
+ const depart=Math.max(last?.[0]??start,start+skip*DOCK_SHIPMENT_STEP_MS);
+ return path.slice(skip).map((tile,i):DockFrame=>[depart+i*(arrival-depart)/(path.length-1-skip),tile]);
+}
 export const DOCK_SHIPMENT_MEET_MS=Math.max(merchantEntry.length-1,guardEntry.length-1)*DOCK_SHIPMENT_STEP_MS;
 export const DOCK_SHIPMENT_DELIVERY_MS=DOCK_SHIPMENT_PACK_MS+(outbound.length-1)*DOCK_SHIPMENT_STEP_MS+DOCK_SHIPMENT_UNLOAD_MS;
 export function dockShipmentPlan(state:LifeEventState,windowMs:number,activeMs:number){
@@ -90,14 +116,24 @@ export function dockShipmentEvent(state:LifeEventState,now:number,windowMs:numbe
  * Cached phases and a scheduled floor change remain truthful during an outage. */
 export function dockShipmentScene(state:LifeEventState,now:number,windowMs:number,activeMs:number,player?:string){
  const p=dockShipmentPlan(state,windowMs,activeMs),s=DOCK_SHIPMENT_SITES;
- const frames:(readonly[number,number])[]=[...merchantEntry.map((tile,i)=>[i*DOCK_SHIPMENT_STEP_MS,tile] as const),[p.start-p.enteredAt,s.merchant],...outbound.map((tile,i)=>[p.walkingAt-p.enteredAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const),
-  [p.deliveredAt-p.enteredAt,s.dock],...onward.map((tile,i)=>[p.leavesAt-p.enteredAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const)];
+ const begins=p.start-p.enteredAt, clears=begins+(workerPath.length-1)*DOCK_SHIPMENT_STEP_MS;
+ const returnAt=windowMs-(workerPath.length-1)*DOCK_SHIPMENT_STEP_MS;
+ const merchantWalk=postWalk(p.enteredAt,s.merchant,outbound[1],DOCK_SHIPMENT_MEET_MS+4000,begins,17_000);
+ const guardWalk=postWalk(p.enteredAt,s.guard,guardPath[1],DOCK_SHIPMENT_MEET_MS+7500,begins,21_000,true);
+ const loadingWalk=postWalk(p.enteredAt,s.dock,workerPath[1],6500,begins,19_000,true);
+ const crateWalk=postWalk(p.enteredAt,s.dock,CRATE_CHECK_TILE,p.deliveredAt-p.enteredAt+7000,p.leavesAt-p.enteredAt-POST_TRIP_MS,17_000);
+ const storeWalk=postWalk(p.enteredAt,s.worker,STORE_CHECK_TILE,clears+8000,returnAt-POST_TRIP_MS,19_000);
+ const frames:DockFrame[]=[...merchantEntry.map((tile,i)=>[i*DOCK_SHIPMENT_STEP_MS,tile] as const),...merchantWalk.frames,
+  ...outbound.map((tile,i)=>[p.walkingAt-p.enteredAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const),
+  [p.deliveredAt-p.enteredAt,s.dock],
+  ...crateWalk.frames,
+  ...onward.map((tile,i)=>[p.leavesAt-p.enteredAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const)];
  const identity=(name:string)=>name.toLowerCase().replace(/[^a-z0-9\-_]/g,'').slice(0,32);
  const thanked=p.helped&&!!player&&state.contributors.some(name=>identity(name)===identity(player));
  const received=p.helped?thanked?DOCK_SHIPMENT_LINES.merchantThanks:DOCK_SHIPMENT_LINES.merchantDelivered:DOCK_SHIPMENT_LINES.merchantAlone;
  const merchant:LifeActor={id:'shipment:merchant',name:'Merchant Mina',art:'cook',tile:s.dock,workTile:s.dock,restTile:s.dock,hideTile:s.merchantExit,hideAt:p.hideAt,
   activity:'Walking back to the fallen bundles',line:DOCK_SHIPMENT_LINES.merchantArriving,
-  motion:{start:p.enteredAt,frames},phases:[
+  motion:{start:p.enteredAt,frames,loops:[...merchantWalk.loops,...crateWalk.loops]},phases:[
    {at:p.enteredAt+(merchantEntry.length-1)*DOCK_SHIPMENT_STEP_MS,activity:state.step===1?'Waiting for help with the strap':'Waiting beside the shipment',line:state.step===1?DOCK_SHIPMENT_LINES.merchantInspected:DOCK_SHIPMENT_LINES.merchantWaiting},
    {at:p.start,activity:'Securing the bundles',line:DOCK_SHIPMENT_LINES.merchantPacking},
    {at:p.walkingAt,activity:'Taking the shipment to the docks',line:DOCK_SHIPMENT_LINES.merchantCarrying},
@@ -107,7 +143,7 @@ export function dockShipmentScene(state:LifeEventState,now:number,windowMs:numbe
   ]};
  const guard:LifeActor={id:'shipment:guard',name:'Crossing Guard Iori',art:'guard',tile:s.guard,workTile:s.guard,restTile:s.guard,hideTile:s.guardExit,hideAt:p.guardHideAt,clearance:guardClearance,
   activity:'Walking to the held shipment',line:DOCK_SHIPMENT_LINES.guardArriving,
-  motion:{start:p.enteredAt,frames:[...guardEntry.map((tile,i)=>[i*DOCK_SHIPMENT_STEP_MS,tile] as const),...guardPath.map((tile,i)=>[p.guardLeavesAt-p.enteredAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const)]},phases:[{at:p.enteredAt+(guardEntry.length-1)*DOCK_SHIPMENT_STEP_MS,activity:'Keeping the crossing clear',line:state.step===1?DOCK_SHIPMENT_LINES.guardInspected:DOCK_SHIPMENT_LINES.guardWaiting},{at:p.guardLeavesAt,activity:'Returning to the crossing',line:DOCK_SHIPMENT_LINES.guardLeaving}]};
+  motion:{start:p.enteredAt,loops:guardWalk.loops,frames:[...guardEntry.map((tile,i)=>[i*DOCK_SHIPMENT_STEP_MS,tile] as const),...guardWalk.frames,...leavePost(guardWalk.frames,guardPath,p.guardLeavesAt-p.enteredAt)]},phases:[{at:p.enteredAt+(guardEntry.length-1)*DOCK_SHIPMENT_STEP_MS,activity:'Keeping the crossing clear',line:state.step===1?DOCK_SHIPMENT_LINES.guardInspected:DOCK_SHIPMENT_LINES.guardWaiting},{at:p.guardLeavesAt,activity:'Returning to the crossing',line:DOCK_SHIPMENT_LINES.guardLeaving}]};
  const delivered=now>=p.deliveredAt;
  const eventPhases:LifeEventPhase[]=p.helped?[
   ...(state.step===2?[{at:p.arrivesAt,description:DOCK_SHIPMENT_LINES.unloadingReport,waiting:true},{at:p.deliveredAt,description:DOCK_SHIPMENT_LINES.delivered,waiting:false,action:'Check the delivered bundles'}]:[]),
@@ -125,7 +161,9 @@ export function dockShipmentScene(state:LifeEventState,now:number,windowMs:numbe
   eventPhases,
   worker:{workTile:s.dock,restTile:s.worker,tile:s.worker,atRest:true,
    activity:delivered?'Watching the delivered shipment':'Leaving the loading point clear',line:delivered?now>=p.hideAt?DOCK_SHIPMENT_LINES.workerAfter:DOCK_SHIPMENT_LINES.workerReceiving:DOCK_SHIPMENT_LINES.workerWaiting,
-   motion:{start:p.start,frames:[...workerPath.map((tile,i)=>[i*DOCK_SHIPMENT_STEP_MS,tile] as const),...[...workerPath].reverse().map((tile,i)=>[p.end-p.start-(workerPath.length-1)*DOCK_SHIPMENT_STEP_MS+i*DOCK_SHIPMENT_STEP_MS,tile] as const)]},
+   motion:{start:p.enteredAt,loops:[...loadingWalk.loops,...storeWalk.loops],frames:[[0,s.dock] as const,...loadingWalk.frames,...leavePost(loadingWalk.frames,workerPath,begins),
+    ...storeWalk.frames,
+    ...[...workerPath].reverse().map((tile,i)=>[returnAt+i*DOCK_SHIPMENT_STEP_MS,tile] as const)]},
    phases:[{at:p.start,activity:'Leaving the loading point clear',line:DOCK_SHIPMENT_LINES.workerWaiting},{at:p.deliveredAt,activity:'Watching the delivered shipment',line:DOCK_SHIPMENT_LINES.workerReceiving},{at:p.hideAt,activity:'Watching the delivered shipment',line:DOCK_SHIPMENT_LINES.workerAfter},{at:p.end,activity:'Checking the dock stores',line:DOCK_SHIPMENT_LINES.workerReset}]},
   moveWorker:now>=p.start,
   painting:now<p.walkingAt?DOCK_SHIPMENT_PAINTINGS.spilled:delivered?DOCK_SHIPMENT_PAINTINGS.delivered:undefined,
