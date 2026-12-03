@@ -11,6 +11,7 @@ import {
     KEEPER_PATH_RESOLVE,
     KEEPER_PATH_ROWS,
     hashString,
+    keeperOathModifiers,
     keeperRunModifiers,
     type KeeperDifficulty,
     type KeeperNode,
@@ -114,22 +115,33 @@ export function generateKeeperMap(seed: number): KeeperNode[] {
     return nodes;
 }
 
-export function newKeeperRun(runId: string, seed: number, deck: string[], now: number): KeeperRun {
+/** A new run sworn under `tier` (an Oath the caller has already checked is unlocked). */
+export function newKeeperRun(runId: string, seed: number, deck: string[], now: number, tier = 0): KeeperRun {
     return {
         runId, seed, nodes: generateKeeperMap(seed), position: null, current: null,
-        resolve: KEEPER_PATH_RESOLVE, boons: {}, boonOffer: null, status: "active",
-        deck: [...deck], wins: 0, battleProofs: [], startedAt: now,
+        resolve: tier >= 3 ? 1 : KEEPER_PATH_RESOLVE, boons: {}, boonOffer: null, status: "active",
+        deck: [...deck], wins: 0, battleProofs: [], startedAt: now, tier, score: 0,
     };
 }
 
 /**
- * Apply the run's boons to a fresh match, before the first decision. The
- * player is always p1. Each change is written into the duel log so the board
- * says why the numbers differ.
+ * Apply the run's boons and Oath to a fresh match, before the first decision.
+ * The player is always p1. Each change is written into the duel log so the
+ * board says why the numbers differ.
  */
-export function applyKeeperModifiers(state: ChronicleMatch, boons: KeeperRun["boons"]): void {
+export function applyKeeperModifiers(state: ChronicleMatch, boons: KeeperRun["boons"], oath: { tier: number; boss: boolean } = { tier: 0, boss: false }): void {
     const mods = keeperRunModifiers(boons);
+    const sworn = keeperOathModifiers(oath.tier, oath.boss);
     const lines: string[] = [];
+    if (sworn.opponentLifeBonus > 0) {
+        state.p2.lifePoints += sworn.opponentLifeBonus;
+        lines.push(`Oath ${oath.tier}: ${state.p2.name} starts with ${sworn.opponentLifeBonus.toLocaleString("en-US")} more life.`);
+    }
+    for (let i = 0; i < sworn.opponentExtraCards && state.p2.deck.length > 0; i++) state.p2.hand.push(state.p2.deck.shift()!);
+    if (sworn.opponentExtraCards > 0) lines.push(`Oath ${oath.tier}: ${state.p2.name} draws one more opening card.`);
+    // Keeper's Bane: the opponent's last opening card goes back under its deck.
+    for (let i = 0; i < mods.keeperHandPenalty && state.p2.hand.length > 1; i++) state.p2.deck.push(state.p2.hand.pop()!);
+    if (mods.keeperHandPenalty > 0) lines.push(`Keeper's Bane: ${state.p2.name} opens with one card fewer.`);
     if (mods.playerLifeBonus > 0) {
         state.p1.lifePoints += mods.playerLifeBonus;
         lines.push(`Deep Reserve: ${state.p1.name} starts with ${mods.playerLifeBonus.toLocaleString("en-US")} more life.`);

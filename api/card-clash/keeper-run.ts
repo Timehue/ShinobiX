@@ -9,6 +9,7 @@ import {
     abandonKeeperRun,
     chooseKeeperBoon,
     chooseKeeperNode,
+    keeperOathUnlocked,
     keeperPathOf,
     type KeeperPathRecord,
 } from "../../shared/keeper-path-contract.js";
@@ -19,7 +20,8 @@ import { newKeeperRun } from "./_keeper-path.js";
 /**
  * /api/card-clash/keeper-run -- Keeper's Path, the single-player Chronicle run.
  *
- * Actions: `state`, `start` (seal the saved deck and draw a map), `choose-node`,
+ * Actions: `state`, `start` (seal the saved deck, take an unlocked Oath `tier`
+ * and draw a map), `choose-node`,
  * `choose-boon`, `abandon`. Fights themselves start at /card-clash/ai-start
  * with `{ keeperRun: true }` and settle through /card-clash/ai-move, so a duel
  * can never be won here. Every write is one locked save mutation on the
@@ -55,7 +57,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             let refusal = "";
             let nextCharacter: Record<string, unknown> = character;
             if (action === "start") {
+                // An Oath is a whole number no higher than the record has opened.
+                const tier = body.tier === undefined ? 0 : typeof body.tier === "number" ? body.tier : NaN;
                 if (current.run?.status === "active") refusal = "A Keeper's Path run is already under way. Finish or abandon it first.";
+                else if (!Number.isInteger(tier) || tier < 0 || tier > keeperOathUnlocked(current)) refusal = "That Oath is not open to you yet.";
                 else {
                     // The deck is sealed for the whole run: the client's current
                     // list is admitted only if it validates against the collection.
@@ -63,7 +68,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                     const deck = resolveChronicleDeckMutation(character, requested);
                     if (!deck.ok) return deck;
                     nextCharacter = deck.character;
-                    next = { ...current, run: newKeeperRun(randomUUID().replace(/-/g, "").slice(0, 16), randomInt(1, 0x7fffffff), deck.value.deck, now) };
+                    next = { ...current, run: newKeeperRun(randomUUID().replace(/-/g, "").slice(0, 16), randomInt(1, 0x7fffffff), deck.value.deck, now, tier) };
                 }
             } else if (action === "choose-node") {
                 const moved = chooseKeeperNode(current, String(body.nodeId ?? "").slice(0, 32));
@@ -72,7 +77,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             } else if (action === "choose-boon") {
                 const chosen = chooseKeeperBoon(current, String(body.boonId ?? "").slice(0, 32));
                 if (chosen.changed) next = chosen.record;
-                else refusal = "That boon is not on offer.";
+                else refusal = "That blessing is not on offer.";
             } else if (action === "abandon") {
                 next = abandonKeeperRun(current).record;
             } else {

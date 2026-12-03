@@ -6,11 +6,21 @@ import {
     KEEPER_PATH_CHRONICLE_POINTS,
     KEEPER_PATH_RESOLVE,
     KEEPER_PATH_ROWS,
+    KEEPER_BOONS,
+    KEEPER_MAX_OATH,
+    KEEPER_SCORE,
     chooseKeeperBoon,
     chooseKeeperNode,
     emptyKeeperPath,
+    keeperBoonOffer,
+    keeperMaxResolve,
+    keeperOathCleared,
+    keeperOathUnlocked,
+    keeperPathOf,
     keeperReachableNodes,
     settleKeeperFight,
+    type KeeperBoonId,
+    type KeeperNode,
     type KeeperPathRecord,
 } from "../../shared/keeper-path-contract.js";
 import { applyKeeperModifiers, generateKeeperMap, keeperOpponentDeck, newKeeperRun } from "./_keeper-path.js";
@@ -125,4 +135,124 @@ test("boons change the fresh match before anyone acts", () => {
     const strongest = Math.max(...deck.map((id) => { const card = getChronicleCard(id); return card?.cardClass === "monster" ? card.attack : -1; }));
     assert.ok(match.p1.hand.some((id) => { const card = getChronicleCard(id); return card?.cardClass === "monster" && card.attack === strongest; }));
     assert.match(match.log.join(" "), /Deep Reserve/);
+});
+
+/** Take the first fight or elite open, win it, and return the record (Shrines are taken only when nothing else is open). */
+function winNext(record: KeeperPathRecord, tag: string): KeeperPathRecord {
+    const open = keeperReachableNodes(record.run!);
+    const node: KeeperNode = open.find((entry) => entry.kind !== "shrine") ?? open[0];
+    record = chooseKeeperNode(record, node.id).record;
+    return node.kind === "shrine" ? record : settleKeeperFight(record, record.run!.runId, node.id, "win", tag, DAY).record;
+}
+
+test("Oaths open one at a time, and old records with a clear count as Oath 0 cleared", () => {
+    assert.equal(keeperOathCleared(emptyKeeperPath()), -1);
+    assert.equal(keeperOathUnlocked(emptyKeeperPath()), 0, "the plain path is always open");
+    const legacy: KeeperPathRecord = { clears: 2, best: 9, run: null };
+    assert.equal(keeperOathUnlocked(legacy), 1, "a clear from before Oaths opens Oath 1");
+    assert.equal(keeperOathUnlocked({ ...legacy, oath: KEEPER_MAX_OATH }), KEEPER_MAX_OATH, "the ladder stops at the last Oath");
+    assert.equal(keeperPathOf({ keeperPath: { clears: 1, best: 3, oath: 99, bestScore: -5, run: null } }).oath, KEEPER_MAX_OATH);
+    assert.equal(keeperPathOf({ keeperPath: { clears: 1, best: 3, bestScore: -5, run: null } }).bestScore, 0);
+
+    // Clearing a run sworn under Oath 2 records Oath 2 and opens Oath 3.
+    const clear = (start: KeeperPathRecord, tag: string) => {
+        let record = start;
+        for (let guard = 0; guard < 40 && record.run!.status === "active"; guard++) {
+            record = record.run!.boonOffer ? chooseKeeperBoon(record, record.run!.boonOffer[0]).record : winNext(record, `${tag}${guard}`);
+        }
+        assert.equal(record.run!.status, "won");
+        return record;
+    };
+    let record = clear({ ...legacy, oath: 1, run: newKeeperRun("oath2", 9, deck, DAY, 2) }, "o");
+    assert.equal(record.oath, 2);
+    assert.equal(keeperOathUnlocked(record), 3);
+    // A later, easier clear never lowers the record.
+    record = clear({ ...record, run: newKeeperRun("easy", 10, deck, DAY, 0) }, "e");
+    assert.equal(record.oath, 2);
+});
+
+test("a run's score counts each win by kind, and a clear adds Resolve left and its Oath", () => {
+    let record: KeeperPathRecord = { ...emptyKeeperPath(), run: newKeeperRun("score", 21, deck, DAY, 1) };
+    let expected = 0;
+    for (let guard = 0; guard < 40 && record.run!.status === "active"; guard++) {
+        const run = record.run!;
+        if (run.boonOffer) { record = chooseKeeperBoon(record, run.boonOffer[0]).record; continue; }
+        const node = keeperReachableNodes(run).find((entry) => entry.kind !== "shrine") ?? keeperReachableNodes(run)[0];
+        record = winNext(record, `s${guard}`);
+        if (node.kind !== "shrine") expected += KEEPER_SCORE[node.kind];
+    }
+    expected += record.run!.resolve * KEEPER_SCORE.resolveLeft + 1 * KEEPER_SCORE.perOath;
+    assert.equal(record.run!.score, expected);
+    assert.equal(record.bestScore, expected);
+    // A worse run later keeps the best score.
+    record = { ...record, run: newKeeperRun("worse", 22, deck, DAY, 0) };
+    record = winNext(record, "w1");
+    assert.equal(record.bestScore, expected);
+    assert.equal(record.run!.score, KEEPER_SCORE.fight);
+});
+
+test("Oath 3 starts on one Resolve and Oath 4 offers two boons", () => {
+    assert.equal(newKeeperRun("o3", 5, deck, DAY, 3).resolve, 1);
+    assert.equal(newKeeperRun("o2", 5, deck, DAY, 2).resolve, KEEPER_PATH_RESOLVE);
+    for (const [tier, size] of [[3, 3], [4, 2]] as const) {
+        const run = newKeeperRun("offer", 5, deck, DAY, tier);
+        const shrine = run.nodes.find((node) => node.kind === "shrine")!;
+        assert.equal(keeperBoonOffer(run, shrine.id).length, size, `Oath ${tier}`);
+    }
+});
+
+test("only Elites offer elite boons, an Elite leads with one, and Second Wind waits until Resolve is down", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const run = newKeeperRun("pool", seed, deck, DAY);
+        for (const node of run.nodes.filter((entry) => entry.kind === "shrine")) {
+            const offer = keeperBoonOffer(run, node.id);
+            assert.ok(offer.every((id) => !KEEPER_BOONS[id].elite), "a Shrine offers common boons only");
+            assert.ok(!offer.includes("secondWind"), "Second Wind is not offered at full Resolve");
+        }
+        for (const node of run.nodes.filter((entry) => entry.kind === "elite")) {
+            assert.ok(KEEPER_BOONS[keeperBoonOffer(run, node.id)[0]].elite, "an Elite's first boon is an elite boon");
+        }
+    }
+    // Over many seeds, a hurt run does meet Second Wind at a Shrine.
+    const met = [...Array(40).keys()].some((seed) => {
+        const run = { ...newKeeperRun("sw", seed + 1, deck, DAY), resolve: 1 };
+        return run.nodes.some((node) => node.kind === "shrine" && keeperBoonOffer(run, node.id).includes("secondWind"));
+    });
+    assert.ok(met);
+});
+
+test("Second Wind and Iron Resolve give Resolve back, and Iron Resolve raises the cap", () => {
+    const base = newKeeperRun("res", 3, deck, DAY);
+    const offered = (boonOffer: KeeperBoonId[], resolve: number): KeeperPathRecord => ({ ...emptyKeeperPath(), run: { ...base, resolve, boonOffer } });
+    let record = chooseKeeperBoon(offered(["secondWind"], 1), "secondWind").record;
+    assert.equal(record.run!.resolve, 2);
+    record = chooseKeeperBoon(offered(["ironResolve"], 2), "ironResolve").record;
+    assert.equal(keeperMaxResolve(record.run!), KEEPER_PATH_RESOLVE + 1);
+    assert.equal(record.run!.resolve, KEEPER_PATH_RESOLVE + 1);
+    // An Elite win restores up to the raised cap, not past it.
+    const withElite = [...Array(20).keys()].map((seed) => newKeeperRun("el", seed + 1, deck, DAY)).find((run) => run.nodes.some((node) => node.kind === "elite"))!;
+    const elite = withElite.nodes.find((node) => node.kind === "elite")!;
+    const atElite: KeeperPathRecord = { ...emptyKeeperPath(), run: { ...withElite, boons: { ironResolve: 1 }, resolve: 2, current: elite.id } };
+    const won = settleKeeperFight(atElite, withElite.runId, elite.id, "win", "el", DAY).record.run!;
+    assert.equal(won.resolve, 3);
+    assert.ok(won.boonOffer && !won.boonOffer.includes("ironResolve"), "a boon at its max is not offered again");
+    assert.equal(settleKeeperFight({ ...atElite, run: { ...atElite.run!, resolve: 3 } }, withElite.runId, elite.id, "win", "el2", DAY).record.run!.resolve, 3);
+});
+
+test("an Oath and Keeper's Bane change the opponent's opening before anyone acts", () => {
+    const plain = createMatch("Hero", deck, "Keeper", deck, () => 0.3, DAY);
+    const hand = plain.p2.hand.length;
+    const boss = createMatch("Hero", deck, "Keeper", deck, () => 0.3, DAY);
+    applyKeeperModifiers(boss, {}, { tier: 5, boss: true });
+    assert.equal(boss.p2.lifePoints, plain.p2.lifePoints + 2_000, "Oaths 1 and 2 stack on a Keeper");
+    assert.equal(boss.p2.hand.length, hand + 1, "Oath 5 gives a Keeper one more opening card");
+    const duel = createMatch("Hero", deck, "Keeper", deck, () => 0.3, DAY);
+    applyKeeperModifiers(duel, {}, { tier: 1, boss: false });
+    assert.equal(duel.p2.lifePoints, plain.p2.lifePoints, "Oath 1 touches only the act's Keeper");
+    const baned = createMatch("Hero", deck, "Keeper", deck, () => 0.3, DAY);
+    const deckSize = baned.p2.deck.length;
+    applyKeeperModifiers(baned, { bane: 1 });
+    assert.equal(baned.p2.hand.length, hand - 1);
+    assert.equal(baned.p2.deck.length, deckSize + 1, "the card goes back under the deck, not out of the game");
+    assert.match(baned.log.join(" "), /Keeper's Bane/);
 });

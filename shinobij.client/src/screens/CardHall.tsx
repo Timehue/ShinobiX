@@ -807,7 +807,7 @@ function CardHallInner({
                 Review deck
               </button>
             </div>
-            <KeeperPathEntrance buttonRef={keeperPathEntryRef} busy={busy} onEnter={() => setPathOpen(true)} />
+            <KeeperPathEntrance character={character} buttonRef={keeperPathEntryRef} busy={busy} onEnter={() => setPathOpen(true)} />
           </>
         )
       ) : null}

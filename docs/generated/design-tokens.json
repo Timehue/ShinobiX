@@ -3018,6 +3018,10 @@
             "line": 768
           },
           {
+            "source": "shinobij.client/src/styles/keeper-path-entrance.css",
+            "line": 156
+          },
+          {
             "source": "shinobij.client/src/styles/landing-skin.css",
             "line": 565
           },
@@ -4196,7 +4200,7 @@
           },
           {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
-            "line": 154
+            "line": 150
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",

@@ -920,7 +920,7 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
             mountedRoute('/card-clash/ai-move', 'card-clash/ai-move', ['action', 'state', 'settlement']),
         ],
         participantModel: 'solo', rewardPolicy: 'server-settled', replayKind: 'expiring-chronicle-projection', status: 'match',
-        statusDetail: "A single-player Chronicle run in the Card Hall: three seeded acts of Keeper duels with boons between them. The run (map, Resolve, boons, sealed deck) lives in the server-owned keeperPath save record; keeper-run moves it by node and boon ids only, ai-start seals the chosen node's opponent and the run's modifiers, and the ai-move settle advances the run, costs Resolve on a loss or forfeit, and pays a completed run's Chronicle Points once per UTC day in the same save write as its replay receipt.",
+        statusDetail: "A single-player Chronicle run in the Card Hall: three seeded acts of Keeper duels with boons between them, under an Oath (difficulty tier) the record has unlocked. The run (map, Resolve, boons, Oath, score, sealed deck) lives in the server-owned keeperPath save record; keeper-run moves it by node and boon ids and a range-checked Oath only, ai-start seals the chosen node's opponent and the run's boon and Oath modifiers, and the ai-move settle advances the run, costs Resolve on a loss or forfeit, and pays a completed run's Chronicle Points once per UTC day in the same save write as its replay receipt.",
     }),
     defineMode({
         id: 'hall-ladder', label: 'Card Hall ladder', category: 'card', authorityEngine: E.CHRONICLE,

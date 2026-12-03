@@ -65,8 +65,10 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   // Browsing the entrance must not start or mutate a run.
   expect(keeperBodies).toEqual([]);
+  await expect(entrance.getByText("No run in progress")).toBeVisible();
+  await expect(entrance.getByText("for your first full clear today.", { exact: false })).toBeVisible();
   await entrance.screenshot({ path: testInfo.outputPath("keeper-path-entrance.png") });
-  await entrance.getByRole("button", { name: "Walk the Keeper's Path" }).click();
+  await entrance.getByRole("button", { name: "Start a run" }).click();
   const path = page.getByRole("region", { name: "Keeper's Path", exact: true });
   await expect(path.getByText("Resolve 2 / 2")).toBeVisible();
   await expect(path.getByRole("heading", { name: "Keeper's Path" })).toBeFocused();
@@ -74,7 +76,7 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   await expect(path.getByRole("button", { name: /Keeper Sela/ })).toBeDisabled();
 
   await path.getByRole("button", { name: /Shrine/ }).click();
-  const offer = path.getByRole("group", { name: "Choose a boon" });
+  const offer = path.getByRole("group", { name: "Choose a blessing" });
   await expect(offer.getByRole("button")).toHaveCount(3);
   await offer.getByRole("button", { name: /Deep Reserve/ }).click();
   await expect(path.getByText(/Deep Reserve/)).toBeVisible();
@@ -87,6 +89,46 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   for (const body of keeperBodies) expect(Object.keys(body).sort()).toEqual(expect.arrayContaining(["action", "playerName"]));
   expect(keeperBodies.find((body) => body.action === "choose-boon")?.boonId).toBe("reserve");
   expect(pageErrors).toEqual([]);
+});
+
+test("a cleared Oath opens the next one: the card shows it and a new run is sworn under the chosen Oath", async ({ page }) => {
+  const save = uiAuditSave();
+  const cleared: KeeperPathRecord = { clears: 3, best: 12, oath: 1, bestScore: 2_150, run: null };
+  save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999, keeperPath: cleared,
+    tileCards: [...CHRONICLE_FIXED_FALLBACK_DECK], cardClashDeck: [...CHRONICLE_FIXED_FALLBACK_DECK] };
+  const runtime = await installUiAuditRuntime(page, save);
+  const starts: Array<Record<string, unknown>> = [];
+  await page.route("**/api/card-clash/**", async route => {
+    const url = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (url.endsWith("/sync-progression")) return json(route, { granted: [], character: runtime.serverSave().character, _saveVersion: runtime.currentVersion() });
+    if (url.endsWith("/keeper-run")) {
+      if (body.action === "start") {
+        starts.push(body);
+        return json(route, { ok: true, keeperPath: { ...cleared, run: { ...freshRun(), wins: 0, tier: Number(body.tier), score: 0 } } });
+      }
+      return json(route, { ok: true, keeperPath: cleared });
+    }
+    return json(route, { error: "Unexpected Oath route." }, 404);
+  });
+  await expectUiAuditBoot(page, runtime, "shinobiTiles");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const entrance = page.getByRole("region", { name: "Keeper's Path", exact: true });
+  await expect(entrance.getByText(/Oath 2 unlocked: Every opponent starts with 1,000 more life\./)).toBeVisible();
+  await expect(entrance.getByText(/3 clears · Oath 1 cleared · best score 2150/)).toBeVisible();
+  await entrance.getByRole("button", { name: "Start a run" }).click();
+  const path = page.getByRole("region", { name: "Keeper's Path", exact: true });
+  const oath = path.getByRole("combobox", { name: "Oath" });
+  await expect(oath).toHaveValue("2");
+  await expect(oath.locator("option")).toHaveText(["No Oath", "Oath 1", "Oath 2"]);
+  await expect(path.getByRole("list", { name: "Oath 2 rules" }).getByRole("listitem")).toHaveCount(2);
+  await oath.selectOption("1");
+  await expect(path.getByRole("list", { name: "Oath 1 rules" }).getByRole("listitem")).toHaveCount(1);
+  await path.getByRole("button", { name: "Begin a new run" }).click();
+  await expect(path.getByText(/Oath 1 · score 0/)).toBeVisible();
+  await expect(path.getByText(/Keepers ahead:.*Act 1 Sela/)).toBeVisible();
+  expect(starts).toHaveLength(1);
+  expect(starts[0].tier).toBe(1);
 });
 
 test("Keeper's Path refuses a stale character receipt before entering a duel and can refresh safely", async ({ page }) => {
@@ -121,7 +163,7 @@ test("Keeper's Path refuses a stale character receipt before entering a duel and
   });
   await expectUiAuditBoot(page, runtime, "shinobiTiles");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Walk the Keeper's Path" }).click();
+  await page.getByRole("button", { name: "Start a run" }).click();
   const path = page.getByRole("region", { name: "Keeper's Path", exact: true });
   await path.getByRole("button", { name: "Begin a new run" }).click();
   await expect(path.getByText("Resolve 2 / 2")).toBeVisible();
@@ -134,7 +176,7 @@ test("Keeper's Path refuses a stale character receipt before entering a duel and
   expect(runtime.serverSave().character?.ryo).toBe(save.character.ryo);
 });
 
-test("Keeper's Path retries a failed load, seals the deck, returns from a settled duel and resumes from the Hall", async ({ page }) => {
+test("Keeper's Path retries a failed load, seals the deck, returns from a settled duel and resumes from the Hall", async ({ page }, testInfo) => {
   const save = uiAuditSave();
   save.character = { ...save.character, starterCardsClaimed: true, cardClashTutorialVersion: 999,
     tileCards: [...CHRONICLE_FIXED_FALLBACK_DECK], cardClashDeck: [...CHRONICLE_FIXED_FALLBACK_DECK] };
@@ -182,8 +224,7 @@ test("Keeper's Path retries a failed load, seals the deck, returns from a settle
   });
   await expectUiAuditBoot(page, runtime, "shinobiTiles");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  const enter = page.getByRole("button", { name: "Walk the Keeper's Path" });
-  await enter.click();
+  await page.getByRole("button", { name: "Start a run" }).click();
   const path = page.getByRole("region", { name: "Keeper's Path", exact: true });
   await expect(path.getByRole("alert")).toContainText("temporarily unavailable");
   await path.getByRole("button", { name: "Refresh path" }).click();
@@ -200,7 +241,14 @@ test("Keeper's Path retries a failed load, seals the deck, returns from a settle
   expect(starts).toHaveLength(1);
   expect(starts[0].keeperRun).toBe(true);
   await path.getByRole("button", { name: "Back to the Hall" }).click();
+  // The run the server committed to the character now shows on the entrance.
+  const entrance = page.getByRole("region", { name: "Keeper's Path", exact: true });
+  const enter = entrance.getByRole("button", { name: "Continue run" });
   await expect(enter).toBeFocused();
+  await expect(entrance.getByText("Run in progress")).toBeVisible();
+  await expect(entrance.getByText(/Act 1 · Resolve 2 \/ 2 · 1 duel won/)).toBeVisible();
+  await expect(entrance.getByText("You are here")).toBeVisible();
+  await entrance.screenshot({ path: testInfo.outputPath("keeper-path-entrance-in-run.png") });
   await enter.press("Enter");
   await expect(path.getByText(/duels won 1/)).toBeVisible();
   await expect(path.getByRole("button", { name: "Begin a new run" })).toHaveCount(0);

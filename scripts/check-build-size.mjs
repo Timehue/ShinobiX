@@ -1613,6 +1613,13 @@ const AUDIT_2026_11_29_JS_CSS_FAIL_BYTES = HALL_LADDER_JS_CSS_FAIL_BYTES + 3 * 1
 // nothing safe: dead CSS is exhausted, the duplicate rules are deliberate overrides, and
 // unused exports are already tree-shaken. The owner approved "a +1 KB step". Revert to drop it.
 const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024;
+// 2026-12-03: Keeper's Path as the Card Hall's game mode (the entrance card shows the
+// route, the run in progress and the record; the path gains Oaths, elite boons, Second
+// Wind, a score and a Keepers-ahead row). With the production settings the branch read
+// 9,986,288 B, 4,741 B over the 9,981,547 B limit, while main had 324 B left. The owner
+// was shown the figure and approved the raise ("Raise", a named 6 KiB step). All of it
+// loads only inside the Card Hall. Revert this line to drop it.
+const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 6 * 1024;
 // 2026-11-30 HEADROOM PASS: the first step DOWN. With the image's VITE_* env main
 // 97338d1dc4 read 9,980,216 B, 7,235 B under the 9,987,451 B the steps above add up to.
 // Two trims, neither of which changes what any screen does, took about 26 KB out:
@@ -1637,7 +1644,8 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
-) - HEADROOM_PASS_TRIM_BYTES;
+    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES,
+) -HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

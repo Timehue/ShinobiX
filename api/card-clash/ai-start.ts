@@ -35,7 +35,7 @@ import {
   echoesFloorUnlocked,
   echoesProgressOf,
 } from "./_echoes-catalog.js";
-import { keeperNode, keeperPathOf } from "../../shared/keeper-path-contract.js";
+import { keeperNode, keeperPathOf, keeperRunTier } from "../../shared/keeper-path-contract.js";
 import { applyKeeperModifiers, KEEPER_MATCH_BINDING_TTL_SECONDS, keeperMatchBindingKey, keeperOpponentDeck } from "./_keeper-path.js";
 import { hallLadderBout, hallLadderBoutOpen, hallLadderOf } from "../../shared/hall-ladder-contract.js";
 import { applyHallLadderBout, HALL_LADDER_DECK_NAMES, hallLadderOpponentDeck } from "./_hall-ladder.js";
@@ -244,6 +244,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const matchId = randomUUID();
         const aiSteps: ChronicleProjection[] = [];
         const boons = run.boons;
+        const oath = { tier: keeperRunTier(run), boss: node.kind === "boss" };
         let session: ReturnType<typeof createAiMatch>;
         try {
           session = createAiMatch(
@@ -256,7 +257,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             "standard",
             (state) => captureAiStep(aiSteps, state),
             { name: node.opponent.name, deck: opponentDeck, deckName: node.opponent.deckName },
-            (state) => applyKeeperModifiers(state, boons),
+            (state) => applyKeeperModifiers(state, boons, oath),
           );
         } catch (error) {
           // A sealed deck that a later rules change made illegal: say so

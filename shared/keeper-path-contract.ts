@@ -11,6 +11,11 @@
  * settles in the same write as its Resolve, its node and any payout. These
  * reducers are pure and shared, so the screen can explain exactly what the
  * server will do without being trusted to do it.
+ *
+ * Oaths are difficulty tiers. Clearing a run under an Oath opens the next one,
+ * and each Oath keeps every handicap below it. They change no payout: a clear
+ * pays the same Chronicle Points once a day at any Oath. A run's score and the
+ * highest Oath cleared are the records an Oath plays for.
  */
 
 export const KEEPER_PATH_ACTS = 3;
@@ -18,6 +23,19 @@ export const KEEPER_PATH_ROWS = 3;
 export const KEEPER_PATH_RESOLVE = 2;
 /** Chronicle Points for a completed run, paid at most once per UTC day. */
 export const KEEPER_PATH_CHRONICLE_POINTS = 60;
+
+/** Oath N adds the handicap at index N-1; Oath 0 is the plain path. */
+export const KEEPER_OATHS: readonly string[] = Object.freeze([
+    "Each act's Keeper starts with 1,000 more life.",
+    "Every opponent starts with 1,000 more life.",
+    "The run begins with 1 Resolve.",
+    "Shrines and elites offer two blessings, not three.",
+    "Each act's Keeper draws one more opening card.",
+]);
+export const KEEPER_MAX_OATH = KEEPER_OATHS.length;
+
+/** Score for each duel won, by node kind, and the bonuses for a full clear. */
+export const KEEPER_SCORE = Object.freeze({ fight: 100, elite: 200, boss: 300, resolveLeft: 100, perOath: 250 });
 
 export type KeeperNodeKind = "fight" | "elite" | "shrine" | "boss";
 export type KeeperDifficulty = "easy" | "medium" | "hard";
@@ -43,13 +61,17 @@ export type KeeperNode = {
     links: string[];
 };
 
-export type KeeperBoonId = "reserve" | "insight" | "pressure" | "vanguard";
+export type KeeperBoonId = "reserve" | "insight" | "pressure" | "vanguard" | "secondWind" | "ironResolve" | "bane";
 
-export const KEEPER_BOONS: Readonly<Record<KeeperBoonId, { name: string; text: string; max: number }>> = Object.freeze({
+/** `elite` boons are offered only after an Elite is beaten: the harder fork pays a rarer pick. */
+export const KEEPER_BOONS: Readonly<Record<KeeperBoonId, { name: string; text: string; max: number; elite?: true }>> = Object.freeze({
     reserve: { name: "Deep Reserve", text: "Start every duel with 1,000 more life.", max: 3 },
     insight: { name: "Foresight", text: "Draw one more card in your opening hand.", max: 2 },
     pressure: { name: "Worn Keeper", text: "Every Keeper starts with 1,000 less life.", max: 3 },
     vanguard: { name: "Vanguard", text: "Your strongest Monster starts in your opening hand.", max: 1 },
+    secondWind: { name: "Second Wind", text: "Regain 1 Resolve now.", max: 2 },
+    ironResolve: { name: "Iron Resolve", text: "Hold 1 more Resolve for the rest of the run, and regain 1 now.", max: 1, elite: true },
+    bane: { name: "Keeper's Bane", text: "Every Keeper opens with one card fewer.", max: 1, elite: true },
 });
 export const KEEPER_BOON_IDS = Object.keys(KEEPER_BOONS) as KeeperBoonId[];
 
@@ -71,6 +93,10 @@ export type KeeperRun = {
     wins: number;
     battleProofs: string[];
     startedAt: number;
+    /** The Oath the run was sworn under; absent on runs from before Oaths (Oath 0). */
+    tier?: number;
+    /** Points earned so far; absent on runs from before scoring. */
+    score?: number;
 };
 
 export type KeeperPathRecord = {
@@ -79,6 +105,10 @@ export type KeeperPathRecord = {
     best: number;
     /** UTC day (YYYY-MM-DD) a completed run last paid Chronicle Points. */
     paidDay?: string;
+    /** Highest Oath cleared. Absent: Oath 0 if there is any clear, else none. */
+    oath?: number;
+    /** Highest run score. */
+    bestScore?: number;
     run: KeeperRun | null;
 };
 
@@ -87,16 +117,50 @@ export type KeeperRunModifiers = {
     keeperLifePenalty: number;
     extraOpeningCards: number;
     vanguard: boolean;
+    /** Cards the opponent returns from its opening hand (Keeper's Bane). */
+    keeperHandPenalty: number;
 };
 
+const boonCount = (boons: KeeperRun["boons"], id: KeeperBoonId) =>
+    Math.max(0, Math.min(KEEPER_BOONS[id].max, Math.floor(Number(boons[id]) || 0)));
+
 export function keeperRunModifiers(boons: KeeperRun["boons"]): KeeperRunModifiers {
-    const count = (id: KeeperBoonId) => Math.max(0, Math.min(KEEPER_BOONS[id].max, Math.floor(Number(boons[id]) || 0)));
     return {
-        playerLifeBonus: count("reserve") * 1_000,
-        keeperLifePenalty: count("pressure") * 1_000,
-        extraOpeningCards: count("insight"),
-        vanguard: count("vanguard") > 0,
+        playerLifeBonus: boonCount(boons, "reserve") * 1_000,
+        keeperLifePenalty: boonCount(boons, "pressure") * 1_000,
+        extraOpeningCards: boonCount(boons, "insight"),
+        vanguard: boonCount(boons, "vanguard") > 0,
+        keeperHandPenalty: boonCount(boons, "bane"),
     };
+}
+
+/** A run's Oath, clamped; runs from before Oaths are Oath 0. */
+export function keeperRunTier(run: Pick<KeeperRun, "tier">): number {
+    return Math.max(0, Math.min(KEEPER_MAX_OATH, Math.floor(Number(run.tier) || 0)));
+}
+
+/** What a run's Oath does to one duel. `boss` is an act's Keeper. */
+export function keeperOathModifiers(tier: number, boss: boolean): { opponentLifeBonus: number; opponentExtraCards: number } {
+    return {
+        opponentLifeBonus: (tier >= 1 && boss ? 1_000 : 0) + (tier >= 2 ? 1_000 : 0),
+        opponentExtraCards: tier >= 5 && boss ? 1 : 0,
+    };
+}
+
+/** Most Resolve the run can hold. */
+export function keeperMaxResolve(run: Pick<KeeperRun, "boons">): number {
+    return KEEPER_PATH_RESOLVE + boonCount(run.boons, "ironResolve");
+}
+
+/** Highest Oath cleared, or -1 before any clear. Old records count their clears as Oath 0. */
+export function keeperOathCleared(record: KeeperPathRecord): number {
+    if (Number.isFinite(record.oath)) return Math.max(-1, Math.min(KEEPER_MAX_OATH, Math.floor(record.oath!)));
+    return record.clears > 0 ? 0 : -1;
+}
+
+/** Highest Oath a new run may be sworn under. */
+export function keeperOathUnlocked(record: KeeperPathRecord): number {
+    return Math.min(KEEPER_MAX_OATH, keeperOathCleared(record) + 1);
 }
 
 export function emptyKeeperPath(): KeeperPathRecord {
@@ -116,6 +180,8 @@ export function keeperPathOf(character: Record<string, unknown>): KeeperPathReco
         clears: Math.max(0, Math.floor(Number(source.clears) || 0)),
         best: Math.max(0, Math.floor(Number(source.best) || 0)),
         ...(typeof source.paidDay === "string" ? { paidDay: source.paidDay } : {}),
+        ...(Number.isFinite(source.oath) ? { oath: Math.max(-1, Math.min(KEEPER_MAX_OATH, Math.floor(source.oath as number))) } : {}),
+        ...(Number.isFinite(source.bestScore) ? { bestScore: Math.max(0, Math.floor(source.bestScore as number)) } : {}),
         run,
     };
 }
@@ -132,9 +198,17 @@ export function keeperReachableNodes(run: KeeperRun): KeeperNode[] {
     return from.links.map((id) => keeperNode(run, id)).filter((node): node is KeeperNode => !!node);
 }
 
-/** Three boons for a Shrine or an Elite, seeded by the run and the node so a reload offers the same three. */
+/**
+ * The boons a Shrine or an Elite offers, seeded by the run and the node so a
+ * reload offers the same ones. An Elite's offer leads with an elite boon while
+ * one is left; Second Wind is offered only when Resolve is down. Three boons,
+ * or two from Oath 4.
+ */
 export function keeperBoonOffer(run: KeeperRun, nodeId: string): KeeperBoonId[] {
-    const open = KEEPER_BOON_IDS.filter((id) => (run.boons[id] ?? 0) < KEEPER_BOONS[id].max);
+    const elite = keeperNode(run, nodeId)?.kind === "elite";
+    const open = KEEPER_BOON_IDS.filter((id) => (run.boons[id] ?? 0) < KEEPER_BOONS[id].max
+        && (elite || !KEEPER_BOONS[id].elite)
+        && (id !== "secondWind" || run.resolve < keeperMaxResolve(run)));
     let state = (run.seed ^ hashString(nodeId)) >>> 0;
     const next = () => {
         state = (state + 0x6d2b79f5) >>> 0;
@@ -148,8 +222,16 @@ export function keeperBoonOffer(run: KeeperRun, nodeId: string): KeeperBoonId[] 
         const j = Math.floor(next() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return pool.slice(0, 3);
+    const rare = pool.findIndex((id) => KEEPER_BOONS[id].elite);
+    if (elite && rare > 0) pool.unshift(...pool.splice(rare, 1));
+    return pool.slice(0, keeperRunTier(run) >= 4 ? 2 : 3);
 }
+
+/** An offer, or null when nothing is left to offer, so the run can never wait on an empty choice. */
+const offerOrNull = (run: KeeperRun, nodeId: string) => {
+    const offer = keeperBoonOffer(run, nodeId);
+    return offer.length ? offer : null;
+};
 
 export function hashString(value: string): number {
     let hash = 2166136261;
@@ -166,7 +248,7 @@ export function chooseKeeperNode(record: KeeperPathRecord, nodeId: string): Outc
     if (!run || !keeperReachableNodes(run).some((node) => node.id === nodeId)) return unchanged(record);
     const node = keeperNode(run, nodeId)!;
     if (node.kind === "shrine") {
-        return { record: { ...record, run: { ...run, position: node.id, current: null, boonOffer: keeperBoonOffer(run, node.id) } }, changed: true };
+        return { record: { ...record, run: { ...run, position: node.id, current: null, boonOffer: offerOrNull(run, node.id) } }, changed: true };
     }
     return { record: { ...record, run: { ...run, current: node.id } }, changed: true };
 }
@@ -176,7 +258,9 @@ export function chooseKeeperBoon(record: KeeperPathRecord, boonId: string): Outc
     if (!run?.boonOffer || !run.boonOffer.includes(boonId as KeeperBoonId)) return unchanged(record);
     const id = boonId as KeeperBoonId;
     const boons = { ...run.boons, [id]: Math.min(KEEPER_BOONS[id].max, (run.boons[id] ?? 0) + 1) };
-    return { record: { ...record, run: { ...run, boons, boonOffer: null } }, changed: true };
+    // Second Wind and Iron Resolve each give back one Resolve when taken.
+    const resolve = id === "secondWind" || id === "ironResolve" ? Math.min(keeperMaxResolve({ boons }), run.resolve + 1) : run.resolve;
+    return { record: { ...record, run: { ...run, boons, resolve, boonOffer: null } }, changed: true };
 }
 
 export function abandonKeeperRun(record: KeeperPathRecord): Outcome {
@@ -224,21 +308,31 @@ export function settleKeeperFight(
     const finished = node.kind === "boss" && node.act === KEEPER_PATH_ACTS - 1;
     const day = new Date(now).toISOString().slice(0, 10);
     const pays = finished && record.paidDay !== day;
+    const tier = keeperRunTier(run);
+    const resolve = node.kind === "elite" ? Math.min(keeperMaxResolve(run), run.resolve + 1) : run.resolve;
+    const score = Math.max(0, Math.floor(Number(run.score) || 0))
+        + (node.kind === "elite" ? KEEPER_SCORE.elite : node.kind === "boss" ? KEEPER_SCORE.boss : KEEPER_SCORE.fight)
+        + (finished ? resolve * KEEPER_SCORE.resolveLeft + tier * KEEPER_SCORE.perOath : 0);
     const nextRun: KeeperRun = {
         ...run,
         wins,
+        score,
         position: node.id,
         current: null,
         battleProofs,
         status: finished ? "won" : "active",
-        resolve: node.kind === "elite" ? Math.min(KEEPER_PATH_RESOLVE, run.resolve + 1) : run.resolve,
-        boonOffer: node.kind === "elite" && !finished ? keeperBoonOffer(run, node.id) : null,
+        resolve,
+        boonOffer: null,
     };
+    if (node.kind === "elite" && !finished) nextRun.boonOffer = offerOrNull(nextRun, node.id);
+    const oath = finished ? Math.max(keeperOathCleared(record), tier) : record.oath;
     return {
         record: {
             clears: record.clears + (finished ? 1 : 0),
             best: Math.max(record.best, wins),
             ...(pays ? { paidDay: day } : record.paidDay ? { paidDay: record.paidDay } : {}),
+            ...(oath !== undefined ? { oath } : {}),
+            bestScore: Math.max(record.bestScore ?? 0, score),
             run: nextRun,
         },
         changed: true,
