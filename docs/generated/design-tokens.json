@@ -3219,7 +3219,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/28-desktop-scaling.css",
-            "line": 879
+            "line": 878
           },
           {
             "source": "shinobij.client/src/styles/index/29-clan-exchange-storefront.css",
@@ -3420,7 +3420,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
-            "line": 606
+            "line": 586
           },
           {
             "source": "shinobij.client/src/styles/index/15-world-map-territory.css",
@@ -3428,15 +3428,15 @@
           },
           {
             "source": "shinobij.client/src/styles/index/21-pet-arena-fx.css",
-            "line": 226
+            "line": 183
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 912
+            "line": 711
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 1172
+            "line": 971
           },
           {
             "source": "shinobij.client/src/styles/index/39-sector-world.css",
@@ -4372,7 +4372,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
-            "line": 258
+            "line": 243
           },
           {
             "source": "shinobij.client/src/styles/index/17-shop-inventory-loadout.css",
@@ -4510,7 +4510,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/11-sector-explore-village-themes.css",
-            "line": 47
+            "line": 42
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -4580,7 +4580,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 238
+            "line": 41
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-refined.css",
@@ -4711,11 +4711,11 @@
           },
           {
             "source": "shinobij.client/src/styles/index/28-desktop-scaling.css",
-            "line": 717
+            "line": 716
           },
           {
             "source": "shinobij.client/src/styles/index/28-desktop-scaling.css",
-            "line": 861
+            "line": 860
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
@@ -5050,7 +5050,7 @@
           },
           {
             "source": "shinobij.client/src/styles/index/22-pet-battle-sprites.css",
-            "line": 464
+            "line": 267
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
