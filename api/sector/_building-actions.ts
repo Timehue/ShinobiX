@@ -3,10 +3,10 @@ import { buildingStandsRestored, restoredPay, workshopFeeFor } from './_restored
 import { planSelectedCraftIngredients } from '../../shared/crafting-recipes.js';
 import { buildingHasService, sectorBuilding } from '../../shared/sector-buildings.js';
 import { BUILDING_REPAIR_INGREDIENTS, buildingCompanion, buildingCourierRoute, buildingRecipeTrust, buildingRegisterEntries, buildingTeaClosure, buildingWorkshopRecipes, buildingWorkView } from '../../shared/sector-building-content.js';
-import { buildingContactProtocol, buildingFestivalTasks } from '../../shared/sector-building-stories.js';
+import { ARCHIVE_MATCHES, buildingContactProtocol, buildingFestivalTasks } from '../../shared/sector-building-stories.js';
 import { BUILDING_DELIVERY_DAILY_CAP, BUILDING_RECEIPT_LIMIT, BUILDING_REPAIR_REWARDS, BUILDING_RESTORATION_TARGETS, BUILDING_RUIN_INTACT_MS, buildingDay, buildingStanding, readBuildingProgress, readSharedBuilding } from '../../shared/sector-building-state.js';
 import type { BuildingAction, BuildingPoint, BuildingReceipt, BuildingReward, BuildingWorkOrder, SectorBuildingProgress, SharedBuildingState } from '../../shared/sector-building-types.js';
-import { applyCafeteriaMeal, CAFETERIA_MEALS } from '../player/_cafeteria.js';
+import { applyCafeteriaMeal, CAFETERIA_MEALS, kitchenMealRecovery } from '../player/_cafeteria.js';
 import { inventoryGrowthBlock } from '../_inventory-capacity.js';
 
 type Character = Record<string, unknown>;
@@ -53,7 +53,10 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
         if(kind==='courier'&&state.deliveriesToday>=BUILDING_DELIVERY_DAILY_CAP)return refuse('You have completed all three paid deliveries for today.');
         if(kind==='intelligence'&&standing.intelDay===state.day)return refuse('The contact has already settled your handoff today.');
         if(kind==='intelligence'&&(standing.suspicionUntil??0)>ctx.now)return refuse('The contact is keeping the window shuttered until the suspicion passes.');
-        if(kind==='festival'&&standing.festivalDay===state.day)return refuse('Your festival participation has already been recorded today.');
+        const practice = kind === 'festival' && building.id === 'festival-steps-house' &&
+            (action.choice === 'mirror' || action.choice === 'cross' || action.choice === 'opening') ? action.choice : undefined;
+        if (practice && !standing.festivalDay) return refuse('Perform the opening routine with Mina first.');
+        if(kind==='festival'&&!practice&&standing.festivalDay===state.day)return refuse('Your festival participation has already been recorded today.');
         if(kind==='watch'&&standing.watchDay===state.day)return refuse('Your paid watch round at this post is complete for today.');
         if(kind==='tea'&&(standing.teaUntil??0)>ctx.now)return refuse('The host is still tending your last tea service. Come back after the next kettle round.');
         if(kind==='repair'){
@@ -65,12 +68,14 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
             materials=plan;for(const[id,count]of Object.entries(plan))next=removeOwned(next,id,count);
         }
         if(kind==='tea'){
+            if (building.id === 'lower-road-kitchen' && !Object.values(kitchenMealRecovery(next)).some(Boolean))
+                return refuse('Your HP, chakra, and stamina are full. Keep your ryo for the next journey.');
             if(positive(next.ryo)<30)return refuse('Tea and a short rest cost 30 ryo.');
             next={...next,ryo:positive(next.ryo)-30};standing.teaUntil=ctx.now+15*60_000;
         }
         const route=kind==='courier'?buildingCourierRoute(building):undefined;
         if(kind==='courier'&&route?.length!==2)return refuse('This relay has no verified onward route.');
-        const order:BuildingWorkOrder={id:ctx.orderId,buildingId:building.id,kind,startedAt:ctx.now,stepAt:ctx.now,step:0,day:state.day,...(materials?{materials}:{}),...(route?{route}:{}),...(kind==='intelligence'?{protocol:buildingContactProtocol(building.id,ctx.now)}:{}),...(kind==='watch'?{watchStage:shared.stage}:{}),...(buildingStandsRestored(building,shared)?{restored:true}:{}),observations:[]};
+        const order:BuildingWorkOrder={id:ctx.orderId,buildingId:building.id,kind,...(practice ? {practice} : {}),startedAt:ctx.now,stepAt:ctx.now,step:0,day:state.day,...(materials?{materials}:{}),...(route?{route}:{}),...(kind==='intelligence'?{protocol:buildingContactProtocol(building.id,ctx.now)}:{}),...(kind==='watch'?{watchStage:shared.stage}:{}),...(buildingStandsRestored(building,shared)?{restored:true}:{}),observations:[]};
         state.active=order;
         message=kind==='repair'?'The keeper has set aside your exact materials. Your three work steps can be resumed after reconnecting.'
             :kind==='courier'?'The clerk gives you a sealed pouch and names the two receiving relays. Follow the stamped route.'
@@ -96,11 +101,13 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
                 message='The handoff has been exposed. The contact shutters the window for five minutes. No reward is paid; the personal story ledger is unchanged.';
             }
         }
-        if(!message&&active.kind==='festival'&&action.choice!==buildingFestivalTasks(building.id)[active.step]?.choice){
+        if(!message&&active.kind==='festival'&&action.choice!==buildingFestivalTasks(building.id, active.practice)[active.step]?.choice){
             if(!work.choices?.some(choice=>choice.id===action.choice))return refuse('Choose one of the keeper’s preparation steps.');
+            if (building.id === 'festival-steps-house') return refuse(`Mina pauses at beat ${active.step + 1}. Try “${work.actionLabel}” to pick up there.`);
             state.active={...active,step:0,stepAt:ctx.now};message='The keeper resets the practice. Begin again with the first instruction; no supplies or rewards have changed.';
         }else if(!message){
-            const observation=active.kind==='watch'?`${work.target.label} — ${ctx.conditions??'conditions not included in this report'}`:work.target.label;
+            const observedAt = building.id === 'south-watch-post' ? ` (${new Date(ctx.now).toISOString()})` : '';
+            const observation=active.kind==='watch'?`${work.target.label}${observedAt} — ${ctx.conditions??'conditions not included in this report'}`:work.target.label;
             if(!work.final){state.active={...active,step:active.step+1,stepAt:ctx.now,observations:[...active.observations??[],observation]};message=`${work.target.label} is recorded. Continue with the next step.`;}
             else{
                 if(active.kind==='repair'){
@@ -133,6 +140,8 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
                     message='The watch keeper files your crossing report. The next visitor can read the report at this post.';
                 }else if(active.kind==='intelligence'){
                     standing.intelDay=state.day;standing.trust=Math.min(100,standing.trust+3);reward.ryo=restoredPay(100,!!active.restored);message='The seal reaches the speaking window intact. The contact records the kept trust and settles the handoff.';
+                }else if(active.kind==='festival' && active.practice){
+                    message='Mina bows. You finished the practice routine.';
                 }else if(active.kind==='festival'){
                     standing.festivalDay=state.day;standing.trust=Math.min(100,standing.trust+2);reward.ryo=restoredPay(60,!!active.restored);title('Sunscar Participant');message='The keeper records your completed festival duty. All borrowed practice equipment is returned and the public approach is clear for the next group.';
                 }else if(active.kind==='tea'){
@@ -149,6 +158,10 @@ export function reduceBuildingAction(character:Character,action:BuildingAction,r
         if(!requireService('survey')||!building.evidence?.length)return refuse('There is no field investigation at this frontage.');
         const survey=standing.survey??{step:0,evidence:[]};if(survey.recordedAt||survey.step>=building.evidence.length)return refuse('The evidence is already collected. Return to the keeper to record the account.');
         if(action.step!==survey.step)return refuse('This evidence step has changed. Check your field notes.');
+        if (building.id === 'esplanade-record-house') {
+            const match = ARCHIVE_MATCHES[survey.step];
+            if (action.choice !== match.choice) return refuse(match.hint);
+        }
         const evidence=building.evidence[survey.step];standing.survey={...survey,step:survey.step+1,evidence:[...survey.evidence,evidence.label]};
         message=`${evidence.label} is entered in your field notes. A Chronicle account still needs the keeper’s review.`;
     }else if(action.action==='record'){
