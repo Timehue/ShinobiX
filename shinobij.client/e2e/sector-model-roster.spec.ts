@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import {test,expect,type Page} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -153,7 +154,7 @@ for(let start=0; start<catalog.length; start+=6){
             await expect(observer).not.toHaveClass(/has-sector-model/);
             await Promise.all(markers.map(async (marker, i) => {
                 const still = marker.locator('.world-standing-figure');
-                await expect(still).toHaveAttribute('src', '/world-figures/v1/cinderhold-' + npcs[i]!.id + '.webp');
+                await expect(still).toHaveAttribute('src', worldStandingFigureUrl('cinderhold-' + npcs[i]!.id));
                 await expect(still).toBeVisible();
                 await expect.poll(() => still.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
                 await expect(marker).not.toHaveClass(/has-sector-model/);
@@ -164,7 +165,7 @@ for(let start=0; start<catalog.length; start+=6){
         await Promise.all(markers.map(marker=>expect(marker).toHaveClass(/has-sector-model/,{timeout:30_000})));
         await expect(observer).toHaveClass(/has-sector-model/, {timeout: 30_000});
         const unpinned = page.locator('.continuous-world-peer').filter({has:page.getByText(standingOnly,{exact:true})});
-        await expect(unpinned.locator('.world-standing-figure')).toHaveAttribute('src', '/world-figures/v1/cinderhold-' + standingOnly + '.webp');
+        await expect(unpinned.locator('.world-standing-figure')).toHaveAttribute('src', worldStandingFigureUrl('cinderhold-' + standingOnly));
         await expect(unpinned).not.toHaveClass(/has-sector-model/);
         const stride = unpinned.locator('.resident-stride');
         const nativeFrames = await stride.evaluateHandle(strip => {

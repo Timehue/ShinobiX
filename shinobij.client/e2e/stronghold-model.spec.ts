@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -69,7 +70,7 @@ test('the lightweight stronghold shows standing players and a village defender',
     for (const [selector, kind] of [['.stronghold-player', 'starter-two'], ['.stronghold-peer', 'starter-one'],
         ['.stronghold-hush-station', 'moonshadow-defender']]) {
         const image = page.locator(selector + ' .world-standing-figure');
-        await expect(image).toHaveAttribute('src', '/world-figures/v1/' + kind + '.webp');
+        await expect(image).toHaveAttribute('src', worldStandingFigureUrl(kind));
         await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
     }
     await expect(page.locator('.sector-model-figure')).toHaveCount(0);

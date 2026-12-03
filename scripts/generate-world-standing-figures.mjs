@@ -5,6 +5,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
+import { standingFigureRevision } from './world-standing-revision.mjs';
 
 const client = new URL('../shinobij.client/', import.meta.url);
 const pins = new URL('src/data/sector-models/', client);
@@ -150,5 +151,15 @@ if (withCinderhold) {
         } else {
             await writeFile(index, ids);
         }
+    }
+}
+
+if (!destination) {
+    const index = new URL('../shared/world-standing-revision.json', client);
+    const revision = await standingFigureRevision(output);
+    if (check) {
+        if (JSON.parse(await readFile(index, 'utf8')) !== revision) throw Error('Stale standing figure revision');
+    } else {
+        await writeFile(index, JSON.stringify(revision) + '\n');
     }
 }
