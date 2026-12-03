@@ -53,17 +53,36 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
     await expect(opener).toBeVisible();
     if(input==='keyboard'){await opener.focus();await opener.press('Enter');}
     else{
-        // The upper frontage stays clear of the player and staff at its feet.
-        // Exercise real pointer/touch dispatch, without force or synthetic clicks.
-        // A phone shows ~7 tiles around the player. Tap the part of the frontage on screen,
-        // and only walk up when too little of it is (a walk would leave an evidence point).
-        const shown=async()=>{const box=(await opener.boundingBox())!,world=page.locator('.continuous-world-map'),map=await world.count()?(await world.boundingBox())!:{x:0,y:0,...page.viewportSize()!};
-            const left=Math.max(box.x,map.x+12),right=Math.min(box.x+box.width,map.x+map.width-12),top=Math.max(box.y,map.y+12),bottom=Math.min(box.y+box.height,map.y+map.height-12);
-            return{box,left,right,top,bottom,usable:right-left>=24&&bottom-top>=24};};
-        let view=await shown();if(!view.usable){await walkUntilOnMap(page,opener);view=await shown();}
-        const {box}=view;expect(box).not.toBeNull();
-        const position={x:(view.left+view.right)/2-box.x,y:Math.min(view.bottom-box.y-2,Math.max(2,box.height*.2,view.top-box.y))};
-        if(test.info().project.use.hasTouch)await opener.tap({position});else await opener.click({position});
+        // The follow camera can move after a counter closes. Recheck the visible
+        // frontage before each real tap, including clipping by the screen and HUD.
+        const frontage = () => opener.evaluate(node => {
+            const box = node.getBoundingClientRect();
+            const map = node.closest('.continuous-world-map')?.getBoundingClientRect();
+            const left = Math.max(0, map?.left ?? 0, box.left) + 2;
+            const right = Math.min(innerWidth, map?.right ?? innerWidth, box.right) - 2;
+            const top = Math.max(0, map?.top ?? 0, box.top) + 2;
+            const bottom = Math.min(innerHeight, map?.bottom ?? innerHeight, box.bottom) - 2;
+            if (left >= right || top >= bottom) return null;
+            for (const row of [.2, .5, .8]) {
+                for (const col of [.5, .25, .75]) {
+                    const x = left + (right - left) * col, y = top + (bottom - top) * row;
+                    if (node.contains(document.elementFromPoint(x, y))) {
+                        return {x: x - box.left - node.clientLeft, y: y - box.top - node.clientTop};
+                    }
+                }
+            }
+            return null;
+        });
+        await expect(async () => {
+            let position = await frontage();
+            if (!position) {
+                await walkUntilOnMap(page, opener);
+                position = await frontage();
+            }
+            if (!position) throw new Error(`No visible frontage for ${b.name}`);
+            if (test.info().project.use.hasTouch) await opener.tap({position, timeout: 2000});
+            else await opener.click({position, timeout: 2000});
+        }).toPass({timeout: 30_000});
     }
     const counter=page.getByRole('dialog',{name:b.name,exact:true});
     if(b.kind==='village'){
