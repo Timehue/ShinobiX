@@ -114,6 +114,12 @@ export function cafeteriaMeal(id: unknown): CafeteriaMeal | null {
     return CAFETERIA_MEALS[key] ?? null;
 }
 
+export function kitchenMealRecovery(character: Record<string, unknown>) {
+    const meal = applyCafeteriaMeal(character, {...CAFETERIA_MEALS['small-ramen'], cost: 0});
+    const gain = (pool: string) => meal.ok ? Math.max(0, Number(meal.character[pool]) - (Number(character[pool]) || 0)) : 0;
+    return { hp: gain('hp'), chakra: gain('chakra'), stamina: gain('stamina') };
+}
+
 export function applyCafeteriaMeal(
     character: Record<string, unknown>,
     meal: CafeteriaMeal,

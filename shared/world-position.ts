@@ -63,5 +63,5 @@ export function createWorldPositionModel(layoutVersion: string, nodes: ReadonlyM
         }
         return best <= budget + 1e-8 ? best : null;
     };
-    return { read, point, location, fallback, distanceWithin };
+    return { nodes, read, point, location, fallback, distanceWithin };
 }

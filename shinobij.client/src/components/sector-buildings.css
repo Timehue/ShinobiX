@@ -25,6 +25,10 @@ main.tile-scene:has(.story-field-journal.is-open)>.sector-building-work-chip{vis
 .building-counter-modal .building-counter button{transform:none}
 .building-work-history article,.building-recorded-account{padding:12px;border:1px solid #b39a6044;background:var(--sj-surface-low);border-radius:5px;margin:10px 0}
 .building-work-history h4,.building-recorded-account h4{margin:0 0 6px;color:var(--sj-gold-bright)}
+.building-activity{margin:12px 0;padding:12px;border:1px solid #b39a605c;border-radius:6px}
+.building-activity h3{margin:0 0 8px}
+.building-activity select{max-width:100%;min-height:44px}
+.sector-building-name small{display:block;font:inherit}
 .building-relationship{padding:0 0 10px;border-bottom:1px solid #b39a6033}.building-relationship ul{padding-left:20px}
 .building-counter blockquote{border-left:2px solid #b39a60;padding:8px 14px;margin:14px 0;font-style:italic}
 .building-counter-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:0 0 12px;border-bottom:1px solid #b39a604d}
