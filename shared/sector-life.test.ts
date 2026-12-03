@@ -10,6 +10,16 @@ import { COURIER_REST_MS } from './sector-life-courier.js';
 import {DOCK_SHIPMENT_SCENARIO,DOCK_SHIPMENT_SITES} from './sector-dock-shipment.js';
 
 const now = 100 * LIFE_WINDOW_MS + 60_000;
+test('road clerks pause briefly at each end of a working round and rest overnight', () => {
+    for (const sector of [46, 51]) {
+        const resident = lifeActorsAt(sector, 12 * WORLD_HOUR_MS, 'clear')[0];
+        const frames = resident.motion!.frames;
+        const pauses = frames.slice(1).flatMap(([time, tile], i) =>
+            tile === frames[i][1] ? [[tile, time - frames[i][0]]] : []);
+        assert.deepEqual(pauses, [[resident.workTile, 9000], [resident.restTile, 6000]]);
+        assert.equal(lifeActorsAt(sector, 22 * WORLD_HOUR_MS, 'clear')[0].motion, undefined);
+    }
+});
 test('a moving resident forecasts one arrival tile throughout a timed leg', () => {
     const actor = {restTile: 64, motion: {start: 0, frames: [[0,64],[1000,65],[2000,65],[3000,53]] as const}};
     assert.deepEqual(lifeActorPosition(46,actor,500), {col:4.5,row:5,walking:true});

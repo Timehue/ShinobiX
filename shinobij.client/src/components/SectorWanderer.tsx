@@ -485,7 +485,7 @@ export function SectorWanderer({
             >
                 {bubble && <span className="sector-wanderer-bubble">{bubble}</span>}
                 <span className="sector-avatar-shadow" />
-                {modelKind && modelArtBase && <SectorModelFigure key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
+                {modelKind && modelArtBase && <SectorModelFigure idleAtPost key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">

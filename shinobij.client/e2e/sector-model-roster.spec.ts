@@ -164,9 +164,20 @@ for(let start=0; start<catalog.length; start+=6){
         }
         await Promise.all(markers.map(marker=>expect(marker).toHaveClass(/has-sector-model/,{timeout:30_000})));
         await expect(observer).toHaveClass(/has-sector-model/, {timeout: 30_000});
+        // Idle presence updates can stop once the server position settles. The painted
+        // residents should still breathe between packets, while player avatars stay still.
+        await Promise.all(markers.map(async marker => {
+            const canvas = marker.locator('[data-resting-at-post] canvas');
+            await expect(canvas).toHaveCSS('animation-name', 'npc-at-rest');
+            const transform = () => canvas.evaluate(surface => getComputedStyle(surface).transform);
+            const initial = await transform();
+            await expect.poll(transform).not.toBe(initial);
+        }));
+        await expect(observer.locator('[data-resting-at-post]')).toHaveCount(0);
         const unpinned = page.locator('.continuous-world-peer').filter({has:page.getByText(standingOnly,{exact:true})});
         await expect(unpinned.locator('.world-standing-figure')).toHaveAttribute('src', worldStandingFigureUrl('cinderhold-' + standingOnly));
         await expect(unpinned).not.toHaveClass(/has-sector-model/);
+        await expect(unpinned.locator('.world-standing-figure')).toHaveCSS('animation-name', 'npc-at-rest');
         const stride = unpinned.locator('.resident-stride');
         const nativeFrames = await stride.evaluateHandle(strip => {
             const image = strip.querySelector('img')!;

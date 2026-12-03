@@ -52,6 +52,14 @@ function routeFor(id: string, homeTile: number, walkable?: (tile: number) => boo
     const near = reach(home, first, walkable);
     const turn = (hash & 4) === 0 ? { col: near.col, row: second.row } : { col: second.col, row: near.row };
     const far = reach(near, turn, walkable);
+    // Both preferred directions can be blocked even with open ground beside the post.
+    if (near === home && far === home) {
+        for (const [dc, dr] of [[-horizontal, 0], [0, -vertical], [horizontal, 0], [0, vertical]]) {
+            const beside = { col: home.col + dc, row: home.row + dr };
+            if (beside.col === clampInterior(beside.col) && beside.row === clampInterior(beside.row)
+                && walkable(beside.row * GRID + beside.col)) return [home, beside, home];
+        }
+    }
     return [home, near, far, near, home];
 }
 

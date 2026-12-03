@@ -235,9 +235,11 @@ export function lifeActorsAt(sector: number, now: number, weather: string, met: 
 function residentMotion(sector:number,actor:LifeActor):LifeMotion|undefined {
     if(actor.atRest||actor.restTile===actor.workTile)return;
     const path=lifeStopPath(sector,actor.restTile,actor.workTile)??[actor.restTile],travel=(path.length-1)*3000;
-    return {start:-actor.id.length*7000,repeat:travel*2+44_000,frames:[
+    const workPause = 9_000, homePause = 6_000;
+    const repeat = travel * 2 + workPause + homePause;
+    return {start:-actor.id.length*7000,repeat,frames:[
         ...path.map((tile,i)=>[i*3000,tile] as const),
-        ...[...path].reverse().map((tile,i)=>[travel+26_000+i*3000,tile] as const),
-        [travel*2+44_000,actor.restTile],
+        ...[...path].reverse().map((tile,i)=>[travel+workPause+i*3000,tile] as const),
+        [repeat,actor.restTile],
     ]};
 }

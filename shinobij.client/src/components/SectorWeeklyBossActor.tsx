@@ -228,7 +228,7 @@ export function SectorWeeklyBossActor({
                 onClick={() => onEngageRef.current()}
                 style={{ filter: "drop-shadow(0 0 10px rgba(236,91,56,.85))", ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
             >
-                {modelKind && modelArtBase && <SectorModelFigure key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
+                {modelKind && modelArtBase && <SectorModelFigure idleAtPost key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-shadow" />
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
