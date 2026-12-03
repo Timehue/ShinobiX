@@ -153,13 +153,11 @@
 .wild-binding-overlay:not(.is-binding) .wild-binding-capture-scene { --card: clamp(172px, min(30vw, 31dvh), 244px); --mid: calc(56px + var(--card) / 2); height: calc(80px + var(--card) * 1.2); overflow-x: clip; }
 .wild-binding-overlay:not(.is-binding) .wild-binding-capture-pet { top: 56px; width: var(--card); }
 .wild-binding-overlay.is-failed .wild-binding-capture-pet img { object-fit: cover; border-radius: 14px; filter: none; box-shadow: 0 0 0 1px #fff1cf8c, 0 0 0 5px #0a1820, 0 0 0 6px var(--rarity), 0 24px 46px #000b; }
-.wild-binding-overlay:not(.is-binding) .wild-binding-capture-pet::before { inset: -14%; background: radial-gradient(circle, color-mix(in srgb, var(--rarity) 50%, transparent), transparent 66%); filter: blur(24px); }
+.wild-binding-overlay:not(.is-binding) .wild-binding-capture-pet::before { inset: -15%; background: radial-gradient(ellipse, #fff1cf63, color-mix(in srgb, var(--rarity) 30%, transparent) 42%, transparent 70%); filter: blur(24px); }
 .wild-binding-overlay.is-failed .wild-binding-capture-pet::after { content: ''; position: absolute; inset: 7px; border: 1px solid #fff0cd47; border-radius: 9px; }
-.wild-binding-overlay.is-success .wild-binding-capture-pet::before { inset: -15%; background: radial-gradient(ellipse, #fff1cf63, color-mix(in srgb, var(--rarity) 30%, transparent) 42%, transparent 70%); }
-.wild-binding-overlay.is-success .wild-binding-capture-horizon { top: calc(var(--mid) + var(--card) * .30); bottom: auto; width: var(--card); height: calc(var(--card) * .13); border-radius: 50%; background: radial-gradient(ellipse, #080b10a3 8%, color-mix(in srgb, var(--rarity) 34%, transparent) 48%, transparent 72%); }
-.wild-binding-actor { position: absolute; inset: -12%; overflow: hidden; display: grid; place-items: center; filter: drop-shadow(0 4px 4px #080b10aa); }
-.wild-binding-model { position: absolute; inset: -18%; pointer-events: none; opacity: 0; }
-.wild-binding-model[data-ready="true"] { opacity: 1; }
+.is-success .wild-binding-capture-horizon { top: calc(var(--mid) + var(--card) * .30); width: var(--card); height: calc(var(--card) * .13); background: radial-gradient(ellipse, #080b10a3, transparent 72%); }
+.wild-binding-actor { position: absolute; inset: -12%; overflow: hidden; display: grid; place-items: center; }
+.wild-binding-model { position: absolute; inset: -18%; pointer-events: none; }
 .wild-binding-actor[data-chromatic] { filter: saturate(1.35) hue-rotate(24deg) drop-shadow(0 0 6px #bc89ff99); }
 /* Four front-facing idle poses share one transparent strip. */
 .wild-binding-actor .wild-binding-actor-sheet { position: absolute; top: 0; left: 0; width: 400%; height: 100%; max-width: none; max-height: none; filter: none; animation: bind-companion-idle 1.2s steps(4, jump-none) infinite; }
