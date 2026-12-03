@@ -110,9 +110,11 @@ export function buildingWorkView(order: BuildingWorkOrder): BuildingWorkView | u
                 [...(protocol?Object.entries(CONTACT_PROTOCOLS).map(([id,p])=>({id:`handoff-${id}`,label:p.label})):[{id:'quiet-handoff',label:'Use the speaking window'}]),{id:'public-handoff',label:'Call the contact into the road'}]:[{id:'observe',label:'Observe the contact marker'}]};
     }
     if(order.kind==='festival'){
-        const tasks=buildingFestivalTasks(building.id),task=tasks[order.step];if(!task)return;
+        const tasks=buildingFestivalTasks(building.id, order.practice),task=tasks[order.step];if(!task)return;
         return {order,target:point(building,building.id==='festival-welcome'?'Festival arrival duty':building.id==='festival-lantern-house'?'Lantern preparation':'Festival rehearsal',task.instruction),
-            instruction:`Step ${order.step+1} of ${tasks.length}. ${task.instruction}`,actionLabel:task.label,readyAt,final:order.step===tasks.length-1,
+            instruction:building.id === 'festival-steps-house'
+                ? `Mina demonstrates: ${tasks.map(beat => beat.label).join(' → ')}. Your turn, beat ${order.step + 1} of ${tasks.length}.`
+                : `Step ${order.step+1} of ${tasks.length}. ${task.instruction}`,actionLabel:task.label,readyAt:order.practice?order.stepAt:readyAt,final:order.step===tasks.length-1,
             choices:[...new Map(tasks.map(t=>[t.choice,{id:t.choice,label:t.label}])).values()]};
     }
     return {order,target:point(building,'A cup at the tea stop','Sit beside the kettle while the host tends the tea.'),instruction:'Take a short rest while the host finishes pouring. The warmth and a quiet mat restore HP, chakra and stamina as a small meal would.',actionLabel:'Thank the host and finish your rest',readyAt:order.startedAt+15_000,final:true};

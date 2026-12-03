@@ -253,6 +253,15 @@ test('sealed courier work follows both real road relays and resumes away from th
     await counter.screenshot({path:info.outputPath('courier-delivered-away-from-issuer.png')});
 });
 
+test('the South Watch Post invites the first patrol when its board is empty',async({page,request,context})=>{
+    const owner=await player(request,context,'south-watch-post');
+    await enterWorld(page,owner.building.sector);
+    const counter=await openCounter(page,owner.building.id);
+    await expect(counter).toContainText('The board is empty.');
+    await counter.getByRole('button',{name:'Take a patrol'}).click();
+    await expect(counter.locator('.building-current-work')).toContainText('Check the snow-road approach');
+});
+
 test('a physical ruin investigation keeps its evidence, testimony and unanswered question after reconnect',async({page,request,context},info)=>{
     test.setTimeout(300_000);const owner=await player(request,context,'esplanade-record-house');await enterWorld(page,owner.building.sector);
     for(let step=0;step<3;step++){
@@ -262,7 +271,11 @@ test('a physical ruin investigation keeps its evidence, testimony and unanswered
         if(await walk.isVisible()){
             await walk.click();await waitAt(page,target);counter=await openCounter(page,owner.building.id,false);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
         }
-        await counter.getByRole('button',{name:'Record this evidence',exact:true}).click();await expect(counter).toContainText(`${step+1} / 3 evidence`);await page.keyboard.press('Escape');
+        if (step === 0) {
+            await counter.getByRole('button',{name:'An unresolved household name'}).click();
+            await expect(counter.getByRole('alert')).toContainText('shelf cuts');
+        }
+        await counter.getByRole('button',{name:['Narrow record trays','More than one roof repair','An unresolved household name'][step],exact:true}).click();await expect(counter).toContainText(`${step+1} / 3 evidence`);await page.keyboard.press('Escape');
     }
     let counter=await openCounter(page,owner.building.id,false);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
     const back=counter.getByRole('button',{name:'Return to the keeper',exact:true});if(await back.isVisible()){
@@ -273,6 +286,14 @@ test('a physical ruin investigation keeps its evidence, testimony and unanswered
     counter=await openCounter(page,owner.building.id);await counter.getByRole('button',{name:'Field notes',exact:true}).click();
     await expect(counter.getByRole('heading',{name:'Recorded Chronicle account',exact:true})).toBeVisible();await expect(counter).toContainText('Which households used');
     await counter.screenshot({path:info.outputPath('retained-chronicle-evidence-account.png')});
+    await page.keyboard.press('Escape');
+    let yard=await openCounter(page,'esplanade-work-yard',false);
+    await yard.getByLabel('Supply recipe').selectOption('consum-cleansing-incense');
+    await yard.getByRole('button',{name:'Find Field Herb',exact:true}).click();
+    await expect(yard.getByRole('button',{name:'Walk to the gathering site'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    yard=await openCounter(page,'esplanade-work-yard');
+    await expect(yard.getByLabel('Supply recipe')).toHaveValue('consum-cleansing-incense');
 });
 
 test('tea completes existing recovery and the road book keeps its receipt after reconnect',async({page,request,context},info)=>{
@@ -319,10 +340,23 @@ test('regional workshop consumes exact existing ingredients without unlocking a 
     for(const[id,stock]of spent)expect(saved.character.itemStacks.find((s:{itemId:string})=>s.itemId===id)?.count??0).toBe(stock.owned-stock.count);
     await expect(counter.locator('.building-recipe-list article').nth(2).getByRole('button')).toBeDisabled();
     await counter.screenshot({path:info.outputPath('regional-workshop-crafted.png')});
+    await page.keyboard.press('Escape');
+    const shelter=await openCounter(page,'flower-pickers-shelter',false);
+    await shelter.getByRole('button',{name:'Find a patch',exact:true}).click();
+    const route=shelter.getByRole('button',{name:'Walk to the gathering site'});
+    const empty=shelter.getByRole('status').filter({hasText:'No patch is ready'});
+    await expect(route.or(empty)).toBeVisible();
+    if(await empty.isVisible())return;
+    const read=page.waitForResponse(response=>response.url().includes('guide=flower-pickers-shelter'));
+    await route.click();
+    const {lead}=await (await read).json();
+    if(!lead || await shelter.isVisible() && await shelter.getByText('The gathering conditions changed.',{exact:false}).count())return;
+    await expect(shelter).toBeHidden();
+    await waitAt(page,lead.target);
 });
 
 test('keeper workshop discloses the Pet Treat fee and refuses short ryo without spending inventory',async({page,request,context},info)=>{
-    const owner=await player(request,context,'stronghold-28',85,0,{ryo:319,inventory:[],itemStacks:[{itemId:'gather-river-fish',count:9},{itemId:'gather-field-herb',count:17}]});
+    const owner=await player(request,context,'stronghold-28',85,0,{hp:100,maxHp:100,chakra:100,maxChakra:100,stamina:100,maxStamina:100,ryo:319,inventory:[],itemStacks:[{itemId:'gather-river-fish',count:9},{itemId:'gather-field-herb',count:17}]});
     await enterWorld(page,owner.building.sector);
     const counter=await openCounter(page,owner.building.id);await counter.getByRole('button',{name:'Workshop',exact:true}).click();
     const recipes=(await world(request,owner)).buildings.find(b=>b.building.id===owner.building.id)!.recipes;
@@ -339,6 +373,10 @@ test('keeper workshop discloses the Pet Treat fee and refuses short ryo without 
     expect(after.character.itemStacks).toEqual(before.character.itemStacks);
     expect(after.character.sectorBuildings.receipts).toEqual(before.character.sectorBuildings.receipts);
     await counter.screenshot({path:info.outputPath('keeper-workshop-short-ryo.png')});
+    await page.keyboard.press('Escape');
+    const kitchen=await openCounter(page,'lower-road-kitchen',false);
+    await expect(kitchen.getByRole('button',{name:'Order a bowl'})).toBeDisabled();
+    await expect(kitchen).toContainText('30 ryo · served in 15 seconds');
 });
 
 test('festival premises have different duties and fit the crowded painted square',async({page,request,context},info)=>{
@@ -347,8 +385,24 @@ test('festival premises have different duties and fit the crowded painted square
         const owner=await player(request,context,id);await enterWorld(page,owner.building.sector);
         if(id==='festival-welcome')await page.screenshot({path:info.outputPath('festival-frontages-world.png'),fullPage:true});
         const counter=await openCounter(page,id);await counter.getByRole('button',{name:'Festival',exact:true}).click();await counter.getByRole('button',{name:'Accept this work',exact:true}).click();
+        if(id === 'festival-steps-house'){
+            await counter.getByRole('button',{name:'Step right',exact:true}).click();
+            await expect(counter.getByRole('alert')).toContainText('beat 1');
+        }
         for(const task of buildingFestivalTasks(id)){const next=counter.getByRole('button',{name:task.label,exact:true});await expect(next).toBeEnabled({timeout:20_000});await next.click();}
         await expect(counter).toContainText('No building order is active');expect((await world(request,owner)).progress.standing[id].festivalDay).toBeTruthy();
+        if(id === 'festival-steps-house'){
+            const paid=(await world(request,owner)).progress.rewardsToday;
+            await counter.getByRole('button',{name:'Welcome',exact:true}).click();
+            await counter.getByRole('button',{name:'Practice the mirror routine'}).click();
+            await counter.getByRole('button',{name:'Bow',exact:true}).click();
+            await expect(counter.locator('.building-current-work')).toContainText('beat 2 of 4');
+            await page.reload();await enterWorld(page,owner.building.sector);
+            await page.locator('.sector-building-work-chip').click();
+            for(const name of ['Step right','Step left','Bow'])await page.getByRole('dialog').getByRole('button',{name,exact:true}).click();
+            await expect(page.getByRole('dialog')).toContainText('You finished the practice routine');
+            expect((await world(request,owner)).progress.rewardsToday).toBe(paid);
+        }
         await counter.screenshot({path:info.outputPath(`${id}-duty-complete.png`)});await page.keyboard.press('Escape');
     }
 });

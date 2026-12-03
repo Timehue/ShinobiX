@@ -3,12 +3,23 @@ import { buildingStandsRestored, workshopFeeFor } from './_restored-perks.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { SUPPLY_CRAFT_RECIPES, craftMaterialName, type CraftIngredient } from '../../shared/crafting-recipes.js';
 import { buildingConditions, buildingGreeting, buildingOnTetsuCircuit, buildingRecipeTrust, buildingRegisterEntries, buildingRelationship, buildingTeaClosure, buildingWorkView, buildingWorkshopRecipes, BUILDING_REPAIR_INGREDIENTS } from '../../shared/sector-building-content.js';
-import { BUILDING_INVESTIGATIONS, buildingFestivalTasks } from '../../shared/sector-building-stories.js';
+import { ARCHIVE_MATCHES, BUILDING_INVESTIGATIONS, buildingFestivalTasks } from '../../shared/sector-building-stories.js';
 import { buildingStanding, readBuildingProgress, readSharedBuilding, BUILDING_DELIVERY_DAILY_CAP } from '../../shared/sector-building-state.js';
 import { SECTOR_BUILDINGS, buildingsInSector, buildingSharedKey, sectorBuilding } from '../../shared/sector-buildings.js';
 import { isWorldNight } from '../../shared/world-phase.js';
 import type { BuildingDetailView, BuildingMaterialRow, BuildingService, BuildingServiceView, BuildingWorldView, SectorBuilding } from '../../shared/sector-building-types.js';
 import type { KvLike } from '../_storage.js';
+
+import { kitchenMealRecovery } from '../player/_cafeteria.js';
+
+const buildingPurpose: Readonly<Record<string, string>> = {
+    'flower-pickers-shelter': 'Find a harvesting patch',
+    'south-watch-post': 'Read the last patrol report',
+    'lower-road-kitchen': 'Order a trail meal',
+    'esplanade-record-house': 'Investigate the fallen archive',
+    'esplanade-work-yard': 'Plan a supply recipe',
+    'festival-steps-house': 'Perform with Mina',
+};
 
 const serviceCopy:Record<BuildingService,readonly[string,string]>={
     reception:['Public counter','Speak to the duty keeper, read the local orders and ask about the guarded interior.'],
@@ -27,6 +38,7 @@ function rows(character:Record<string,unknown>,ingredients:readonly CraftIngredi
 }
 export function buildingDetailView(building:SectorBuilding,character:Record<string,unknown>,rawShared:unknown,now:number,territory?:Record<string,unknown>|null):BuildingDetailView{
     const progress=readBuildingProgress(character.sectorBuildings,now),standing=buildingStanding(progress,building.id),shared=readSharedBuilding(rawShared,building.kind==='ruin'?{now}:undefined);
+    const recovery = building.id === 'lower-road-kitchen' ? kitchenMealRecovery(character) : undefined;
     const services:BuildingServiceView[]=building.services.map(service=>{
         const [title,baseDescription]=service==='repair'&&building.kind==='ruin'?[building.id==='saltstair-net-rack'?'Net rack repairs':'Ruin restoration',serviceCopy.repair[1]] as const:serviceCopy[service];let reason:string|undefined;
         const description=building.id==='saltstair-net-rack' && service==='repair'
@@ -43,6 +55,7 @@ export function buildingDetailView(building:SectorBuilding,character:Record<stri
         else if(service==='watch'&&standing.watchDay===progress.day)reason='Your paid watch round is complete for today.';
         else if(service==='festival'&&standing.festivalDay===progress.day)reason='Your participation is recorded for today.';
         else if(service==='tea'&&(standing.teaUntil??0)>now)reason='The next kettle round is not ready yet.';
+        else if(service==='tea' && recovery && !Object.values(recovery).some(Boolean))reason='Your HP, chakra, and stamina are full.';
         else if(service==='tea')reason=buildingTeaClosure(building,now,territory??undefined);
         // While restored, the keeper pays a quarter more for work begun here and the workshop charges a quarter less.
         const perk=buildingStandsRestored(building,shared)&&['courier','watch','intelligence','festival','survey','workshop'].includes(service)
@@ -59,10 +72,13 @@ export function buildingDetailView(building:SectorBuilding,character:Record<stri
         'Look at that whole catch drying in the wind. The rack is earning its keep.',
     ][shared.stage] : buildingGreeting(building,progress,character.village,isWorldNight(now),owner);
     return{building,greeting,standing,services,shared,
+        ...(buildingPurpose[building.id] ? {purpose: buildingPurpose[building.id]} : {}),
+        ...(recovery ? {mealRecovery: recovery} : {}),
         relationship:buildingRelationship(building,progress,character),conditions:buildingConditions(building,now,territory),
         materials:building.services.includes('repair')?rows(character,BUILDING_REPAIR_INGREDIENTS):[],
         ...(progress.active?{work:buildingWorkView(progress.active)}:{}),
         ...(building.evidence&&investigation?{survey:{step:survey?.step??0,target:building.evidence[survey?.step??0],complete:(survey?.step??0)>=building.evidence.length,recorded:!!survey?.recordedAt,
+            ...(building.id === 'esplanade-record-house' ? {matches: ARCHIVE_MATCHES.map(({choice,label}) => ({choice,label}))} : {}),
             title:investigation.title,testimony:investigation.testimony,evidence:building.evidence.slice(0,survey?.step??0),
             ...(survey?.recordedAt?{account:investigation.account,...(survey.interpretation==='open-question'?{question:investigation.question}:{})}:{})}}:{}),
         register:building.services.includes('register')?buildingRegisterEntries(building,progress):[],

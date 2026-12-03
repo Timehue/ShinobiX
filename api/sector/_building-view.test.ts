@@ -13,6 +13,19 @@ import { WORLD_HOUR_MS } from '../../shared/world-clock.js';
 import { SUPPLY_CRAFT_RECIPES } from '../../shared/crafting-recipes.js';
 
 const NOW=Date.parse('2026-10-23T12:00:00Z');
+test('Gen quotes the same capped pool gains as the served bowl and refuses a full visitor',()=>{
+    const building=sectorBuilding('lower-road-kitchen')!;
+    const visitor={ryo:40,hp:997,maxHp:1000,chakra:1,maxChakra:1000,stamina:30,maxStamina:30};
+    assert.deepEqual(buildingDetailView(building,visitor,null,NOW).mealRecovery,{hp:3,chakra:50,stamina:0});
+    const started=act(visitor,{action:'tea',buildingId:building.id});
+    const order=readBuildingProgress(started.character.sectorBuildings,NOW).active!;
+    const served=act(started.character,{action:'step',buildingId:building.id,orderId:order.id,step:0},NOW+15000);
+    assert.deepEqual([served.character.hp,served.character.chakra,served.character.stamina,served.character.ryo],[1000,51,30,10]);
+    const full={...visitor,hp:1000,chakra:1000};
+    assert.equal(buildingDetailView(building,full,null,NOW).services.find(s=>s.service==='tea')?.available,false);
+    assert.equal(reduceBuildingAction(full,{action:'tea',buildingId:building.id,requestId:'full-kitchen-visitor'},null,{now:NOW,orderId:'bowl',displayName:'Guest'}).ok,false);
+});
+
 test('repair counters remain available beyond six daily repairs and still require finishing active work',()=>{
     const building=sectorBuilding('gorgewatch')!,progress={...readBuildingProgress(undefined,NOW),repairs:42,repairsToday:42};
     const character={sectorBuildings:progress};
@@ -31,7 +44,8 @@ test('every investigated ruin preserves distinct physical evidence, testimony, c
     const labels=new Set<string>();
     for(const id of Object.keys(BUILDING_INVESTIGATIONS)){
         const building=sectorBuilding(id)!;let character:Record<string,unknown>={ryo:0};
-        for(let step=0;step<3;step++)character=act(character,{action:'survey',buildingId:id,step}).character;
+        for(let step=0;step<3;step++)character=act(character,{action:'survey',buildingId:id,step,
+            ...(id === 'esplanade-record-house' ? {choice:['trays','repairs','unknown'][step]} : {})}).character;
         const collected=buildingDetailView(building,character,null,NOW).survey!;
         assert.equal(collected.evidence.length,3);assert.ok(collected.testimony.includes(building.keeper.split(' ').at(-1)!));
         assert.equal(collected.account,undefined,'the keeper has not recorded the account yet');
@@ -106,7 +120,7 @@ test('festival premises offer distinct complete four-step duties and return borr
         let character=act({ryo:0},{action:'begin',buildingId:id,service:'festival'}).character;
         for(let step=0;step<4;step++){
             const order=readBuildingProgress(character.sectorBuildings,NOW).active!,view=buildingWorkView(order)!;
-            assert.equal(view.final,step===3);assert.ok(view.instruction.includes(buildingFestivalTasks(id)[step].instruction));
+            assert.equal(view.final,step===3);assert.ok(view.instruction.includes(id === 'festival-steps-house' ? `beat ${step+1} of 4` : buildingFestivalTasks(id)[step].instruction));
             character=act(character,{action:'step',buildingId:id,orderId:order.id,step,choice:buildingFestivalTasks(id)[step].choice},NOW+(step+1)*6000).character;
         }
         assert.equal(character.ryo,60);assert.equal(readBuildingProgress(character.sectorBuildings,NOW).active,undefined);
