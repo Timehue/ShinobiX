@@ -22,6 +22,22 @@ export const WORLD_FLOOR_LOOKAHEAD_TILES = 14;
 /** Tiles across the map: a whole sector from 528 px (44 px tiles). A narrower (phone) map aims
  *  for 52 px tiles, down to 7 across, so a figure about 0.8 tile tall stays readable. */
 export const worldTilesAcross = (width: number) => width >= 528 ? 12 : Math.max(7, width / 52);
+/** The closest zoom: a little nearer than the default view. */
+export const WORLD_ZOOM_IN = 1.25;
+/** Tiles that fit the view at the farthest zoom: the whole 12-tile sector, with half a tile of road around it. */
+export const WORLD_ZOOM_OUT_TILES = 13;
+/** [farthest, closest] zoom for a view; 1 is the default scale. Never farther than the default where it already fits. */
+export function worldZoomRange(width: number, height: number): [number, number] {
+    if (!(width > 0 && height > 0)) return [1, WORLD_ZOOM_IN];
+    const base = width / worldTilesAcross(width);
+    return [Math.min(1, Math.min(width, height) / WORLD_ZOOM_OUT_TILES / base), WORLD_ZOOM_IN];
+}
+/** Pixels per world tile at a zoom, held inside the view's range. */
+export function worldTilePx(width: number, height: number, zoom = 1) {
+    if (!(width > 0)) return 0;
+    const [far, near] = worldZoomRange(width, height);
+    return width / worldTilesAcross(width) * Math.min(near, Math.max(far, zoom));
+}
 /** A box [left, top, right, bottom] in tiles, measured from the player's feet. */
 export type LeanBox = number[];
 // Ground samples measured on 300 px proofs of the existing square Coast paintings.
@@ -391,15 +407,15 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         tile.revision = revision;
         return tile;
     }
-    function draw(position: WorldPoint, sector: number) {
+    function draw(position: WorldPoint, sector: number, zoom = 1) {
         if(bannerVersion!==sectorBannerRevision()){bannerVersion=sectorBannerRevision();for(const surface of paintings.values())shrink(surface);paintings.clear();revision++;}
         if(restorationVersion!==sectorRestorationRevision()){restorationVersion=sectorRestorationRevision();for(const surface of paintings.values())shrink(surface);paintings.clear();revision++;}
         if(groundVersion!==sectorGroundRevision()){groundVersion=sectorGroundRevision();revision++;}
         if (!resize) { width = canvas.clientWidth; height = canvas.clientHeight; }
-        const tilePx = width / worldTilesAcross(width), dpr = Math.min(devicePixelRatio, 2), scale = tilePx * dpr;
+        const tilePx = worldTilePx(width, height, zoom), dpr = Math.min(devicePixelRatio, 2), scale = tilePx * dpr;
         // The painting is static: actors/weather animate in separate DOM layers.
-        // Keep the raster while idle; image arrivals, camera, zone or size invalidate it.
-        const signature = `${position.x}:${position.y}:${sector}:${width}:${height}:${dpr}:${revision}:${sectorLifePaintingRevision()}`;
+        // Keep the raster while idle; image arrivals, camera, zoom, zone or size invalidate it.
+        const signature = `${position.x}:${position.y}:${sector}:${width}:${height}:${tilePx}:${dpr}:${revision}:${sectorLifePaintingRevision()}`;
         if (signature === lastDraw && lastView) return lastView;
         if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
         if (scale !== tileScale) { for (const tile of tiles.values()) release(tile.surface); tiles.clear(); tileScale = scale; tileRange = NaN; }
