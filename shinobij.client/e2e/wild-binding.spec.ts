@@ -92,6 +92,9 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         await page.waitForTimeout(950);
         await page.screenshot({ path: testInfo.outputPath('seal-impact.png') });
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
+        const actor = page.locator('.wild-binding-model[data-ready="true"] canvas');
+        await expect(actor).toHaveAttribute('data-preview-model', /standard-1\.glb/);
+        await expect.poll(async () => Number(await actor.getAttribute('data-preview-time'))).toBeGreaterThan(0);
         await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await expect(page.getByTestId('pet-showdown-root')).toHaveAttribute('inert', '');
@@ -100,6 +103,21 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         const viewportWidth = page.viewportSize()?.width ?? 0;
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
         expect(overflow, `binding screen overflows ${viewportWidth}px viewport`).toBe(false);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(async () => {
+            const before = await actor.getAttribute('data-preview-time');
+            await page.waitForTimeout(200);
+            return before === await actor.getAttribute('data-preview-time');
+        }).toBe(true);
+        await actor.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+        const fallback = page.locator('.wild-binding-actor-sheet');
+        await expect(fallback).toHaveAttribute('src', '/pet-capture/standard-1.webp');
+        await expect.poll(() => fallback.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect(fallback).toHaveCSS('animation-name', 'none');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect(fallback).toHaveCSS('animation-name', 'bind-companion-idle');
+        await page.getByRole('button', { name: 'Continue' }).click();
+        await expect(page.locator('body')).toHaveAttribute('data-resolved', 'true');
 });
 
 test('a failed seal releases the wild pet and returns to the arena', async ({ page }, testInfo: TestInfo) => {
@@ -156,6 +174,7 @@ test('capture retires its effects and repeated encounters release WebGL canvases
         await page.getByRole('button', { name: 'Continue' }).first().click();
         await page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ }).click();
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
+        await expect(page.locator('.wild-binding-model[data-ready="true"] canvas')).toBeVisible();
         await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await page.evaluate(() => (window as Window & { __wildBindingQa: { unmount(): void } }).__wildBindingQa.unmount());
