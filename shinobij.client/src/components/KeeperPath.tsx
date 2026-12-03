@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import "../styles/keeper-path.css";
 import type { Character } from "../types/character";
 import type { TileCard } from "../data/tile-cards";
 import { CardClashDuel } from "../screens/CardClashDuel";
@@ -7,6 +8,7 @@ import {
     KEEPER_OATHS,
     KEEPER_PATH_ACTS,
     KEEPER_PATH_CHRONICLE_POINTS,
+    KEEPER_PATH_ROWS,
     keeperMaxResolve,
     keeperNode,
     keeperOathCleared,
@@ -153,51 +155,58 @@ export function KeeperPath({ character, creatorCards, deck, onVersionedCharacter
     const unlocked = record ? keeperOathUnlocked(record) : 0;
     // The highest open Oath is the default pick; a choice the record no longer allows falls back to it.
     const chosenOath = Math.min(oath ?? unlocked, unlocked);
-    const bosses = run ? run.nodes.filter((node) => node.kind === "boss") : [];
-    const beaten = (boss: KeeperNode) => !!run && (run.status === "won" || (keeperNode(run, run.position)?.act ?? -1) > boss.act
-        || run.position === boss.id);
+    const held = run ? (Object.entries(run.boons) as [KeeperBoonId, number][]).filter(([id, count]) => count > 0 && KEEPER_BOONS[id]) : [];
+    // Where the player stands: the chosen node, or the last one cleared; a beaten Keeper moves on to the next act.
+    const at = run ? keeperNode(run, run.current) ?? keeperNode(run, run.position) : null;
+    const hereAct = !at ? 0 : at.kind === "boss" && at.id === run?.position ? Math.min(at.act + 1, KEEPER_PATH_ACTS - 1) : at.act;
+    const nodeState = (node: KeeperNode) => node.id === run?.current ? "current" : node.id === run?.position ? "here"
+        : reachable.has(node.id) ? "open" : at && (node.act < at.act || (node.act === at.act && node.row < at.row)) ? "past" : "ahead";
     const choose = async (node: KeeperNode) => {
         const next = await send("choose-node", { nodeId: node.id });
         if (next?.run?.current === node.id) setFighting(true);
     };
 
-    return <section className="chronicle-panel" aria-label="Keeper's Path">
-        <img src="/chronicle/keeper-path-hero.webp" alt="" width={1536} height={640} decoding="async"
-            style={{ width: "100%", height: "auto", aspectRatio: "1536 / 640", objectFit: "cover", borderRadius: 8, display: "block" }} />
+    return <section className="chronicle-panel keeper-path" aria-label="Keeper's Path">
+        <img src="/chronicle/keeper-path-hero.webp" alt="" width={1536} height={640} decoding="async" />
         <h2 ref={headingRef} tabIndex={-1}>Keeper's Path</h2>
-        <p>Three acts of Keeper duels with your saved deck. In each act you pick your route: regular duels, tougher elite duels that give your Resolve back with a rare blessing, or shrines that grant a blessing for the rest of the run. Each lost duel costs one Resolve, and the run ends when you have none left. Clear a run to unlock the next Oath: a harder run for a higher score.</p>
+        <p>Pick your route through three acts with your saved deck. Elites give your Resolve back with a rare blessing, and shrines grant a blessing for the run. Each lost duel costs one Resolve.</p>
         <p>Your first full clear each day pays {KEEPER_PATH_CHRONICLE_POINTS} Chronicle Points, at any Oath. Runs cleared: {record?.clears ?? 0} · highest Oath cleared: {record && keeperOathCleared(record) >= 0 ? keeperOathCleared(record) : "none"} · best score: {record?.bestScore ?? 0}.</p>
         {error ? <div className="chronicle-error" role="alert"><p>{error}</p>
             <button type="button" disabled={busy} onClick={() => void send("state")}>Refresh path</button>
         </div> : null}
         {live && run ? <>
-            <p role="status"><strong>Resolve {run.resolve} / {keeperMaxResolve(run)}</strong> · {keeperRunTier(run) ? `Oath ${keeperRunTier(run)}` : "No Oath"} · score {run.score ?? 0} · duels won {run.wins}
-                {Object.entries(run.boons).filter(([id, count]) => count && KEEPER_BOONS[id as KeeperBoonId]).map(([id, count]) => ` · ${KEEPER_BOONS[id as KeeperBoonId].name}${count! > 1 ? ` x${count}` : ""}`).join("")}</p>
-            <p>Keepers ahead: {bosses.map((boss, i) => <span key={boss.id}>{i ? " → " : ""}{boss.opponent ? <img src={keeperPortrait(boss.opponent)} alt="" width={24} height={24} loading="lazy"
-                style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover", verticalAlign: "middle", marginRight: 4 }} /> : null}
-                Act {boss.act + 1} {boss.opponent?.name ?? "Keeper"}{beaten(boss) ? " (beaten)" : ""}</span>)}</p>
-            {run.boonOffer ? <div className="chronicle-toolbar" role="group" aria-label="Choose a blessing">
+            <p className="kp-status" role="status"><strong>Resolve {run.resolve} / {keeperMaxResolve(run)}</strong> · {keeperRunTier(run) ? `Oath ${keeperRunTier(run)}` : "No Oath"} · score {run.score ?? 0} · duels won {run.wins}</p>
+            {held.length ? <ul className="kp-held" aria-label="Your blessings">{held.map(([id, count]) => <li key={id} title={KEEPER_BOONS[id].text}>{KEEPER_BOONS[id].name}{count > 1 ? ` x${count}` : ""}</li>)}</ul> : null}
+            {run.boonOffer ? <div className="kp-offer" role="group" aria-label="Choose a blessing">
                 {run.boonOffer.map((id) => <button key={id} type="button" disabled={busy} onClick={() => void send("choose-boon", { boonId: id })}>
-                    <strong>{KEEPER_BOONS[id].elite ? "Rare blessing: " : ""}{KEEPER_BOONS[id].name}</strong> {KEEPER_BOONS[id].text}</button>)}
+                    {KEEPER_BOONS[id].elite ? <small>Rare blessing</small> : null}<strong>{KEEPER_BOONS[id].name}</strong> {KEEPER_BOONS[id].text}</button>)}
             </div> : null}
-            {current?.opponent ? <p><button type="button" disabled={busy} onClick={() => setFighting(true)}>Duel {current.opponent.name}, {current.opponent.title}</button></p> : null}
-            {Array.from({ length: KEEPER_PATH_ACTS }, (_, act) => {
-                const nodes = run.nodes.filter((node) => node.act === act);
-                if (!nodes.some((node) => reachable.has(node.id) || node.id === run.current || node.id === run.position)) return null;
-                const rows = [...new Set(nodes.map((node) => node.row))];
-                return <div key={act}>
-                    <h3>Act {act + 1}</h3>
-                    {rows.map((row) => <div key={row} className="chronicle-toolbar">
-                        {nodes.filter((node) => node.row === row).map((node) => <button key={node.id} type="button"
-                            aria-pressed={node.id === run.position || node.id === run.current}
-                            disabled={busy || !reachable.has(node.id)} onClick={() => void choose(node)}>
-                            {node.opponent ? <img src={keeperPortrait(node.opponent)} alt="" width={32} height={32} loading="lazy"
-                                style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", verticalAlign: "middle", marginRight: 6 }} /> : null}
-                            <strong>{KIND_LABEL[node.kind]}</strong>{node.opponent ? ` ${node.opponent.name} (${node.opponent.difficulty})` : " Receive a blessing"}
-                        </button>)}
-                    </div>)}
-                </div>;
-            })}
+            {current?.opponent ? <p><button type="button" className="kp-go" disabled={busy} onClick={() => setFighting(true)}>Duel {current.opponent.name}, {current.opponent.title}</button></p> : null}
+            <ol className="kp-map" aria-label="The path">
+                {Array.from({ length: KEEPER_PATH_ACTS }, (_, act) => {
+                    const rows = Array.from({ length: KEEPER_PATH_ROWS + 1 }, (_, row) => run.nodes.filter((node) => node.act === act && node.row === row)).filter((row) => row.length);
+                    return <li key={act} className={act < hereAct ? "is-past" : act > hereAct ? "is-ahead" : undefined}>
+                        <h3>Act {act + 1}</h3>
+                        {rows.map((row, r) => <Fragment key={r}>
+                            {r ? <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                                {rows[r - 1].flatMap((from) => from.links.map((id) => {
+                                    const to = row.find((node) => node.id === id);
+                                    return to ? <line key={id} x1={(from.index + .5) * 100 / rows[r - 1].length} y1="0" x2={(to.index + .5) * 100 / row.length} y2="10"
+                                        className={from.id === run.position && (reachable.has(id) || id === run.current) ? "on" : undefined} /> : null;
+                                }))}
+                            </svg> : null}
+                            <div style={{ gridTemplateColumns: `repeat(${row.length}, 1fr)` }}>
+                                {row.map((node) => <button key={node.id} type="button" className={`is-${nodeState(node)} k-${node.kind}`}
+                                    aria-pressed={node.id === run.position || node.id === run.current}
+                                    disabled={busy || !reachable.has(node.id)} onClick={() => void choose(node)}>
+                                    <img src={node.opponent ? keeperPortrait(node.opponent) : "/chronicle/keeper-path-entrance-v1.webp"} alt="" width={44} height={44} loading="lazy" />
+                                    <strong>{KIND_LABEL[node.kind]}</strong> {node.opponent ? <>{node.opponent.name} <small>{node.opponent.difficulty}</small></> : <small>blessing</small>}
+                                </button>)}
+                            </div>
+                        </Fragment>)}
+                    </li>;
+                })}
+            </ol>
             <button type="button" disabled={busy} onClick={() => { writeResume(null); void send("abandon"); }}>Abandon the run</button>
         </> : <>
             {run?.status === "won" ? <p role="status"><strong>The path is yours.</strong> Every Keeper fell{keeperRunTier(run) ? ` under Oath ${keeperRunTier(run)}` : ""}, for a score of {run.score ?? 0}.</p> : null}

@@ -1617,9 +1617,14 @@ const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024
 // route, the run in progress and the record; the path gains Oaths, elite boons, Second
 // Wind, a score and a Keepers-ahead row). With the production settings the branch read
 // 9,986,288 B, 4,741 B over the 9,981,547 B limit, while main had 324 B left. The owner
-// was shown the figure and approved the raise ("Raise", a named 6 KiB step). All of it
-// loads only inside the Card Hall. Revert this line to drop it.
-const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 6 * 1024;
+// was shown the figure and approved the raise ("Raise", a named 6 KiB step). The same day
+// the run screen became a drawn path (every act's stops, links and Keepers up front) and
+// three blessings that set the board were added; that read 9,989,787 B after trimming,
+// 2,096 B over the 6 KiB step. The owner was shown what cutting would remove and approved
+// "Raise it to 8 KiB". More style trims then brought it to 9,989,607 B, 132 B under. All
+// of it loads only inside the Card Hall; the startup gate is unchanged. Revert this line
+// to drop it.
+const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 8 * 1024;
 // 2026-11-30 HEADROOM PASS: the first step DOWN. With the image's VITE_* env main
 // 97338d1dc4 read 9,980,216 B, 7,235 B under the 9,987,451 B the steps above add up to.
 // Two trims, neither of which changes what any screen does, took about 26 KB out:

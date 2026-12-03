@@ -256,3 +256,57 @@ test("an Oath and Keeper's Bane change the opponent's opening before anyone acts
     assert.equal(baned.p2.deck.length, deckSize + 1, "the card goes back under the deck, not out of the game");
     assert.match(baned.log.join(" "), /Keeper's Bane/);
 });
+
+test("Home Ground and Hidden Snare set the board, Blood Pact trades life for cards", () => {
+    // A legal deck with a Field Jutsu: swap one non-Snare Jutsu for Volcano.
+    const swap = deck.findIndex((id) => getChronicleCard(id)?.cardClass === "magic");
+    const fieldDeck = deck.map((id, i) => (i === swap ? "chronicle-field-volcano" : id));
+    assert.ok(validateDeckIds(fieldDeck).valid);
+
+    const run = newKeeperRun("run-f", 7, fieldDeck, DAY);
+    assert.deepEqual(run.deckHas, { field: true, snare: true }, "the run records what the sealed deck holds");
+    assert.equal(newKeeperRun("run-p", 7, deck, DAY).deckHas?.field, false);
+
+    const match = createMatch("Hero", fieldDeck, "Keeper", deck, () => 0.3, DAY);
+    // Home Ground searches the deck, so keep Volcano out of the opening hand.
+    const inHand = match.p1.hand.indexOf("chronicle-field-volcano");
+    if (inHand >= 0) [match.p1.hand[inHand], match.p1.deck[0]] = [match.p1.deck[0], match.p1.hand[inHand]];
+    const before = { life: match.p1.lifePoints, hand: match.p1.hand.length, deck: match.p1.deck.length };
+    applyKeeperModifiers(match, { homeGround: 1, hiddenSnare: 1, bloodPact: 1 });
+    assert.deepEqual(match.activeField, { cardId: "chronicle-field-volcano", fieldId: "volcano", owner: "p1" });
+    assert.ok(!match.p1.deck.includes("chronicle-field-volcano"), "the Field leaves the deck");
+    const set = match.p1.magicTrapZones.filter((zone) => zone);
+    assert.equal(set.length, 1);
+    assert.equal(getChronicleCard(set[0]!.cardId)?.cardClass, "trap");
+    assert.equal(set[0]!.faceUp, false);
+    assert.ok(set[0]!.setOnTurn < match.turnNumber, "the Snare may spring from the first turn");
+    assert.equal(new Set([...match.p1.magicTrapZones, ...match.p1.monsterZones].filter(Boolean).map((zone) => zone!.instanceId)).size, set.length);
+    assert.equal(match.p1.lifePoints, before.life - 2_000);
+    assert.equal(match.p1.hand.length, before.hand + 2, "Blood Pact draws two");
+    assert.equal(match.p1.deck.length, before.deck - 2 - 1 - 1);
+    assert.doesNotMatch(match.log.join(" "), new RegExp(getChronicleCard(set[0]!.cardId)!.name), "the Snare stays secret");
+    assert.match(match.log.join(" "), /Home Ground|Hidden Snare/);
+
+    // Blood Pact never takes the duelist below 1,000 life.
+    const low = createMatch("Hero", deck, "Keeper", deck, () => 0.3, DAY);
+    low.p1.lifePoints = 1_500;
+    applyKeeperModifiers(low, { bloodPact: 1 });
+    assert.equal(low.p1.lifePoints, 1_000);
+});
+
+test("Home Ground and Hidden Snare are offered only to a deck that can use them", () => {
+    const offeredAnywhere = (run: ReturnType<typeof newKeeperRun>, id: KeeperBoonId) =>
+        run.nodes.some((node) => (node.kind === "shrine" || node.kind === "elite") && keeperBoonOffer(run, node.id).includes(id));
+    let seenField = false;
+    let seenSnare = false;
+    for (let seed = 1; seed <= 60; seed++) {
+        const run = newKeeperRun(`r${seed}`, seed, deck, DAY);
+        const bare = { ...run, deckHas: { field: false, snare: false } };
+        assert.ok(!offeredAnywhere(bare, "homeGround") && !offeredAnywhere(bare, "hiddenSnare"), `seed ${seed}`);
+        const legacy = { ...run, deckHas: undefined };
+        assert.ok(!offeredAnywhere(legacy, "homeGround"), "a run from before the flag offers neither");
+        seenField ||= offeredAnywhere({ ...run, deckHas: { field: true, snare: true } }, "homeGround");
+        seenSnare ||= offeredAnywhere(run, "hiddenSnare");
+    }
+    assert.ok(seenField && seenSnare, "both turn up when the deck can use them");
+});

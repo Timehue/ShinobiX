@@ -115,12 +115,18 @@ export function generateKeeperMap(seed: number): KeeperNode[] {
     return nodes;
 }
 
+function isFieldJutsu(id: string): boolean {
+    const card = getChronicleCard(id);
+    return card?.cardClass === "magic" && card.magicType === "field" && card.effect.kind === "setFieldEnvironment" && !!card.effect.fieldId;
+}
+
 /** A new run sworn under `tier` (an Oath the caller has already checked is unlocked). */
 export function newKeeperRun(runId: string, seed: number, deck: string[], now: number, tier = 0): KeeperRun {
     return {
         runId, seed, nodes: generateKeeperMap(seed), position: null, current: null,
         resolve: tier >= 3 ? 1 : KEEPER_PATH_RESOLVE, boons: {}, boonOffer: null, status: "active",
         deck: [...deck], wins: 0, battleProofs: [], startedAt: now, tier, score: 0,
+        deckHas: { field: deck.some((id) => isFieldJutsu(id)), snare: deck.some((id) => getChronicleCard(id)?.cardClass === "trap") },
     };
 }
 
@@ -146,6 +152,29 @@ export function applyKeeperModifiers(state: ChronicleMatch, boons: KeeperRun["bo
         state.p1.lifePoints += mods.playerLifeBonus;
         lines.push(`Deep Reserve: ${state.p1.name} starts with ${mods.playerLifeBonus.toLocaleString("en-US")} more life.`);
     }
+    if (mods.playerLifeCost > 0) {
+        state.p1.lifePoints = Math.max(1_000, state.p1.lifePoints - mods.playerLifeCost);
+        lines.push(`Blood Pact: ${state.p1.name} starts with ${mods.playerLifeCost.toLocaleString("en-US")} less life.`);
+    }
+    if (mods.homeGround && !state.activeField) {
+        const index = state.p1.deck.findIndex(isFieldJutsu);
+        const card = index >= 0 ? getChronicleCard(state.p1.deck[index]) : undefined;
+        if (card?.cardClass === "magic" && card.effect.fieldId) {
+            state.p1.deck.splice(index, 1);
+            state.activeField = { cardId: card.id, fieldId: card.effect.fieldId, owner: "p1" };
+            lines.push(`Home Ground: ${state.p1.name}'s ${card.name} is already in play.`);
+        }
+    }
+    if (mods.hiddenSnare) {
+        const index = state.p1.deck.findIndex((id) => getChronicleCard(id)?.cardClass === "trap");
+        const zoneIndex = state.p1.magicTrapZones.findIndex((zone) => !zone);
+        if (index >= 0 && zoneIndex >= 0) {
+            const [cardId] = state.p1.deck.splice(index, 1);
+            // Set on turn 0, so it may spring from the first turn on.
+            state.p1.magicTrapZones[zoneIndex] = { instanceId: `trap-${state.iidCounter++}`, cardId, owner: "p1", zoneIndex, faceUp: false, setOnTurn: 0 };
+            lines.push(`Hidden Snare: ${state.p1.name} starts with a Snare set face-down.`);
+        }
+    }
     if (mods.keeperLifePenalty > 0) {
         state.p2.lifePoints = Math.max(1_000, state.p2.lifePoints - mods.keeperLifePenalty);
         lines.push(`Worn Keeper: ${state.p2.name} starts with ${mods.keeperLifePenalty.toLocaleString("en-US")} less life.`);
@@ -168,5 +197,8 @@ export function applyKeeperModifiers(state: ChronicleMatch, boons: KeeperRun["bo
     }
     for (let i = 0; i < mods.extraOpeningCards && state.p1.deck.length > 0; i++) state.p1.hand.push(state.p1.deck.shift()!);
     if (mods.extraOpeningCards > 0) lines.push(`Foresight: ${state.p1.name} draws ${mods.extraOpeningCards} more opening card${mods.extraOpeningCards === 1 ? "" : "s"}.`);
+    const pactCards = mods.playerLifeCost > 0 ? 2 : 0;
+    for (let i = 0; i < pactCards && state.p1.deck.length > 0; i++) state.p1.hand.push(state.p1.deck.shift()!);
+    if (pactCards) lines.push(`Blood Pact: ${state.p1.name} draws two more opening cards.`);
     if (lines.length) state.log = [...state.log, ...lines];
 }

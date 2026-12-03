@@ -78,8 +78,12 @@ test("Keeper's Path opens in the Play tab, offers boons at a Shrine and asks the
   await path.getByRole("button", { name: /Shrine/ }).click();
   const offer = path.getByRole("group", { name: "Choose a blessing" });
   await expect(offer.getByRole("button")).toHaveCount(3);
+  await path.screenshot({ path: testInfo.outputPath("keeper-path-blessing-offer.png") });
   await offer.getByRole("button", { name: /Deep Reserve/ }).click();
-  await expect(path.getByText(/Deep Reserve/)).toBeVisible();
+  await expect(path.getByRole("list", { name: "Your blessings" })).toContainText("Deep Reserve");
+  await expect(path.getByRole("button", { name: /Keeper Sela/ })).toHaveClass(/is-open/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await path.screenshot({ path: testInfo.outputPath("keeper-path-map.png") });
 
   await path.getByRole("button", { name: /Keeper Sela/ }).click();
   await expect.poll(() => startBodies.length).toBe(1);
@@ -126,7 +130,11 @@ test("a cleared Oath opens the next one: the card shows it and a new run is swor
   await expect(path.getByRole("list", { name: "Oath 1 rules" }).getByRole("listitem")).toHaveCount(1);
   await path.getByRole("button", { name: "Begin a new run" }).click();
   await expect(path.getByText(/Oath 1 · score 0/)).toBeVisible();
-  await expect(path.getByText(/Keepers ahead:.*Act 1 Sela/)).toBeVisible();
+  // The whole route is drawn up front, each act ending at its Keeper.
+  const map = path.getByRole("list", { name: "The path" });
+  await expect(map.getByRole("heading", { name: "Act 1" })).toBeVisible();
+  await expect(map.getByRole("button", { name: /Keeper Sela/ })).toBeDisabled();
+  await expect(map.getByRole("button", { name: /Duel Tovin/ })).toBeEnabled();
   expect(starts).toHaveLength(1);
   expect(starts[0].tier).toBe(1);
 });

@@ -61,7 +61,7 @@ export type KeeperNode = {
     links: string[];
 };
 
-export type KeeperBoonId = "reserve" | "insight" | "pressure" | "vanguard" | "secondWind" | "ironResolve" | "bane";
+export type KeeperBoonId = "reserve" | "insight" | "pressure" | "vanguard" | "secondWind" | "ironResolve" | "bane" | "homeGround" | "hiddenSnare" | "bloodPact";
 
 /** `elite` boons are offered only after an Elite is beaten: the harder fork pays a rarer pick. */
 export const KEEPER_BOONS: Readonly<Record<KeeperBoonId, { name: string; text: string; max: number; elite?: true }>> = Object.freeze({
@@ -72,6 +72,9 @@ export const KEEPER_BOONS: Readonly<Record<KeeperBoonId, { name: string; text: s
     secondWind: { name: "Second Wind", text: "Regain 1 Resolve now.", max: 2 },
     ironResolve: { name: "Iron Resolve", text: "Hold 1 more Resolve for the rest of the run, and regain 1 now.", max: 1, elite: true },
     bane: { name: "Keeper's Bane", text: "Every Keeper opens with one card fewer.", max: 1, elite: true },
+    homeGround: { name: "Home Ground", text: "Every duel starts with the first Field Jutsu in your deck already in play.", max: 1 },
+    hiddenSnare: { name: "Hidden Snare", text: "Every duel starts with the first Snare in your deck set face-down, ready from the first turn.", max: 1 },
+    bloodPact: { name: "Blood Pact", text: "Start every duel with 2,000 less life, but draw two more opening cards.", max: 1 },
 });
 export const KEEPER_BOON_IDS = Object.keys(KEEPER_BOONS) as KeeperBoonId[];
 
@@ -85,6 +88,9 @@ export type KeeperRun = {
     current: string | null;
     resolve: number;
     boons: Partial<Record<KeeperBoonId, number>>;
+    /** What the sealed deck holds, for blessings that need a Field Jutsu or a
+     *  Snare. Set when the run starts; a run from before it offers neither. */
+    deckHas?: { field?: boolean; snare?: boolean };
     /** Three boons to choose from, after a Shrine or an Elite. */
     boonOffer: KeeperBoonId[] | null;
     status: "active" | "won" | "lost";
@@ -119,6 +125,10 @@ export type KeeperRunModifiers = {
     vanguard: boolean;
     /** Cards the opponent returns from its opening hand (Keeper's Bane). */
     keeperHandPenalty: number;
+    homeGround: boolean;
+    hiddenSnare: boolean;
+    /** Life the player gives up at the start of each duel (Blood Pact). */
+    playerLifeCost: number;
 };
 
 const boonCount = (boons: KeeperRun["boons"], id: KeeperBoonId) =>
@@ -131,6 +141,9 @@ export function keeperRunModifiers(boons: KeeperRun["boons"]): KeeperRunModifier
         extraOpeningCards: boonCount(boons, "insight"),
         vanguard: boonCount(boons, "vanguard") > 0,
         keeperHandPenalty: boonCount(boons, "bane"),
+        homeGround: boonCount(boons, "homeGround") > 0,
+        hiddenSnare: boonCount(boons, "hiddenSnare") > 0,
+        playerLifeCost: boonCount(boons, "bloodPact") * 2_000,
     };
 }
 
@@ -201,14 +214,17 @@ export function keeperReachableNodes(run: KeeperRun): KeeperNode[] {
 /**
  * The boons a Shrine or an Elite offers, seeded by the run and the node so a
  * reload offers the same ones. An Elite's offer leads with an elite boon while
- * one is left; Second Wind is offered only when Resolve is down. Three boons,
+ * one is left; Second Wind is offered only when Resolve is down, and Home
+ * Ground or Hidden Snare only to a deck holding a Field Jutsu or a Snare. Three boons,
  * or two from Oath 4.
  */
 export function keeperBoonOffer(run: KeeperRun, nodeId: string): KeeperBoonId[] {
     const elite = keeperNode(run, nodeId)?.kind === "elite";
     const open = KEEPER_BOON_IDS.filter((id) => (run.boons[id] ?? 0) < KEEPER_BOONS[id].max
         && (elite || !KEEPER_BOONS[id].elite)
-        && (id !== "secondWind" || run.resolve < keeperMaxResolve(run)));
+        && (id !== "secondWind" || run.resolve < keeperMaxResolve(run))
+        && (id !== "homeGround" || !!run.deckHas?.field)
+        && (id !== "hiddenSnare" || !!run.deckHas?.snare));
     let state = (run.seed ^ hashString(nodeId)) >>> 0;
     const next = () => {
         state = (state + 0x6d2b79f5) >>> 0;
