@@ -31,7 +31,7 @@ export function CoastFigure({ tile, feet, seatedArt, mask, patrol = false, scale
         aria-label={label} title={label} onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); pick(); }}>
         {feet && (seatedArt || image) ? <img className="sector-avatar-sprite" src={seatedArt ?? detail?.src ?? image} alt=""
             onError={event => restoreLandscapePose(event.currentTarget, detail, image)} /> : <WorldStandingFigure kind={model} className="sector-avatar-sprite" />}
-        {base && <SectorModelFigure ref={figure} kind={model} artBase={base} frontIdleDetail={detail} />}
+        {base && <SectorModelFigure idleAtPost ref={figure} kind={model} artBase={base} frontIdleDetail={detail} />}
         {prop && <span aria-hidden="true" className={"coast-work-prop prop-" + prop.kind + (prop.done ? " is-finished" : "")} />}
         {marker && <NpcQuestMarker marker={marker} />}
     </button>;

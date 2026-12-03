@@ -25,6 +25,14 @@ describe("loitering on authored collision", () => {
 });
 
 describe("passive wanderer loitering", () => {
+    it("uses the open side of a post even if the preferred directions are blocked", () => {
+        for (const neighbor of [63, 65, 52, 76]) {
+            const allowed = new Set([64, neighbor]);
+            const poses = Array.from({length: 40}, (_, i) => loiterPositionAt("clerk", 64, i * 250, tile => allowed.has(tile)));
+            assert.ok(poses.some(p => p.walking), String(neighbor));
+            assert.ok(poses.some(p => p.col + p.row * 12 === neighbor));
+        }
+    });
     it("is repeatable at the same world time but changes across visits", () => {
         const at = (time: number) => loiterPositionAt("legacy-sage", 64, time);
         assert.deepEqual(at(1_000_000), at(1_000_000));

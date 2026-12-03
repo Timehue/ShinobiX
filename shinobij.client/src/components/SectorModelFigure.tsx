@@ -57,8 +57,9 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     playerGaits?: boolean;
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
+    idleAtPost?: boolean;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
         const {revisions} = useSectorModelPins();
         const revision = equipped?.version ?? revisions[peerStandingKind(accountName, kind)];
@@ -627,6 +628,14 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 lastCellHeight = h;
                 lastColumns = clip.cols;
                 lastAtlasIndex = atlasIndex;
+                if (idleAtPost && (stride.page !== lastClip || view !== lastFacing || cellChanged || scaleChanged)) {
+                    const resting = stride.page === "idle" && clip.count === 1;
+                    layer.toggleAttribute("data-resting-at-post", resting);
+                    if (resting) {
+                        surface.style.transformOrigin = (-100*x/w) + "% " + (-100*y/h) + "%";
+                        surface.style.animationDelay = -Math.round(Math.abs(pos.x + pos.y) % 4 * 1000) + "ms";
+                    }
+                }
                 const dx=(x+offsetX-Math.sin(angle)*residual)*scale;
                 const dy=(y+offsetY-Math.cos(angle)*residual)*scale;
                 layer.style.transform = "translate("+dx+"px,"+dy+"px)";
@@ -682,9 +691,10 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 for (const slot of [...turnArt, ...turnReleaseArt]) slot.dispose();
                 figure.classList.remove("has-sector-model");
                 figure.style.removeProperty("--sector-model-height");
+                layer.removeAttribute("data-resting-at-post");
                 canvasFrame.current=null;
             };
-        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames]);
+        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames, idleAtPost]);
         const detail = !equipped && frontIdleDetail?.revision === revision ? frontIdleDetail : undefined;
         return <span aria-hidden="true" className="sector-model-figure" ref={element}>
             <canvas ref={frame} className="sector-model-frame" />
