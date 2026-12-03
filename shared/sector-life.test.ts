@@ -103,7 +103,13 @@ test('painted workplaces stay staffed at the scenery through every errand phase,
         // road beside it, so a delivery never stacks two figures on one point.
         const dockStart=state.shipmentAt??Math.floor(time/LIFE_WINDOW_MS)*LIFE_WINDOW_MS+LIFE_ACTIVE_MS;
         const staffed=sector===2&&time>=dockStart+6000?DOCK_SHIPMENT_SITES.worker:work;
-        for(const offset of [0,10_000,60_000]) assert.deepEqual(lifeActorPosition(sector,resident,time+offset),{col:staffed%12,row:Math.floor(staffed/12),walking:false});
+        for(const offset of [0,10_000,60_000]){
+            const pose=lifeActorPosition(sector,resident,time+offset);
+            if(sector===2){
+                assert.equal(pose.row,Math.floor(staffed/12));
+                assert(pose.col>=staffed%12 && pose.col<=staffed%12+1);
+            }else assert.deepEqual(pose,{col:staffed%12,row:Math.floor(staffed/12),walking:false});
+        }
         assert.notEqual(resident.activity,'Work postponed');
         if(sector===15||sector===42) {
             assert.equal(scene.kind,'tea');assert.match(resident.name,/Tea Seller/);

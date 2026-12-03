@@ -1,4 +1,5 @@
-export type LifeMotion = { start: number; frames: readonly (readonly [number, number])[]; repeat?: number;ending?:{at:number;frames:readonly(readonly[number,number])[]} };
+type LifeTrack = { start: number; frames: readonly (readonly [number, number])[]; repeat?: number };
+export type LifeMotion = LifeTrack & {loops?: readonly (LifeTrack & {until:number})[];ending?:{at:number;frames:readonly(readonly[number,number])[]} };
 export type LifePhase={at:number;activity:string;line:string;returnGreeting?:string;working?:true;surfacePaintings?:readonly string[];workTile?:number;workArea?:{col:number;row:number;columns:number;rows:number};approach?:{activity:string;line:string}};
 export type LifeEventPhase={at:number;description:string;waiting?:boolean;action?:string;task?:string;tile?:number;phase?:'active'|'aftermath'|'unattended'};
 export function lifeEventPresentationAt<T extends {eventPhases?:readonly LifeEventPhase[]}>(view:T,now:number):T{
@@ -28,10 +29,12 @@ export function lifeActivityAtPosition<T extends LifePresentation>(actor:T,p:{co
 
 /** Follow server-authored ground paths; pauses are repeated tiles in the timeline. */
 export function lifeActorPosition(_sector: number, actor: { restTile: number; motion?: LifeMotion }, now: number, sample: "current" | "next-waypoint" = "current") {
-    const motion=actor.motion;
+    const route=actor.motion;
+    const loop=route?.loops?.find(segment=>segment.start<=now && now<segment.until);
+    const motion=loop??route;
     let tile=actor.restTile,col=tile%12,row=Math.floor(tile/12),walking=false;
     if(motion?.frames.length) {
-        const ending=motion.ending&&now>=motion.ending.at?motion.ending:undefined,frames=ending?.frames??motion.frames,start=ending?.at??motion.start;
+        const ending=route?.ending&&now>=route.ending.at?route.ending:undefined,frames=ending?.frames??motion.frames,start=ending?.at??motion.start;
         const elapsed=Math.max(0,now-start),time=!ending&&motion.repeat?elapsed%motion.repeat:elapsed;
         const next=frames.findIndex(frame=>frame[0]>time);
         const a=frames[next<0?frames.length-1:Math.max(0,next-1)];
