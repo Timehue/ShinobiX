@@ -89,6 +89,29 @@ test("a run seals the deck, and its duel faces the node's Keeper with the run's 
     assert.equal(session.state.p2.name, node.opponent!.name);
 });
 
+test("an Oath must be open on the record, and a sworn Keeper duel carries it", async () => {
+    seed();
+    for (const tier of [1, -1, 1.5, "2", null]) {
+        const refused = await call(keeperRun, { playerName: NAME, action: "start", tier });
+        assert.equal(refused.statusCode, 409, `tier ${String(tier)}`);
+    }
+    const save = store.get(`save:${NAME}`) as { character: { keeperPath?: KeeperPathRecord } };
+    save.character.keeperPath = { clears: 1, best: 3, oath: 1, run: null };
+    store.set(`save:${NAME}`, save);
+    assert.equal((await call(keeperRun, { playerName: NAME, action: "start", tier: 3 })).statusCode, 409, "Oath 3 waits for an Oath 2 clear");
+    const started = await call(keeperRun, { playerName: NAME, action: "start", tier: 2 });
+    assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+    assert.equal(record().run!.tier, 2);
+    const live = store.get(`save:${NAME}`) as { character: { keeperPath: KeeperPathRecord } };
+    live.character.keeperPath.run!.current = "a0boss";
+    store.set(`save:${NAME}`, live);
+    const duel = await call(aiStart, { playerName: NAME, deck: [], keeperRun: true });
+    assert.equal(duel.statusCode, 200, JSON.stringify(duel.body));
+    const session = store.get(`cc-ai:${duel.body.matchId}`) as { state: { p1: { lifePoints: number }; p2: { lifePoints: number }; log: string[] } };
+    assert.equal(session.state.p2.lifePoints - session.state.p1.lifePoints, 2_000, "Oaths 1 and 2 both reach the act's Keeper");
+    assert.match(session.state.log.join(" "), /Oath 2/);
+});
+
 test("a win clears the node once; a retry of the same duel changes nothing", async () => {
     seed();
     await call(keeperRun, { playerName: NAME, action: "start" });

@@ -2525,7 +2525,7 @@
           },
           {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
-            "line": 161
+            "line": 151
           },
           {
             "source": "shinobij.client/src/styles/pet-progression.css",
@@ -3016,6 +3016,10 @@
           {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
             "line": 768
+          },
+          {
+            "source": "shinobij.client/src/styles/keeper-path-entrance.css",
+            "line": 146
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -4196,7 +4200,11 @@
           },
           {
             "source": "shinobij.client/src/styles/keeper-path-entrance.css",
-            "line": 154
+            "line": 140
+          },
+          {
+            "source": "shinobij.client/src/styles/keeper-path.css",
+            "line": 29
           },
           {
             "source": "shinobij.client/src/styles/pet-arena-lobby.css",
