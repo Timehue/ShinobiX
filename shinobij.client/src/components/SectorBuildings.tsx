@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { buildingRepairStageName, BUILDING_RESTORATION_TARGETS, BUILDING_REPAIR_REWARDS } from '../../../shared/sector-building-rules';
-import type { BuildingAction, BuildingMaterialRow, BuildingPoint, BuildingService, BuildingWorkOrder } from '../../../shared/sector-building-types';
+import type { BuildingAction, BuildingDetailView, BuildingMaterialRow, BuildingPoint, BuildingService, BuildingWorkOrder } from '../../../shared/sector-building-types';
 import type { Character, VersionedCharacterCommit } from '../types/character';
 import { WorldPlayerPosition } from '../lib/world-player-position';
 import { subscribeBuildingCounter, type BuildingCounterRequest } from '../lib/sector-building-counter';
@@ -13,11 +13,11 @@ import { BuildingMaterialSelection } from './BuildingMaterialSelection';
 import { BuildingActivities } from './BuildingActivities';
 import { BuildingWorkHistory } from './BuildingWorkHistory';
 import { CraftIngredientChecklist } from './CraftIngredientChecklist';
-import { craftChecklistRows } from '../lib/craft-ingredient-checklist';
+import { buildingIngredientChecklist } from '../lib/craft-ingredient-checklist';
 import './sector-buildings.css';
 
 // Workshop rows arrive with the server's owned counts for every accepted material.
-const ownedIn=(rows:readonly BuildingMaterialRow[])=>(id:string)=>rows.flatMap(row=>row.owned).find(item=>item.id===id)?.count??0;
+type BuildingRecipe = BuildingDetailView['recipes'][number];
 const rackStageNames = ['Testing the posts', 'Braced posts', 'First nets hung', 'Working net rack'];
 type Tab='welcome'|BuildingService|'work';
 const tabNames:Partial<Record<Tab,string>>={welcome:'Welcome',work:'Work book',tea:'Tea stop',survey:'Field notes',repair:'Repairs',courier:'Letters',watch:'Watch',workshop:'Workshop',intelligence:'Contact',register:'Register',festival:'Festival'};
@@ -71,6 +71,12 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
         void action({action:service==='tea'?'tea':'begin',service,...(practice ? {choice:practice} : {})}).then(ok=>{if(ok)setTab('work');});
     };
     const service=detail?.services.find(s=>s.service===tab);
+    const canCraft = (recipe: BuildingRecipe) => !api.busy && recipe.available && character.level >= recipe.level
+        && character.ryo >= recipe.ryo && !!detail?.services.find(row => row.service === 'workshop')?.available;
+    const chooseMaterials = (recipe: BuildingRecipe) => {
+        if (threshold && !near(threshold)) approach(threshold);
+        else setMaterials({rows: recipe.ingredients, recipeId: recipe.id});
+    };
     return<>
         <span ref={anchor} hidden/>
         {buildingsInSector(sector).map(building=>{const stage=api.details[building.id]?.shared.stage,site=building.restorationSite;
@@ -105,8 +111,8 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                 <nav className="building-counter-tabs" aria-label="Building services">{(['welcome',...(selected.services.filter(s=>s!=='reception')), 'work'] as Tab[]).map(name=><button type="button" key={name} aria-pressed={tab===name} onClick={()=>{setTab(name);setMaterials(null);}}>{tabNames[name]??name}</button>)}</nav>
                 {!detail?<p role="status">{api.error||'The keeper is opening the counter book…'}</p>:materials?<BuildingMaterialSelection key={`${selected.id}:${materials.recipeId??'repair'}`} rows={materials.rows} busy={api.busy} label={materials.recipeId?'Confirm craft':'Reserve these materials'} onCancel={()=>setMaterials(null)} onConfirm={selection=>{void action(materials.recipeId?{action:'craft',recipeId:materials.recipeId,materials:selection}:{action:'begin',service:'repair',materials:selection}).then(ok=>{if(ok&&!materials.recipeId)setTab('work');});}}/>:<>
                     {tab==='welcome'&&<><BuildingActivities key={selected.id + character.name} detail={detail} player={character.name} busy={api.busy} order={order} walk={approach} open={setTab} begin={begin}
-                        canCraft={recipe => !api.busy && !!detail.services.find(s=>s.service==='workshop')?.available && recipe.available && character.level >= recipe.level && character.ryo >= recipe.ryo}
-                        craft={recipe => {if(threshold&&!near(threshold))approach(threshold);else setMaterials({rows:recipe.ingredients,recipeId:recipe.id});}}/><p className="building-greeting">“{detail.greeting}”</p><p>{selected.description}</p>
+                        canCraft={canCraft}
+                        craft={chooseMaterials}/><p className="building-greeting">“{detail.greeting}”</p><p>{selected.description}</p>
                         <p className="building-hint">{detail.conditions}</p>
                         <section className="building-relationship"><h3>{detail.relationship.title}</h3><p>{detail.relationship.text}</p><ul>{detail.relationship.benefits.map(benefit=><li key={benefit}>{benefit}</li>)}</ul></section>
                         <div className="building-actions"><button type="button" disabled={api.busy} onClick={()=>threshold&&(near(threshold)?void action({action:'visit'}):approach(threshold))}>{threshold&&near(threshold)?'Speak with the keeper':'Walk to the public counter'}</button>
@@ -130,7 +136,7 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                         {detail.survey.recorded?<section className="building-recorded-account"><h4>Recorded Chronicle account</h4><p>{detail.survey.account}</p>{detail.survey.question&&<><h4>Preserved unanswered question</h4><p>{detail.survey.question}</p></>}</section>:detail.survey.target?<><strong>{detail.survey.target.label}</strong><p>{detail.survey.target.description}</p>{detail.survey.matches && near(detail.survey.target) ? <fieldset><legend>Which conclusion does this clue support?</legend><div className="building-actions">{detail.survey.matches.map(match => <button key={match.choice} type="button" disabled={api.busy} onClick={() => void action({action:'survey',step:detail.survey!.step,choice:match.choice})}>{match.label}</button>)}</div></fieldset> : <button type="button" disabled={api.busy} onClick={()=>{const target=detail.survey!.target!;if(!near(target))approach(target);else void action({action:'survey',step:detail.survey!.step});}}>{near(detail.survey.target)?'Record this evidence':'Walk to this evidence point'}</button>}</>:<><p>The three observations are collected. Return to the keeper to record the account. One first investigation pays 90 ryo.</p>{threshold&&!near(threshold)?<button type="button" onClick={()=>approach(threshold)}>Return to the keeper</button>:<div className="building-actions"><button type="button" disabled={api.busy} onClick={()=>void action({action:'record',choice:'evidence-only'})}>Record only the supported evidence</button><button type="button" disabled={api.busy} onClick={()=>void action({action:'record',choice:'open-question'})}>Record an unanswered question</button></div>}</>}
                     </>}
                     {['courier','watch','intelligence','festival','tea'].includes(tab)&&<><p className="building-hint">{tab==='courier'?'Two receiving counters · 120 ryo · three paid deliveries per UTC day.':tab==='watch'?'Three observations · 80 ryo · one paid round per post per UTC day.':tab==='intelligence'?'Three handling steps · 100 ryo · one paid handoff per contact per UTC day.':tab==='festival'?'Four preparation steps · 60 ryo · one paid participation per premises per UTC day.':'30 ryo for tea and small-meal recovery · fifteen minutes between kettle rounds.'}</p>{tab==='watch'&&<p>{detail.conditions} Each observation preserves the sky at that point. A report covers the checked approaches only.</p>}<button type="button" disabled={api.busy||!service?.available} onClick={()=>begin(tab as 'courier'|'watch'|'intelligence'|'festival'|'tea')}>{tab==='tea'?'Order tea and rest':'Accept this work'}</button></>}
-                    {tab==='workshop'&&<div className="building-recipe-list">{detail.recipes.map(recipe=><article key={recipe.id}><strong>{recipe.name}</strong><small>Level {recipe.level}{recipe.trust?` · ${recipe.trust} local trust`:''} · {recipe.ryo} ryo fee · regional workshop recipe</small><CraftIngredientChecklist rows={craftChecklistRows(recipe.ingredients,ownedIn(recipe.ingredients))}/>{!recipe.available&&<p className="building-hint">Build local trust through visits, repairs or recorded work. The recipe’s other crafting locations remain available.</p>}{character.ryo<recipe.ryo&&<p className="building-hint">You need {recipe.ryo} ryo.</p>}<button type="button" disabled={api.busy||!service?.available||!recipe.available||character.level<recipe.level||character.ryo<recipe.ryo} onClick={()=>{if(threshold&&!near(threshold))approach(threshold);else setMaterials({rows:recipe.ingredients,recipeId:recipe.id});}}>Choose exact materials</button></article>)}</div>}
+                    {tab==='workshop'&&<div className="building-recipe-list">{detail.recipes.map(recipe=><article key={recipe.id}><strong>{recipe.name}</strong><small>Level {recipe.level}{recipe.trust?` · ${recipe.trust} local trust`:''} · {recipe.ryo} ryo fee · regional workshop recipe</small><CraftIngredientChecklist rows={buildingIngredientChecklist(recipe.ingredients)}/>{!recipe.available&&<p className="building-hint">Build local trust through visits, repairs or recorded work. The recipe’s other crafting locations remain available.</p>}{character.ryo<recipe.ryo&&<p className="building-hint">You need {recipe.ryo} ryo.</p>}<button type="button" disabled={!canCraft(recipe)} onClick={()=>chooseMaterials(recipe)}>Choose exact materials</button></article>)}</div>}
                     {tab==='register'&&<div className="building-register">{detail.register.map(entry=><article key={entry.id}><h3>{entry.title}</h3><p>{entry.text}</p>{!entry.eligible&&<small>{entry.reason}</small>}<button type="button" disabled={api.busy||!entry.eligible||detail.standing.registerEntry===entry.id} onClick={()=>{if(threshold&&!near(threshold))approach(threshold);else void action({action:'register',choice:entry.id});}}>{detail.standing.registerEntry===entry.id?'Account entered':'Sign this verified account'}</button></article>)}</div>}
                     {tab==='work'&&(order&&work?<section className="building-current-work"><small>{sectorBuilding(order.buildingId)?.name} · work step {order.step+1}</small><h3>{work.target.label}</h3><p>{work.instruction}</p><p>Sector {work.target.sector} · {near(work.target)?'At the work point':'Walk to the marked work point'}</p>
                         {work.itinerary&&<ol className="building-courier-itinerary">{work.itinerary.map(stop=><li key={stop.name}>{stop.stamped?'Stamped':'Awaiting receipt'} · {stop.name} · S{stop.sector}</li>)}</ol>}

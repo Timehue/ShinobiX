@@ -1,4 +1,10 @@
 import type { CraftIngredient } from '../../../shared/crafting-recipes';
+import type { BuildingMaterialRow } from '../../../shared/sector-building-types';
+
+export function buildingIngredientChecklist(ingredients: readonly BuildingMaterialRow[]) {
+    const stock = new Map(ingredients.flatMap(row => row.owned.map(item => [item.id, item.count] as const)));
+    return craftChecklistRows(ingredients, id => stock.get(id) ?? 0);
+}
 
 export type CraftChecklistState = 'missing' | 'partial' | 'done';
 export type CraftChecklistRow = {

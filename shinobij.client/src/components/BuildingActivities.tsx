@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BuildingDetailView, BuildingPoint, BuildingService, BuildingWorkOrder } from '../../../shared/sector-building-types';
 import { BuildingResourceDirections } from './BuildingResourceDirections';
 import { CraftIngredientChecklist } from './CraftIngredientChecklist';
-import { craftChecklistRows } from '../lib/craft-ingredient-checklist';
+import { buildingIngredientChecklist } from '../lib/craft-ingredient-checklist';
 
 type ActivityProps = {
     detail: BuildingDetailView; player: string; busy: boolean; order?: BuildingWorkOrder;
@@ -18,7 +18,7 @@ function RecipePlanner({detail, player, walk, craft, canCraft}: ActivityProps) {
         try { return sessionStorage.getItem(storageKey) ?? ''; } catch { return ''; }
     });
     const recipe = detail.recipes.find(r => r.id === id);
-    const rows = recipe ? craftChecklistRows(recipe.ingredients, item => recipe.ingredients.flatMap(row => row.owned).find(entry => entry.id === item)?.count ?? 0) : [];
+    const rows = recipe ? buildingIngredientChecklist(recipe.ingredients) : [];
     return <>
         <label>Supply recipe <select value={recipe?.id ?? ''} onChange={event => {
             setId(event.target.value);
