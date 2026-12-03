@@ -76,6 +76,12 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
         await expect(async () => {
             let position = await frontage();
             if (!position) {
+                // Closing the work book restores focus below the sector on phones.
+                // Scroll the map back onto the screen before moving the character.
+                await page.locator('.sector-image-map').scrollIntoViewIfNeeded();
+                position = await frontage();
+            }
+            if (!position) {
                 await walkUntilOnMap(page, opener);
                 position = await frontage();
             }
