@@ -49,6 +49,9 @@ async function enterWorld(page:Page,sector:number){
 }
 async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|'keyboard'='pointer'){
     const b=sectorBuilding(id)!;
+    const counter=page.getByRole('dialog',{name:b.name,exact:true});
+    const defenses=b.kind==='village'?page.getByRole('dialog',{name:`${b.village} defenses`,exact:true}):null;
+    const arrival=defenses?counter.or(defenses):counter;
     const opener=b.kind==='stronghold'?page.locator('.sector-ground-stronghold'):b.kind==='village'?page.locator('.sector-village-entrance'):b.kind==='shrine'?page.locator('.sector-ground-shrine'):page.locator(`[data-building-id="${id}"]`);
     await expect(opener).toBeVisible();
     if(input==='keyboard'){await opener.focus();await opener.press('Enter');}
@@ -74,6 +77,9 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
             return null;
         });
         await expect(async () => {
+            // A tap dispatched as its action timeout expires can still open the
+            // dialog. Check the destination before retrying the covered frontage.
+            if (await arrival.isVisible()) return;
             let position = await frontage();
             if (!position) {
                 // Closing the work book restores focus below the sector on phones.
@@ -88,12 +94,11 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
             if (!position) throw new Error(`No visible frontage for ${b.name}`);
             if (test.info().project.use.hasTouch) await opener.tap({position, timeout: 2000});
             else await opener.click({position, timeout: 2000});
+            await expect(arrival).toBeVisible({timeout: 2000});
         }).toPass({timeout: 30_000});
     }
-    const counter=page.getByRole('dialog',{name:b.name,exact:true});
-    if(b.kind==='village'){
-        const defenses=page.getByRole('dialog',{name:`${b.village} defenses`,exact:true});
-        await expect(counter.or(defenses)).toBeVisible();
+    if(defenses){
+        await expect(arrival).toBeVisible();
         if(await defenses.isVisible()){
             await expect(defenses.getByRole('button',{name:'Raid village garrison',exact:true})).toBeVisible();
             await defenses.getByRole('button',{name:'Visit the public gate counter',exact:true}).click();
