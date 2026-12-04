@@ -111,11 +111,11 @@ export async function mountContinuousWorld(host: Host) {
     let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
     // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
     let shift = [0, 0];
-    const leanTargets = () => {
+    const leanTargets = (across: number, down: number) => {
         const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
         const near = (b: LeanBox, d: number) => b[0] < d && b[2] > -d && b[1] < d && b[3] > -d;
-        const spots: LeanBox[] = [], speakers: LeanBox[] = [], landmarks: LeanBox[] = [], residents: LeanBox[] = [];
+        const spots: LeanBox[] = [], gatheringTargets: LeanBox[] = [], speakers: LeanBox[] = [], landmarks: LeanBox[] = [], residents: LeanBox[] = [];
         for (const figure of host.chunk.querySelectorAll<HTMLElement>('.sector-wanderer-figure')) {
             const r = figure.getBoundingClientRect(), bubble = figure.querySelector<HTMLElement>('.sector-wanderer-bubble'), half = (bubble?.offsetWidth ?? 0) / 2;
             if (!r.width || figure.style.visibility === 'hidden') continue;
@@ -124,10 +124,20 @@ export async function mountContinuousWorld(host: Host) {
         }
         // A work point or gathering node beside the player is what they are about to use: it comes first,
         // whole, ahead of anyone talking. A landmark at hand comes after the speaker.
-        for (const mark of host.chunk.querySelectorAll('.sector-life-point, .resource-world-node')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) spots.push(b); }
+        for (const mark of host.chunk.querySelectorAll('.sector-life-point, .resource-world-node')) {
+            const b = box(mark.getBoundingClientRect());
+            if (near(b, 1.5)) spots.push(b);
+            if (!mark.classList.contains('resource-world-node')) continue;
+            const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+            // Keep a tappable centre on the map when the camera leans toward a speaker.
+            // Two shoals six tiles apart can share a phone view even if their outer rims cannot.
+            if (Math.abs(cx) <= across / 2 && Math.abs(cy) <= down / 2) {
+                gatheringTargets.push([cx - .25, cy - .25, cx + .25, cy + .25]);
+            }
+        }
         for (const mark of host.chunk.querySelectorAll('[data-footprint]')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) landmarks.push(b); }
         residents.sort((a, b) => Math.hypot(a[0] + a[2], a[1] + a[3]) - Math.hypot(b[0] + b[2], b[1] + b[3]));
-        return [...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)];
+        return [...spots, ...gatheringTargets, ...speakers, ...landmarks, ...residents.slice(0, 1)];
     };
     const resumable = (reply: WorldMovementReply) => refusedInRow === 1 && (reply.reason === 'speed' || reply.reason === 'busy');
     let coastRefusal = '';
@@ -501,7 +511,8 @@ export async function mountContinuousWorld(host: Host) {
             leanAt = now + 250; const at = walker.position;
             if (!(Math.hypot(at.x - aimedFrom.x, at.y - aimedFrom.y) < .05) || across !== aimedAcross) { aimedFrom = { x: at.x, y: at.y }; aimedAcross = across; aimUntil = now + 1500; }
             if (now < aimUntil) {
-                const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
+                const down = viewHeight / tilePx;
+                const goal = cameraLean(leanTargets(across, down), across, down);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
                 // On arrival the view opens already framed. Easing there read as the sector still settling.
