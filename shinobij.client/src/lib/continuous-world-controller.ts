@@ -1,5 +1,6 @@
 import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
+import { createFishingCameraLimit } from './world-fishing-camera';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
 import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
@@ -86,6 +87,7 @@ export async function mountContinuousWorld(host: Host) {
     const walker = createWorldWalker(world.nodes, initialPosition.from, undefined, !!host.space);
     walker.restore(initialPosition);
     const crossings = worldRoadCrossings(world.space.roads);
+    const limitFishingLean = createFishingCameraLimit(world.space.chunks);
     // Built at the first tap, so a tap measures only the nodes near it, not the whole world.
     let tapIndex: ReturnType<typeof createTapIndex> | null = null;
     let sequence = initial.sequence ?? 0, sector = initial.sector!, tile = initial.tile!;
@@ -504,9 +506,10 @@ export async function mountContinuousWorld(host: Host) {
                 const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
-                // On arrival the view opens already framed. Easing there read as the sector still settling.
-                if (!walked) lean = leanGoal;
             }
+            leanGoal = limitFishingLean(leanGoal, sector, at, viewWidth, viewHeight, tilePx);
+            // Open already framed on arrival; ease while walking.
+            if (!walked) lean = leanGoal;
         }
         if (walker.travelled > before) walked = true;
         // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
