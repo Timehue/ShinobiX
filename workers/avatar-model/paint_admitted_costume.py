@@ -44,6 +44,8 @@ PROBLEMS = {
                          "beside it",
     "joint-outside-art": "leaves a joint of the cutout unpainted. Fill the cutout all the way to its ends",
     "profile-boot-direction": "has its boot pointing the wrong way. The toe points the way the head faces",
+    "legs-on-body": "has legs or feet painted at its bottom. End it in one rounded belly and seat, with no legs, "
+                    "feet or gap between legs. The legs and feet belong only on the leg cutouts in rows four and five",
 }
 
 
@@ -98,6 +100,28 @@ def with_limb_repair(kit, templates):
     kit.register_sheet = registered
 
 
+def with_stocky_body_check(kit):
+    """After registration, refuse a stocky sheet whose torsos carry their own legs and feet (stocky_body_feet.py).
+    The refusal goes to the painter like any rig-check failure. Every other template is registered as before."""
+    if not callable(getattr(kit, "register_sheet", None)) or getattr(kit.register_sheet, "stocky_body", False):
+        return
+    register_sheet = kit.register_sheet
+
+    def registered(source, template, output, **options):
+        proportions = register_sheet(source, template, output, **options)
+        if Path(template).name == STOCKY_TEMPLATE:
+            import stocky_body_feet
+            views = stocky_body_feet.split_views(Path(output), Path(template))
+            if len(views) >= stocky_body_feet.VIEWS:
+                raise kit.PaintingGeometryError(stocky_body_feet.message(views))
+        return proportions
+
+    registered.stocky_body = True
+    # with_limb_repair tells an already wrapped registration by this mark, so a second round never repairs twice.
+    registered.limb_repair = getattr(register_sheet, "limb_repair", False)
+    kit.register_sheet = registered
+
+
 def likeness_checked(painter, upload, template, asker, refuse, *, chibi=False):
     """Run the likeness check on every painting the rig is about to receive.
 
@@ -142,6 +166,7 @@ def paint(entry, work, asset, master, source, reader_python, submit, likeness=No
     import register_painted_kit
     from register_painted_kit import PaintingGeometryError, paint_screened_upload
     with_limb_repair(register_painted_kit, TEMPLATES)
+    with_stocky_body_check(register_painted_kit)
 
     upload = work / "portrait"
     descriptor = (work/"screened.json").read_bytes()
