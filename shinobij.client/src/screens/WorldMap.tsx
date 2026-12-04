@@ -2683,25 +2683,24 @@ function WorldMapContent({
 
     const docks = questList?.coast.docks ?? (questList?.coast.boat ? [{ sector: COAST_LANDING_SECTOR, name: "Saltstair Slip" }] : []);
     function sail(destination: number) { setSelectedLandmark(null); beginSectorTravel(destination, tile => { if (tile !== undefined) setLocalSectorTile(tile); setCurrentBiome("central"); setCurrentSector(destination); }); }
-    function enterLandmark(location: typeof locations[number]) {
+    function enterLandmark(location: typeof locations[number], atGate = false) { // atGate: a tap on the village's own gate, the only way raid options open
         if (location.type === "boat") return docks.length > 1 ? setSelectedLandmark(location) : docks.length ? sail(docks[0].sector) : setTravelToast(mooredBoatToast());
         if (location.type === "village") {
             const home = location.name === character.village;
             const outskirts = villageOutskirtsSector(location.name);
             if (!home && sameSector(getWorldPosition().sector, outskirts)) {
                 setSelectedSector(outskirts);
-                setSelectedVillageTerritory(location);
+                setSelectedVillageTerritory(atGate ? location : null);
                 return;
             }
-            const destination = home ? 0 : outskirts;
+            const destination = home ? 0 : outskirts; const origin = getWorldPosition().sector ?? 0;
             beginSectorTravel(destination, (arrivalTile) => {
                 setCurrentBiome(location.biome);
                 setCurrentWeather(weatherForBiome(location.biome));
                 setCurrentSector(destination);
                 setSelectedSector(home ? null : destination);
-                setSectorPlayerPos(arrivalTile ?? travelArrivalTile(0, destination) ?? SECTOR_CENTRE_TILE);
-                setSelectedVillageTerritory(home ? null : location);
-                setSelectedLandmark(home ? location : null);
+                setSectorPlayerPos(arrivalTile ?? travelArrivalTile(origin, destination, true, villageOutskirtsSector(character.village)) ?? SECTOR_CENTRE_TILE);
+                setSelectedVillageTerritory(null); setSelectedLandmark(home ? location : null); // raid options wait for the gate
             });
             return;
         }
@@ -2858,7 +2857,7 @@ function WorldMapContent({
             // Legacy fast travel uses the server's sealed arrival; older replies
             // fall back to the same shared edge definition.
             const arrival = (Number.isInteger(arrivalTile) ? arrivalTile : undefined)
-                ?? (sameSector(originSector, sector) ? getWorldPosition().tile : originSector == null ? null : travelArrivalTile(originSector, sector));
+                ?? (sameSector(originSector, sector) ? getWorldPosition().tile : originSector == null ? null : travelArrivalTile(originSector, sector, true, villageOutskirtsSector(character.village)));
             setSectorPlayerPos(arrival ?? SECTOR_CENTRE_TILE);
             const splashLabel = regionSplashLabelFor(sector);
             if (splashLabel) setRegionSplash({ label: splashLabel, tint: regionTintForSector(sector), stamp: Date.now() });
@@ -4620,7 +4619,7 @@ function WorldMapContent({
                         overlayLayer={
                             <>
                             {!vaultRaid && <SectorVillageEntrance sector={selectedSector} village={character.village} present={sectorIsCurrent}
-                                onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village); }} />}
+                                onEnter={name => { const village = locations.find(l => l.type === "village" && l.name === name); if (village) enterLandmark(village, true); }} />}
                             {!vaultRaid&&<ClanShrineGateway character={character} sector={selectedSector} present={sectorIsCurrent} blocked={combatActive||isTraveling} sharedImages={sharedImages} onLaunchBattle={onLaunchClanWarBattle} onRoomOpen={setClanShrineOpen}/>}
                             {!vaultRaid && <WorldSectorOverlayLayer
                                 sector={selectedSector}

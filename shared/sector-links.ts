@@ -282,11 +282,16 @@ export function arrivalTileFromOrigin(origin: number, destination: number): numb
  *
  * A road between the two sectors arrives at that road's mouth (identical to
  * walking through the gate); otherwise the edge facing the origin. Null when
- * there is no direction to honour at all — leaving a village at sector 0, or an
- * unknown sector — and callers fall back to the centre tile.
+ * there is no direction to honour at all — leaving a village at sector 0 with
+ * no `homeSector`, or an unknown sector — and callers fall back to the centre.
+ *
+ * Sector 0 is the inside of the traveller's own village. `homeSector` is that
+ * village's outskirts: stepping out into it lands at the gate, and a trip to
+ * anywhere else arrives from that side, like a trip that began in the outskirts.
  */
-export function travelArrivalTile(origin: number, destination: number, obstaclesEnabled = true): number | null {
+export function travelArrivalTile(origin: number, destination: number, obstaclesEnabled = true, homeSector?: number): number | null {
     const village = obstaclesEnabled ? SECTOR_FLOOR_LAYOUTS[sectorArtKey(destination)]?.village : undefined;
+    if (origin === 0 && homeSector !== undefined && homeSector !== destination) origin = homeSector;
     if (origin === 0 && village) return arrivalStandTile(destination, village.approach);
     const road = sectorExits(origin).find((exit) => exit.destinationSector === destination);
     const tile = road ? road.destinationTile : arrivalTileFromOrigin(origin, destination);
