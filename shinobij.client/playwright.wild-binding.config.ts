@@ -24,5 +24,7 @@ export default defineConfig({
     projects: [
         { name: 'chromium-desktop', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },
         { name: 'chromium-mobile', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+        { name: 'firefox-fallback', grep: /without WebGL/, use: { browserName: 'firefox', viewport: { width: 1366, height: 768 } } },
+        { name: 'webkit-fallback', grep: /without WebGL/, use: { browserName: 'webkit', viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true } },
     ],
 });
