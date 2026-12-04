@@ -6,6 +6,8 @@ import { quietRoadCooldowns } from './helpers/quiet-road';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { sectorExits } from '../../shared/sector-links';
 import { sectorName } from '../../shared/sector-geo';
+import { walkPath } from '../../shared/sector-walk-mask';
+import { sectorFloorLayout } from '../src/lib/sector-floor-layout';
 import { writeFile } from 'node:fs/promises';
 import { returnToWorldAtlas } from '../e2e/helpers/sector-navigation';
 
@@ -87,9 +89,13 @@ for (const transport of ['socket', 'http', 'socket-startup-throttle'] as const) 
         await canvas.focus(); await page.keyboard.press('Escape');
         await expect.poll(async () => (await (await request.get('/api/player/world-move', { headers })).json()).sector).toBe(sector);
     }
-    const approach = board.locator('.continuous-world-tile').nth(102);
+    const gateTile = sectorFloorLayout(17)!.village!.approach;
+    const currentTile = (tile: number) => page.getByRole('button', {
+        name: `Current tile row ${Math.floor(tile / 12) + 1} column ${tile % 12 + 1}`, exact: true,
+    });
+    const approach = board.locator('.continuous-world-tile').nth(gateTile);
     await approach.focus(); await approach.press('Enter');
-    await expect(page.getByRole('button', { name: 'Current tile row 9 column 7', exact: true })).toHaveCount(1);
+    await expect(currentTile(gateTile)).toHaveCount(1);
     const gate = page.getByRole('button', { name: 'View Moonshadow Village raid options', exact: true });
     await gate.click();
     const defenses = page.getByRole('dialog', { name: 'Moonshadow Village defenses', exact: true });
@@ -142,10 +148,13 @@ for (const transport of ['socket', 'http', 'socket-startup-throttle'] as const) 
     await expect(board).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
     await expect(defenses).toHaveCount(0);
     await expect(canvas).toHaveAttribute('data-world-sector', '17');
-    const onward = board.locator('.continuous-world-tile').nth(101);
+    const onwardTile = walkPath(17, gateTile, exit.tile)?.[1];
+    expect(onwardTile, 'the village gate connects to the outgoing road').toBeDefined();
+    const onward = board.locator('.continuous-world-tile').nth(onwardTile!);
     await onward.focus(); await onward.press('Enter');
-    await expect(page.getByRole('button', { name: 'Current tile row 9 column 6', exact: true })).toHaveCount(1);
-    expect((await (await request.get('/api/player/world-move', { headers })).json()).sector).toBe(17);
+    await expect(currentTile(onwardTile!)).toHaveCount(1);
+    await expect.poll(async () => (await (await request.get('/api/player/world-move', { headers })).json()))
+        .toMatchObject({ sector: 17, tile: onwardTile });
     expect(errors).toEqual([]);
     if (transport === 'socket-startup-throttle') expect(startupThrottles).toBe(1);
     await writeFile(info.outputPath('rival-outskirts.json'), JSON.stringify({ transport, socketConnected, sessionId: fight.sessionId, arrival: await admitted.json(), final: await (await request.get('/api/player/world-move', { headers })).json(), errors }, null, 2));
