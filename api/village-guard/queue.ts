@@ -5,6 +5,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { isAcademyProtectedLevel, ACADEMY_MIN_LEVEL } from '../_realtime/presence-gating.js';
 import { isIncapacitated } from '../_elapsed-state.js';
+import { settleGuardDuty, swapGuardRow } from './_duty.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -67,8 +68,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const normalizedName = safeName(name);
-        await kv.set(`guard:${normalizedName}`, { name, village: serverVillage, level: serverLevel, lastSeen: Date.now() }, { ex: 300 });
-        return res.status(200).json({ ok: true });
+        // A live previous row means the time since its lastSeen was served on the
+        // wall. The read and the rewrite are one locked swap, so two parallel
+        // heartbeats charge each interval once.
+        const swapped = await swapGuardRow(normalizedName, (now) => ({ name, village: serverVillage, level: serverLevel, lastSeen: now }));
+        const clanObjectiveCredit = identity.admin ? null : await settleGuardDuty({
+            slug: normalizedName, level: serverLevel, now: swapped.now, previousSeen: swapped.previousSeen,
+        }).catch(() => null);
+        return res.status(200).json({ ok: true, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
     } catch (err) {
         console.error('[village-guard/queue]', err);
         return res.status(500).json({ error: 'Internal server error.' });

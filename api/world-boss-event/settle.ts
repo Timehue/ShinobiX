@@ -28,6 +28,7 @@ import { rememberWorldBossTopCacheEvent, settleWorldBossTopCaches } from './_top
 import { announceWorldBossEventTransition } from './_announcements.js';
 import { bumpLegacyStats, acknowledgeLegacyCombatReceipt } from '../_legacy-track.js';
 import { extractTowerLegacyDeltas } from '../_legacy-pve.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 
 function cleanDamage(value: unknown): number {
     const damage = Math.floor(Number(value));
@@ -217,10 +218,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const rewardSummary = reward
             ? `+${reward.ryo.toLocaleString()} Ryo · +${reward.statPoints} stat points · +${reward.boneCharms} Bone Charms · Boss Core · rare material${reward.gearDrop ? ' · weapon or armor' : ''}`
             : callerContribution?.active ? 'Your event reward was already claimed.' : 'Contribution recorded. Make a meaningful combat or support action in a future team to qualify for the event reward.';
+        // Clan objective bars: each raider who actually fought counts this match
+        // once (the event id dedupes a retried settle). Only the caller's credit
+        // is returned, for its reward line.
+        let clanObjectiveCredit: ClanObjectiveCredit | null = null;
+        for (const raider of result.match.members) {
+            if (!raider.contribution?.active || isNpcAccount(raider.slug)) continue;
+            const credit = await creditClanObjective({ player: raider.slug, activity: 'worldBossFight', eventId: `world-boss:${eventId}:${matchId}` });
+            if (raider.slug === playerSlug) clanObjectiveCredit = credit;
+        }
         const response: Record<string, unknown> = {
             settled: true,
             eventId,
             matchId,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             bankedDamage,
             hpRemaining,
             contribution: callerContribution,

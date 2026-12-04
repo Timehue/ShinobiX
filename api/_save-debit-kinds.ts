@@ -7,6 +7,7 @@ import { applyTreasuryCredit, type TreasuryCreditPlan } from './_treasury-donate
 import { CONTRIBUTION_POINTS, donationContribution, withContributionPoints } from './village/_contribution-points.js';
 import { addClanXpServer } from './clan/_mission-catalog.js';
 import {applyClanProjectFunding,type ClanProjectPlan} from './clan/_program-rules.js';
+import { OBJECTIVE_POINTS_TTL_SEC, applyObjectiveDonation } from './clan/_objective-store.js';
 import { applyCoastLandingContribution, type CoastLanding, type CoastLandingContribution } from './coast/_landing-rules.js';
 
 /*
@@ -75,7 +76,7 @@ export const CLAN_DONATION_SAGA: SaveDebitDefinition<Record<string, unknown>, Cl
     applyCredit: (clan, plan) => ({
         ...clan,
         treasury: applyTreasuryCredit(clan.treasury as Record<string, unknown> | undefined, plan.treasury),
-        ...addClanXpServer(Number(clan.xp) || 0, Number(clan.level) || 1, plan.clanXp),
+        ...addClanXpServer(Number(clan.xp) || 0, Number(clan.level) || 1, plan.clanXp, clan.hallTier),
     }),
 };
 
@@ -90,6 +91,30 @@ export const CLAN_PROJECT_SAGA:SaveDebitDefinition<Record<string,unknown>,ClanPr
         if(!current||!(await kv.compareSet(key,current,next)))throw new Error('The Hall project changed before credit.');
     },applyCredit:applyClanProjectFunding,
     refund:(character,plan)=>({...character,itemStacks:[...(Array.isArray(character.itemStacks)?character.itemStacks:[]),{itemId:plan.itemId,count:plan.count}]}),
+};
+
+export type ClanObjectiveDonationPlan = {
+    runId: string; clan: string; itemId: string; count: number;
+    points: number; barIndexes: number[]; memberCap: number;
+};
+
+/**
+ * /api/clan/objective action 'donate': gathered materials are consumed, and
+ * the donor's own points row on the live clan objective is credited. The
+ * shared side is that member's row, never the clan record.
+ */
+export const CLAN_OBJECTIVE_DONATE_SAGA: SaveDebitDefinition<Record<string, unknown>, ClanObjectiveDonationPlan> = {
+    kind: 'clan-objective-donate',
+    load: key => kv.get<Record<string, unknown>>(key),
+    save: async (key, next) => {
+        const current = await kv.get<Record<string, unknown>>(key);
+        const written = current
+            ? await kv.compareSet(key, current, next, { ex: OBJECTIVE_POINTS_TTL_SEC })
+            : (await kv.set(key, next, { ex: OBJECTIVE_POINTS_TTL_SEC, nx: true })) === 'OK';
+        if (!written) throw new Error('The objective points changed before credit.');
+    },
+    applyCredit: (row, plan, now) => applyObjectiveDonation(row, plan, now) as unknown as Record<string, unknown>,
+    refund: (character, plan) => ({ ...character, itemStacks: [...(Array.isArray(character.itemStacks) ? character.itemStacks : []), { itemId: plan.itemId, count: plan.count }] }),
 };
 
 /** /api/village/treasury/donate. No refund, for the same reason as the clan twin. */
@@ -231,6 +256,7 @@ export const SAVE_DEBIT_SAGAS: Readonly<Record<string, SaveDebitDefinition<Recor
     [BOUNTY_PLACE_SAGA.kind]: BOUNTY_PLACE_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [CLAN_DONATION_SAGA.kind]: CLAN_DONATION_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [CLAN_PROJECT_SAGA.kind]: CLAN_PROJECT_SAGA as unknown as SaveDebitDefinition<Record<string,unknown>,unknown>,
+    [CLAN_OBJECTIVE_DONATE_SAGA.kind]: CLAN_OBJECTIVE_DONATE_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [VILLAGE_DONATION_SAGA.kind]: VILLAGE_DONATION_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [VILLAGE_TAX_SAGA.kind]: VILLAGE_TAX_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [HOLLOW_GATE_UNLOCK_SAGA.kind]: HOLLOW_GATE_UNLOCK_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,

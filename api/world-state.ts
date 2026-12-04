@@ -2085,6 +2085,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         fresh,
                         refreshed.row as SectorTerritory,
                     );
+                    // A sector lost to a raid lets its clan avenge the raider's clan.
+                    if (refreshed.outcome === 'released') {
+                        const { recordTerritoryBreachLoss } = await import('./clan/_clan-rival.js');
+                        await recordTerritoryBreachLoss(fresh as never, now);
+                    }
                 }, { failClosed: true }).catch(() => undefined));
             }
         }

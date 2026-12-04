@@ -5372,7 +5372,7 @@ export function AdminPanel({
                                                         <div key={slot} style={{ display: "flex", alignItems: "center", gap: 4, background: "#1e293b", border: "1px solid #334155", borderRadius: 4, padding: "2px 6px", fontSize: "0.75rem" }}>
                                                             <span style={adminMutedText}>{slot}:</span>
                                                             <span>{itemName(itemId)}</span>
-                                                            <button onClick={() => unequipSlot(slot)} style={adminDangerBadge}>✕</button>
+                                                            {/* The clan scroll is server-owned. */ slot !== "scroll" && <button onClick={() => unequipSlot(slot)} style={adminDangerBadge}>✕</button>}
                                                         </div>
                                                     ))}
                                                 </div>

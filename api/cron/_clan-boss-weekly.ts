@@ -16,9 +16,9 @@ import { withKvLock } from '../_lock.js';
 import { announce } from '../_announce.js';
 import { addClanXpServer, scaledClanXp } from '../clan/_mission-catalog.js';
 import {
-    CB_REWARDS, CB_PARTICIPATION_REWARD, CLAN_BOSS_BY_ID,
+    CB_REWARDS, CB_PARTICIPATION_REWARD,
     clanBossArchiveKey, clanBossDamageDealt, clanBossEngagedXp, clanBossMemberRewards, clanBossPickId,
-    clanBossWeekId, clanBossWeekKey, clanSlug,
+    clanBossWeekId, clanBossWeekKey, clanSlug, resolveClanBossDef, TAILED_BEAST_WEEK,
     rankClanBoss, type ClanBossProgress, type ClanBossWeek,
 } from '../clan-boss/_storage.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -45,7 +45,8 @@ export function applyClanBossRewardToRecord(
     if (receipts.includes(weekId)) return { applied: false, record: rec };
 
     const memberCount = Array.isArray(rec.members) ? (rec.members as unknown[]).length : 0;
-    const leveled = addClanXpServer(Number(rec.xp ?? 0), Number(rec.level ?? 1), scaledClanXp(reward.clanXp, memberCount));
+    // The stored hall tier rides along, so levelling never moves the hall by itself (ruling D1).
+    const leveled = addClanXpServer(Number(rec.xp ?? 0), Number(rec.level ?? 1), scaledClanXp(reward.clanXp, memberCount), rec.hallTier);
     const treasury = { ...(rec.treasury as Record<string, unknown> | undefined ?? {}) };
     treasury.ryo = Number(treasury.ryo ?? 0) + reward.ryo;
     treasury.fateShards = Number(treasury.fateShards ?? 0) + reward.fateShards;
@@ -56,6 +57,7 @@ export function applyClanBossRewardToRecord(
             ...rec,
             xp: leveled.xp,
             level: leveled.level,
+            hallTier: leveled.hallTier,
             treasury,
             clanBossRewardReceipts: [...receipts.slice(-127), weekId],
         },
@@ -75,11 +77,14 @@ export async function ensureCurrentWeek(now: number): Promise<string | null> {
     const week: ClanBossWeek = { weekId, bossId: clanBossPickId(weekId), ...newClanBossWeekTiming(now) };
     const created = await kv.set(clanBossWeekKey(weekId), week, { nx: true });
     if (created !== 'OK') return null;  // another instance created it first
-    const boss = CLAN_BOSS_BY_ID[week.bossId];
+    // resolveClanBossDef, not the plain id map: a beast week's id is the
+    // rotation slot ('tailed-beasts'), which names no single boss.
+    const boss = resolveClanBossDef(week);
+    const beastWeek = week.bossId === TAILED_BEAST_WEEK;
     await announce({
         type: 'clan-boss-spawn', importance: 'high',
         title: `${boss?.icon ?? '👹'} Weekly Clan Boss: ${boss?.name ?? 'A great foe'}`,
-        message: 'A boss has risen against every clan. Bring a party of up to four and compete for your clan — the top three clans earn treasury rewards when the week ends.',
+        message: `${beastWeek ? 'The tailed beasts are loose, and each clan faces the one its hall can hold back.' : 'A boss has risen against every clan.'} Bring a party of up to four and compete for your clan — the top three clans earn treasury rewards when the week ends.`,
     });
     return weekId;
 }

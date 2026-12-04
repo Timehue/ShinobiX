@@ -197,6 +197,11 @@
 }
 
 .inventory-page .character-equip-slot img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
     object-fit: contain !important;
     padding: 4px !important;
     background: radial-gradient(circle at center, rgba(116, 173, 189, 0.11), rgba(4, 8, 14, 0.72) 72%) !important;
@@ -225,6 +230,34 @@
 .inventory-page .slot-pickaxe,
 .inventory-page .slot-kama {
     top: 534px;
+}
+
+/* The clan scroll takes the free right-hand spot on the Feet row. */
+.inventory-page .slot-scroll {
+    top: 426px;
+    right: 10px !important;
+}
+.inventory-page .slot-scroll .equip-slot-count {
+    top: auto;
+    bottom: 2px;
+}
+.inventory-page .slot-scroll .spent {
+    filter: grayscale(1) brightness(0.6);
+}
+/* A consumable slot's count, and the scroll's uses left. */
+.inventory-page .equip-slot-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    padding: 0 5px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: bold;
+    line-height: 1.35;
 }
 
 /* The harvest kama takes the centre of the tool row, under the feet. */

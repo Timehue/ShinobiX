@@ -1,0 +1,12 @@
+Asset: Abyssal Leviathan world-map walk.
+Canvas: 2160 x 720 px, lossy WebP with alpha.
+Frames: 4 equal 540 x 720 px cells in one horizontal row, left to right. Frame 1 doubles as idle.
+Facing: left, forward three-quarter view.
+Anchor: (270, 712) px in each cell, measured from the top left to the ground line.
+Battle reference: clan-boss-leviathan-idle.webp
+Portrait reference: clan-boss-leviathan.webp
+
+Prompt:
+Abyssal Leviathan. First reference is canonical full-body battle art; second is the face reference. Preserve its tall upright S-shaped navy scaled body, bright turquoise webbed fin crest, luminous aqua eye, whisker tendrils, long finned tail and open fang-lined jaw. It is entirely limbless. Four phases of a serpentine crawl over land. Keep the lower coil grounded in place. Pose 1 poised double S, pose 2 compress the traveling wave toward the base and dip the head, pose 3 push through the coil and lift the chest, pose 4 transfer the bend into the tail as the neck settles to neutral. The fins trail the traveling bend; vary the negative space inside the coil. Preserve its recognizable proportions and its single head in every drawing.
+
+Paint a production world-map walk sprite strip for Shinobi Journey. Exactly four complete, separately painted poses of the same boss in ONE horizontal row on a wide transparent canvas. Four evenly spaced equal slots, one complete figure in each, full body inside its own slot with a little clear space all around. First pose doubles as the standing sprite. Face screen LEFT in forward three-quarter view in every pose; preserve the reference's silhouette, proportions, face, palette and painted material detail. Same camera, lighting, body scale and bottom-center ground contact in each slot. Readable at 64 px wide. Make a slow in-place loop with distinct limb or coil articulation, frame four leading to frame one. Transparent outside the figure, including between limbs. No ground plane, shadow, aura outside the silhouette, scenery, text, labels, dividers, borders or extra figures.

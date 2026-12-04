@@ -42,6 +42,8 @@ export type TowerActor = {
     statuses: TowerStatus[];
     pos: number;
     character: Record<string, unknown>;
+    /** The adjacent teammate this fighter is guarding until their next turn. */
+    guarding?: string;
     /** per-fight consumable budget {itemId: charges} — sealed weapons/potions left to use */
     itemCharges?: Record<string, number>;
     /** server-recorded consumables spent in this run */
@@ -69,6 +71,8 @@ export type TowerMap = {
     blockedTiles: number[];
     hazardTiles: number[];
     objectiveTiles: number[];
+    /** reach-tile only: the exit counts from this round on. */
+    goalOpensRound?: number;
     /** board objects (fonts / shrines) with resolved tiles — drawn + tinted on the board */
     boardObjects?: TowerBoardObject[];
     /** dynamic hazards (geyser vents) with resolved tiles — drawn on the board; the tiles about
@@ -249,7 +253,10 @@ export type TowerActionInput =
     | { type: 'heal' }
     | { type: 'cleanse' }
     | { type: 'clear'; targetId: string }
-    | { type: 'summon' }
+    /** With `spiritId`, call a clan spirit (shared/clan-spirits.ts); without, the pet. */
+    | { type: 'summon'; spiritId?: string }
+    /** Take the next hit aimed at an adjacent teammate (PvE party fights). */
+    | { type: 'guard'; targetId: string }
     | { type: 'wait' }
     /** Public Tower Team Arena only; Story/Spire never render this command. */
     | { type: 'forfeit' };

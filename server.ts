@@ -35,7 +35,7 @@ import { closeStoragePool, kv, storagePoolStats } from './api/_storage.js';
 import { handOffLiveStreams } from './api/pvp/_stream-handoff.js';
 import { flushBetaMetrics } from './api/_beta-metrics.js';
 import { drainBackgroundWork, stopBackgroundWork } from './api/_background-work.js';
-import { startTerritoryInitialization, stopStartupInitialization } from './api/_startup-initialization.js';
+import { startClanHallTierInitialization, startTerritoryInitialization, stopStartupInitialization } from './api/_startup-initialization.js';
 import { startupFailureKind } from './api/_startup-recovery.js';
 import { drainRuntime } from './api/_graceful-shutdown.js';
 import { runtimeTimeouts } from './api/_runtime-timeouts.js';
@@ -1282,6 +1282,8 @@ server.listen(PORT, () => {
     if (villageWarMapEnabled()) {
         void startTerritoryInitialization();
     }
+    // Grandfather every existing clan's hall tier once (docs/clan-objectives-plan.md, D1).
+    void startClanHallTierInitialization();
 });
 
 export default app;

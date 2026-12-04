@@ -163,6 +163,20 @@ export function worldBossSectorTile(sector: number, isWalkable: (tile: number) =
     return bestOf(worldBossGround(sector, isWalkable), ORDER);
 }
 
+// The Clan Boss holds its ground left of centre, and at least three tiles from
+// the world boss's usual tile, so the two figures never stand in one another's taps.
+const CLAN_BOSS_ORDER = tilesNearest(3, 7);
+const CLAN_BOSS_SPACING = 3;
+
+/** Where the week's Clan Boss stands in its sector: the same ground rules as
+ *  the world boss, deterministic per sector, clear of the world boss's tile. */
+export function clanBossSectorTile(sector: number, isWalkable: (tile: number) => boolean): number {
+    const worldBoss = worldBossSectorTile(sector, isWalkable);
+    const apart = (tile: number) => tileSpan(tile % GRID - worldBoss % GRID, Math.floor(tile / GRID) - Math.floor(worldBoss / GRID)) >= CLAN_BOSS_SPACING;
+    const order = CLAN_BOSS_ORDER.filter(apart);
+    return bestOf(worldBossGround(sector, isWalkable), order.length ? order : CLAN_BOSS_ORDER);
+}
+
 /**
  * Where the walking boss stops on its way to `tile` (a road exit or a village
  * gate): the nearest place to it, where each thing the spot lacks counts as

@@ -36,6 +36,7 @@ import {
     validateBossTransformationPlan,
     type BossTransformationPlan,
 } from '../../shared/boss-transformations.js';
+import { TAILED_BEASTS, tailedBeastArt, type TailedBeastDef } from '../../shared/tailed-beasts.js';
 import { activeCombatStatuses } from '../combat-core/statuses.js';
 import type { EnemyJutsu, EnemyTemplate } from './_enemy-templates.js';
 import type { TowerActor, TowerSession } from './_tower-session.js';
@@ -151,7 +152,46 @@ export const TOWER_BOSS_TRANSFORMATIONS: Readonly<Record<string, BossTransformat
             },
         }],
     },
+    // The nine tailed beasts' rages, registered with their painted art.
+    ...Object.fromEntries(TAILED_BEASTS.map((beast) => [`beast-rage-${beast.id}`, tailedBeastRagePlan(beast)])),
 };
+
+/**
+ * A tailed beast's rage at half health (docs/clan-objectives-plan.md, Phase 4).
+ * It hits harder and charges a strike the party can break, and like every form
+ * it pays for it: it takes more damage while raging. More tails, harder rage.
+ * Registered in TOWER_BOSS_TRANSFORMATIONS with the beast's painted art.
+ */
+export function tailedBeastRagePlan(beast: TailedBeastDef): BossTransformationPlan {
+    const band = Math.floor((beast.tails - 1) / 3);
+    const art = tailedBeastArt(beast);
+    const damagePct = 8 + band * 2;
+    return {
+        id: `beast-rage-${beast.id}`,
+        lethalGuard: false,
+        phases: [{
+            id: `${beast.id}-rage`,
+            atHpPct: 50,
+            formName: beast.rage.formName,
+            portrait: art.ragePortrait,
+            sprite: art.rageSprite,
+            aura: beast.rage.aura,
+            cutscene: { speaker: beast.name, lines: [beast.rage.line] },
+            summary: `${beast.name} rages. It hits ${10 + band * 5}% harder and charges ${beast.rage.strikeName}, but takes ${15 + band * 5}% more damage while it rages.`,
+            damageMult: 1.1 + band * 0.05,
+            damageTakenMult: 1.15 + band * 0.05,
+            mechanic: {
+                kind: 'charged-strike',
+                name: beast.rage.strikeName,
+                damagePct,
+                breakPct: 5,
+                everyRounds: band === 2 ? 3 : 4,
+                staggerDamageTakenMult: 1.25,
+                tell: `It charges for a full round, then strikes every shinobi for ${damagePct}% of their health. Deal 5% of its health or stun it first to break the charge and stagger it.`,
+            },
+        }],
+    };
+}
 
 export function towerBossTransformation(id: string | undefined): BossTransformationPlan | undefined {
     return id && Object.prototype.hasOwnProperty.call(TOWER_BOSS_TRANSFORMATIONS, id) ? TOWER_BOSS_TRANSFORMATIONS[id] : undefined;

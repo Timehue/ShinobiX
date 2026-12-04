@@ -297,6 +297,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         blockedTiles: [],
         hazardTiles: [],
         objectiveTiles: typeof floor.goalTile === 'number' ? [floor.goalTile] : [],
+        ...(floor.objective === 'reach-tile' && (floor.goalOpensRound ?? 0) > 1 ? { goalOpensRound: Math.floor(floor.goalOpensRound!) } : {}),
         features: floor.features ? floor.features.map(f => ({ ...f, tiles: [...f.tiles] })) : [],
         ...(floor.closingRing ? { closingRing: { ...floor.closingRing } } : {}),
     };

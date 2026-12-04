@@ -21,7 +21,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-export type GameToastKind = "success" | "info";
+/** "objective": a clan objective reward line (lib/clan-objective-toast.ts). */
+export type GameToastKind = "success" | "info" | "objective";
 export type GameToastOptions = {
     kind?: GameToastKind;
     /**

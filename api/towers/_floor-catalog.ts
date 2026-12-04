@@ -13,6 +13,8 @@
  * from the client.
  */
 
+import { TAILED_BEASTS, type TailedBeastDef } from '../../shared/tailed-beasts.js';
+
 /** Increment only when shipped Story-Tower rules/rewards change. Active runs seal this value. */
 export const TOWER_CATALOG_VERSION = 'story-tower-v7' as const;
 
@@ -240,6 +242,9 @@ export type TowerFloor = {
     dynamicHazards?: TowerDynamicHazard[];
     /** goal tile index for `reach-tile` objectives */
     goalTile?: number;
+    /** `reach-tile` only: the goal is sealed until this round, so a squad cannot dash to it
+     *  on turn one. Absent = open from round 1 (byte-identical for every older floor). */
+    goalOpensRound?: number;
     /** party size the enemy counts / boss HP are tuned for (2–4); default 4. Smaller
      *  parties face enemies scaled by partyScaleFactor(partySize, balanceFor). */
     balanceFor?: number;
@@ -770,8 +775,131 @@ export const CLAN_BOSS_FLOORS: readonly TowerFloor[] = [
     },
 ];
 
+// ─── Clan objective finales (api/clan/_objective-finale.ts) ──────────────────
+// Reserved ids 9101+, like the Clan Boss floors: getFloor() resolves them for the
+// shared action loop, and the public /api/towers/start refuses them. A finale is
+// fought by 1–4 clanmates (a lone player gets one novice AI ally), so the floors
+// are balanced for 3. No firstClearReward: the objective payout pays the clan.
+export const CLAN_OBJECTIVE_FLOOR_BASE = 9101;
+export const CLAN_OBJECTIVE_FLOORS: readonly TowerFloor[] = [
+    {
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 0, name: 'Bandits at the Festival', biome: 'forest', objective: 'defeat-all',
+        roundBudget: 14, map: towerArenaMap('standard'), fieldRule: { kind: 'none' },
+        enemies: [{ aiId: 'grunt-bandit', count: 4 }, { aiId: 'grunt-archer', count: 2, spawnRound: 3 }, { aiId: 'grunt-brute', count: 1, spawnRound: 4 }],
+        features: [pylon(12, 10), ward(12, 10, 22)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 1, name: 'The Bandit Chief', biome: 'snow', objective: 'defeat-boss',
+        roundBudget: 16, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        enemies: [{ aiId: 'grunt-bandit', count: 2 }, { aiId: 'grunt-archer', count: 1, spawnRound: 2 }],
+        boss: { aiId: 'boss-warden', hp: 14000, phases: [50], mechanic: 'enrage', targetMode: 'lowest-hp' },
+        features: [pylon(14, 10), ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        // Claim New Ground: hold the outpost through waves of attackers.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 2, name: 'Siege of the Outpost', biome: 'central', objective: 'survive',
+        roundBudget: 10, map: towerArenaMap('standard'), fieldRule: { kind: 'none' },
+        terrainPillars: 6,
+        enemies: [
+            { aiId: 'grunt-bandit', count: 3 },
+            { aiId: 'grunt-archer', count: 2, spawnRound: 3 },
+            { aiId: 'grunt-brute', count: 2, spawnRound: 5 },
+            { aiId: 'grunt-bandit', count: 3, spawnRound: 7 },
+        ],
+        features: [ward(12, 10, 25), ward(12, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        // Avenge the Clan: break the rival's guard line, then its captain.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 3, name: 'Raid on the Rival', biome: 'shadow', objective: 'defeat-all-then-boss',
+        roundBudget: 16, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        terrainPillars: 8,
+        enemies: [{ aiId: 'grunt-blocker', count: 2 }, { aiId: 'grunt-archer', count: 2 }, { aiId: 'grunt-acolyte', count: 1, spawnRound: 3 }],
+        boss: { aiId: 'boss-warden', hp: 18000, phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest' },
+        features: [pylon(14, 10), ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        // Forge a Legendary Blade: raiders attack the forge; keep the smith alive.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 4, name: 'Raid on the Forge', biome: 'volcano', objective: 'protect-npc',
+        roundBudget: 10, map: towerArenaMap('standard'), fieldRule: { kind: 'none' },
+        npc: { aiId: 'grunt-blocker' },
+        enemies: [
+            { aiId: 'grunt-bandit', count: 3 },
+            { aiId: 'grunt-archer', count: 2, spawnRound: 3 },
+            { aiId: 'grunt-brute', count: 2, spawnRound: 6 },
+        ],
+        features: [ward(12, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        // Recover a Forbidden Scroll: break out of the vault with the scroll. The
+        // exit (far right edge) opens on round 4, while the guards close in and more
+        // pour in from the exit side, so the party has to fight its way through.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 5, name: 'The Escape', biome: 'shadow', objective: 'reach-tile',
+        roundBudget: 10, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        goalTile: 5 * 14 + 13, goalOpensRound: 4,
+        terrainPillars: 8,
+        enemies: [
+            { aiId: 'grunt-blocker', count: 2 },
+            { aiId: 'grunt-archer', count: 2 },
+            { aiId: 'grunt-bandit', count: 3, spawnRound: 3 },
+            { aiId: 'grunt-brute', count: 2, spawnRound: 5 },
+        ],
+        features: [ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+    {
+        // Summoning Contract: the Keeper of the Contract tests the clan before the
+        // spirits will answer it, calling lesser spirits to its side as it bleeds.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 6, name: 'The Keeper\'s Trial', biome: 'forest', objective: 'defeat-boss',
+        roundBudget: 16, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        terrainPillars: 6,
+        enemies: [{ aiId: 'grunt-acolyte', count: 2 }, { aiId: 'grunt-archer', count: 1, spawnRound: 3 }],
+        boss: { aiId: 'boss-warden', hp: 16000, phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-acolyte', summonCount: 2, targetMode: 'lowest-hp' },
+        features: [pylon(14, 10), ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
+];
+
+// ─── Tailed beasts (docs/clan-objectives-plan.md, Phase 4) ───────────────────
+// Reserved ids 9201–9209, one per tail count. A beast is a Clan Boss: the clan's
+// weekly pool sets its HP. More tails means more phase gates, more guards, more
+// seal stones and a faster strike. At half health it rages
+// (towers/_boss-forms.ts tailedBeastRagePlan). Registered in getFloor with the
+// painted art (owner ruling 2026-12-02); api/clan-boss/_storage.ts puts them in
+// the weekly rotation.
+export const TAILED_BEAST_FLOOR_BASE = 9201;
+const BEAST_COUNTER: Record<string, string> = { Fire: 'Water', Water: 'Earth', Earth: 'Wind', Wind: 'Lightning', Lightning: 'Fire' };
+const BEAST_GUARDS: Record<TailedBeastDef['mechanic'], string> = { enrage: 'grunt-brute', summon: 'grunt-acolyte', regen: 'grunt-acolyte', bulwark: 'grunt-blocker' };
+export function tailedBeastFloor(beast: TailedBeastDef): TowerFloor {
+    const band = Math.floor((beast.tails - 1) / 3);
+    const seal = (): TowerFeature => ({ ...(pylon(14, 10) as Extract<TowerFeature, { kind: 'pylon' }>), element: beast.element, weakenElement: BEAST_COUNTER[beast.element], label: 'Seal Stone' });
+    return {
+        id: TAILED_BEAST_FLOOR_BASE + beast.tails - 1, name: beast.name, biome: beast.biome, objective: 'defeat-boss',
+        roundBudget: 18 + band, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        enemies: [{ aiId: BEAST_GUARDS[beast.mechanic], count: 2 + band }],
+        boss: {
+            aiId: `beast-${beast.id}`, phases: [[66, 33], [75, 50, 25], [80, 60, 40, 20]][band]!, mechanic: beast.mechanic,
+            ...(beast.mechanic === 'summon' ? { summonAiId: 'grunt-bandit', summonCount: 2 } : {}),
+            ...(beast.mechanic === 'regen' ? { regenFlatCap: 150 } : {}),
+            targetMode: beast.mechanic === 'bulwark' ? 'squishiest' : 'lowest-hp',
+            strike: { kind: beast.strike, pct: 8 + band, radius: 1, everyRounds: band === 2 ? 3 : 4 },
+            transformation: `beast-rage-${beast.id}`,
+        },
+        features: [...Array.from({ length: 2 + band }, seal), ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    };
+}
+
+/** The nine beast floors, registered with their painted art (owner ruling 2026-12-02). */
+export const TAILED_BEAST_FLOORS: readonly TowerFloor[] = TAILED_BEASTS.map(tailedBeastFloor);
+
 export function getFloor(id: number): TowerFloor | undefined {
-    return FLOOR_CATALOG.find(f => f.id === id) ?? CLAN_BOSS_FLOORS.find(f => f.id === id);
+    return FLOOR_CATALOG.find(f => f.id === id) ?? CLAN_BOSS_FLOORS.find(f => f.id === id) ?? CLAN_OBJECTIVE_FLOORS.find(f => f.id === id)
+        ?? TAILED_BEAST_FLOORS.find(f => f.id === id);
 }
 
 /** True only for the public 1..N tower floors — clan-boss floors are excluded so the

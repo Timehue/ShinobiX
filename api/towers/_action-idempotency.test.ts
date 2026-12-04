@@ -101,7 +101,7 @@ describe('Tower action idempotency and optimistic recovery', () => {
         assert.equal(isTowerActionType('stale-client-action'), false);
         assert.equal(isTowerActionType(undefined), false);
         assert.deepEqual(TOWER_ACTION_TYPES, [
-            'move', 'dash', 'disrupt', 'attack', 'jutsu', 'weapon', 'item', 'heal', 'cleanse', 'clear', 'summon', 'wait',
+            'move', 'dash', 'disrupt', 'attack', 'jutsu', 'weapon', 'item', 'heal', 'cleanse', 'clear', 'summon', 'guard', 'wait',
         ]);
         const source = readFileSync(resolve(process.cwd(), 'api/towers/action.ts'), 'utf8');
         const validation = source.indexOf('if (!isTowerActionType(type))');

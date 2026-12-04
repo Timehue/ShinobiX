@@ -475,7 +475,9 @@ async function probeWeeklyBossRecovery(playerName: string, boss: WeeklyBossState
     if (!isCurrentWeeklyBossRun(candidate)) return null;
     if (candidate.run.startState === 'prepared') return { state: 'prepared', runId: activeRunId };
 
-    const actorSave = await augmentSaveWithForgedDefs(await kv.get<Record<string, unknown>>(`save:${playerName}`));
+    // The raw save: this character goes back to the client as theirs, so it
+    // must not carry fight-only projections such as the clan blade.
+    const actorSave = await kv.get<Record<string, unknown>>(`save:${playerName}`);
     const character = actorSave?.character as Record<string, unknown> | undefined;
     if (!actorSave || !character) return null;
     return {
@@ -1064,11 +1066,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // regained the stamina and started them on stale HP. The
                     // locked stamina charge below settles the same recovery.
                     const storedActorSave = await kv.get<Record<string, unknown>>(`save:${actorName}`);
-                    const actorSave = await augmentSaveWithForgedDefs(storedActorSave
+                    const settledActorSave = storedActorSave
                         ? settleVitalsRegen(storedActorSave, { now: Date.now(), battleLocked: await battleLockedFor(actorName) }).record
-                        : storedActorSave);
+                        : storedActorSave;
+                    const actorSave = await augmentSaveWithForgedDefs(settledActorSave);
                     const actorChar = actorSave?.character as Record<string, unknown> | undefined;
-                    if (!actorSave || !actorChar) return { status: 404 as const, body: { error: 'Player save not found.' } };
+                    // What the client gets back as its character: settled, but without
+                    // fight-only projections (the clan blade in the hand slot).
+                    const clientChar = settledActorSave?.character as Record<string, unknown> | undefined;
+                    if (!actorSave || !actorChar || !clientChar) return { status: 404 as const, body: { error: 'Player save not found.' } };
 
                     // A lost HTTP response or browser reload reconnects to the
                     // same ready run. No second attempt or stamina debit occurs.
@@ -1078,7 +1084,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             replayed: true,
                             runId: run.runId,
                             session,
-                            character: actorChar,
+                            character: clientChar,
                             _saveVersion: Number(actorSave._saveVersion ?? 0),
                             expiresInSeconds: WEEKLY_BOSS_RUN_TTL_SECONDS,
                         } };
@@ -1173,7 +1179,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             ifEqual: [{ key: activeKey, value: run.runId }] });
                         return { status: 409 as const, body: { error: 'The boss reset or your attempts were already used.' } };
                     }
-                    let updatedCharacter = actorChar;
+                    let updatedCharacter = clientChar;
                     let saveVersion = Number(actorSave._saveVersion ?? 0);
                     if (!identity.admin) {
                         // The stamina check reads the save with its idle recovery

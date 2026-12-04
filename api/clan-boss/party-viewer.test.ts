@@ -68,11 +68,14 @@ function mockRes() {
 test('the party GET answers from the projection without reading the full save', async () => {
     await kv.set('save:viewerok', { character: { name: 'Viewer Ok', clan: 'The Testers' } });
     const originalGet = kv.get.bind(kv);
+    const originalKeys = kv.keys.bind(kv);
     const fullSaveReads: string[] = [];
+    const scans: string[] = [];
     kv.get = (async (key: string) => {
         if (key.startsWith('save:')) fullSaveReads.push(key);
         return originalGet(key);
     }) as typeof kv.get;
+    kv.keys = (async (pattern: string) => { scans.push(pattern); return originalKeys(pattern); }) as typeof kv.keys;
     try {
         const res = mockRes();
         await handler({
@@ -83,6 +86,8 @@ test('the party GET answers from the projection without reading the full save', 
         assert.equal((res.body as Json).ok, true);
         assert.equal(res.headers['cache-control'], 'private, no-store');
         assert.deepEqual(fullSaveReads, []);
+        // A clan with no open lobby must not walk every party key on each poll.
+        assert.deepEqual(scans, [], 'an idle poll scans no keys');
 
         await kv.set('save:viewerok', { character: { name: 'Viewer Ok' } });
         const clanless = mockRes();
@@ -94,5 +99,6 @@ test('the party GET answers from the projection without reading the full save', 
         assert.deepEqual(clanless.body, { error: 'Join a clan before forming an operation party.' });
     } finally {
         kv.get = originalGet as typeof kv.get;
+        kv.keys = originalKeys as typeof kv.keys;
     }
 });

@@ -19,6 +19,8 @@ export const CLAN_POINT_SOURCES = [
     'guardDuty',
     'mentorMilestone',
     'clanRaid',
+    // A won clan objective, by contribution tier (api/clan/_objective-payout.ts).
+    'clanObjective',
 ] as const;
 
 export type ClanPointSource = typeof CLAN_POINT_SOURCES[number];

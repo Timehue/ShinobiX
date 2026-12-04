@@ -10,6 +10,7 @@ import { awardClanPointsToPlayerSave, clanPointWeekKey } from '../../_clan-point
 import { isEconomicReceiptStorageError } from '../../_economic-receipt.js';
 import { settleMissionCredit, finishMissionReceipt, missionProofs } from './_settlement.js';
 import { territoryRewardsSuspended } from '../../_territory-lifecycle.js';
+import { creditClanObjective } from '../_objective-credit.js';
 import {
     CLAN_MISSION_TARGETS,
     CLAN_MISSION_REWARDS,
@@ -303,7 +304,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!claimed.includes(missionKey)) {
             await kv.set(claimedSetKey(slug, weekKey), [...claimed, missionKey], { ex: CLAIM_TTL }).catch(() => undefined);
         }
+        // Clan objective bars: the claim settled above, so the claimer's mission
+        // counts once. Keyed by the weekly claim latch, so a replayed claim (a
+        // lost response retried) credits nothing twice. It never throws.
+        const clanObjectiveCredit = identity.admin ? null : await creditClanObjective({
+            player: playerName, activity: 'mission', eventId: `clan-mission:${slug}:${weekKey}:${missionKey}`,
+        });
         return res.status(200).json({
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             ok: true,
             missionKey,
             reward,

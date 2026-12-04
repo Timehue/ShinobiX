@@ -9,9 +9,12 @@ const source = (relative: string) => readFileSync(fileURLToPath(new URL(relative
 
 describe("Village Guard duty refresh", () => {
     it("re-signs well inside the server post's lifetime", () => {
-        const queue = source("../../../api/village-guard/queue.ts");
-        const ttl = Number(/`guard:\$\{normalizedName\}`[^;]*\{\s*ex:\s*(\d+)\s*\}/.exec(queue)?.[1]);
-        assert.ok(ttl > 0, "the guard post write in api/village-guard/queue.ts must still carry an ex TTL");
+        // The post is written through the locked swap in api/village-guard/_duty.ts.
+        assert.match(source("../../../api/village-guard/queue.ts"), /swapGuardRow\(normalizedName,/);
+        const duty = source("../../../api/village-guard/_duty.ts");
+        assert.match(duty, /kv\.set\(key, next\(now\), \{ ex: ROW_TTL_SEC \}\)/);
+        const ttl = Number(/const ROW_TTL_MS = ([\d_]+);/.exec(duty)?.[1]?.replace(/_/g, "")) / 1000;
+        assert.ok(ttl > 0, "the guard post write in api/village-guard/_duty.ts must still carry an ex TTL");
         assert.ok(GUARD_DUTY_REFRESH_MS * 2 <= ttl * 1000, "one missed refresh must not let the post lapse");
     });
 

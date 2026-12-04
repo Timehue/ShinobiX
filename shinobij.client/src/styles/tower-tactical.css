@@ -1056,6 +1056,8 @@
     text-shadow: 0 1px 2px #000;
 }
 
+/* A teammate someone is guarding: a small shield at the portrait's top left. */
+.tower-guarded-badge{position:absolute;left:-4px;top:-4px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #67e8f9;border-radius:50%;background:#0b1424;color:#a5f3fc;font-size:11px;box-shadow:0 0 6px #67e8f980;pointer-events:none}
 .tower-unknown-combatant-badge {
     position: absolute;
     right: -7px;

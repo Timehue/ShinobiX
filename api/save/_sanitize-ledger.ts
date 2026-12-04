@@ -211,6 +211,16 @@ function slotAcceptsItemKind(equipSlot: string, itemSlot: string): boolean {
     return (want === 'item2' || want === 'item3') && have === 'item1';
 }
 
+/**
+ * The scroll slot holds a clan scroll, which is not an inventory item. Only the
+ * clan scroll action (api/clan/_clan-jutsu.ts) writes it, so a save keeps the
+ * stored value and never takes the client's.
+ */
+function keepStoredScroll(equipment: Record<string, string>, storedEquipment: Record<string, unknown>): void {
+    delete equipment.scroll;
+    if (typeof storedEquipment.scroll === 'string' && storedEquipment.scroll) equipment.scroll = storedEquipment.scroll;
+}
+
 function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record<string, unknown>): void {
     const available = new Map<string, number>();
     for (const id of Array.isArray(stored.inventory) ? stored.inventory : []) {
@@ -278,6 +288,7 @@ function enforceEquipmentOwnership(char: Record<string, unknown>, stored: Record
         equippedIds.add(id);
         occupiedCanonicalSlots.add(canonicalSlot);
     }
+    keepStoredScroll(equipment, storedEquipment);
     const backpack = preserveOwnedItems(char.inventory, char.itemStacks, [],
         [...available].filter(([, count]) => count > 0).map(([itemId, count]) => ({ itemId, count })));
     char.inventory = backpack.inventory;
@@ -486,6 +497,7 @@ function enforceRawSaveLedgerBoundary(
         equippedIds.add(id);
         occupiedCanonicalSlots.add(canonicalSlot);
     }
+    keepStoredScroll(equipment, storedEquipment);
     char.equipment = equipment;
 }
 

@@ -9,7 +9,7 @@ import { claimClanBossBattleMarkers, bindClanBossBattleMarkers } from '../towers
 import { configureClanBossEncounter } from './_encounter-config.js';
 import { activatePartyStart } from './_party.js';
 import { loadAssault, saveAssault } from './_assault.js';
-import { resolveClanBossDef, loadClanBossProgress, saveClanBossProgress, clanBossProgressKey, type ClanBossWeek, type ClanBossStartReceipt } from './_storage.js';
+import { resolveClanBossForClan, loadClanBossProgress, saveClanBossProgress, clanBossProgressKey, clanSlug, type ClanBossWeek, type ClanBossStartReceipt } from './_storage.js';
 import { withKvLock } from '../_lock.js';
 import { kv } from '../_storage.js';
 import { loadAdminJutsuObjects } from '../_admin-jutsu-catalog.js';
@@ -29,7 +29,12 @@ export async function publishClanBossStart(input: {
     recoverPartyId?: () => Promise<string | undefined>;
 }) {
     const { receipt, week, clanName } = input;
-    const boss = resolveClanBossDef(week);
+    // The reservation saved the clan's progress, which pins its beast in a beast week.
+    const [pinned, clanRecord] = await Promise.all([
+        loadClanBossProgress(week.weekId, clanName),
+        kv.get<{ level?: unknown; hallTier?: unknown }>(`save:clan-${clanSlug(clanName)}`),
+    ]);
+    const boss = resolveClanBossForClan(week, pinned, clanRecord);
     const floor = boss && getFloor(boss.floorId);
     if (!boss || !floor) throw new Error('Clan Boss floor missing.');
     const gapClosingJutsu = resolvePveGapClosingJutsu({ jutsu: await loadAdminJutsuObjects(), items: new Map() });

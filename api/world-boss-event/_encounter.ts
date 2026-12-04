@@ -9,6 +9,7 @@ import { sealTeamBossChallengeKit } from '../_boss-challenge-kit.js';
 import { initializeTowerTactics } from '../towers/_combat-tactics.js';
 import { sealPveDifficultyBand } from '../_pve-band-seal.js';
 import { sealTowerFighter, sealTowerItemCharges } from '../towers/_seal.js';
+import { applyClanJutsuToParty, clanScrollUsesOf, wornClanScroll, type ClanJutsuFighter } from '../clan/_clan-jutsu.js';
 import { buildTowerEncounter, type SquadMemberInput } from '../towers/_encounter.js';
 import { runAiUntilHuman, startRound } from '../towers/_engine.js';
 import { CLAN_BOSS_FLOORS, type TowerFloor } from '../towers/_floor-catalog.js';
@@ -175,6 +176,7 @@ export async function createWorldBossEncounter(input: {
         // Sunscar caravan ambush does the same).
         const entryHp = new Map<string, number>();
         const storedHp = new Map<string, number>();
+        const clanFighters: ClanJutsuFighter[] = [];
         for (let index = 0; index < members.length; index += 1) {
             const member = members[index]!;
             const stored = saves[index] ?? null;
@@ -200,7 +202,9 @@ export async function createWorldBossEncounter(input: {
                 character: sealTowerFighter(character, record, member.loadout ?? {}, admin),
                 itemCharges: sealTowerItemCharges(character),
             });
+            clanFighters.push({ clan: character.clan, character: squad[squad.length - 1]!.character, scroll: wornClanScroll(character), uses: clanScrollUsesOf(character) });
         }
+        await applyClanJutsuToParty(clanFighters, input.now);
 
         const session = buildWorldBossTeamEncounter({
             event: input.event, matchId: input.match.matchId, squad, runId: proposedRunId,

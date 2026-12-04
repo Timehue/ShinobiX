@@ -1,6 +1,7 @@
 import { isCleanText as isCleanClanText, sanitizeUserText, TEXT_LIMITS } from './_text-moderation.js';
 import { cleanTreasuryItems } from './_treasury-donate.js';
 import { safeName } from './_utils.js';
+import { hallTierIndex } from '../shared/clan-hall-tier.js';
 
 // Per-field validator for clan-* saves written via /api/save/clan-<slug>.
 //
@@ -88,10 +89,97 @@ function pinMemberCounters(
         } else {
             if (has(stored, 'level')) member.level = stored!.level;
             else delete member.level;
+            // A row someone else adds carries no month: only the member's own
+            // write stamps it (applyOwnContribBase reads it as "refreshed").
             if (has(stored, 'month')) member.month = stored!.month;
+            else delete member.month;
         }
         return member;
     });
+}
+
+/** Memberships stamped before this instant predate the counter offsets below. */
+const CONTRIB_BASE_CUTOVER = Date.parse('2026-12-02T00:00:00.000Z');
+type ContribBaseEntry = { since: number; month: string; battle: number; event: number; mission: number };
+const BASE_FIELD: Record<typeof MEMBER_COUNTER_FIELDS[number][0], keyof Pick<ContribBaseEntry, 'battle' | 'event' | 'mission'>> = {
+    battleContrib: 'battle', eventContrib: 'event', missionContrib: 'mission',
+};
+
+/**
+ * The character's monthly counters belong to the PLAYER, not to a clan, so
+ * copying them straight onto a roster row let one busy month be counted by
+ * every clan the player passed through: join clan B, B claims the counter
+ * mission, move on to C. The roster row now counts only what the player did
+ * since this membership began.
+ *
+ * `memberContribBase[slug]` holds the character counters already accounted
+ * for, tied to the server-stamped join time (`since`). The first time a member
+ * writes their own row in a membership, the offset is whatever the character
+ * has that the stored row does not, so a row already on the roster keeps its
+ * value and a newcomer starts at 0. A rejoin gets a new join stamp, so it is a
+ * new membership. A new month resets both sides to 0. Server-owned: the client
+ * blob's copy is discarded with the other journals above.
+ */
+function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): void {
+    const members = Array.isArray(next.members) ? next.members : [];
+    const joined = (next.memberJoinedAt ?? {}) as Record<string, number>;
+    const prior = (prev.memberContribBase && typeof prev.memberContribBase === 'object' && !Array.isArray(prev.memberContribBase)
+        ? prev.memberContribBase : {}) as Record<string, ContribBaseEntry>;
+    // Only current members keep an entry, so the map stays roster-sized.
+    const base: Record<string, ContribBaseEntry> = {};
+    for (const member of members) {
+        const slug = safeName(String(member?.name ?? ''));
+        const entry = slug ? prior[slug] : undefined;
+        if (entry && typeof entry === 'object') base[slug] = entry;
+    }
+
+    const character = ctx.callerCharacter;
+    const ownIndex = ctx.callerName && character
+        ? members.findIndex((member) => member && typeof member === 'object' && safeName(String(member.name ?? '')) === ctx.callerName)
+        : -1;
+    if (ownIndex >= 0 && character) {
+        // A copy: `next.members` can still be the stored array itself.
+        const own: Record<string, unknown> = { ...members[ownIndex] };
+        next.members = members.map((member, index) => index === ownIndex ? own : member);
+        const month = new Date().toISOString().slice(0, 7);
+        const since = Number(joined[ctx.callerName]) || 0;
+        const prevRow = (Array.isArray(prev.members) ? prev.members : [])
+            .find((member) => safeName(String(member?.name ?? '')) === ctx.callerName) as Record<string, unknown> | undefined;
+        const storedSameMonth = !!prevRow && prevRow.month === month;
+        const charSameMonth = character.clanContribMonth === month;
+        let entry = base[ctx.callerName];
+        if (!entry || entry.since !== since) {
+            // First own write in this membership. The month's counters already
+            // belong to this clan when the member was here before the month began,
+            // or when they refreshed their own row this month before offsets
+            // existed. Otherwise the membership began this month and nothing
+            // they did before it counts here.
+            // "Refreshed this month" is read from the row's month stamp, which a
+            // server writer (an Anbu raid credit) can also set, so it is trusted
+            // only for memberships that began before offsets shipped.
+            const monthStart = Date.parse(`${month}-01T00:00:00.000Z`);
+            const owned = (since > 0 && since < monthStart) || (since < CONTRIB_BASE_CUTOVER && storedSameMonth);
+            const before = (charField: string) => owned || !charSameMonth ? 0 : Math.max(0, Number(character[charField]) || 0);
+            entry = {
+                since, month,
+                battle: before('clanBattleContrib'),
+                event: before('clanEventContrib'),
+                mission: before('clanMissionContrib'),
+            };
+        } else if (entry.month !== month) {
+            // A continuing member in a new month: both sides restart at 0.
+            entry = { since, month, battle: 0, event: 0, mission: 0 };
+        }
+        base[ctx.callerName] = entry;
+        for (const [rowField, charField] of MEMBER_COUNTER_FIELDS) {
+            if (!Object.prototype.hasOwnProperty.call(own, rowField)) continue;
+            const storedValue = storedSameMonth ? Math.max(0, Number(prevRow![rowField]) || 0) : 0;
+            const charValue = charSameMonth ? Math.max(0, Number(character[charField]) || 0) : 0;
+            own[rowField] = Math.max(storedValue, charValue - (Number(entry[BASE_FIELD[rowField]]) || 0));
+        }
+    }
+    if (Object.keys(base).length) next.memberContribBase = base;
+    else delete next.memberContribBase;
 }
 
 // provisions = the clan mirror of Village Stores rations (ration-pack donations
@@ -177,10 +265,19 @@ export function validateClanSaveWrite(
     // or treasury debit was co-written. A client clan save cannot forge, clear,
     // or replace that evidence, including on the first write.
     // clanBossRewardReceipts is the weekly Clan Boss settlement's pay-once ledger.
-    for (const field of ['pvpWarXpReceipts', 'settlementReceipts', 'clanMissionSettlements', 'clanExchangeSettlements', 'clanBossRewardReceipts','campaignHistory','campaignPrestige','program']) {
+    // memberContribBase is the per-member counter offset applyOwnContribBase keeps.
+    for (const field of ['pvpWarXpReceipts', 'settlementReceipts', 'clanMissionSettlements', 'clanExchangeSettlements', 'clanBossRewardReceipts','campaignHistory','campaignPrestige','program','memberContribBase','clanObjectiveSettlements','trophies','clanBlade','clanJutsu','beastSeal','clanSpirits']) {
         if (prev[field] !== undefined) next[field] = prev[field];
         else delete next[field];
     }
+    // The earned hall tier (docs/clan-objectives-plan.md, ruling D1) is server-owned:
+    // only a Claim New Ground win raises it. A clan without one is stamped with its
+    // level's tier on its first write, which grandfathers clans made before it.
+    // Only a real number counts: `Number(null)`, `Number(true)` and `Number('3')`
+    // would otherwise pass as tiers. A brand-new clan (no prev) starts at the Camp.
+    const storedTier = prev.hallTier;
+    if (ctx.isAdmin && typeof incoming.hallTier === 'number' && Number.isInteger(incoming.hallTier)) next.hallTier = Math.max(0, Math.min(4, incoming.hallTier));
+    else next.hallTier = typeof storedTier === 'number' && Number.isInteger(storedTier) ? storedTier : hallTierIndex(prev.level ?? 1);
 
     const role = callerRole(prev, ctx.callerName);
 
@@ -331,6 +428,7 @@ export function validateClanSaveWrite(
         const joinedAt = previousMembers.has(slug) ? validDate(priorJoined[slug]) ?? establishedAt : now;
         return [[slug, joinedAt]];
     }));
+    applyOwnContribBase(next, prev, ctx);
 
     // ── roleOverrides ───────────────────────────────────────────────
     // Only Founder (or admin) can appoint or change roles. A non-Founder

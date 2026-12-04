@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect, react-hooks/purity */
 import { displayPlayerName } from "../../../shared/player-name";
+import { beastBoostOf, boostedBuildingLevel } from "../../../shared/beast-seal";
 import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import "../styles/index/29-clan-exchange-storefront.css";
@@ -57,7 +58,7 @@ import { ClanHallTierArt } from "../components/ClanHallTierArt";
 import { ClanUpgradeIcon } from "../components/ClanUpgradeIcon";
 import { ClanMissionIcon } from "../components/ClanMissionIcon";
 import { fetchMentorView, assignStudent, claimMentor, releaseStudent, MENTOR_MILESTONE_LABEL, type MentorView } from "../lib/clan-mentor";
-import { canManageClan, clanContribTotal, clanHallTier, clanRoleOf, clanXpMemberScale, clanXpNeeded, clanXpScaleTiers, cleanClanTreasury, enhanceClanData, CLAN_DONATION_XP_WEEKLY_CAP, CLAN_POINTS_WEEKLY_CAP, clanDonationXpThisWeek, clanPointsThisWeek } from "../lib/clan-math";
+import { canManageClan, clanContribTotal, clanHallTierFor, clanRoleOf, clanXpMemberScale, clanXpNeeded, clanXpScaleTiers, cleanClanTreasury, enhanceClanData, CLAN_DONATION_XP_WEEKLY_CAP, CLAN_POINTS_WEEKLY_CAP, clanDonationXpThisWeek, clanPointsThisWeek } from "../lib/clan-math";
 import { clanLore } from "../data/clan-lore";
 import { hasPendingTreasuryDonation, postClanTreasuryDonation, postClanUpgradePurchase, postClanKick, postClanLeave, fetchClaimedClanMissions, postClanMissionClaim } from "../lib/player-api";
 import { clampNumber } from "../lib/utils";
@@ -171,6 +172,8 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
     const [clanNoticeBody, setClanNoticeBody] = useState("");
     const [clanNoticeSector, setClanNoticeSector] = useState("");
     const [upgradeBusy, setUpgradeBusy] = useState<ClanUpgradeKey | "">("");
+    // Tails of the clan's live sealed beast, read at clan load (0 when none).
+    const [beastTails, setBeastTails] = useState(0);
     const upgradeBusyRef = useRef(false);
     const [clanDeleteBusy, setClanDeleteBusy] = useState(false);
     const clanDeleteBusyRef = useRef(false);
@@ -328,11 +331,15 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
             // Stamp the clan's upgrade-building levels onto the character so the
             // per-character bonus helpers can apply the clan member-passives
             // (training/pet XP, shop/hospital discounts). Only write on change.
-            if (JSON.stringify(character.clanUpgradeLevels ?? {}) !== JSON.stringify(synced.upgrades) || character.clanDoctrine !== synced.doctrine) {
+            // The sealed-beast boost rides along; the server re-checks it against the clan record.
+            const beastBoost = beastBoostOf(synced.beastSeal, Date.now());
+            setBeastTails(beastBoost?.tails ?? 0);
+            if (JSON.stringify(character.clanUpgradeLevels ?? {}) !== JSON.stringify(synced.upgrades) || character.clanDoctrine !== synced.doctrine
+                || JSON.stringify(character.clanBeastBoost ?? null) !== JSON.stringify(beastBoost)) {
                 // Functional updater: runs inside the fetchClanDataDetailed().then
                 // callback, after the fetch resolved — a concurrent regen/heartbeat
                 // setState could otherwise be clobbered by the stale capture.
-                updateCharacter((prev) => prev ? ({ ...prev, clanUpgradeLevels: synced.upgrades, clanDoctrine: synced.doctrine }) : prev);
+                updateCharacter((prev) => prev ? ({ ...prev, clanUpgradeLevels: synced.upgrades, clanDoctrine: synced.doctrine, clanBeastBoost: beastBoost }) : prev);
             }
             // Background member-sync write — non-fatal if it fails (the next
             // clan load re-syncs), so don't let a rejection block setLoading.
@@ -529,7 +536,7 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
         }
         // Functional updater: lands after the fetchClanData/writeClanData awaits,
         // so a concurrent regen/heartbeat setState could otherwise be clobbered.
-        updateCharacter((prev) => prev ? ({ ...prev, clan: undefined, clanFounder: false, guardQueued: false, clanUpgradeLevels: undefined, clanDoctrine: undefined }) : prev);
+        updateCharacter((prev) => prev ? ({ ...prev, clan: undefined, clanFounder: false, guardQueued: false, clanUpgradeLevels: undefined, clanDoctrine: undefined, clanBeastBoost: undefined }) : prev);
         setClanData(null);
     }
     // Reclaim a clan name that exists on the player's character but has been
@@ -586,7 +593,7 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
             }
             // Functional updater: lands after the verified DELETE response, so a concurrent
             // regen/heartbeat setState cannot be clobbered by the stale capture.
-            updateCharacter((prev) => prev ? ({ ...prev, clan: undefined, clanFounder: false, guardQueued: false, clanUpgradeLevels: undefined, clanDoctrine: undefined }) : prev);
+            updateCharacter((prev) => prev ? ({ ...prev, clan: undefined, clanFounder: false, guardQueued: false, clanUpgradeLevels: undefined, clanDoctrine: undefined, clanBeastBoost: undefined }) : prev);
             setClanData(null);
         } finally {
             clanDeleteBusyRef.current = false;
@@ -914,7 +921,7 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
     // Both weekly clan limits, shown where they apply (economy rebalance 2026-10).
     const myClanPointsWeek = clanPointsThisWeek(character);
     const myDonationXpWeek = clanDonationXpThisWeek(character);
-    const hall = clanHallTier(clanData.level);
+    const hall = clanHallTierFor(clanData.level, (clanData as { hallTier?: unknown }).hallTier);
     const xpNeed = clanXpNeeded(clanData.level);
     const clanXpScalePercent = Math.round(clanXpMemberScale(clanData.members.length) * 100);
     const personalTerritoryScrolls = territoryScrollCount(character);
@@ -959,15 +966,17 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
             <div className="summary-box clan-upgrade-intro" style={{ gridColumn: "1 / -1" }}><strong><GameArtIcon kind="blacksmith" size={18} />Clan Buildings</strong><p className="hint">Clan leadership spends the treasury to raise buildings — funded by Ryo + War Supply (earned from owned territory). Treasury: <strong>{clanData.treasury.ryo.toLocaleString()}</strong> Ryo · <strong>{clanData.treasury.warSupply.toLocaleString()}</strong> War Supply</p></div>
             {CLAN_UPGRADE_DEFS.map(def => {
                 const level = clanData.upgrades?.[def.key] ?? 0;
+                // A sealed tailed beast lifts built buildings; costs stay on the real level.
+                const effective = boostedBuildingLevel(level, beastTails);
                 const maxed = isClanUpgradeMaxed(level);
                 const cost = clanUpgradeCost(level);
                 const canAfford = clanData.treasury.ryo >= cost.ryo && clanData.treasury.warSupply >= cost.warSupply;
                 const isLeader = canManageClan(myRole);
                 return <div key={def.key} className={`town-upgrade-card clan-upgrade-card ${level > 0 ? "active" : ""}`}>
-                    <div className="town-upgrade-topline"><ClanUpgradeIcon upgradeKey={def.key} icon={def.icon} /><div><strong>{def.name}</strong><p>Level {level}{maxed ? " · Max" : ` / ${CLAN_UPGRADE_MAX_LEVEL}`}</p></div></div>
+                    <div className="town-upgrade-topline"><ClanUpgradeIcon upgradeKey={def.key} icon={def.icon} /><div><strong>{def.name}</strong><p>Level {level}{maxed ? " · Max" : ` / ${CLAN_UPGRADE_MAX_LEVEL}`}{effective > level ? ` · counts as ${effective} (sealed beast)` : ""}</p></div></div>
                     <div className="town-upgrade-bar"><span style={{ width: `${(level / CLAN_UPGRADE_MAX_LEVEL) * 100}%` }} /></div>
                     <p className="town-upgrade-desc">{def.desc}</p>
-                    <p className="town-upgrade-bonus">Current: <strong>{def.effectLabel(level)}</strong></p>
+                    <p className="town-upgrade-bonus">Current: <strong>{def.effectLabel(effective)}</strong></p>
                     {!maxed && <p className="hint">Next level: {cost.ryo.toLocaleString()} Ryo + {cost.warSupply} War Supply</p>}
                     {isLeader
                         ? <div className="menu"><button disabled={maxed || !canAfford || upgradeBusy === def.key} onClick={() => purchaseUpgrade(def.key)}>{maxed ? "Maxed" : upgradeBusy === def.key ? "Upgrading…" : canAfford ? "Upgrade" : "Not enough"}</button></div>
@@ -976,7 +985,7 @@ export function ClanHall({ character, updateCharacter, onVersionedCharacter, cre
             })}
         </div>}
         {view === "overview" && character.level >= COAST_MIN_LEVEL && <details open={coastOpen} onToggle={e => setCoastOpen(e.currentTarget.open)}><summary>Coast holdings and Clan Landing</summary>{coastOpen && <Suspense fallback={<p>Reading the coast records…</p>}><CoastClan key={character.name + character.clan} character={character} commit={onVersionedCharacter} /></Suspense>}</details>}
-        {view==='overview'&&<ClanOverview character={character} clan={clanData} mentor={mentorView} bossAvailable={bossTabEnabled} canManage={canManageClan(myRole)} onOpen={setView} onVersionedCharacter={onVersionedCharacter} onClanChanged={async()=>{const fresh=await fetchClanDataDetailed(clanData.name);if(fresh.ok)setClanData(enhanceClanData(fresh.data));}}/>}
+        {view==='overview'&&<ClanOverview character={character} clan={clanData} mentor={mentorView} bossAvailable={bossTabEnabled} canManage={canManageClan(myRole)} fight={{sharedImages,onRecordBattle,onInventory:()=>setScreen("inventory")}} onOpen={setView} onVersionedCharacter={onVersionedCharacter} onClanChanged={async()=>{const fresh=await fetchClanDataDetailed(clanData.name);if(fresh.ok)setClanData(enhanceClanData(fresh.data));}}/>}
         {view === "missions" && (
             <div className="clan-mission-grid">
                 {clanMissionDefinitions.map((mission) => {

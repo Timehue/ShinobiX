@@ -42,6 +42,8 @@ import {
 } from './session.js';
 import { pvpSettlementId, inspectPvpCredit, embedPvpSettlementReceipt } from './_reward-settlement.js';
 import { addClanContrib } from '../_clan-contrib-month.js';
+import { creditClanObjective, mergeClanObjectiveCredits, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
+import { PVP_FIGHTS_PER_OPPONENT_PER_DAY } from '../../shared/clan-objectives.js';
 import {
     settlePlayerRankedJournal,
 } from './_player-ranked-journal.js';
@@ -563,6 +565,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const winner=session.winner==='p1'?session.p1:session.p2;
                 void noteNpcDefeat(winnerName,String(winner?.character?.village??''),loserName).catch((error)=>console.warn('[pvp/claim-rewards] npc aggression',String(error)));
             }
+            // Clan objective bars: a validated fight counts, at most 3 times per
+            // opponent per UTC day. Deduped by battle, and it never throws.
+            // An NPC duel counts only when it pays (npcDuelPays: true for every
+            // non-NPC fight), so unpaid repeat NPC wins never fill the bars.
+            if((outcome==='win'||outcome==='loss')&&progressionAuthorized&&npcDuelPays(session)){
+                const opponent=safeName(outcome==='win'?loserName:winnerName);
+                // The sealed opponent's clan: a win over the clan being avenged also counts for Avenge the Clan.
+                const opponentSide=(outcome==='win')===(session.winner==='p1')?session.p2:session.p1;
+                objectiveCredit=creditClanObjective({player:playerName,activity:outcome==='win'?'pvpWin':'pvpLoss',eventId:`pvp:${battleId}`,
+                    dailyLimit:{key:`pvp:${opponent}`,max:PVP_FIGHTS_PER_OPPONENT_PER_DAY},
+                    opponentClan:String(opponentSide?.character?.clan??'')});
+            }
+        };
+        let objectiveCredit:Promise<ClanObjectiveCredit|null>=Promise.resolve(null);
+        // The credit rides on the reply for the result screen's gold line.
+        // A world-raid win also credits the raid, so both join one line.
+        const objectiveCreditReply=async()=>{
+            const clanObjectiveCredit=mergeClanObjectiveCredits(await objectiveCredit,worldRaidProgressionForCaller?.clanObjectiveCredit);
+            return clanObjectiveCredit?{clanObjectiveCredit}:{};
         };
         const worldAttacker = sealedWorldRaidAttacker(session);
         if (worldAttacker?.side === session.winner
@@ -1199,6 +1220,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ...(worldRaidProgressionForCaller ? { raidProgression: raidProgressionBody(worldRaidProgressionForCaller) } : {}),
                     ...(clanWarScrollDrop ? { clanWarScrollDrop } : {}),
                     ...(await npcPayReply()),
+                    ...(await objectiveCreditReply()),
                     ...(outcome === 'win' ? await dailyPvpStatBudgetReply(kv, playerName) : {}),
                     ...(finalChar ? { character: finalChar } : {}),
                     _saveVersion: Number(finalSave?._saveVersion ?? 0),
@@ -1270,6 +1292,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ...(warPoints ? { warPoints } : {}),
                 ...(clanWarScrollDrop ? { clanWarScrollDrop } : {}),
                 ...(await npcPayReply()),
+                ...(await objectiveCreditReply()),
                 ...(finalChar ? { character: finalChar } : {}),
                 _saveVersion: Number(finalSave?._saveVersion ?? 0),
             });

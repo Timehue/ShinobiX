@@ -52,6 +52,14 @@ const SPRITE_BOX: Record<BattlefieldSpriteKind, { heightPct: number; bottomPx: n
 export function inferSpriteKind(src: string): BattlefieldSpriteKind {
     const petKind = /\/combat-actors\/pets\/(flying|serpentine|quadruped|humanoid)\//.exec(src)?.[1];
     if (petKind) return petKind as BattlefieldSpriteKind;
+    // The tailed beasts are Clan Bosses, so they stand in the boss box. Their
+    // names (wolf, bear, boar...) would otherwise shrink them to a road beast.
+    if (/\/combat-actors\/beasts\//.test(src)) return "boss";
+    // The clan spirits are legends, painted larger than any pet: the tortoise
+    // stands just under a boss, the koi, moth and tiger a size above a pet.
+    // The kind only sizes the box here; the names below would shrink the tiger.
+    const spirit = /\/combat-actors\/spirits\/([a-z]+)-/.exec(src)?.[1];
+    if (spirit) return spirit === "templeshell" ? "construct" : "flying";
     if (/forest-hawk/i.test(src)) return "flying";
     if (/(moon-serpent|leviathan)/i.test(src)) return "serpentine";
     if (/(wild-boar|wolf|lizard|panther|bear|chakra-beast|warren-alpha|hollow-hound)/i.test(src)) return "quadruped";

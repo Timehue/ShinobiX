@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { COMBAT_ACTIONS, DEFAULT_COMBAT_BINDINGS, bindingConflict, bindingLabel, combatBindingKey, combatJutsuSlotIds, equipmentHotkey, jutsuHotkey, keyFromEvent, normalizeBindings, readCombatBindings, saveCombatBindings } from './combat-hotkeys';
 
 test('registry covers every requested slot with unique basic defaults', () => {
-    assert.equal(COMBAT_ACTIONS.length, 30);
+    // 15 jutsu, weapon, 4 items, and 11 commands (Guard added 2026-12).
+    assert.equal(COMBAT_ACTIONS.length, 31);
+    assert.equal(DEFAULT_COMBAT_BINDINGS.guard, 'g');
     const defaults = Object.values(DEFAULT_COMBAT_BINDINGS).filter(Boolean);
     assert.equal(new Set(defaults).size, defaults.length);
     assert.equal(DEFAULT_COMBAT_BINDINGS.endTurn, 'w');

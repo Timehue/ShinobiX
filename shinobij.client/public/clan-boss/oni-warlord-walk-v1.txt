@@ -1,0 +1,12 @@
+Asset: The Oni Warlord world-map walk.
+Canvas: 2160 x 720 px, lossy WebP with alpha.
+Frames: 4 equal 540 x 720 px cells in one horizontal row, left to right. Frame 1 doubles as idle.
+Facing: left, forward three-quarter view.
+Anchor: (270, 712) px in each cell, measured from the top left to the ground line.
+Battle reference: clan-boss-oni-idle.webp
+Portrait reference: clan-boss-oni.webp
+
+Prompt:
+The Oni Warlord. First reference is the canonical full-body battle painting, second is the face reference. Preserve the red-skinned horned titan, two gold horns, black streaming mane, charcoal iron plates, rope sash, bare clawed feet and single studded iron club resting across his shoulder. Heavy two-legged stomp. Pose 1 broad planted guard from the painting; pose 2 weight over the near foot, rear heel raised and far knee passing; pose 3 far foot forward touching down, near foot trails; pose 4 weight over far foot, near knee passing and near heel raised. Keep him massive and broad; rolled shoulders, hair and rope ends follow each weight transfer. Club stays on the same shoulder.
+
+Paint a production world-map walk sprite strip for Shinobi Journey. Exactly four complete, separately painted poses of the same boss in ONE horizontal row on a wide transparent canvas. Four evenly spaced equal slots, one complete figure in each, full body inside its own slot with a little clear space all around. First pose doubles as the standing sprite. Face screen LEFT in forward three-quarter view in every pose; preserve the reference's silhouette, proportions, face, palette and painted material detail. Same camera, lighting, body scale and bottom-center ground contact in each slot. Readable at 64 px wide. Make a slow in-place loop with distinct limb or coil articulation, frame four leading to frame one. Transparent outside the figure, including between limbs. No ground plane, shadow, aura outside the silhouette, scenery, text, labels, dividers, borders or extra figures.

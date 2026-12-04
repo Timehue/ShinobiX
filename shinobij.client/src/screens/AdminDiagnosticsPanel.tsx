@@ -3,6 +3,7 @@ import { useState, useCallback, useEffect } from "react";
 import { starterJutsus } from "../data/jutsu";
 import { starterItems } from "../data/starter-items";
 import { shinobiTileCards } from "../data/tile-cards";
+import { AdminClanObjectiveTools } from "../components/AdminClanObjectiveTools";
 import {
     PUBLIC_CAPABILITY_IDS,
     type PublicCapabilityId,
@@ -973,6 +974,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                             ))}
                         </div>
                     )}
+                    <AdminClanObjectiveTools adminPw={adminPw} reason={recoveryReason} box={box} />
                 </div>
             )}
 

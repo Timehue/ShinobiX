@@ -1,6 +1,7 @@
 import { sealedTrainingGain, rookieStatMultiplier, type TrainingTier } from '../_training-config.js';
 import { statGainMultiplier } from '../_stat-growth.js';
 import { earnedStatPoints, levelForEarned } from '../_xp-engine.js';
+import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 
 export const TRAINING_TOKEN_TTL_SECONDS = 25 * 60 * 60;
 export const MAX_TRAINING_RECEIPTS = 256;
@@ -94,7 +95,7 @@ export function trainingBonusPct(character: Record<string, unknown> | undefined)
     const village = trainingLevel * 0.25;
     const elder = character.elderFocus === 'training' ? 10 : 0;
     const inClan = typeof character.clan === 'string' && character.clan.trim() !== '';
-    const clanLevels = (character.clanUpgradeLevels as Record<string, unknown> | undefined) ?? {};
+    const clanLevels = memberClanBuildingLevels(character, Date.now());
     const clanTraining = inClan
         ? Math.min(10, Math.max(0, Math.floor(Number(clanLevels.trainingGrounds) || 0)) * 0.2)
         : 0;

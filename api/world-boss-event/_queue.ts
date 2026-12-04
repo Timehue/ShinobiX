@@ -248,13 +248,37 @@ function planQueueTick(queue: WorldBossQueueRecord, statuses: Map<string, MatchS
     };
     const groups: WorldBossQueueTicket[][] = [];
     while (next.tickets.length >= WORLD_BOSS_EVENT_MAX_PARTY) {
-        groups.push(next.tickets.splice(0, WORLD_BOSS_EVENT_MAX_PARTY));
+        groups.push(takeClanFirstGroup(next.tickets));
     }
     const first = next.tickets[0];
     if (first && now - first.joinedAt >= WORLD_BOSS_EVENT_QUEUE_MS) {
-        groups.push(next.tickets.splice(0, WORLD_BOSS_EVENT_MAX_PARTY));
+        groups.push(takeClanFirstGroup(next.tickets));
     }
     return { next, groups };
+}
+
+/**
+ * Remove one team from the front of the queue (docs/clan-objectives-plan.md).
+ * The team is still anchored on the longest-waiting ticket, so nobody waits
+ * longer than first-come order would make them; its other seats go to that
+ * player's clanmates in queue order first, then to the next players in line.
+ */
+export function takeClanFirstGroup(tickets: WorldBossQueueTicket[]): WorldBossQueueTicket[] {
+    const anchor = tickets[0];
+    if (!anchor) return [];
+    const clan = anchor.clan.trim().toLowerCase();
+    const picked = [0];
+    if (clan) {
+        for (let i = 1; i < tickets.length && picked.length < WORLD_BOSS_EVENT_MAX_PARTY; i++) {
+            if (tickets[i]!.clan.trim().toLowerCase() === clan) picked.push(i);
+        }
+    }
+    for (let i = 1; i < tickets.length && picked.length < WORLD_BOSS_EVENT_MAX_PARTY; i++) {
+        if (!picked.includes(i)) picked.push(i);
+    }
+    const group = picked.map((i) => tickets[i]!);
+    for (const i of [...picked].sort((a, b) => b - a)) tickets.splice(i, 1);
+    return group;
 }
 
 /** Deep-equal on the fields a tick can change (`updatedAt` is bookkeeping only). */

@@ -21,6 +21,7 @@
  */
 import { hydrateCharacterFromSave, sealItemCharges } from '../pvp/session.js';
 import type { AdminCombatContent } from '../_admin-content.js';
+import { BEAST_CLOAK_WORN_FIELD } from '../../shared/beast-seal.js';
 
 const SPECIALTIES = ['Taijutsu', 'Bukijutsu', 'Genjutsu', 'Ninjutsu'];
 
@@ -57,6 +58,9 @@ export function sealTowerFighter(saveChar: Record<string, unknown>, save: Record
     // use, but clamp it here too so the sealed snapshot's contract stays clean.
     const sp = String(hydrated.specialty ?? 'Taijutsu');
     hydrated.specialty = SPECIALTIES.includes(sp) ? hydrated.specialty : 'Taijutsu';
+    // The Beast Cloak badge is set only by the PvE party-fight starts that apply
+    // the cloak, never carried in from a save. This file never applies it.
+    delete hydrated[BEAST_CLOAK_WORN_FIELD];
     return hydrated;
 }
 

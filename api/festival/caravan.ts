@@ -7,6 +7,7 @@ import { LockContendedError, withKvLock } from '../_lock.js';
 import { safeLogValue } from '../_safe-log.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { FestivalError, festivalDay } from './_rally.js';
 import { advanceCaravan, caravanBaseReward, caravanProgress, departCaravan, requireCaravan } from './_caravan.js';
 import { finishCaravanCombat, startCaravanCombat } from './_caravan-combat.js';
@@ -105,7 +106,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
         if (!out.ok) return res.status(out.status).json({ error: out.error });
         if (out.value.delta) await recordEconomyTxn({ txnId: `caravan:${out.value.requestId}`, player, currency: 'ryo', delta: out.value.delta, source: 'sunscar.caravan' });
-        return respond(out.character, out._saveVersion);
+        // Clan objective bars: a delivered contract counts once, by its run id.
+        const finished = caravanProgress(out.character).current;
+        const clanObjectiveCredit = finished?.status === 'complete' && finished.result
+            ? await creditClanObjective({ player, clan: String(out.character.clan ?? ''), activity: 'caravan', eventId: `caravan:${finished.id}` })
+            : null;
+        return respond(out.character, out._saveVersion, clanObjectiveCredit ? { clanObjectiveCredit } : {});
     } catch (error) {
         if (error instanceof FestivalError) return res.status(error.status).json({ error: error.message });
         if (error instanceof SyntaxError) return res.status(400).json({ error: 'Invalid expedition request.' });

@@ -1,0 +1,284 @@
+import { test, before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.NODE_ENV = 'test';
+process.env.SHINOBIX_QA_MEMORY_KV = '1';
+
+/*
+ * The clan objective finale end to end on the in-memory store: ready marks,
+ * one fight for the ready party (a lone player gets an AI ally), the result
+ * read from the finished session, and a win paid exactly once.
+ */
+
+type Json = Record<string, any>;
+let kv: typeof import('../_storage.js').kv;
+let store: typeof import('./_objective-store.js');
+let finale: typeof import('./_objective-finale.js');
+let towers: typeof import('../towers/_tower-store.js');
+let boost: typeof import('./_clan-boost.js');
+
+before(async () => {
+    ({ kv } = await import('../_storage.js'));
+    store = await import('./_objective-store.js');
+    finale = await import('./_objective-finale.js');
+    towers = await import('../towers/_tower-store.js');
+    boost = await import('./_clan-boost.js');
+});
+beforeEach(async () => {
+    const keys = await kv.keys('*');
+    if (keys.length) await kv.del(...keys);
+    store.evictClanObjectiveCache();
+    boost.clearClanBoostCache();
+});
+
+const NOW = Date.now();
+const MEMBERS = ['akira', 'rei', 'kuro', 'mei'];
+async function seed() {
+    await kv.set('save:clan-azure', { name: 'Azure', founderName: 'akira', members: MEMBERS.map((name) => ({ name })), xp: 0, level: 1, notices: [] });
+    for (const name of MEMBERS) {
+        await kv.set(`save:${name}`, { _saveVersion: 1, _saveAt: NOW - 3_600_000, character: {
+            name, clan: 'Azure', level: 60, hp: 6000, maxHp: 6000, chakra: 900, maxChakra: 900, stamina: 900, maxStamina: 900,
+            ryo: 1000, inventory: [], equipment: {}, itemStacks: [],
+            stats: { strength: 100, speed: 100, taijutsuOffense: 900, taijutsuDefense: 900 },
+        } });
+    }
+    const view = await store.pickClanObjective('akira', 'festival', NOW);
+    const run = view.run!;
+    // Fill every bar: akira and rei carry most of it, mei adds a little.
+    const fill = async (name: string, bars: [number, number, number]) => kv.set(store.clanObjectivePointsKey(run.runId, name),
+        { runId: run.runId, clan: 'Azure', bars, seen: [], daily: {}, updatedAt: NOW });
+    await fill('akira', [40, 40, 40]);
+    await fill('rei', [40, 40, 40]);
+    await fill('mei', [2, 2, 2]);
+    return run;
+}
+async function finish(runId: string, winner: 'squad' | 'enemy') {
+    const session = (await towers.readSession(runId))!;
+    session.status = 'done';
+    session.winner = winner;
+    await towers.writeSession(session);
+}
+
+test('the finale stays locked until every bar is full', async () => {
+    const run = await seed();
+    await kv.set(store.clanObjectivePointsKey(run.runId, 'rei'), { runId: run.runId, clan: 'Azure', bars: [0, 0, 0], seen: [], daily: {}, updatedAt: NOW });
+    await assert.rejects(finale.setFinaleReady('akira', true, NOW), /all three bars/);
+    await assert.rejects(finale.startClanObjectiveFinale('akira', {}, NOW), /all three bars/);
+});
+
+test('ready members fight together; a lone starter gets one AI ally', async () => {
+    await seed();
+    await finale.setFinaleReady('rei', true, NOW);
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    const humans = started.session.actors.filter((a) => a.side === 'squad' && !a.ai).map((a) => a.ownerSlug).sort();
+    assert.deepEqual(humans, ['akira', 'rei']);
+    assert.ok(started.runId.startsWith('cobjf-'));
+    const replay = await finale.startClanObjectiveFinale('rei', {}, NOW + 1);
+    assert.equal(replay.runId, started.runId, 'a retry returns the same fight');
+    assert.equal(replay.replayed, true);
+    await assert.rejects(finale.startClanObjectiveFinale('kuro', {}, NOW + 2), /already fighting/);
+
+    await kv.del(...(await kv.keys('*')));
+    store.evictClanObjectiveCache();
+    await seed();
+    const solo = await finale.startClanObjectiveFinale('kuro', {}, NOW);
+    const squad = solo.session.actors.filter((a) => a.side === 'squad');
+    assert.equal(squad.length, 2);
+    assert.equal(squad.filter((a) => a.ai).length, 1, 'one AI ally');
+});
+
+test('a loss reopens the finale and pays nothing', async () => {
+    await seed();
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, 'enemy');
+    const out = await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    assert.equal(out.won, false);
+    assert.equal(out.payout, null);
+    const view = await store.clanObjectiveView('akira', NOW + 20);
+    assert.equal(view.run?.status, 'filling');
+    assert.equal(view.run?.finaleOpen, true, 'the bars stay full for another try');
+    assert.equal((await kv.get<Json>('save:akira'))!.character.ryo, 1000);
+});
+
+test('a win pays each tier once, the clan payoff once, and starts the clan boost', async () => {
+    await seed();
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, 'squad');
+    const out = await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    assert.equal(out.won, true);
+    const byName = Object.fromEntries(out.payout!.members.map((m) => [m.name, m]));
+    assert.equal(byName.akira.tier, 'elite');
+    assert.equal(byName.rei.tier, 'elite');
+    assert.equal(byName.mei.tier, null, '6 points is below the Field floor of 10');
+    assert.equal(byName.akira.fateShards, 0, 'Clan Festival pays no Fate Shards (owner ruling D2)');
+    assert.equal((await kv.get<Json>('save:akira'))!.character.ryo, 5000, '1,000 + 4,000 Elite ryo');
+    assert.equal((await kv.get<Json>('save:akira'))!.character.clanPoints, 120);
+
+    // A retried settle pays nothing more.
+    const again = await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 20);
+    assert.equal(again.replayed, true);
+    assert.equal((await kv.get<Json>('save:akira'))!.character.ryo, 5000);
+    assert.equal((await kv.get<Json>('save:rei'))!.character.ryo, 5000);
+
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    const { addClanXpServer } = await import('./_mission-catalog.js');
+    const expected = addClanXpServer(0, 1, 1000);
+    assert.deepEqual({ xp: clan.xp, level: clan.level }, { xp: expected.xp, level: expected.level }, '1,000 clan XP, once');
+    assert.equal(clan.clanObjectiveSettlements.length, 1);
+    assert.equal(clan.notices.filter((n: Json) => String(n.id).startsWith('clan-objective:')).length, 1);
+    assert.equal(await boost.clanBoostMultiplier('Azure', 'growth', NOW + 3_600_000), 1.5);
+    assert.equal(await boost.clanBoostMultiplier('Azure', 'growth', NOW + 25 * 3_600_000), 1, 'the festival lasts 24 hours');
+    assert.equal(await boost.clanBoostMultiplier('Azure', 'training', NOW + 3_600_000), 1);
+    assert.equal((await store.clanObjectiveView('akira', NOW + 30)).run?.status, 'won');
+    // Every member sees their own share on the card, including one who did not
+    // settle the fight (rei settled; akira reads it from the receipt on their save).
+    assert.deepEqual((await store.clanObjectiveView('akira', NOW + 30)).run?.myReward, { tier: 'elite', ryo: 4000, fateShards: 0, clanPoints: 120 });
+    assert.equal((await store.clanObjectiveView('mei', NOW + 30)).run?.myReward, null, 'below the Field floor pays nothing');
+    const { clanObjectiveRewardText } = await import('../../shared/clan-objectives.js');
+    assert.equal(clanObjectiveRewardText({ tier: 'elite', ryo: 4000, fateShards: 0, clanPoints: 120 }), 'Your share: Elite tier. You earned 4,000 ryo, 120 Clan Points.');
+    assert.equal(clanObjectiveRewardText({ tier: 'field', ryo: 1500, fateShards: 1, clanPoints: 40 }), 'Your share: Field tier. You earned 1,500 ryo, 1 Fate Shard, 40 Clan Points.');
+    assert.equal(clanObjectiveRewardText(null), null);
+});
+
+test('a member who left before the finale forfeits the personal reward', async () => {
+    await seed();
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, 'squad');
+    const save = (await kv.get<Json>('save:rei'))!;
+    await kv.set('save:rei', { ...save, character: { ...save.character, clan: 'Ember' } });
+    const out = await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    assert.equal(out.payout!.members.find((m) => m.name === 'rei'), undefined, 'a member whose save names another clan is not paid');
+    assert.equal((await kv.get<Json>('save:rei'))!.character.ryo, 1000);
+});
+
+test('a won Claim New Ground raises the hall one tier, once', async () => {
+    await seed();
+    // Level 15 opens the Compound; the hall is still the Dojo.
+    await kv.set('save:clan-azure', { ...(await kv.get<Json>('save:clan-azure'))!, level: 15, hallTier: 1 });
+    const view = await store.pickClanObjective('akira', 'claim-new-ground', NOW);
+    for (const name of ['akira', 'rei']) {
+        await kv.set(store.clanObjectivePointsKey(view.run!.runId, name), { runId: view.run!.runId, clan: 'Azure', bars: [40, 40, 40], seen: [], daily: {}, updatedAt: NOW });
+    }
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    assert.equal(started.session.floor, finale.FINALE_FLOORS['claim-new-ground']);
+    await finish(started.runId, 'squad');
+    await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 20);
+    assert.equal((await kv.get<Json>('save:clan-azure'))!.hallTier, 2, 'Dojo to Compound, once');
+});
+
+test('Avenge the Clan: opens after a lost war, counts only wins over the rival, and hangs their banner', async () => {
+    await seed();
+    await kv.set('save:clan-azure', { ...(await kv.get<Json>('save:clan-azure'))!, level: 30, hallTier: 3 });
+    // No lost war yet: locked.
+    let view = await store.clanObjectiveView('akira', NOW);
+    assert.equal(view.board.find((b) => b.id === 'avenge-the-clan')?.locked, true);
+    // The war-end settlement records the winner on the loser's rival row.
+    const { recordClanWarLoss } = await import('./_clan-rival.js');
+    await recordClanWarLoss({ clans: ['Azure', 'Ember'], winnerClan: 'Ember', endedAt: NOW - 86_400_000 }, NOW);
+    view = await store.clanObjectiveView('akira', NOW);
+    const card = view.board.find((b) => b.id === 'avenge-the-clan')!;
+    assert.equal(card.locked, false);
+    assert.match(card.tagline, /Target: Ember\./);
+
+    const picked = await store.pickClanObjective('akira', 'avenge-the-clan', NOW);
+    assert.equal(picked.run?.rival, 'Ember');
+    const { creditClanObjective } = await import('./_objective-credit.js');
+    assert.equal(await creditClanObjective({ player: 'rei', activity: 'pvpWin', eventId: 'pvp:stranger', opponentClan: 'Gale', now: NOW }), null, 'a win over anyone else does not count');
+    const rivalWin = await creditClanObjective({ player: 'rei', activity: 'pvpWin', eventId: 'pvp:rival', opponentClan: 'ember', now: NOW });
+    assert.deepEqual(rivalWin?.bars, [{ key: 'sabotage', label: 'Sabotage', added: 8 }]);
+
+    for (const name of ['akira', 'rei']) {
+        await kv.set(store.clanObjectivePointsKey(picked.run!.runId, name), { runId: picked.run!.runId, clan: 'Azure', bars: [40, 40, 40], seen: [], daily: {}, updatedAt: NOW });
+    }
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, 'squad');
+    const out = await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    assert.deepEqual(clan.trophies.map((t: Json) => [t.kind, t.clan]), [['rival-banner', 'Ember']]);
+    assert.equal(out.payout!.members.find((m) => m.name === 'akira')!.fateShards, 3, 'a new-build objective pays Fate Shards (ruling D2)');
+});
+
+test('Forge a Legendary Blade: the smith is protected, a win forges the blade once and hands it to the top level-90 contributor', async () => {
+    await seed();
+    // Rei is level 92; Akira ranks first on the tie but is below the blade's level.
+    const rei = (await kv.get<Json>('save:rei'))!;
+    await kv.set('save:rei', { ...rei, character: { ...rei.character, level: 92 } });
+    await kv.set('save:clan-azure', { ...(await kv.get<Json>('save:clan-azure'))!, level: 15, hallTier: 1 });
+    const picked = await store.pickClanObjective('akira', 'forge-blade', NOW);
+    const fill = (name: string, bars: number[]) => kv.set(store.clanObjectivePointsKey(picked.run!.runId, name), { runId: picked.run!.runId, clan: 'Azure', bars, seen: [], daily: {}, updatedAt: NOW });
+    await fill('akira', [40, 40, 40]);
+    await fill('rei', [40, 40, 40]);
+    await fill('kuro', [0, 0, 5]);
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    assert.equal(started.session.floor, finale.FINALE_FLOORS['forge-blade']);
+    assert.equal(started.session.actors.find((a) => a.side === 'npc')?.name, 'The Clan Smith');
+    await finish(started.runId, 'squad');
+    await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 20);
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    assert.equal(clan.clanBlade.def.name, 'Azure Blade');
+    assert.equal(clan.clanBlade.holder.slug, 'rei');
+    assert.equal(clan.clanBlade.history.length, 1, 'forged and handed over once');
+    const view = await store.clanObjectiveView('akira', NOW + 30);
+    assert.equal(view.blade?.holder, 'rei');
+    assert.equal(view.canStyleBlade, true, 'the founder names the blade');
+    assert.equal((await store.clanObjectiveView('rei', NOW + 30)).canStyleBlade, false);
+});
+
+test('Recover a Forbidden Scroll: crafts fill Gear up, the exit opens on round 4, and a win grants the clan jutsu once', async () => {
+    await seed();
+    await kv.set('save:clan-azure', { ...(await kv.get<Json>('save:clan-azure'))!, level: 15, hallTier: 2 });
+    const picked = await store.pickClanObjective('akira', 'forbidden-scroll', NOW);
+    const { creditClanObjective } = await import('./_objective-credit.js');
+    const crafted = await creditClanObjective({ player: 'mei', activity: 'craft', eventId: 'craft:one', now: NOW });
+    assert.deepEqual(crafted?.bars, [{ key: 'gear', label: 'Gear up', added: 3 }]);
+    for (const name of ['akira', 'rei']) {
+        await kv.set(store.clanObjectivePointsKey(picked.run!.runId, name), { runId: picked.run!.runId, clan: 'Azure', bars: [40, 40, 40], seen: [], daily: {}, updatedAt: NOW });
+    }
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    assert.equal(started.session.floor, finale.FINALE_FLOORS['forbidden-scroll']);
+    assert.equal(started.session.map.goalOpensRound, 4);
+    assert.equal(started.session.map.objectiveTiles.length, 1);
+    const { CLAN_JUTSU_ID } = await import('../../shared/clan-jutsu.js');
+    const carries = (a: Json) => (a.character.jutsu as Json[] ?? []).some((j) => j.id === CLAN_JUTSU_ID);
+    assert.equal(started.session.actors.some(carries), false, 'no grant yet, so nobody carries the jutsu');
+    await finish(started.runId, 'squad');
+    const out = await finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10);
+    await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 20);
+    const { CLAN_JUTSU_DURATION_MS } = await import('../../shared/clan-jutsu.js');
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    assert.equal(clan.clanJutsu.until, NOW + 10 + CLAN_JUTSU_DURATION_MS, 'four weeks, granted once');
+    assert.equal(out.payout!.members.find((m) => m.name === 'akira')!.fateShards, 3, 'a new-build objective pays Fate Shards (ruling D2)');
+});
+
+test('a won sealing binds the beast it fought, boosts the buildings, and names the Beast Hosts once', async () => {
+    const run = await seed();
+    // The objective is locked until the beast art lands, so the won run is written directly.
+    await kv.set(store.clanObjectiveKey('Azure'), { ...run, objectiveId: 'seal-beast', status: 'won', wonAt: NOW });
+    const { payClanObjective } = await import('./_objective-payout.js');
+    const out = await payClanObjective({ clan: 'Azure', runId: run.runId, bonus: {}, caller: 'akira', now: NOW, beastTails: 3 });
+    await payClanObjective({ clan: 'Azure', runId: run.runId, bonus: {}, caller: 'rei', now: NOW + 5, beastTails: 3 });
+    const { BEAST_SEAL_MS } = await import('../../shared/beast-seal.js');
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    assert.equal(clan.beastSeal.tails, 3);
+    assert.equal(clan.beastSeal.beastId, 'mirewing-heron');
+    assert.equal(clan.beastSeal.until, NOW + BEAST_SEAL_MS, 'sealed once');
+    assert.deepEqual(clan.beastSeal.hosts, ['akira', 'rei', 'mei'], 'top contributors first');
+    assert.equal(out.members.find((m) => m.name === 'akira')!.fateShards, 3, 'a new-build objective pays Fate Shards');
+    const akira = (await kv.get<Json>('save:akira'))!.character;
+    assert.deepEqual(akira.clanBeastBoost, { tails: 3, until: NOW + BEAST_SEAL_MS });
+    const view = await store.clanObjectiveView('rei', NOW + 30);
+    assert.deepEqual(view.beast, { name: 'Mirewing the Three Tail', tails: 3, until: NOW + BEAST_SEAL_MS, host: 'akira', hostUntil: NOW + 7 * 86_400_000 },
+        'the card shows the sealed beast and this week\'s host');
+    const { trainingBonusPct } = await import('../training/_session.js');
+    const base = { clan: 'Azure', clanUpgradeLevels: { trainingGrounds: 5 } };
+    const gain = trainingBonusPct({ ...base, clanBeastBoost: akira.clanBeastBoost }) - trainingBonusPct(base);
+    assert.ok(Math.abs(gain - 0.6) < 1e-9, `three more Training Grounds levels at 0.2% each (got ${gain})`);
+});
+
+test('combined boosts never pass the event maximum', () => {
+    assert.equal(boost.combineBoosts(1, 1.25), 1.25);
+    assert.equal(boost.combineBoosts(2, 1.25), 2);
+    assert.equal(boost.combineBoosts(1.5, 1.5), 2);
+});

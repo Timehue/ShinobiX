@@ -1,6 +1,6 @@
 import { beforeEach, describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { applyClanBossRewardToRecord, runClanBossWeekly } from './_clan-boss-weekly.js';
+import { applyClanBossRewardToRecord, ensureCurrentWeek, runClanBossWeekly } from './_clan-boss-weekly.js';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { ANNOUNCEMENTS_KEY, type Announcement } from '../_announce.js';
@@ -8,6 +8,7 @@ import { dissolveClanUnderLock } from '../clan/_dissolve.js';
 import {
     CB_REWARDS, CB_WEEK_MS, clanBossArchiveKey, clanBossMemberRewards, clanBossProgressKey,
     clanBossWeekKey, type ClanBossProgress,
+    CLAN_BOSSES, clanBossPickId, clanBossWeekId, TAILED_BEAST_WEEK,
 } from '../clan-boss/_storage.js';
 
 // The enabled-path tests run the real cron against the isolated in-memory QA
@@ -217,5 +218,33 @@ describe('Clan Boss weekly settlement with a dissolved participant', () => {
         await assertPaidExactlyOnce(memberRewards);
         const results = ((await kv.get<Announcement[]>(ANNOUNCEMENTS_KEY)) ?? []).filter((entry) => entry.type === 'clan-boss-results');
         assert.equal(results.length, 1, 'the resumed run does not announce the week twice');
+    });
+});
+
+describe('Clan Boss weekly spawn announcement', () => {
+    it('names every week\'s foe, the tailed beasts included, never "A great foe"', async () => {
+        // Far-future weeks, so nothing else in this file has spawned them.
+        const base = Date.UTC(2031, 0, 6, 12);
+        const seen = new Set<string>();
+        for (let i = 0; i < 40 && seen.size < 5; i++) {
+            const at = base + i * CB_WEEK_MS;
+            const pick = clanBossPickId(clanBossWeekId(at));
+            if (seen.has(pick)) continue;
+            seen.add(pick);
+            const spawns = async () => ((await kv.get<Announcement[]>(ANNOUNCEMENTS_KEY)) ?? []).filter((entry) => entry.type === 'clan-boss-spawn').map((entry) => JSON.stringify(entry));
+            const before = new Set(await spawns());
+            assert.equal(await ensureCurrentWeek(at), clanBossWeekId(at));
+            const added = (await spawns()).filter((entry) => !before.has(entry));
+            assert.equal(added.length, 1, `${pick} week announced once`);
+            const spawn = JSON.parse(added[0]!) as Announcement;
+            assert.doesNotMatch(spawn.title, /A great foe/, `${pick} week`);
+            if (pick === TAILED_BEAST_WEEK) {
+                assert.match(spawn.title, /🐾 Weekly Clan Boss: The Tailed Beasts/);
+                assert.match(spawn.message, /each clan faces the one its hall can hold back/);
+            } else {
+                assert.match(spawn.title, new RegExp(CLAN_BOSSES.find((boss) => boss.id === pick)!.name));
+            }
+        }
+        assert.equal(seen.size, 5, 'all five rotation slots were announced');
     });
 });

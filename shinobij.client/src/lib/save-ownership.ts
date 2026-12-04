@@ -127,7 +127,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'cardClashWins', 'cardClashLosses', 'cardClashDraws', 'echoesOfWar', 'keeperPath', 'hallLadder', 'echoesWitnessChoices', 'eraJourneys', 'firstPactAuraPaid', 'firstPactJourneyTraining', 'firstPactHospitalReturn',
     // Clan
     'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek', 'lifetimeClanPoints',
-    'clanPointHistory', 'clanExchangePurchases', 'clanExchangeSettlements', 'clanMissionPointReceipts', 'clanWarRewardReceipts',
+    'clanPointHistory', 'clanExchangePurchases', 'clanScrollUses', 'clanObjectiveShardWeek','clanExchangeSettlements', 'clanMissionPointReceipts', 'clanWarRewardReceipts',
     'clanDonationXp',
     'mentorRewardReceipts',
     // Inventory, jutsu, pets, titles, legacy

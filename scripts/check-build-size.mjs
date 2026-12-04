@@ -1628,6 +1628,57 @@ const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024
 // (about 19 KB, up from 7.2 KB). It is subtracted from the largest step so that a later
 // approved step still stacks on top of it. A future trim should grow this number.
 const HEADROOM_PASS_TRIM_BYTES = 10_000;
+// 2026-12-01 CLAN OBJECTIVES (docs/clan-objectives-plan.md, Phase 1): the objective card on
+// the Clan Hall Overview (three bars, donations, contributor board, finale lobby and fight).
+// With the production settings it adds 8,555 B (9,985,736 B against 9,981,547 B) after a
+// 4.3 KB trim: the server sends the display text so the card imports no catalog, and its
+// CSS uses short class names. All of it loads with the Clan Hall; the startup graph does
+// not change. The owner approved "Raise cap ~8 KiB" (CLAN_OBJECTIVES). Revert to drop it.
+const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 8 * 1024;
+// 2026-12-02 CLAN OBJECTIVES Phases 2-3: the Legendary Blade panel, Guard and ally
+// heal/shield in the tower command bar, the clan jutsu and the inventory Scroll slot
+// (components/ClanScrollSlot.tsx). With the production settings they came to about 3.5 KB
+// over after trims: dead CSS (the warfront roster role rules, an achievement style, a
+// tower pan rule) and the inventory slot's inline image and count styles moved to CSS.
+// Nothing reaches the startup graph. The owner said "trim if you can, raise if you have
+// to" (CLAN_PHASE_3). Revert to drop it.
+// Phase 4 (Seal a Tailed Beast) added the sealed-beast line on the objective card, the
+// boosted level on the Upgrades tab and the boost helpers (shared/beast-seal.ts): about
+// 1.6 KB, 1.2 KB past the step. The remaining dead-CSS candidates were all false
+// positives (`:not(.is-x)` and `is-${x}` rules), so the step grew 4 KiB → 6 KiB.
+const CLAN_PHASE_3_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES + 6 * 1024;
+// 2026-12-02 CLAN BOSS ON THE MAP + TAILED BEASTS (Phase 4): the Clan Boss stands and
+// patrols its operation sector for clan members (components/SectorClanBossStandee,
+// ClanBossMapOverlay, clanBossPatrol in lib/world-boss-patrol), and the nine beasts'
+// portraits, battle bodies, lobby portraits and walk sheets resolve on the client. With
+// the production settings that read 10,000,056 B, 4,173 B over, after a 2.9 KB trim: the
+// client imports a nine-id art module (shared/tailed-beast-art.ts) instead of the beast
+// catalog and its lore, and the standee's idle-sprite fallback and its two CSS rules went
+// once every boss had a walk sheet. Nothing reaches the startup graph. The owner said
+// "trim if you can, raise if you have to" (CLAN_BEAST_MAP). Revert to drop it.
+const CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES = CLAN_PHASE_3_JS_CSS_FAIL_BYTES + 5 * 1024;
+// 2026-12-03 CLAN SPIRITS (the Summoning Contract objective): the four spirit cards in the
+// tower jutsu bar, the spirit summon in the fight, the painted arrival plate in
+// PetSummonEntrance, and the Scroll slot holding either clan scroll with its uses left
+// (5 per clan win). With the production settings that read 10,004,904 B, 3,901 B over,
+// after a 1 KB trim: the client imports the
+// spirits' names and blurbs only (CLAN_SPIRIT_INFO) and the combat kits tree-shake away.
+// Nothing reaches the startup graph. The owner said "trim if you can, raise if you have
+// to" (CLAN_SPIRITS). Revert to drop it.
+const CLAN_SPIRITS_JS_CSS_FAIL_BYTES = CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES + 4608;
+// 2026-12-03 CLAN OBJECTIVE FIXES (the audit pass): the won-run picker, lock reasons, the
+// boost/scroll/trophy line on the objective card, donation and finale toasts, uses badges
+// and the 0-uses note in the fight, the Scroll slot's loading and no-clan states, and the
+// Training preview reading the clan's training boost. With the production settings that
+// read 10,007,331 B, 1,720 B over, after the card's local view type was folded into the
+// shared one. Nothing reaches the startup graph. Same owner rule (CLAN_SPIRITS). Revert to drop it.
+const CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES = CLAN_SPIRITS_JS_CSS_FAIL_BYTES + 2048;
+// 2026-12-04 CLAN OBJECTIVE TIE-IN: the member's own reward line on a won objective,
+// the Beast Cloak note in the tower fight, and the admin clan-objective view and
+// repairs in the operations section. Locally that read 10,008,667 B, 1,008 B over,
+// after the admin tools were cut from about 2.2 KB to 1 KB. Nothing reaches the startup
+// graph. Same owner rule (CLAN_SPIRITS). Revert to drop it.
+const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES + 2048;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1637,6 +1688,8 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

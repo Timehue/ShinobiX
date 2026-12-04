@@ -165,7 +165,15 @@ export async function settleDueSectorWars(now: number = Date.now()): Promise<Sec
                     // Flip BEFORE persisting the verdict, inside the war lock (the
                     // territory write takes its own nested lock; order war → territory,
                     // same as every other capture path).
+                    // A clan holding the sector loses it with the capture: the
+                    // attackers' clan becomes its Avenge rival. Read before the
+                    // flip clears the owner; a retried pass finds none and skips.
+                    const heldBy = String((await kv.get<{ ownerClan?: unknown }>(`world:territory:${fresh.sector}`))?.ownerClan ?? '').trim();
                     await captureSectorForVillage(fresh.sector, fresh.attackerVillage, now);
+                    if (heldBy) {
+                        const { recordSectorCaptureLoss } = await import('./clan/_clan-rival.js');
+                        await recordSectorCaptureLoss(heldBy, captureContributors(verdict.session).filter((n) => !isNpcAccount(n)), now, now);
+                    }
                     // Capture credit is part of the settlement barrier, not a
                     // best-effort tail. Stable per-(war, contributor) receipts
                     // make retry safe if a later contributor or the final war

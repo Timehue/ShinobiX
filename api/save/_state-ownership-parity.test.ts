@@ -101,6 +101,10 @@ const FROZEN = {
         'clanBattleContrib', 'clanEventContrib', 'clanMissionContrib', 'clanContribMonth',
         'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek', 'lifetimeClanPoints',
         'clanPointHistory', 'clanExchangePurchases',
+        // Reviewed extension 2026-12-03: clan scroll uses (api/clan/_clan-scroll-uses.ts).
+        'clanScrollUses',
+        // Reviewed extension 2026-12-03: the week a clan objective last paid Fate Shards.
+        'clanObjectiveShardWeek',
         'dailyHonorSealsEarned', 'dailyHonorSealsByTarget', 'vanguardDailyResetDate',
         'lastExpeditionClaimDate', 'expeditionsClaimedToday',
         'expeditionStartAllowance', 'expeditionStartReceipts', 'petExpeditionLog',
@@ -195,6 +199,10 @@ const FROZEN = {
     SERVER_OWNED_CLAN_POINT_FIELDS: [
         'clanPoints', 'weeklyClanPoints', 'weeklyClanPointsWeek',
         'lifetimeClanPoints', 'clanPointHistory', 'clanExchangePurchases',
+        // Reviewed extension 2026-12-03: clan scroll uses spent per clan win.
+        'clanScrollUses',
+        // Reviewed extension 2026-12-03: the week a clan objective last paid Fate Shards.
+        'clanObjectiveShardWeek',
     ],
     CURRENCY_CAP_FIELDS: [
         'fateShards', 'chroniclePoints', 'boneCharms', 'auraStones', 'auraDust',

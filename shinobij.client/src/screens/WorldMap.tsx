@@ -193,7 +193,7 @@ import { isSectorLivePeersEnabled } from "../components/sector-peers-flag";
 import type { SectorPeer } from "../components/SectorPeers";
 import { isWeeklyBossRoamEnabled, weeklyBossRoamState, weeklyBossRoamCooldownId, WEEKLY_BOSS_ROAM_REENGAGE_COOLDOWN_MS, type RoamingBoss } from "../lib/weekly-boss-roam";
 import { stageWeeklyBossFight } from "../lib/weekly-boss-launch";
-import { useWorldBossMap } from "../components/WorldBossMapOverlay";
+import { useWorldBossMap } from "../components/WorldBossMapOverlay"; import { useClanBossMap } from "../components/ClanBossMapOverlay";
 import { playerNameTile } from "../lib/sector-tile";
 import { fetchPlayerCombatSave, pvpSessionEnvironment, stringifyPvpSessionPayload } from "../lib/pvp-session";
 import { createPvpSessionWithRecovery, pvpStableBattleIdFromRequestBody } from "../lib/pvp-session-create";
@@ -951,6 +951,7 @@ function WorldMapContent({
     }
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
+    const { sector: clanBossSector, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
         const cd = character.wandererCooldowns; const now = Date.now();
@@ -4630,7 +4631,7 @@ function WorldMapContent({
                                 vault={sectorIsCurrent ? sectorOverlayVault : null}
                                 traceSigns={sectorTraces?.signs ?? []}
                                 shrine={sectorOverlayShrine}
-                                boss={sectorOverlayBoss} worldBoss={sectorIsCurrent ? worldBossStandeeIn(selectedSector) : null}
+                                boss={sectorOverlayBoss} worldBoss={sectorIsCurrent ? worldBossStandeeIn(selectedSector) : null} clanBoss={sectorIsCurrent ? clanBossStandeeIn(selectedSector) : null}
                                 fieldStory={sectorIsCurrent && fieldObjective?.pointId && fieldObjective.sector === selectedSector ? {
                                     pointId: fieldObjective.pointId, title: fieldObjective.name, tile: fieldObjective.tile,
                                     onOpen: () => setFieldScene({ questId: fieldObjective.questId, pointId: fieldObjective.pointId! }),
@@ -5077,7 +5078,7 @@ function WorldMapContent({
                                 ? "atlas-sector atlas-sector-deaths-gate"
                                 : "atlas-sector atlas-sector-" + biomeForSector(sector.id))
                             + (sector.id === weeklyBossSector ? " atlas-sector-weekly-boss" : "")
-                            + (sector.id === worldBossSector ? " atlas-sector-world-boss" : "")
+                            + (sector.id === worldBossSector ? " atlas-sector-world-boss" : sector.id === clanBossSector ? " atlas-sector-clan-boss" : "")
                             + (huntTrail ? " atlas-sector-hunt-trail" : "")
                             + (sectorShrine ? " atlas-sector-shrine" : "")
                             + (currentSector === sector.id ? " atlas-sector-current" : "")

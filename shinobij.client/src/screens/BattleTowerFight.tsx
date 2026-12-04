@@ -67,7 +67,7 @@ import { TowerCombatantHud } from "../components/TowerCombatantHud";
 import { CombatDetailPortal } from "../components/CombatDetailPortal";
 import { CombatJutsuMeta } from "../components/CombatJutsuMeta";
 import {
-    GiBootPrints, GiCrossedSwords, GiHealing, GiMagicSwirl, GiPawPrint,
+    GiBootPrints, GiCrossedSwords, GiHealing, GiMagicSwirl, GiPawPrint, GiShield,
     GiRun, GiSandsOfTime, GiWaterDrop,
 } from "../components/icons/LightweightGameIcons";
 import { BattlefieldActor } from "../components/BattlefieldActor";
@@ -85,6 +85,11 @@ import { bundledFighterSprite, DEFAULT_PLAYER_BATTLE_SPRITE, generatedFighterMod
 import { worldBossRaidResult, type WorldBossRaidReceipt } from "../lib/world-boss-raid-result";
 import { aiFightHistoryOutcome } from "../lib/ai-fight-result";
 import { petSummonBattleArt } from "../lib/pet-summon-art";
+import { clanScrollCharges, clanSpiritArtForVisual, clanSpiritState, SCROLL_OUT } from "../lib/clan-spirit-summon";
+import { ClanSpiritCards } from "../components/ClanSpiritCards";
+import { CLAN_JUTSU_ID, CLAN_SCROLL_USES } from "../../../shared/clan-jutsu";
+import { CLAN_SPIRIT_SUMMON_AP, clanSpiritInfo } from "../../../shared/clan-spirits";
+import { BEAST_CLOAK_LINE, BEAST_CLOAK_WORN_FIELD } from "../../../shared/beast-seal";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { petScenicPortraitImage as petPortraitImage } from "../lib/pet-scenic-portrait";
 import { petVisualId } from "../data/pet-evolutions";
@@ -111,7 +116,17 @@ import arenaFloorShadow from "../assets/towers/battlefield/shadow-v1.webp";
 // units render larger; pylon/ward/hazard tiles are drawn so the tactical layer is
 // usable. On a squad clear it auto-settles rewards. See docs/battle-towers-plan.md §11.
 
-type Mode = "idle" | "move" | "dash" | "attack" | "jutsu" | "weapon" | "heal" | "clear" | "cleanse" | "item" | "summon" | "disrupt";
+type Mode = "idle" | "move" | "dash" | "attack" | "jutsu" | "weapon" | "heal" | "clear" | "cleanse" | "item" | "summon" | "disrupt" | "guard";
+/** Guard costs this much AP (api/towers/_engine.ts GUARD_AP). */
+const GUARD_AP = 30;
+/** Heal and shield jutsu reach a teammate this far (api/towers/_engine.ts ALLY_SUPPORT_RANGE). */
+const ALLY_SUPPORT_RANGE = 3;
+/** Heal and shield jutsu may be cast on a teammate in PvE party fights. */
+function supportsAlly(j: JutsuLike | null | undefined): boolean {
+    const names = (j?.tags ?? []).map(tag => tag?.name ?? "");
+    const has = (name: string) => names.some(n => tagMatchesName(n, name));
+    return (has("Heal") || has("Shield")) && !has("Barrier") && !has("Move");
+}
 /** A VFX plate in flight on the board. `target` is the anchoring actor's id
  *  (absent for a purely tile-anchored plate). */
 type TowerCombatVfx = { id: string; target?: string; spec: CombatVfxSpec };
@@ -529,7 +544,8 @@ export function BattleTowerFight({
     // A Story/Spire run with one human fighter can be forfeited (the server
     // refuses any other kind). Leaving the view alone kept the account lease
     // for up to thirty minutes, with every other battle refused meanwhile.
-    const isSoloTowerRun = (variant === undefined || variant === "tower") && !isClanBoss
+    // Reserved floors (9001+: clan boss, clan finales) are never forfeited.
+    const isSoloTowerRun = (variant === undefined || variant === "tower") && !isClanBoss && session.floor < 9001
         && session.actors.filter(a => a.side === "squad" && a.ai === false).length === 1;
     const displayLog = isClanBoss ? session.log.map(line => clanBossOutcomeLog(line, session.floor)) : session.log;
     const battleTabs = useBattleTabs(session.log.length);
@@ -537,6 +553,8 @@ export function BattleTowerFight({
     const [mode, setMode] = useState<Mode>("idle");
     const [selJutsu, setSelJutsu] = useState<JutsuLike | null>(null);
     const [selWeaponId, setSelWeaponId] = useState<string>("");
+    // The clan spirit armed for the summon (null: the summon calls the pet).
+    const [selSpiritId, setSelSpiritId] = useState<string | null>(null);
     const [inspectedLoadout, setInspectedLoadout] = useState<{ kind: "jutsu" | "weapon"; id: string } | null>(null);
     const [inspectedEnemyId, setInspectedEnemyId] = useState<string | null>(null);
     const [actorInspection, setActorInspection] = useState<{ id: string; triggerId: string } | null>(null);
@@ -794,7 +812,8 @@ export function BattleTowerFight({
     const { battlefieldCallbackRef, boardContainerSize, effectiveScale: fittedScale } = useBoardScale(layer.width + HEX_W, layer.height + HEX_H);
     const activeId = session.turnQueue[session.activeIndex];
     const activeActor = session.actors.find(a => a.id === activeId);
-    const summonedCompanion = session.actors.find(a => (a.character as Record<string, unknown> | undefined)?.companion === true && a.hp > 0);
+    // The sealed pet on the board (a clan spirit is a companion too, but not the pet).
+    const summonedCompanion = session.actors.find(a => a.id === "companion-0" && a.hp > 0);
     const myTurn = session.status === "active" && !!activeActor && activeActor.ai === false && ownedByMe(activeActor.ownerSlug) && activeActor.hp > 0;
     // Keep the owned fighter and sealed loadout visible while allies/enemies act.
     // `activeAp` belongs to the current actor, but HP/resources/cooldowns belong to
@@ -1234,6 +1253,19 @@ export function BattleTowerFight({
         }
         return out;
     }, [myActor, mode, selJutsu, weaponRange, session.actors, lockedBossId, myPos, w]);
+    // Teammates (not pets) a heal or shield jutsu or a Guard can reach. PvE party fights only.
+    const teammates = !myActor || isTeamPvp ? [] : session.actors.filter(a => a.hp > 0 && a.side === myActor.side && a.id !== myActor.id && a.character?.companion !== true);
+    const guardable = teammates.filter(a => towerHexDistance(myPos, a.pos, w) <= 1 && !session.actors.some(g => g.guarding === a.id && g.id !== myActor?.id));
+    // Clan spirits (Summoning Contract): one pet or spirit per player on the board.
+    const spiritState = isTeamPvp ? null : clanSpiritState(session.actors, myActor, session.activeAp);
+    const mySummon = spiritState?.onField;
+    // Uses left of the worn clan scroll (Binding Circle casts or spirit calls).
+    const scrollUses = clanScrollCharges(myActor);
+    const spiritReason = !spiritState?.granted ? null
+        : spiritState.out ? SCROLL_OUT
+        : spiritState.called ? "You have called your spirit this fight."
+        : mySummon ? `${mySummon.name} is already at your side.`
+        : !spiritState.usable ? `Needs ${CLAN_SPIRIT_SUMMON_AP} AP.` : null;
 
     const moveTiles = useMemo(() => {
         if (mode !== "move" || !myActor) return new Set<number>();
@@ -1337,7 +1369,7 @@ export function BattleTowerFight({
         if (action.type === "heal") return "Basic Heal";
         if (action.type === "clear") return "clear enemy buffs";
         if (action.type === "cleanse") return "Cleanse";
-        if (action.type === "summon") return "summon pet";
+        if (action.type === "summon") return action.spiritId ? `call ${clanSpiritInfo(action.spiritId)?.name ?? "spirit"}` : "summon pet";
         if (action.type === "forfeit") return isHunt ? "retreat" : isSoloTowerRun ? "forfeit run" : "forfeit match";
         if (action.type === "attack") return "Attack";
         if (action.type === "move") return "Move";
@@ -1364,7 +1396,18 @@ export function BattleTowerFight({
         setActionFeedback({ phase: "idle" });
         setSelJutsu(null);
         setSelWeaponId("");
+        setSelSpiritId(null);
         setMode(current => current === next ? "idle" : next);
+    }
+    /** Arm a clan spirit; picking the armed one again disarms it. */
+    function armSpiritCard(id: string) {
+        if (busy || !myTurn) return;
+        setActionFeedback({ phase: "idle" });
+        setSelJutsu(null);
+        setSelWeaponId("");
+        const again = mode === "summon" && selSpiritId === id;
+        setSelSpiritId(again ? null : id);
+        setMode(again ? "idle" : "summon");
     }
 
     async function send(action: TowerActionInput) {
@@ -1475,8 +1518,15 @@ export function BattleTowerFight({
             void send({ type: "jutsu", jutsuId: selJutsu.id, targetId: myActor.id }); return;
         }
         if (myActor && tile === myPos) {
+            if (mode === "summon" && selSpiritId) { void send({ type: "summon", spiritId: selSpiritId }); return; }
             if (mode === "heal" || mode === "cleanse" || mode === "summon") { void send({ type: mode }); return; }
             if (mode === "item" && selWeaponId) { void send({ type: "item", itemId: selWeaponId }); return; }
+        }
+        // A teammate: Guard them, or cast the armed heal or shield on them.
+        if (occ && alliesInRange.has(occ.id)) {
+            if (mode === "guard") void send({ type: "guard", targetId: occ.id });
+            else if (mode === "jutsu" && selJutsu?.id) void send({ type: "jutsu", jutsuId: selJutsu.id, targetId: occ.id });
+            return;
         }
         if (occ && occ.side === "enemy" && enemiesInRange.has(occ.id)) {
             if (mode === "attack") void send({ type: "attack", targetId: occ.id });
@@ -1508,6 +1558,8 @@ export function BattleTowerFight({
         }
         if (a.character?.companion === true) {
             const visual = String(a.character.visual ?? "");
+            const spiritArt = clanSpiritArtForVisual(visual);
+            if (spiritArt) return spiritArt.portrait;
             const pet = character.pets?.find(entry => entry.id === visual);
             const species = a.character.companionSpecies;
             if (pet && (!species || species === petVisualId(pet))) return petPortraitImage(pet, sharedImages);
@@ -1562,6 +1614,12 @@ export function BattleTowerFight({
         && !isMoveJutsu(j)
         && j!.target !== "EMPTY_GROUND"
         && (j!.target === "SELF" || !pvpAffectsOpponent(j!));
+    const alliesInRange = new Set(
+        mode === "guard" ? guardable.map(a => a.id)
+            : mode === "jutsu" && isSelfCastJutsu(selJutsu) && supportsAlly(selJutsu)
+                ? teammates.filter(a => towerHexDistance(myPos, a.pos, w) <= Math.max(ALLY_SUPPORT_RANGE, Number(selJutsu?.range ?? 0))).map(a => a.id)
+                : [],
+    );
     // Clicking a jutsu card only ARMS it; the cast fires on the follow-up click
     // (a foe in range, a ground tile, or — for a self-cast — your own ninja).
     function armJutsuCard(j: JutsuLike) {
@@ -1635,7 +1693,7 @@ export function BattleTowerFight({
         : objective === "protect-npc" && npcActor ? `${npcActor.name} ${hpPct(npcActor)}% HP · hold ${roundsSurvived}${holdGoal == null ? " rounds" : `/${holdGoal} rounds · ${holdRemaining} remaining`}`
         : objective === "survive" ? `Held ${roundsSurvived}${holdGoal == null ? " rounds" : `/${holdGoal} rounds · ${holdRemaining} remaining`}`
         : objective === "kill-escort" && npcActor ? `${npcActor.name} ${hpPct(npcActor)}% HP · ${enemiesAlive} foe${enemiesAlive !== 1 ? "s" : ""} left`
-        : objective === "reach-tile" ? (session.objectiveState.reachedGoal ? "Goal reached" : "Reach the goal tile")
+        : objective === "reach-tile" ? (session.round < (session.map.goalOpensRound ?? 0) ? `The exit opens on round ${session.map.goalOpensRound}` : session.objectiveState.reachedGoal ? "Goal reached" : "Reach the goal tile")
         : `${enemiesAlive} foe${enemiesAlive !== 1 ? "s" : ""} left${reinforcementsRemaining ? ` · ${reinforcementsRemaining} incoming` : ""}`;
     const pendingBossPhases = session.phaseState.pendingPhases ?? [];
     const nextBossPhase = pendingBossPhases.length > 0 ? Math.max(...pendingBossPhases) : undefined;
@@ -1680,8 +1738,9 @@ export function BattleTowerFight({
         : mode === "item" ? actionConsumables.find(entry => entry.item.id === selWeaponId)?.item.name ?? "Item"
         : mode === "heal" ? "Basic Heal"
         : mode === "cleanse" ? "Cleanse"
-        : mode === "summon" ? "Summon"
+        : mode === "summon" ? selSpiritId ? `Call ${clanSpiritInfo(selSpiritId)?.name ?? "spirit"}` : "Summon"
         : mode === "disrupt" ? "Disrupt pylon"
+        : mode === "guard" ? "Guard"
         : mode === "clear" ? "Clear enemy buffs"
         : mode === "attack" ? "Attack"
         : mode === "move" ? "Move"
@@ -2129,17 +2188,22 @@ export function BattleTowerFight({
                                         || mode === "item"
                                         || mode === "summon"
                                     );
+                                    // A teammate in reach of Guard or an armed heal or shield.
+                                    const allyTargetable = alliesInRange.has(a.id);
+                                    const guarded = session.actors.some(g => g.guarding === a.id && g.hp > 0);
                                     // While aiming, only actual actor targets may intercept
                                     // the field; inspection must not cover a ground destination.
                                     const inspectable = mode === "idle" || !myTurn;
-                                    const actorActionable = targetable || selfTargetable || inspectable;
+                                    const actorActionable = targetable || selfTargetable || allyTargetable || inspectable;
                                     const inspected = a.id === actorInspection?.id;
                                     const isActive = a.id === activeId;
                                     const isCompanion = a.character?.companion === true;
                                     const img = isCompanion ? null : avatarFor(a);
                                     const visual = String(a.character?.visual ?? "");
                                     const companionPet = isCompanion ? character.pets?.find(pet => pet.id === visual) : undefined;
-                                    const petArt = isCompanion ? petSummonBattleArt(companionPet, visual, a.character?.companionSpecies, sharedImages) : undefined;
+                                    const spiritArt = isCompanion ? clanSpiritArtForVisual(visual) : null;
+                                    const petArt = spiritArt ? { sprite: spiritArt.sprite, fallback: spiritArt.portrait }
+                                        : isCompanion ? petSummonBattleArt(companionPet, visual, a.character?.companionSpecies, sharedImages) : undefined;
                                     const appearance = a.id === myActor?.id ? character : a.character;
                                     const fighterSprite = bundledFighterSprite(appearance, img);
                                     const aiVisual = !isCompanion && (a.side === "npc" || (a.side === "enemy" && !isTeamPvp));
@@ -2174,6 +2238,7 @@ export function BattleTowerFight({
                                             </span>
                                         );
                                     }
+                                    const actorAriaLabel = `${a.name}, ${Math.max(0, a.hp)} of ${a.maxHp} health${unknownCombatant ? ". Unknown combatant portrait" : ""}${bossBarrierActive ? ". Barrier active" : ""}${guarded ? ". Guarded" : ""}. ${targetable || selfTargetable || allyTargetable ? `Select as target for ${armedActionName ?? "armed action"}` : inspectable ? "Inspect this fighter" : "Not a valid target"}.`;
                                     return (
                                         <button key={a.id} type="button" className="tower-board-actor" onClick={() => onTileClick(a.pos)} id={`tower-board-actor-${a.id}`} data-protected={bossBarrierActive ? "true" : undefined} data-inspected={inspected ? "true" : undefined} onClickCapture={event => { if (event.detail > 1) event.stopPropagation(); }}
                                             data-combat-target-tile={a.pos}
@@ -2181,7 +2246,7 @@ export function BattleTowerFight({
                                             tabIndex={!busy && actorActionable ? 0 : -1}
                                             aria-hidden={busy || !actorActionable}
                                             inert={busy || !actorActionable ? true : undefined}
-                                            aria-label={`${a.name}, ${Math.max(0, a.hp)} of ${a.maxHp} health${unknownCombatant ? ". Unknown combatant portrait" : ""}${bossBarrierActive ? ". Barrier active" : ""}. ${targetable || selfTargetable ? `Select as target for ${armedActionName ?? "armed action"}` : inspectable ? "Inspect this fighter" : "Not a valid target"}.`}
+                                            aria-label={actorAriaLabel}
                                             title={`${a.name} ${a.hp}/${a.maxHp}`}
                                             onMouseEnter={a.side === "enemy" ? () => setHoverEnemyPos(a.pos) : undefined}
                                             onMouseLeave={a.side === "enemy" ? () => setHoverEnemyPos(null) : undefined}
@@ -2193,9 +2258,10 @@ export function BattleTowerFight({
                                                 summon={isCompanion}
                                                 fallbackSprite={fallbackSprite}
                                                 sprite={battleSprite}
+                                                summonPlate={spiritArt?.summon}
                                                 model={model}
                                                 facing={spriteFacing}
-                                                className={[isActive ? "tower-actor-highlight--active" : targetable ? "tower-actor-highlight--target" : selfTargetable ? "tower-actor-highlight--self" : inspected ? "tower-actor-highlight--inspected" : "", companionPet && petVisualVariantClass(companionPet)].filter(Boolean).join(" ")}
+                                                className={[isActive ? "tower-actor-highlight--active" : targetable ? "tower-actor-highlight--target" : selfTargetable || allyTargetable ? "tower-actor-highlight--self" : inspected ? "tower-actor-highlight--inspected" : "", companionPet && petVisualVariantClass(companionPet)].filter(Boolean).join(" ")}
                                                 style={{
                                                     width: size, height: size,
                                                 }}>
@@ -2203,6 +2269,7 @@ export function BattleTowerFight({
                                                 {bossBarrierActive && <span className="tower-boss-barrier" aria-hidden="true" />}
                                                 {bossRing && <i className={bossRing} aria-hidden />}
                                                 {unknownCombatant && <span className="tower-unknown-combatant-badge" aria-hidden="true">Unknown</span>}
+                                                {guarded && <span className="tower-guarded-badge" aria-hidden="true"><GiShield /></span>}
                                             </BattlefieldActor>
                                             {/* name + hp bar */}
                                             <span style={{ display: "block", marginTop: 3, textAlign: "center", pointerEvents: "none" }}>
@@ -2244,6 +2311,10 @@ export function BattleTowerFight({
                             {pvpContextLabel} disables consumables and thrown ammunition. Reusable hand weapons remain available.
                         </p>
                     )}
+                    {scrollUses === 0 && <p className="tower-arena-loadout-note" role="note">{SCROLL_OUT}</p>}
+                    {session.actors.filter(a => a.side === "squad" && a.character?.[BEAST_CLOAK_WORN_FIELD] === true).map(a => (
+                        <p key={a.id} className="tower-arena-loadout-note" role="note">{a.id === myActor?.id ? "You wear" : `${a.name} wears`} the {BEAST_CLOAK_LINE}</p>
+                    ))}
 
                     {/* Action bar — command bar + painted jutsu/weapon/item cards (the main combat UI) */}
                     <CombatActionTray player={character.name} hotkeysActive={myTurn && !busy && session.status === "active"} onDeselect={() => { if (actionInFlightRef.current) return; setMode("idle"); setSelJutsu(null); setSelWeaponId(""); setHoverEnemyPos(null); setHoveredTile(null); setActionFeedback({ phase: "idle" }); }} className="tower-action-dock">
@@ -2288,13 +2359,22 @@ export function BattleTowerFight({
                                 disabled={!myTurn || busy || cleanseCd > 0 || session.activeAp < utilityAp}>
                                 <i className="cmd-icon" aria-hidden="true"><GiWaterDrop /></i><span>Cleanse</span><small>{utilityAp} AP{cleanseCd > 0 ? ` · CD${cleanseCd}` : " · Ready"}</small>
                             </CombatHotkeyButton>
+                            {teammates.length > 0 && (
+                                <CombatHotkeyButton action="guard" className={mode === "guard" ? "selected-action" : ""}
+                                    title="Stand by a teammate next to you. You take the next hit aimed at them before your next turn."
+                                    aria-pressed={mode === "guard"} onClick={() => toggleMode("guard")}
+                                    disabled={!myTurn || busy || !!myActor?.guarding || guardable.length === 0 || session.activeAp < GUARD_AP}>
+                                    <i className="cmd-icon" aria-hidden="true"><GiShield /></i><span>Guard</span><small>{GUARD_AP} AP{myActor?.guarding ? " · On guard" : " · Ally R1"}</small>
+                                </CombatHotkeyButton>
+                            )}
                             {(session.pendingCompanion || summonedCompanion) && (
                                 <CombatHotkeyButton action="summon"
-                                    className={mode === "summon" ? "selected-action" : ""}
-                                    aria-pressed={mode === "summon"} onClick={() => toggleMode("summon")}
-                                    disabled={!myTurn || busy || !session.pendingCompanion || !!summonedCompanion || session.activeAp < summonAp}
+                                    className={mode === "summon" && !selSpiritId ? "selected-action" : ""}
+                                    aria-pressed={mode === "summon" && !selSpiritId} onClick={() => toggleMode("summon")}
+                                    disabled={!myTurn || busy || !session.pendingCompanion || !!summonedCompanion || !!mySummon || session.activeAp < summonAp}
                                     title={summonedCompanion
                                         ? `${summonedCompanion.name} is already on the field`
+                                        : mySummon ? `${mySummon.name} is already at your side: one pet or spirit each`
                                         : `Summon ${session.pendingCompanion?.name ?? "your active pet"} · ${summonAp} AP${summonAp === 0 ? " · Max-rank Pet Tamer" : ""}`}
                                 >
                                     <i className="cmd-icon" aria-hidden="true"><GiPawPrint /></i><span>Summon</span>
@@ -2307,7 +2387,7 @@ export function BattleTowerFight({
                         </CombatCommandBar>
 
                         {/* Jutsu / weapon / consumable cards */}
-                        {(myJutsu.length > 0 || actionWeapons.length > 0 || actionConsumables.length > 0) && (
+                        {(myJutsu.length > 0 || actionWeapons.length > 0 || actionConsumables.length > 0 || !!spiritState?.granted) && (
                             <div className="jutsu-layout-card combat-jutsu-bar" role="region" aria-label="Jutsu, weapons, and items">
                                 <div className="combat-equipped-jutsu-grid" style={myTurn ? undefined : { opacity: 0.65 }}>
                                     {myJutsu.map(j => {
@@ -2316,14 +2396,17 @@ export function BattleTowerFight({
                                         const armed = mode === "jutsu" && selJutsu?.id === j.id;
                                         const effectiveAp = adjustedActionAp(Number(j.ap ?? 40));
                                         const sealed = isElementallySealedForDisplay(myActor?.statuses, j.element, session.round);
-                                        const afford = session.activeAp >= effectiveAp && myChakra >= ck && myStamina >= st && cd <= 0 && !sealed;
+                                        // The clan jutsu spends a use of the worn Forbidden Scroll.
+                                        const uses = j.id === CLAN_JUTSU_ID ? scrollUses : null;
+                                        const afford = session.activeAp >= effectiveAp && myChakra >= ck && myStamina >= st && cd <= 0 && !sealed && uses !== 0;
                                         const art = jutsuArt(j);
                                         return (
                                             <div key={j.id} className={`combat-jutsu-card-wrap${armed ? " selected-action" : ""}${cd > 0 ? " jutsu-cooling" : ""}`}>
-                                                {cd > 0 && <span className="combat-cd-badge combat-jutsu-cd-badge" title={`${cd} round(s) until ready`}><span className="combat-cd-prefix">CD </span>{cd}</span>}
+                                                {cd > 0 ? <span className="combat-cd-badge combat-jutsu-cd-badge" title={`${cd} round(s) until ready`}><span className="combat-cd-prefix">CD </span>{cd}</span>
+                                                    : uses !== null && <span className="combat-cd-badge">{uses}/{CLAN_SCROLL_USES}</span>}
                                                 <CombatHotkeyButton action={jutsuHotkey(j.id, myJutsuSlotIds)} type="button"
                                                     className={`combat-jutsu-button${armed ? " selected-action" : ""}${cd > 0 ? " jutsu-on-cooldown" : ""}`}
-                                                    title={`${j.name ?? j.id} | ${effectiveAp} AP | R${j.range ?? 1}${ck ? ` | ${ck} CP` : ""}${st ? ` | ${st} SP` : ""}${sealed ? " | Elementally sealed" : ""}${cd > 0 ? ` | CD ${cd}` : ""}`}
+                                                    title={`${j.name ?? j.id} | ${effectiveAp} AP | R${j.range ?? 1}${ck ? ` | ${ck} CP` : ""}${st ? ` | ${st} SP` : ""}${sealed ? " | Elementally sealed" : ""}${cd > 0 ? ` | CD ${cd}` : ""}${uses === 0 ? ` | ${SCROLL_OUT}` : ""}`}
                                                     aria-pressed={armed} onClick={() => armJutsuCard(j)} disabled={!myTurn || busy || !afford}>
                                                     <span className="combat-jutsu-thumb" style={cardArtBackdrop(art)}><strong className="combat-jutsu-fallback-icon" aria-hidden="true">{towerJutsuFallbackIcon(j)}</strong>{art ? <img src={art} alt="" draggable={false} /> : null}</span>
                                                     <span className="combat-jutsu-name">{j.name ?? j.id}</span>
@@ -2349,6 +2432,11 @@ export function BattleTowerFight({
                                             </div>
                                         );
                                     })}
+                                    {spiritState?.granted && (
+                                        <ClanSpiritCards armedId={mode === "summon" ? selSpiritId : null}
+                                            disabled={!myTurn || busy || !spiritState.usable}
+                                            reason={spiritReason} uses={scrollUses} onPick={armSpiritCard} />
+                                    )}
                                     {/* Weapon cards (green) — hand reusable, thrown spends a charge */}
                                     {actionWeapons.map(({ item: wp, thrown, range, left, cd }) => {
                                         const armed = mode === "weapon" && selWeaponId === wp.id;

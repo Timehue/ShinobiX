@@ -103,6 +103,7 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     // the Vanguard raid bonus record from their committed credits only.
     { file: 'api/weekly-boss.ts', sources: ['weeklyboss.payout'] },
     { file: 'api/world-boss-event/_reward.ts', sources: ['worldboss.reward'] },
+    { file: 'api/clan/_objective-payout.ts', sources: ['clanobjective.reward'] },
     { file: 'api/cron/_clan-boss-weekly.ts', sources: ['clanboss.member', 'clanboss.treasury'] },
     { file: 'api/missions/_raid-progression.ts', sources: ['raid.vanguard'] },
     // Owner amendment A7: the activity purses (Spire, Dojo Circuit seals, Team

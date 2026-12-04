@@ -24,7 +24,8 @@ test("both hosts stay mounted on every screen, inside Suspense", () => {
 
 test("the fight-hosts module only re-exports the two hosts", () => {
     const barrel = readFileSync(new URL("./components/fight-hosts.ts", import.meta.url), "utf8");
-    const exports = barrel.split("\n").filter(line => line.startsWith("export"));
+    // A Windows checkout with core.autocrlf=true has CRLF line endings.
+    const exports = barrel.split(/\r?\n/).filter(line => line.startsWith("export"));
     assert.deepEqual(exports, [
         'export { AiFightHost } from "./AiFightHost";',
         'export { StoryBossFightHost } from "./StoryBossFightHost";',

@@ -137,6 +137,15 @@ async function reconcileTower(runId: string, playerName?: string): Promise<Outco
     const result = await terminalizeLapsedTowerRun(runId);
     if (!result.ok) return { transitioned: false, settled: false, error: result.error };
     if (!result.session || result.session.status === 'done') {
+        // A clan objective finale that ended (or vanished) without anyone
+        // settling it would hold its clan; settle it here. A transitioned run
+        // was already settled by the lapse hook in towers/_lapse.ts.
+        if (!result.transitioned && runId.startsWith('cobjf-')) {
+            const { settleClanFinaleForTowerRun } = await import('./clan/_objective-finale.js');
+            const { towerBattleLeaseMembers } = await import('./towers/_battle-lease.js');
+            const members = result.session ? towerBattleLeaseMembers(result.session) : playerName ? [playerName] : [];
+            await settleClanFinaleForTowerRun(runId, members).catch(() => false);
+        }
         if (!result.transitioned) await retireStaleProjection(playerName, runId);
     }
     return { transitioned: result.transitioned, settled: result.settled };

@@ -13,7 +13,9 @@
  * Every aiId referenced by api/towers/_floor-catalog.ts MUST have a template here — the
  * catalog test cross-checks this so a floor can't reference a missing enemy.
  */
-export type EnemySpecialty = 'Taijutsu' | 'Bukijutsu' | 'Genjutsu' | 'Ninjutsu';
+import { TAILED_BEASTS, type TailedBeastDef } from '../../shared/tailed-beasts.js';
+
+export type EnemySpecialty ='Taijutsu' | 'Bukijutsu' | 'Genjutsu' | 'Ninjutsu';
 export type EnemyRole = 'skirmisher' | 'artillery' | 'vanguard' | 'bruiser' | 'controller' | 'support' | 'boss';
 
 export type EnemyJutsu = {
@@ -80,6 +82,30 @@ export type EnemyTemplate = {
     /** chakra/stamina pool override (bosses that cast want a bigger pool than the 100 default) */
     maxChakra?: number;
     maxStamina?: number;
+};
+
+// The Clan Boss stat line each tailed beast shares, by its fight mechanic.
+const BEAST_BASE: Record<TailedBeastDef['mechanic'], EnemyTemplate> = {
+    enrage: {
+        name: '', specialty: 'Taijutsu', level: 80, hp: 12000, visual: '', boss: true, armorRawDR: 0.26,
+        stats: { taijutsuOffense: 2450, taijutsuDefense: 1250, strength: 720, speed: 380 },
+        jutsu: [{ id: '', type: 'Taijutsu', ap: 60, range: 3, effectPower: 62, method: 'AOE_BURST' }],
+    },
+    summon: {
+        name: '', specialty: 'Ninjutsu', level: 80, hp: 12000, visual: '', boss: true, armorRawDR: 0.26,
+        stats: { ninjutsuOffense: 2250, ninjutsuDefense: 1250, willpower: 620, speed: 380 },
+        jutsu: [{ id: '', type: 'Ninjutsu', ap: 60, range: 3, effectPower: 54, method: 'AOE_BURST' }],
+    },
+    regen: {
+        name: '', specialty: 'Genjutsu', level: 80, hp: 12000, visual: '', boss: true, armorRawDR: 0.16,
+        stats: { genjutsuOffense: 1850, genjutsuDefense: 1200, willpower: 580, intelligence: 440 },
+        jutsu: [{ id: '', type: 'Genjutsu', ap: 60, range: 3, effectPower: 46, method: 'AOE_BURST' }],
+    },
+    bulwark: {
+        name: '', specialty: 'Taijutsu', level: 80, hp: 12000, visual: '', boss: true, armorRawDR: 0.32,
+        stats: { taijutsuOffense: 2050, taijutsuDefense: 1550, strength: 720, speed: 240 },
+        jutsu: [{ id: '', type: 'Taijutsu', ap: 60, range: 3, effectPower: 48, method: 'AOE_BURST' }],
+    },
 };
 
 const TEMPLATES: Record<string, EnemyTemplate> = {
@@ -464,6 +490,17 @@ const TEMPLATES: Record<string, EnemyTemplate> = {
             { id: 'spire-sentinel-bash', name: 'Sentinel Bash', type: 'Taijutsu', element: 'Earth', ap: 60, range: 1, effectPower: 14, cooldown: 4, tags: [{ name: 'Stun', percent: 0 }], aiPriority: 40 },
         ],
     },
+    // ── Tailed beasts (shared/tailed-beasts.ts): fought as Clan Bosses, so their
+    // HP is the clan's pool like the four above. Each takes the stat line of the
+    // Clan Boss with its mechanic, with its own element and strike, so a beast
+    // week is no harder or softer than an ordinary week (numbers provisional, D4).
+    ...Object.fromEntries(TAILED_BEASTS.map((beast): [string, EnemyTemplate] => {
+        const base = BEAST_BASE[beast.mechanic];
+        return [`beast-${beast.id}`, {
+            ...base, name: beast.name, visual: `beast-${beast.id}`,
+            jutsu: [{ ...base.jutsu![0]!, id: `beast-${beast.id}-strike`, name: beast.rage.strikeName, element: beast.element }],
+        }];
+    })),
 };
 
 // Compatibility fallback for legacy/non-authored callers of getEnemyTemplate. Published Tower

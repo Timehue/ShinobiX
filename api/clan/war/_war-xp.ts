@@ -16,6 +16,8 @@ import { addClanXpServer, scaledClanXp } from '../_mission-catalog.js';
 import type { ClanWar } from './_storage.js';
 import { clanWarRoomXpBonus } from '../../../shared/clan-war-campaign.js';
 import { isNpcClanRecord } from '../../../shared/npc-clans.js';
+import { clanRecordBuildingLevel } from '../../../shared/beast-seal.js';
+import { recordClanWarLoss } from '../_clan-rival.js';
 
 const WAR_WIN_CLAN_XP = 1_200;
 const WAR_LOSS_CLAN_XP = 400; // also the draw payout for both sides.
@@ -36,8 +38,8 @@ async function creditWarClanXp(clanName: string, warId: string, amount: number):
         const rec = await kv.get<Record<string, unknown>>(clanKey);
         if (!rec || isNpcClanRecord(rec)) return; // a Cinderhold clan earns no XP
         const memberCount = Array.isArray(rec.members) ? (rec.members as unknown[]).length : 0;
-        const leveled = addClanXpServer(Number(rec.xp ?? 0) || 0, Number(rec.level ?? 1) || 1, scaledClanXp(amount, memberCount));
-        await kv.set(clanKey, { ...rec, xp: leveled.xp, level: leveled.level });
+        const leveled = addClanXpServer(Number(rec.xp ?? 0) || 0, Number(rec.level ?? 1) || 1, scaledClanXp(amount, memberCount), rec.hallTier);
+        await kv.set(clanKey, { ...rec, xp: leveled.xp, level: leveled.level, hallTier: leveled.hallTier });
     }, { failClosed: true });
 }
 
@@ -48,6 +50,8 @@ async function creditWarClanXp(clanName: string, warId: string, amount: number):
 // response on a rejection here (the war settle is already persisted).
 export async function awardWarEndClanXp(war: ClanWar | null | undefined): Promise<void> {
     if (!war || !war.endedAt || !Array.isArray(war.clans)) return;
+    // The loser can now pick Avenge the Clan against the winner (never throws).
+    await recordClanWarLoss(war);
     if(war.campaign){const {reconcileClanWarCampaign}=await import('./_campaign-reconcile.js');await reconcileClanWarCampaign(war.id);return;}
     const winner = war.winnerClan;
     for (const clanName of war.clans) {
@@ -90,6 +94,7 @@ export async function awardPvpWarEndClanXp(
         throw new Error('pvp-clan-war-xp-input-invalid');
     }
     const receiptId = createHash('sha256').update(battleId).digest('hex');
+    await recordClanWarLoss(war);
     if(war.campaign&&['service','withdrawal'].includes(war.campaign.closeReason??''))return;
     for (const clanName of war.clans) {
         const slug = clanBareSlug(clanName);
@@ -119,16 +124,18 @@ export async function awardPvpWarEndClanXp(
                     throw new Error('pvp-clan-war-xp-ledger-full');
                 }
                 const memberCount = Array.isArray(current.members) ? current.members.length : 0;
-                const warRoom = war.campaign ? clanWarRoomXpBonus((current.upgrades as Record<string,unknown> | undefined)?.warRoom) : 0;
+                const warRoom = war.campaign ? clanWarRoomXpBonus(clanRecordBuildingLevel(current, 'warRoom', Date.now())) : 0;
                 const leveled = addClanXpServer(
                     Number(current.xp ?? 0) || 0,
                     Number(current.level ?? 1) || 1,
                     scaledClanXp(Math.floor(amount*(1+warRoom)), memberCount),
+                    current.hallTier,
                 );
                 const candidate = {
                     ...current,
                     xp: leveled.xp,
                     level: leveled.level,
+                    hallTier: leveled.hallTier,
                     pvpWarXpReceipts: {
                         ...retained,
                         [receiptId]: { fingerprint, settledAt: eventAt },

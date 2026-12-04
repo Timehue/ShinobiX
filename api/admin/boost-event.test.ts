@@ -174,7 +174,9 @@ test('every other grant site applies its boost (source pins)', async () => {
     // Daily checklist growth, as its own factor after the aggregate cap.
     const missions = src('missions', 'claim-mission.ts');
     assert.match(missions, /boostMultiplier\('growth'\)/);
-    assert.match(missions, /combinedStatBoost\(bonusPct \+ huntRankBonusPct\) \* growthEventBoost/);
+    // A won Clan Festival joins the event factor, capped together at the event maximum.
+    assert.match(missions, /combineBoosts\(growthEventBoost, await clanBoostMultiplier\(char\.clan, 'growth'\)\)/);
+    assert.match(missions, /combinedStatBoost\(bonusPct \+ huntRankBonusPct\) \* growthBoost/);
     // Combat-win rolls stay within their advertised range even during events.
     const pvp = src('pvp', 'claim-rewards.ts');
     assert.doesNotMatch(pvp, /boostMultiplier\('growth'/);

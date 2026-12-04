@@ -72,10 +72,11 @@ export async function settleMissionCredit(
     if (!receipt?.ownerId || receipt.state !== 'pending') throw new Error('Mission is missing its shared credit evidence.');
     grant = grantFrom(JSON.parse(String(receipt.metadata?.grant ?? '')));
     const proof: MissionProof = {...grant, key: opts.key, fingerprint: opts.fingerprint, ownerId: receipt.ownerId, weekKey: opts.weekKey, missionKey: opts.missionKey, createdAt: Date.now()};
-    const leveled = addClanXpServer(Number(clan.xp ?? 0) || 0, Number(clan.level ?? 1) || 1, grant.clanXp);
+    // The stored hall tier rides along, so levelling never moves the hall (ruling D1).
+    const leveled = addClanXpServer(Number(clan.xp ?? 0) || 0, Number(clan.level ?? 1) || 1, grant.clanXp, clan.hallTier);
     const treasury = {...((clan.treasury ?? {}) as Record<string, unknown>)};
     for (const [currency, amount] of Object.entries(grant.treasury)) treasury[currency] = (Number(treasury[currency] ?? 0) || 0) + amount;
-    const next = {...clan, xp: leveled.xp, level: leveled.level, treasury,
+    const next = {...clan, xp: leveled.xp, level: leveled.level, hallTier: leveled.hallTier, treasury,
         [MISSION_PROOFS_FIELD]: [proof, ...proofs.filter(old => old.createdAt >= Date.now() - RETAIN_MS)]};
     try {
         if (await kv.compareSet(opts.clanKey, clan, next) !== true) throw new Error('Clan mission save conflict.');

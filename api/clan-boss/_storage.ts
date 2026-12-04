@@ -19,6 +19,9 @@ import type { SquadMemberInput } from '../towers/_encounter.js';
  */
 import { kv } from '../_storage.js';
 import type { ClanBossContributionResult } from '../../shared/clan-boss-operation.js';
+import { TAILED_BEASTS, tailedBeastBand, tailedBeastForClan, type TailedBeastDef } from '../../shared/tailed-beasts.js';
+import { storedHallTier } from '../../shared/clan-hall-tier.js';
+import { TAILED_BEAST_FLOOR_BASE } from '../towers/_floor-catalog.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BALANCE — all tunable; changes need sign-off. Rewards are
@@ -27,8 +30,9 @@ import type { ClanBossContributionResult } from '../../shared/clan-boss-operatio
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ── The clan's shared boss ─────────────────────────────────────────────────
-// Every clan faces the SAME boss with its OWN persistent HP bar (= this pool),
-// scaled per-capita so a small clan can still finish. This IS the boss's health;
+// Every clan faces the week's boss (in a beast week, the tailed beast its hall
+// can hold back) with its OWN persistent HP bar (= this pool), scaled
+// per-capita so a small clan can still finish. This IS the boss's health;
 // parties bank damage across assaults over the week. Existing progress keeps
 // its sealed poolMax; these defaults apply when a clan's progress is created.
 export const CB_BASE_POOL = 14000;
@@ -309,13 +313,32 @@ export function clanBossScore(p: ClanBossProgress): number {
         score += Math.max(0, CB_TIME_PAR_HOURS - clanBossHoursToKill(p)) * CB_TIME_WEIGHT;
     }
     score += cleanClears * CB_CLEAN_WEIGHT;
+    score *= 1 + clanBossStrengthBonusPct(p.bossId) / 100;
     return Math.max(0, Math.round(score));
 }
 
+// ── Strength bonus (owner request 2026-12-03) ──
+// In a beast week clans fight different beasts on one ranking board, and the
+// stronger beasts (more phase gates, guards, seal stones and a faster strike,
+// towers/_floor-catalog.ts tailedBeastFloor) are harder to chip. Each strength
+// band above the first scales the clan's whole score by this much: one to three
+// tails +0%, four to six +10%, seven to nine +20% (owner, 2026-12-03, lowered
+// from 25 per band). The four named Clan Bosses are fought by every clan alike,
+// so they carry no bonus.
+export const CB_BEAST_BAND_BONUS_PCT = 10;
+
+/** The score bonus, in percent, for fighting this boss (0 for anything but a tailed beast). */
+export function clanBossStrengthBonusPct(bossId: string | null | undefined): number {
+    const beast = TAILED_BEASTS.find((entry) => entry.id === bossId);
+    return beast ? tailedBeastBand(beast) * CB_BEAST_BAND_BONUS_PCT : 0;
+}
+
+export type ClanBossStanding = { clanName: string; score: number; killed: boolean; rank: number; strengthBonusPct: number };
+
 /** Rank clans by composite score (desc); killers always sort above non-killers. */
-export function rankClanBoss(list: ClanBossProgress[]): Array<{ clanName: string; score: number; killed: boolean; rank: number }> {
+export function rankClanBoss(list: ClanBossProgress[]): ClanBossStanding[] {
     return [...list]
-        .map(p => ({ clanName: p.clanName, score: clanBossScore(p), killed: !!p.killedAt }))
+        .map(p => ({ clanName: p.clanName, score: clanBossScore(p), killed: !!p.killedAt, strengthBonusPct: clanBossStrengthBonusPct(p.bossId) }))
         .sort((a, b) =>
             (Number(b.killed) - Number(a.killed)) ||
             (b.score - a.score) ||
@@ -336,17 +359,99 @@ export function clanBossWeekId(now: number): string {
     return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Deterministic boss pick from the week id (all bosses share pool scaling). */
-export function clanBossPickId(weekId: string): string {
+// ── Tailed beast weeks (docs/clan-objectives-plan.md, Phase 4) ──────────────
+// The beasts join the weekly rotation as one more slot (owner ruling
+// 2026-12-02). In a beast week every clan fights the beast its hall can face
+// (shared/tailed-beasts.ts tailedBeastForClan), so the week record stores this
+// slot and each clan's progress stores its own beast, pinned at first sight so
+// a hall upgrade mid-week never swaps the fight under a party. Every clan
+// meets its beast in the same sector, so the operation pressure stays shared.
+export const TAILED_BEAST_WEEK = 'tailed-beasts';
+const ROTATION: readonly string[] = [...CLAN_BOSSES.map((boss) => boss.id), TAILED_BEAST_WEEK];
+
+function weekHash(weekId: string): number {
     let h = 0;
     for (let i = 0; i < weekId.length; i++) h = (Math.imul(h, 31) + weekId.charCodeAt(i)) >>> 0;
-    return CLAN_BOSSES[h % CLAN_BOSSES.length].id;
+    return h;
 }
 
-/** Resolve the boss stored on the weekly event, with a compatibility fallback for malformed legacy weeks. */
+/** Deterministic boss pick from the week id (all bosses share pool scaling). */
+export function clanBossPickId(weekId: string): string {
+    return ROTATION[weekHash(weekId) % ROTATION.length]!;
+}
+
+/** Where every clan meets its beast in a beast week: one of the Clan Boss sectors. */
+export function beastWeekSector(weekId: string): number {
+    return CLAN_BOSSES[(weekHash(weekId) >>> 4) % CLAN_BOSSES.length]!.sectorId;
+}
+
+/** A tailed beast as one clan's Clan Boss for the week. */
+export function beastClanBossDef(beast: TailedBeastDef, weekId: string): ClanBossDef {
+    return {
+        id: beast.id, name: beast.name, icon: '🐾',
+        flavor: `${beast.kind[0]!.toUpperCase()}${beast.kind.slice(1)}. At half health it rages as ${beast.rage.formName}.`,
+        mechanic: beast.mechanic, floorId: TAILED_BEAST_FLOOR_BASE + beast.tails - 1, sectorId: beastWeekSector(weekId),
+    };
+}
+
+export function isTailedBeastBossId(id: string | null | undefined): boolean {
+    return !!id && TAILED_BEASTS.some((beast) => beast.id === id);
+}
+
+/**
+ * Can a party formed for `partyBossId` start against `bossId`, the boss its
+ * clan fights now? In a beast week a party is stamped with the beast its hall
+ * held when it formed, but the beast is pinned only by the clan's first
+ * assault, so a hall that grew in between (or another party's first assault)
+ * can change it. The fight is always the clan's resolved beast, so any beast
+ * party still fits: a stale stamp must not make the party be remade.
+ */
+/**
+ * The progress an assault reserves against, with the clan's beast pinned. A
+ * row that holds no beast yet (a new row, or one that only carries the
+ * rotation slot) takes `bossId`; a row pinned to another beast is returned
+ * unchanged, so the caller refuses rather than switching beasts mid-week.
+ */
+export function pinClanBeast(progress: ClanBossProgress, bossId: string): ClanBossProgress {
+    return isTailedBeastBossId(bossId) && !isTailedBeastBossId(progress.bossId) ? { ...progress, bossId } : progress;
+}
+
+export function clanBossPartyFits(partyBossId: string, bossId: string): boolean {
+    return partyBossId === bossId || (isTailedBeastBossId(partyBossId) && isTailedBeastBossId(bossId));
+}
+
+/**
+ * Resolve the boss stored on the weekly event, with a compatibility fallback for
+ * malformed legacy weeks. A beast week resolves to the week itself (its shared
+ * sector and name for every clan); a clan's own fight is resolveClanBossForClan.
+ */
 export function resolveClanBossDef(week: ClanBossWeek | null | undefined): ClanBossDef | null {
     if (!week) return null;
-    return CLAN_BOSS_BY_ID[week.bossId] ?? CLAN_BOSS_BY_ID[clanBossPickId(week.weekId)] ?? null;
+    const bossId = week.bossId === TAILED_BEAST_WEEK || CLAN_BOSS_BY_ID[week.bossId] ? week.bossId : clanBossPickId(week.weekId);
+    if (bossId === TAILED_BEAST_WEEK) {
+        return {
+            id: TAILED_BEAST_WEEK, name: 'The Tailed Beasts', icon: '🐾',
+            flavor: 'A tailed beast is loose. Every clan faces the one its hall can hold back.',
+            mechanic: 'enrage', floorId: TAILED_BEAST_FLOOR_BASE, sectorId: beastWeekSector(week.weekId),
+        };
+    }
+    return CLAN_BOSS_BY_ID[bossId] ?? null;
+}
+
+/**
+ * The boss one clan fights this week. Outside a beast week every clan fights
+ * the week's boss. In a beast week it is the beast pinned on the clan's
+ * progress, or, before the clan's first assault, the beast its hall faces.
+ */
+export function resolveClanBossForClan(
+    week: ClanBossWeek | null | undefined,
+    progress: Pick<ClanBossProgress, 'bossId'> | null | undefined,
+    clanRecord: { level?: unknown; hallTier?: unknown } | null | undefined,
+): ClanBossDef | null {
+    const weekBoss = resolveClanBossDef(week);
+    if (!week || weekBoss?.id !== TAILED_BEAST_WEEK) return weekBoss;
+    const pinned = TAILED_BEASTS.find((beast) => beast.id === progress?.bossId);
+    return beastClanBossDef(pinned ?? tailedBeastForClan(storedHallTier(clanRecord), week.weekId), week.weekId);
 }
 
 export function clanBossAttemptsLeft(p: ClanBossProgress | null, memberSlug: string): number {
@@ -381,13 +486,14 @@ export async function saveClanBossProgress(p: ClanBossProgress): Promise<void> {
     if ((await kv.set(clanBossProgressKey(p.weekId, p.clanName), p)) === null) throw new Error('Clan Boss progress write was not committed.');
 }
 
-export function newClanBossProgress(clanName: string, week: ClanBossWeek, memberCount: number): ClanBossProgress {
+/** `bossId` is the clan's own beast in a beast week (resolveClanBossForClan), else the week's boss. */
+export function newClanBossProgress(clanName: string, week: ClanBossWeek, memberCount: number, bossId: string = week.bossId): ClanBossProgress {
     const poolMax = clanBossPoolMax(memberCount, week.rulesVersion);
     return {
         clanName,
         ...(week.rulesVersion ? { rulesVersion: week.rulesVersion } : {}),
         weekId: week.weekId,
-        bossId: week.bossId,
+        bossId,
         weekStartedAt: week.spawnedAt,
         poolMax,
         pool: poolMax,
