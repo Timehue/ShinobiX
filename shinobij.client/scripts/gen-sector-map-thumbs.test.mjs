@@ -32,8 +32,14 @@ test('every reviewed floor painting has a current card-sized copy', () => {
     assert.deepEqual(stale, [], 'thumbnails of replaced paintings');
 });
 
-test('the client names thumbnails the way the generator writes them', () => {
-    const source = fs.readFileSync(new URL('../src/lib/sector-floor-layout.ts', import.meta.url), 'utf8');
-    assert.match(source, /`\/sector-map\/thumbs\/s\$\{key\}-\$\{hash\.slice\(0, 12\)\}\.webp`/);
+test('the client names thumbnails the way the generator writes them', async () => {
+    const { tsImport } = await import('tsx/esm/api');
+    const { sectorFloorThumb, sectorFloorImage } = await tsImport('../src/lib/sector-floor-layout.ts', import.meta.url);
+    const { layouts } = JSON.parse(fs.readFileSync(new URL('../../shared/sector-floor-layout-data.json', import.meta.url), 'utf8'));
+    for (const [artKey, sha256] of floorArtHashes()) {
+        const { sector } = layouts[artKey];
+        assert.equal(sectorFloorThumb(sector), '/sector-map/thumbs/' + thumbFileName(artKey, sha256));
+        assert.equal(sectorFloorImage(sector), `/sector-map/s${artKey}.webp?v=${sha256.slice(0, 12)}`);
+    }
     assert.equal(thumbFileName(7, 'abcdef0123456789'), 's7-abcdef012345.webp');
 });

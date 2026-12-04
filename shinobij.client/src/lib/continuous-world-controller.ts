@@ -1,6 +1,8 @@
 import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
-import { cameraLean, createContinuousWorldRenderer, worldTilesAcross, type LeanBox } from './continuous-world-renderer';
+import { createFishingCameraLimit } from './world-fishing-camera';
+import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
+import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
 import { isRealtimePresenceLive } from './use-presence-socket';
@@ -15,6 +17,7 @@ import type { WorldRunWindow } from '../../../shared/world-run';
 
 type Host = { space?: import('../../../shared/continuous-world-space').VersionedWorldSpace; canvas: HTMLCanvasElement; chunk: HTMLDivElement; marker: HTMLDivElement;
     groundStride?: GroundStride;
+    clipPace?: (gait: 'walk' | 'run') => number | undefined;
     sprintStyle?: () => import('../../../shared/player-model-ref').SprintStyle;
     gait?: () => 'walk' | 'run' | undefined;
     onRunWindow?: (run: WorldRunWindow) => void;
@@ -51,11 +54,14 @@ export async function mountContinuousWorld(host: Host) {
     // The arrival tile's ground is on screen while the server's position is on its way (two
     // round trips on a phone), instead of an empty canvas. Nothing moves or sends until it answers.
     const expected = host.provisional && world.model.read(world.model.fallback(host.provisional.sector, host.provisional.tile));
+    // The player's zoom (scroll wheel, pinch), kept between visits. Drawn at its nearest step.
+    let zoomWanted = storedWorldZoom(), storedStep = NaN;
     let preview = 0;
     const previewFrame = () => {
         if (!host.paused?.()) {
             const at = world.model.point(expected!);
-            place(renderer.draw(at, host.provisional!.sector), at);
+            // The saved zoom is already on a step; the renderer holds it inside this view's range.
+            place(renderer.draw(at, host.provisional!.sector, zoomWanted), at);
             // The player stands on the arrival tile from the first frame (the busy world otherwise hides them).
             host.marker.style.visibility = 'visible';
         }
@@ -81,6 +87,7 @@ export async function mountContinuousWorld(host: Host) {
     const walker = createWorldWalker(world.nodes, initialPosition.from, undefined, !!host.space);
     walker.restore(initialPosition);
     const crossings = worldRoadCrossings(world.space.roads);
+    const limitFishingLean = createFishingCameraLimit(world.space.chunks);
     // Built at the first tap, so a tap measures only the nodes near it, not the whole world.
     let tapIndex: ReturnType<typeof createTapIndex> | null = null;
     let sequence = initial.sequence ?? 0, sector = initial.sector!, tile = initial.tile!;
@@ -104,6 +111,8 @@ export async function mountContinuousWorld(host: Host) {
     // A phone shows about 7 tiles. The camera leans so that the spot the player is about to use,
     // whoever is talking (with their bubble), the landmark at hand and the nearest resident fit beside them.
     let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
+    // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
+    let shift = [0, 0];
     const leanTargets = () => {
         const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
@@ -257,24 +266,105 @@ export async function mountContinuousWorld(host: Host) {
         if (!next || !held || host.blocked()) { if (!next) releaseHeld(); return; }
         if (next.x !== held.x || next.y !== held.y) steer(next, true);
     };
-    const blur = () => { heldKeys.length = 0; held = null; brake = null; pendingDestination = null; walker.stop(); };
-    const pointerdown = (event: PointerEvent) => { drag = { x: event.clientX, y: event.clientY, moved: false }; host.canvas.setPointerCapture(event.pointerId); };
+    // Fingers on the map. Two start a pinch; after a pinch, the finger left behind neither steers nor taps.
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { distance: number; zoom: number } | null = null, pinchSpent = false;
+    // A finger held still on a touch screen keeps the player walking toward it until it lifts.
+    let hold: { timer: ReturnType<typeof setTimeout>; x: number; y: number; active: boolean } | null = null, holdAimAt = 0;
+    const setZoom = (next: number) => { zoomWanted = clampWorldZoom(next, viewWidth, viewHeight); };
+    const fingerSpread = () => { const [a, b] = [...touches.values()]; return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)); };
+    const blur = () => { heldKeys.length = 0; held = null; brake = null; pendingDestination = null; walker.stop(); endHold(false); };
+    function endHold(release: boolean) {
+        if (!hold) return;
+        clearTimeout(hold.timer);
+        if (hold.active && release) releaseHeld();
+        hold = null;
+    }
+    /** Steers toward the held finger, from where the player stands on screen (the map centre, less the camera's shift). */
+    function aimHold() {
+        if (!hold?.active || host.blocked()) return;
+        const rect = host.canvas.getBoundingClientRect();
+        const dx = hold.x - (rect.left + rect.width / 2 - shift[0] * tilePx), dy = hold.y - (rect.top + rect.height / 2 - shift[1] * tilePx);
+        // The finger is on the player: stop there, and walk on if it moves off again.
+        if (Math.hypot(dx, dy) < tilePx * .4) { releaseHeld(); return; }
+        const direction = snapHeading(dx, dy);
+        if (held?.x !== direction.x || held?.y !== direction.y) steer(direction, !held);
+        heldKeys.length = 0;
+    }
+    // The terrain and everything painted on it: a pinch or a scroll there zooms, even over a
+    // landmark, a resident or a peer. The HUD (its scrolling journal included) keeps its own gestures.
+    const surface = scene ?? host.canvas;
+    const onWorld = (target: EventTarget | null) => target === host.canvas || host.chunk.contains(target as Node) || host.marker.contains(target as Node);
+    // A pinch that ends on a landmark button must not also press it.
+    let swallowClicksUntil = 0;
+    const click = (event: MouseEvent) => { if (performance.now() < swallowClicksUntil) { event.preventDefault(); event.stopPropagation(); } };
+    const pointerdown = (event: PointerEvent) => {
+        if (!onWorld(event.target)) return;
+        // A new gesture's first finger starts clean. A finger whose landmark was re-rendered
+        // mid-press loses its capture and can lift outside the map, so its pointerup never
+        // reaches here; left in `touches`, it would turn the next tap into a pinch.
+        if (event.isPrimary) { touches.clear(); pinch = null; pinchSpent = false; }
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (touches.size >= 2) {
+            // A second finger: whatever the first was doing becomes a pinch.
+            if (drag?.moved) releaseHeld();
+            endHold(true); drag = null; pinchSpent = true;
+            if (touches.size === 2) pinch = { distance: fingerSpread(), zoom: zoomWanted };
+            return;
+        }
+        pinchSpent = false;
+        // One finger on a landmark is a tap on it; only the bare terrain walks.
+        if (event.target !== host.canvas) { drag = null; return; }
+        host.canvas.setPointerCapture(event.pointerId);
+        drag = { x: event.clientX, y: event.clientY, moved: false };
+        if (event.pointerType !== 'mouse') {
+            hold = { x: event.clientX, y: event.clientY, active: false, timer: setTimeout(() => {
+                // A drag, a second finger or a lift has already cleared this timer.
+                if (hold && !host.blocked()) { hold.active = true; aimHold(); }
+            }, 280) };
+        }
+    };
     const pointermove = (event: PointerEvent) => {
-        if (!drag || host.blocked()) return;
+        if (!touches.has(event.pointerId)) return;
+        touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pinch) { if (touches.size >= 2) setZoom(pinch.zoom * fingerSpread() / pinch.distance); return; }
+        if (hold?.active) { hold.x = event.clientX; hold.y = event.clientY; aimHold(); return; }
+        if (!drag || pinchSpent || host.blocked()) return;
         const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
         if (Math.hypot(dx, dy) < 10) return;
+        endHold(false);
         // Snap the drag to the nearest of eight headings, so a drag can walk diagonally too.
-        const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
-        const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+        const direction = snapHeading(dx, dy);
         if (!drag.moved || held?.x!==direction.x || held?.y!==direction.y) steer(direction,!drag.moved);
         heldKeys.length=0; drag.moved=true;
     };
+    /** Clears a lifted finger's gesture; true when the lift ended a pinch or a hold rather than a tap or drag. */
+    function liftFinger(pointerId: number) {
+        touches.delete(pointerId);
+        // A pinch (always pinchSpent too) ends below two fingers; the last finger off frees the next tap.
+        const ended = pinchSpent || !!hold?.active;
+        if (pinchSpent) {
+            if (touches.size < 2) pinch = null;
+            if (!touches.size) pinchSpent = false;
+            swallowClicksUntil = performance.now() + 400;
+        }
+        // An active hold lets the player stop as the finger lifts; a pending one is only cancelled.
+        endHold(true);
+        if (ended) drag = null;
+        return ended;
+    }
+    const wheel = (event: WheelEvent) => {
+        // A trackpad pinch arrives as a ctrl+wheel, so it zooms the map too.
+        if (!onWorld(event.target) || host.blocked()) return;
+        event.preventDefault();
+        setZoom(zoomWanted * wheelZoomFactor(event.deltaY, event.deltaMode));
+    };
     const pointerup = (event: PointerEvent) => {
-        if (!drag) return;
+        if (!touches.has(event.pointerId) || liftFinger(event.pointerId) || !drag) return;
         if (!drag.moved && !host.blocked()) {
-            const rect = host.canvas.getBoundingClientRect(), scale = rect.width / worldTilesAcross(rect.width);
-            const point = { x: walker.position.x + lean[0] + (event.clientX - rect.left - rect.width / 2) / scale,
-                y: walker.position.y + lean[1] + (event.clientY - rect.top - rect.height / 2) / scale };
+            const rect = host.canvas.getBoundingClientRect();
+            const point = { x: walker.position.x + shift[0] + (event.clientX - rect.left - rect.width / 2) / tilePx,
+                y: walker.position.y + shift[1] + (event.clientY - rect.top - rect.height / 2) / tilePx };
             const chunk = renderer.chunks.get(sector)!, col = Math.floor(point.x - chunk.x), row = Math.floor(point.y - chunk.y);
             if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col)) { drag = null; held = null; return; }
             const candidates = (tapIndex ??= createTapIndex(world.nodes.values()))(point, crossings);
@@ -286,10 +376,16 @@ export async function mountContinuousWorld(host: Host) {
         if (drag.moved) releaseHeld();
         drag = null;
     };
-    const pointercancel = () => { if (drag?.moved) releaseHeld(); drag = null; };
+    const pointercancel = (event: PointerEvent) => {
+        if (!touches.has(event.pointerId)) return;
+        if (!liftFinger(event.pointerId) && drag?.moved) releaseHeld();
+        drag = null;
+    };
     window.addEventListener('keydown', keydown, true); window.addEventListener('keyup', keyup); window.addEventListener('blur', blur);
-    host.canvas.addEventListener('pointerdown', pointerdown); host.canvas.addEventListener('pointermove', pointermove);
-    host.canvas.addEventListener('pointerup', pointerup); host.canvas.addEventListener('pointercancel', pointercancel);
+    // Captured on the map, so a finger that lands on a landmark still counts toward a pinch.
+    surface.addEventListener('pointerdown', pointerdown, true); surface.addEventListener('pointermove', pointermove, true);
+    surface.addEventListener('pointerup', pointerup, true); surface.addEventListener('pointercancel', pointercancel, true);
+    surface.addEventListener('click', click, true); surface.addEventListener('wheel', wheel, { passive: false, capture: true });
     /** `force` re-reads the server position in the same sector: the world may have moved this player while paused.
      *  A failed re-read keeps `resumed` set, so the tick retries it after `retryAfter`. */
     async function resync(force = false) {
@@ -363,7 +459,7 @@ export async function mountContinuousWorld(host: Host) {
             // The network allowance can still shorten a step; the fit then trims the
             // clip clock to the ground admitted, so the feet stay planted.
             const clipGait = playingGait ?? figureGait;
-            const clipRate = clipGait ? playerGaitPace[clipGait] : 1;
+            const clipRate = clipGait ? host.clipPace?.(clipGait) ?? playerGaitPace[clipGait] : 1;
             const direction = brake && fittedActive ? releaseDirection : held;
             if (direction && !walker.moving && !blocked && !resyncing) walker.step(direction,!!gait);
             const budget = Math.max(0, Math.min(slice * pace.rate(interval / 1000), pace.room));
@@ -392,8 +488,13 @@ export async function mountContinuousWorld(host: Host) {
         lastSpeed = dt > 0 ? (walker.travelled - before) * 90 / dt : 0;
         if (!blocked && due) { lastSend = now; void send(false, figureGait); }
         if (!viewResize) { viewWidth = host.canvas.clientWidth; viewHeight = host.canvas.clientHeight; }
-        const across = worldTilesAcross(viewWidth);
-        tilePx = viewWidth / across;
+        const zoom = steppedWorldZoom(zoomWanted, viewWidth, viewHeight);
+        // Saved when the drawn step changes and no pinch is under way: a trackpad's
+        // dozens of wheel events a second write a handful of times, not on each. The first
+        // frame only notes the step, so a saved zoom held in by a smaller view is kept.
+        if (zoom !== storedStep && !pinch) { if (storedStep >= 0) storeWorldZoom(zoom); storedStep = zoom; }
+        tilePx = worldTilePx(viewWidth, viewHeight, zoom) || 30;
+        const across = viewWidth / tilePx;
         // A whole-sector view is always centred, at once after a rotation too.
         if (across >= 12) lean = leanGoal = [0, 0];
         else if (now >= leanAt) {
@@ -405,19 +506,23 @@ export async function mountContinuousWorld(host: Host) {
                 const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
-                // On arrival the view opens already framed. Easing there read as the sector still settling.
-                if (!walked) lean = leanGoal;
             }
+            leanGoal = limitFishingLean(leanGoal, sector, at, viewWidth, viewHeight, tilePx);
+            // Open already framed on arrival; ease while walking.
+            if (!walked) lean = leanGoal;
         }
         if (walker.travelled > before) walked = true;
         // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
-        lean = lean.map((v, i) => Math.abs(leanGoal[i] - v) < .01 ? leanGoal[i] : v + (leanGoal[i] - v) * Math.min(1, dt * 4));
-        const view = renderer.draw({ x: walker.position.x + lean[0], y: walker.position.y + lean[1] }, sector);
+        const ease = (from: number[], goal: number[], rate: number) => from.map((v, i) => Math.abs(goal[i] - v) < .01 ? goal[i] : v + (goal[i] - v) * Math.min(1, dt * rate));
+        lean = ease(lean, leanGoal, 4);
+        shift = lean;
+        const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
+        if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);
         host.onPosition?.(sector, walker.position.x - view.chunk.x - .5, walker.position.y - view.chunk.y - .5);
         const under = view.crossings.some(c => walker.node.road === c.under && Math.abs(walker.position.x - c.x) < .7 && Math.abs(walker.position.y - c.y) < .7);
         host.marker.classList.toggle('is-walking', walker.moving && !blocked);
-        const shown = [`${-lean[0] * tilePx}px ${-lean[1] * tilePx}px`, under ? '.25' : '1', walker.position.x, walker.position.y, sector, renderer.imageCount];
+        const shown = [`${-shift[0] * tilePx}px ${-shift[1] * tilePx}px`, under ? '.25' : '1', walker.position.x, walker.position.y, sector, renderer.imageCount];
         if (shown.join() !== lastShown) {
             lastShown = shown.join();
             [host.marker.style.translate, host.marker.style.opacity] = shown as string[];
@@ -431,7 +536,7 @@ export async function mountContinuousWorld(host: Host) {
         disposed = true; walker.stop(); cancelAnimationFrame(frame); unbind(); renderer.dispose(); viewResize?.disconnect();
         scene?.classList.remove('world-light-effects');
         window.removeEventListener('keydown', keydown, true); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', blur);
-        host.canvas.removeEventListener('pointerdown', pointerdown); host.canvas.removeEventListener('pointermove', pointermove);
-        host.canvas.removeEventListener('pointerup', pointerup); host.canvas.removeEventListener('pointercancel', pointercancel);
-    } };
+        surface.removeEventListener('pointerdown', pointerdown, true); surface.removeEventListener('pointermove', pointermove, true);
+        surface.removeEventListener('pointerup', pointerup, true); surface.removeEventListener('pointercancel', pointercancel, true);
+        surface.removeEventListener('click', click, true); surface.removeEventListener('wheel', wheel, true); endHold(false);    } };
 }

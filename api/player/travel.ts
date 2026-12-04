@@ -7,7 +7,7 @@ import { getIo } from '../_realtime/socket.js';
 import { toPlayerRecord } from '../_realtime/presence-input.js';
 import { randomUUID } from 'node:crypto';
 import { arrivalStandTile, sectorExitById, travelArrivalTile, SECTOR_TILE_COUNT, type SectorExit } from '../../shared/sector-links.js';
-import { isPlayableWildSector } from '../../shared/sector-geo.js';
+import { isPlayableWildSector, VILLAGE_OUTSKIRTS } from '../../shared/sector-geo.js';
 import { clearTravelLeaseIfSame, setTravelLease, TravelLeaseHeldError, type TravelLease } from '../_realtime/travel-lease.js';
 import { engagedInWorldDuel } from '../_realtime/world-duel-engagement.js';
 import { kv } from '../_storage.js';
@@ -235,7 +235,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // traveller's screen and every observer in the destination must place
         // them on the same tile. Null — no origin to honour, e.g. leaving a
         // village at sector 0 — keeps the old behaviour of naming no tile.
-        arrivalTile = travelArrivalTile(player.sector, destinationSector, sectorObstaclesEnabled()) ?? undefined;
+        // A trip that starts inside the player's own village arrives from that
+        // village's side. The village is a display field and only picks the tile.
+        arrivalTile = travelArrivalTile(player.sector, destinationSector, sectorObstaclesEnabled(),
+            VILLAGE_OUTSKIRTS[String(player.character?.village ?? '')]) ?? undefined;
     }
     if (player.sector === destinationSector) {
         return res.status(200).json({ ok: true, destinationSector, arrivalAt: Date.now(), travelMs: 0, arrivalTile });

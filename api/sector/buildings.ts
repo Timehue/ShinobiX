@@ -10,6 +10,7 @@ import { buildingSharedKey, sectorBuilding } from '../../shared/sector-buildings
 import { isPlayableWildSector } from '../../shared/sector-geo.js';
 import type { BuildingAction } from '../../shared/sector-building-types.js';
 import { isPlayerSaveVersionConflict, SAVE_VERSION_CONFLICT_REPLY } from '../save/_projected-write.js';
+import { buildingResourceLead } from './_building-resource-guide.js';
 import { readBuildingWorld } from './_building-view.js';
 import { settleBuildingAction } from './_building-settlement.js';
 
@@ -40,6 +41,14 @@ export default async function handler(req:ApiRequest,res:ApiResponse){
         if(!(await enforceRateLimitKv(req,res,'sector-buildings',req.method==='GET'?45:30,60_000,player,{strict:true})))return;
         if(req.method==='GET'){
             const sector=Number(body.sector);if(!Number.isInteger(sector)||(!isPlayableWildSector(sector)&&sector!==99&&sector!==101))return res.status(400).json({error:'This sector is not on the public road register.'});
+            if (body.guide !== undefined) {
+                const building = sectorBuilding(body.guide);
+                if (!building || building.sector !== sector || !['flower-pickers-shelter','esplanade-work-yard'].includes(building.id))
+                    return res.status(400).json({error:'Choose a resource guide on this road.'});
+                const now = Date.now();
+                const lead = await buildingResourceLead(kv, building, now, String(body.recipeId ?? ''), Number(body.ingredient));
+                return res.status(200).json({ok:true, lead, serverNow:now});
+            }
             const view=await readBuildingWorld(kv,player,sector,Date.now());if(!view)return res.status(404).json({error:'Your character save was not found.'});
             return res.status(200).json({ok:true,view,serverNow:view.serverNow});
         }

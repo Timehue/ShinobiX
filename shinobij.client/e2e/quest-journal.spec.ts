@@ -11,8 +11,12 @@ const line = (id: string, title: string, state: string, extra: Record<string, un
     id, series: "coast-war", title, world: "coast", marks: 1, stages: 5, state, needLevel: 75, needMarks: 0,
     giver: "tide-clerk", giverName: "The Tide Clerk", ...extra,
 });
+const footingTalk = [
+    { speaker: "Urabe", face: "pilgrim", text: "Come down to the slip." },
+    { speaker: "Orito", text: "Then sign here." },
+];
 const lines = [
-    line("first-footing", "The Crossing War: First Footing", "done", { art: "first-footing", note: "Finished" }),
+    line("first-footing", "The Crossing War: First Footing", "done", { art: "first-footing", note: "Finished", talk: footingTalk.slice(-1) }),
     line("found-the-landing", "The Crossing War: Found the Landing", "ready", { art: "found-the-landing", note: "It is done. Take what you earned.", gearChance: 20 }),
     line("split-keel", "The Crossing War: Split Keel", "active", { art: "split-keel", gearChance: 20,
         stage: { index: 2, kind: "gather", text: "Cut pitch pine along the Saltstair and bring it to the slip bench.", place,
@@ -24,14 +28,18 @@ const lines = [
     line("tale-1", "The Lamp Keeper's Debt", "locked", { series: "coast-tales", reason: "level", needLevel: 80, note: "For shinobi of level 80 or higher." }),
 ];
 
-test("the quest journal lays its cards in columns with whole paintings and a state on each", async ({ page }) => {
+test("the quest journal lays its cards in columns with whole paintings and a state on each", async ({ page }, info) => {
     // One column on a phone, two on a tablet, three on a desktop. The phone crop follows the stylesheet's 520px rule.
     const width = page.viewportSize()!.width, phone = width <= 520;
     const save = uiAuditSave();
     save.character = { ...save.character, level: 90 };
     await installUiAuditRuntime(page, save);
     await page.addInitScript(() => localStorage.setItem("lastScreen.v1", "missions"));
-    await page.route("**/api/quests/lines", route => route.fulfill({ json: { ok: true, marks: 3, lines, sites: [], coast: { level: 90, boat: true, region: 1 } } }));
+    await page.route("**/api/quests/lines", route => {
+        const action = route.request().postDataJSON()?.action;
+        if (action === "recall") return route.fulfill({ json: { ok: true, backdrop: "first-footing", talk: footingTalk } });
+        return route.fulfill({ json: { ok: true, marks: 3, lines, sites: [], coast: { level: 90, boat: true, region: 1 } } });
+    });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const tab = page.locator("#mission-tab-wandering"), journal = page.locator(".quest-lines--journal");
     const card = journal.locator(".quest-line-card");
@@ -68,4 +76,19 @@ test("the quest journal lays its cards in columns with whole paintings and a sta
     const claim = card.nth(1).getByRole("button", { name: "Claim reward", exact: true });
     await claim.scrollIntoViewIfNeeded();
     expect((await claim.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await card.first().getByRole("button", { name: "Hear it again" }).click();
+    const scene = page.getByRole("dialog", { name: "The Crossing War: First Footing visual novel scene" });
+    for (const [speaker, id] of [["Urabe", "slip-boatwright"], ["Orito", "record-keeper"]]) {
+        const actor = scene.locator(".cvn-actor.is-speaking");
+        await expect(actor.locator("figcaption")).toHaveText(speaker);
+        const image = actor.locator(`img[src*="/portraits/cinematic/coast/${id}-v1.webp"]`);
+        await expect(image).toBeVisible();
+        expect(await image.evaluate(async (img: HTMLImageElement) => {
+            await img.decode();
+            return [img.naturalWidth, img.naturalHeight];
+        })).toEqual([733, 1100]);
+        await scene.screenshot({ path: info.outputPath(`${id}.png`), animations: "disabled" });
+        if (speaker === "Urabe") await scene.getByRole("button", { name: "Next", exact: true }).click();
+    }
 });

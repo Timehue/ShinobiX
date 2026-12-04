@@ -205,7 +205,7 @@ export type ActionResult = { applied: boolean; reason?: string };
 
 type JutsuLike = {
     id?: string; name?: string; effectPower?: number; type?: string; ap?: number;
-    range?: number; element?: string; chakraCost?: number; staminaCost?: number;
+    range?: number; element?: string; chakraCost?: number; staminaCost?: number; burstRadius?: number;
     /** Bloodline weather affinity; the weather term reads it before `element`. */
     weatherElement?: string;
     cooldown?: number; isUtility?: boolean; method?: string; target?: string; tags?: unknown[];
@@ -1296,13 +1296,17 @@ function runJutsu(session: TowerSession, actor: TowerActor, target: TowerActor, 
 // creator and authored Tower jutsu carry these methods. Ground-target
 // + Move jutsu resolve as an area burst centred on the struck foe (the tower owns
 // positioning, so the zone is applied immediately rather than placed on a tile).
-function jutsuAreaRadius(jutsu: JutsuLike): number {
+function jutsuAreaRadius(jutsu: JutsuLike, actor: TowerActor, session: TowerSession): number {
     const m = String(jutsu.method ?? 'SINGLE');
     // AOE_BURST: a target-centred blast on a 60-AP OPPONENT-targeted damage jutsu (no
     // movement / no ground tile). Radius 1 = full-damage splash to the struck foe plus
     // the 6 hexes touching them (resolveHit → applyAoeSplash). In 1v1 modes there is only
     // one enemy, so it behaves as a normal single-target nuke.
-    if (m === 'AOE_BURST') return 1;
+    if (m === 'AOE_BURST') {
+        const radius = jutsu.burstRadius ?? 1;
+        return actor.side === 'enemy' && actor.ai && actor.ownerSlug == null && actor.id === session.phaseState.bossId && Number.isInteger(radius)
+            ? Math.max(1, Math.min(5, radius)) : 1;
+    }
     if (m === 'AOE_SPIRAL') return 2;
     if (m === 'AOE_CIRCLE' || m === 'INSTANT_EFFECT' || m === 'AOE_LINE') return 1;
     if (String(jutsu.target ?? '') === 'EMPTY_GROUND') return 1;
@@ -1887,7 +1891,7 @@ function resolveHit(
     session.log.push(castFlavor ? `${castHeader} ${castFlavor}` : castHeader);
     // Multi-target casts resolve through the canonical planner/reducer below.
     // AOE / ground / Move jutsu also strike the other hostiles in the blast radius.
-    const radius = selfCast ? 0 : jutsuAreaRadius(jutsu);
+    const radius = selfCast ? 0 : jutsuAreaRadius(jutsu, actor, session);
     if (radius > 0) {
         const caught = runAoeJutsu(session, actor, target, jutsu, wMult, radius, protectedBossId, areaCenter, excludeAreaCenter, areaTiles);
         if (caught.length) session.log.push(`The blast also catches ${caught.join(', ')}.`);
@@ -2627,7 +2631,7 @@ function publishTowerVfx(session: TowerSession, plates: TowerVfxEvent[]): void {
  * damage numbers: this runs AFTER the action resolved and must not be able to
  * influence it. `ko` upgrades the plate to the finisher art, matching solo-PvE.
  */
-function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerAction, ko: boolean): TowerVfxEvent[] {
+function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerAction, ko: boolean, hpBefore: ReadonlyMap<string, number>): TowerVfxEvent[] {
     const foe = 'targetId' in action && action.targetId ? action.targetId : undefined;
     switch (action.type) {
         case 'move': case 'dash':
@@ -2657,7 +2661,7 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
             if (names.length && names.every(name => name === 'Move')) {
                 return action.tile === undefined ? [] : [{ key: 'move', anchor: 'tile', tiles: [action.tile] }];
             }
-            const radius = jutsuAreaRadius(jutsu);
+            const radius = jutsuAreaRadius(jutsu, actor, session);
             const method = canonicalJutsuMethod(jutsu.method);
             const ground = method === 'INSTANT_EFFECT' || method === 'AOE_SPIRAL' || String(jutsu.target ?? '') === 'EMPTY_GROUND';
             const laysGroundZone = (String(jutsu.target ?? '') === 'EMPTY_GROUND'
@@ -2679,8 +2683,14 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
                     ? filledDiskTiles(centre, radius, session.map.width, session.map.height)
                     : [centre];
             const target = semantic.anchor === 'caster' ? actor.id : foe;
+            const bossBurst = actor.side === 'enemy' && radius === 5 && tiles && (jutsu.element === 'Lightning' || jutsu.element === 'Earth')
+                ? { element: jutsu.element as 'Lightning' | 'Earth', sourceTile: actor.pos, impactTiles: session.actors
+                    .filter(other => hostileSidesFor(actor.side).includes(other.side) && (hpBefore.get(other.id) ?? 0) > 0 && tiles.includes(other.pos))
+                    .map(other => other.pos) }
+                : undefined;
             return [{
                 key: semantic.key,
+                ...(bossBurst ? { bossBurst } : {}),
                 ...(target ? { target } : {}),
                 anchor: semantic.anchor,
                 ...(tiles ? { tiles: tiles.slice(0, MAX_COMBAT_VFX_TILES) } : {}),
@@ -2729,7 +2739,7 @@ export function applyAction(session: TowerSession, floor: TowerFloor, action: To
     if (actor) {
         const ko = session.actors.some(a => a.hp <= 0 && (hpBefore.get(a.id) ?? 0) > 0);
         const phasePlates = session.vfxSeq !== vfxSeqBefore ? (session.vfx ?? []) : [];
-        publishTowerVfx(session, [...phasePlates, ...towerActionVfx(session, actor, action, ko)]);
+        publishTowerVfx(session, [...phasePlates, ...towerActionVfx(session, actor, action, ko, hpBefore)]);
     }
     return result;
 }
@@ -3699,7 +3709,7 @@ function bestTargetedAoe(
         const dist = hexDistance(actor.pos, candidate.pos, w);
         const jutsu = bestAffordableJutsu(session, actor, dist, candidate);
         if (!jutsu) continue;
-        const radius = jutsuAreaRadius(jutsu);
+        const radius = jutsuAreaRadius(jutsu, actor, session);
         if (radius <= 0 || ['EMPTY_GROUND', 'SELF'].includes(String(jutsu.target ?? ''))) continue;
         const caught = opponents.filter(other => hexDistance(candidate.pos, other.pos, w) <= radius).length;
         choices.push({ jutsu, target: candidate, caught });
@@ -4420,6 +4430,9 @@ function companionCast(
 }
 
 export function runAiUntilHuman(session: TowerSession, floor: TowerFloor, rng: () => number): void {
+    // A single HTTP response can contain several enemies' turns. Preserve the
+    // boss cast even when a guard moves or a round-end tick follows it.
+    const bursts: TowerVfxEvent[] = [];
     if (session.turnQueue.length === 0) startRound(session);
     const GUARD = (MAX_ROUNDS + 2) * (session.actors.length + 2) * (MAX_ACTIONS + 2) + 256;
     let guard = 0;
@@ -4440,10 +4453,20 @@ export function runAiUntilHuman(session: TowerSession, floor: TowerFloor, rng: (
         while (session.status === 'active' && safety++ <= MAX_ACTIONS) {
             const a = pickAiAction(session, actor, rng);
             if (a.type === 'wait') break;
+            const previousSeq = session.vfxSeq;
             if (!applyAction(session, floor, a, rng).applied) break;
+            if (session.vfxSeq !== previousSeq) {
+                for (const plate of session.vfx ?? []) {
+                    if (plate.bossBurst) bursts.push(plate);
+                }
+            }
         }
         if (session.status === 'active') endTurn(session, floor);
     }
     // Still active but we did NOT stop at a live human → the guard tripped on a wedged queue.
     if (session.status === 'active' && !stoppedAtHuman) forceTimeoutResolve(session, floor);
+    const latest = session.vfx ?? [];
+    if (bursts.some(plate => !latest.includes(plate))) {
+        publishTowerVfx(session, [...bursts.slice(-6), ...latest.filter(plate => !plate.bossBurst)]);
+    }
 }

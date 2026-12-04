@@ -6,7 +6,8 @@ import { SECTOR_FLOOR_LAYOUTS } from '../shared/sector-floor-layouts.js';
 
 test('targeted model guide leaves the surrounding painting intact and refuses a mismatched collision footprint', async () => {
     const layout = Object.values(SECTOR_FLOOR_LAYOUTS).find(l => l.sector === 26)!;
-    const tile = 81; // blocked rock beside the village, immediately adjacent to a walkable road.
+    const tile = layout.mask.join('').indexOf('#');
+    assert.ok(tile >= 0, 'the Frostfang sector has a rock footprint to repaint');
     const painting = await sharp({ create: { width: 1024, height: 1024, channels: 3, background: '#b8d9fa' } }).png().toBuffer();
     const result = await renderSectorArtEditGuide({ layout, painting, material: '#', tiles: [tile] });
     const { data, info } = await sharp(result).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -22,8 +23,8 @@ test('targeted model guide leaves the surrounding painting intact and refuses a 
     assert.ok(unchanged > 1_000_000);
     const center = (Math.floor(top + size / 2) * 1024 + Math.floor(left + size / 2)) * info.channels;
     assert.deepEqual([...data.subarray(center, center + 3)], [69, 73, 81]);
-    await assert.rejects(renderSectorArtEditGuide({ layout, painting, material: '#', tiles: [106] }), /does not match/);
+    await assert.rejects(renderSectorArtEditGuide({ layout, painting, material: '#', tiles: [layout.village!.approach] }), /does not match/);
     await assert.rejects(renderSectorArtEditGuide({ layout, painting, material: '#', tiles: [-1] }), /does not match/);
     const small = await sharp(painting).resize(512, 512).toBuffer();
-    await assert.rejects(renderSectorArtEditGuide({ layout, painting: small, material: '#', tiles: [81] }), /full-frame/);
+    await assert.rejects(renderSectorArtEditGuide({ layout, painting: small, material: '#', tiles: [tile] }), /full-frame/);
 });

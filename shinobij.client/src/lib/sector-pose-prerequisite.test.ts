@@ -78,3 +78,14 @@ test('a missed prefetch is asked again once its cool-down passes, not never',asy
     assert.equal(loads,2);
     hold.dispose();
 });
+
+test('a warmed brake page is usable in the departure frame and stays held until cleared', () => {
+    let releases = 0;
+    const hold = createPosePrerequisite();
+    assert.equal(hold.ready('start-brake', () => ({release(){releases++;}})), true);
+    assert.equal(hold.ready('start-brake', () => assert.fail('Already retained')), true);
+    assert.equal(releases, 0);
+    hold.clear();
+    hold.dispose();
+    assert.equal(releases, 1);
+});

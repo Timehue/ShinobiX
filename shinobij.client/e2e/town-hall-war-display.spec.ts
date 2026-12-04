@@ -3,7 +3,12 @@ import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers
 import { expectViewportSafe } from './helpers/adaptive-assertions';
 import { expectVisibleTouchTarget } from './helpers/visible-target';
 
-const legacyShrineWindows = (startsAt: number) => Array.from({ length: 5 }, (_, day) => ({ id: `shrine-${day}`,
+/** The war board lives on the War tab; Command (the default) shows the village itself. */
+async function openWarTab(page: import('@playwright/test').Page) {
+    await page.getByRole('navigation', { name: 'Town Hall sections' }).getByRole('button', { name: 'War', exact: true }).click();
+}
+
+const legacyShrineWindows =(startsAt: number) => Array.from({ length: 5 }, (_, day) => ({ id: `shrine-${day}`,
     opensAt: startsAt + (20 + 24 * day) * 3_600_000, closesAt: startsAt + (24 + 24 * day) * 3_600_000 }));
 
 test('ordinary village members can view every Town Hall section with unobstructed war menus', async ({ page }, testInfo) => {
@@ -119,6 +124,9 @@ test('Town Hall guides both war types at peace and links to both halls', async (
     await page.route('**/api/world-state', route => route.fulfill({ json: { territories: [], standings: [], wars: [] } }));
     await page.route('**/api/village/war-map', route => route.fulfill({ json: { ok: true, enabled: true, villages: [], contests: [] } }));
     await expectUiAuditBoot(page, runtime, 'townHall');
+    // Command no longer repeats the war board.
+    await expect(page.getByRole('region', { name: 'War operations', exact: true })).toHaveCount(0);
+    await openWarTab(page);
     const board = page.getByRole('region', { name: 'War operations', exact: true });
     await expect(board.getByText('No active village war', { exact: true })).toBeVisible();
     await expect(board.getByText('0 active sector wars', { exact: true })).toBeVisible();
@@ -136,6 +144,7 @@ test('Town Hall guides both war types at peace and links to both halls', async (
     await expect(page.locator('.app-shell[data-screen="villageWar"]')).toBeVisible();
     await page.getByRole('button', { name: '× Back', exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="townHall"]')).toBeVisible();
+    if (await page.getByRole('region', { name: 'War operations', exact: true }).count() === 0) await openWarTab(page);
     await page.getByRole('region', { name: 'War operations', exact: true }).getByRole('button', { name: 'Sector Map', exact: true }).click();
     await expect(page.locator('.app-shell[data-screen="villageWarMap"]')).toBeVisible();
 });
@@ -154,6 +163,7 @@ test('Town Hall shows village campaign points, shrine schedule and a working def
     await page.route('**/api/village/war-map', route => route.fulfill({ json: { ok: true, enabled: true, villages: [], contests: [] } }));
     await page.route('**/api/village/war-campaign', route => route.fulfill({ json: { campaign, defense: null, run: null } }));
     await expectUiAuditBoot(page, runtime, 'townHall');
+    await openWarTab(page);
     const display = page.getByRole('article', { name: 'Village war display' });
     await expect(display.getByText(`At war with ${enemy}`, { exact: true })).toBeVisible();
     await expect(display.getByText(/250 War Points/)).toBeVisible();
@@ -184,6 +194,7 @@ test('Town Hall tracks sector modes and scores, recovers a failed refresh and re
             winCondition: 'card', attackerPoints: 1, defenderPoints: 0, endsAt, flipped: false }] } });
     });
     await expectUiAuditBoot(page, runtime, 'townHall');
+    await openWarTab(page);
     const display = page.getByRole('article', { name: 'Sector war display' });
     await expect(display.getByText('Sector war status unavailable', { exact: true })).toBeVisible();
     await expect(display.getByText('0 active sector wars', { exact: true })).toHaveCount(0);

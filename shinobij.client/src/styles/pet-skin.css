@@ -125,35 +125,6 @@
     gap: 10px !important;
     margin-bottom: 14px;
 }
-.pet-yard-screen .pet-slot-avatar {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92) 0%, rgba(8,12,24,0.96) 100%) !important;
-    border: 1px solid var(--bsv2-gold-soft) !important;
-    border-radius: 6px !important;
-    padding: 10px !important;
-    color: #e8edf5 !important;
-    cursor: pointer;
-    box-shadow:
-        0 2px 0 rgba(0,0,0,0.6),
-        inset 0 0 12px rgba(0,0,0,0.4) !important;
-    transition: border-color 120ms, transform 120ms;
-}
-@media (hover: hover) {
-    .pet-yard-screen .pet-slot-avatar:hover {
-        border-color: rgba(78,168,255,0.85) !important;
-        transform: translateY(-2px);
-        box-shadow: 0 0 16px rgba(78,168,255,0.35);
-    }
-}
-.pet-yard-screen .pet-slot-avatar.is-active,
-.pet-yard-screen .pet-slot-avatar[aria-current="true"] {
-    border-color: var(--bsv2-player) !important;
-    box-shadow: 0 0 16px rgba(78,168,255,0.45) !important;
-}
-.pet-yard-screen .pet-slot-name {
-    font: 600 11px var(--font-display) !important;
-    letter-spacing: 0.08em;
-    color: var(--bsv2-gold-bright) !important;
-}
 
 /* ----- Detail panel (selected pet) — translucent so pet-yard art shows ----- */
 .pet-yard-screen .pet-detail-panel,
@@ -227,8 +198,7 @@
         box-shadow: 0 0 22px 4px var(--collar-glow, rgba(196,162,90,0.6)), 0 0 44px 9px var(--collar-glow, rgba(196,162,90,0.35)), inset 0 0 12px rgba(0,0,0,0.5) !important;
     }
 }
-.pet-yard-screen .pet-detail-initials,
-.pet-yard-screen .pet-initials {
+.pet-yard-screen .pet-detail-initials {
     font: 700 28px var(--font-display) !important;
     color: var(--bsv2-gold-bright) !important;
     letter-spacing: 0.05em;
@@ -712,26 +682,6 @@
     background: linear-gradient(180deg, rgba(14,116,144,0.32), rgba(8,40,52,0.5)) !important;
     box-shadow: 0 0 0 1px rgba(34,211,238,0.35), 0 0 16px rgba(34,211,238,0.28);
 }
-.pet-arena-screen .pet-pick-img {
-    width: 76px;
-    height: 76px;
-    border-radius: 50%;
-    object-fit: contain;
-    border: 2px solid rgba(0,0,0,0.55);
-    box-shadow: inset 0 0 12px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.4);
-}
-.pet-arena-screen .pet-pick-img.placeholder {
-    background: radial-gradient(circle at 50% 40%, #3a465e, #1e2738) !important;
-}
-.pet-arena-screen .pet-pick-name {
-    font: 600 12px var(--font-display) !important;
-    letter-spacing: 0.04em;
-    color: #e8edf5 !important;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 .pet-arena-screen .pet-pick-role {
     display: inline-flex;
     align-items: center;
@@ -772,25 +722,6 @@
 .pet-arena-screen .pet-pick-strip::-webkit-scrollbar-thumb {
     background: var(--bsv2-gold-faint);
     border-radius: 8px;
-}
-/* "Auto-pick" chip in the 2v2 reserve picker — same footprint as a pet slot. */
-.pet-arena-screen .pet-pick-auto {
-    display: grid;
-    place-items: center;
-    gap: 4px;
-    min-height: 132px;
-    text-align: center;
-    font: 600 12px var(--font-display) !important;
-    color: #cbd3e1 !important;
-}
-.pet-arena-screen .pet-pick-auto .pet-pick-auto-glyph {
-    width: 76px; height: 76px;
-    border-radius: 50%;
-    display: grid; place-items: center;
-    font-size: 30px;
-    background: radial-gradient(circle at 50% 40%, rgba(34,211,238,0.18), rgba(14,116,144,0.12));
-    border: 2px dashed rgba(34,211,238,0.5);
-    color: #67e8f9;
 }
 
 /* Warfront plan readout — turns the three setup controls into one legible
@@ -1001,11 +932,6 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
 }
-.pet-arena-screen .pet-pick-meta {
-    font: 500 10px Inter, sans-serif !important;
-    letter-spacing: 0.04em;
-    color: #93a0b4 !important;
-}
 .pet-arena-screen .pet-pick-order {
     position: absolute;
     top: -8px;
@@ -1057,7 +983,6 @@
 }
 
 .expedition-result-header { display: flex; align-items: center; gap: 14px; }
-.expedition-result-icon { font-size: 2.4rem; line-height: 1; flex-shrink: 0; }
 .expedition-result-title {
     margin: 0 0 2px;
     font-size: 1.1rem;
@@ -1111,7 +1036,6 @@
     background: rgba(251, 146, 60, 0.1);
     border-color: rgba(251, 146, 60, 0.45);
 }
-.expedition-reward-icon { font-size: 1.2rem; flex-shrink: 0; width: 24px; text-align: center; }
 .expedition-reward-label { flex: 1; font-size: 0.85rem; color: var(--text-dim); font-weight: 600; }
 .expedition-reward-value { font-size: 0.92rem; font-weight: 800; color: #ede6d6; }
 

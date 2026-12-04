@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../../../shared/world-standing-figure';
 import { useLayoutEffect, useRef } from "react";
 import { SectorModelFigure, type SectorModelHandle } from "../../components/SectorModelFigure";
 import { useWorldModelArtBase } from "../../lib/sector-obstacles";
@@ -79,7 +80,7 @@ export function SettlementPlayer({ character, avatar, tile, scale, gait }: { cha
     const { anchor, figure, base } = useCoastFigure<HTMLSpanElement>(scale, tile, undefined, gait);
     const style = useSprintStyle();
     const kind = starterModel(avatar ?? "", character.starterWorldModel);
-    const fallback = "/world-figures/v1/" + kind + ".webp";
+    const fallback = worldStandingFigureUrl(kind);
     const equipped = isPlayerModel(character.playerModel) ? character.playerModel : undefined;
     const detail = !equipped && scale === ROOM_MODEL_SCALE ? roomModelDetail(kind) : undefined;
     return <span ref={anchor} className="stairs-player" style={centre(tile)} aria-hidden="true">

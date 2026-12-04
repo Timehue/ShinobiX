@@ -203,7 +203,9 @@ try {
             await ready(page); await fits(page);
             for (const [actor, kind] of [['.stronghold-player', 'starter-one'], ['.stronghold-peer-avatar', 'starter-two']]) {
                 const figure = page.locator(actor).locator('img.world-standing-figure');
-                assert.equal(await figure.getAttribute('src'), `/world-figures/v1/${kind}.webp`);
+                const pose = new URL(await figure.getAttribute('src'), page.url());
+                assert.equal(pose.pathname, `/world-figures/v1/${kind}.webp`);
+                assert.match(pose.searchParams.get('v') ?? '', /^[0-9a-f]{16}$/);
                 await figure.evaluate(image => image.decode());
             }
             // The transparent padding must open inspection without walking onto the tile.

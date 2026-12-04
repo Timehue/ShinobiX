@@ -119,7 +119,6 @@ export function PetExpeditionBoard({
         <section className="pet-expedition-board" aria-labelledby="pet-expedition-board-title">
             <header className="pet-expedition-board__header">
                 <div>
-                    <span className="pet-yard-kicker">Field operations</span>
                     <h3 id="pet-expedition-board-title">Expedition Board</h3>
                     <p>Choose a route for {selectedPet ? petDisplayName(selectedPet) : "your companion"}. Set the risk, pack provisions, and send them into the wild.</p>
                 </div>
@@ -142,13 +141,16 @@ export function PetExpeditionBoard({
                         <button
                             type="button"
                             role="radio"
+                            data-route={type}
                             aria-checked={expeditionType === type}
                             className={expeditionType === type ? "is-selected" : ""}
                             key={type}
                             disabled={Boolean(selectedPet?.expedition) || launchBusy || !selectedPet || selectedPet.level < route.requiredLevel}
                             onClick={() => onTypeChange(type)}
                         >
-                            <span className="pet-expedition-route__time">Lv. {route.requiredLevel}+ · {route.durationLabel}</span>
+                            <span className="pet-expedition-route__scene">
+                                <span className="pet-expedition-route__time">Lv. {route.requiredLevel}+ · {route.durationLabel}</span>
+                            </span>
                             <strong>{route.label}</strong>
                             <small>{route.description} {PET_EXPEDITION_MATERIAL_LABELS[type]} · about {routePreview.materials.toLocaleString(undefined, { maximumFractionDigits: 1 })} materials.</small>
                             <dl>

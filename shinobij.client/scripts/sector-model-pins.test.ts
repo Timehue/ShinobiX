@@ -44,6 +44,23 @@ test('a newly pinned bundled or public portrait resolves through the compiled re
     await writeFile(module,chunk.code);
     const actual=await import(pathToFileURL(module).href);
     assert.deepEqual(await actual.default(),['field-guard','gate-guard',undefined,'1'.repeat(64)]);
+    const app = await build({root,configFile:false,logLevel:'silent',plugins:[sectorModelPins(root)],
+        build:{assetsInlineLimit:0,write:false,rollupOptions:{input:entry,preserveEntrySignatures:'strict'}}});
+    assert.ok(!Array.isArray(app) && 'output' in app);
+    const registry = app.output.find(file => file.type === 'asset' && file.fileName.endsWith('.json'));
+    const image = app.output.find(file => file.type === 'asset' && file.fileName.endsWith('.webp'));
+    const code = app.output.find(file => file.type === 'chunk' && file.isEntry);
+    assert.ok(registry?.type === 'asset' && image && code?.type === 'chunk');
+    assert.equal(JSON.parse(String(registry.source))[0][2], '/' + image.fileName);
+    globalThis.fetch = async url => {
+        assert.ok(String(url).endsWith(registry.fileName));
+        return new Response(registry.source);
+    };
+    const builtApp = path.join(root,path.dirname(code.fileName),'built.mjs');
+    await mkdir(path.dirname(builtApp), {recursive:true});
+    await writeFile(builtApp, code.code);
+    assert.deepEqual(await (await import(pathToFileURL(builtApp).href)).default(),
+        ['field-guard','gate-guard',undefined,'1'.repeat(64)]);
     const dev = await createServer({ root, configFile:false, logLevel:'silent',
         plugins:[sectorModelPins(root)], server:{middlewareMode:true, hmr:false}, optimizeDeps:{noDiscovery:true} });
     t.after(() => dev.close());

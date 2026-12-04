@@ -27,7 +27,7 @@ import { sameSector } from "../lib/utils";
 import { playerNameTile } from "../lib/sector-tile";
 import { safeSectorTile } from "../lib/sector-obstacles";
 import { useSectorPeerWalking } from "../lib/sector-peer-walking";
-import { SECTOR_MARKER_ANCHOR, SECTOR_RING_PEER, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_MARKER_ANCHOR, SECTOR_RING_PEER, sectorMarkerBox } from "../lib/sector-marker";
 
 const GRID = 12;
 const PAD = 8;
@@ -63,10 +63,6 @@ export function ScoutedSectorPlayers({ players }: { players: readonly ScoutedSec
 
 type Item = SectorPeer & { leaving: boolean };
 
-function cellCentre(size: number, count: number, n: number, pad: number, gap: number): number {
-    const tile = (size - 2 * pad - (count - 1) * gap) / count;
-    return pad + n * (tile + gap) + tile / 2;
-}
 
 function prefersReducedMotion(): boolean {
     return typeof window !== "undefined"
@@ -90,10 +86,7 @@ export function SectorPeers({ peers, sector }: { peers: SectorPeer[]; sector?: n
             setMetrics({
                 w: r.width,
                 h: r.height,
-                padX: parseFloat(cs.paddingLeft) || 0,
-                padY: parseFloat(cs.paddingTop) || 0,
-                gapX: parseFloat(cs.columnGap) || 0,
-                gapY: parseFloat(cs.rowGap) || 0,
+                ...sectorGridSpacing(cs),
             });
         };
         const ro = new ResizeObserver(measure);

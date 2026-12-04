@@ -145,6 +145,7 @@ export type TowerFloorProvenance =
  * from `tiles` alone.
  */
 export type TowerVfxEvent = {
+    bossBurst?: { element: 'Lightning' | 'Earth'; sourceTile: number; impactTiles: number[] };
     key: string;
     target?: TowerActorId;
     anchor: 'caster' | 'target' | 'tile' | 'area';

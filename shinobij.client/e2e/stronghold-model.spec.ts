@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -69,7 +70,7 @@ test('the lightweight stronghold shows standing players and a village defender',
     for (const [selector, kind] of [['.stronghold-player', 'starter-two'], ['.stronghold-peer', 'starter-one'],
         ['.stronghold-hush-station', 'moonshadow-defender']]) {
         const image = page.locator(selector + ' .world-standing-figure');
-        await expect(image).toHaveAttribute('src', '/world-figures/v1/' + kind + '.webp');
+        await expect(image).toHaveAttribute('src', worldStandingFigureUrl(kind));
         await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
     }
     await expect(page.locator('.sector-model-figure')).toHaveCount(0);
@@ -87,21 +88,18 @@ for (const [village, kind] of [
     await expect(defender).toHaveClass(/has-sector-model/);
     const sprite = defender.locator('.sector-model-figure');
     await expect(sprite).toHaveAttribute('data-clip', 'idle');
-    await expect(sprite).toHaveCSS('background-image', /blob:/);
+    await expect(sprite).toHaveAttribute('data-sheet', /[a-f0-9]{64}\.264$/);
     await expect(defender.locator('.stronghold-hush')).toHaveCSS('opacity', '0');
     expect(requests.has('/fixture-art/' + kind + '/' + pin.manifestSha256 + '.json')).toBe(true);
-    const painted = await sprite.evaluate(async element => {
-        const css = getComputedStyle(element), rect = element.getBoundingClientRect();
+    const painted = await sprite.evaluate(element => {
+        const frame = element.querySelector<HTMLCanvasElement>('.sector-model-frame')!;
+        const rect = frame.getBoundingClientRect();
         const tile = element.closest<HTMLElement>('.stronghold-tile')!.getBoundingClientRect();
         const tileSize = Number(element.closest<HTMLElement>('.stronghold-map')!.dataset.tileSize);
-        const image = new Image();
-        image.src = css.backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
-        await image.decode();
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(rect.width); canvas.height = Math.ceil(rect.height);
         const context = canvas.getContext('2d')!;
-        const [width, height] = css.backgroundSize.split(' ').map(Number.parseFloat);
-        context.drawImage(image, Number.parseFloat(css.backgroundPositionX), Number.parseFloat(css.backgroundPositionY), width, height);
+        context.drawImage(frame, 0, 0, rect.width, rect.height);
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
         let top = canvas.height, bottom = -1, visible = 0;
         for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {

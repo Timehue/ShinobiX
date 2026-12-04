@@ -1,11 +1,28 @@
 import { sectorBiomeOf } from '../../../shared/sector-geo';
+import { coastRegionOf, isCoastSector } from '../../../shared/world-maps';
 import { sectorFloorImage } from './sector-floor-layout';
 import { sectorLifePainting } from './sector-life-art';
 
 /** The painted floor the world renderer draws for a sector: its life painting when it has one. */
 export const worldFloorSource = (sector: number) => sectorLifePainting(sector) ?? sectorFloorImage(sector);
+const liveLandscapes: Record<number, string | undefined> = {
+    2: 'north-docks', 4: 'clocktower-hill', 15: 'heartwood-grove', 23: 'moongrotto',
+    31: 'shrinefall-shelf', 42: 'teahouse-fields', 44: 'watchruin-ridge', 52: 'festival-grounds',
+    55: 'waymarker-road', 56: 'lantern-approach', 60: 'ashbrook-hills',
+};
+export function liveLandscapeSource(sector: number) {
+    const name = liveLandscapes[sector];
+    return name ? '/sector-map/world-terrain/' + name + '.webp' : undefined;
+}
+
 /** The ground material that fills the land between floors, by biome. */
-export const worldTerrainName = (sector: number, biome: string = sectorBiomeOf(sector)) => biome === 'snow' ? 'snow' : biome === 'volcano' || biome === 'shadow' ? 'cinder' : 'forest';
+const coastGround = ['salt', 'brackwater', 'forest', 'schist', 'humus'] as const;
+export function worldTerrainName(sector: number, biome: string = sectorBiomeOf(sector)) {
+    if (isCoastSector(sector)) return coastGround[coastRegionOf(sector) - 1]!;
+    if (biome === 'volcano') return 'cinder';
+    if (biome === 'central') return 'meadow';
+    return biome === 'snow' ? 'snow' : 'forest';
+}
 export const worldTerrainSource = (sector: number) => `/sector-map/world-terrain/${worldTerrainName(sector)}.webp`;
 
 /** Images decoded during the travel wait, by source, until the arriving renderer takes them. */
@@ -37,6 +54,11 @@ function start(source: string) {
 export function warmWorldFloors(sector: number) {
     start(worldFloorSource(sector));
     start(worldTerrainSource(sector));
+    const landscape = liveLandscapeSource(sector);
+    if (landscape) {
+        start(landscape);
+        start(sectorFloorImage(sector));
+    }
 }
 
 /** The road's current life painting (from its sector-life reply), which replaces the base floor. */

@@ -149,12 +149,13 @@ describe('tower combat VFX', () => {
         // would silently stop rendering. Static text read: imports nothing.
         const fields = (src: string): string[] => {
             const body = src.slice(src.indexOf('TowerVfxEvent = {'));
-            return [...body.slice(0, body.indexOf('};')).matchAll(/^\s*(\w+)\??:/gm)].map(m => m[1]).sort();
+            // The type closes on its own line; `bossBurst` holds an inline `};`.
+            return [...body.slice(0, body.search(/^\};/m)).matchAll(/^\s*(\w+)\??:/gm)].map(m => m[1]).sort();
         };
         const server = readFileSync(join(process.cwd(), 'api', 'towers', '_tower-session.ts'), 'utf8');
         const client = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'lib', 'towers-api.ts'), 'utf8');
         assert.deepEqual(fields(server), fields(client), 'TowerVfxEvent drifted between server and client');
-        assert.deepEqual(fields(server), ['anchor', 'key', 'persistent', 'target', 'tiles']);
+        assert.deepEqual(fields(server), ['anchor', 'bossBurst', 'key', 'persistent', 'target', 'tiles']);
 
         // ...and the session must expose BOTH the payload and the sequence, or
         // the screen cannot tell a new batch from a re-poll of the same one.

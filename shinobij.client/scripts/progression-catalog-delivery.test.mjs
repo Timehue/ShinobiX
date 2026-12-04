@@ -155,6 +155,7 @@ test('packed lazy story and clan catalogs retain every identity, price, reward, 
 test('pet identities and legacy technique rows pack exactly with safe scalar constants', async () => {
     for (const [relative, name, minimum] of [
         ['../../shared/pet-tactics-catalog.ts', 'PET_TACTICS_IDENTITIES', 4500],
+        ['../../shared/pet-tactics-kits.ts', 'PET_TACTICS_KITS', 2000],
         ['../src/data/legacy-jutsu.ts', 'ROWS', 32000],
     ]) {
         const source = readFileSync(new URL(relative, import.meta.url), 'utf8');

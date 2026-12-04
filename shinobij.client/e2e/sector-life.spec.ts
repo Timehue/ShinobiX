@@ -105,7 +105,21 @@ for(const sector of [6,18])for(const mode of ['weather','stale-night','unavailab
     await figure.click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText("I'm watching the float.");
     await dialog.getByRole('button',{name:'Ask about the water',exact:true}).click();await expect(dialog).toContainText(ANGLER_TIP);await dialog.getByRole('button',{name:'Close',exact:true}).click();
     for(const node of RESOURCE_NODES.filter(node=>node.sector===sector&&node.activity==='fishing')){
-        const pool=page.getByRole('button',{name:new RegExp(`^${node.name}, fishing, 3 attempts remaining, skill \\d$`)});await walkUntilOnMap(page,pool,ms=>page.clock.runFor(ms));await pool.click();
+        const pool=page.getByRole('button',{name:new RegExp(`^${node.name}, fishing, 3 attempts remaining, skill \\d$`)});
+        await walkUntilOnMap(page, pool, ms => page.clock.runFor(ms));
+        if (info.project.use.hasTouch) {
+            // The clipped rim of a shoal can be visible while its centre sits under the HUD.
+            const centreOnMap = () => pool.evaluate(button => {
+                const target = button.getBoundingClientRect();
+                const map = button.closest('.continuous-world-map')!.getBoundingClientRect();
+                const x = target.left + target.width / 2, y = target.top + target.height / 2;
+                return x >= map.left && x < map.right && y >= map.top && y < map.bottom;
+            });
+            await expect.poll(centreOnMap).toBe(true);
+            await pool.tap();
+        } else {
+            await pool.click();
+        }
         const shoal=page.getByRole('dialog',{name:node.name,exact:true});await expect(shoal).toBeVisible();
         await shoal.getByRole('button',{name:/Close/}).click();
     }
@@ -1195,8 +1209,12 @@ for(const mode of ['round','rain'] as const)test(`Ashen herbalist ${mode}: inspe
     }
     // Observe the actual native navigator, including each corner, rather than
     // asserting only that its server timeline ends at the right place.
-    let previous=await position();for(let i=0;i<7;i++){
-        await page.clock.runFor(3000);const next=await position();expect(Math.hypot(next.col-previous.col,next.row-previous.row)).toBeLessThan((next.at-previous.at)/1000*.6+.1);
+    let previous=await position();
+    const fromTile=Math.round(previous.row)*12+Math.round(previous.col);
+    const returnPath=walkPath(sector,fromTile,FORAGER_SITE.door);
+    expect(returnPath,'the fern patch connects to the village gate').toBeTruthy();
+    for(let i=0;i<returnPath!.length && await herbalist.isVisible();i++){
+        await page.clock.runFor(FORAGER_SITE.stepMs);const next=await position();expect(Math.hypot(next.col-previous.col,next.row-previous.row)).toBeLessThan((next.at-previous.at)/1000*.6+.1);
         expect(isWalkableTile(sector,Math.round(next.row)*12+Math.round(next.col))).toBe(true);previous=next;
         console.log(`[forager ${info.project.name} ${mode}] return ${i+1}`,next);
     }
@@ -1207,7 +1225,7 @@ for(const mode of ['round','rain'] as const)test(`Ashen herbalist ${mode}: inspe
         await expect(herbalist).not.toBeVisible();await atTile(FORAGER_SITE.door);
     }else{
         weather='clear';await page.clock.setSystemTime(new Date(start+FORAGER_SITE.period));await page.clock.fastForward(21_000);
-        await page.clock.runFor(18_000);await expect(herbalist).toBeVisible();await atTile(FORAGER_SITE.patches[0]);
+        await page.clock.runFor(first-start);await expect(herbalist).toBeVisible();await atTile(FORAGER_SITE.patches[0]);
     }
     expect(errors).toEqual([]);
 });

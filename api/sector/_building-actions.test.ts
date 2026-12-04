@@ -37,12 +37,34 @@ function finish(character:Record<string,unknown>,now=NOW,shared:unknown=null){
     let next=character,communal=readSharedBuilding(shared);
     for(let guard=0;guard<6&&progress(next,now).active;guard++){
         const order=progress(next,now).active!,view=buildingWorkView(order)!;now=Math.max(now+6000,view.readyAt);
-        const choice=order.kind==='intelligence'?['observe','read-mark',order.protocol?`handoff-${order.protocol}`:'quiet-handoff'][order.step]:order.kind==='festival'?buildingFestivalTasks(order.buildingId)[order.step].choice:undefined;
+        const choice=order.kind==='intelligence'?['observe','read-mark',order.protocol?`handoff-${order.protocol}`:'quiet-handoff'][order.step]:order.kind==='festival'?buildingFestivalTasks(order.buildingId,order.practice)[order.step].choice:undefined;
         const result=act(next,{action:'step',buildingId:order.buildingId,orderId:order.id,step:order.step,choice},now,communal);
         assert.ok(result.ok,JSON.stringify(result));if(!result.ok)throw Error('Work step failed');next=result.character;communal=result.shared;
     }
     return{character:next,shared:communal,now};
 }
+test('Mina resumes a missed beat and settles only the paid performance across practice variations',()=>{
+    const buildingId='festival-steps-house';
+    const start=act(base(),{action:'begin',service:'festival',buildingId});
+    assert.ok(start.ok);
+    const order=progress(start.character).active!;
+    const wrong=act(start.character,{action:'step',buildingId,orderId:order.id,step:0,choice:'left'},NOW+6000);
+    assert.ok(!wrong.ok && wrong.error.includes('beat 1'));
+    const paid=finish(start.character,NOW);
+    assert.equal(paid.character.ryo,1060);
+    let character=paid.character;
+    for (const choice of ['mirror','cross','opening']) {
+        const rehearsal=act(character,{action:'begin',service:'festival',buildingId,choice},paid.now);
+        assert.ok(rehearsal.ok);
+        const resumed=JSON.parse(JSON.stringify(rehearsal.character));
+        assert.equal(progress(resumed).active?.practice,choice);
+        character=finish(resumed,paid.now).character;
+        assert.equal(character.ryo,1060);
+        assert.equal(progress(character).rewardsToday,1);
+        assert.equal(progress(character).active,undefined);
+    }
+});
+
 test('repair reserves the four selected materials, resumes after parsing, refunds once and preserves pristine stock',()=>{
     const character=base(),begun=act(character,{action:'begin',buildingId:'gorgewatch',service:'repair',materials:selection});assert.ok(begun.ok);if(!begun.ok)return;
     for(const row of selection)for(const[id,count]of Object.entries(row))assert.equal(countOwned(begun.character,id),countOwned(character,id)-count);

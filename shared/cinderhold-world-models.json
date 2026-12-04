@@ -2,271 +2,431 @@
   {
     "id": "kuroto",
     "avatar": "/npc-portraits/kuroto.avif",
-    "portraitSha256": "ec12421241fba77a9158604ec27556fbfeef888c82b97ee3d964ca8c0e12f924",
+    "portraitSha256": "23494b11b73be0489dc2d033fa0d85ec626f3f1e018013fb899a40dc934efdea",
     "assetId": "7bfa5b2885d87b57f35954cd6f0fa2dc",
-    "version": "fe52530f18cf2e982181ac99f499c555e00064e3d5684e4b9df6bd2fb9e2cfb9"
+    "version": "2f6a3e9f2b4d750a4a4d0dc6af36df68f9776186e7dcf770b0881efa04aa7bb2",
+    "previousModels": [
+      {
+        "assetId": "7bfa5b2885d87b57f35954cd6f0fa2dc",
+        "version": "fe52530f18cf2e982181ac99f499c555e00064e3d5684e4b9df6bd2fb9e2cfb9"
+      }
+    ]
   },
   {
     "id": "renji",
     "avatar": "/npc-portraits/renji.avif",
-    "portraitSha256": "b216d8c1c19c577b32c24516b55701b7b4d95bd2380c8791fa9d345a7059d040",
+    "portraitSha256": "e4c987e9d5c3e4b2b9c277bd8890c9ed889d4ad9592834c6f35d47cf32acf73d",
     "assetId": "1e83d66f0b019610e3952116f854f76b",
-    "version": "4d43894e87ec0d0573ae285da56548fc396166b2cacd80823e81410ac111d175"
+    "version": "49c383881b8bb02c2c163937d2164dd9ff73c8a27a1401834ed270f46cec40da",
+    "previousModels": [
+      {
+        "assetId": "1e83d66f0b019610e3952116f854f76b",
+        "version": "4d43894e87ec0d0573ae285da56548fc396166b2cacd80823e81410ac111d175"
+      }
+    ]
   },
   {
     "id": "virath",
     "avatar": "/npc-portraits/virath.avif",
-    "portraitSha256": "ba174b67a2d85636fc6228f07c706b7d81ba2db1c5750c8f923a79d45267dd60",
+    "portraitSha256": "40fa3af366e4ec0574c4fa48b9ccfdc63eaa36a5d88fc4e257a778489e19f199",
     "assetId": "40768050d0ee87224310116e51ae02bb",
-    "version": "c3ece3bd0926cb78cbaab5700c5989ac2067bd9da9e4b3ac1c402ef96ce54239",
+    "version": "bcc75de5ab7789e0e8c8a43a4d21e282ba83924b75021ad0dde802f0bc8745a1",
     "previousModels": [
       {
         "assetId": "888202c13e5da1e2e3ce9628d1c0406a",
         "version": "eb0ca78a8ff87792b9b2107d90c774f240d3e76e6f77113f56c836f61f4d7c02"
+      },
+      {
+        "assetId": "40768050d0ee87224310116e51ae02bb",
+        "version": "c3ece3bd0926cb78cbaab5700c5989ac2067bd9da9e4b3ac1c402ef96ce54239"
       }
     ]
   },
   {
     "id": "kat",
     "avatar": "/npc-portraits/kat.avif",
-    "portraitSha256": "e5f7433b627c8f2e171f6d4ace31f3e42a0621c9db72b66e8fba8a43854d55cb",
+    "portraitSha256": "c2065d00adb2a8a643075ebb94b24f7fe7d990f66c5402bc7e5c88e463b14304",
     "assetId": "a1cc6bead5237cc524592a518885120f",
-    "version": "6826f8493cd5789c94da8caf3bd5de9a80c6d9fdf91881be5ff7ce764bb7f894",
+    "version": "7fd1fbd898c95f0459a5f80d04d1e4603dad809b59ac5aec891aa778f7fdb82e",
     "previousModels": [
       {
         "assetId": "4cb8979f7e4c5fe79205da1479e44da0",
         "version": "f10954ccbb972d331ca73f429ce89981ceb791ee43fffa96128c84acecf59860"
+      },
+      {
+        "assetId": "a1cc6bead5237cc524592a518885120f",
+        "version": "6826f8493cd5789c94da8caf3bd5de9a80c6d9fdf91881be5ff7ce764bb7f894"
       }
     ]
   },
   {
     "id": "raku",
     "avatar": "/npc-portraits/raku.avif",
-    "portraitSha256": "796abe879c7aa5d9e7218d70f112a1f3fb03d0743642e83c7ae2fc0af8e33c69",
+    "portraitSha256": "0f5736135e2c4eb71ce0394afc9ae59eee603aa810e060e2ce95cff394928dd6",
     "assetId": "cd4b46dd0e050323c17825ed0a03227b",
-    "version": "ffdf3f15a1b2feda6ceb3c0240d342c058301ef42945a11ae8bb26cdc9c84055"
+    "version": "b8391e34b52cfb6ddb9bbc0250a2a01229449bed9f494a8d8a583de322ca33bf",
+    "previousModels": [
+      {
+        "assetId": "cd4b46dd0e050323c17825ed0a03227b",
+        "version": "ffdf3f15a1b2feda6ceb3c0240d342c058301ef42945a11ae8bb26cdc9c84055"
+      }
+    ]
   },
   {
     "id": "nozomi",
     "avatar": "/npc-portraits/nozomi.avif",
-    "portraitSha256": "d2da065c6c0da34df2d5fca445d930d2e74be8bc69189311df8bbf10dd5f26a2",
+    "portraitSha256": "c6b8859bec4a6f86d5b94254df692cf54c5f0c5c8e9f18824187913fc4142c6d",
     "assetId": "00391774a695661e7aad5d686c1b0671",
-    "version": "33e01fe5f3e9775407d2ef6a48d83ee712635cf402229dfffb1426162a349945",
+    "version": "87c5f9bcf073c58d727974bbd55b67d5b29a06062b210d81eea83add871b7b10",
     "previousModels": [
       {
         "assetId": "53737e9007083924c6fb2c61835dd6b3",
         "version": "c6d966d4be6d03bcc0d5a5e147fd351567ee2f9de78790a530008b015f1c926c"
+      },
+      {
+        "assetId": "00391774a695661e7aad5d686c1b0671",
+        "version": "33e01fe5f3e9775407d2ef6a48d83ee712635cf402229dfffb1426162a349945"
       }
     ]
   },
   {
     "id": "nyra",
     "avatar": "/npc-portraits/nyra.avif",
-    "portraitSha256": "2eefed017e55241af3cdf01431de2e06ea5f1fd87f6109bb6f3669d6bcab5fa3",
+    "portraitSha256": "d9a22dcf3ea4c5a39e85f2a42885023058f19c6a6cf5901b3ee10578972715d7",
     "assetId": "7929cb7a8cdc4e6ae83effc472e73479",
-    "version": "5e1fd848ed953c91ba0a878d8777f7ea2469426d824e01164970d7e34c49814c",
+    "version": "2addb94414b2d712fe7edd3829955d8c74816a9a336868733f41df5d52a3fad6",
     "previousModels": [
       {
         "assetId": "e0ca59954012e24feb973543d5b530a9",
         "version": "26d66e2fe0b0ffd4df822e7fd7c9443b4c575da506427a14df686e5aa7fe7cd0"
+      },
+      {
+        "assetId": "7929cb7a8cdc4e6ae83effc472e73479",
+        "version": "5e1fd848ed953c91ba0a878d8777f7ea2469426d824e01164970d7e34c49814c"
       }
     ]
   },
   {
     "id": "roy",
     "avatar": "/npc-portraits/roy.avif",
-    "portraitSha256": "86777f2b4aa04b9d4c11d816e965655fce3a25defc63ab19dfad01cc6500a953",
+    "portraitSha256": "26e7348b0033bb154305b379e71bab885d0f9cb80649301798b8b504ad2bfeea",
     "assetId": "7861e81d7959e7e15058f624fc1e0752",
-    "version": "978c6877ab3265727280c36021e05c75f45327ee3146501b04103807ea05e6a5"
+    "version": "903a274012affa8ae1d112c1de68f4f1b7399621e13247175ee592bf25430bf6",
+    "previousModels": [
+      {
+        "assetId": "7861e81d7959e7e15058f624fc1e0752",
+        "version": "978c6877ab3265727280c36021e05c75f45327ee3146501b04103807ea05e6a5"
+      }
+    ]
   },
   {
     "id": "mizuki",
     "avatar": "/npc-portraits/mizuki.avif",
-    "portraitSha256": "c134609644901036fd67d66961dcfc42c419eba38977dff25780844c413414bf",
+    "portraitSha256": "ade22c80beb8e188a43f670d0ed55050e85fc6cbb629e7ae7b4d5ec8e241c499",
     "assetId": "2c81f74ea914614e8797e4fae3ce10c4",
-    "version": "f1d3e4721b3f914375c1d5a10be5a329d4fd86ab571690968b3b70bfc042f50f"
+    "version": "b6b58d52f19a7d1dc33b9931a775307df6d0298a4f39ab3dd031b79b211534d6",
+    "previousModels": [
+      {
+        "assetId": "2c81f74ea914614e8797e4fae3ce10c4",
+        "version": "f1d3e4721b3f914375c1d5a10be5a329d4fd86ab571690968b3b70bfc042f50f"
+      }
+    ]
   },
   {
     "id": "sly",
     "avatar": "/npc-portraits/sly.avif",
-    "portraitSha256": "618c045bb30bd37b0ea4a4d1c2e50b1f2ae8f6de1b343dbd53ccbaa7bd81cb12",
+    "portraitSha256": "51fd6e5661bc22de688cc183abb7e566147cf541839b2cc0f6aad46a82026ad1",
     "assetId": "85d7b2d816bc919920e2f31f2fd0287d",
-    "version": "40469874d48d628432e09f6981b0acafdef79fe2782ba8836be66c50573d16a7"
+    "version": "f4f5de8c1b229e94fa77067189004e98b218e650db7caee826cbc01af8b01bc8",
+    "previousModels": [
+      {
+        "assetId": "85d7b2d816bc919920e2f31f2fd0287d",
+        "version": "40469874d48d628432e09f6981b0acafdef79fe2782ba8836be66c50573d16a7"
+      }
+    ]
   },
   {
     "id": "seiran",
     "avatar": "/npc-portraits/seiran.avif",
-    "portraitSha256": "197958801ec20f28bec6c6a29fac522279bf2f1e159e959d61c8d5f1fbd00b28",
+    "portraitSha256": "046c2815b48538b8cf132a89cb44d94d60580e222f133dc7191e024f440e1f6b",
     "assetId": "d576c1ef9d0f5c92047750abd7f53db1",
-    "version": "9a6a56f613b039958751287cee4b36e95f14765920bf377b2a26bfd57f553e31"
+    "version": "7b36eb8d91c642986e8f992dae93fc6d980a4141247d776add787d1396e35942",
+    "previousModels": [
+      {
+        "assetId": "d576c1ef9d0f5c92047750abd7f53db1",
+        "version": "9a6a56f613b039958751287cee4b36e95f14765920bf377b2a26bfd57f553e31"
+      }
+    ]
   },
   {
     "id": "akari",
     "avatar": "/npc-portraits/akari.avif",
-    "portraitSha256": "4e6709b1c09f744c01c2541a84022c065494be848dea3a6a66d5b1bac50cebed",
+    "portraitSha256": "10adaf0ac9b423913c0a1246124611eca7c1cc3427d0ac299424b78de3161a19",
     "assetId": "c1688acff54d39f48a2cb6ca92e6a371",
-    "version": "a922c756e31e39d74aac4169a91f0ee4397e9c9ebd3c88659093570d603cc1a0"
+    "version": "915028e88dcd030038870897c5c6fc308d199f93c01c21fbae520f4dacf12a77",
+    "previousModels": [
+      {
+        "assetId": "c1688acff54d39f48a2cb6ca92e6a371",
+        "version": "a922c756e31e39d74aac4169a91f0ee4397e9c9ebd3c88659093570d603cc1a0"
+      }
+    ]
   },
   {
     "id": "kaien",
     "avatar": "/npc-portraits/kaien.avif",
-    "portraitSha256": "87f19fe3919a427446e30a0514104cfc5c2f1fa6edf17c46cf954903f332f702",
+    "portraitSha256": "321f5959fa86c2013859c77c532b82721d33a2a3880fd6aafe67da30b2cac6fb",
     "assetId": "918a5980ea85c45f12cc232f8709dec0",
-    "version": "8fea03a7e49e5ded0b5b01e28ec49a1803e88b8f09b1969673121e9493baf8e1"
+    "version": "07b7acaf3787e9102927590f30ebcf11fd772f6600eb221ba05a9c61cba226a2",
+    "previousModels": [
+      {
+        "assetId": "918a5980ea85c45f12cc232f8709dec0",
+        "version": "8fea03a7e49e5ded0b5b01e28ec49a1803e88b8f09b1969673121e9493baf8e1"
+      }
+    ]
   },
   {
     "id": "kairo",
     "avatar": "/npc-portraits/kairo.avif",
-    "portraitSha256": "5c7ec0ec62ec27c189c22972811bfafdf34cc7faac517fbd4ae2219f40b64a91",
+    "portraitSha256": "ad4d8154e62188cb67f0dee50d6a6f6c4d67785212557ccb86f18f90724ec77e",
     "assetId": "65cde1c4ba6a78427f9de7a43a4f7a4a",
-    "version": "2caaa3a6825a591d419c3ebec3644607be1a0a3b03f73a5e08d1accf1f367e6f",
+    "version": "2251416d5d972addd7aef18f262209307f10c2abb4f232b01762a06455224120",
     "previousModels": [
       {
         "assetId": "4540e63c98953a71c4513bb1fd429143",
         "version": "c203690827c7bdb1f2895ae013c90cbd715408a25782f8e150cc48bb22a94d63"
+      },
+      {
+        "assetId": "65cde1c4ba6a78427f9de7a43a4f7a4a",
+        "version": "2caaa3a6825a591d419c3ebec3644607be1a0a3b03f73a5e08d1accf1f367e6f"
       }
     ]
   },
   {
     "id": "suiren",
     "avatar": "/npc-portraits/suiren.avif",
-    "portraitSha256": "6cb703b19a70c9dbefe0a1f56da2f3a9484660de8bae9e23c3d235624a5f4708",
+    "portraitSha256": "8524f2e42bb95e2224539160d4b7b7f544b34e4c18c3fa7a5c0b1dd4fe24e898",
     "assetId": "716fa498429cfaa300d3341227e57d3f",
-    "version": "6f99e28b0b3ff43587d9ecc4fd0ba73c54aa836a2cfb1e9fbacc6efa1972dff0"
+    "version": "76c10c91c9f4095d2b8896f02aceedecbe86e005268ec123dd5fe634f899ab0a",
+    "previousModels": [
+      {
+        "assetId": "716fa498429cfaa300d3341227e57d3f",
+        "version": "6f99e28b0b3ff43587d9ecc4fd0ba73c54aa836a2cfb1e9fbacc6efa1972dff0"
+      }
+    ]
   },
   {
     "id": "tavi",
     "avatar": "/npc-portraits/tavi.avif",
-    "portraitSha256": "ce8900359b3c90e2098d0c8390ddb7bda3c081f00fdbd860dc7184331c784437",
+    "portraitSha256": "a3e7487b9089e16dfe1a91a4d25046083d131bb8086f62b7adbf0af364dd5e34",
     "assetId": "98672f4a3ccd051bcd2005dace10c153",
-    "version": "af0ef970735559f23a581dd2ccadda8f6ad84428864df237e08a89fff66e12ce"
+    "version": "d9a8565c7dfd213655e3048c8d0cd1838ef4e2a2bd2b3937aa2cc72a5cdd7763",
+    "previousModels": [
+      {
+        "assetId": "98672f4a3ccd051bcd2005dace10c153",
+        "version": "af0ef970735559f23a581dd2ccadda8f6ad84428864df237e08a89fff66e12ce"
+      }
+    ]
   },
   {
     "id": "sayo",
     "avatar": "/npc-portraits/sayo.avif",
-    "portraitSha256": "0a5be906e4242443cf6635a9ade48f2ef2118badf15e1ed8fcf89b3566ecb8a2",
+    "portraitSha256": "57f6c3cd40d0fa983813ae0e83c662e410d3e0d1670003f1d760ff2daaf50082",
     "assetId": "05f0d353392f3904e277828911c4a866",
-    "version": "4c7159b3bdba3e2250ec04a4db6571d8826d07fb7f31d64b907a31aefa7cef76",
+    "version": "6b608499286bd995054085530708b088af0446d7e3c53da1f6283b2fbe52b577",
     "previousModels": [
       {
         "assetId": "81b89845d377a7201bca6cf73c191ee0",
         "version": "9014173643b49fc2b31125b636fe470cb09d4016f741ef3739ee96772638ae5a"
+      },
+      {
+        "assetId": "05f0d353392f3904e277828911c4a866",
+        "version": "4c7159b3bdba3e2250ec04a4db6571d8826d07fb7f31d64b907a31aefa7cef76"
       }
     ]
   },
   {
     "id": "hayate",
     "avatar": "/npc-portraits/hayate.avif",
-    "portraitSha256": "8ff6698eb38d3cd1ebe31cc4d578dcd3677b4c92e668bd009c0477e911e4d736",
+    "portraitSha256": "ca0a6785130b56a42cddb6c1ba991f6b7dd945b082ae9d3b27fbfc70061d23cd",
     "assetId": "889f335116fcce06a2e28c0ce147750f",
-    "version": "6e954b495c4bd64fe327c825059e4563908410a0c7a65dc1075dc7da4e647bf4"
+    "version": "adbf46a64e8b35e15760caeeefaafe33b8dba033cfd21b1440c0f216998e7e8e",
+    "previousModels": [
+      {
+        "assetId": "889f335116fcce06a2e28c0ce147750f",
+        "version": "6e954b495c4bd64fe327c825059e4563908410a0c7a65dc1075dc7da4e647bf4"
+      }
+    ]
   },
   {
     "id": "kohaku",
     "avatar": "/npc-portraits/kohaku.avif",
-    "portraitSha256": "feecb014d556a2579a978cac6add611c056c75a257b3afc6f098bdfd39ae6e16",
+    "portraitSha256": "38434cb4d5ca91b16beeb181474ee685a98341cc9b8e8795d8be959944b87e2e",
     "assetId": "a8665687be95ff71f43afca6152eb17d",
-    "version": "366cf68c3420353c91f6bf0a773c509ff2fe12d0a76ecb360010e470d91cb95c"
+    "version": "4bf068b4dbe8395e21f1fc430586649bb1c04751d630bc42dda37e021f62803d",
+    "previousModels": [
+      {
+        "assetId": "a8665687be95ff71f43afca6152eb17d",
+        "version": "366cf68c3420353c91f6bf0a773c509ff2fe12d0a76ecb360010e470d91cb95c"
+      }
+    ]
   },
   {
     "id": "alisia",
     "avatar": "/npc-portraits/alisia.avif",
-    "portraitSha256": "a10c58c4f77e13819025f084ddede5ac732c6e2e47f047991791d96d6e1f3342",
+    "portraitSha256": "ccf45cabc19d43d6cb2160d0d3a026aca64b2185197a24001ae5328f982cd189",
     "assetId": "2e156cde7b90240d5632ed415c21e834",
-    "version": "a57464e4cf7b6f2df90cb2ab07d2dfcbab9fff0c14776591b25234f3ca8678a6",
+    "version": "c99491e9b61db71b9d7212ca742422bcb1568d40827b4910ce3bdb756282c662",
     "previousModels": [
       {
         "assetId": "9a56a7d0418375b8a711b8bd881ae1c3",
         "version": "436f5bb1524a34c4cbc0c0af0d8480239708821a5e8edf91e31afd87f72d45b0"
+      },
+      {
+        "assetId": "2e156cde7b90240d5632ed415c21e834",
+        "version": "a57464e4cf7b6f2df90cb2ab07d2dfcbab9fff0c14776591b25234f3ca8678a6"
       }
     ]
   },
   {
     "id": "ayame",
     "avatar": "/npc-portraits/ayame.avif",
-    "portraitSha256": "bb63218a24e8181941018bf58346dd4202ef2ca05950e46aa540896429855e20",
+    "portraitSha256": "cef8fe20659c1944bc570dc51cc2d4d2dc4c87af18deb61b0eabf793102cd075",
     "assetId": "d4b226b9babc68544df420d77d56b1b0",
-    "version": "8b027b01e427b00bc07a58ee888d60dee590b3291f056a31d763ee456686b888"
+    "version": "1f686c0d724b32a543df9b29efc5affd21b996f71e2b7c27380aca722538397f",
+    "previousModels": [
+      {
+        "assetId": "d4b226b9babc68544df420d77d56b1b0",
+        "version": "8b027b01e427b00bc07a58ee888d60dee590b3291f056a31d763ee456686b888"
+      }
+    ]
   },
   {
     "id": "shion",
     "avatar": "/npc-portraits/shion.avif",
-    "portraitSha256": "d57be8b9d75d8de1dbda3fa4a16b16f2a9765f3f21e78c759fc4ff20fd1e7182",
+    "portraitSha256": "0aaa3c02746c49d32b036895506fcd11b12d3ce2cd014dc812f281cdf859e25c",
     "assetId": "05b7e17a9dc57d2255c1cf74425ac197",
-    "version": "c0016d8acc1268c70cafdd7e4b57fef87f529f65e12e8f8dadd41fc90549b7aa",
+    "version": "f53478607f62262396fd8f3cd906f347e721f449d22c4b446fb144b9f30d38bf",
     "previousModels": [
       {
         "assetId": "0a73241bc3480933e8ea7b240ccf4880",
         "version": "554e4d2a9ce72213fdbc439e0dfcb91a90633ba0f0b3565fad44c1c9b5f7b7d8"
+      },
+      {
+        "assetId": "05b7e17a9dc57d2255c1cf74425ac197",
+        "version": "c0016d8acc1268c70cafdd7e4b57fef87f529f65e12e8f8dadd41fc90549b7aa"
       }
     ]
   },
   {
     "id": "veyl",
     "avatar": "/npc-portraits/veyl.avif",
-    "portraitSha256": "9ce9382c6572b5fc28ec73f9f03c83df14cba09c8489025d2cf3d97cd72d4c00",
+    "portraitSha256": "bec76415c69aef3a40724deb4c8bda1c1f8449382b56c5b00635d19c997fa50d",
     "assetId": "9b1cc4b1878583ef979789904000f27e",
-    "version": "62a102509932520e22ae1350c12dc801f6cf9f6e221ced7afbd54b76b3a54a30"
+    "version": "8fadc8dd924bf759e2dd04409bdaf810a6a7c7d82cdf3f4c085e57d5af650cf8",
+    "previousModels": [
+      {
+        "assetId": "9b1cc4b1878583ef979789904000f27e",
+        "version": "62a102509932520e22ae1350c12dc801f6cf9f6e221ced7afbd54b76b3a54a30"
+      }
+    ]
   },
   {
     "id": "riven",
     "avatar": "/npc-portraits/riven.avif",
-    "portraitSha256": "c0fbb75460d53d5fb87285667e0728327f44bb3c00447beb4aa10bda561e743e",
+    "portraitSha256": "cefc8fa7fa8540a92462659ccd6ae1ae9396d2a2f481328006cac3d989cbab4f",
     "assetId": "108fe37507d54f86d689c65b787dd36c",
-    "version": "92bbae1486f626af70e8bc9598809193d89d1803a936481f66c8eff19316f7da"
+    "version": "f1d9ccc00b2ea4ac3392ea437fb26927175bf2544145b750b15a6217dd16fb8e",
+    "previousModels": [
+      {
+        "assetId": "108fe37507d54f86d689c65b787dd36c",
+        "version": "92bbae1486f626af70e8bc9598809193d89d1803a936481f66c8eff19316f7da"
+      }
+    ]
   },
   {
     "id": "vesper",
     "avatar": "/npc-portraits/vesper.avif",
-    "portraitSha256": "6608b0d07cb8e8f791d5bdd5c9be48e3e80550ca2e3d1c4ff3d3907cd678aaba",
+    "portraitSha256": "997b1322d999f9283cd2cc9bd87bd19c25c9eaa3f4747cd3f8ccd7ffd434ee26",
     "assetId": "c82bbd807a67b9beeb8a61bf34464bfc",
-    "version": "a1bcb8494f4e4d9125ddd3afef3ae4fdeb798aa4b0c13fb375e7325004ab4d81",
+    "version": "ac125fa058f4185db52f0844255c725c7a77b0d353af9ca2a805b8843058d0d5",
     "previousModels": [
       {
         "assetId": "5553472e2d74116a1b02f6f82a5ed423",
         "version": "9fa8898de3eea8eb69d589804dcbdcef77b8f365877aae7c8d4627ec784dec82"
+      },
+      {
+        "assetId": "c82bbd807a67b9beeb8a61bf34464bfc",
+        "version": "a1bcb8494f4e4d9125ddd3afef3ae4fdeb798aa4b0c13fb375e7325004ab4d81"
       }
     ]
   },
   {
     "id": "reika",
     "avatar": "/npc-portraits/reika.avif",
-    "portraitSha256": "8057d4f8f4607629586f745669fb05cb77ca9fb9270ca234baface32cb86e1c3",
+    "portraitSha256": "7d9cf1c24a965f5f2a10a313682d663621db0ed41b1d7b969199b7cba960999b",
     "assetId": "96bb0614ac9167e6b391f4ed7004350a",
-    "version": "5de48f0e55fa8e8bb54ec368d972b664caaa696389c089d88ebf809cf931b608"
+    "version": "c6a1bb554145e1410f9bd046142e7a7d99f5bc5417d47edae2e6a93dc71b6cd9",
+    "previousModels": [
+      {
+        "assetId": "96bb0614ac9167e6b391f4ed7004350a",
+        "version": "5de48f0e55fa8e8bb54ec368d972b664caaa696389c089d88ebf809cf931b608"
+      }
+    ]
   },
   {
     "id": "jiro",
     "avatar": "/npc-portraits/jiro.avif",
-    "portraitSha256": "e43471e190d068b242ccd755434c0c61372892a48ac3a66548d94a43f8127a6f",
+    "portraitSha256": "8daa53fe13396ca599bfe2eb4886b295bed26ddcfe35351032a7b2569f6a02c0",
     "assetId": "a735c585298136114ffb35763bcbaf1c",
-    "version": "c113610e09d811490ffbc2e7ec306e0a0dcfab820d895f25d8010ee83d789663"
+    "version": "fb9600fea9297d8e60dd663831a9d3e6fb4f26efffc6fdf836a2639d3fc7a127",
+    "previousModels": [
+      {
+        "assetId": "a735c585298136114ffb35763bcbaf1c",
+        "version": "c113610e09d811490ffbc2e7ec306e0a0dcfab820d895f25d8010ee83d789663"
+      }
+    ]
   },
   {
     "id": "daigo",
     "avatar": "/npc-portraits/daigo.avif",
-    "portraitSha256": "a52c5ea51f0a5c325f31574cac037929440e900a0ad62cecd89d957618eaead5",
+    "portraitSha256": "3a58ed77a0dcb18aff7c6d633fc9bc88def070a565079ae8a29e2fb388a79613",
     "assetId": "b93bff239acb0b01e77530104a260ec7",
-    "version": "ae01fbc811f4d1c9304c8438dfdc065fe6cbcaeb84314d100867ee1429d7040a"
+    "version": "a845d0c771239ac6235ef0fb6f4c8a5edbf0d9ee0fbd09547738cafbb8a595ab",
+    "previousModels": [
+      {
+        "assetId": "b93bff239acb0b01e77530104a260ec7",
+        "version": "ae01fbc811f4d1c9304c8438dfdc065fe6cbcaeb84314d100867ee1429d7040a"
+      }
+    ]
   },
   {
     "id": "isamu",
     "avatar": "/npc-portraits/isamu.avif",
-    "portraitSha256": "6a6c0f0d23f71d5be733892d9e507945d3ad52232b2c07707df851d7d08864c2",
+    "portraitSha256": "5a288ba87c27a86d72c76530f68668658b3645aeeb8950d3e5dc294fc7f70080",
     "assetId": "dd754a216886b90050ed44b4a7fc29b0",
-    "version": "10beeef7f86ae0c43c08d2d9d0651fd25cc544196df403b4a69aa67e66f5ed1d",
+    "version": "40d3824faf511b9abc5b39dfe9a5f98517a4d4a330a2a26aecdce25c5a0fbbf0",
     "previousModels": [
       {
         "assetId": "b69da0fb5fea04d5cd7ffe48ebf7598e",
         "version": "b4d54caebf7c1048d6f2a5f3af1f73bb9c154cac70611d0bafa9bd9788706fa7"
+      },
+      {
+        "assetId": "dd754a216886b90050ed44b4a7fc29b0",
+        "version": "10beeef7f86ae0c43c08d2d9d0651fd25cc544196df403b4a69aa67e66f5ed1d"
       }
     ]
   },
   {
     "id": "lumen",
     "avatar": "/npc-portraits/lumen.avif",
-    "portraitSha256": "1abe15c88d7b81c100f006de48b1a036b5ba753874e21a397c1287fccba87ae6",
+    "portraitSha256": "9999664e59d054ac87a189cfbea73ad059fe1da0e2cd51c9fda297ca68ca9611",
     "assetId": "25a5dde739cf9d210ebf364095653b72",
-    "version": "75ee379679c7e22c7c9e60ebbff2adb6662e2cef85bfea41dccc88409e7b9574"
+    "version": "7a1c57915531c86c045566e2b77882a6efc6fb18eefa33a93ef646d16c082a4a",
+    "previousModels": [
+      {
+        "assetId": "25a5dde739cf9d210ebf364095653b72",
+        "version": "75ee379679c7e22c7c9e60ebbff2adb6662e2cef85bfea41dccc88409e7b9574"
+      }
+    ]
   }
 ]

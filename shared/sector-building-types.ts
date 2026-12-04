@@ -33,6 +33,7 @@ export type BuildingWorkOrder = {
     materials?: Record<string, number>; route?: string[]; observations?: string[];
     protocol?: 'cedar' | 'reed' | 'stone';
     watchStage?: number;
+    practice?: 'mirror' | 'cross' | 'opening';
     /** Sealed when accepted at a ruin standing restored: the work pays a quarter more. */
     restored?: boolean;
 };
@@ -62,6 +63,7 @@ export type BuildingAction = {
     requestId: string; buildingId: string; orderId?: string; step?: number;
     service?: BuildingWorkOrder['kind']; choice?: string; materials?: CraftMaterialSelection; recipeId?: string;
 };
+export type BuildingResourceLead = { target: BuildingPoint; material: string; incidental: boolean; validUntil: number };
 export type BuildingMaterialRow = CraftIngredient & { owned: { id: string; name: string; count: number }[] };
 export type BuildingServiceView = {
     service: BuildingService; title: string; description: string; available: boolean; reason?: string;
@@ -72,9 +74,12 @@ export type BuildingWorkView = {
     itinerary?:{name:string;sector:number;stamped:boolean}[];
 };
 export type BuildingDetailView = {
+    purpose?: string;
+    mealRecovery?: { hp: number; chakra: number; stamina: number };
     building: SectorBuilding; greeting: string; standing: BuildingStanding;
     services: BuildingServiceView[]; shared: SharedBuildingState; materials: BuildingMaterialRow[];
     work?: BuildingWorkView; survey?: { step: number; target?: BuildingPoint; complete: boolean; recorded: boolean;
+        matches?: readonly { choice: string; label: string }[];
         title:string; testimony:string; evidence:BuildingPoint[]; account?:string; question?:string };
     relationship: { title:string; text:string; benefits:string[] }; conditions:string;
     register: { id: string; title: string; text: string; eligible: boolean; reason?: string }[];

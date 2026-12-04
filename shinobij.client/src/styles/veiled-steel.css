@@ -82,7 +82,7 @@ html body.ui-scroll-locked {
   content: "";
   background:
     linear-gradient(90deg, rgba(8, 11, 15, 0.76), transparent 22%, transparent 78%, rgba(8, 11, 15, 0.74)),
-    radial-gradient(circle at 50% 0%, rgba(116, 173, 189, 0.06), transparent 38%),
+    radial-gradient(circle at 50% 0%, rgba(209, 167, 88, 0.045), transparent 38%),
     repeating-linear-gradient(115deg, rgba(255,255,255,0.009) 0 1px, transparent 1px 8px);
 }
 
@@ -91,7 +91,7 @@ html body.ui-scroll-locked {
 .app-shell:not(.screen-start) .left-profile-card,
 .app-shell:not(.screen-start) .right-menu-panel {
   border-color: var(--sj-border-soft);
-  background-color: rgba(10, 15, 20, 0.94);
+  background-color: color-mix(in srgb, var(--sj-background) 94%, transparent);
   background-blend-mode: multiply, normal;
   box-shadow: inset 0 1px 0 var(--sj-border-faint), 0 18px 46px rgba(0, 0, 0, 0.32);
 }
@@ -726,7 +726,7 @@ html body.ui-scroll-locked {
 .mobile-menu-overlay {
   background:
     linear-gradient(180deg, rgba(255,255,255,0.025), transparent 35%),
-    rgba(13, 18, 24, 0.98);
+    var(--sj-background);
   border-color: var(--sj-border-soft);
   box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.38), inset 0 1px var(--sj-border-faint);
 }
@@ -745,14 +745,14 @@ html body.ui-scroll-locked {
 .mobile-nav-btn[aria-current="page"] {
   color: var(--sj-text-primary);
   border-color: var(--sj-border-soft);
-  background: rgba(116, 173, 189, 0.09);
+  background: color-mix(in srgb, var(--sj-gold) 10%, transparent);
 }
 @media (hover: hover) {
   .mobile-nav-btn:hover,
   .mobile-menu-btn:hover {
     color: var(--sj-text-primary);
     border-color: var(--sj-border-soft);
-    background: rgba(116, 173, 189, 0.09);
+    background: color-mix(in srgb, var(--sj-gold) 10%, transparent);
   }
 }
 
@@ -1570,8 +1570,8 @@ body.coach-banner-open .coach-guide-actions .location-button {
   letter-spacing: 0.09em;
   text-transform: uppercase;
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--village-accent) 17%, transparent), transparent 58%),
-    linear-gradient(180deg, rgba(34, 45, 56, 0.92), rgba(13, 18, 25, 0.96));
+    linear-gradient(100deg, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--sj-surface-high), var(--sj-surface-low));
   border-color: color-mix(in srgb, var(--village-accent-soft) 35%, var(--sj-border-soft));
   border-radius: 3px;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 8px 20px rgba(0, 0, 0, 0.2);
@@ -1628,7 +1628,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
   line-height: 1;
   background:
     linear-gradient(112deg, rgba(255, 255, 255, 0.035), transparent 45%),
-    linear-gradient(180deg, rgba(32, 43, 54, 0.88), rgba(13, 19, 27, 0.94));
+    linear-gradient(180deg, var(--sj-surface), var(--sj-surface-low));
   border: 1px solid rgba(143, 164, 181, 0.19);
   border-radius: 3px !important;
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.04), 0 5px 12px rgba(0, 0, 0, 0.16);
@@ -1703,8 +1703,8 @@ body.coach-banner-open .coach-guide-actions .location-button {
     color: var(--sj-text-primary);
     border-color: color-mix(in srgb, var(--village-accent-soft) 48%, var(--sj-border-soft));
     background:
-      linear-gradient(104deg, color-mix(in srgb, var(--village-accent) 16%, transparent), transparent 52%),
-      linear-gradient(180deg, rgba(42, 56, 69, 0.96), rgba(17, 24, 33, 0.98));
+      linear-gradient(104deg, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 52%),
+      linear-gradient(180deg, var(--sj-surface-high), var(--sj-surface-low));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055), 0 7px 16px rgba(0, 0, 0, 0.22);
     transform: translateY(-1px);
   }
@@ -1722,8 +1722,8 @@ body.coach-banner-open .coach-guide-actions .location-button {
   color: var(--sj-text-primary);
   border-color: color-mix(in srgb, var(--village-accent-soft) 68%, var(--sj-border-strong));
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--village-accent) 30%, transparent), transparent 68%),
-    linear-gradient(180deg, rgba(36, 49, 59, 0.98), rgba(12, 18, 25, 0.98));
+    linear-gradient(100deg, color-mix(in srgb, var(--sj-gold) 18%, transparent), transparent 68%),
+    linear-gradient(180deg, var(--sj-surface), var(--sj-background));
   box-shadow:
     inset 0 1px rgba(255, 255, 255, 0.075),
     0 0 0 1px color-mix(in srgb, var(--village-accent-soft) 13%, transparent),
@@ -1870,7 +1870,7 @@ body.coach-banner-open .coach-guide-actions .location-button {
 .screen-facility :where(.clan-tabs,.town-tabs) {
   display:flex; flex-wrap:nowrap; gap:5px; margin-bottom:4px; padding:5px; overflow-x:auto;
   border:1px solid var(--facility-accent);
-  border-radius:9px; background:linear-gradient(#131922,#070b12);
+  border-radius:9px; background:linear-gradient(var(--sj-surface),var(--sj-background));
 }
 .screen-facility :where(.clan-tabs,.town-tabs)>button {
   flex:1 0 auto; min-height:36px; padding:7px 15px; border:1px solid transparent; border-radius:7px; background:transparent;
@@ -1878,11 +1878,11 @@ body.coach-banner-open .coach-guide-actions .location-button {
 }
 @media (hover: hover) {
   .screen-facility :where(.clan-tabs,.town-tabs)>button:hover {
-    background:#151d27; color:var(--sj-text-primary);
+    background:var(--sj-surface); color:var(--sj-text-primary);
   }
 }
 .screen-facility :where(.clan-tabs,.town-tabs)>button:is(.active,[aria-pressed="true"]) {
-  border-color:var(--facility-accent); background:#17202b; color:#fff;
+  border-color:var(--facility-accent); background:var(--sj-surface-high); color:#fff;
 }
 /* Village destinations render as an app-style icon + label: the full square
    emblem in a rounded tile with the facility name centered underneath. No card

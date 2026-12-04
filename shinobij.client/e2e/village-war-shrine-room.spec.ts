@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../shared/world-standing-figure';
 import { expect, test } from '@playwright/test';
 import { installUiAuditRuntime, expectUiAuditBoot, uiAuditSave } from './helpers/ui-audit-runtime';
 import { expectViewportSafe } from './helpers/adaptive-assertions';
@@ -68,7 +69,7 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     await expect(room.getByRole('button', { name: 'Fight MoonShinobi', exact: true })).toBeEnabled();
     await expect.poll(() => room.locator('.war-shrine-floor-art').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     const rival = room.locator('.war-shrine-player.is-enemy img');
-    await expect(rival).toHaveAttribute('src', '/world-figures/v1/starter-two.webp');
+    await expect(rival).toHaveAttribute('src', worldStandingFigureUrl('starter-two'));
     await expect.poll(() => rival.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     const headingBounds = await room.getByRole('heading', { name: 'Golden War Shrine' }).boundingBox();
     const leaveBounds = await room.getByRole('button', { name: 'Leave shrine', exact: true }).boundingBox();

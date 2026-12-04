@@ -13,6 +13,8 @@ import { petCombatModel, showdownFighterIdentity } from './pet-3d-models.js';
 import { APPROVED_ROSTER_MODEL_IDS } from './pet-3d-roster.js';
 import { rawPetPool } from '../data/pet-pool.js';
 import type { Pet } from '../types/pet.js';
+import { petBattlefieldArt, petCardImage } from './pet-battle-anim.js';
+import { HOLLOW_HOUND_MODEL_SOURCE_ID, hollowHoundEncounterId } from '../../../shared/hollow-gate-contract.js';
 
 // The shape an AI opponent actually arrives in: a per-session instance id that
 // no allowlist knows, and the catalog species beside it.
@@ -78,6 +80,32 @@ describe('showdownFighterIdentity', () => {
         assert.equal(empty.loadout?.collar, undefined);
         assert.equal(empty.paletteVariantId, undefined);
         assert.equal(owned.loadout?.collar, 'collar-azure', 'presentation leaves the saved pet intact');
+    });
+});
+
+describe('a Hollow Gate pet duel', () => {
+    // The shape a server-built Hound arrives in (api/pet/battle-start.ts
+    // buildServerHollowHound): a namespaced encounter id and no species.
+    const HOUND_VIEW = { id: hollowHoundEncounterId(1764600000123), name: 'Ashfang Hollow Hound', rarity: 'rare', element: 'Earth' };
+
+    it('gives each Hound its own 3D body, not the generic Guard Hound standee', () => {
+        const identity = showdownFighterIdentity(HOUND_VIEW);
+        const model = petCombatModel(identity);
+        assert.ok(model, 'a Hound must resolve an approved combat model');
+        assert.match(model.url, new RegExp(HOLLOW_HOUND_MODEL_SOURCE_ID + '\\.glb'));
+        // Its flat fallback and card portrait come from the same species.
+        assert.doesNotMatch(petBattlefieldArt(identity, HOUND_VIEW.id).fallback, /guardhound/);
+        assert.ok(petCardImage(identity), 'a Hound has a portrait in the HUD');
+    });
+
+    it('was bodiless before: the timestamp rule strips the encounter number', () => {
+        assert.equal(petCombatModel({ id: HOUND_VIEW.id, rarity: 'rare' } as unknown as Pet), null);
+    });
+
+    it('leaves an owned Abyssal Oni Hound and other opponents as they were', () => {
+        assert.equal(showdownFighterIdentity(AI_VIEW).templateId, 'rare-24');
+        const owned = { id: 'mythic-4-1764600000123', name: 'Abyssal Oni Hound', rarity: 'mythic', element: 'Earth' };
+        assert.equal(showdownFighterIdentity(owned).id, owned.id);
     });
 });
 

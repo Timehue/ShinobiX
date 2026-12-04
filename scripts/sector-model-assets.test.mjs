@@ -9,6 +9,8 @@ import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import sharp from "sharp";
+import { standingFigureRevision } from "./world-standing-revision.mjs";
+import { worldStandingFigureUrl } from "../shared/world-standing-figure.ts";
 
 const client = new URL("../shinobij.client/", import.meta.url);
 const manifests = new URL("src/data/sector-models/", client);
@@ -27,7 +29,10 @@ test("each pinned actor has a small transparent standing figure for the map", as
     const figures = new URL("public/world-figures/v1/", client);
     const pins = (await readdir(manifests)).filter(name => name.endsWith(".json"));
     const names = [...pins.map(pin => pin.replace(/\.json$/, ".webp")), ...residents.map(row => "cinderhold-" + row.id + ".webp")];
+    const revision = await standingFigureRevision(fileURLToPath(figures));
     for (const name of names) {
+        const kind = name.slice(0, -".webp".length);
+        assert.equal(worldStandingFigureUrl(kind), "/world-figures/v1/" + name + "?v=" + revision);
         const bytes = await readFile(new URL(name, figures));
         const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
         assert.ok(bytes.length < 8192 && info.channels === 4 && info.height > 20, name);
@@ -44,14 +49,16 @@ test("every resident stride has a grounded, opaque figure in all 128 samples", a
         const bytes = await readFile(new URL(id + ".webp", directory));
         assert.equal(versions[id], hash(bytes).slice(0, 20), id);
         const {data, info} = await sharp(bytes).raw().toBuffer({resolveWithObject:true});
-        assert.deepEqual([info.width, info.height, info.channels], [768,1664,4], id);
+        const cellHeight = info.height / 16;
+        assert.ok(cellHeight === 104 || cellHeight === 128, id);
+        assert.deepEqual([info.width, info.channels], [768,4], id);
         for (let row = 0; row < 16; row++) {
             const poses = new Set();
             for (let col = 0; col < 8; col++) {
-                const cell = Buffer.alloc(96 * 104);
-                for (let y = 0; y < 104; y++)
+                const cell = Buffer.alloc(96 * cellHeight);
+                for (let y = 0; y < cellHeight; y++)
                     for (let x = 0; x < 96; x++)
-                        cell[y * 96 + x] = data[((row * 104 + y) * info.width + col * 96 + x) * 4 + 3];
+                        cell[y * 96 + x] = data[((row * cellHeight + y) * info.width + col * 96 + x) * 4 + 3];
                 assert.ok(cell.filter(a => a >= 192).length > 100 && cell.includes(0), id);
                 poses.add(hash(cell));
             }
@@ -60,12 +67,18 @@ test("every resident stride has a grounded, opaque figure in all 128 samples", a
     }
 });
 
-async function verifyPackedNpc(model, slug) {
+async function verifyPackedNpc(model, slug, styles, width) {
     assert.equal(model.heightFraction, .068);
     assert.deepEqual(model.directions, ["s","se","e","ne","n","nw","w","sw"]);
-    assert.deepEqual(Object.keys(model.styles).sort(), ["A","B","C"]);
+    assert.deepEqual(Object.keys(styles).sort(), ["A","B","C"]);
+    const starter = slug === "starter-one" || slug === "starter-two";
+    if (starter) {
+        assert.notDeepEqual(styles.A, styles.B, slug);
+        assert.notDeepEqual(styles.A, styles.C, slug);
+        assert.notDeepEqual(styles.B, styles.C, slug);
+    }
     const pages = new Set();
-    for (const indexes of Object.values(model.styles)) {
+    for (const indexes of Object.values(styles)) {
         assert.equal(indexes.length, 8);
         for (const name of indexes) {
             assert.match(name,/^[a-f0-9]{64}\.gz$/);
@@ -74,10 +87,38 @@ async function verifyPackedNpc(model, slug) {
             const bank = JSON.parse(gunzipSync(data));
             // The five creature/spirit packages have an authored breathing or
             // hovering idle; humanoids retain the single planted idle pose.
-            const idleFrames = ["bell-wraith", "ember-fox", "hollow-hound", "raiju-storm-hound", "riftspawn"].includes(slug) ? 48 : 1;
-            for (const [gait,frames,speed] of [["idle",idleFrames,0],["walk",64,31],["run",36,120]]) {
+            const roadCycles = model.mapWidth === 1620 && !starter;
+            const beast = ["bell-wraith", "ember-fox", "hollow-hound", "raiju-storm-hound", "riftspawn"].includes(slug);
+            const idleFrames = beast ? (roadCycles ? 24 : 48) : 1;
+            // Ember Fox keeps its approved original cycles. The revised hounds
+            // have a 48-frame run, and the two other revised creatures use 64.
+            const originalFox = slug === "ember-fox";
+            const hound = slug === "hollow-hound" || slug === "raiju-storm-hound";
+            const walkFrames = roadCycles ? (originalFox ? 28 : 56) : 64;
+            const runFrames = roadCycles ? (originalFox ? 16 : hound ? 48 : beast ? 64 : 32) : 36;
+            const gaits = [["idle",idleFrames,0],["walk",walkFrames,31],["run",runFrames,120]];
+            if (roadCycles) {
+                const aliased = bank.clips["player-walk"].file === bank.clips.walk.file &&
+                    bank.clips["player-walk"].firstCell === bank.clips.walk.firstCell;
+                assert.equal(aliased, !originalFox, slug);
+                if (aliased) {
+                    assert.deepEqual(styles.B, styles.A);
+                    assert.deepEqual(styles.C, styles.A);
+                    for (const gait of ["walk", "run"]) {
+                        const original = bank.clips[gait], player = bank.clips["player-" + gait];
+                        assert.deepEqual(player, {
+                            ...original, speed: player.speed,
+                            period: original.period / (player.speed / original.speed),
+                        });
+                        gaits.push(["player-" + gait, original.count, gait === "walk" ? 186 : 450]);
+                    }
+                } else {
+                    gaits.push(["player-walk",18,186],["player-run",14,450]);
+                }
+            }
+            for (const [gait,frames,speed] of gaits) {
                 assert.equal(bank.clips[gait].count,frames);
-                assert.equal(bank.clips[gait].speed,speed);
+                assert.equal(bank.clips[gait].speed,speed*width/1080);
             }
             for (const clip of Object.values(bank.clips)) {
                 const page=bank.pages[clip.file];
@@ -118,9 +159,15 @@ test("the separately staged models have complete, immutable gait pages", { skip:
         assert.equal(hash(bytes), pin.manifestSha256);
         const model = JSON.parse(bytes.toString("utf8"));
         assert.equal(model.portraitSha256, pin.portraitSha256);
-        assert.equal(model.mapWidth, 1080);
+        assert.ok(model.mapWidth===1080 || model.mapWidth===1620);
+        if (slug === "starter-one" || slug === "starter-two") {
+            assert.equal(model.mapWidth,1620);
+            assert.equal(model.format,"sector-motion-v2");
+            assert.ok(model.styles1x, slug + " has a standard-resolution tier");
+        }
         if (model.format === "sector-motion-v2") {
-            await verifyPackedNpc(model,slug);
+            await verifyPackedNpc(model,slug,model.styles,model.mapWidth);
+            if (model.mapWidth===1620) await verifyPackedNpc(model,slug,model.styles1x,1080);
             continue;
         }
         assert.equal(model.banks.length, 8);

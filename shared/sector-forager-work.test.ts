@@ -15,8 +15,8 @@ const dawn=5*WORLD_HOUR_MS,actor=(now:number,weather='clear')=>lifeActorsAt(S.se
 
 test('reviewed fern edges and village gate retain the inspected painted floor and connected ground',()=>{
     assert.equal(sectorArtKey(S.sector),38);
-    assert.equal(createHash('sha256').update(readFileSync('shinobij.client/public/sector-map/s38.webp')).digest('hex'),'dd9fd18478093980eb14339f9c44347b248042479d46f1aaa7a942e5852c5f5b');
-    assert.deepEqual(S.patches,[40,28]);assert.equal(S.door,102);
+    assert.equal(createHash('sha256').update(readFileSync('shinobij.client/public/sector-map/s38.webp')).digest('hex'),'6f2d4d67c714117b2f21107ce5fd018a51325c699bf53340e6eeb45411dc2e8d');
+    assert.deepEqual(S.patches,[26,38]);assert.equal(S.door,102);
     for(const tile of S.patches){assert.equal(sectorWalkMask(S.sector)![Math.floor(tile/12)][tile%12],'.');assert(walkPath(S.sector,S.door,tile));}
 });
 test('one existing herbalist walks to two real leaf edges, inspects each and physically returns before hiding',()=>{
@@ -52,9 +52,9 @@ test('rain and night send the same native resident to the gate without inventing
     assert.equal(next.hideAt!-cached.hideAt!,S.period);
 });
 test('a late or returning observer sees walking dialogue until the native actor actually reaches the leaves',()=>{
-    const now=dawn+40_000,routine=actor(now),door={col:S.door%12,row:Math.floor(S.door/12)};
+    const now=dawn+(walkPath(S.sector,S.door,S.patches[0])!.length-1)*S.stepMs+1000,routine=actor(now),door={col:S.door%12,row:Math.floor(S.door/12)};
     assert.equal(lifeActivityAtPosition(routine,door,now).line,L.outgoing);
-    assert.equal(lifeActivityAtPosition(routine,{col:40%12,row:Math.floor(40/12)},now).line,L.inspect);
+    assert.equal(lifeActivityAtPosition(routine,{col:S.patches[0]%12,row:Math.floor(S.patches[0]/12)},now).line,L.inspect);
     const rival=lifeSceneView(9,parseLifeState(null,now),now,'clear','Frostfang Village').actors.find(a=>a.id==='resident:9')!;
     assert.match(lifeActivityAtPosition(rival,door,now).line,/Stay on the path/);
     assert(lifeActivityAtPosition(rival,door,now).line.endsWith(L.outgoing));

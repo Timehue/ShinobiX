@@ -45,7 +45,7 @@ import type { TowerActor, TowerSession } from './_tower-session.js';
 export const TOWER_BOSS_FORM_JUTSU: Readonly<Record<string, EnemyJutsu>> = {
     'warden-obsidian-rampart': {
         id: 'warden-obsidian-rampart', name: 'Obsidian Rampart Lance', type: 'Ninjutsu', element: 'Earth',
-        ap: 60, range: 4, effectPower: 54, method: 'AOE_BURST', cooldown: 3,
+        ap: 60, range: 4, effectPower: 54, method: 'AOE_BURST', burstRadius: 5, cooldown: 3,
         tags: [{ name: 'Wound', percent: 15 }], aiPriority: 75,
     },
     'sovereign-black-sun': {

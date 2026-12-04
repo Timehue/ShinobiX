@@ -1,3 +1,4 @@
+import { worldStandingFigureUrl } from '../../../../shared/world-standing-figure';
 import {journeyDisplayProfile} from './journey-display-profile';
 import {clearJourneyPlates,drawJourneyPlate} from './journey-plates';
 import {paintedRooms} from './journey-room-paint';
@@ -422,7 +423,7 @@ export default function JourneyMap(props:Props){
                     c.restore();
                     if(painted)return;
                 }
-                const standing=kind?artwork('/world-figures/v1/'+kind+'.webp'):null;
+                const standing=kind?artwork(worldStandingFigureUrl(kind)):null;
                 if(standing){
                     const width=figureHeight*standing.naturalWidth/standing.naturalHeight;
                     c.drawImage(standing,xx-width/2,yy-figureHeight,width,figureHeight);
@@ -630,7 +631,7 @@ export default function JourneyMap(props:Props){
                         // The gunwale hides the standing crew's legs.
                         const crew=object.boarding?[['angler',-.54]] as const:[['merchant',.56],['angler',-.72]] as const;
                         for(const [person,offset] of crew){
-                            const figure=artwork('/world-figures/v1/'+person+'.webp');
+                            const figure=artwork(worldStandingFigureUrl(person));
                             if(!figure)continue;
                             const foot=y-size*(1.85+offset*.75),height=figureHeight*.72;
                             const width=figureHeight*figure.naturalWidth/figure.naturalHeight;

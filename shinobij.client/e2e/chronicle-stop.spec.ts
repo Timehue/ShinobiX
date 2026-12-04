@@ -109,12 +109,17 @@ for (const mode of ['complete', 'rain', 'offline', 'visibility resume', 'crowded
         const closedAt = state!.closedAt; weather = 'clear'; await page.clock.fastForward(21_000); expect(state!.closedAt).toBe(closedAt);
     } else {
         if (mode === 'offline') offline = true;
-        await page.clock.fastForward(plan.packAt + 1000 - await page.evaluate(() => Date.now()));
+        const resultAt = new Date(plan.packAt + 1000);
+        await page.clock.fastForward(resultAt.getTime() - await page.evaluate(() => Date.now()));
+        // Keep the result available while a phone scrolls and opens the actor's dialogue.
+        // Animation frames still run so pointer actionability and camera movement are exercised.
+        if (mode !== 'offline') await page.clock.setFixedTime(resultAt);
         await expect(first).toHaveAttribute('data-activity', 'Putting the Chronicle cards away');
         if (mode === 'complete' || mode === 'crowded stop') {
             await first.click(); await expect(page.getByRole('dialog')).toContainText(game.winner ? `${game.winner} won our Chronicle match` : 'ended in a draw');
             await page.getByRole('dialog').screenshot({ path: `${evidence}/${info.project.name}-match-result.png` });
             await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+            await page.clock.setSystemTime(resultAt);
         }
         await page.clock.fastForward(plan.cardsUntil + 2000 - await page.evaluate(() => Date.now())); await page.clock.runFor(2000);
         await expect.poll(painting).toBe('/sector-life/midlands-herb-tea-stop-v2.webp');

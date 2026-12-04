@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lifeActorsAt } from "../../../shared/sector-life";
+import { LIFE_ROAD_CREWS } from "../../../shared/sector-life-routines";
 import { lifeActorPosition } from "../../../shared/sector-life-motion";
 import { WORLD_DAY_MS, WORLD_HOUR_MS } from "../../../shared/world-clock";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
@@ -27,7 +28,9 @@ test("a 720ms-late callback catches authored training motion up before the share
         return { col: pose.col, row: pose.row };
     });
     const expected = targets.map(targetAt => targetAt(sampleAt));
-    assert.deepEqual(expected.map(pose => pose.row), [5, 5], "sample must fall inside the authored row-5 hold");
+    const practiceTiles = LIFE_ROAD_CREWS[9]!.training!;
+    assert.deepEqual(expected, practiceTiles.map(tile => ({ col: tile % 12, row: Math.floor(tile / 12) })),
+        "both scouts must be holding on their authored practice tiles at the sample time");
 
     const states = actors.map(actor => ({ col: actor.restTile % 12, row: Math.floor(actor.restTile / 12) }));
     const navigators = actors.map(() => createSectorNavigator());
@@ -89,4 +92,24 @@ test("a clock jump keeps the physical navigator bounded instead of replaying a w
             `clock jump ${elapsedMs} traversed ${distance} tiles in one frame`);
         assert.equal(result.unconsumedMs, 0, "discard the clock discontinuity rather than replaying it next frame");
     }
+});
+test('a road departure paints its first step at normal speed after the requested facing is ready', () => {
+    const start = {col: 3, row: 4};
+    const goal = {col: 3, row: 2};
+    let ready = false;
+    const advance = (elapsedMs: number) => advanceAuthoredGroundMotion({
+        position: start, targetAt: () => goal, navigate: (_, target) => target,
+        elapsedMs, now: 1000, maxStepMs: 16, speed: 120 / 90,
+        canDepart: (dx, dy, speed) => {
+            assert.equal(dx, 0);
+            assert.ok(dy < 0);
+            assert.equal(speed, 120 / 90);
+            return ready;
+        },
+    });
+    const cold = advance(160);
+    assert.deepEqual(cold.position, start);
+    assert.equal(cold.unconsumedMs, 0);
+    ready = true;
+    assert.equal(advance(16).position.row, start.row - (120 / 90) * .016);
 });

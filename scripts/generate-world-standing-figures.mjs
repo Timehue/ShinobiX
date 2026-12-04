@@ -1,17 +1,19 @@
-/** Run with node --import tsx scripts/generate-world-standing-figures.mjs <staged-models> [output-dir] [--with-cinderhold] [--check]. */
+/** Run with node --import tsx scripts/generate-world-standing-figures.mjs <staged-models> [output-dir] [--with-cinderhold] [--only=kind] [--check]. */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
+import { standingFigureRevision } from './world-standing-revision.mjs';
 
 const client = new URL('../shinobij.client/', import.meta.url);
 const pins = new URL('src/data/sector-models/', client);
 const args = process.argv.slice(2);
 const check = args.includes('--check');
 const withCinderhold = args.includes('--with-cinderhold');
-const [staged, destination] = args.filter(arg => arg !== '--check' && arg !== '--with-cinderhold');
+const selected = new Set(args.filter(arg => arg.startsWith('--only=')).map(arg => arg.slice('--only='.length)));
+const [staged, destination] = args.filter(arg => !arg.startsWith('--'));
 if (!staged) throw Error('Supply the directory containing the staged sector model packages.');
 const output = resolve(destination ?? fileURLToPath(new URL('public/world-figures/v1/', client)));
 const strides = destination ? join(output, 'strides') : fileURLToPath(new URL('art/sector-model-strides/', client));
@@ -51,10 +53,12 @@ async function standingFrame(directory, model) {
 // A browser-native stride is available while the full directional animation streams.
 // Position each sampled frame at the same ground origin used by the model renderer.
 async function strideSheet(directory, model, id) {
-    const width = 96, height = 104, phases = 8;
+    const width = 96, height = model.mapWidth === 1620 ? 128 : 104, phases = 8;
+    const ground = height - 24;
     const sheetWidth = width * phases, sheetHeight = height * 16;
     const sheet = Buffer.alloc(sheetWidth * sheetHeight * 4);
-    for (const [facing, file] of model.styles.A.entries()) {
+    // This fallback has a fixed cell and anchor in 1080-map pixels.
+    for (const [facing, file] of (model.styles1x ?? model.styles).A.entries()) {
         const bank = JSON.parse(gunzipSync(await readObject(directory, file)));
         for (const [gaitIndex, gait] of ['walk', 'run'].entries()) {
             const clip = bank.clips[gait], page = bank.pages[clip.file];
@@ -65,12 +69,23 @@ async function strideSheet(directory, model, id) {
             for (let phase = 0; phase < phases; phase++) {
                 const frame = Math.floor(phase * clip.count / phases), cell = (clip.firstCell ?? 0) + frame;
                 const [ox, oy] = clip.origins[frame];
-                const left = Math.round(48 + ox), top = Math.round(80 + oy);
-                if (left < 0 || top < 0 || left + w > width || top + h > height) throw Error('Stride outside frame: ' + id);
+                const left = Math.round(48 + ox), top = Math.round(ground + oy);
                 const destX = phase * width + left, destY = (facing * 2 + gaitIndex) * height + top;
                 for (let row = 0; row < h; row++) {
                     const start = ((Math.floor(cell / page.cols) * h + row) * decodedPage.width + cell % page.cols * w) * 4;
-                    source.copy(sheet, ((destY + row) * sheetWidth + destX) * 4, start, start + w * 4);
+                    const offset = ((destY + row) * sheetWidth + destX) * 4;
+                    if (top + row >= 0 && top + row < height && left >= 0 && left + w <= width) {
+                        source.copy(sheet, offset, start, start + w * 4);
+                        continue;
+                    }
+                    // Ignore transparent padding outside the fallback cell. Visible art must fit at its ground anchor.
+                    for (let x = 0; x < w; x++) {
+                        const pixel = start + x * 4;
+                        if (source[pixel + 3] === 0) continue;
+                        if (left + x < 0 || left + x >= width || top + row < 0 || top + row >= height)
+                            throw Error(`Visible stride outside frame: ${id} ${facing}/${gait}/${frame} at ${left+x},${top+row}`);
+                        source.copy(sheet, offset + x * 4, pixel, pixel + 4);
+                    }
                 }
             }
         }
@@ -109,27 +124,42 @@ async function generate(kind, directory, version) {
     }
 }
 
-for (const file of (await readdir(pins)).filter(name => name.endsWith('.json'))) {
+const files = (await readdir(pins)).filter(name => name.endsWith('.json'));
+const residents = withCinderhold ? JSON.parse(await readFile(new URL('../shared/cinderhold-world-models.json', client))) : [];
+const names = new Set([...files.map(file => basename(file, '.json')), ...residents.map(({id}) => 'cinderhold-' + id)]);
+for (const name of selected) if (!names.has(name)) throw Error('Unknown standing figure: ' + name);
+for (const file of files) {
     const kind = basename(file, '.json');
+    if (selected.size && !selected.has(kind)) continue;
     const pin = JSON.parse(await readFile(new URL(file, pins)));
     await generate(kind, join(staged, kind), pin.manifestSha256);
 }
 if (withCinderhold) {
-    const residents = JSON.parse(await readFile(new URL('../shared/cinderhold-world-models.json', client)));
-    const versions = {};
+    const index = new URL('src/data/cinderhold-standing-ids.json', client);
+    const versions = selected.size && !destination ? JSON.parse(await readFile(index)) : {};
     if (!check) await mkdir(strides, { recursive: true });
     for (const { id, assetId, version } of residents) {
+        if (selected.size && !selected.has('cinderhold-' + id)) continue;
         const directory = join(staged, 'players', assetId);
         await generate('cinderhold-' + id, directory, version);
         versions[id] = await strideSheet(directory, JSON.parse(await readObject(directory, version + '.json')), id);
     }
     if (!destination) {
-        const index = new URL('src/data/cinderhold-standing-ids.json', client);
         const ids = JSON.stringify(versions, Object.keys(versions).sort()) + '\n';
         if (check) {
             if ((await readFile(index, 'utf8')).trimEnd() !== ids.trimEnd()) throw Error('Stale Cinderhold standing figure index');
         } else {
             await writeFile(index, ids);
         }
+    }
+}
+
+if (!destination) {
+    const index = new URL('../shared/world-standing-revision.json', client);
+    const revision = await standingFigureRevision(output);
+    if (check) {
+        if (JSON.parse(await readFile(index, 'utf8')) !== revision) throw Error('Stale standing figure revision');
+    } else {
+        await writeFile(index, JSON.stringify(revision) + '\n');
     }
 }

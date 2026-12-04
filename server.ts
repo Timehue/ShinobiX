@@ -71,6 +71,7 @@ import { publicErrorPayload, securityHeaders } from './api/_http-security.js';
 import { evaluateLaunchControl, presenceStateJobsDisabled } from './api/_launch-controls.js';
 import { captureExpressException } from './api/_sentry-context.js';
 import { sanitizeSentryEvent } from './shared/observability-sanitize.js';
+import { worldStandingFigureUrl } from './shared/world-standing-figure.js';
 import { LEGACY_ITEM_ART } from './shared/legacy-item-art.js';
 import { chronicleLegacyArtRedirect } from './shared/chronicle-legacy-art.js';
 import {
@@ -1047,7 +1048,7 @@ app.get('/portraits/cinematic/coast/brinejaw-v1.webp', (_req, res) => {
 // Open settlement tabs can still request the former local starter poses.
 for (const kind of ['starter-one', 'starter-two']) {
     app.get('/coast-map/residents/' + kind + '.webp', (_req, res) => {
-        res.redirect(302, '/world-figures/v1/' + kind + '.webp');
+        res.redirect(302, worldStandingFigureUrl(kind));
     });
 }
 

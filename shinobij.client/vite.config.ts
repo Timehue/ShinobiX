@@ -14,6 +14,7 @@ import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
 const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]> = [
     // The journal, mission lists and walkable map landmarks are opened on demand.
     ['/src/lib/hollow-rifts.ts', ['REPEAT_REPORTS', 'FIRST_CLEAR_REACTIONS']],
+    ['/src/data/hollow-gate-flavor.ts', ['hollowGateFlavorPool', 'hollowGateIntroPages']],
     ['/src/lib/vn-presentation.ts', ['ASHEN_CHAPTER']],
     ['/src/lib/hunt-encounter.ts', ['SIGNS']],
     ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
@@ -35,7 +36,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/vn-retired-backgrounds.ts', ['groups']],
     ['/src/lib/vn-storywide-direction.ts', ['SIDE_STORY_ENVIRONMENTS', 'STORYWIDE_CHARACTER_GENDERS']],
     ['/shared/wick-hollow.ts', ['WICK_HOLLOW_ROWS']],
-    ['/shared/pet-tactics-kits.ts', ['PET_TACTICS_KITS']],
     ['/src/data/pet-evolutions.ts', ['LINE_COPY']],
     ['/src/data/pet-config.ts', ['petPvpGear', 'petPveGear', 'petCollars', 'petConsumables']],
     ['/src/lib/pet-sfx.ts', ['PET_CUES']],
@@ -89,6 +89,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
+import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
 import { fileURLToPath, URL } from 'node:url';
@@ -187,6 +188,18 @@ const MAX_DEV_IMAGE_CHARS = 3_000_000;
 const MAX_DEV_AVATAR_BYTES = 2 * 1024 * 1024;
 const CLIENT_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_ROOT = path.join(CLIENT_ROOT, 'public');
+// The story portraits and battle cutouts can be edited independently. Share the
+// public URL only while the imported image is exactly the same file.
+const battlePortraits = new Map([
+    ['clan-boss-golem-idle.webp', 'portraits/story-anchor-warden.webp'],
+    ['hunt-ai-moon-serpent-idle.webp', 'portraits/story-sand-wyrm.webp'],
+]);
+function identicalPublicPortrait(names: string[], source: string | Uint8Array): string | undefined {
+    for (const name of names) {
+        const portrait = battlePortraits.get(name);
+        if (portrait && fs.readFileSync(path.join(PUBLIC_ROOT, portrait)).equals(Buffer.from(source))) return portrait;
+    }
+}
 const PUBLIC_AUTHORING_PREFIXES = [
     'pet-models/qa',
     'pet-models/sources',
@@ -574,6 +587,18 @@ export default defineConfig({
             transform(source, id) {
                 const file = id.split('?')[0].replace(/\\/g, '/');
                 if (file.endsWith('/shared/legacy-card-sources.ts')) return { code: packStaticCatalog(source, 'CHRONICLE_LEGACY_SOURCES', CHRONICLE_LEGACY_SOURCES), map: null };
+                if (file.endsWith('/shared/sector-floor-layouts.ts')) {
+                    // Independent exports let the browser keep short image URL versions while
+                    // validation tools can still import the complete painting fingerprints.
+                    const registry = path.resolve(CLIENT_ROOT, '../shared/sector-floor-layout-data.json');
+                    this.addWatchFile(registry);
+                    const data = JSON.parse(sectorRuntimeData(fs.readFileSync(registry, 'utf8')));
+                    const tables = { SECTOR_FLOOR_LAYOUTS: data.layouts, FLOOR_ART_SHA256: data.floors,
+                        LANDMARK_ART_SHA256: data.landmarks, FLOOR_ART_VERSIONS: artVersions(data.floors),
+                        LANDMARK_ART_VERSIONS: artVersions(data.landmarks) };
+                    return { code: Object.entries(tables).reduce((code, [name, value]) =>
+                        packStaticCatalog(code, name, value), source), map: null };
+                }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
                 // Literal geography tables grew with Cinderhold (2026-11-08); ship them packed.
                 const literalTables = STATIC_LITERAL_TABLES.find(([suffix]) => file.endsWith(suffix));
@@ -1500,7 +1525,7 @@ export default defineConfig({
                 // repeat throughout JS/CSS. Keep identity/portrait filenames.
                 // Keep content hashes and manifest source mappings with short
                 // prefixes, preserving immutable caching and standalone HUD CSS names.
-                assetFileNames: (asset) => asset.originalFileNames.some((name) => /\/assets\/fx\/[^/]+\/[^/]+\.png$/.test(name.replace(/\\/g, '/')))
+                assetFileNames: (asset) => identicalPublicPortrait(asset.names, asset.source) ?? (asset.originalFileNames.some((name) => /\/assets\/fx\/[^/]+\/[^/]+\.png$/.test(name.replace(/\\/g, '/')))
                     ? 'assets/f-[hash][extname]'
                     : asset.originalFileNames.some((name) => {
                         const source = name.replace(/\\/g, '/');
@@ -1517,7 +1542,7 @@ export default defineConfig({
                         : asset.names.some((name) => name.endsWith('.css'))
                             && !asset.names.some((name) => /^(?:index|battle-skin|chronicle-duel|profile-skin|landing-home)\.css$/.test(name))
                             ? 'assets/s-[hash][extname]'
-                    : 'assets/[name]-[hash][extname]',
+                    : 'assets/[name]-[hash][extname]'),
                 chunkFileNames: (chunk) => chunk.name.endsWith('-vendor')
                     ? 'assets/[name]-[hash].js'
                     : 'assets/c-[hash].js',

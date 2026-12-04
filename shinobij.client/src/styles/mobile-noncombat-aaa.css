@@ -376,7 +376,7 @@
   .app-shell[data-ui-mode="noncombat"] .mobile-bottom-nav {
     gap: 4px;
     background:
-      linear-gradient(180deg, rgba(18, 27, 37, 0.96), rgba(5, 9, 14, 0.99)),
+      linear-gradient(180deg, var(--sj-surface), var(--sj-background)),
       var(--sj-surface-low);
     border-block-start: 1px solid color-mix(in srgb, var(--sj-gold) 34%, transparent);
     box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.42);
@@ -408,7 +408,7 @@
   .app-shell[data-ui-mode="noncombat"] .mobile-nav-btn[aria-current="page"] {
     border-color: color-mix(in srgb, var(--village-accent, var(--sj-spirit)) 42%, transparent);
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--village-accent, var(--sj-spirit)) 17%, transparent), transparent),
+      linear-gradient(180deg, color-mix(in srgb, var(--sj-gold) 14%, transparent), transparent),
       rgba(255, 255, 255, 0.025);
     color: var(--sj-text-primary);
   }
@@ -448,9 +448,9 @@
       calc(24px + env(safe-area-inset-bottom, 0px))
       max(12px, env(safe-area-inset-left, 0px));
     background:
-      radial-gradient(circle at 82% 4%, color-mix(in srgb, var(--sj-spirit) 13%, transparent), transparent 30%),
+      radial-gradient(circle at 82% 4%, color-mix(in srgb, var(--sj-gold) 7%, transparent), transparent 30%),
       radial-gradient(circle at 0 100%, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 36%),
-      linear-gradient(165deg, #0b1118, #070b10 54%, #101016);
+      linear-gradient(165deg, var(--sj-surface-low), var(--sj-background) 54%, var(--sj-void));
     overscroll-behavior: contain;
   }
 
@@ -460,7 +460,7 @@
     z-index: 4;
     margin: 0 -2px 10px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 2px 10px;
-    background: linear-gradient(180deg, rgba(8, 13, 19, 0.99) 70%, rgba(8, 13, 19, 0.86));
+    background: linear-gradient(180deg, var(--sj-background) 70%, color-mix(in srgb, var(--sj-background) 92%, transparent));
     backdrop-filter: blur(14px);
   }
 
@@ -512,13 +512,14 @@
     border-radius: 9px;
     font-size: 15px;
     text-align: start;
+    background: linear-gradient(135deg, var(--sj-surface), var(--sj-surface-low));
   }
 
   body:not(.in-battle) .mobile-menu-btn[aria-current="page"] {
     border-color: var(--menu-accent);
     background:
-      linear-gradient(90deg, var(--menu-accent-glow), transparent 68%),
-      rgba(18, 28, 39, 0.98);
+      linear-gradient(90deg, color-mix(in srgb, var(--sj-gold) 12%, transparent), transparent 68%),
+      var(--sj-surface);
     box-shadow: inset 3px 0 0 var(--menu-accent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 

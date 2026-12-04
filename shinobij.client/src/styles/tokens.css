@@ -53,21 +53,22 @@
      These sj-* tokens are the public contract for new work. The legacy token
      names below resolve to the same system so migrated and unmigrated screens
      can coexist while the rollout continues. */
-  --sj-void: #080b0f;
-  --sj-background: #0d1218;
-  --sj-surface-low: #121820;
-  --sj-surface: #18212b;
-  --sj-surface-high: #202c38;
-  --sj-surface-raised: #293744;
+  /* Neutral charcoal keeps painted locations and gameplay accents legible. */
+  --sj-void: #0c0b0b;
+  --sj-background: #131212;
+  --sj-surface-low: #1a1919;
+  --sj-surface: #222020;
+  --sj-surface-high: #2b2828;
+  --sj-surface-raised: #373230;
 
   --sj-border-faint: rgba(221, 230, 236, 0.08);
   --sj-border-soft: rgba(221, 230, 236, 0.14);
   --sj-border-strong: rgba(221, 230, 236, 0.25);
 
   --sj-text-primary: #f0ede5;
-  --sj-text-secondary: #b7c0c8;
-  --sj-text-muted: #7f8c98;
-  --sj-text-disabled: #56616b;
+  --sj-text-secondary: #cec7bc;
+  --sj-text-muted: #a9a29a;
+  --sj-text-disabled: #847e77;
 
   --sj-gold: #d1a758;
   --sj-gold-bright: #e6c477;

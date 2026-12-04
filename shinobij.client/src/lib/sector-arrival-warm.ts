@@ -8,6 +8,7 @@ import { loadSectorModel, sectorModelFolder } from "./sector-model-manifest";
 import { prefetchSectorPresentation, sectorPlayerGaitsOn, worldModelArtBase } from "./sector-obstacles";
 import { wandererAvatar } from "./wanderer-art";
 import { warmLifePainting, warmWorldFloors } from "./world-floor-warm";
+import { sectorSpriteCost } from "./sector-model-tier";
 
 const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarImage || wandererAvatar(person.avatarKey));
 
@@ -15,7 +16,7 @@ const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarIma
  * Decode one figure's first frame ahead of its mount: manifest, the front
  * facing's index, and its standing page. Every step lands in a shared cache the
  * mounted figure reads, at warm-up priority, so a real figure's page always goes
- * first. Returns the decoded bytes it used (0 when it stopped short).
+ * first. Returns its share of the 1080-resolution warm-up budget.
  */
 async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number): Promise<number> {
     const revision = figure.equipped?.version ?? revisions[figure.kind];
@@ -27,10 +28,10 @@ async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number
     const bank = await delivery.loadFacing(folder, model.packed.styles[figure.style][0]!, 2);
     const page = bank.idle?.page;
     if (!page) return 0;
-    const bytes = page.cell[0]! * page.cell[1]! * page.cols * Math.ceil(page.frames / page.cols) * 4;
+    const bytes = sectorSpriteCost(page.cell[0]! * page.cell[1]! * page.cols * Math.ceil(page.frames / page.cols) * 4,model.mapWidth);
     if (bytes > budget) return 0;
     // Released at once: the page stays in the shared cache until a figure takes it.
-    (await delivery.loadPackedImage(folder, page, 2)).release();
+    (await delivery.loadPackedImage(folder, page, 2,model.mapWidth)).release();
     return bytes;
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import type { Pet } from '../src/types/pet';
 
 // This spec inspects the seal animation itself, so keep its full motion timing.
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
@@ -40,7 +41,12 @@ const wild = {
     tutorial: true, seals,
 };
 
-async function boot(page: Page, succeeds = true) {
+type CaptureReward = { destination: 'roster' | 'sanctuary'; pet: Partial<Pet> & Pick<Pet, 'id' | 'name'> };
+
+async function boot(page: Page, succeeds = true, reward: CaptureReward = {
+    destination: 'roster',
+    pet: { id: 'standard-1-17500000', name: 'Moonfang', trait: 'Loyal' },
+}) {
     await page.route('**/api/pet/wild-binding', async (route) => {
         const body = route.request().postDataJSON() as { action: string };
         const captured = body.action === 'capture';
@@ -51,8 +57,8 @@ async function boot(page: Page, succeeds = true) {
             } : { ...wild, tutorial: succeeds },
             ...(captured ? {
                 capture: { success: succeeds, chance: succeeds ? 100 : 38, sealId: 'beast-seal-reinforced',
-                    replayed: false, destination: succeeds ? 'roster' : null,
-                    pet: succeeds ? { id: 'standard-1-17500000', name: 'Moonfang', trait: 'Loyal' } : null },
+                    replayed: false, destination: succeeds ? reward.destination : null,
+                    pet: succeeds ? reward.pet : null },
                 character: { name: 'BindingQA', pets: [], itemStacks: [] }, _saveVersion: 2,
             } : {}),
         }) });
@@ -92,6 +98,9 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         await page.waitForTimeout(950);
         await page.screenshot({ path: testInfo.outputPath('seal-impact.png') });
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
+        const actor = page.locator('.wild-binding-model[data-ready="true"] canvas');
+        await expect(actor).toHaveAttribute('data-preview-model', /standard-1\.glb/);
+        await expect.poll(async () => Number(await actor.getAttribute('data-preview-time'))).toBeGreaterThan(0);
         await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await expect(page.getByTestId('pet-showdown-root')).toHaveAttribute('inert', '');
@@ -100,19 +109,71 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         const viewportWidth = page.viewportSize()?.width ?? 0;
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
         expect(overflow, `binding screen overflows ${viewportWidth}px viewport`).toBe(false);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(async () => {
+            const before = await actor.getAttribute('data-preview-time');
+            await page.waitForTimeout(200);
+            return before === await actor.getAttribute('data-preview-time');
+        }).toBe(true);
+        await actor.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+        const fallback = page.locator('.wild-binding-actor-sheet');
+        await expect(fallback).toHaveAttribute('src', '/pet-capture/standard-1.webp');
+        await expect.poll(() => fallback.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect(fallback).toHaveCSS('animation-name', 'none');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect(fallback).toHaveCSS('animation-name', 'bind-companion-idle');
+        await page.getByRole('button', { name: 'Continue' }).click();
+        await expect(page.locator('body')).toHaveAttribute('data-resolved', 'true');
+});
+
+test('a Sanctuary capture without WebGL shows the awarded chromatic form and follows reduced motion', async ({ page }) => {
+    await page.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
+            if (/webgl/i.test(args[0])) return null;
+            return original.apply(this, args);
+        } as typeof original;
+    });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await boot(page, true, { destination: 'sanctuary', pet: {
+        id: 'mythic-0-1700000000000', templateId: 'mythic-0', name: 'Eclipse Kitsune',
+        trait: 'Aggressive', rarity: 'mythic', paletteVariantId: 'chromatic',
+    } });
+    await page.getByRole('button', { name: 'Face the wild pet' }).click();
+    for (let step = 0; step < 2; step++) await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ }).click();
+    const result = page.getByRole('dialog', { name: 'Binding result' });
+    await expect(result.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
+    await expect(result.getByText('Eclipse Kitsune', { exact: true })).toBeVisible();
+    await expect(result.getByText('Joined your Sanctuary.')).toBeVisible();
+    const sheet = result.locator('.wild-binding-actor[data-chromatic] img');
+    await expect(sheet).toHaveAttribute('src', '/pet-capture/mythic-0.webp');
+    await expect.poll(() => sheet.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
+    await expect(sheet).toHaveCSS('animation-name', 'none');
+    const frameRatio = await sheet.evaluate(img => img.getBoundingClientRect().width / img.parentElement!.getBoundingClientRect().width);
+    expect(frameRatio).toBeCloseTo(4, 2);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(sheet).toHaveCSS('animation-name', 'bind-companion-idle');
+    await expect(result.locator('.wild-binding-model')).toHaveCount(0);
+    await result.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('body')).toHaveAttribute('data-resolved', 'true');
 });
 
 test('a failed seal releases the wild pet and returns to the arena', async ({ page }, testInfo: TestInfo) => {
     await boot(page, false);
+    // Hold the battle intro until the seal panel is open, even on a busy renderer.
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     let turnRequests = 0;
     await page.route('**/api/pet/wild-binding', async (route) => {
         if ((route.request().postDataJSON() as { action: string }).action === 'turn') turnRequests++;
         await route.fallback();
     });
-    await page.getByRole('button', { name: 'Face the wild pet' }).click();
-    await page.getByRole('button', { name: /Bind · 35% Resolve/ }).click();
+    await page.getByRole('button', { name: 'Face the wild pet' }).press('Enter');
+    await page.getByRole('button', { name: /Bind · 35% Resolve/ }).press('Enter');
     const bindButton = page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ });
     await expect(bindButton).toBeDisabled();
+    await page.clock.resume();
     await expect(page.locator('.showdown-vs-intro')).toHaveCount(0);
     await expect(bindButton).toBeEnabled();
     await bindButton.click();
@@ -156,6 +217,7 @@ test('capture retires its effects and repeated encounters release WebGL canvases
         await page.getByRole('button', { name: 'Continue' }).first().click();
         await page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ }).click();
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
+        await expect(page.locator('.wild-binding-model[data-ready="true"] canvas')).toBeVisible();
         await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await page.evaluate(() => (window as Window & { __wildBindingQa: { unmount(): void } }).__wildBindingQa.unmount());

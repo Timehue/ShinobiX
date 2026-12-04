@@ -39,17 +39,18 @@
     }
   ],
   "changedOutside": 0,
-  "baseSha256": "8ec543caa2385420c3be5aaf0f120aae56407db48498f200b9d530a780c3d380",
+  "baseSha256": "90b133025542a49038780c401987be313dfb74b7073b4d71cae2a09d2b665466",
   "sourceHashes": {
     "unlit": "ae6e59b5eea3461a3ca6380a71ffef5d3b7ef7e0e6cf541a1dbab739350d2429",
     "lit": "5a22def310c088664e15462e1e6f504382e4b82dd722027df2d65de916c2e053"
   },
-  "deliveredSha256": "c7aee11ff687ae5bd6359fd184c92861d5a030610f24e7c888b883be3e32b9d2",
-  "bytes": 245252,
+  "deliveredSha256": "71dc7c3a415fe7850134c4a6a688e7347a15baf3d19264f6044b171486a65516",
+  "bytes": 243430,
   "prompts": "output/living-world/regional-shrine-image-prompts.json",
   "visualReview": "passed: full-floor and actual desktop/phone scene review; authored keeper/visitor posts leave the painted lamps and walking approach clear",
   "evidence": [
     "output/living-world/browser/desktop-regional-shrine-tide-radiant.png",
     "output/living-world/browser/phone-regional-shrine-tide-radiant.png"
-  ]
+  ],
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

@@ -1613,6 +1613,19 @@ const AUDIT_2026_11_29_JS_CSS_FAIL_BYTES = HALL_LADDER_JS_CSS_FAIL_BYTES + 3 * 1
 // nothing safe: dead CSS is exhausted, the duplicate rules are deliberate overrides, and
 // unused exports are already tree-shaken. The owner approved "a +1 KB step". Revert to drop it.
 const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024;
+// 2026-12-03: Keeper's Path as the Card Hall's game mode (the entrance card shows the
+// route, the run in progress and the record; the path gains Oaths, elite boons, Second
+// Wind, a score and a Keepers-ahead row). With the production settings the branch read
+// 9,986,288 B, 4,741 B over the 9,981,547 B limit, while main had 324 B left. The owner
+// was shown the figure and approved the raise ("Raise", a named 6 KiB step). The same day
+// the run screen became a drawn path (every act's stops, links and Keepers up front) and
+// three blessings that set the board were added; that read 9,989,787 B after trimming,
+// 2,096 B over the 6 KiB step. The owner was shown what cutting would remove and approved
+// "Raise it to 8 KiB". More style trims then brought it to 9,989,607 B, 132 B under. All
+// of it loads only inside the Card Hall; the startup gate is unchanged. It stacks on the
+// Building Activities step below, which landed on main first from the same base. Merged
+// with that main (47b8c8b9d1) and with redundant button rules removed, it reads
+// 9,995,781 B, 102 B under. Revert its line to drop it.
 // 2026-11-30 HEADROOM PASS: the first step DOWN. With the image's VITE_* env main
 // 97338d1dc4 read 9,980,216 B, 7,235 B under the 9,987,451 B the steps above add up to.
 // Two trims, neither of which changes what any screen does, took about 26 KB out:
@@ -1628,13 +1641,23 @@ const ROSTER_DELTA_JS_CSS_FAIL_BYTES = AUDIT_2026_11_29_JS_CSS_FAIL_BYTES + 1024
 // (about 19 KB, up from 7.2 KB). It is subtracted from the largest step so that a later
 // approved step still stacks on top of it. A future trim should grow this number.
 const HEADROOM_PASS_TRIM_BYTES = 10_000;
+// Six world-map counter activities measure 9,987,604 B with the CI build settings.
+// The approved 6 KiB allocation covers the 6,057 B above the prior ceiling.
+const BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 6 * 1024;
+// Keeper's Path game mode: the owner-approved 8 KiB step (see the 2026-12-03 note above).
+const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Tempest Crown, the wider Warden burst and pet cast origins measure 9,997,066 B with the CI
+// build settings, 1,183 B above the prior ceiling. Owner-approved 2 KiB step (2026-12-04).
+const TEMPEST_CROWN_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 2 * 1024;
 // 2026-12-01 CLAN OBJECTIVES (docs/clan-objectives-plan.md, Phase 1): the objective card on
 // the Clan Hall Overview (three bars, donations, contributor board, finale lobby and fight).
 // With the production settings it adds 8,555 B (9,985,736 B against 9,981,547 B) after a
 // 4.3 KB trim: the server sends the display text so the card imports no catalog, and its
 // CSS uses short class names. All of it loads with the Clan Hall; the startup graph does
 // not change. The owner approved "Raise cap ~8 KiB" (CLAN_OBJECTIVES). Revert to drop it.
-const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Merged with main (Building Activities, Keeper's Path, Tempest Crown), the clan steps
+// stack on TEMPEST_CROWN, the last step main landed first from the same base.
+const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 8 * 1024;
 // 2026-12-02 CLAN OBJECTIVES Phases 2-3: the Legendary Blade panel, Guard and ally
 // heal/shield in the tower command bar, the clan jutsu and the inventory Scroll slot
 // (components/ClanScrollSlot.tsx). With the production settings they came to about 3.5 KB
@@ -1687,7 +1710,8 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     NPC_ARRIVAL_LAYER_JS_CSS_FAIL_BYTES,
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
-    HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES,
+    HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
+    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;

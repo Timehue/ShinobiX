@@ -7,6 +7,41 @@ import {isWalkableTile} from './sector-walk-mask';
 const start=200*LIFE_WINDOW_MS,now=start+60_000;
 function secured(){let state=advanceLifeEvent(2,null,200,0,'Test Ninja',now).state;return advanceLifeEvent(2,state,200,1,'Test Ninja',now+1000).state;}
 
+test('all three dock posts walk without help and hand off continuously when the bundles are secured',()=>{
+ const state=advanceLifeEvent(2,null,200,0,'Helper',now).state;
+ const cast=(s:typeof state,t:number)=>{
+  const scene=dockShipmentScene(s,t,LIFE_WINDOW_MS,LIFE_ACTIVE_MS);
+  return [...scene.actors,scene.worker];
+ };
+ const waiting=cast(state,now);
+ for(const [i,home] of [S.merchant,S.guard,S.dock].entries()){
+  const positions=new Set<number>();
+  for(let t=now;t<now+24_000;t+=250){
+   const pos=lifeActorPosition(2,waiting[i],t);
+   assert.equal(pos.row,Math.floor(home/12));
+   assert(Math.abs(pos.col-home%12)<=1);
+   positions.add(pos.col);
+  }
+  assert(positions.size>5,'walks near post '+home);
+ }
+ for(let t=now;t<now+21_000;t+=250){
+  const helped=advanceLifeEvent(2,state,200,1,'Helper',t).state;
+  const active=cast(helped,t);
+  for(let i=0;i<3;i++){
+   const before=lifeActorPosition(2,waiting[i],t);
+   let prev=lifeActorPosition(2,active[i],t);
+   assert.equal(prev.col,before.col);assert.equal(prev.row,before.row);
+   for(let dt=100;dt<=10_000;dt+=100){
+    const pos=lifeActorPosition(2,active[i],t+dt);
+    assert(Math.hypot(pos.col-prev.col,pos.row-prev.row)<=.060001,'continuous walking at NPC speed');
+    prev=pos;
+   }
+  }
+  const worker=lifeActorPosition(2,active[2],t+6000);
+  assert.deepEqual(worker,{col:S.worker%12,row:Math.floor(S.worker/12),walking:false});
+ }
+});
+
 test('legacy completed road checks cannot invent recovered goods or acknowledge a forged helper',()=>{
  const raw={window:200,step:3,updatedAt:now,contributors:['Old Helper']};
  const view=lifeSceneView(2,parseLifeState(raw,now),now,'clear');assert.equal(view.step,0);assert.equal(view.scenario,DOCK_SHIPMENT_SCENARIO);assert.equal(view.painting,P.spilled);assert.deepEqual(view.contributors,[]);
@@ -37,7 +72,8 @@ test('every arrival, delivery, guard return and onward departure follows adjacen
  const state=secured(),scene=dockShipmentScene(state,now,LIFE_WINDOW_MS,LIFE_ACTIVE_MS);
  const actors=[...scene.actors,{...scene.actors[0],id:'worker',...scene.worker}];
  for(const actor of actors){
-  const frames=actor.motion!.frames;for(const [i,[at,tile]] of frames.entries()){
+  const motion=actor.motion!;
+  for(const frames of [motion.frames,...(motion.loops??[]).map(loop=>loop.frames)])for(const [i,[at,tile]] of frames.entries()){
    assert(isWalkableTile(2,tile),`${actor.id}: ${tile}`);assert.notEqual(tile,S.cargo);
    if(i){const prev=frames[i-1];assert.ok(at>=prev[0]);assert.ok(Math.abs(tile%12-prev[1]%12)+Math.abs(Math.floor(tile/12)-Math.floor(prev[1]/12))<=1,`${actor.id}: ${prev[1]} -> ${tile}`);}
   }

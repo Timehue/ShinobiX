@@ -55,10 +55,8 @@ function claimedTiles(sector: number): Set<number> {
         }
         claimed.add(layout.village.approach);
     }
-    // Every painted building (B in the mask), including registry ones such as
-    // the Flower-Pickers' Shelter: a figure rising over its roof takes its taps.
-    // Each mask row is GRID cells wide, so a cell's place in the joined mask is its tile.
-    [...layout.mask.join('')].forEach((cell, tile) => cell === 'B' && claimed.add(tile));
+    // Roofs and timber palisades keep their tiles even while the boss walks past.
+    [...layout.mask.join('')].forEach((cell, tile) => (cell === 'B' || cell === 'P') && claimed.add(tile));
     for (const exit of layout.exits ?? []) claimed.add(exit.tile);
     // A gathering spot's approach is where players tap to walk; the boss's
     // footprint would take that tap and open the queue instead.
@@ -86,6 +84,8 @@ const MIN_ROW = 3;
 export type WorldBossGround = Readonly<{
     /** Open ground for the whole figure and its name (see worldBossSectorTile). */
     roomy: (tile: number) => boolean;
+    /** The full figure fits the terrain and its three tap tiles are available. */
+    fitsAtRest: (tile: number) => boolean;
     /** Unclaimed walkable ground with the figure's head on the board. */
     standable: (tile: number) => boolean;
     /** No gathering spot or story marker under the figure or its name. */
@@ -116,11 +116,11 @@ export function worldBossGround(sector: number, isWalkable: (tile: number) => bo
     };
     // The whole body box (three wide, three tall) on open ground, so on a phone,
     // where the figure is drawn wider than three tiles, it still clears walls.
-    const bodyOpen = (tile: number) => {
+    const bodyOpen = (tile: number, available: (candidate: number) => boolean) => {
         const col = tile % GRID;
         if (col === 0 || col === GRID - 1) return false;
         for (let dr = -2; dr <= 0; dr += 1) for (let dc = -1; dc <= 1; dc += 1) {
-            if (!open(tile + dr * GRID + dc)) return false;
+            if (!available(tile + dr * GRID + dc)) return false;
         }
         return true;
     };
@@ -132,7 +132,10 @@ export function worldBossGround(sector: number, isWalkable: (tile: number) => bo
     };
     return {
         roomy: tile => row(tile) >= MIN_ROW && row(tile) < GRID - 1
-            && bodyOpen(tile) && open(tile + GRID) && bodyClear(tile),
+            && bodyOpen(tile, open) && open(tile + GRID) && bodyClear(tile),
+        fitsAtRest: tile => row(tile) >= MIN_ROW && row(tile) < GRID - 1
+            && bodyOpen(tile, isWalkable) && open(tile + GRID) && bodyClear(tile) && clearOfExits(tile)
+            && open(tile) && open(tile - GRID) && open(tile - 2 * GRID),
         standable: tile => row(tile) >= MIN_ROW && open(tile),
         clear: bodyClear,
         clearOfExits,
@@ -143,6 +146,7 @@ export function worldBossGround(sector: number, isWalkable: (tile: number) => bo
 
 function bestOf(ground: WorldBossGround, order: readonly number[]): number {
     return order.find(ground.roomy)
+        ?? order.find(ground.fitsAtRest)
         ?? order.find(ground.standable)
         ?? order.find(tile => ground.walkable(tile))
         ?? order[0]!;
@@ -156,8 +160,9 @@ function bestOf(ground: WorldBossGround, order: readonly number[]): number {
  * left, right and below and the two tiles its body rises into are walkable too,
  * clear of structures, village gates, road exits and gathering approaches, and
  * whose body (three tiles wide, three tall) and name row cover no gathering
- * spot or story field marker. Nearest the board's centre wins. A cramped sector relaxes to
- * its feet alone, then to any walkable tile.
+ * spot or story field marker. Nearest the board's centre wins. In a cramped
+ * sector the shoulders may extend over a walkable approach while the central
+ * tap tiles stay free. Smaller clearings fall back to standing room.
  */
 export function worldBossSectorTile(sector: number, isWalkable: (tile: number) => boolean): number {
     return bestOf(worldBossGround(sector, isWalkable), ORDER);

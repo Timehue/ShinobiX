@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {cellCentre, sectorGridSpacing} from '../lib/sector-marker.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -30,6 +31,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
     const schedule = (fn: (at: number) => void) => { const id = ++nextId; queue.set(id, fn); return id; };
     const life = routine ? { id: 'resident', name: 'Resident', restTile: 64, activity: 'rest' } : undefined;
     const context = {
+        cellCentre, sectorGridSpacing,
         useRef(value: unknown) {
             const index = refIndex++;
             return { current: index === 0 ? { parentElement: grid } : index === 1 ? figure : index === 2 ? { style } : value };

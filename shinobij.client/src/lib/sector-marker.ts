@@ -1,3 +1,24 @@
+import type { Biome } from '../types/core';
+
+export const SECTOR_AURA: Record<Biome, string> = {
+    snow: "#cfe8ff", volcano: "#ff8a3d", shadow: "#c9a2ff", forest: "#9bf0a6", central: "#ffe9a6",
+};
+
+/** The cell centre includes the board's actual padding and gap. */
+export function cellCentre(size: number, count: number, n: number, pad: number, gap: number): number {
+    const tile = (size - 2 * pad - (count - 1) * gap) / count;
+    return pad + n * (tile + gap) + tile / 2;
+}
+
+export function sectorGridSpacing(style: CSSStyleDeclaration) {
+    return {
+        padX: parseFloat(style.paddingLeft) || 0,
+        padY: parseFloat(style.paddingTop) || 0,
+        gapX: parseFloat(style.columnGap) || 0,
+        gapY: parseFloat(style.rowGap) || 0,
+    };
+}
+
 /** Shared width in tiles for players and other actors on a sector board. */
 export const SECTOR_MARKER_W = 0.72;
 

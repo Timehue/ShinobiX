@@ -42,7 +42,7 @@ self.onmessage = async event => {
     // Dedicated-worker messages can have an empty origin.
     if (event.origin && event.origin !== self.location.origin) return;
     try {
-        const {cols,frames,cell:[w,h],bytes,encodePng} = event.data;
+        const {cols,frames,cell:[w,h],bytes,bitmap} = event.data;
         const width = cols*w, height = Math.ceil(frames/cols)*h;
         // The same cap the worker publishes under (workers/avatar-model/browser_motion.py ATLAS_BYTES): a page
         // it accepts must never fail to draw here. Real pages peak near 6 MB.
@@ -73,19 +73,29 @@ self.onmessage = async event => {
             for(let n=0;n<tail.extraPictureCount;n++) collect(decoder.getNextPicture());
             if (next !== frames) throw Error('Incomplete atlas');
         } finally { decoder.delete(); }
-        if (encodePng && typeof OffscreenCanvas !== 'undefined') {
+        if (bitmap && typeof OffscreenCanvas !== 'undefined') {
             try {
                 const canvas = new OffscreenCanvas(width,height);
                 const context = canvas.getContext('2d');
                 if (context) {
                     context.putImageData(new ImageData(pixels,width,height),0,0);
-                    const blob = await canvas.convertToBlob({type:'image/png'});
+                    const sheet = canvas.transferToImageBitmap();
                     canvas.width=canvas.height=0;
-                    self.postMessage({blob});
+                    self.postMessage({sheet},{transfer:[sheet]});
                     return;
                 }
+            } catch { /* Try constructing the bitmap directly from the decoded pixels. */ }
+        }
+        // Some phone workers can transfer an ImageBitmap without an OffscreenCanvas.
+        if (bitmap && typeof createImageBitmap === 'function') {
+            let sheet: ImageBitmap | undefined;
+            try {
+                sheet = await createImageBitmap(new ImageData(pixels,width,height));
+                self.postMessage({sheet},{transfer:[sheet]});
+                return;
             } catch {
-                // Keep the pixel path for browsers that cannot encode an offscreen canvas.
+                sheet?.close();
+                // Engines without bitmap transfer still receive the original RGBA buffer.
             }
         }
         self.postMessage({pixels,width,height},{transfer:[pixels.buffer]});

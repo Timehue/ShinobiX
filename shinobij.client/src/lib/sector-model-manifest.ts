@@ -1,7 +1,30 @@
 import type { PackedMotion, SpriteView } from "./sector-pose-delivery";
 import { readSectorModelObject } from "./sector-model-object";
+import { prefersStandardSectorSprites } from "./sector-model-tier";
+import type { SprintStyle } from "./player-model";
 
 export type SectorModel = { mapWidth: number; banks: SpriteView[]; packed?: PackedMotion };
+
+/** Resolve one role's complete transition graph before the stride controller indexes its exits. */
+export function selectSectorGaits(bank: SpriteView, style: SprintStyle, player: boolean): SpriteView {
+    if (!bank["player-walk"] || !bank["player-run"]) {
+        return bank["run"+style] ? {...bank, run:bank["run"+style]!} : bank;
+    }
+    const selected: SpriteView = {idle:bank.idle!};
+    for (const [key,clip] of Object.entries(bank)) {
+        if (key.startsWith("pivot")) selected[key] = clip;
+        if (key.startsWith("player-") !== player || /[BC]$/.test(key)) continue;
+        const name = player ? key.slice(7) : key;
+        const styled = bank[key+style] ?? clip;
+        selected[name] = player ? {
+            ...styled,
+            target:styled.target?.replace(/^player-/,""),
+            source:styled.source?.replace(/^player-/,""),
+            entryGait:styled.entryGait?.replace(/^player-/,""),
+        } : styled;
+    }
+    return selected;
+}
 
 // Least-recently-used: every distinct equipped peer adds a manifest, so a long session in busy sectors
 // must not keep all of them. 96 covers the 53-model roster plus a crowded sector of player models.
@@ -17,19 +40,23 @@ export function sectorModelFolder(artBase: string, kind: string, equippedAssetId
 
 /** One figure manifest, shared by every figure (and every warm-up) that asks for it. */
 export function loadSectorModel(folder: string, revision: string, priority: RequestPriority = "auto"): Promise<SectorModel> {
-    const url = folder + revision + ".json";
+    const standard = prefersStandardSectorSprites();
+    const url = folder + revision + ".json" + (standard ? "#1x" : "");
     const existing = models.get(url);
     if (existing) { models.delete(url); models.set(url, existing); return existing; }
     const request = readSectorModelObject(folder,revision+".json",".json",8*1024**2,priority).then(bytes => {
         const decoded = JSON.parse(new TextDecoder().decode(bytes));
-        if (decoded.mapWidth !== 1080) throw new Error("Invalid sector model scale");
+        if (decoded.mapWidth !== 1080 && decoded.mapWidth !== 1620) throw new Error("Invalid sector model scale");
         if (decoded.format === "sector-motion-v2") {
-            for (const style of ["A", "B", "C"]) {
-                const indexes = decoded.styles?.[style];
-                if (!Array.isArray(indexes) || indexes.length !== 8 || indexes.some(name =>
-                    typeof name !== "string" || !/^[a-f0-9]{64}\.gz$/.test(name))) throw new Error("Invalid motion index");
+            for (const tier of decoded.mapWidth===1620 ? [decoded.styles,decoded.styles1x] : [decoded.styles]) {
+                for (const style of ["A", "B", "C"]) {
+                    const indexes = tier?.[style];
+                    if (!Array.isArray(indexes) || indexes.length !== 8 || indexes.some(name =>
+                        typeof name !== "string" || !/^[a-f0-9]{64}\.gz$/.test(name))) throw new Error("Invalid motion index");
+                }
             }
-            return {mapWidth:decoded.mapWidth, banks:[], packed:decoded};
+            const packed = standard && decoded.mapWidth===1620 ? {...decoded,styles:decoded.styles1x,mapWidth:1080} : decoded;
+            return {mapWidth:packed.mapWidth, banks:[], packed};
         }
         const model: SectorModel = decoded;
         for (const view of model.banks) for (const clip of Object.values(view)) {

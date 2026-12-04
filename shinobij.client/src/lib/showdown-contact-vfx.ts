@@ -44,14 +44,14 @@ export function showdownProjectilePath(fromX: number, fromZ: number, toX: number
 /** Sample the same flight arc at a fixed distance behind its head. Unlike a
  * frame-history trail, its length and curvature survive 30/60/144 Hz playback. */
 export function showdownProjectileSample(
-    path: { fromX: number; fromZ: number; toX: number; toZ: number },
+    path: { fromX: number; fromY?: number; fromZ: number; toX: number; toZ: number },
     progress: number, arc: number, lag = 0,
 ) {
     const length = Math.hypot(path.toX - path.fromX, path.toZ - path.fromZ);
     const p = Math.max(0, Math.min(1, progress) - Math.max(0, lag) / Math.max(0.001, length));
     return {
         x: path.fromX + (path.toX - path.fromX) * p,
-        y: 1.2 + Math.sin(p * Math.PI) * arc,
+        y: 1.2 + ((path.fromY ?? 1.2) - 1.2) * (1 - p) + Math.sin(p * Math.PI) * arc,
         z: path.fromZ + (path.toZ - path.fromZ) * p,
         progress: p,
     };

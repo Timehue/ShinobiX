@@ -102,7 +102,7 @@ export function SunscarFestival({ character, onVersionedCharacter, setCreatorIte
     const caravanUsed = caravan?.lastEntryDay === today;
     return <div className="sunscar-mode sunscar-festival-hub sunscar-hub-refined">
         <BlackMarketCrate reward={bmReveal} onClose={() => setBmReveal(null)} returnFocusRef={brokerButtonRef}/>
-        <header className="sunscar-new-hero" style={{ backgroundImage: 'linear-gradient(90deg, #090f16e8, #090f1620 85%), linear-gradient(0deg, #0c1115, transparent 65%), url(' + festBg + ')' }}>
+        <header className="sunscar-new-hero" style={{ backgroundImage: 'linear-gradient(90deg, #090f16e8, #090f1620 85%), linear-gradient(0deg, var(--sj-background), transparent 65%), url(' + festBg + ')' }}>
             <span className="sunscar-location">The Land of Wind / Sector 54</span>
             <div className="sunscar-hero-copy"><p className="sunscar-eyebrow">Cactus Flats</p><h1>Sunscar Festival</h1><p>Where the desert gathers.</p><span>Race beneath the pennants. Find your fortune beyond the dunes.</span></div>
         </header>

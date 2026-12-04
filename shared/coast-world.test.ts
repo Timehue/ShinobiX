@@ -103,5 +103,18 @@ test('sites are found by id with their sector, and clan plots are where the art 
     assert.deepEqual(COAST_CONTESTABLE_SECTORS, [102, 103, 106, 108, 109, 146]);
 });
 
+test('the Stair Houses occupy their painted terrace and open onto the southern landing', () => {
+    const layout = coastLayout(105)!;
+    const houses = layout.sites['saltstair-houses-105'];
+    assert.deepEqual(houses.footprint, [2, 5, 4]);
+    const [x, y, size] = houses.footprint;
+    for (const row of layout.mask.slice(y, y + size)) {
+        assert.equal(row.slice(x, x + size), 'B'.repeat(size));
+    }
+    assert.equal(houses.approach, 111);
+    assert.equal(houses.returnTile, houses.approach);
+    assert.ok(coastTileWalkable(layout.mask, houses.approach));
+});
+
 /** Update only with the owner's go-ahead: it means a shipped trail moved. */
 const EXIT_FINGERPRINT = 'c3c9c80d87252da5';

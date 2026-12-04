@@ -8,6 +8,7 @@ import { showdownAttackRhythm, showdownCastRelease } from "../lib/pet-showdown-c
 import { showdownBeatProgress } from "../lib/showdown-playback";
 import { showdownActionTargetId, showdownContactEffectKind, showdownProjectilePath } from "../lib/showdown-contact-vfx";
 import { techniquePhase } from "../lib/showdown-move-presentation";
+import { createPetMouthTracker } from "../lib/pet-mouth-anchor";
 import { vfxMoveTint } from "../lib/showdown-vfx-map";
 
 // Continuous surfaces, actual ice/stone fragments and forked bolts carry the
@@ -71,6 +72,7 @@ export function PetShowdownTechniques({ beatRef, posRef, radii, quality, reduced
     const resources = useMemo(() => createResources(Math.min(36, quality.setPieceParticles)), [quality.setPieceParticles]);
     const refs = useRef(resources);
     const { gl, camera, scene } = useThree();
+    const mouthPosition = useMemo(() => createPetMouthTracker(), []);
     useEffect(() => {
         // Submit the bounded, reusable effects before their first attack. compile
         // has no asynchronous polling that could outlive renderer retirement.
@@ -112,13 +114,18 @@ export function PetShowdownTechniques({ beatRef, posRef, radii, quality, reduced
             anchor.current = { at: beat.startedAt, ...path, targetX: target[0], targetZ: target[2] };
         }
         const a = anchor.current;
-        const dx = a.toX - a.fromX, dz = a.toZ - a.fromZ, distance = Math.hypot(dx, dz);
+        const emitted = hero === "jet" || hero === "comet" || (hero === "blade" && ev.delivery === "ranged");
+        const mouth = emitted ? mouthPosition(scene, ev.actorId, beat.startedAt, target[0] - actor[0], target[2] - actor[2]) : undefined;
+        const fromX = mouth?.x ?? a.fromX, fromZ = mouth?.z ?? a.fromZ;
+        const fromY = mouth?.y ?? 1.1;
+        const dx = a.toX - fromX, dz = a.toZ - fromZ, dy = 1.1 - fromY;
+        const distance = Math.hypot(dx, dy, dz);
         const motion = reducedMotion ? .35 : age;
         const strength = ev.super ? 1.2 : 1;
         const tint = vfxMoveTint(ev.element, ev.moveName), element = ["Fire", "Water", "Wind", "Earth", "Lightning"].indexOf(ev.element);
         r.root.visible = true;
-        r.lane.position.set(a.fromX, 1.1, a.fromZ);
-        r.lane.rotation.y = Math.atan2(dx, dz);
+        r.lane.position.set(fromX, fromY, fromZ);
+        r.lane.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0, "YXZ");
         r.impact.position.set(a.targetX, .05, a.targetZ);
         r.impact.scale.setScalar(strength);
         for (const mat of [r.flow, r.shell, r.ribbon, r.mist, r.electric]) {
@@ -232,9 +239,9 @@ export function PetShowdownTechniques({ beatRef, posRef, radii, quality, reduced
             const t = (motion * 2 + i * .618) % 1, angle = i * 2.399;
             const spread = hit ? .4 + t * (snow || quake ? 2.5 : 1.7) : .13 + t * .35;
             const p = hit ? 1 : travel * t;
-            positions.setXYZ(i, a.fromX + dx * p + Math.cos(angle) * spread,
-                hit ? .15 + (firestorm ? t * 3 : snow ? (1 - t) * 2.5 : Math.sin(t * Math.PI) * 1.2) : 1.1 + Math.sin(angle) * spread,
-                a.fromZ + dz * p + Math.sin(angle) * spread);
+            positions.setXYZ(i, fromX + dx * p + Math.cos(angle) * spread,
+                hit ? .15 + (firestorm ? t * 3 : snow ? (1 - t) * 2.5 : Math.sin(t * Math.PI) * 1.2) : fromY + dy * p + Math.sin(angle) * spread,
+                fromZ + dz * p + Math.sin(angle) * spread);
         }
         positions.needsUpdate = true;
         r.pointsMaterial.uniforms.uTint.value.set(snow ? "#d9f4ff" : tint);

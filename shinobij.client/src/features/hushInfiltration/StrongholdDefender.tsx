@@ -21,7 +21,7 @@ export function StrongholdDefender({ portrait, name, caption, size, tileSize, ov
     return <span className="stronghold-hush-station" style={{ width: size, height: size * 1.28 }}>
         <i aria-hidden="true" />
         <WorldStandingFigure className="stronghold-hush" kind={kind || 'patrol'} name={name} />
-        {artBase && kind && <SectorModelFigure key={kind} ref={figure} kind={kind} artBase={artBase} />}
+        {artBase && kind && <SectorModelFigure idleAtPost key={kind} ref={figure} kind={kind} artBase={artBase} />}
         {!overview && <b>{name}<small>{caption}</small></b>}
     </span>;
 }

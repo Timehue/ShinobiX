@@ -16,9 +16,7 @@ import { GameIcon } from './icons/GameIcon';
 import { applySeamMove, dropSeamPeer, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
 import { playerSlug } from '../lib/utils';
 import { playerGaitTilesPerSecond, sectorGaitTilesPerSecond } from '../../../shared/sector-model-motion';
-// Player peers replay at the player pace. The player walk is faster than the
-// authored rate the run/walk split below was tuned on, so it is named outright.
-const peerGait = (rate: number) => rate !== playerGaitTilesPerSecond.walk && rate * 90 > 78 ? 'run' : 'walk';
+import { nearestSectorGait } from '../../../shared/sector-gait-rates';
 
 // `peer` is the record last reconciled; `element`/`x`/`y` the transform last written.
 type Motion = { cursor: WorldPosition; point: PeerWaypoint; points: PeerWaypoint[]; sequence: number;
@@ -37,7 +35,7 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
     return <>{figures.map(({ name, level, sleeping, local, model, starter, style }) => <div key={name}
         ref={node => { if (node) elements.current.set(name, node); else elements.current.delete(name); }}
         className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
-        {artBase && local && !sleeping && <SectorModelFigure kind={starter} accountName={name} equipped={model} style={style} artBase={artBase}
+        {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style)} artBase={artBase}
             ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
         {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
             <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}
@@ -175,7 +173,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                         // missing packet must not restart the authored stop/start graph.
                         const moving = !reduced.matches && peerPoseInMotion(item.lastMovementAt,now);
                         sprite?.place(x,y,width,moving,
-                            peerGait(item.point.rate ?? sectorGaitTilesPerSecond.walk),true);
+                            nearestSectorGait(item.point.rate ?? sectorGaitTilesPerSecond.walk, Boolean(peer.gaitPresentation)),true);
                         if (sprite && (moving || sprite.stop())) animating = true;
                     }
                     // A cold streamed pose can take longer than a short server route. Draw the
@@ -186,7 +184,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                         if (strip && image) {
                             const dx = item.point.x - previous.x, dy = item.point.y - previous.y;
                             const distance = Math.hypot(dx, dy) * 90;
-                            const gait = peerGait(routeRate ?? sectorGaitTilesPerSecond.walk);
+                            const gait = nearestSectorGait(routeRate ?? sectorGaitTilesPerSecond.walk, Boolean(peer.gaitPresentation));
                             const facing = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
                             const model = element.querySelector<HTMLElement>('.sector-model-figure');
                             const native = distance > 0 && !reduced.matches && image.complete && image.naturalWidth > 0 &&
@@ -197,7 +195,9 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                             if (native) {
                                 const phase = Math.floor((item.strideDistance ?? 0) * 8 / (gait === 'walk' ? 32.6 : 72)) % 8;
                                 strip.style.width = (width * 96 / 1080) + 'px';
-                                strip.style.height = (width * 104 / 1080) + 'px';
+                                const cellHeight = image.naturalHeight / 16;
+                                strip.style.height = (width * cellHeight / 1080) + 'px';
+                                strip.style.transform = `translate(-50%, ${(24 / cellHeight - 1) * 100}%)`;
                                 image.style.transform = 'translate(' + (-phase * 12.5) + '%, ' + (-(facing * 2 + Number(gait === 'run')) * 6.25) + '%)';
                                 if (strip.dataset.clip !== gait) strip.dataset.clip = gait;
                                 animating = true;

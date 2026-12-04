@@ -227,6 +227,7 @@ export type TowerSession = {
 /** One VFX plate. `target` is an ACTOR ID on the board (the tower is n-actor,
  *  unlike PvP's fixed p1/p2); tile-anchored plates carry `tiles` instead. */
 export type TowerVfxEvent = {
+    bossBurst?: { element: 'Lightning' | 'Earth'; sourceTile: number; impactTiles: number[] };
     key: string;
     target?: string;
     anchor: "caster" | "target" | "tile" | "area";

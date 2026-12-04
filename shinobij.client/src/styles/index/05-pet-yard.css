@@ -85,41 +85,6 @@
         opacity: 0.45;
     }
 
-.pet-slot-avatar {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: rgba(148,163,184,.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-    .pet-slot-avatar img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-    }
-
-.pet-initials {
-    font-size: 1.6rem;
-    font-weight: 900;
-    color: #fef3c7;
-}
-
-.pet-slot-name {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #f8fafc;
-    text-align: center;
-}
-
-.pet-empty-label {
-    font-size: 0.75rem;
-    color: rgba(148,163,184,.6);
-}
-
 .rarity-standard {
     background: rgba(148,163,184,.25);
     color: var(--text-dim);

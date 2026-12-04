@@ -85,7 +85,13 @@ export function buildWorldBossTeamEncounter(input: {
         visual: worldBossBattleVisual(input.event.bossId),
         armorRawDR: 0.22,
         stats: { taijutsuOffense: 3000, taijutsuDefense: 1550, strength: 1000, speed: 450 },
-        jutsu: [{ id: 'world-boss-quake', name: 'Hollow Quake', type: 'Taijutsu', element: 'Earth', ap: 60, range: 4, effectPower: 90, method: 'AOE_BURST' }],
+        jutsu: [
+            { id: 'world-boss-quake', name: 'Hollow Quake', type: 'Taijutsu', element: 'Earth', ap: 60, range: 4, effectPower: 90, method: 'AOE_BURST' },
+            ...(input.event.bossId === 'hollow-beast' ? [{
+                id: 'storm-crown', name: 'Tempest Crown', type: 'Ninjutsu', element: 'Lightning',
+                ap: 60, range: 4, effectPower: 90, method: 'AOE_BURST', burstRadius: 5, cooldown: 3,
+            }] : []),
+        ],
     };
     const guard: EnemyTemplate = {
         ...structuredClone(requireEnemyTemplate('grunt-brute')),

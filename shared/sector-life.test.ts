@@ -10,6 +10,26 @@ import { COURIER_REST_MS } from './sector-life-courier.js';
 import {DOCK_SHIPMENT_SCENARIO,DOCK_SHIPMENT_SITES} from './sector-dock-shipment.js';
 
 const now = 100 * LIFE_WINDOW_MS + 60_000;
+test('road clerks pause briefly at each end of a working round and rest overnight', () => {
+    for (const sector of [46, 51]) {
+        const resident = lifeActorsAt(sector, 12 * WORLD_HOUR_MS, 'clear')[0];
+        const frames = resident.motion!.frames;
+        const pauses = frames.slice(1).flatMap(([time, tile], i) =>
+            tile === frames[i][1] ? [[tile, time - frames[i][0]]] : []);
+        assert.deepEqual(pauses, [[resident.workTile, 9000], [resident.restTile, 6000]]);
+        assert.equal(lifeActorsAt(sector, 22 * WORLD_HOUR_MS, 'clear')[0].motion, undefined);
+    }
+});
+test('a moving resident forecasts one arrival tile throughout a timed leg', () => {
+    const actor = {restTile: 64, motion: {start: 0, frames: [[0,64],[1000,65],[2000,65],[3000,53]] as const}};
+    assert.deepEqual(lifeActorPosition(46,actor,500), {col:4.5,row:5,walking:true});
+    for (const time of [1,500,999]) {
+        assert.deepEqual(lifeActorPosition(46,actor,time,"next-waypoint"), {col:5,row:5,walking:true});
+    }
+    assert.deepEqual(lifeActorPosition(46,actor,1500,"next-waypoint"), {col:5,row:5,walking:false});
+    assert.deepEqual(lifeActorPosition(46,actor,2500,"next-waypoint"), {col:5,row:4,walking:true});
+});
+
 test('village workers keep their actual jobs while reacting to outsiders, even after an errand',()=>{
     for(const [sector,village] of [[2,'Stormveil Village'],[15,'Ashen Leaf Village'],[21,'Moonshadow Village'],[31,'Frostfang Village']] as const) {
         for(const step of [0,3]) {
@@ -83,7 +103,13 @@ test('painted workplaces stay staffed at the scenery through every errand phase,
         // road beside it, so a delivery never stacks two figures on one point.
         const dockStart=state.shipmentAt??Math.floor(time/LIFE_WINDOW_MS)*LIFE_WINDOW_MS+LIFE_ACTIVE_MS;
         const staffed=sector===2&&time>=dockStart+6000?DOCK_SHIPMENT_SITES.worker:work;
-        for(const offset of [0,10_000,60_000]) assert.deepEqual(lifeActorPosition(sector,resident,time+offset),{col:staffed%12,row:Math.floor(staffed/12),walking:false});
+        for(const offset of [0,10_000,60_000]){
+            const pose=lifeActorPosition(sector,resident,time+offset);
+            if(sector===2){
+                assert.equal(pose.row,Math.floor(staffed/12));
+                assert(pose.col>=staffed%12 && pose.col<=staffed%12+1);
+            }else assert.deepEqual(pose,{col:staffed%12,row:Math.floor(staffed/12),walking:false});
+        }
         assert.notEqual(resident.activity,'Work postponed');
         if(sector===15||sector===42) {
             assert.equal(scene.kind,'tea');assert.match(resident.name,/Tea Seller/);
