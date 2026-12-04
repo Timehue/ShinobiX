@@ -87,7 +87,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         {!props.suspended && props.hudLayer}
         <div className="pixel-map walkable-sector-map sector-image-map continuous-world-map" data-tile={space && props.playerTile} data-ground-floor="true" aria-busy={!ready} data-suspended={props.suspended || undefined}>
             <canvas ref={canvas} onKeyDown={event => { if (showLandmarks && event.key === 'Enter') props.inspectTile?.(props.playerTile); }} className={props.suspended ? undefined : "world-terrain-visible"} tabIndex={0}
-                aria-label="World terrain. Hold WASD or arrows to walk; tap a destination or drag to steer." />
+                aria-label="World terrain. Hold WASD or arrows, tap, drag or hold to walk. Scroll or pinch to zoom." />
             <DayNightSky className="on-floor" />
             {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}

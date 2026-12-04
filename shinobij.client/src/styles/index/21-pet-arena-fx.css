@@ -75,51 +75,8 @@
     overflow-y: auto;
 }
 
-/* ── Glow collar aura (pet battles) ─────────────── */
-/* Pulsing halo for a pet with a collar equipped. The color comes from the
-   per-collar --collar-glow custom property (set inline; falls back to gold).
-   Uses filter drop-shadow so it layers on top of the avatar's existing
-   box-shadow rather than replacing it. */
-.pet-battle-avatar.pet-collar-glow {
-    border-color: var(--collar-glow, var(--gold-300));
-    border-width: 4px;
-    /* Persistent base aura (always lit) + a breathing pulse layered on top. */
-    filter: drop-shadow(0 0 12px var(--collar-glow, rgba(253, 224, 71, 0.9))) drop-shadow(0 0 26px var(--collar-glow, rgba(250, 204, 21, 0.7)));
-    animation: pet-collar-glow-pulse 1.6s ease-in-out infinite alternate;
-}
-@keyframes pet-collar-glow-pulse {
-    from { filter: drop-shadow(0 0 11px var(--collar-glow, rgba(253, 224, 71, 0.9)))  drop-shadow(0 0 24px var(--collar-glow, rgba(250, 204, 21, 0.65))); }
-    to   { filter: drop-shadow(0 0 22px var(--collar-glow, rgba(253, 224, 71, 1)))    drop-shadow(0 0 48px var(--collar-glow, rgba(250, 204, 21, 0.85))); }
-}
-
-/* Prismatic collar — cycles the halo through the rainbow. Explicit per-hue
-   drop-shadows (not hue-rotate) so only the glow shifts, never the sprite. */
-.pet-battle-avatar.pet-collar-prismatic {
-    border-color: #ffffff;
-    border-width: 4px;
-    animation: pet-collar-prismatic 3s linear infinite;
-}
-@keyframes pet-collar-prismatic {
-    0%   { filter: drop-shadow(0 0 12px rgba(248,113,113,0.95)) drop-shadow(0 0 30px rgba(248,113,113,0.7)); border-color: rgba(248,113,113,1); }
-    17%  { filter: drop-shadow(0 0 12px rgba(251,191,36,0.95))  drop-shadow(0 0 30px rgba(251,191,36,0.7));  border-color: rgba(251,191,36,1); }
-    34%  { filter: drop-shadow(0 0 12px rgba(163,230,53,0.95))  drop-shadow(0 0 30px rgba(163,230,53,0.7));  border-color: rgba(163,230,53,1); }
-    50%  { filter: drop-shadow(0 0 12px rgba(45,212,191,0.95))  drop-shadow(0 0 30px rgba(45,212,191,0.7));  border-color: rgba(45,212,191,1); }
-    67%  { filter: drop-shadow(0 0 12px rgba(96,165,250,0.95))  drop-shadow(0 0 30px rgba(96,165,250,0.7));  border-color: rgba(96,165,250,1); }
-    84%  { filter: drop-shadow(0 0 12px rgba(192,132,252,0.95)) drop-shadow(0 0 30px rgba(192,132,252,0.7)); border-color: rgba(192,132,252,1); }
-    100% { filter: drop-shadow(0 0 12px rgba(248,113,113,0.95)) drop-shadow(0 0 30px rgba(248,113,113,0.7)); border-color: rgba(248,113,113,1); }
-}
-/* Reduced motion — drop the pulse but keep a strong, persistent static glow. */
-@media (prefers-reduced-motion: reduce) {
-    .pet-battle-avatar.pet-collar-glow,
-    .pet-battle-avatar.pet-collar-prismatic {
-        animation: none;
-        filter: drop-shadow(0 0 16px var(--collar-glow, rgba(253, 224, 71, 0.95))) drop-shadow(0 0 34px var(--collar-glow, rgba(250, 204, 21, 0.75)));
-    }
-}
-
 /* Prismatic collar sparkles — a subtle overlay of tiny dots that drift upward
-   off the pet (in pet battles via .pet-battle-avatar, on the PvE summon orb
-   via .avatar-orb). Two staggered dot sets (::before/::after) each fade in low,
+   off the pet on the PvE summon orb (.avatar-orb). Two staggered dot sets (::before/::after) each fade in low,
    rise, and fade out near the top on offset timers, so particles seem to lift
    off the pet continuously. Dots are positioned in % so they scale to whatever
    element they overlay; the parent's overflow:hidden + border-radius:inherit
@@ -342,97 +299,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .pet-arena-stage-wrap { animation: none; }
-}
-
-.pet-battle-avatar {
-    width: clamp(68px, 7vw, 96px);
-    height: clamp(68px, 7vw, 96px);
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    border-radius: 999px;
-    border: 3px solid var(--blue-400);
-    background:
-        radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.28), transparent 28%),
-        linear-gradient(145deg, rgba(30, 64, 175, 0.95), rgba(15, 23, 42, 0.98) 58%, rgba(2, 6, 23, 1));
-    color: #dbeafe;
-    font-weight: 900;
-    transform: perspective(420px) rotateX(8deg);
-    box-shadow:
-        inset 0 5px 10px rgba(255, 255, 255, 0.2),
-        inset 0 -12px 18px rgba(2, 6, 23, 0.58),
-        0 4px 0 rgba(15, 23, 42, 0.95),
-        0 18px 28px rgba(2, 6, 23, 0.72),
-        0 0 0 5px rgba(96, 165, 250, 0.14);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
-}
-
-.pet-battle-avatar::before {
-    content: "";
-    position: absolute;
-    inset: 6px 9px auto 9px;
-    height: 34%;
-    border-radius: 999px 999px 45% 45%;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), transparent);
-    opacity: 0.55;
-    pointer-events: none;
-    z-index: 2;
-}
-
-/* Cast shadow on the floor — a flattened ellipse pooled below the pet so it
-   reads as a figure STANDING on the ground, not a disc floating in space.
-   Bigger + softer than before; sits behind everything (z-index -1) so the
-   lunge/hit transforms (which move the whole avatar) carry it along for free. */
-.pet-battle-avatar::after {
-    content: "";
-    position: absolute;
-    left: 4%;
-    right: 4%;
-    bottom: -16px;
-    height: 20px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.7), rgba(0,0,0,0.32) 45%, transparent 72%);
-    filter: blur(4px);
-    z-index: -1;
-    animation: petStandeeBob 2.8s ease-in-out infinite;
-}
-
-/* Idle "breathing" bob — a tiny vertical float on the cast shadow's scale so
-   standing pets feel alive between turns. Only the ::after pseudo bobs (its
-   own animation), so it never collides with the avatar's lunge/hit keyframes
-   on the element itself. */
-@keyframes petStandeeBob {
-    0%, 100% { transform: scaleX(1); opacity: 0.9; }
-    50%      { transform: scaleX(0.86); opacity: 0.66; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .pet-battle-avatar::after { animation: none; }
-}
-
-.pet-battle-avatar.enemy {
-    border-color: var(--red-400);
-    color: #fee2e2;
-    background:
-        radial-gradient(circle at 34% 24%, rgba(255, 255, 255, 0.24), transparent 28%),
-        linear-gradient(145deg, rgba(127, 29, 29, 0.96), rgba(15, 23, 42, 0.98) 58%, rgba(2, 6, 23, 1));
-    box-shadow:
-        inset 0 5px 10px rgba(255, 255, 255, 0.18),
-        inset 0 -12px 18px rgba(2, 6, 23, 0.58),
-        0 4px 0 rgba(69, 10, 10, 0.95),
-        0 18px 28px rgba(2, 6, 23, 0.72),
-        0 0 0 5px rgba(248, 113, 113, 0.14);
-}
-
-.pet-battle-avatar.active {
-    transform: perspective(420px) rotateX(8deg) translateY(-8px) scale(1.12);
-    filter: saturate(1.12) brightness(1.06);
-    box-shadow:
-        inset 0 5px 10px rgba(255, 255, 255, 0.22),
-        inset 0 -12px 18px rgba(2, 6, 23, 0.5),
-        0 5px 0 rgba(120, 53, 15, 0.95),
-        0 0 26px rgba(230, 196, 119, 0.62),
-        0 22px 34px rgba(2, 6, 23, 0.78),
-        0 0 0 6px rgba(230, 196, 119, 0.18);
 }
 
 /* The global reduced-motion reset has zero specificity, so these infinite
