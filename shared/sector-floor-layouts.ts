@@ -15,3 +15,10 @@ export const FLOOR_WALK_MASKS: Readonly<Record<number, readonly string[]>> = Obj
     Object.entries(SECTOR_FLOOR_LAYOUTS).map(([art, layout]) => [art, layout.mask]));
 export const FLOOR_ART_SHA256: Readonly<Record<number, string>> = data.floors;
 export const LANDMARK_ART_SHA256: Readonly<Record<string, string>> = data.landmarks;
+
+export function artVersions(hashes: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+    return Object.fromEntries(Object.entries(hashes).map(([key, hash]) => [key, hash.slice(0, 12)]));
+}
+
+export const FLOOR_ART_VERSIONS = artVersions(FLOOR_ART_SHA256);
+export const LANDMARK_ART_VERSIONS = artVersions(LANDMARK_ART_SHA256);

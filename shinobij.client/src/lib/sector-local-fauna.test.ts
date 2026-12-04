@@ -10,11 +10,11 @@ import {displayedSectorFloor,recordDisplayedSectorFloor,forgetDisplayedFloors,su
 test('habitat points stay bound to the inspected shoreline and lit-lamp floor paintings',()=>{
     const root=new URL('../../public/sector-life/',import.meta.url);
     const hashes={
-        'north-docks-work-stop-v1.webp':'cdc146ec5caf6fb231ebd92b45986b0ac3a90b9f8181ffa64153d3a31e2a6055',
-        'north-docks-shipment-spilled-v1.webp':'d0e3212d559e3c6b4d571912a9ccbaafd5c2a4bba97a3ffc637d732f6be6adc0',
-        'north-docks-shipment-delivered-v1.webp':'9df9ab362633e085da8af7ec89b58cb3df11f0291a477d35f02304859fc05e80',
-        'moonwell-supported-shrine-v1.webp':'0305e5880eafcd15f45424facfa065b118ee34600752b6a0d16f9d3fc684840c',
-        'moonwell-radiant-shrine-v1.webp':'f3760b040215a1c36cc87448d0ae649e747e8ac73f234d90ba8ff05469ba0b8c',
+        'north-docks-work-stop-v1.webp':'c96c0db6ca29ac54a20bb4d1c45ab31fd7c22447672c24b4f526e6c22f09ac1a',
+        'north-docks-shipment-spilled-v1.webp':'b083ee969f214c1aca9cd46b04138a4022ba5b241102e0733ad8bb5601ab74e0',
+        'north-docks-shipment-delivered-v1.webp':'450008eccbc7e97ab7aca8757368b47c52393221c2317b5f62084ffa25242bdb',
+        'moonwell-supported-shrine-v1.webp':'78d64d896a264c9bd36cbe0f2f39aa2e95288229ac1c1e166c0f4f47f92cccac',
+        'moonwell-radiant-shrine-v1.webp':'8d54c48a9b472ad6389db495d004a3ff3a4e4185fcea9645271e6784844adc37',
     };
     for(const [file,sha] of Object.entries(hashes))assert.equal(createHash('sha256').update(readFileSync(new URL(file,root))).digest('hex'),sha,'re-review changed painted habitat: '+file);
     assert(HARBOR_GULL_ROUTE.every(tile=>SECTOR_FLOOR_LAYOUTS[sectorArtKey(2)].hydrology!.waterTiles.includes(tile)));

@@ -75,14 +75,14 @@ test('regional road workers meet a real adjacent partner, wait for them, and ret
 
 test('Ashen Leaf scouts practise together on four grass cells and resume their actual road posts',()=>{
     const now=8*WORLD_HOUR_MS,crew=lifeActorsAt(9,now,'clear').filter(actor=>actor.id.startsWith('crew:'));
-    assert.deepEqual(crew.map(actor=>actor.restTile),[74,73]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[62,61]);
-    const masks=[74,73,62,61];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
+    assert.deepEqual(crew.map(actor=>actor.restTile),[129,128]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[117,116]);
+    const masks=[129,128,117,116];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
     const motion=crew[0].motion!,training=crew[0].cyclePhases!.find(phase=>phase.activity==='Practising footwork')!.at;
     const start=motion.start+Math.ceil((now-motion.start)/motion.repeat!)*motion.repeat!;
     for(const offset of [3500,6500,9500,12500,15500,18500,21500]){
         const time=start+training+offset,p=crew.map(actor=>lifeActorPosition(9,actor,time));
         assert(Math.abs(p[0].row-p[1].row)<.001,'partners perform the same steps');
-        assert.equal(Math.abs(p[0].col-p[1].col),1);assert(p.every(point=>point.row>=5&&point.row<=6));
+        assert.equal(Math.abs(p[0].col-p[1].col),1);assert(p.every(point=>point.row>=9&&point.row<=10));
         for(let i=0;i<2;i++){
             assert.equal(lifeActivityAtPosition(crew[i],p[i],time).activity,'Practising footwork');
             assert.equal(lifeActivityAtPosition(crew[i],{col:10,row:5},time).activity,'Walking to the practice patch');

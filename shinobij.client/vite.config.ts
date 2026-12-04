@@ -88,6 +88,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
+import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
 import { fileURLToPath, URL } from 'node:url';
@@ -585,6 +586,18 @@ export default defineConfig({
             transform(source, id) {
                 const file = id.split('?')[0].replace(/\\/g, '/');
                 if (file.endsWith('/shared/legacy-card-sources.ts')) return { code: packStaticCatalog(source, 'CHRONICLE_LEGACY_SOURCES', CHRONICLE_LEGACY_SOURCES), map: null };
+                if (file.endsWith('/shared/sector-floor-layouts.ts')) {
+                    // Independent exports let the browser keep short image URL versions while
+                    // validation tools can still import the complete painting fingerprints.
+                    const registry = path.resolve(CLIENT_ROOT, '../shared/sector-floor-layout-data.json');
+                    this.addWatchFile(registry);
+                    const data = JSON.parse(sectorRuntimeData(fs.readFileSync(registry, 'utf8')));
+                    const tables = { SECTOR_FLOOR_LAYOUTS: data.layouts, FLOOR_ART_SHA256: data.floors,
+                        LANDMARK_ART_SHA256: data.landmarks, FLOOR_ART_VERSIONS: artVersions(data.floors),
+                        LANDMARK_ART_VERSIONS: artVersions(data.landmarks) };
+                    return { code: Object.entries(tables).reduce((code, [name, value]) =>
+                        packStaticCatalog(code, name, value), source), map: null };
+                }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
                 // Literal geography tables grew with Cinderhold (2026-11-08); ship them packed.
                 const literalTables = STATIC_LITERAL_TABLES.find(([suffix]) => file.endsWith(suffix));

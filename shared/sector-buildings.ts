@@ -28,7 +28,7 @@ for (const place of SECTOR_PLACES) {
             name: place.id === 99 ? 'Obsidian Stronghold' : isCinderhold(place.region) ? `${place.name} Garrison` : `${place.name} Stronghold`,
             kind: 'stronghold', keeper, role, region: place.region, village: owners[place.region],
             description: place.id === 99 ? 'A watch house above the ash road. Its outer threshold is a place to ask about the return route; the chambers beyond remain dangerous.'
-                : isCinderhold(place.region) ? 'A walled Cinderhold garrison with red lanterns over the gate. Its sentries watch every traveller who climbs the ash roads, and they answer questions only at the threshold.'
+                : isCinderhold(place.region) ? 'Cinderhold posts sentries here to watch the ash roads. Travellers can speak to the guard on duty at the threshold.'
                 : `The ${sectorRegionLabel(place.id)} duty house keeps a road register, a supply counter and the guarded approach to the stronghold below.`,
             services: isCinderhold(place.region) ? ['reception']
                 : ['reception', 'repair', 'workshop', ...([2, 8, 14, 16, 18, 24, 27, 31].includes(place.id) ? ['courier' as const] : [])],
@@ -48,7 +48,7 @@ for (const place of SECTOR_PLACES) {
                 : 'A public speaking window stands outside the village gate. Travelers can ask for directions or leave a sealed letter with the officer.',
             services: closed ? ['reception'] : ['reception', 'courier'], region: place.region, village: entry.name,
             left: entry.left, top: entry.top + entry.width / 2, width: entry.width, height: entry.width,
-            footprint: Array.from({ length: 16 }, (_, k) => (4 + Math.floor(k / 4)) * 12 + 4 + k % 4), approach: entry.approach,
+            footprint: [...layout.mask.join('')].flatMap((cell, tile) => cell === 'B' ? [tile] : []), approach: entry.approach,
             art: closed ? 'frontier' : place.region==='frostfang'?'gatehouse-winter':'gatehouse' });
     }
     const shrine = SHRINE_DEFS.find(s => s.sector === place.id), shrineSite = layout.sites.shrine;

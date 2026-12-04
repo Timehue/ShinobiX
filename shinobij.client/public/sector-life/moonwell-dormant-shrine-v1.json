@@ -45,17 +45,18 @@
     }
   ],
   "changedOutside": 0,
-  "baseSha256": "c3e90a8224692e36bcb4e98548a3bec10688b57b37cb8f1499c941e531db3feb",
+  "baseSha256": "aab80959d69e5fd2a88ce959740bc1edf5b7351ed34c59fd360867c89dbc146e",
   "sourceHashes": {
     "unlit": "daa05879402f76795260846f8d521238223bab4cd75cab73356d83c704951fbe",
     "lit": "372487bd9d2cc6915a8bbdbd1c5678e68352c8c776bb6574dab7956857d5ab5d"
   },
-  "deliveredSha256": "496909e96b75e64821d6348c4754151c6ca88bbbc2c02b1c4b13552ebeb15999",
-  "bytes": 290010,
+  "deliveredSha256": "98b4cade81d581dad24dd4b76a6e44bfe550b88d4133100c04107fa34685650a",
+  "bytes": 284752,
   "prompts": "output/living-world/regional-shrine-image-prompts.json",
   "visualReview": "passed: full-floor and actual desktop/phone scene review; authored keeper/visitor posts leave the painted lamps and walking approach clear",
   "evidence": [
     "output/living-world/browser/desktop-regional-shrine-moonwell-dormant.png",
     "output/living-world/browser/phone-regional-shrine-moonwell-dormant.png"
-  ]
+  ],
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

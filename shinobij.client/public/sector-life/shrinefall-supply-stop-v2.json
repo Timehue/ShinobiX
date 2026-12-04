@@ -3,7 +3,7 @@
   "artKey": 53,
   "key": "shrinefall-supply-stop-v2",
   "baseFile": "shinobij.client/public/sector-life/shrinefall-warming-stop-v1.webp",
-  "baseSha256": "a7f5e1bb0d55066d1f158b53c865372b6cefb511e1127c808672168a80afbd08",
+  "baseSha256": "c1e3f0bf850c569ce9a24e78a436b816838f39e4044d5235be41bedffd4961ed",
   "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
   "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
   "provider": "built-in image_gen",
@@ -33,8 +33,8 @@
   ],
   "protectedFeather": 6,
   "changedOutside": 0,
-  "deliveredSha256": "36ccd5ec1595e5867c79f3cb487c13618346580b288e9cc51a68162100a21954",
-  "bytes": 247250,
+  "deliveredSha256": "7b226afc45fcc18ccc583805fdbaf10d6a850e4b70d6c48e8699d1f67763f20e",
+  "bytes": 240770,
   "width": 1024,
   "height": 1024,
   "visualReview": "passed-composition: identical protected supply patch reviewed in all three selected native shrine states; this base composition is not a selected runtime shrine tier",
@@ -44,5 +44,6 @@
     "output/living-world/winter/browser/phone-supplied-warming-stop.png",
     "output/living-world/winter/browser/desktop-cached-road-exits.png",
     "output/living-world/winter/browser/phone-cached-road-exits.png"
-  ]
+  ],
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

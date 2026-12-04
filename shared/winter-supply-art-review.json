@@ -33,7 +33,7 @@
       "artKey": 53,
       "key": "shrinefall-supply-stop-v2",
       "baseFile": "shinobij.client/public/sector-life/shrinefall-warming-stop-v1.webp",
-      "baseSha256": "a7f5e1bb0d55066d1f158b53c865372b6cefb511e1127c808672168a80afbd08",
+      "baseSha256": "c1e3f0bf850c569ce9a24e78a436b816838f39e4044d5235be41bedffd4961ed",
       "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
       "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
       "provider": "built-in image_gen",
@@ -63,8 +63,8 @@
       ],
       "protectedFeather": 6,
       "changedOutside": 0,
-      "deliveredSha256": "36ccd5ec1595e5867c79f3cb487c13618346580b288e9cc51a68162100a21954",
-      "bytes": 247250,
+      "deliveredSha256": "7b226afc45fcc18ccc583805fdbaf10d6a850e4b70d6c48e8699d1f67763f20e",
+      "bytes": 240770,
       "width": 1024,
       "height": 1024,
       "visualReview": "passed-composition: identical protected supply patch reviewed in all three selected native shrine states; this base composition is not a selected runtime shrine tier",
@@ -74,14 +74,15 @@
         "output/living-world/winter/browser/phone-supplied-warming-stop.png",
         "output/living-world/winter/browser/desktop-cached-road-exits.png",
         "output/living-world/winter/browser/phone-cached-road-exits.png"
-      ]
+      ],
+      "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
     },
     {
       "sector": 31,
       "artKey": 53,
       "key": "frostveil-dormant-shrine-supply-v2",
       "baseFile": "shinobij.client/public/sector-life/frostveil-dormant-shrine-v1.webp",
-      "baseSha256": "971f2ef680aba8229330fedb96676f239c492bd665cec8cbcc9babb92a04ff63",
+      "baseSha256": "af903ee273d7ce2ac0fcd3783f24544726fe8793b4e4174ec82141dbcc046f1e",
       "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
       "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
       "provider": "built-in image_gen",
@@ -111,8 +112,8 @@
       ],
       "protectedFeather": 6,
       "changedOutside": 0,
-      "deliveredSha256": "c7621358a688233c553398cd776c8cb26bb6fc946a0952258d658804a83720ac",
-      "bytes": 245958,
+      "deliveredSha256": "a70e11dc4db67704a67342b8b7f1008f511c9967e46c3f90105d5ad335450a9d",
+      "bytes": 241706,
       "width": 1024,
       "height": 1024,
       "visualReview": "passed-native-desktop-phone: all shrine states, staffed supplies, warming paths, scenery/name clearance and near-owner labels",
@@ -121,14 +122,15 @@
         "output/living-world/winter/browser/phone-supplied-warming-stop.png",
         "output/living-world/winter/browser/desktop-cached-road-exits.png",
         "output/living-world/winter/browser/phone-cached-road-exits.png"
-      ]
+      ],
+      "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
     },
     {
       "sector": 31,
       "artKey": 53,
       "key": "frostveil-supported-shrine-supply-v2",
       "baseFile": "shinobij.client/public/sector-life/frostveil-supported-shrine-v1.webp",
-      "baseSha256": "b2b7aeedf23131754d8cf38886a5f9c2aee3df676523c77a85b19bdd869313db",
+      "baseSha256": "1e077df290ab9edb69d7ab1b30a71d070a63ba306f3dc998a894f63a444e0900",
       "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
       "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
       "provider": "built-in image_gen",
@@ -158,8 +160,8 @@
       ],
       "protectedFeather": 6,
       "changedOutside": 0,
-      "deliveredSha256": "1b8474b566d5d2a0e4f956b881deabf085d29b528c2d6b40a8e6d0464a611f34",
-      "bytes": 246194,
+      "deliveredSha256": "697fa27d4cdf8bd2ef1b7209e27488d92d92b8021a2da232b61bd77bf03169a0",
+      "bytes": 241916,
       "width": 1024,
       "height": 1024,
       "visualReview": "passed-native-desktop-phone: all shrine states, staffed supplies, warming paths, scenery/name clearance and near-owner labels",
@@ -168,14 +170,15 @@
         "output/living-world/winter/browser/phone-supplied-warming-stop.png",
         "output/living-world/winter/browser/desktop-cached-road-exits.png",
         "output/living-world/winter/browser/phone-cached-road-exits.png"
-      ]
+      ],
+      "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
     },
     {
       "sector": 31,
       "artKey": 53,
       "key": "frostveil-radiant-shrine-supply-v2",
       "baseFile": "shinobij.client/public/sector-life/frostveil-radiant-shrine-v1.webp",
-      "baseSha256": "5e4380b67f2d3908277394b1a4fc740c17c8c28fd2c12c124ee4878d65bc2df5",
+      "baseSha256": "850c64804b4b23297d13c71d5e171b3e25e574bdf472e52f3b76d12307fa7f90",
       "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
       "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
       "provider": "built-in image_gen",
@@ -205,8 +208,8 @@
       ],
       "protectedFeather": 6,
       "changedOutside": 0,
-      "deliveredSha256": "3846fcd9b664fe9cefaf4de20900816b471e5788750dfa3934d8abec8602117a",
-      "bytes": 247172,
+      "deliveredSha256": "488f90b4db0d4b86602e6f50f0aad9033e890c29753fefface3dbc2036fe89c3",
+      "bytes": 242094,
       "width": 1024,
       "height": 1024,
       "visualReview": "passed-native-desktop-phone: all shrine states, staffed supplies, warming paths, scenery/name clearance and near-owner labels",
@@ -215,7 +218,8 @@
         "output/living-world/winter/browser/phone-supplied-warming-stop.png",
         "output/living-world/winter/browser/desktop-cached-road-exits.png",
         "output/living-world/winter/browser/phone-cached-road-exits.png"
-      ]
+      ],
+      "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
     }
   ],
   "visualReview": "passed: selected three shrine tiers viewed in the actual native desktop/phone game; source-only base separately composed and reviewed",
