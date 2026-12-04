@@ -2,7 +2,7 @@ import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
 import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
-import { loadContinuousWorld, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
+import { loadContinuousWorld, worldAdoptRequest, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
 import { isRealtimePresenceLive } from './use-presence-socket';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
@@ -36,7 +36,8 @@ export const STALE_WORLD_STATUS = 'The world map was updated. Reload to keep exp
 const staleReply = (reply: WorldMovementReply, version: string) => Boolean(reply.worldPosition && reply.worldPosition.layoutVersion !== version);
 const directions = MOVEMENT_KEYS;
 export async function mountContinuousWorld(host: Host) {
-    const asked = worldMovementRequest(undefined, undefined, host.signal);
+    // One round trip: the server adopts its own cursor for this player and answers with it.
+    const askedAt = performance.now() / 1000, asked = worldAdoptRequest(host.signal);
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
     const world = await loadContinuousWorld(host.space);
     host.signal.throwIfAborted();
@@ -50,8 +51,8 @@ export async function mountContinuousWorld(host: Host) {
         host.chunk.style.transform = `translate3d(${view.x}px,${view.y}px,0)`;
         host.marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
     };
-    // The arrival tile's ground is on screen while the server's position is on its way (two
-    // round trips on a phone), instead of an empty canvas. Nothing moves or sends until it answers.
+    // The arrival tile's ground is on screen while the server's position is on its way (one
+    // round trip), instead of an empty canvas. Nothing moves or sends until it answers.
     const expected = host.provisional && world.model.read(world.model.fallback(host.provisional.sector, host.provisional.tile));
     // The player's zoom (scroll wheel, pinch), kept between visits. Drawn at its nearest step.
     let zoomWanted = storedWorldZoom(), storedStep = NaN;
@@ -68,12 +69,16 @@ export async function mountContinuousWorld(host: Host) {
     };
     if (expected) previewFrame();
     let initial!: WorldMovementReply, initialPosition!: NonNullable<ReturnType<typeof world.model.read>>;
+    // A server without the `adopt` action refuses it as a move, with its cursor attached:
+    // read that cursor and adopt it the old way (a second request) below.
+    let legacyAdoption: boolean;
     try {
         initial = await asked;
         host.signal.throwIfAborted();
         if (staleReply(initial, world.space.layoutVersion)) throw new Error(STALE_WORLD_STATUS);
         const read = world.model.read(initial.worldPosition);
-        if (!initial.ok || !read) throw new Error('World presence is not ready. Try again.');
+        legacyAdoption = initial.adopted === undefined;
+        if (!read || !(initial.ok || legacyAdoption)) throw new Error('World presence is not ready. Try again.');
         initialPosition = read;
     } catch (error) {
         renderer.dispose();
@@ -179,8 +184,16 @@ export async function mountContinuousWorld(host: Host) {
         } catch { if (!disposed) { pace.dropped(update); walker.stop(); held = null; host.onStatus('Connection interrupted. Movement paused.'); } }
         finally { inFlight = false; }
     }
-    // Adopt a stationary cursor first; this starts the server clock before prediction.
-    let adopted = await send(true);
+    // The server adopted the stationary cursor (starting its clock before prediction) with the
+    // first request. What a successful adopting send() records, recorded from that answer.
+    let adopted: boolean | undefined = !legacyAdoption;
+    if (adopted) {
+        const update = pace.next(walker.cursor(world.space.layoutVersion), askedAt);
+        pace.accepted(update, performance.now() / 1000);
+        sentCursor = JSON.stringify(update.cursor);
+        setLocalWorldPosition(initial.worldPosition!);
+        host.onAuthority(sector, tile);
+    } else adopted = await send(true);
     // A remount can land inside the previous controller's socket throttle window.
     // Retry only that transient refusal, once, after its 80 ms admission window.
     if (!adopted && startupThrottled && !host.signal.aborted) {

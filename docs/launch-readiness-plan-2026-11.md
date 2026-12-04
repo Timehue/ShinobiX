@@ -21,7 +21,7 @@ Measured with a timing probe on the production build, over a throttled phone con
 | First painted ground on the canvas | ~660–710 ms (blank until then) | **0–90 ms** |
 | Player's own marker visible | ~650–730 ms | **first frame** |
 | "Connecting to world…" banner | shown for the whole connect | hidden unless the connect takes over 1.2 s |
-| Road residents (SectorLife) start mounting | after 2 server round trips | unchanged (still on `ready`, see below) |
+| Road residents (SectorLife) start mounting | after 2 server round trips | unchanged here (still on `ready`); `ready` is 1 round trip since 2026-12-04, see below |
 
 Re-measured 2026-11-18 on the shipped build (#123 live), same throttled profile, with the **live model art** served through the probe from `img.shinobijourney.com/sector-models` (150 ms + size at ~1.2 MB/s per file). 9 arrivals, desktop and phone sizes:
 
@@ -51,7 +51,7 @@ Three causes, all in the arrival path:
 
 - **The world rebuilt from nothing after the mask.** `WorldMap` swaps the whole scene for `TravelingOverlay` during travel, so `ContinuousWorldSector` mounted only once the mask ended. `mountContinuousWorld` then waited for the server's position (`GET /api/player/world-move`) before it drew a single frame, leaving a blank canvas for one round trip.
 - **The floor art was never warmed.** The travel warm-up preloaded `sectorFloorImage`, but the renderer draws `sectorLifePainting(sector) ?? sectorFloorImage(sector)` plus a biome terrain material, and it waits for `decode()`. Even a cached floor took a decode after mount.
-- **Residents waited for two round trips.** `SectorLife` (the road's people and their models) mounted only on `ready`, which comes after the position GET and the adopting POST.
+- **Residents waited for two round trips** (one since 2026-12-04, see "What is still slow"). `SectorLife` (the road's people and their models) mounted only on `ready`, which comes after the position GET and the adopting POST.
 
 ### What changed
 
@@ -74,7 +74,14 @@ On a slow phone the 3 s is the warm-up's working time: at 1.5 s the road's figur
 
 ### What is still slow, and the next step
 
-- **`ready` still costs two round trips (GET, then the adopting POST). Reviewed 2026-11-18 and kept.** The ground and the player show during that time; the residents, buildings, movement and the run button wait for it. Overlapping the two would save one round trip (about 0.15 s on a phone) for those layers, but it means either a server-authority change or letting the world start before the server has adopted the player's position, in the core movement code. A bug there costs far more than 0.15 s, so this stays as it is unless a real-phone check shows the residents' wait is noticeable.
+- **`ready` now costs one round trip (2026-12-04).** It used to take two: `GET /api/player/world-move` for the server's cursor, then a POST of that same cursor back to adopt it (which starts the server's speed clock). The second request carried nothing the server did not already hold, so `POST /api/player/world-move {action:'adopt'}` now does both on the server, from the server's own record (`adoptWorldPosition` in `api/_realtime/world-movement-service.ts`). The request has no position or sequence in it, and the adoption goes through the same gate as every step, so locks, fights and travel still refuse it. A server without the action answers it as a refused move, and the client then falls back to the old second request. Measured with the live Express server, Chromium at 150 ms latency and ~1.2 MB/s, re-entering Sector 9 from the atlas, 8 runs each (mount of the sector view → `aria-busy="false"`):
+
+  | Viewport | Before | After |
+  |---|---|---|
+  | Desktop 1366×768 | median 638 ms (552–648) | **median 271 ms (244–406)** |
+  | Phone 390×844 | median 613 ms (540–640) | **median 319 ms (181–394)** |
+
+  That is more than one emulated round trip (~190 ms): in the old runs the startup GET finished about 400 ms in, after the nearby-players GET (ContinuousWorldPeers) that leaves at the same moment. That queueing may be partly Chrome's throttling emulation, so on a real link expect the saving to be at least one round trip, not necessarily the full ~330 ms. The peers' GET still runs, in parallel, and nothing waits on it. A real-phone check is still to do.
 - **Phone camera glide.** On phones the camera eases about 1.5 s toward the nearest landmark/resident (the framing from #108). That is deliberate and not loading, but it reads as "settling". Snapping to the framed view on the first ready frame would be a small, separate UX change.
 - **Real-device check.** All numbers above come from Chromium with network emulation. Confirm on a real phone over mobile data after deploy.
 - Bundle: about +1.7 KB of lazy JS/CSS, with startup unchanged. Together with section 3's fixes, the whole branch fits the existing budget after trims (section 4).

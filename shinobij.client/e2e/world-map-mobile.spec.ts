@@ -130,7 +130,7 @@ for (const destination of [
             // The timer fixture models settled presence independently of an
             // autosave still carrying the origin during the loading mask.
             await page.route("**/api/player/world-move", route => startedAt && destination.sector !== 0
-                ? route.fulfill({ json: { ok: true, sector: destination.sector, tile: 102, sequence: 0,
+                ? route.fulfill({ json: { ok: true, adopted: true, sector: destination.sector, tile: 102, sequence: 0,
                     worldPosition: worldPositionModel().fallback(destination.sector, 102), players: [] } })
                 : route.fallback());
             await page.route("**/api/player/travel", async (route) => {

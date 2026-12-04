@@ -12,6 +12,7 @@ import { WORLD_GEO_VERSION } from "../../shared/sector-geo";
 import { rollTradeWanderer } from "../../shared/wanderer-extra-slots";
 import { nightWandererAt, wandererDayBucketFromMs } from "../../shared/wanderer-roster";
 import { quietRoadCooldowns } from "../e2e-live/helpers/quiet-road";
+import { isWorldPositionRead } from "./helpers/world-move-read";
 import type { MotionClip } from "../../shared/sector-model-motion";
 import { storyInterludesByVillage } from "../src/data/story-interludes";
 import { storyReckonings } from "../src/data/story-reckonings";
@@ -424,8 +425,8 @@ if (process.env.SECTOR_MODEL_LIGHTING_REVIEW) test.describe("Frostfang pilot rev
                 const world = worldPositionModel();
                 const position = world.fallback(sector, 67);
                 if (!position || position.from !== sector+":67") throw new Error("Missing peer review tile");
-                await page.route("**/api/player/world-move", route => route.request().method() !== "GET"
-                    ? route.fallback() : route.fulfill({json:{ok:true, sector, tile:66, sequence:0,
+                await page.route("**/api/player/world-move", route => !isWorldPositionRead(route.request())
+                    ? route.fallback() : route.fulfill({json:{ok:true, adopted:true, sector, tile:66, sequence:0,
                         worldPosition:world.fallback(sector,66), players:[{name:"Raccoon", level:1, currentSector:sector,
                             tile:67, movementSequence:0, worldPosition:position, character:{playerModel:peer}}]}}));
             }
@@ -1100,8 +1101,8 @@ test.describe("equipped player upload", () => {
         }}));
         const world=worldPositionModel();let tile=64;
         await page.route("**/api/player/world-move**",route=>{
-            if(route.request().method()!=="GET")return route.fallback();
-            return route.fulfill({json:{ok:true,sector:46,tile:66,sequence:0,worldPosition:world.fallback(46,66),players:[{
+            if(!isWorldPositionRead(route.request()))return route.fallback();
+            return route.fulfill({json:{ok:true,adopted:true,sector:46,tile:66,sequence:0,worldPosition:world.fallback(46,66),players:[{
                 name:"Starter Scout",level:5,currentSector:46,tile,worldPosition:world.fallback(46,tile),movementSequence:tile,
                 ...(sharedStyle?{gaitPresentation:{gait:"run",style:sharedStyle}}:{}),
                 character:{avatarImage:"/starter-avatar-one.webp?v=2"},
@@ -1378,10 +1379,10 @@ test.describe("equipped player upload", () => {
         const peer=page.locator(".continuous-world-peer").filter({hasText:"Test Scout"});
         const markerX=()=>peer.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
         await page.route("**/api/player/world-move**",async route=>{
-            if(route.request().method()!=="GET") return route.fallback();
+            if(!isWorldPositionRead(route.request())) return route.fallback();
             if (tile===WALK_TO && walkIssuedAt===undefined) walkIssuedAt=await page.evaluate(()=>performance.now());
             if (tile===RUN_TO && atSprintUpdate===undefined) atSprintUpdate=await markerX();
-            return route.fulfill({json:{ok:true,sector:46,tile:66,sequence:0,worldPosition:here,players:[{
+            return route.fulfill({json:{ok:true,adopted:true,sector:46,tile:66,sequence:0,worldPosition:here,players:[{
                 name:"Test Scout",level:5,currentSector:46,tile,worldPosition:world.fallback(46,tile),
                 movementSequence:tile,gaitPresentation:{gait:tile===RUN_TO?"run":"walk",style:"C"},
                 character:{avatarImage:"/starter-avatar-two.webp?v=2",...(equipped?{playerModel:{assetId,version}}:{})},

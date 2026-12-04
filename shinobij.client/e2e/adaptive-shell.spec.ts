@@ -169,7 +169,8 @@ async function installAuthenticatedApi(page: Page, initialSave: SavePayload | nu
         }
         if (path === "/api/battle-lock") return json(route, { lock: null });
         if (path === "/api/player/world-move" && save) {
-            if (request.method() === 'POST') {
+            // The map's startup `adopt` read is not a move.
+            if (request.method() === 'POST' && request.postDataJSON()?.action !== 'adopt') {
                 const body = request.postDataJSON(), position = worldModel.read(body.worldPosition);
                 if (!position || body.expectedSequence !== worldSequence) return json(route, { ok: false, sequence: worldSequence,
                     sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78), worldPosition: worldCursor }, 409);
@@ -178,7 +179,7 @@ async function installAuthenticatedApi(page: Page, initialSave: SavePayload | nu
             }
             if (!worldCursor || worldModel.location(worldCursor).sector !== Number(save.currentSector))
                 worldCursor = worldModel.fallback(Number(save.currentSector), Number(save.currentTile ?? 78));
-            return json(route, { ok: true, sequence: worldSequence, sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78), worldPosition: worldCursor, players: [] });
+            return json(route, { ok: true, adopted: true, sequence: worldSequence, sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78), worldPosition: worldCursor, players: [] });
         }
         if (path === "/api/player/travel") {
             const body = request.postDataJSON() as { destinationSector?: unknown };

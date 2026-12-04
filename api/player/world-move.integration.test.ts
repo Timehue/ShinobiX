@@ -87,6 +87,32 @@ test('HTTP movement requires authentication and returns the same admitted cursor
     assert.deepEqual((await kv.get<Record<string, unknown>>(`save:${name}`))?.worldPosition, destination);
 });
 
+test('map startup adopts the server cursor in one request and trusts nothing in the body', async () => {
+    const name = `worldadopter${++serial}`, location = model.location(origin);
+    await kv.set(`save:${name}`, { _saveVersion: 4, worldGeoV: 2, currentSector: a.sector, currentTile: location.tile,
+        character: { name, level: 20, hp: 100, maxHp: 100, chakra: 100, maxChakra: 100, stamina: 100, maxStamina: 100 } });
+    store.upsert({ name, ...location, character: null, restoredWorldPosition: origin });
+    assert.equal((await request(name, 'POST', { action: 'adopt' }, false)).status, 401);
+    const far = { ...origin, progress: 1 };
+    const adopted = await request(name, 'POST', { action: 'adopt', worldPosition: far, expectedSequence: 99 });
+    assert.equal(adopted.status, 200);
+    assert.equal(adopted.body?.ok, true); assert.equal(adopted.body?.adopted, true);
+    assert.deepEqual(adopted.body?.worldPosition, origin, 'the server keeps its own cursor');
+    assert.equal(adopted.body?.sequence, 0, 'adoption is not movement');
+    assert.equal(adopted.body?.sector, a.sector);
+    assert.ok(adopted.body?.run, 'the run window rides along, as it did on the GET');
+    assert.deepEqual(store.get(name)!.worldPosition, origin);
+    clock += 30;
+    // The adoption started the speed clock: the first step goes through exactly as after GET + POST.
+    const moved = await request(name, 'POST', { worldPosition: destination, expectedSequence: 0 });
+    assert.equal(moved.status, 200); assert.equal(moved.body?.sequence, 1);
+    // A player who is still locked (here, in a fight) is refused, as the old adopting POST was.
+    store.setInBattle(name, true);
+    const locked = await request(name, 'POST', { action: 'adopt' });
+    assert.equal(locked.status, 409); assert.equal(locked.body?.adopted, false); assert.equal(locked.body?.reason, 'locked');
+    store.setInBattle(name, false);
+});
+
 test('a run expires after 15 seconds, survives reconnect, and refills after 20 seconds', async t => {
     const artBase = process.env.R2_PUBLIC_BASE;
     process.env.R2_PUBLIC_BASE = 'https://art.example.invalid';
