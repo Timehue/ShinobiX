@@ -74,9 +74,9 @@ for (const transport of ['socket', 'http', 'socket-startup-throttle'] as const) 
     const board = page.locator('.continuous-world-map'), canvas = board.locator(':scope > canvas');
     await expect(board).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
     const arrivalDialog = page.getByRole('dialog', { name: 'Moonshadow Village defenses', exact: true });
-    await expect(arrivalDialog).toContainText('AI garrison');
-    await arrivalDialog.getByRole('button', { name: 'Return to outskirts', exact: true }).click();
     await expect(canvas).toHaveAttribute('data-world-sector', '17');
+    // Arriving shows the outskirts. The raid options wait for the gate.
+    await expect(arrivalDialog).toHaveCount(0);
     if (transport !== 'http') await expect.poll(() => socketConnected).toBe(true);
     await page.screenshot({ path: info.outputPath('rival-outskirts-arrival.png'), fullPage: true, animations: 'disabled' });
     const exit = sectorExits(17).find(e => e.destinationSector === 24)!;
