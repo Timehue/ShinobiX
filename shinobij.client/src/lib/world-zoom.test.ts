@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WORLD_ZOOM_IN, worldTilePx, worldTilesAcross, worldZoomRange } from './continuous-world-renderer';
-import { clampWorldZoom, sectorFrameOffset, snapHeading, steppedWorldZoom, wheelZoomFactor } from './world-zoom';
+import { clampWorldZoom, snapHeading, steppedWorldZoom, wheelZoomFactor } from './world-zoom';
 
 test('the default zoom draws the same scale as before', () => {
     for (const [w, h] of [[1080, 1080], [528, 528], [364, 364], [300, 300]]) {
@@ -10,13 +10,13 @@ test('the default zoom draws the same scale as before', () => {
     }
 });
 
-test('the farthest zoom fits the whole sector with a little road around it', () => {
-    // A phone (about 7 tiles across) opens out to 13; a desktop square from 12 to 13.
+test('the farthest zoom shows a little more than a 12-tile sector', () => {
+    // A phone (about 7 tiles across) opens out to 15; a desktop square from 12 to 15.
     const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
-    near(364 / worldTilePx(364, 364, 0.01), 13);
-    near(1080 / worldTilePx(1080, 1080, 0.01), 13);
+    near(364 / worldTilePx(364, 364, 0.01), 15);
+    near(1080 / worldTilePx(1080, 1080, 0.01), 15);
     // A wide, short view is limited by its height.
-    near(600 / worldTilePx(1000, 600, 0.01), 13);
+    near(600 / worldTilePx(1000, 600, 0.01), 15);
 });
 
 test('the closest zoom is a little nearer than the default', () => {
@@ -42,30 +42,6 @@ test('scrolling down zooms out and up zooms in, per notch, bounded', () => {
     assert.ok(wheelZoomFactor(100) < 1 && wheelZoomFactor(-100) > 1);
     assert.equal(wheelZoomFactor(3, 1), wheelZoomFactor(48));
     assert.equal(wheelZoomFactor(10_000), wheelZoomFactor(300));
-});
-
-test('the camera follows the player at the default zoom and frames the sector at the farthest', () => {
-    const chunk = { x: 100, y: 200 };
-    const camera = { x: 101, y: 211 }; // the player at the sector's west / south edge
-    // A 1080 px desktop square: 12 tiles across at zoom 1, 13 at its farthest (12/13).
-    assert.deepEqual(sectorFrameOffset(camera, chunk, 1080, 1080, 1), [0, 0]);
-    assert.deepEqual(sectorFrameOffset(camera, undefined, 1080, 1080, 12 / 13), [0, 0]);
-    const [dx, dy] = sectorFrameOffset(camera, chunk, 1080, 1080, 12 / 13);
-    const centre = { x: camera.x + dx, y: camera.y + dy };
-    assert.ok(Math.abs(centre.x - 106) < 1e-9 && Math.abs(centre.y - 206) < 1e-9, JSON.stringify(centre));
-    // The whole sector [100,112] x [200,212] is on screen.
-    assert.ok(centre.x - 6.5 <= 100 && centre.x + 6.5 >= 112);
-    assert.ok(centre.y - 6.5 <= 200 && centre.y + 6.5 >= 212);
-    // On the road four tiles past the sector's east edge, the player stays on screen.
-    const road = { x: 116, y: 206 };
-    const [rx] = sectorFrameOffset(road, chunk, 1080, 1080, 12 / 13);
-    assert.ok(Math.abs(rx) <= 6.5 - 1 + 1e-9, `player ${-rx} tiles from the centre`);
-    // A phone opens out from 7 tiles to 13 and frames the same way.
-    const [px, py] = sectorFrameOffset(camera, chunk, 364, 364, worldZoomRange(364, 364)[0]);
-    assert.ok(Math.abs(camera.x + px - 106) < 1e-9 && Math.abs(camera.y + py - 206) < 1e-9);
-    // Half way out, the camera is half way to the frame.
-    const half = sectorFrameOffset(camera, chunk, 1080, 1080, (1 + 12 / 13) / 2);
-    assert.ok(Math.abs(half[0]) > 0 && Math.abs(half[0]) < Math.abs(dx));
 });
 
 test('a held finger snaps to eight headings', () => {
