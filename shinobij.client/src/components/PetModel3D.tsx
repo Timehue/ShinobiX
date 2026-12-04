@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { preparePetMouth } from "../lib/pet-mouth-anchor";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { petBakedSupportOwnsBody, petHasBakedRigMotion, type PetCharacterMotionBank } from '../lib/pet-baked-support';
@@ -835,7 +836,7 @@ export function LegacyAnimePetAccents({ config }: { config: PetCombatModelConfig
     return null;
 }
 
-function LoadedPetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality: qualityOverride, silhouette = "inverted-hull" }: {
+function LoadedPetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality: qualityOverride, silhouette = "inverted-hull", calibrateMouth = false }: {
     config: PetCombatModelConfig;
     frame: MutableRefObject<PetModelFrame>;
     element?: string;
@@ -844,6 +845,7 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     signature?: PetSignaturePerformance;
     quality?: PetVisualQualityConfig;
     silhouette?: PetModelSilhouette;
+    calibrateMouth?: boolean;
 }) {
     const recallScene = usePetRecallController();
     const gltf = useGLTF(config.url) as { scene: THREE.Group; animations: THREE.AnimationClip[]; userData?: { characterMotion?: PetCharacterMotionBank; deathPoseRepair?: { revision?: string } } };
@@ -851,8 +853,12 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     const fallbackQuality = useMemo(() => petVisualQuality(), []);
     const quality = qualityOverride ?? fallbackQuality;
     const prepared = useMemo(
-        () => prepareModel(gltf.scene, config, gltf.animations ?? [], quality, element, persistentAtlas, surfaceTreatment, silhouette),
-        [gltf.scene, gltf.animations, config, quality, element, persistentAtlas, surfaceTreatment, silhouette],
+        () => {
+            const model = prepareModel(gltf.scene, config, gltf.animations ?? [], quality, element, persistentAtlas, surfaceTreatment, silhouette);
+            if (calibrateMouth) preparePetMouth(model.surface, config.yawOffset, config.visualId);
+            return model;
+        },
+        [gltf.scene, gltf.animations, config, quality, element, persistentAtlas, surfaceTreatment, silhouette, calibrateMouth],
     );
     const mixer = useMemo(() => prepared.clips.length ? new THREE.AnimationMixer(prepared.surface) : null, [prepared]);
     const outlineMixer = useMemo(() => prepared.clips.length && prepared.outline ? new THREE.AnimationMixer(prepared.outline) : null, [prepared]);
@@ -1538,7 +1544,7 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
 /** Approved textured GLBs are the production combat bodies. Their dense surface
  * detail reads far more cleanly than the earlier primitive-built prototypes; the
  * shared deformation rig supplies combat motion until authored skeletal clips land. */
-export function PetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality, silhouette = "inverted-hull" }: {
+export function PetModel3D({ config, frame, element, showIdentity = true, surfaceTreatment, signature, quality, silhouette = "inverted-hull", calibrateMouth = false }: {
     config: PetCombatModelConfig;
     frame: MutableRefObject<PetModelFrame>;
     element?: string;
@@ -1549,6 +1555,7 @@ export function PetModel3D({ config, frame, element, showIdentity = true, surfac
     /** Warfront keeps one animated rig and draws its action contour in the
      * surface shader; two-fighter stages retain the larger inverted hull. */
     silhouette?: PetModelSilhouette;
+    calibrateMouth?: boolean;
 }) {
     return (
         <LoadedPetModel3D
@@ -1560,6 +1567,7 @@ export function PetModel3D({ config, frame, element, showIdentity = true, surfac
             signature={signature}
             quality={quality}
             silhouette={silhouette}
+            calibrateMouth={calibrateMouth}
         />
     );
 }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { createPetCombatRigMotion } from './pet-combat-rig-motion';
-import { createPetMouthTracker, petCastModelName } from './pet-mouth-anchor';
+import { createPetMouthTracker, petCastModelName, preparePetMouth } from './pet-mouth-anchor';
 
 async function rig(id: string, folder = 'roster') {
     const bytes=await readFile(new URL(`../../public/pet-models/${folder}/${id}.glb`,import.meta.url));
@@ -40,6 +40,27 @@ test('Vermillion Suzaku breathes from its beak throughout its authored attack', 
         samples.push(beak);
     }
     assert.ok(samples[0]!.distanceTo(samples[2]!) > 0.001, 'origin follows the casting pose');
+});
+
+test('reviewed pets cast from their facial landmarks through a change of target', async () => {
+    for (const [id, releaseHeight] of [['standard-13', .38], ['rare-39', .76], ['legendary-20', .61], ['rare-47', .34]] as const) {
+        const {scene: surface} = await rig(id);
+        preparePetMouth(surface, 0, id);
+        const scene = new THREE.Scene(), fighter = new THREE.Group();
+        fighter.name = petCastModelName(id);
+        fighter.add(surface);
+        scene.add(fighter);
+        scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(surface, true);
+        const sample = createPetMouthTracker();
+        const front = sample(scene, id, 1, 0, 1)!.clone();
+        assert.ok(Math.abs((front.y - box.min.y) / (box.max.y - box.min.y) - releaseHeight) < .025, id + ' release height');
+        fighter.rotation.y = Math.PI;
+        fighter.position.set(3, 0, -4);
+        scene.updateMatrixWorld(true);
+        const turned = sample(scene, id, 2, 1, 0)!;
+        assert.ok(turned.distanceTo(fighter.localToWorld(front)) < .0001, id + ' must track the same facial landmark');
+    }
 });
 
 test('actual Pine Owl baked middle wings are preserved through 10 dodge cycles and defeat', async () => {

@@ -1,9 +1,23 @@
-import { type Object3D, type SkinnedMesh, Vector3 } from "three";
+import { Box3, type Object3D, type SkinnedMesh, Vector3 } from "three";
 
 export const petCastModelName = (actorId: string) => `showdown-cast-model:${actorId}`;
 
 type Mouth = { node: Object3D } | { mesh: SkinnedMesh; vertex: number };
 const cache = new WeakMap<Object3D, Mouth>();
+
+// Reviewed against the painted surface from the front and side. Coordinates
+// are fractions of the neutral model bounds (side, height, forward).
+const reviewedMouths: Record<string, readonly [number, number, number]> = {
+    "standard-13": [.502, .377, .970], // Iron Beetle, between the mandibles
+    "standard-31": [.530, .378, .941], // Pebble Crab
+    "rare-13": [.491, .368, .750], // Steel Beetle, under the horn
+    "rare-39": [.551, .757, .977], // Drift Albatross, end of its hooked beak
+    "rare-47": [.749, .338, .972], // Quartz Aardvark, tip of its angled snout
+    "legendary-3": [.493, .625, .990], // Spirit Deer
+    "legendary-5": [.551, .629, .968], // Azure Kirin
+    "legendary-20": [.516, .615, .842], // Abyss Kraken, below the facial crown
+    "mythic-4": [.577, .527, .973], // Abyssal Oni Hound
+};
 
 function remainsMounted(node: Object3D, group: Object3D): boolean {
     for (let parent: Object3D | null = node; parent; parent = parent.parent) {
@@ -12,9 +26,9 @@ function remainsMounted(node: Object3D, group: Object3D): boolean {
     return false;
 }
 
-/** The roster rigs have a head bone but no mouth socket. Pick the forward lip
- * on the head-weighted surface once, then sample just that skinned vertex. */
-function findMouth(group: Object3D, towardX: number, towardZ: number): Mouth | undefined {
+/** Prefer the front of the face near the jaw. Head skin weights can extend
+ * into horns, whiskers, and even the Iron Beetle's front feet. */
+function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?: string): Mouth | undefined {
     const cached = cache.get(group);
     if (cached && remainsMounted("mesh" in cached ? cached.mesh : cached.node, group)) return cached;
     group.updateWorldMatrix(true, false);
@@ -33,27 +47,64 @@ function findMouth(group: Object3D, towardX: number, towardZ: number): Mouth | u
     else {
         const point = new Vector3();
         let best = -Infinity, head: Object3D | undefined;
+        const bounds = new Box3();
+        const candidates: { mesh: SkinnedMesh; points: number[] }[] = [];
+        const reviewed = visualId && reviewedMouths[visualId];
+        const length = Math.hypot(towardX, towardZ) || 1;
+        const dx = towardX / length, dz = towardZ / length;
         for (const mesh of meshes) {
             const index = mesh.skeleton.bones.findIndex(bone => /^(?:.*[:|])?head$/i.test(bone.name));
             if (index < 0) continue;
             head ??= mesh.skeleton.bones[index];
             const { skinIndex, skinWeight } = mesh.geometry.attributes;
             if (!skinIndex || !skinWeight) continue;
+            const points: number[] = [];
             for (let i = 0; i < skinIndex.count; i++) {
-                let weight = 0;
-                for (let k = 0; k < 4; k++) {
-                    if (skinIndex.getComponent(i, k) === index) weight += skinWeight.getComponent(i, k);
+                if (!reviewed) {
+                    let weight = 0;
+                    for (let k = 0; k < 4; k++) {
+                        if (skinIndex.getComponent(i, k) === index) weight += skinWeight.getComponent(i, k);
+                    }
+                    if (weight < .48) continue;
                 }
-                if (weight < .48) continue;
                 mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
-                const forward = point.x * towardX + point.z * towardZ;
-                if (forward > best) { best = forward; mouth = { mesh, vertex: i }; }
+                const side = point.x * dz - point.z * dx;
+                const forward = point.x * dx + point.z * dz;
+                bounds.expandByPoint(point.set(side, point.y, forward));
+                points.push(i, side, point.y, forward);
+            }
+            if (points.length) candidates.push({ mesh, points });
+        }
+        if (head && candidates.length) {
+            const span = bounds.getSize(new Vector3());
+            const width = Math.max(.00001, span.x), height = Math.max(.00001, span.y), depth = Math.max(.00001, span.z);
+            head.getWorldPosition(point);
+            const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+            const side = clamp(point.x * dz - point.z * dx, bounds.min.x + .33 * span.x, bounds.max.x - .33 * span.x);
+            const jaw = clamp(point.y - .08 * span.y, bounds.min.y + .34 * span.y, bounds.min.y + .58 * span.y);
+            for (const { mesh, points } of candidates) {
+                for (let i = 0; i < points.length; i += 4) {
+                    const offset = Math.abs(points[i + 1] - side) / width;
+                    const rise = Math.abs(points[i + 2] - jaw) / height;
+                    const reach = (points[i + 3] - bounds.min.z) / depth;
+                    const score = reviewed
+                        ? -(((points[i + 1] - bounds.min.x) / width - reviewed[0]) ** 2
+                            + ((points[i + 2] - bounds.min.y) / height - reviewed[1]) ** 2 + (reach - reviewed[2]) ** 2)
+                        : reach - 2 * Math.max(0, offset - .1) - 2.5 * Math.max(0, rise - .12);
+                    if (score > best) { best = score; mouth = { mesh, vertex: points[i] }; }
+                }
             }
         }
         if (!mouth && head) mouth = { node: head };
     }
     if (mouth) cache.set(group, mouth);
     return mouth;
+}
+
+/** Calibrate the painted surface before its mixer starts. Both teams use the
+ * model's authored forward axis, regardless of the first target's position. */
+export function preparePetMouth(surface: Object3D, yawOffset: number, visualId: string) {
+    findMouth(surface, -Math.sin(yawOffset), Math.cos(yawOffset), visualId);
 }
 
 /** Scope lookups to the scene and cast, including a model still loading at release. */
@@ -64,7 +115,13 @@ export function createPetMouthTracker() {
     return (scene: Object3D, actorId: string, cast: number, dx: number, dz: number): Vector3 | undefined => {
         if (!mouth || cast !== lastCast || actorId !== lastActor || scene !== lastScene) {
             const group = scene.getObjectByName(petCastModelName(actorId));
-            mouth = group && findMouth(group, dx, dz);
+            mouth = undefined;
+            group?.traverse(node => {
+                if (mouth) return;
+                const candidate = cache.get(node);
+                if (candidate && remainsMounted("mesh" in candidate ? candidate.mesh : candidate.node, node)) mouth = candidate;
+            });
+            mouth ??= group && findMouth(group, dx, dz);
             lastScene = scene; lastActor = actorId; lastCast = cast;
         }
         if (!mouth) return;

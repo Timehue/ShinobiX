@@ -1706,7 +1706,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                             reticle, rings and popups are siblings and keep
                             their shared scale. */}
                         <group name={petCastModelName(info.view.id)} scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
-                            <PetModel3D config={info.model} frame={frame} element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} />
+                            <PetModel3D config={info.model} frame={frame} element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} calibrateMouth />
                             {!ko && info.collarId && <PetCollarAura collarId={info.collarId} timeline={timeline} haloVisible={quality.id !== 'low'} />}
                         </group>
                         </PetSummon3D>
