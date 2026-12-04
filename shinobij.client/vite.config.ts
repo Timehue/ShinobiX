@@ -14,6 +14,7 @@ import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
 const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]> = [
     // The journal, mission lists and walkable map landmarks are opened on demand.
     ['/src/lib/hollow-rifts.ts', ['REPEAT_REPORTS', 'FIRST_CLEAR_REACTIONS']],
+    ['/src/data/hollow-gate-flavor.ts', ['hollowGateFlavorPool', 'hollowGateIntroPages']],
     ['/src/lib/vn-presentation.ts', ['ASHEN_CHAPTER']],
     ['/src/lib/hunt-encounter.ts', ['SIGNS']],
     ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
