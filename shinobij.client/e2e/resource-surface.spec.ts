@@ -14,12 +14,16 @@ for (const sector of [52, 50, 60, 62, 65, 38, 6, 42]) test(`sector ${sector}: on
     await installUiAuditRuntime(page, save);
     await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:auditninja', JSON.stringify([10, 20, 30, 40, 45])));
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-    // Reloading the map restores the saved sector. Its atlas return button can
-    // disappear during startup when the field opens automatically.
-    await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.goto('/#/worldMap');
     const map = page.locator('.continuous-world-map');
-    await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+    const back = page.getByRole('button', { name: `Return to Sector ${sector}`, exact: false });
+    // Startup can restore the field while Playwright is about to click the
+    // atlas button. Recheck the destination if that control disappears.
+    await expect(async () => {
+        if (!await map.isVisible()) await back.click({ timeout: 2_000 });
+        await expect(map).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(map).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator(`[data-world-chunk="${sector}"]`)).toBeVisible();
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const markers = page.locator('.resource-world-node'), nodes = RESOURCE_NODES.filter(n => n.sector === sector);
