@@ -14,11 +14,12 @@ for (const sector of [52, 50, 60, 62, 65, 38, 6, 42]) test(`sector ${sector}: on
     await installUiAuditRuntime(page, save);
     await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:auditninja', JSON.stringify([10, 20, 30, 40, 45])));
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto('/#/worldMap');
-    const back = page.getByRole('button', { name: `Return to Sector ${sector}`, exact: false });
-    await expect.poll(async () => await back.isVisible() || await page.locator('.continuous-world-map').isVisible(), { timeout: 60_000 }).toBe(true);
-    if (await back.isVisible()) await back.click();
-    await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
+    // Reloading the map restores the saved sector. Its atlas return button can
+    // disappear during startup when the field opens automatically.
+    await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const map = page.locator('.continuous-world-map');
+    await expect(map).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
     await expect(page.locator(`[data-world-chunk="${sector}"]`)).toBeVisible();
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const markers = page.locator('.resource-world-node'), nodes = RESOURCE_NODES.filter(n => n.sector === sector);
@@ -30,6 +31,6 @@ for (const sector of [52, 50, 60, 62, 65, 38, 6, 42]) test(`sector ${sector}: on
         expect(actual.left).toBeCloseTo(expected.left); expect(actual.top).toBeCloseTo(expected.top);
     }
     await page.mouse.move(2, 2);
-    await page.locator('.continuous-world-map').screenshot({ path: `${evidence}/${info.project.name}-sector-${sector}.png` });
+    await map.screenshot({ path: `${evidence}/${info.project.name}-sector-${sector}.png` });
     expect(errors).toEqual([]);
 });
