@@ -98,12 +98,13 @@ def with_limb_repair(kit, templates):
     kit.register_sheet = registered
 
 
-def likeness_checked(painter, upload, template, asker, refuse):
+def likeness_checked(painter, upload, template, asker, refuse, *, chibi=False):
     """Run the likeness check on every painting the rig is about to receive.
 
     A painting that lost the portrait's character is refused like a geometry failure, so the
     rig's own loop (paint_screened_upload) repairs that same sheet with the check's note, and a
-    third refusal ends the job at once instead of after an hour of rendering."""
+    third refusal ends the job at once instead of after an hour of rendering. chibi (the stocky
+    template) uses the check's two-image form (painted_likeness.CHIBI_PROMPT)."""
     import painted_likeness
     from avatar_worker.portrait import prepare_portrait
     from PIL import Image
@@ -115,7 +116,8 @@ def likeness_checked(painter, upload, template, asker, refuse):
 
     def paint(upload_path, digest, template_path, attempt, correction):
         painting, painting_hash = painter(upload_path, digest, template_path, attempt, correction)
-        note = painted_likeness.check(portrait, painting.read_bytes(), spec, guide_size, asker)
+        note = painted_likeness.check(portrait, painting.read_bytes(), spec, guide_size, asker,
+                                      **({"chibi": True} if chibi else {}))
         if note is not None:
             raise refuse(note)
         return painting, painting_hash
@@ -174,7 +176,8 @@ def paint(entry, work, asset, master, source, reader_python, submit, likeness=No
                               palette=portrait_palette, **({"bare_animal": True} if bare_animal else {}),
                               **({"stocky": True} if stocky else {}))
     if likeness is not None:
-        painter = likeness_checked(painter, upload, template, likeness, PaintingGeometryError)
+        painter = likeness_checked(painter, upload, template, likeness, PaintingGeometryError,
+                                   **({"chibi": True} if stocky else {}))
     painter = explained(painter)
     paint_screened_upload(upload, source, template, work/"painted", painter, lambda _: None,
                           reader_python=reader_python)

@@ -89,6 +89,22 @@ class VerdictTest(unittest.TestCase):
         self.assertLess(order.index("painting_outfit"), order.index("same_outfit"))
         self.assertLess(order.index("painting_outfit"), order.index("copies_reference"))
 
+    def test_every_other_painting_is_still_asked_with_the_three_image_prompt(self):
+        body = painted_likeness.request_body(b"portrait", b"row", b"ref")
+        self.assertEqual(body["instructions"], painted_likeness.PROMPT)
+        self.assertEqual(len(body["input"][0]["content"]), 3)
+
+    def test_the_chibi_check_sends_only_the_portrait_and_the_painting(self):
+        body = painted_likeness.request_body(b"portrait", b"row", None)
+        self.assertEqual(body["instructions"], painted_likeness.CHIBI_PROMPT)
+        images = [part["image_url"] for part in body["input"][0]["content"]]
+        self.assertEqual(images, ["data:image/png;base64,cG9ydHJhaXQ=", "data:image/png;base64,cm93"])
+        # Same strict answer as the three-image check, so verdict() and correction() read it unchanged.
+        self.assertEqual(body["text"], painted_likeness.request_body(b"p", b"r", b"x")["text"])
+        # The reference person is named in words, since the model is not shown him.
+        self.assertIn("dark gray coat with a red scarf", " ".join(painted_likeness.CHIBI_PROMPT.split()))
+        self.assertNotIn("Image 3", painted_likeness.CHIBI_PROMPT)
+
     def test_the_style_reference_is_the_painters_own_image_enlarged(self):
         from hashlib import sha256
         import paint_portrait
@@ -167,6 +183,21 @@ class CheckTest(unittest.TestCase):
         self.assertIn("They copy", painted_likeness.check(self.portrait(), painting(), SPEC, GUIDE,
                                                           lambda *_: SNOW_WHITE))
 
+    def test_a_chibi_painting_is_asked_without_the_style_reference(self):
+        seen = []
+
+        def asker(portrait, row, reference):
+            seen.append((Image.open(BytesIO(row)).size, reference))
+            return {**MATCH, "copies_reference": True}
+
+        note = painted_likeness.check(self.portrait(), painting(), SPEC, GUIDE, asker, chibi=True)
+        self.assertEqual(seen, [((1536, 300), None)])
+        # Its answer is judged by the same rules: a copy is still refused with the same repair note.
+        self.assertIn("They copy the style reference's person", note)
+        self.assertTrue(note.endswith(painted_likeness.REFERENCE_NOTE))
+        self.assertIsNone(painted_likeness.check(self.portrait(), painting(), SPEC, GUIDE, lambda *_: MATCH,
+                                                 chibi=True))
+
     def test_a_match_is_accepted(self):
         self.assertIsNone(painted_likeness.check(self.portrait(), painting(), SPEC, GUIDE, lambda *_: MATCH))
 
@@ -243,7 +274,7 @@ class PainterWrapperTest(unittest.TestCase):
 class PaintWiringTest(unittest.TestCase):
     """The real paint() with the real painter: only the bundle modules and the provider are stand-ins."""
 
-    def run_paint(self, likeness, verdicts):
+    def run_paint(self, likeness, verdicts, template_name="male-coat-template.json", style="armored-raccoon"):
         import base64
         from hashlib import sha256
         import paint_admitted_costume
@@ -273,7 +304,7 @@ class PaintWiringTest(unittest.TestCase):
             templates.mkdir()
             guide = BytesIO()
             Image.new("RGBA", GUIDE, (90, 90, 90, 255)).save(guide, "PNG")
-            template = templates / "male-coat-template.json"
+            template = templates / template_name
             template.with_suffix(".png").write_bytes(guide.getvalue())
             views = {view: {"body": {**row["body"], "guideRect": [row["body"]["slot"][0] + 48, 14, 160, 372]}}
                      for view, row in SPEC["views"].items()}
@@ -284,7 +315,7 @@ class PaintWiringTest(unittest.TestCase):
             source = sha256(raw).hexdigest()
             (work / "portrait").write_bytes(raw)
             descriptor = json.dumps({"version": 1, "templateSha256": sha256(template.read_bytes()).hexdigest(),
-                                     "fit": {"sourceSha256": source, "declined": None, "style": "armored-raccoon",
+                                     "fit": {"sourceSha256": source, "declined": None, "style": style,
                                              "template": template.name, "requiresPainting": True}}).encode()
             (work / "screened.json").write_bytes(descriptor)
             entry = root / "bundle" / "entry.py"
@@ -312,12 +343,31 @@ class PaintWiringTest(unittest.TestCase):
 
             def ask(portrait_png, row_png, reference_png):
                 asked.append(Image.open(BytesIO(row_png)).size)
+                self.references.append(reference_png is not None)
                 return next(answers)
 
             with patch.dict(sys.modules, stubs):
                 operations = paint_admitted_costume.paint(entry, work, "a" * 32, sha256(descriptor).hexdigest(), source,
                                                           root / "reader", submit, **({"likeness": ask} if likeness else {}))
         return loop, bodies, asked, operations, paint_portrait.REFERENCE_IDENTITY
+
+    def setUp(self):
+        self.references = []
+
+    def test_a_stocky_painting_gets_the_chibi_check_and_every_other_template_the_reference(self):
+        self.run_paint(True, [MATCH])
+        self.assertEqual(self.references, [True])
+        for name, style in (("female-coat-template.json", "upright-animal"),
+                            ("masked-collar-template.json", "armored-raccoon")):
+            self.references = []
+            self.run_paint(True, [MATCH], template_name=name, style=style)
+            self.assertEqual(self.references, [True], name)
+        self.references = []
+        loop, bodies, _, _, _ = self.run_paint(True, [MATCH], template_name="stocky-template.json",
+                                               style="upright-animal")
+        self.assertEqual(self.references, [False])
+        self.assertEqual([step[:2] for step in loop], [("painted", 1)])
+        self.assertIn("Follow the stocky guide", bodies[0]["prompt"])
 
     def test_a_wrong_character_is_repainted_with_the_note_through_the_real_painter(self):
         loop, bodies, asked, operations, reference_line = self.run_paint(
