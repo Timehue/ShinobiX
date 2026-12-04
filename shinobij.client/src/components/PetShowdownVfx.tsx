@@ -18,6 +18,7 @@
    HMR granularity is irrelevant for a purely visual module. */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { createPetMouthTracker } from "../lib/pet-mouth-anchor";
 import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
@@ -616,10 +617,11 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
     reducedMotion?: boolean;
     quality: PetVisualQualityConfig;
 }) {
+    const mouthPosition = useMemo(() => createPetMouthTracker(), []);
     const projectileDrive = useRef<ProjectileDrive>({ active: false, x: 0, y: 0, z: 0, element: "None", kind: "damage", charged: false, progress: 0, fan: 1, dirX: 0, dirZ: 1, signature: null });
     const meleeDrive = useRef<MeleeStreakDrive>({ active: false, fromX: 0, fromZ: 0, toX: 0, toZ: 0, contactX: 0, contactZ: 0, element: "None", progress: 0, launchProgress: -1, impactProgress: -1, heavy: false, signature: null, outcome: "hit" });
 
-    useFrame(() => {
+    useFrame(({ scene }) => {
         const beat = beatRef.current;
         const proj = projectileDrive.current;
         const melee = meleeDrive.current;
@@ -648,12 +650,15 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
             if (!travel.instant && frac >= t0 && frac <= t1) {
                 const p = (frac - t0) / (t1 - t0);
                 const path = showdownProjectilePath(actor[0], actor[2], target[0], target[2], radii.get(ev.actorId) ?? 0.82, radii.get(targetId) ?? 0.82);
-                const ax = path.fromX, az = path.fromZ;
+                const mouth = ev.element !== "None" ? mouthPosition(scene, ev.actorId, beat.startedAt, target[0] - actor[0], target[2] - actor[2]) : undefined;
+                const ax = mouth?.x ?? path.fromX, az = mouth?.z ?? path.fromZ;
                 const bx = path.toX, bz = path.toZ;
                 proj.active = true;
-                proj.x = ax + (bx - ax) * p;
-                proj.y = 1.2 + Math.sin(p * Math.PI) * travel.arc;
-                proj.z = az + (bz - az) * p;
+                proj.path = { ...path, fromX: ax, fromY: mouth?.y, fromZ: az };
+                const position = showdownProjectileSample(proj.path, p, travel.arc);
+                proj.x = position.x;
+                proj.y = position.y;
+                proj.z = position.z;
                 proj.element = ev.element;
                 proj.kind = ev.moveKind;
                 proj.charged = ev.super;
@@ -663,7 +668,6 @@ export function BeatDrivenVfx({ beatRef, posRef, radii, signatures, reducedMotio
                 proj.dirX = (bx - ax) / len;
                 proj.dirZ = (bz - az) / len;
                 proj.signature = signature;
-                proj.path = path;
                 proj.arc = travel.arc;
             }
         } else if (ev.delivery === "melee") {
@@ -734,7 +738,7 @@ export interface ProjectileDrive {
     dirX: number;
     dirZ: number;
     signature: PetSignaturePerformance | null;
-    path?: { fromX: number; fromZ: number; toX: number; toZ: number };
+    path?: { fromX: number; fromY?: number; fromZ: number; toX: number; toZ: number };
     arc?: number;
 }
 

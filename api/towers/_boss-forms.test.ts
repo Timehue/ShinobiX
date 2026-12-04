@@ -55,6 +55,27 @@ test('every authored form (tower and story) ships its portrait and battle sprite
     }
 });
 
+test('the transformed Obsidian Rampart hits a spread party within five hexes', () => {
+    const session = build(5), floor = getFloor(5)!;
+    clearAdds(session);
+    const boss = bossOf(session);
+    assert.ok(!kitIds(boss).includes('warden-obsidian-rampart'));
+    boss.hp = Math.floor(boss.maxHp * .49);
+    checkTowerWinner(session, floor);
+    const party = session.actors.filter(a => a.side === 'squad');
+    const w = session.map.width;
+    party.forEach((a, i) => { a.pos = 2 + (1 + [0, 3, 5, 6][i]!) * w; });
+    boss.pos = party[0]!.pos + 1;
+    startRound(session);
+    session.activeIndex = session.turnQueue.indexOf(boss.id);
+    session.activeAp = 100;
+    const before = party.map(a => a.hp);
+    const result = applyAction(session, floor, { actorId: boss.id, type: 'jutsu', jutsuId: 'warden-obsidian-rampart', targetId: party[0]!.id }, () => .5);
+    assert.equal(result.applied, true, JSON.stringify(result));
+    assert.deepEqual(party.map((a, i) => a.hp < before[i]!), [true, true, true, false]);
+    assert.deepEqual(session.vfx?.at(-1)?.bossBurst?.impactTiles, party.slice(0, 3).map(a => a.pos));
+});
+
 test('the boss transforms at half health inside the same run, exactly once, alongside its HP gates', () => {
     for (const floorId of [5, 10, 15]) {
         const floor = getFloor(floorId)!;
