@@ -3,7 +3,7 @@
   "artKey": 53,
   "key": "frostveil-dormant-shrine-supply-v2",
   "baseFile": "shinobij.client/public/sector-life/frostveil-dormant-shrine-v1.webp",
-  "baseSha256": "971f2ef680aba8229330fedb96676f239c492bd665cec8cbcc9babb92a04ff63",
+  "baseSha256": "af903ee273d7ce2ac0fcd3783f24544726fe8793b4e4174ec82141dbcc046f1e",
   "source": "output/living-world/painted/sources/shrinefall-supply-windbreak-v3-provider.png",
   "sourceSha256": "2a10f0000ab0eff2fa6ace219c3ba1a5063ed48738630411133be6040a9449b8",
   "provider": "built-in image_gen",
@@ -33,8 +33,8 @@
   ],
   "protectedFeather": 6,
   "changedOutside": 0,
-  "deliveredSha256": "c7621358a688233c553398cd776c8cb26bb6fc946a0952258d658804a83720ac",
-  "bytes": 245958,
+  "deliveredSha256": "a70e11dc4db67704a67342b8b7f1008f511c9967e46c3f90105d5ad335450a9d",
+  "bytes": 241706,
   "width": 1024,
   "height": 1024,
   "visualReview": "passed-native-desktop-phone: all shrine states, staffed supplies, warming paths, scenery/name clearance and near-owner labels",
@@ -43,5 +43,6 @@
     "output/living-world/winter/browser/phone-supplied-warming-stop.png",
     "output/living-world/winter/browser/desktop-cached-road-exits.png",
     "output/living-world/winter/browser/phone-cached-road-exits.png"
-  ]
+  ],
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

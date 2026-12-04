@@ -15,7 +15,13 @@ test('all existing strongholds, village gates, shrines, painted ruin groups and 
     assert.equal(new Set(SECTOR_BUILDINGS.map(b=>b.id)).size,SECTOR_BUILDINGS.length);
     for(const floor of Object.values(SECTOR_FLOOR_LAYOUTS)){
         if(floor.sites.stronghold)assert.ok(sectorBuilding(`stronghold-${floor.sector}`));
-        if(floor.village)assert.ok(sectorBuilding(`village-${floor.sector}`));
+        if (floor.village) {
+            const village = sectorBuilding(`village-${floor.sector}`);
+            assert.ok(village);
+            const roofs = [...floor.mask.join('')].flatMap((cell, tile) => cell === 'B' ? [tile] : []);
+            assert.deepEqual(village.footprint, roofs);
+            assert.equal(village.approach, floor.village.approach);
+        }
     }
     for(const shrine of SHRINE_DEFS)assert.ok(sectorBuilding(`shrine-${shrine.id}`));
     for(const sector of [38,50,52,60,62])assert.ok(buildingsInSector(sector).length);

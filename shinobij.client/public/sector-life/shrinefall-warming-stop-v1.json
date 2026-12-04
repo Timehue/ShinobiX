@@ -5,8 +5,8 @@
   "method": "Full-sector painted edit; exact-base composition outside the authored area. No independent prop sprites.",
   "source": "output/living-world/painted/sources/shrinefall-warming-stop-v1-provider.png",
   "sourceSha256": "cdaa56b79d006c9f39dcc1f75c1679df27c797d38e6ca41bd812a779a46467fe",
-  "baseSha256": "3c0ba17584e8bfe5ed0e0d26f3436ba20b9027ac5d0db1a43035480b38ebe903",
-  "deliveredSha256": "a7f5e1bb0d55066d1f158b53c865372b6cefb511e1127c808672168a80afbd08",
+  "baseSha256": "b5edac79f7f26a3ef8d739fcd28f80bce93f0a7b7c434d7e5a67cd7ac931a959",
+  "deliveredSha256": "c1e3f0bf850c569ce9a24e78a436b816838f39e4044d5235be41bedffd4961ed",
   "box": {
     "left": 460,
     "top": 700,
@@ -14,8 +14,9 @@
     "height": 140
   },
   "changedOutside": 0,
-  "bytes": 237724,
+  "bytes": 235722,
   "visualReview": "reviewed-in-game: purposeful staff, established NPC figures, matching terrain and ground contact",
   "prompt": "Paint a tiny coal brazier, rolled grey wool blankets and a parcel in the open snow between the lower shrine approaches. Match the original overhead camera, lighting, materials and ground contact. Preserve all roads, entrances, buildings and frame. No people or UI.",
-  "reviewEvidence": "output/living-world/browser/desktop-winter-courier-leaving.png"
+  "reviewEvidence": "output/living-world/browser/desktop-winter-courier-leaving.png",
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

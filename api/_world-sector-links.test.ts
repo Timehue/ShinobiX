@@ -170,9 +170,13 @@ test('travelArrivalTile is the ONE definition both trees arrive by', () => {
     // caller keeps its centre-tile fallback.
     assert.equal(travelArrivalTile(0, 12, false), null);
     assert.equal(travelArrivalTile(0, 12), arrivalStandTile(12, 78));
-    // Each town's centered entrance is 102, where a resident rests, so leaving
-    // town puts you one step beside it instead of inside that NPC.
-    for (const sector of [1, 9, 17, 26]) assert.equal(travelArrivalTile(0, sector), 103, 'leave town beside its centered entrance');
+    // Each gate has its own forecourt and resident posts. Leaving town must
+    // land one walkable step from the occupied counter in every village.
+    for (const sector of [1, 9, 17, 26, 67]) {
+        const arrival = travelArrivalTile(0, sector);
+        assert.ok(arrival !== null && !lifeStandingTiles(sector).includes(arrival));
+        assert.equal(walkPath(sector, 102, arrival)?.length, 2, `leave village ${sector} beside its gate`);
+    }
 });
 
 test('a trip from inside your own village arrives from that village\'s side', () => {
