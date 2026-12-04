@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { createPetCombatRigMotion } from './pet-combat-rig-motion';
-import { createPetMouthTracker, petCastModelName, preparePetMouth } from './pet-mouth-anchor';
+import { createPetMouthTracker, petCastModelName, calibratePetMouth } from './pet-mouth-anchor';
 
 async function rig(id: string, folder = 'roster') {
     const bytes=await readFile(new URL(`../../public/pet-models/${folder}/${id}.glb`,import.meta.url));
@@ -45,11 +45,14 @@ test('Vermillion Suzaku breathes from its beak throughout its authored attack', 
 test('reviewed pets cast from their facial landmarks through a change of target', async () => {
     for (const [id, releaseHeight] of [['standard-13', .38], ['rare-39', .76], ['legendary-20', .61], ['rare-47', .34]] as const) {
         const {scene: surface} = await rig(id);
-        preparePetMouth(surface, 0, id);
-        const scene = new THREE.Scene(), fighter = new THREE.Group();
+        // Mounted as the pet renderer mounts it (root > body > scale > surface),
+        // already turned to face a target, and calibrated from outside.
+        const scene = new THREE.Scene(), fighter = new THREE.Group(), root = new THREE.Group(), body = new THREE.Group(), fit = new THREE.Group();
         fighter.name = petCastModelName(id);
-        fighter.add(surface);
+        root.rotation.y = .7;
+        fit.add(surface); body.add(fit); root.add(body); fighter.add(root);
         scene.add(fighter);
+        calibratePetMouth(fighter, 0, id);
         scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(surface, true);
         const sample = createPetMouthTracker();

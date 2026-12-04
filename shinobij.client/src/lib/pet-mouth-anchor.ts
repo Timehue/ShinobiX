@@ -1,4 +1,4 @@
-import { Box3, type Object3D, type SkinnedMesh, Vector3 } from "three";
+import { BackSide, Box3, Matrix4, type Object3D, type SkinnedMesh, Vector3 } from "three";
 
 export const petCastModelName = (actorId: string) => `showdown-cast-model:${actorId}`;
 
@@ -27,14 +27,16 @@ function remainsMounted(node: Object3D, group: Object3D): boolean {
 }
 
 /** Prefer the front of the face near the jaw. Head skin weights can extend
- * into horns, whiskers, and even the Iron Beetle's front feet. */
-function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?: string): Mouth | undefined {
+ * into horns, whiskers, and even the Iron Beetle's front feet. With `frame`,
+ * the model is measured in that object's space instead of the world's. */
+function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?: string, frame?: Object3D): Mouth | undefined {
     const cached = cache.get(group);
     if (cached && remainsMounted("mesh" in cached ? cached.mesh : cached.node, group)) return cached;
     group.updateWorldMatrix(true, false);
     // SkinnedMesh refreshes its inverse bind transform in updateMatrixWorld.
     // Using only Object3D.updateWorldMatrix applies the actor's offset twice.
     group.updateMatrixWorld(true);
+    const local = frame && new Matrix4().copy(frame.matrixWorld).invert();
     const meshes: SkinnedMesh[] = [];
     let socket: Object3D | undefined;
     group.traverse(node => {
@@ -68,6 +70,7 @@ function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?:
                     if (weight < .48) continue;
                 }
                 mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+                if (local) point.applyMatrix4(local);
                 const side = point.x * dz - point.z * dx;
                 const forward = point.x * dx + point.z * dz;
                 bounds.expandByPoint(point.set(side, point.y, forward));
@@ -79,6 +82,7 @@ function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?:
             const span = bounds.getSize(new Vector3());
             const width = Math.max(.00001, span.x), height = Math.max(.00001, span.y), depth = Math.max(.00001, span.z);
             head.getWorldPosition(point);
+            if (local) point.applyMatrix4(local);
             const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
             const side = clamp(point.x * dz - point.z * dx, bounds.min.x + .33 * span.x, bounds.max.x - .33 * span.x);
             const jaw = clamp(point.y - .08 * span.y, bounds.min.y + .34 * span.y, bounds.min.y + .58 * span.y);
@@ -101,10 +105,30 @@ function findMouth(group: Object3D, towardX: number, towardZ: number, visualId?:
     return mouth;
 }
 
-/** Calibrate the painted surface before its mixer starts. Both teams use the
- * model's authored forward axis, regardless of the first target's position. */
-export function preparePetMouth(surface: Object3D, yawOffset: number, visualId: string) {
-    findMouth(surface, -Math.sin(yawOffset), Math.cos(yawOffset), visualId);
+const calibrated = new WeakMap<Object3D, Object3D>();
+
+/** Calibrate a fighter's painted surface in its neutral pose, using the model's
+ * authored forward axis regardless of the first target's position. Call it
+ * every frame from a hook registered before the model's own: it returns at once
+ * while the calibrated rig is still mounted, and reaches a newly loaded rig
+ * before its mixer first advances. `group` is the fighter's named cast group.
+ * The pet renderer mounts the surface under root > body > scale, so the surface
+ * is the fourth ancestor from the top; the scale group is the measuring frame,
+ * which leaves out the fighter's facing and squash. The ink hull is skipped. */
+export function calibratePetMouth(group: Object3D, yawOffset: number, visualId: string) {
+    const last = calibrated.get(group);
+    if (last && remainsMounted(last, group)) return;
+    let surface: Object3D | undefined;
+    group.traverse(node => {
+        const mesh = node as SkinnedMesh;
+        if (surface || !mesh.isSkinnedMesh || [mesh.material].flat().some(material => material.side === BackSide)) return;
+        const chain: Object3D[] = [];
+        for (let at: Object3D | null = mesh; at && at !== group; at = at.parent) chain.push(at);
+        surface = chain[chain.length - 4];
+    });
+    if (!surface?.parent) return;
+    calibrated.set(group, surface);
+    findMouth(surface, -Math.sin(yawOffset), Math.cos(yawOffset), visualId, surface.parent);
 }
 
 /** Scope lookups to the scene and cast, including a model still loading at release. */
