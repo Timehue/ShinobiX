@@ -3513,7 +3513,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/WildPetBindingCinematic.css",
-            "line": 240
+            "line": 245
           }
         ]
       },
@@ -3970,7 +3970,7 @@
           },
           {
             "source": "shinobij.client/src/components/WildPetBindingCinematic.css",
-            "line": 226
+            "line": 231
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
