@@ -28,6 +28,8 @@ export type EnemyJutsu = {
     staminaCost?: number;
     cooldown?: number;
     method?: string;
+    /** Target-centred burst radius for authored enemy techniques, in hexes. */
+    burstRadius?: number;
     target?: string;
     tags?: unknown[];
     isUtility?: boolean;

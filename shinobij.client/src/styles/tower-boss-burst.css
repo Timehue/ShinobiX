@@ -1,0 +1,12 @@
+.tower-boss-burst { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 80; pointer-events: none; overflow: visible; animation: tower-burst-fade 880ms ease-out both; }
+.tower-boss-burst.tempest { color: #56dcff; }
+.tower-boss-burst.obsidian { color: #bf5b29; }
+.tower-boss-burst-path path { stroke-dasharray: 1; animation: tower-burst-travel 230ms ease-out both; }
+.tower-boss-burst-ring { transform-box: fill-box; transform-origin: center; animation: tower-burst-ring 600ms 140ms ease-out both; }
+.tower-boss-burst-shards { transform-box: fill-box; transform-origin: center bottom; animation: tower-burst-rise 260ms 110ms ease-out both; }
+@keyframes tower-burst-fade { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tower-burst-travel { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tower-burst-ring { from { transform: scale(.35); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+@keyframes tower-burst-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.tower-boss-burst.lite * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tower-boss-burst * { animation: none; } }
