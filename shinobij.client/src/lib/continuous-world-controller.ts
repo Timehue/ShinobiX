@@ -37,7 +37,7 @@ const staleReply = (reply: WorldMovementReply, version: string) => Boolean(reply
 const directions = MOVEMENT_KEYS;
 export async function mountContinuousWorld(host: Host) {
     // One round trip: the server adopts its own cursor for this player and answers with it.
-    const askedAt = performance.now() / 1000, asked = worldAdoptRequest(host.signal);
+    const asked = worldAdoptRequest(host.signal);
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
     const world = await loadContinuousWorld(host.space);
     host.signal.throwIfAborted();
@@ -188,9 +188,10 @@ export async function mountContinuousWorld(host: Host) {
     // first request. What a successful adopting send() records, recorded from that answer.
     let adopted: boolean | undefined = !legacyAdoption;
     if (adopted) {
-        const update = pace.next(walker.cursor(world.space.layoutVersion), askedAt);
-        pace.accepted(update, performance.now() / 1000);
-        sentCursor = JSON.stringify(update.cursor);
+        // The pacer is not given this answer's time: the request left before the world
+        // loaded, so it can be seconds, and a slow first sample holds the walk under full
+        // speed for several updates. The first step's answer sets it instead.
+        sentCursor = JSON.stringify(walker.cursor(world.space.layoutVersion));
         setLocalWorldPosition(initial.worldPosition!);
         host.onAuthority(sector, tile);
     } else adopted = await send(true);
