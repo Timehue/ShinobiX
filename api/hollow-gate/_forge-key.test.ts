@@ -32,6 +32,21 @@ describe('Hollow Gate key forge', () => {
             assert.deepEqual(keys.character.inventory, []);
         }
     });
+    it('forges from any mix of wildcard and elemental Relic Dungeon keys', () => {
+        const mixed = forgeHollowGateKey({
+            inventory: ['dungeon-key'],
+            itemStacks: [{ itemId: 'dungeon-key-fire', count: 1 }, { itemId: 'dungeon-key-earth', count: 4 }],
+        }, 'dungeonKeys');
+        assert.equal(mixed.ok, true);
+        // Wildcards go first, then the largest elemental stack; the Ember Key survives.
+        if (mixed.ok) {
+            assert.deepEqual(mixed.character.inventory, []);
+            assert.deepEqual(mixed.character.itemStacks, [{ itemId: 'dungeon-key-fire', count: 1 }, { itemId: 'hollow-gate-key', count: 1 }]);
+        }
+        const short = forgeHollowGateKey({ itemStacks: [{ itemId: 'dungeon-key-fire', count: 2 }, { itemId: 'dungeon-key-water', count: 2 }] }, 'dungeonKeys');
+        assert.equal(short.ok, false);
+        if (!short.ok) assert.equal(short.reason, 'insufficient-materials');
+    });
     it('fails closed when materials are insufficient', () => {
         assert.deepEqual(forgeHollowGateKey({ fateShards: 14 }, 'fateShards'), { ok: false, reason: 'insufficient-materials' });
     });

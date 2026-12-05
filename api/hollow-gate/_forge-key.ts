@@ -1,17 +1,12 @@
-export type KeyForgeSource = 'hollowShards' | 'dungeonKeys' | 'fateShards';
+import { planDungeonKeySpend } from '../../shared/elemental-dungeons.js';
+
+export type KeyForgeSource ='hollowShards' | 'dungeonKeys' | 'fateShards';
 /** Per key (2026-10 rebalance #27). A full run pays ~6.5 Fate Shards and ~160
  *  Hollow Shards before its augment, so 15 FS keeps the FS loop well below one
  *  key per key (~0.43) and 120 HSh holds the shard loop near 1.33, bounded by
  *  the daily dive cap. Client mirrors: lib/hollow-gate-prices.ts (FS) and
  *  lib/hollow-gate-attunement.ts (shards). */
 export const KEY_FORGE_COSTS = { hollowShards: 120, dungeonKeys: 5, fateShards: 15 } as const;
-
-function countItem(character: Record<string, unknown>, itemId: string): number {
-    const inventory = Array.isArray(character.inventory) ? character.inventory as unknown[] : [];
-    const inline = inventory.filter((id) => id === itemId).length;
-    const stacks = Array.isArray(character.itemStacks) ? character.itemStacks as Array<Record<string, unknown>> : [];
-    return inline + stacks.filter((s) => s?.itemId === itemId).reduce((n, s) => n + Math.max(0, Math.floor(Number(s.count) || 0)), 0);
-}
 
 function consumeItem(character: Record<string, unknown>, itemId: string, amount: number) {
     let remaining = amount;
@@ -43,8 +38,10 @@ export function forgeHollowGateKey(character: Record<string, unknown>, source: K
         if (Number(character.fateShards) < KEY_FORGE_COSTS.fateShards) return { ok: false as const, reason: 'insufficient-materials' as const };
         next.fateShards = Number(character.fateShards) - KEY_FORGE_COSTS.fateShards;
     } else {
-        if (countItem(character, 'dungeon-key') < KEY_FORGE_COSTS.dungeonKeys) return { ok: false as const, reason: 'insufficient-materials' as const };
-        next = consumeItem(next, 'dungeon-key', KEY_FORGE_COSTS.dungeonKeys);
+        // Any mix of wildcard and elemental Relic Dungeon keys counts.
+        const plan = planDungeonKeySpend(character, KEY_FORGE_COSTS.dungeonKeys);
+        if (!plan) return { ok: false as const, reason: 'insufficient-materials' as const };
+        for (const step of plan) next = consumeItem(next, step.itemId, step.count);
     }
     // NOT capacity-gated, because the forged key costs no capacity. It is
     // STACKABLE (api/pvp/_item-catalog.ts), so it belongs in `itemStacks` — the

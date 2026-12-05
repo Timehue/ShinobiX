@@ -21,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'open-war-crate', 10, 60_000, identity.name, { strict: true }))) return;
 
         const out = await mutatePlayerSave(playerName, ({ character }) => {
-            const opened = applyWarCrateOpen(character, Math.random(), Math.random());
+            const opened = applyWarCrateOpen(character, Math.random(), Math.random(), Math.random());
             if (!opened.ok) return opened;
             return { ok: true, character: opened.character, value: opened.rewards };
         });

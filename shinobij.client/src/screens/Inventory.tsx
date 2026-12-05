@@ -565,12 +565,13 @@ export function Inventory({
                 try { localStorage.removeItem(`hollow-beast-cache-open:${character.name.toLowerCase()}`); } catch { /* ignore storage cleanup failure */ }
                 setSelectedInventoryItem(null);
                 const material = getItemById(allItems, result.rewards.materialId);
-                const dungeonKey = getItemById(allItems, "dungeon-key");
+                const dungeonKeyId = result.rewards.dungeonKeyId ?? "dungeon-key";
+                const dungeonKey = getItemById(allItems, dungeonKeyId);
                 const rewards: CacheRevealReward[] = [
                     { id: "ryo", name: "Ryo", quantity: result.rewards.ryo, prefix: "+", iconKind: "ryo" },
                     { id: "bone-charms", name: "Bone Charm", quantity: result.rewards.boneCharms, prefix: "+", iconKind: "boneCharm" },
                     { id: result.rewards.materialId, name: material?.name ?? result.rewards.materialId, quantity: 1, ...(material?.image ? { iconSrc: material.image } : {}) },
-                    ...(result.rewards.dungeonKey ? [{ id: "dungeon-key", name: dungeonKey?.name ?? "Dungeon Key", quantity: 1, ...(dungeonKey?.image ? { iconSrc: dungeonKey.image } : {}) }] : []),
+                    ...(result.rewards.dungeonKey ? [{ id: dungeonKeyId, name: dungeonKey?.name ?? "Dungeon Key", quantity: 1, ...(dungeonKey?.image ? { iconSrc: dungeonKey.image } : {}) }] : []),
                 ];
                 setCacheReveal({ key: `hollow-beast:${requestId}`, title: "Hollow Beast Cache", rewards });
             } catch (error) {
@@ -594,7 +595,8 @@ export function Inventory({
                 setSelectedInventoryItem(null);
                 const warforgedRelic = getItemById(allItems, "warforged-relic");
                 const bonusRelic = result.rewards.equippableRelicId ? getItemById(allItems, result.rewards.equippableRelicId) : undefined;
-                const dungeonKey = getItemById(allItems, "dungeon-key");
+                const dungeonKeyId = result.rewards.dungeonKeyId ?? "dungeon-key";
+                const dungeonKey = getItemById(allItems, dungeonKeyId);
                 const rewards: CacheRevealReward[] = [
                     { id: "ryo", name: "Ryo", quantity: result.rewards.ryo, prefix: "+", iconKind: "ryo" },
                     ...(result.rewards.honorSeals > 0 ? [{ id: "honor-seals", name: "Honor Seals", quantity: result.rewards.honorSeals, prefix: "+" as const, iconKind: "crown" as const }] : []),
@@ -602,7 +604,7 @@ export function Inventory({
                     { id: "warforged-relic", name: warforgedRelic?.name ?? "Warforged Relic", quantity: 1, ...(warforgedRelic?.image ? { iconSrc: warforgedRelic.image } : {}) },
                     ...(bonusRelic ? [{ id: bonusRelic.id, name: bonusRelic.name, quantity: 1, ...(bonusRelic.image ? { iconSrc: bonusRelic.image } : {}) }] : []),
                     ...(result.rewards.fateShards ? [{ id: "fate-shards", name: "Fate Shards", quantity: result.rewards.fateShards, prefix: "+" as const, iconKind: "fateShard" as const }] : []),
-                    ...(result.rewards.dungeonKey ? [{ id: "dungeon-key", name: dungeonKey?.name ?? "Dungeon Key", quantity: 1, ...(dungeonKey?.image ? { iconSrc: dungeonKey.image } : {}) }] : []),
+                    ...(result.rewards.dungeonKey ? [{ id: dungeonKeyId, name: dungeonKey?.name ?? "Dungeon Key", quantity: 1, ...(dungeonKey?.image ? { iconSrc: dungeonKey.image } : {}) }] : []),
                 ];
                 setCacheReveal({ key: `war-crate:${crypto.randomUUID()}`, title: "Legendary War Crate", rewards });
             } catch (error) {

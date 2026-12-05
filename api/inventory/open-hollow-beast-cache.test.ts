@@ -88,7 +88,7 @@ test('replaying one requestId returns the stored reward and consumes only one ca
 test('the stored reward matches what the player was granted', async () => {
     await seedSave(1);
     const reply = await open('granted-request-id-000001');
-    const rewards = reply.body.rewards as { ryo: number; boneCharms: number; materialId: string; dungeonKey: boolean };
+    const rewards = reply.body.rewards as { ryo: number; boneCharms: number; materialId: string; dungeonKey: boolean; dungeonKeyId?: string };
     assert.equal(rewards.ryo, 1_500);
     assert.equal(rewards.boneCharms, 1);
     assert.ok(MATERIALS.includes(rewards.materialId));
@@ -98,8 +98,25 @@ test('the stored reward matches what the player was granted', async () => {
     assert.deepEqual(saved.inventory, []);
     const material = (saved.itemStacks as Array<{ itemId: string; count: number }>).find(s => s.itemId === rewards.materialId);
     assert.equal(material?.count, 1);
-    const keys = (saved.itemStacks as Array<{ itemId: string; count: number }>).find(s => s.itemId === 'dungeon-key');
-    assert.equal(keys?.count ?? 0, rewards.dungeonKey ? 1 : 0);
+    // A hit drops one elemental Relic Dungeon key and names it (owner ruling 2026-12-03).
+    const stacks = saved.itemStacks as Array<{ itemId: string; count: number }>;
+    assert.equal(stacks.find(s => s.itemId === 'dungeon-key'), undefined, 'the wildcard key no longer drops');
+    if (rewards.dungeonKey) {
+        assert.match(rewards.dungeonKeyId ?? '', /^dungeon-key-(fire|water|wind|earth|lightning)$/);
+        assert.equal(stacks.find(s => s.itemId === rewards.dungeonKeyId)?.count, 1);
+    } else {
+        assert.equal(rewards.dungeonKeyId, undefined);
+    }
+});
+
+test('a key hit picks every element over many seeds', async () => {
+    const { cacheRewards } = await import('./open-hollow-beast-cache.js');
+    const seen = new Set<string>();
+    for (let i = 0; i < 2_000 && seen.size < 5; i++) {
+        const rewards = cacheRewards(`element-seed-${i}`);
+        if (rewards.dungeonKeyId) seen.add(rewards.dungeonKeyId);
+    }
+    assert.equal(seen.size, 5, [...seen].join(', '));
 });
 
 test('odds and material list are unchanged: 20 percent keys, five equally likely materials', () => {

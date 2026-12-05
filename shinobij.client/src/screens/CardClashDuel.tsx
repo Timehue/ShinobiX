@@ -46,7 +46,7 @@ export type EchoesDuelBinding = {
  * torch and seal consequences; the showdown server owns every card-game decision. */
 export function CardClashDuel({
     character, creatorCards, tileDifficulty = "normal", dungeonSceneImage,
-    opponentAvatar, dungeonRunToken, echoes, keeperRun, hollowGateCardMatchId, onVersionedCharacter, onEchoesSettled, onMatchStarted,
+    opponentAvatar, dungeonRunToken, dungeonSlot, echoes, keeperRun, hollowGateCardMatchId, onVersionedCharacter, onEchoesSettled, onMatchStarted,
     onDungeonWin, onDungeonLose, onDungeonDraw, onDungeonLeave,
 }: {
     /** Keeper's Path: the server names this node's Keeper; these fields frame the board. */
@@ -57,6 +57,8 @@ export function CardClashDuel({
     dungeonSceneImage?: string;
     opponentAvatar?: string;
     dungeonRunToken?: string;
+    /** "hold": the Card Hold duel an Elemental Dungeon boss fight waits on. */
+    dungeonSlot?: "hold";
     echoes?: EchoesDuelBinding;
     /** Already bound to the server-owned rift ambush. */
     hollowGateCardMatchId?: string;
@@ -155,6 +157,8 @@ export function CardClashDuel({
                     dungeonRunToken,
                     echoes?.encounterId,
                     !!keeperRun,
+                    undefined,
+                    dungeonRunToken ? dungeonSlot : undefined,
                 );
                 let result = hollowGateCardMatchId
                     ? await chronicleAiAction(hollowGateCardMatchId, { action: "state" })

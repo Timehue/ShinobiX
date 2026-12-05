@@ -1,5 +1,6 @@
 import { ownsRelic, RELICS_BY_ID, DUPLICATE_RELIC_SHARDS } from '../shared/relics.js';
 import { grantItemIds } from '../shared/stacked-materials.js';
+import { dungeonElementForRoll, elementalDungeonKeyId } from '../shared/elemental-dungeons.js';
 import type { VercelRequest, VercelResponse } from './_vercel.js';
 import { kv } from './_storage.js';
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from './_gear-drops.js';
@@ -79,7 +80,15 @@ const WEEKLY_BOSS_STAT_POINTS = 10;
 const TOP_CORE_COUNT = 10;  // ranks 1..10 each receive 1 Weekly Boss Core
 const TOP_KEY_COUNT = 25;   // ranks 1..25 each receive 1 Dungeon Key
 const WEEKLY_BOSS_CORE_ID = 'weekly-boss-core';
-const DUNGEON_KEY_ID = 'dungeon-key';
+/**
+ * The elemental Relic Dungeon key a top-25 contributor gets (owner ruling
+ * 2026-12-03: a random element). A stable hash of (week, player), like the
+ * relic roll below, so a retried settlement pays the same key. Exported for
+ * the arena's reward list and the tests.
+ */
+export function weeklyBossDungeonKeyId(weekKey: string, name: string): string {
+    return elementalDungeonKeyId(dungeonElementForRoll(gearRoll(`weekly-dungeon-key:${weekKey}:${name}`)));
+}
 /*
  * The Hollow-Gate Cinder is the one relic the world does NOT give up from the
  * ground — it fell out of a rift, so it comes off the Weekly Boss instead of an
@@ -229,7 +238,7 @@ export function applyWeeklyBossReward(
     if (inspected.status !== 'fresh') throw new Error(`weekly-boss-receipt-${inspected.status}`);
 
     const inventory = Array.isArray(character.inventory) ? [...(character.inventory as string[])] : [];
-    if (entry.gotKey) inventory.push(DUNGEON_KEY_ID);
+    if (entry.gotKey) inventory.push(weeklyBossDungeonKeyId(weekKey, entry.name));
     // A relic is unique gear: a second copy is worthless, so a duplicate pays
     // Fate Shards instead of vanishing (same rule as the chest faucet).
     const duplicateRelic = entry.gotRelic && ownsRelic(character, WEEKLY_BOSS_RELIC_ID);

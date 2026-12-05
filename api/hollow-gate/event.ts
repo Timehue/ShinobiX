@@ -26,6 +26,7 @@ import { hollowGateRunRyoScale, scaleHollowGateRyo } from './_gate-scale.js';
 import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manifest.js';
 import { hollowGateWandererForNode } from './_wanderers.js';
 import { hollowGateWandererDistance } from '../../shared/hollow-gate-wanderers.js';
+import { hollowGateAffixFloorExtras, hollowGateContentFloor } from '../../shared/hollow-gate-depth.js';
 import { isRiftVariantId } from '../sector/_rift-quest.js';
 
 type HollowGateEventAction =
@@ -80,18 +81,23 @@ function parseNodeId(value: unknown, floor: number): { nodeId: string; index: nu
     return Number.isInteger(index) && index >= 0 && index < 31 * 21 ? { nodeId, index } : null;
 }
 
-function maxEvents(action: EventAction, floor: number): number {
+function maxEvents(action: EventAction, floor: number, extraTraps = 0): number {
+    // Content counts hold at floor 9's below it (shared/hollow-gate-depth.ts).
+    const contentFloor = hollowGateContentFloor(floor);
     if (action.startsWith('traveler-')) return 2;
     if (action === 'chest') return 3;
-    if (action === 'shard-vein') return 1 + Math.floor(floor / 2);
-    if (action === 'trap') return 3 + Math.floor(floor / 2);
+    if (action === 'shard-vein') return 1 + Math.floor(contentFloor / 2);
+    if (action === 'trap') return 3 + Math.floor(contentFloor / 2) + extraTraps;
     if (action === 'locked-door') return 1;
     return 1;
 }
 
 /** Roll one non-combat event's credit before the augment multiplier. `ryoScale`
  *  is the run's sealed level scale (_gate-scale.ts). Exported for the roll tests. */
-export function rollEvent(action: EventAction, floor: number, profession: unknown, ryoScale = 1): EventRoll {
+export function rollEvent(action: EventAction, floorRaw: number, profession: unknown, ryoScale = 1): EventRoll {
+    // Deep floors (past 9) pay floor 9's loot, as combat does; they are
+    // harder, not richer. Their one-time milestones are the depth reward.
+    const floor = hollowGateContentFloor(floorRaw);
     if (action === 'shrine') return { action, credit: {}, torchDelta: 10 };
     if (action === 'chest') {
         return {
@@ -224,7 +230,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const resolved = Array.isArray(run.resolvedEventIds) ? run.resolvedEventIds : [];
             const alreadyResolved = resolved.includes(sourceId);
             const sameKindCount = resolved.filter((id) => id.startsWith(`event:${floor}:${group}:`)).length;
-            if (!alreadyResolved && sameKindCount >= maxEvents(action, floor)) {
+            if (!alreadyResolved && sameKindCount >= maxEvents(action, floor, hollowGateAffixFloorExtras(run.weeklyAffixId).traps)) {
                 return { status: 429, body: { error: 'That event type is exhausted on this floor.' } };
             }
 

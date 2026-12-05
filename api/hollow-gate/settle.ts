@@ -37,6 +37,7 @@ import {
 } from './_ledger.js';
 import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manifest.js';
 import { recordEraCampaignEvidence } from '../_era-campaign.js';
+import { hollowGateIsBossFloor } from '../../shared/hollow-gate-depth.js';
 
 /*
  * /api/hollow-gate/settle  — POST only  (docs/hollow-gate-augments.md)
@@ -151,15 +152,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }, { failClosed: true });
             run.activeEncounter = null;
         }
-        const bossResolved = (run.resolvedEncounterIds ?? []).some((entry) => entry.startsWith(`${run.floorDepth}:boss:`));
+        // Below floor 5 (shared/hollow-gate-depth.ts) a run has a boss every
+        // fifth floor. Leaving from anywhere needs the boss of the floor the
+        // player stands on; every other rule asks whether any boss fell. On a
+        // standard five-floor dive the two are the same floor-5 Alpha.
+        const resolvedIds = run.resolvedEncounterIds ?? [];
+        const settledFloor = Math.max(1, Math.floor(Number(run.currentFloor) || 1));
+        const bossResolved = resolvedIds.some((entry) => {
+            const bossFloor = Number(/^(\d+):boss:/.exec(entry)?.[1]);
+            return bossFloor === run.floorDepth || hollowGateIsBossFloor(bossFloor);
+        });
+        // A boss beaten on this floor (or, as a standard dive always had it,
+        // below it) waives the exit tile. A deep run that walked past a beaten
+        // boss is back on an ordinary floor and walks to the exit again.
+        const floorBossResolved = resolvedIds.some((entry) => Number(/^(\d+):boss:/.exec(entry)?.[1]) >= settledFloor);
         if (outcome === 'extract' && run.chosenAugmentId === 'berserkers-gamble' && !bossResolved) {
             return res.status(409).json({ error: "Berserker's Gamble seals retreat until the final Hollow Hound Alpha falls." });
         }
 
-        if (outcome === 'extract' && !bossResolved) {
+        if (outcome === 'extract' && !floorBossResolved) {
             const position = run.position;
-            const currentFloor = Math.max(1, Math.floor(Number(run.currentFloor) || 1));
-            const manifest = run.floorManifests?.[String(currentFloor)];
+            const manifest = run.floorManifests?.[String(settledFloor)];
             const nodeId = hollowGatePositionNodeId(manifest, position);
             if (hollowGateManifestNode(manifest, nodeId) !== 'exit') {
                 return res.status(409).json({ error: 'Reach the sealed exit before extracting.' });
@@ -167,7 +180,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const runAgeMs = Date.now() - Number(run.mintedAt ?? 0);
-        if (outcome === 'extract' && runAgeMs < 3 * 60 * 1000 && !bossResolved) {
+        if (outcome === 'extract' && runAgeMs < 3 * 60 * 1000 && !floorBossResolved) {
             return res.status(409).json({ error: 'The run is too new to extract.' });
         }
 

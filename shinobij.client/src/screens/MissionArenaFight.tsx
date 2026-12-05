@@ -17,9 +17,11 @@ import "../styles/mission-arena-fight.css";
 // CombatSideHud's portrait frame (it is node-tested, so it cannot import CSS).
 import "../styles/art-backdrop.css";
 import { BossFormChip, BossFormCutsceneGate, BossHoldChip } from "../components/BossFormStatus";
+import { raisedBossHold } from "../lib/boss-hold-view";
 import { useBossFormReveal } from "../lib/boss-form-reveal";
 import { bossFormAuraClass, bossFormViewFor } from "../lib/boss-form-view";
 import { ShinobiCombatShell } from "../components/ShinobiCombatShell";
+import { CombatInstance } from "../components/CombatInstance";
 import type { StoryFightTheme } from "../lib/story-fight-theme";
 import { playStoryChapterSting, playStoryFinalPhaseSting, playStoryVictorySting, primeStorySfx } from "../lib/story-sfx";
 import { buildActionsFromTowerLog, makeBattleEntry } from "../lib/battle-log-history";
@@ -233,6 +235,7 @@ export function MissionArenaFight({
     encounterNotice,
     hollowGate,
     retreatSealed,
+    renderBossHold,
 }: {
     character: Character;
     sharedImages?: Record<string, string>;
@@ -311,6 +314,13 @@ export function MissionArenaFight({
      * escape hatch. Opt-in: modes that do not pass it are unchanged.
      */
     outcomeFn?: (runId: string, playerName: string) => Promise<unknown>;
+    /**
+     * An Elemental Relic Dungeon boss pauses at its Card and Beast Holds. While
+     * one is raised the host renders that duel here; `resume` re-reads the
+     * fight once the duel is settled. Absent: the board shows, as for every
+     * other fight (where no proof Hold is ever sealed).
+     */
+    renderBossHold?: (ctx: { hold: { name: string; proof: "card" | "pet"; runToken: string }; bossName: string; resume: () => void; giveUp: () => void }) => ReactNode;
 }) {
     const [session, setSession] = useState<ServerArenaSession>(initialSession);
     const debugRecord = session.debugSource ? captureSoloBattleDebug(session.debugSource) : undefined;
@@ -750,6 +760,14 @@ export function MissionArenaFight({
             return incoming;
         });
     }, []);
+
+    // A paused Dungeon boss (a raised proof Hold) resumes from the server: the
+    // host's duel settles onto the run, and this re-read lets the server break
+    // the Hold (api/solo-pve/state.ts) and hand back the fight going on.
+    const waitingHold = raisedBossHold(session.bossHold);
+    const resumeFromHold = useCallback(() => {
+        transport.fetchState(runId, me).then(adoptAuthoritativeSession).catch(() => {});
+    }, [transport, runId, me, adoptAuthoritativeSession]);
 
     // Reconnect: always pull the latest revision once after mounting.
     useEffect(() => {
@@ -1415,6 +1433,13 @@ export function MissionArenaFight({
 
     function jutsuIcon(type: string | undefined) {
         return type === "Taijutsu" ? GiBoxingGlove : type === "Bukijutsu" ? GiCrossedSwords : type === "Genjutsu" ? GiEyeball : GiFireSpellCast;
+    }
+
+    // The fight waits on a duel: the host shows it in place of the board. This
+    // component stays mounted, so the fight's own state is kept for the resume.
+    if (waitingHold && renderBossHold && session.status === "active") {
+        // Same body portal as the board, so the duel covers the launching screen.
+        return <CombatInstance className="dungeon-boss-hold-stage">{renderBossHold({ hold: waitingHold, bossName: enemyName, resume: resumeFromHold, giveUp: onExit })}</CombatInstance>;
     }
 
     return (

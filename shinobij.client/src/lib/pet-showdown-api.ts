@@ -204,7 +204,8 @@ export async function startArenaBout(
  * and the event's from its completion.
  */
 export type ShowdownEncounterRef =
-    | { kind: "dungeon-seal"; runToken: string }
+    // slot "hold": the Beast Hold duel inside an Elemental boss fight.
+    | { kind: "dungeon-seal"; runToken: string; slot?: "hold" }
     | { kind: "story-event"; eventId: string; petId: string; difficulty?: string };
 
 export async function startAuthoredEncounter(

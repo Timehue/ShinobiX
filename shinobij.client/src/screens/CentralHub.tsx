@@ -27,11 +27,12 @@ import {
     // Craft-material + recipe glyphs (forge tab).
     GiSwapBag, GiAnimalHide, GiFeather, GiFangs, GiHornInternal, GiMeat, GiSnowflake1,
     GiClawSlashes, GiWolfHead, GiFishScales, GiSpikedDragonHead, GiCrystalGrowth,
-    GiSpinalCoil, GiGems, GiCrystalCluster, GiHood,
+    GiSpinalCoil, GiGems, GiCrystalCluster, GiHood, GiWaterDrop,
 } from "../components/icons/LightweightGameIcons";
+import { ELEMENTAL_DUNGEONS, dungeonKeysFor, totalDungeonKeys, type DungeonElement } from "../../../shared/elemental-dungeons";
 import type { IconType } from "../components/icons/LightweightGameIcons";
 // Currency/material rewards reuse the game's own emblem set so they match the HUD.
-import { GameIcon, ShinobiCurrencyIcon, type GameIconName } from "../components/icons/GameIcon";
+import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
 import { GameArtIcon } from "../components/GameArtIcon";
 import { ElementSigil } from "../components/icons/ElementSigil";
 import centralCommandHero from "../assets/central-command-v2.webp";
@@ -61,10 +62,11 @@ import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { CreatorAi } from "../types/creator-ai";
 import type { ArmorQuality, EquipmentSlot, GameItem, ReviewBloodline, SavedBloodline } from "../types/combat";
 import type { Rank, Screen } from "../types/core";
-import { AWAKENING_ELEMENTS, AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_KEY_ID, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
+import { AWAKENING_ELEMENTS, AWAKENING_FREE_LV20_ID, AWAKENING_FREE_LV2_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, DAILY_MISSION_LIMIT, DUNGEON_LEGENDARY_FRAGMENT_ID, DUNGEON_LEGENDARY_RELIC_ID, ELEMENTAL_CORE_ID, ELEMENTAL_SHARD_ID, ELEMENTAL_SHARDS_PER_CORE, HOLLOW_GATE_KEY_ID, VEIL_OF_THE_HOLLOW_ID, WARFORGED_RELIC_ID, WEEKLY_BOSS_CORE_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
 import { PET_PVE_DURABILITY, petConsumables, petPveGear } from "../data/pet-config";
 import { armorReductionForQuality, consumableHoldCap, equipmentSlotLabel, normalizeEquipmentSlot } from "../lib/equipment";
 import { craftDungeonEvents } from "../data/vn-events";
+import { dungeonElementForEvent } from "../data/elemental-dungeon-events";
 import { getCharacterElements } from "../lib/elements";
 import { getAllItems } from "../lib/items";
 import { countItem, unifiedItemStacks } from "../lib/inventory";
@@ -73,7 +75,6 @@ import { starterSavedBloodlines } from "../data/jutsu";
 import { WEAPON_POISON_TAG_CAP } from "../lib/tags";
 import { WEAPON_DRAIN_TICK_SOLO, WEAPON_DRAIN_TICK_SPLIT, WEAPON_FLAT_TAG_SOLO, WEAPON_FLAT_TAG_SPLIT, namedRollTagValue, weaponEffectDisplayValue } from "../lib/weapon-effect-display";
 import { weeklyBossSchedule } from "../lib/weekly-boss";
-import { biomeLabel } from "../data/world";
 import {
     type CreatorEvent
 } from "../App";
@@ -112,7 +113,6 @@ import { playGameSfx, primeGameAudio } from "../lib/game-audio";
 import { primeCentralAwakeningArtwork } from "../lib/central-awakening-artwork";
 import { IMAGE_GUARD_ATTRIBUTE } from "../lib/imageErrorGuard";
 import { dailyMissionsCompleted } from "../lib/character-progress";
-import { ENDLESS_BC_FIRST_RUN_OF_DAY, ENDLESS_FACTOR_CAP_WAVE, ENDLESS_FS_LIFETIME_FIRST } from "../lib/endless-tower";
 
 const WEEKLY_BOSS_ART: Record<string, string> = {
     "ashen-dragon": weeklyAshenDragonArt,
@@ -145,12 +145,13 @@ const MATERIAL_ICON: Record<string, IconType> = {
     [VEIL_OF_THE_HOLLOW_ID]: GiHood,
 };
 
-const DUNGEON_BIOME_ICON: Record<string, GameIconName> = {
-    forest: "leaf",
-    snow: "snow",
-    volcano: "bolt",
-    shadow: "moon",
-    central: "gate",
+// Door glyphs for the five Elemental Relic Dungeons, until their painted key icons land.
+const DUNGEON_ELEMENT_ICON: Record<DungeonElement, ReactElement> = {
+    Fire: <GiFlame size={30} />,
+    Water: <GiWaterDrop size={30} />,
+    Wind: <GameIcon name="leaf" size={30} />,
+    Earth: <GiStoneStack size={30} />,
+    Lightning: <GameIcon name="bolt" size={30} />,
 };
 
 // The server's reroll prices (api/awakening/_roll.ts reads the same table).
@@ -643,10 +644,6 @@ export function CentralHub({
     );
     const ownedCount = (itemId: string) => ownedItemCounts.get(itemId) ?? 0;
 
-    function countInventory(itemId: string) {
-        return ownedCount(itemId);
-    }
-
     // Rewards are auto-distributed by the weekly-boss API at the 24h
     // despawn (top 10 → core, top 25 → key, all contributors → ryo/xp
     // share with MVP 2× bonus). No client-side claim handler is needed.
@@ -721,7 +718,7 @@ export function CentralHub({
     }, [allHubItems]);
 
     const awakenedElements = getCharacterElements(character);
-    const dungeonKeyCount = countInventory(DUNGEON_KEY_ID);
+    const dungeonKeyCount = totalDungeonKeys(character);
     const dailyMissionCount = dailyMissionsCompleted(character);
     const weeklyBossBadge = weeklyBoss.status === "active"
         ? "Live now"
@@ -861,9 +858,9 @@ export function CentralHub({
                 {
                     name: "Celestial Tower",
                     kicker: "Ascend",
-                    badge: "Endless climb",
+                    badge: "Tower climbs",
                     art: celestialTowerArt,
-                    text: "Climb harder waves, retreat to claim your run ryo, and earn permanent milestones.",
+                    text: "The Battle Towers' solo waves, squad Spire and story floors, plus the tower's memories and its crossing into the past.",
                     action: () => setShowCelestialPanel(true),
                 },
             ],
@@ -1066,7 +1063,7 @@ export function CentralHub({
                             <div className="relic-command-title">
                                 <span><GiDungeonGate /> Frontier district · sealed vault network</span>
                                 <h2>Relic Dungeons</h2>
-                                <p>Choose a biome vault. Every breach follows the same three-seal strength curve and awards a Dungeon Legendary Relic on full clear.</p>
+                                <p>Choose an element. Each door takes its own key, or a Dungeon Key, which opens any of them. A full clear awards a Dungeon Legendary Relic.</p>
                             </div>
                             <div className="relic-key-balance" aria-label={`${dungeonKeyCount} Dungeon Keys available`}>
                                 <GameIcon name="gate" size={22} />
@@ -1074,30 +1071,37 @@ export function CentralHub({
                             </div>
                         </header>
                         <div className="relic-command-grid">
-                            {craftDungeonEvents.map((event) => (
-                                <button
-                                    key={event.id}
-                                    className="relic-command-card"
-                                    data-biome={event.biome}
-                                    onClick={() => {
-                                        setShowDungeonPanel(false);
-                                        onStartDungeon(event);
-                                    }}
-                                    disabled={dungeonKeyCount <= 0 || character.level < event.levelReq}
-                                >
-                                    <span className="relic-command-card-glow" aria-hidden="true" />
-                                    <span className="relic-command-card-icon"><GameIcon name={DUNGEON_BIOME_ICON[event.biome] ?? "sigil"} size={30} /></span>
-                                    <span className="relic-command-card-copy">
-                                        <small>{biomeLabel(event.biome)} vault</small>
-                                        <strong>{event.name}</strong>
-                                        <span>{event.vnScene}</span>
-                                    </span>
-                                    <span className="relic-command-card-footer">
-                                        <span>Required level {event.levelReq}</span>
-                                        <b>{dungeonKeyCount <= 0 ? "No key" : character.level < event.levelReq ? "Locked" : "Breach vault →"}</b>
-                                    </span>
-                                </button>
-                            ))}
+                            {craftDungeonEvents.map((event) => {
+                                const element = dungeonElementForEvent(event.id);
+                                if (!element) return null;
+                                const keys = dungeonKeysFor(character, element);
+                                const hasKey = keys.elemental + keys.wildcard > 0;
+                                return (
+                                    <button
+                                        key={event.id}
+                                        className="relic-command-card"
+                                        data-biome={event.biome}
+                                        data-element={element.toLowerCase()}
+                                        onClick={() => {
+                                            setShowDungeonPanel(false);
+                                            onStartDungeon(event);
+                                        }}
+                                        disabled={!hasKey || character.level < event.levelReq}
+                                    >
+                                        <span className="relic-command-card-glow" aria-hidden="true" />
+                                        <span className="relic-command-card-icon">{DUNGEON_ELEMENT_ICON[element]}</span>
+                                        <span className="relic-command-card-copy">
+                                            <small>{ELEMENTAL_DUNGEONS[element].keyName} · {keys.elemental} held{keys.wildcard > 0 ? ` · ${keys.wildcard} Dungeon Key${keys.wildcard === 1 ? "" : "s"}` : ""}</small>
+                                            <strong>{event.name}</strong>
+                                            <span>{event.vnScene}</span>
+                                        </span>
+                                        <span className="relic-command-card-footer">
+                                            <span>Required level {event.levelReq}</span>
+                                            <b>{!hasKey ? "No key" : character.level < event.levelReq ? "Locked" : "Open the door →"}</b>
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 </Modal>
@@ -1107,7 +1111,7 @@ export function CentralHub({
                 <Modal open={showCelestialPanel} onClose={() => setShowCelestialPanel(false)} bare ariaLabel="Celestial Tower" size="lg" className="central-dialog-shell">
                     <div className="celestial-panel">
                         <h2><GiStoneTower style={HDR_ICON} />Celestial Tower</h2>
-                        <p className="celestial-panel-sub">Four ways to climb: the endless gauntlet, curated Battle Tower squad floors, the tower's preserved memories, or a crossing into the living past.</p>
+                        <p className="celestial-panel-sub">Three ways to climb: the Battle Towers (the solo Endless Tower, the squad Spire and the story floors), the tower's preserved memories, or a crossing into the living past.</p>
                         <div className="celestial-panel-options">
                             <button
                                 className="celestial-option-btn celestial-story-btn"
@@ -1119,36 +1123,16 @@ export function CentralHub({
                                 <strong>The First Pact</strong>
                                 <small>{character.level < FIRST_PACT_MIN_LEVEL ? `Opens at character level ${FIRST_PACT_MIN_LEVEL}.` : "Travel into the past with four companions or a smaller team of your own. Restore the six shrines and reach the tournament."}</small>
                             </button>
-                            <button className="celestial-option-btn celestial-endless-btn" onClick={() => { setShowCelestialPanel(false); setScreen("endlessTower"); }}>
-                                <span className="celestial-option-icon"><GiStoneTower /></span>
-                                <strong>Enter Celestial Tower</strong>
-                                <small>Climb increasingly difficult waves. Retreat to claim your run ryo; defeat loses unclaimed ryo. Milestone rewards stay yours.</small>
-                            </button>
                             <button className="celestial-option-btn" onClick={() => { setShowCelestialPanel(false); setScreen("battleTowers"); }}>
                                 <span className="celestial-option-icon"><GiCrossedSwords /></span>
                                 <strong>Battle Towers</strong>
-                                <small>Squad battles with objectives, hazards, and bosses. Cleared floors are free to replay; new floors award first-clear rewards.</small>
+                                <small>Every climb in one place: the solo Endless Tower's waves, the squad Endless Spire's bosses, and the story floors.</small>
                             </button>
                             <button className="celestial-option-btn" onClick={() => { setShowCelestialPanel(false); setScreen("echoesOfWar"); }}>
                                 <span className="celestial-option-icon"><GiScrollUnfurled /></span>
                                 <strong>Echoes of War</strong>
                                 <small>Relive the unfinished Showdowns of a fallen civilization. A Shinobi Chronicle Showdown story campaign; victories pay Chronicle Points.</small>
                             </button>
-                        </div>
-                        <div style={{ background: "rgba(15,23,42,0.5)", border: "1px solid rgba(148,163,184,0.25)", borderRadius: 6, padding: "0.7rem 0.9rem", margin: "0.9rem 0 0", fontSize: "0.85rem", lineHeight: 1.5 }}>
-                            <div><strong>How the endless climb works</strong></div>
-                            <div>· Fight a stronger AI opponent each wave. Every 10th wave is a boss.</div>
-                            <div>· Win to add ryo to your unclaimed haul. Carry your remaining HP into the next wave.</div>
-                            <div>· Defeat loses the run’s unclaimed ryo and sends you to the Hospital. <strong>Milestone currencies stay credited.</strong></div>
-                            <div>· Ryo per wave stops rising after wave {ENDLESS_FACTOR_CAP_WAVE}, but milestone waves still pay double or triple.</div>
-                            <div style={{ marginTop: 6 }}><strong>Kill milestones</strong> (auto-credited, repeat every 20 kills):</div>
-                            <div>· Kills 5, 10 → <span style={{ color: "#a78bfa" }}>+5 Bone Charms</span></div>
-                            <div>· Kill 15 → <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>
-                            <div>· Kill 20 → <span style={{ color: "#a78bfa" }}>+5 Bone Charms</span> &amp; <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>
-                            <div>· Pattern repeats: 25/30 bone, 35 fate, 40 both, and so on.</div>
-                            {ENDLESS_BC_FIRST_RUN_OF_DAY && <div>· Bone Charm milestones pay only on your first run each UTC day.</div>}
-                            {ENDLESS_FS_LIFETIME_FIRST && <div>· Fate Shard milestones pay only on a wave you have never cleared before.</div>}
-                            <div style={{ marginTop: 6 }}><strong>Rest stops:</strong> every 10th kill automatically restores 33% HP and 50% chakra &amp; stamina.</div>
                         </div>
                         <button className="back-btn" style={{ marginTop: "1rem" }} onClick={() => setShowCelestialPanel(false)}>× Close</button>
                     </div>
@@ -1530,7 +1514,8 @@ export function CentralHub({
                                 to save vertical space. Each card keeps its own forge logic. */}
                             <div className="cf-grid cf-special-grid" style={{ marginBottom: 12 }}>
                             {(() => {
-                                const dungeonKeyCount = countItem(character, DUNGEON_KEY_ID);
+                                // Any mix of wildcard and elemental keys forges (api/hollow-gate/_forge-key.ts).
+                                const dungeonKeyCount = totalDungeonKeys(character);
                                 const fateShardCount = character.fateShards ?? 0;
                                 const canCraftWithKeys = dungeonKeyCount >= HOLLOW_GATE_KEY_DUNGEON_KEY_COST;
                                 const canCraftWithShards = fateShardCount >= HOLLOW_GATE_KEY_FATE_SHARD_COST;

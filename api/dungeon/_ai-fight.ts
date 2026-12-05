@@ -1,9 +1,37 @@
 import { AI_PROFILE_CATALOG } from '../_ai-profile-catalog.js';
 import type { AiFightProfile, AiFightScaling } from '../missions/_ai-fight-encounter.js';
 import type { AiFightOutcome } from '../missions/_ai-fight-outcome.js';
+import { isDungeonElement, type DungeonElement } from '../../shared/elemental-dungeons.js';
+import { elementalBossProfile } from './_elemental-bosses.js';
+import { dungeonGuardiansBeaten, dungeonHoldLosses } from './_proof-state.js';
+import type { BossHoldLink } from '../solo-pve/_boss-hold.js';
 
 export const DUNGEON_WARDEN_AUTHORITY_VERSION = 1;
 export const DUNGEON_WARDEN_BASE_PROFILE_ID = 'boss-hollow-gate-warden';
+
+/** The two holds an elemental boss fight pauses into: the Card hold at 66%
+ * of its health, then the beast hold at 33%. Each breaks only on the run's
+ * own hold proof (api/solo-pve/_boss-hold-proof.ts). */
+export const DUNGEON_BOSS_CARD_HOLD_PCT = 66;
+export const DUNGEON_BOSS_BEAST_HOLD_PCT = 33;
+
+export type DungeonBossHolds = {
+    runToken: string;
+    element: DungeonElement;
+    /** The run's lost hold duels when this fight began; only later ones are charged. */
+    lossesAtStart?: { card: number; pet: number };
+};
+
+/** A held boss fight stays parked up to this long after its last action. */
+export const DUNGEON_BOSS_ACTIVE_TTL_SECONDS = 2 * 60 * 60;
+
+/** The Holds a boss fight is sealed with, in the order they rise. */
+export function dungeonBossHoldLinks(holds: DungeonBossHolds): [BossHoldLink, BossHoldLink] {
+    return [
+        { breakerItemId: '', name: 'Card Hold', thresholdPct: DUNGEON_BOSS_CARD_HOLD_PCT, proof: 'card', runToken: holds.runToken, charged: holds.lossesAtStart?.card ?? 0 },
+        { breakerItemId: '', name: 'Beast Hold', thresholdPct: DUNGEON_BOSS_BEAST_HOLD_PCT, proof: 'pet', runToken: holds.runToken, charged: holds.lossesAtStart?.pet ?? 0 },
+    ];
+}
 
 export type DungeonAiFightAuthority = {
     battleKind: 'dungeon';
@@ -11,6 +39,8 @@ export type DungeonAiFightAuthority = {
     profile: AiFightProfile;
     scaling: AiFightScaling;
     dungeonRunToken: string;
+    /** Set on an elemental run: the boss fight is sealed with its two holds. */
+    bossHolds?: DungeonBossHolds;
 };
 
 function cleanRunToken(value: unknown): string {
@@ -52,17 +82,27 @@ export function resolveDungeonAiFightAuthority(params: {
     if (active.entry === 'free' && typeof active.exploreReceiptId !== 'string') {
         throw new Error('The discovered Dungeon must be bound to its exploration receipt first.');
     }
+    // An elemental run fights its element's boss, on the Warden's body with its
+    // own kit and three forms (api/dungeon/_elemental-bosses.ts), and only after
+    // both guardians fall. A run that has no element (none should exist: every
+    // run since Phase 1 records one) keeps the plain Warden, fought first.
+    const element = isDungeonElement(active.element) ? active.element : null;
+    if (element && !dungeonGuardiansBeaten(active)) {
+        throw new Error('Both Dungeon guardians must be beaten before the boss.');
+    }
     const base = AI_PROFILE_CATALOG[DUNGEON_WARDEN_BASE_PROFILE_ID];
     if (!base) throw new Error('The Dungeon Warden profile is unavailable.');
     const level = dungeonWardenTier(params.playerName, dungeonRunToken);
-    const opponentId = `dungeon-warden-${level}`;
-    const profile: AiFightProfile = {
-        ...structuredClone(base),
-        id: opponentId,
-        name: level === 100 ? 'Abyssal Dungeon Warden'
-            : level === 75 ? 'Sealed Dungeon Warden'
-                : 'Dungeon Warden',
-    };
+    const profile: AiFightProfile = element
+        ? elementalBossProfile(base, element, level)
+        : {
+            ...structuredClone(base),
+            id: `dungeon-warden-${level}`,
+            name: level === 100 ? 'Abyssal Dungeon Warden'
+                : level === 75 ? 'Sealed Dungeon Warden'
+                    : 'Dungeon Warden',
+        };
+    const opponentId = profile.id;
     return {
         battleKind: 'dungeon',
         opponentId,
@@ -72,6 +112,7 @@ export function resolveDungeonAiFightAuthority(params: {
             statBonus: level === 100 ? 230 : level === 75 ? 175 : 130,
         },
         dungeonRunToken,
+        ...(element ? { bossHolds: { runToken: dungeonRunToken, element, lossesAtStart: dungeonHoldLosses(active) } } : {}),
     };
 }
 

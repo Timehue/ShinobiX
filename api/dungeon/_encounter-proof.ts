@@ -1,12 +1,73 @@
 import { createHash } from 'node:crypto';
 import { dungeonWardenWasDefeated } from './_ai-fight.js';
 import { safeName } from '../_utils.js';
+import {
+    DUNGEON_CARD_AUTHORITY_VERSION,
+    DUNGEON_PET_AUTHORITY_VERSION,
+    DUNGEON_PROOF_SLOTS,
+    cleanPetIds,
+    cleanProofId,
+    dungeonCardHoldAttempt,
+    dungeonPetHoldLosses,
+    dungeonCardWasWon,
+    dungeonGuardiansBeaten,
+    dungeonPetSessionField,
+    dungeonPetWasWon,
+    dungeonRunFightsGuardiansFirst,
+    isDungeonProofSlot,
+    proofFields,
+    type DungeonProofSlot,
+} from './_proof-state.js';
 
-export const DUNGEON_CARD_AUTHORITY_VERSION = 1;
-export const DUNGEON_PET_AUTHORITY_VERSION = 1;
+export {
+    DUNGEON_CARD_AUTHORITY_VERSION,
+    DUNGEON_PET_AUTHORITY_VERSION,
+    DUNGEON_PROOF_SLOTS,
+    dungeonCardWasWon,
+    dungeonPetSessionField,
+    dungeonPetWasWon,
+    isDungeonProofSlot,
+};
+export type { DungeonProofSlot };
 
 export type DungeonCardOutcome = 'player' | 'opponent' | 'draw';
 export type DungeonPetOutcome = 'win' | 'loss' | 'draw';
+
+/**
+ * Each Elemental Relic Dungeon run holds two proofs of each kind
+ * (docs/elemental-relic-dungeons-plan.md): the **guardian** duel in its own
+ * room, and the **hold** duel the boss fight pauses into. The guardian slot
+ * keeps the match id and the `card*` / `pet*` run fields every run has always
+ * used. The hold slot has its own match id and `cardHold*` / `petHold*`
+ * fields, and opens only once both guardians are beaten: the boss fight pauses
+ * into it (The Hold, `api/solo-pve/_boss-hold.ts`). The predicates live in the
+ * leaf module `_proof-state.ts` so the boss start authority can read them too.
+ *
+ * An elemental run is fought card guardian, beast guardian, boss. A run with
+ * no element keeps the old order (Warden, card, beast).
+ */
+
+/** Why a slot's Card duel may not start yet, or null when it may. */
+function cardSlotBlocked(activeRun: Record<string, unknown>, slot: DungeonProofSlot): string | null {
+    if (slot === 'hold') {
+        return dungeonGuardiansBeaten(activeRun)
+            ? null : 'Both Dungeon guardians must be beaten before the Card hold.';
+    }
+    if (dungeonRunFightsGuardiansFirst(activeRun)) return null;
+    return dungeonWardenWasDefeated(activeRun) ? null : 'The authoritative Dungeon Warden win is required before the Card seal.';
+}
+
+/** Why a slot's Pet battle may not start yet, or null when it may. */
+function petSlotBlocked(activeRun: Record<string, unknown>, slot: DungeonProofSlot): string | null {
+    if (slot === 'hold') {
+        if (!dungeonGuardiansBeaten(activeRun)) return 'Both Dungeon guardians must be beaten before the beast hold.';
+        return dungeonCardWasWon(activeRun, 'hold') ? null : 'The Card hold must be broken before the beast hold.';
+    }
+    if (!dungeonRunFightsGuardiansFirst(activeRun) && !dungeonWardenWasDefeated(activeRun)) {
+        return 'The authoritative Dungeon Warden win is required before the Pet seal.';
+    }
+    return dungeonCardWasWon(activeRun) ? null : 'The authoritative Dungeon Card win is required before the Pet seal.';
+}
 
 type DungeonRunAuthority = {
     dungeonRunToken: string;
@@ -18,28 +79,14 @@ type ApplyTerminalResult =
     | { ok: false; error: string };
 
 const RUN_TOKEN_RE = /^[A-Za-z0-9_-]{8,80}$/;
-const PROOF_ID_RE = /^[A-Za-z0-9_-]{8,96}$/;
-const PET_ID_RE = /^[A-Za-z0-9:_-]{1,128}$/;
 
 function cleanRunToken(value: unknown): string {
     const token = typeof value === 'string' ? value.trim().slice(0, 80) : '';
     return RUN_TOKEN_RE.test(token) ? token : '';
 }
 
-function cleanProofId(value: unknown): string {
-    const proofId = typeof value === 'string' ? value.trim().slice(0, 96) : '';
-    return PROOF_ID_RE.test(proofId) ? proofId : '';
-}
-
 function cleanPlayerName(value: unknown): string {
     return safeName(typeof value === 'string' ? value : '');
-}
-
-function cleanPetIds(value: unknown): string[] | null {
-    if (!Array.isArray(value) || value.length < 1 || value.length > 4) return null;
-    const ids = value.map((entry) => typeof entry === 'string' ? entry.trim() : '');
-    if (ids.some((id) => !PET_ID_RE.test(id)) || new Set(ids).size !== ids.length) return null;
-    return ids;
 }
 
 function sameStrings(left: readonly string[], right: readonly string[]): boolean {
@@ -64,14 +111,19 @@ export function resolveExactDungeonRun(
     return { dungeonRunToken, activeRun };
 }
 
-/** One run has one deterministic Chronicle session identity. This prevents a
- * client from substituting an unrelated external-stakes win at the Card seal. */
-export function dungeonCardMatchId(playerNameRaw: unknown, dungeonRunTokenRaw: unknown): string {
+/** One run has one deterministic Chronicle session identity per slot. This
+ * prevents a client from substituting an unrelated external-stakes win at a
+ * Card seal, or the guardian win for the hold. The guardian id is the one every
+ * run has always had. */
+export function dungeonCardMatchId(playerNameRaw: unknown, dungeonRunTokenRaw: unknown, slot: DungeonProofSlot = 'guardian', attempt = 0): string {
     const playerName = cleanPlayerName(playerNameRaw);
     const dungeonRunToken = cleanRunToken(dungeonRunTokenRaw);
     if (!playerName || !dungeonRunToken) throw new Error('A player and valid Dungeon run token are required.');
+    if (!isDungeonProofSlot(slot)) throw new Error('The Dungeon Card slot is invalid.');
+    // Each Card hold attempt is its own match; attempt 0 keeps the first id.
+    const suffix = slot === 'hold' ? `:hold${attempt > 0 ? `:${Math.floor(attempt)}` : ''}` : '';
     return createHash('sha256')
-        .update(`shinobix:dungeon-card:v${DUNGEON_CARD_AUTHORITY_VERSION}:${playerName}:${dungeonRunToken}`)
+        .update(`shinobix:dungeon-card:v${DUNGEON_CARD_AUTHORITY_VERSION}:${playerName}:${dungeonRunToken}${suffix}`)
         .digest('hex');
 }
 
@@ -79,11 +131,13 @@ export function resolveDungeonCardAuthority(params: {
     playerName: unknown;
     character: Record<string, unknown>;
     dungeonRunToken: unknown;
-}): DungeonRunAuthority & { playerName: string; matchId: string } {
+    slot?: DungeonProofSlot;
+}): DungeonRunAuthority & { playerName: string; matchId: string; slot: DungeonProofSlot } {
+    const slot = params.slot ?? 'guardian';
+    if (!isDungeonProofSlot(slot)) throw new Error('The Dungeon Card slot is invalid.');
     const exact = resolveExactDungeonRun(params.character, params.dungeonRunToken);
-    if (!dungeonWardenWasDefeated(exact.activeRun)) {
-        throw new Error('The authoritative Dungeon Warden win is required before the Card seal.');
-    }
+    const blocked = cardSlotBlocked(exact.activeRun, slot);
+    if (blocked) throw new Error(blocked);
     const playerName = cleanPlayerName(params.playerName);
     if (!playerName) throw new Error('A player is required for the Dungeon Card seal.');
     if (cleanPlayerName(params.character.name) !== playerName) {
@@ -92,37 +146,39 @@ export function resolveDungeonCardAuthority(params: {
     return {
         ...exact,
         playerName,
-        matchId: dungeonCardMatchId(playerName, exact.dungeonRunToken),
+        slot,
+        matchId: dungeonCardMatchId(playerName, exact.dungeonRunToken, slot, slot === 'hold' ? dungeonCardHoldAttempt(exact.activeRun) : 0),
     };
 }
 
 export function resolveDungeonPetAuthority(params: {
     character: Record<string, unknown>;
     dungeonRunToken: unknown;
-}): DungeonRunAuthority {
+    slot?: DungeonProofSlot;
+}): DungeonRunAuthority & { slot: DungeonProofSlot } {
+    const slot = params.slot ?? 'guardian';
+    if (!isDungeonProofSlot(slot)) throw new Error('The Dungeon Pet slot is invalid.');
     const exact = resolveExactDungeonRun(params.character, params.dungeonRunToken);
-    if (!dungeonWardenWasDefeated(exact.activeRun)) {
-        throw new Error('The authoritative Dungeon Warden win is required before the Pet seal.');
-    }
-    if (!dungeonCardWasWon(exact.activeRun)) {
-        throw new Error('The authoritative Dungeon Card win is required before the Pet seal.');
-    }
-    return exact;
+    const blocked = petSlotBlocked(exact.activeRun, slot);
+    if (blocked) throw new Error(blocked);
+    return { ...exact, slot };
 }
 
 function cardTerminalMatches(
     activeRun: Record<string, unknown>,
     matchId: string,
     outcome: DungeonCardOutcome,
+    slot: DungeonProofSlot,
 ): boolean {
-    if (activeRun.cardAuthorityVersion !== DUNGEON_CARD_AUTHORITY_VERSION
-        || activeRun.cardLastProofId !== matchId
-        || activeRun.cardLastOutcome !== outcome
-        || !Number.isFinite(activeRun.cardSettledAt)) return false;
-    if (outcome !== 'player') return activeRun.cardDefeated !== true;
-    return activeRun.cardDefeated === true
-        && activeRun.cardProofId === matchId
-        && Number.isFinite(activeRun.cardDefeatedAt);
+    const f = proofFields('card', slot);
+    if (activeRun[f.version] !== DUNGEON_CARD_AUTHORITY_VERSION
+        || activeRun[f.lastProofId] !== matchId
+        || activeRun[f.lastOutcome] !== outcome
+        || !Number.isFinite(activeRun[f.settledAt])) return false;
+    if (outcome !== 'player') return activeRun[f.defeated] !== true;
+    return activeRun[f.defeated] === true
+        && activeRun[f.proofId] === matchId
+        && Number.isFinite(activeRun[f.defeatedAt]);
 }
 
 export function applyDungeonCardTerminal(params: {
@@ -131,54 +187,62 @@ export function applyDungeonCardTerminal(params: {
     matchId: unknown;
     outcome: DungeonCardOutcome;
     now?: number;
+    slot?: DungeonProofSlot;
 }): ApplyTerminalResult {
+    const slot = params.slot ?? 'guardian';
+    if (!isDungeonProofSlot(slot)) return { ok: false, error: 'The Dungeon Card slot is invalid.' };
     let exact: DungeonRunAuthority;
     try {
         exact = resolveExactDungeonRun(params.character, params.dungeonRunToken);
     } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : 'The Dungeon Card proof is invalid.' };
     }
-    if (!dungeonWardenWasDefeated(exact.activeRun)) {
-        return { ok: false, error: 'The authoritative Dungeon Warden win is required before the Card seal.' };
-    }
+    const blocked = cardSlotBlocked(exact.activeRun, slot);
+    if (blocked) return { ok: false, error: blocked };
     if (!(['player', 'opponent', 'draw'] as const).includes(params.outcome)) {
         return { ok: false, error: 'The Dungeon Card outcome is invalid.' };
     }
     const matchId = cleanProofId(params.matchId);
+    const attempt = slot === 'hold' ? dungeonCardHoldAttempt(exact.activeRun) : 0;
     let expectedMatchId = '';
     try {
-        expectedMatchId = dungeonCardMatchId(params.character.name, exact.dungeonRunToken);
+        expectedMatchId = dungeonCardMatchId(params.character.name, exact.dungeonRunToken, slot, attempt);
     } catch {
         return { ok: false, error: 'The Dungeon Card proof has no authoritative player binding.' };
     }
-    if (!matchId || matchId !== expectedMatchId) {
+    const f = proofFields('card', slot);
+    const priorProofId = typeof exact.activeRun[f.lastProofId] === 'string'
+        ? exact.activeRun[f.lastProofId]
+        : '';
+    // A lost Card hold moves the run to its next attempt, so the replay of
+    // that lost match's own settlement is matched against the recorded proof.
+    if (!matchId || (matchId !== expectedMatchId && !(slot === 'hold' && matchId === priorProofId))) {
         return { ok: false, error: 'The Chronicle proof does not belong to this Dungeon run.' };
     }
-
-    const priorProofId = typeof exact.activeRun.cardLastProofId === 'string'
-        ? exact.activeRun.cardLastProofId
-        : '';
     if (priorProofId === matchId) {
-        if (cardTerminalMatches(exact.activeRun, matchId, params.outcome)) {
+        if (cardTerminalMatches(exact.activeRun, matchId, params.outcome, slot)) {
             return { ok: true, alreadyApplied: true, character: params.character };
         }
         return { ok: false, error: 'The Chronicle proof conflicts with its recorded Dungeon outcome.' };
     }
-    if (exact.activeRun.cardDefeated === true) {
+    if (exact.activeRun[f.defeated] === true) {
         return { ok: false, error: 'The Dungeon Card seal was already won by another proof.' };
     }
 
     const now = Number.isFinite(params.now) ? Number(params.now) : Date.now();
     const activeRun: Record<string, unknown> = {
         ...exact.activeRun,
-        cardAuthorityVersion: DUNGEON_CARD_AUTHORITY_VERSION,
-        cardLastOutcome: params.outcome,
-        cardLastProofId: matchId,
-        cardSettledAt: now,
+        [f.version]: DUNGEON_CARD_AUTHORITY_VERSION,
+        [f.lastOutcome]: params.outcome,
+        [f.lastProofId]: matchId,
+        [f.settledAt]: now,
         ...(params.outcome === 'player' ? {
-            cardDefeated: true,
-            cardProofId: matchId,
-            cardDefeatedAt: now,
+            [f.defeated]: true,
+            [f.proofId]: matchId,
+            [f.defeatedAt]: now,
+        } : slot === 'hold' ? {
+            // A lost or drawn Card hold may be fought again as a new match.
+            cardHoldAttempt: attempt + 1,
         } : {}),
     };
     return {
@@ -193,18 +257,20 @@ function petTerminalMatches(
     proofId: string,
     outcome: DungeonPetOutcome,
     petIds: readonly string[],
+    slot: DungeonProofSlot,
 ): boolean {
-    const recordedPetIds = cleanPetIds(activeRun.petLastPetIds);
-    if (activeRun.petAuthorityVersion !== DUNGEON_PET_AUTHORITY_VERSION
-        || activeRun.petLastProofId !== proofId
-        || activeRun.petLastOutcome !== outcome
-        || !Number.isFinite(activeRun.petSettledAt)
+    const f = proofFields('pet', slot);
+    const recordedPetIds = cleanPetIds(activeRun[f.lastPetIds]);
+    if (activeRun[f.version] !== DUNGEON_PET_AUTHORITY_VERSION
+        || activeRun[f.lastProofId] !== proofId
+        || activeRun[f.lastOutcome] !== outcome
+        || !Number.isFinite(activeRun[f.settledAt])
         || !recordedPetIds
         || !sameStrings(recordedPetIds, petIds)) return false;
-    if (outcome !== 'win') return activeRun.petDefeated !== true;
-    return activeRun.petDefeated === true
-        && activeRun.petProofId === proofId
-        && Number.isFinite(activeRun.petDefeatedAt);
+    if (outcome !== 'win') return activeRun[f.defeated] !== true;
+    return activeRun[f.defeated] === true
+        && activeRun[f.proofId] === proofId
+        && Number.isFinite(activeRun[f.defeatedAt]);
 }
 
 export function applyDungeonPetTerminal(params: {
@@ -214,12 +280,15 @@ export function applyDungeonPetTerminal(params: {
     outcome: DungeonPetOutcome;
     petIds: unknown;
     now?: number;
+    slot?: DungeonProofSlot;
 }): ApplyTerminalResult {
+    const slot = params.slot ?? 'guardian';
     let exact: DungeonRunAuthority;
     try {
         exact = resolveDungeonPetAuthority({
             character: params.character,
             dungeonRunToken: params.dungeonRunToken,
+            slot,
         });
     } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : 'The Dungeon Pet proof is invalid.' };
@@ -233,31 +302,41 @@ export function applyDungeonPetTerminal(params: {
         return { ok: false, error: 'The Dungeon Pet proof is incomplete.' };
     }
 
-    const priorProofId = typeof exact.activeRun.petLastProofId === 'string'
-        ? exact.activeRun.petLastProofId
+    const f = proofFields('pet', slot);
+    const priorProofId = typeof exact.activeRun[f.lastProofId] === 'string'
+        ? exact.activeRun[f.lastProofId]
         : '';
     if (priorProofId === proofId) {
-        if (petTerminalMatches(exact.activeRun, proofId, params.outcome, petIds)) {
+        if (petTerminalMatches(exact.activeRun, proofId, params.outcome, petIds, slot)) {
             return { ok: true, alreadyApplied: true, character: params.character };
         }
         return { ok: false, error: 'The Pet proof conflicts with its recorded Dungeon outcome.' };
     }
-    if (exact.activeRun.petDefeated === true) {
+    if (exact.activeRun[f.defeated] === true) {
         return { ok: false, error: 'The Dungeon Pet seal was already won by another proof.' };
+    }
+    // A Showdown session proves only the slot it was opened for.
+    const otherSlot: DungeonProofSlot = slot === 'hold' ? 'guardian' : 'hold';
+    if (exact.activeRun[proofFields('pet', otherSlot).arenaSessionId] === proofId) {
+        return { ok: false, error: 'This battle belongs to the other Dungeon Pet seal.' };
     }
 
     const now = Number.isFinite(params.now) ? Number(params.now) : Date.now();
     const activeRun: Record<string, unknown> = {
         ...exact.activeRun,
-        petAuthorityVersion: DUNGEON_PET_AUTHORITY_VERSION,
-        petLastOutcome: params.outcome,
-        petLastProofId: proofId,
-        petSettledAt: now,
-        petLastPetIds: petIds,
+        [f.version]: DUNGEON_PET_AUTHORITY_VERSION,
+        [f.lastOutcome]: params.outcome,
+        [f.lastProofId]: proofId,
+        [f.settledAt]: now,
+        [f.lastPetIds]: petIds,
         ...(params.outcome === 'win' ? {
-            petDefeated: true,
-            petProofId: proofId,
-            petDefeatedAt: now,
+            [f.defeated]: true,
+            [f.proofId]: proofId,
+            [f.defeatedAt]: now,
+        } : slot === 'hold' ? {
+            // Each lost beast hold duel costs the paused boss fight health
+            // (api/solo-pve/_boss-hold-proof.ts), counted here once per battle.
+            petHoldLosses: dungeonPetHoldLosses(exact.activeRun) + 1,
         } : {}),
     };
     return {
@@ -265,25 +344,4 @@ export function applyDungeonPetTerminal(params: {
         alreadyApplied: false,
         character: { ...params.character, activeDungeonRun: activeRun },
     };
-}
-
-export function dungeonCardWasWon(activeRun: Record<string, unknown> | null): boolean {
-    if (!activeRun || activeRun.cardAuthorityVersion !== DUNGEON_CARD_AUTHORITY_VERSION
-        || activeRun.cardDefeated !== true
-        || activeRun.cardLastOutcome !== 'player'
-        || !Number.isFinite(activeRun.cardSettledAt)
-        || !Number.isFinite(activeRun.cardDefeatedAt)) return false;
-    const proofId = cleanProofId(activeRun.cardProofId);
-    return !!proofId && activeRun.cardLastProofId === proofId;
-}
-
-export function dungeonPetWasWon(activeRun: Record<string, unknown> | null): boolean {
-    if (!activeRun || activeRun.petAuthorityVersion !== DUNGEON_PET_AUTHORITY_VERSION
-        || activeRun.petDefeated !== true
-        || activeRun.petLastOutcome !== 'win'
-        || !Number.isFinite(activeRun.petSettledAt)
-        || !Number.isFinite(activeRun.petDefeatedAt)
-        || !cleanPetIds(activeRun.petLastPetIds)) return false;
-    const proofId = cleanProofId(activeRun.petProofId);
-    return !!proofId && activeRun.petLastProofId === proofId;
 }

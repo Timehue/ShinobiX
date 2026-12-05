@@ -2,10 +2,14 @@ import { BUILTIN_CLASH } from '../clan/war/_card-catalog.js';
 import { CACHE_ITEM_IDS } from '../_hush-infiltration.js';
 import { countEquippedItems } from '../_equipment-ownership.js';
 import { HOLLOW_BEAST_CACHE_ID } from '../../shared/world-boss-cache.js';
+import { ELEMENTAL_DUNGEON_KEY_IDS } from '../../shared/elemental-dungeons.js';
 
 const SERVER_OWNED_ITEM_IDS = new Set([
     'weekly-boss-core',
     'dungeon-key',
+    // The five elemental Relic Dungeon keys: minted only by the weekly boss,
+    // war crates and Hollow Beast Caches, like the wildcard key above.
+    ...ELEMENTAL_DUNGEON_KEY_IDS,
     'dungeon-legendary-fragment',
     'hollow-gate-key',
     'veil-of-the-hollow',

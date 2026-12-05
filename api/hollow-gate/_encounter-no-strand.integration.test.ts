@@ -377,6 +377,53 @@ test('previously sealed combat keeps its stored HP and spent resources instead o
     assert.deepEqual(resumed.body.session, session);
 });
 
+test('the deep stair below a block boss opens the next five floors, once the boss falls', async () => {
+    await seed({ currentFloor: 5, floorManifests: { '5': board() }, position: { x: 2, y: 2 }, weeklyAffixId: 'guttering-torch' });
+    const save = (await kv.get<{ _saveVersion: number; character: Record<string, unknown> }>(saveKey))!;
+    await kv.set(saveKey, { ...save, character: { ...save.character, hollowGateRun: { runToken: TOKEN, serverSeed: 'gatewalker-seed', floor: 5 } } });
+    const guarded = await call('descend', { fromFloor: 5 });
+    assert.equal(guarded.status, 409);
+    assert.match(String(guarded.body.error), /boss still guards/);
+
+    await kv.set(runKey, { ...(await kv.get<HollowGateRunToken>(runKey))!, resolvedEncounterIds: ['5:boss:final'] });
+    const deeper = await call('descend', { fromFloor: 5 });
+    assert.equal(deeper.status, 200, JSON.stringify(deeper.body));
+    assert.equal(deeper.body.floor, 6);
+    assert.equal(deeper.body.floorDepth, 10);
+    assert.equal(deeper.body.milestone, undefined);
+    const run = (await kv.get<HollowGateRunToken>(runKey))!;
+    assert.equal(run.floorDepth, 10); assert.equal(run.currentFloor, 6);
+    assert.equal(run.torch, 10, 'Guttering Torch still rekindles, by 2: 8 + 2');
+    assert.equal((deeper.body.character as Record<string, unknown>).hollowGateDeepestFloor, 6);
+});
+
+test('a variant gate or floor 20 has no stair below its boss', async () => {
+    await seed({ currentFloor: 20, floorDepth: 20, floorManifests: { '20': board() }, resolvedEncounterIds: ['20:boss:final'] });
+    const bottom = await call('descend', { fromFloor: 20 });
+    assert.equal(bottom.status, 409);
+    assert.match(String(bottom.body.error), /sealed final floor/);
+    await seed({ currentFloor: 5, variantId: 'event', floorManifests: { '5': board() }, resolvedEncounterIds: ['5:boss:final'] });
+    assert.equal((await call('descend', { fromFloor: 5 })).status, 409);
+});
+
+test('arriving on floor 10 pays its milestone once, as protected income', async () => {
+    await seed({ currentFloor: 9, floorDepth: 10, floorManifests: { '9': board() }, position: { x: 13, y: 9 } });
+    const save = (await kv.get<{ _saveVersion: number; character: Record<string, unknown> }>(saveKey))!;
+    await kv.set(saveKey, { ...save, character: { ...save.character, fateShards: 2, hollowShards: 5,
+        hollowGateRun: { runToken: TOKEN, serverSeed: 'gatewalker-seed', floor: 9 } } });
+    const reached = await call('descend', { fromFloor: 9 });
+    assert.equal(reached.status, 200, JSON.stringify(reached.body));
+    assert.deepEqual(reached.body.milestone, { floor: 10, fateShards: 10, hollowShards: 150 });
+    const character = reached.body.character as Record<string, unknown>;
+    assert.equal(character.fateShards, 12); assert.equal(character.hollowShards, 155);
+    assert.deepEqual(character.hollowGateDepthMilestones, [10]);
+    const replay = await call('descend', { fromFloor: 9 });
+    assert.equal(replay.status, 200); assert.equal(replay.body.alreadyAdvanced, true);
+    assert.equal(replay.body.milestone, undefined);
+    const stored = (await kv.get<{ character: Record<string, unknown> }>(saveKey))!.character;
+    assert.equal(stored.fateShards, 12, 'a replayed stair never repays');
+});
+
 test('descending clears hunter relief once and preserves the old sealed floor on replay', async () => {
     await seed({ position: { x: 13, y: 9 }, hunterBreatherSteps: 2 });
     const original = (await kv.get<HollowGateRunToken>(runKey))!.floorManifests;

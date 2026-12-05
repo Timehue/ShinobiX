@@ -28,6 +28,8 @@ import { withKvLock } from '../_lock.js';
 import { isDeepStrictEqual } from 'node:util';
 import { hollowGateEntryLevel } from './_gate-scale.js';
 import { advanceLastDailyReset } from '../_daily-reset-stamp.js';
+import { hollowGateWeeklyAffix } from '../../shared/hollow-gate-depth.js';
+import { weekIndex } from '../missions/_weekly-board.js';
 
 /*
  * /api/hollow-gate/start  — POST only  (docs/hollow-gate-augments.md)
@@ -383,6 +385,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Sealed once: levelling mid-run does not raise the run's ryo
                 // scale. An admin-started run seals the target player's level.
                 entryLevel: hollowGateEntryLevel(character.level),
+                // Every run, standard, event or Rift (owner ruling 2026-12-04).
+                weeklyAffixId: hollowGateWeeklyAffix(weekIndex(Date.now())).id,
                 ...(riftDef ? {
                     variantId: riftDef.id,
                     variantLabel: `${riftDef.bossName} Rift`,
@@ -485,6 +489,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             floorWidth: committed.runToken.floorWidth,
             floorHeight: committed.runToken.floorHeight,
             riftDistortionId: committed.runToken.riftDistortionId,
+            weeklyAffixId: committed.runToken.weeklyAffixId,
             bossProfileId: committed.runToken.bossProfileId,
             bossName: committed.runToken.bossName,
             chosenAugmentId: committed.runToken.chosenAugmentId,

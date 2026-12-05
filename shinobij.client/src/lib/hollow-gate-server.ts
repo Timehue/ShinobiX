@@ -39,6 +39,8 @@ export type HollowGateStartResult = {
     variantId?: string;
     variantLabel?: string;
     riftDistortionId?: string;
+    /** This week's affix, sealed into the run (shared/hollow-gate-depth.ts). */
+    weeklyAffixId?: string;
     floorWidth?: number;
     floorHeight?: number;
     bossProfileId?: string;
@@ -316,7 +318,8 @@ export type HollowGateAttachOpts = {
 export function attachStartedRun(res: HollowGateStartResult | null, opts: HollowGateAttachOpts): void {
     if (!res?.token) return;
     const token = res.token;
-    const patch: Partial<HollowGateShrineRun> = { runToken: token, serverSeed: res.seed, augmentOffers: res.augmentOffers ?? [], riftDistortionId: res.riftDistortionId };
+    const patch: Partial<HollowGateShrineRun> = { runToken: token, serverSeed: res.seed, augmentOffers: res.augmentOffers ?? [], riftDistortionId: res.riftDistortionId,
+        ...(res.weeklyAffixId ? { weeklyAffixId: res.weeklyAffixId } : {}) };
     // Attach to whatever the live run/character is now (resilient to a step taken
     // while start was in flight); skip if the run already ended.
     opts.setRun((prev) => (prev && !prev.completed ? { ...prev, ...patch } : prev));

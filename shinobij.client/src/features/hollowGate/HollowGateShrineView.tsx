@@ -58,6 +58,7 @@ const PAINTED_PROP: Partial<Record<HollowGateTileKind, string>> = {
 import { HOLLOW_GATE_FISSURE_BEAT_MS, hollowGateArenaFissures, hollowGateFissureState, type HollowGateFissureState } from "../../lib/hollow-gate-arena";
 import { hollowGateBossDisplayName, hollowGateRunMaxFloor } from "../../lib/hollow-gate-variant";
 import { hollowGateClawBackPreview } from "../../lib/hollow-gate-run";
+import { hollowGateAffixById, hollowGateNextDepthCap } from "../../../../shared/hollow-gate-depth";
 import {
     HOLLOW_GATE_ALPHA_CINEMATIC,
     HOLLOW_GATE_HOUND_COMBAT,
@@ -302,6 +303,8 @@ type HollowGateShrineViewProps = {
     onSearchHiddenChamber: () => void;
     onTakeHiddenChamberRelic: () => void;
     onCloseHiddenChamber: () => void;
+    /** Reopens the deep stair below a cleared block boss (its tile no longer fires). */
+    onDeepStair?: () => void;
 };
 
 export function HollowGateShrineView({
@@ -326,6 +329,7 @@ export function HollowGateShrineView({
     onSearchHiddenChamber,
     onTakeHiddenChamberRelic,
     onCloseHiddenChamber,
+    onDeepStair,
 }: HollowGateShrineViewProps) {
     const {portraitModels} = useSectorModelPins();
     const run = hollowGateRun;
@@ -425,6 +429,17 @@ export function HollowGateShrineView({
     const lootAtRisk = hollowGateClawBackPreview(character, run);
     const ryoAtRisk = lootAtRisk.ryo ?? 0, shardsAtRisk = lootAtRisk.hollowShards ?? 0;
     const isFinalFloor = run.floor >= maxFloor;
+    const weeklyAffix = hollowGateAffixById(run.weeklyAffixId);
+    const bossCleared = Boolean(run.completed) || run.tiles.some(t => t.kind === "boss" && t.resolved);
+    const deepStairCap = isFinalFloor && bossCleared && !run.activeCombat ? hollowGateNextDepthCap({ floorDepth: maxFloor, variantId: run.variant?.id }) : null;
+    // "Go deeper" on the victory screen: open the stair once that modal has
+    // closed (the stair is a modal of its own, refused while another is open).
+    const deepStairQueued = useRef(false);
+    useEffect(() => {
+        if (!deepStairQueued.current || hollowGateEvent) return;
+        deepStairQueued.current = false;
+        if (deepStairCap) onDeepStair?.();
+    }, [hollowGateEvent, deepStairCap, onDeepStair]);
     const isHoundBoss = bossName.toLowerCase().includes("hound");
     const houndArtBase = !isQuestRift && hollowGateHoundCombatImage(sharedImages) === HOLLOW_GATE_HOUND_COMBAT
         && !sharedImages['hollow-gate:hound:combat'] ? modelArtBase : undefined;
@@ -497,7 +512,7 @@ export function HollowGateShrineView({
                             {showBossIntro && (
                                 <HollowGateBossCinematic
                                     mode="entrance"
-                                    eyebrow="FINAL FLOOR · ALPHA SANCTUM"
+                                    eyebrow={run.depthCap ? `FLOOR ${run.floor} · DEEP SANCTUM` : "FINAL FLOOR · ALPHA SANCTUM"}
                                     title={bossName}
                                     body={`${floorProfile.atmosphere} ${floorProfile.lore}`}
                                     image={hollowGateAlphaCinematicImage(sharedImages)}
@@ -604,11 +619,12 @@ export function HollowGateShrineView({
                             </div>
 
                             <ol className="underground-depths" aria-label="Hollow Gate depths">
-                                {Array.from({ length: maxFloor }, (_, i) => <li key={i} aria-current={run.floor === i + 1 ? 'step' : undefined}
+                                {/* The deep floors show their own block of five, not all twenty. */}
+                                {Array.from({ length: Math.min(maxFloor, 5) }, (_, j) => { const i = Math.max(0, maxFloor - 5) + j; return <li key={i} aria-current={run.floor === i + 1 ? 'step' : undefined}
                                     data-depth-state={i + 1 < run.floor ? 'traversed' : i + 1 === run.floor ? 'current' : 'ahead'}>
                                     <span className="underground-depths__number" aria-hidden="true">{i + 1}</span>
                                     <span className="ui-sr-only"><small>{i + 1 < run.floor ? 'Traversed' : i + 1 === run.floor ? 'Current depth' : `Depth ${i + 1}`}</small>{(isQuestRift ? hollowGateRiftFloorProfile(i + 1, maxFloor, bossName) : hollowGateFloorProfile(i + 1)).name}</span>
-                                </li>)}
+                                </li>; })}
                             </ol>
                             <details className="hg-floor-notes"><summary><span className="hg-floor-notes__epithet">{floorProfile.epithet} · </span>{isQuestRift ? 'Rift lore & guardian intel' : 'Cave lore & hound intel'}</summary>
                             <section className="hg-floor-identity" aria-label={`Floor ${run.floor}: ${floorProfile.name}`}>
@@ -758,6 +774,15 @@ export function HollowGateShrineView({
                                         <b>This week’s Rift distortion · {RIFT_DISTORTION_LABEL[run.riftDistortionId].label}</b>
                                         <span>{RIFT_DISTORTION_LABEL[run.riftDistortionId].detail} Watch for its signal mark as you explore. The Rift’s boss, daily offer and rewards stay the same.</span>
                                     </div>}
+                                    {weeklyAffix && <div className="hg-rift-card" role="note">
+                                        <b>This week’s Hollow Gate affix · {weeklyAffix.name}</b>
+                                        <span>{weeklyAffix.blurb}</span>
+                                    </div>}
+                                    {deepStairCap && onDeepStair && <div className="hg-rift-card" role="note">
+                                        <b>The deep stair is open</b>
+                                        <span>Bank your haul now, or go down toward Floor {deepStairCap}. Enemies hit harder below.</span>
+                                        <button type="button" disabled={exitPending || !!hollowGateEvent} onClick={onDeepStair}>Descend to Floor {run.floor + 1}</button>
+                                    </div>}
                                     {(() => {
                                         const maxFloor = hollowGateRunMaxFloor(run);
                                         const reachedFinalFloor = run.floor >= maxFloor;
@@ -902,6 +927,12 @@ export function HollowGateShrineView({
                                             onContinue={() => hollowGateEvent.choices[0]?.onSelect()}
                                             onEmergencyForfeit={onEmergencyForfeit}
                                             exitPending={exitPending}
+                                            secondaryLabel={hollowGateEvent.choices[1]?.label}
+                                            onSecondary={() => {
+                                                const choice = hollowGateEvent.choices[1];
+                                                choice?.onSelect();
+                                                if (choice?.deepStair) deepStairQueued.current = true;
+                                            }}
                                         />
                                     );
                                 }

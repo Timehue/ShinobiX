@@ -2,6 +2,7 @@ import "../styles/boss-forms.css";
 import { lazy, Suspense } from "react";
 import type { BossFormView } from "../../../shared/boss-transformations";
 import type { BossFormReveal } from "../lib/boss-form-reveal";
+import type { SoloPveBossHoldView } from "../lib/boss-hold-view";
 
 const BossFormCutscene = lazy(() => import("./BossFormCutscene"));
 
@@ -16,14 +17,19 @@ const holdArt: Record<string, string> = {
     "quest-ember-senbon": "rime-lock"
 };
 
-export function BossHoldChip({ hold }: { hold: { name: string; breakerItemId: string; broken: boolean } | undefined }) {
+export function BossHoldChip({ hold }: { hold: SoloPveBossHoldView | undefined }) {
     if (!hold) return null;
+    // A Dungeon boss's Hold answers to a duel, not a quest tool.
+    const duel = hold.proof === "card" ? "Card duel" : hold.proof === "pet" ? "beast duel" : "";
+    const title = hold.broken ? `The ${hold.name} is broken. They can fall now.`
+        : duel ? (hold.raised ? `The fight waits until you win the ${duel}.` : `At ${hold.thresholdPct ?? 0}% health the fight pauses until you win the ${duel}.`)
+            : `They cannot fall while the ${hold.name} stands. Use your quest tool to break it.`;
+    const label = hold.broken ? "Broken" : duel ? (hold.raised ? `Win the ${duel}` : `At ${hold.thresholdPct ?? 0}%`) : "Use your quest tool";
     return (
-        <span className="boss-form-chip" role="status" aria-live="polite"
-            title={hold.broken ? `The ${hold.name} is broken. They can fall now.` : `They cannot fall while the ${hold.name} stands. Use your quest tool to break it.`}>
+        <span className="boss-form-chip" role="status" aria-live="polite" title={title}>
             {holdArt[hold.breakerItemId] && <img src={`/combat-vfx/coast-${holdArt[hold.breakerItemId]}${hold.broken ? "-break" : ""}-v1.webp`} width="48" height="48" alt="" />}
             <strong>{hold.name}</strong>
-            <span>{hold.broken ? "Broken" : "Use your quest tool"}</span>
+            <span>{label}</span>
         </span>
     );
 }

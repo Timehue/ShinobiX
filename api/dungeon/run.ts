@@ -111,7 +111,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 if (action === 'start') {
                     if (out.reason === 'dungeon-pet-required') error = 'Carry a pet before opening a relic dungeon. Your Dungeon Key was not used.';
-                    else if (out.reason === 'dungeon-key-required') error = 'You need a Dungeon Key to open this relic dungeon.';
+                    else if (out.reason === 'dungeon-key-required') error = 'You need this element\'s key or a Dungeon Key to open this relic dungeon.';
+                    else if (out.reason === 'dungeon-element-required') error = 'Choose which elemental dungeon to open.';
                 }
                 return { ok: false as const, status: 409, error };
             }

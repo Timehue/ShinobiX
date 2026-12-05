@@ -10,6 +10,7 @@ import { retryOnSaveVersionConflict } from '../save/_projected-write.js';
 import { gearRoll } from '../_gear-drops.js';
 import { HOLLOW_BEAST_CACHE_ID } from '../../shared/world-boss-cache.js';
 import { grantItemIds } from '../../shared/stacked-materials.js';
+import { WILDCARD_DUNGEON_KEY_ID, dungeonElementForRoll, elementalDungeonKeyId } from '../../shared/elemental-dungeons.js';
 
 const CACHE_RYO = 1_500;
 const CACHE_BONE_CHARMS = 1;
@@ -22,7 +23,8 @@ const MATERIALS = [
     'hunt-shadow-pelt',
 ] as const;
 
-type CacheRewards = { ryo: number; boneCharms: number; materialId: string; dungeonKey: boolean };
+/** `dungeonKeyId` names the elemental key a hit drops. Receipts written before 2026-12 lack it and paid the wildcard. */
+type CacheRewards = { ryo: number; boneCharms: number; materialId: string; dungeonKey: boolean; dungeonKeyId?: string };
 
 function openReceiptId(requestId: string): string {
     return `hbc_${createHash('sha256').update(requestId).digest('hex').slice(0, 32)}`;
@@ -54,11 +56,14 @@ function removeOneCache(character: Record<string, unknown>): { itemStacks: Array
  */
 export function cacheRewards(rollSeed: string): CacheRewards {
     const materialIndex = Math.floor(gearRoll(`${rollSeed}:material`) * MATERIALS.length);
+    const dungeonKey = gearRoll(`${rollSeed}:dungeon-key`) < CACHE_DUNGEON_KEY_CHANCE;
     return {
         ryo: CACHE_RYO,
         boneCharms: CACHE_BONE_CHARMS,
         materialId: MATERIALS[Math.min(MATERIALS.length - 1, materialIndex)]!,
-        dungeonKey: gearRoll(`${rollSeed}:dungeon-key`) < CACHE_DUNGEON_KEY_CHANCE,
+        dungeonKey,
+        // Same 20% chance; the element is its own roll (owner ruling 2026-12-03).
+        ...(dungeonKey ? { dungeonKeyId: elementalDungeonKeyId(dungeonElementForRoll(gearRoll(`${rollSeed}:dungeon-key-element`))) } : {}),
     };
 }
 
@@ -87,7 +92,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await retryOnSaveVersionConflict(() => mutatePlayerSave<CacheRewards>(playerSlug, ({ character }) => {
             const inspected = inspectSettlementReceipt(character, receiptId, fingerprint);
             if (inspected.status === 'replay') {
-                return { ok: true, write: false, character, value: ownReceiptValue(inspected.receipt.value, ['ryo', 'boneCharms', 'materialId', 'dungeonKey']) as unknown as CacheRewards };
+                return { ok: true, write: false, character, value: ownReceiptValue(inspected.receipt.value, ['ryo', 'boneCharms', 'materialId', 'dungeonKey', 'dungeonKeyId']) as unknown as CacheRewards };
             }
             if (inspected.status !== 'fresh') return { ok: false, status: 409, error: 'This cache request is not safe to replay.' };
             const rewards = cacheRewards(rollSeed);
@@ -100,12 +105,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
             const itemStacks = [...removed.itemStacks];
             if (rewards.dungeonKey) {
-                const keyIndex = itemStacks.findIndex(stack => stack?.itemId === 'dungeon-key');
+                const keyId = rewards.dungeonKeyId ?? WILDCARD_DUNGEON_KEY_ID;
+                const keyIndex = itemStacks.findIndex(stack => stack?.itemId === keyId);
                 if (keyIndex >= 0) {
                     const count = Math.floor(Number(itemStacks[keyIndex]?.count) || 0);
                     if (count >= 9_999) return { ok: false, status: 409, error: 'Your Dungeon Key stack is full.' };
                     itemStacks[keyIndex] = { ...itemStacks[keyIndex], count: count + 1 };
-                } else itemStacks.push({ itemId: 'dungeon-key', count: 1 });
+                } else itemStacks.push({ itemId: keyId, count: 1 });
             }
             // The rolled material joins its itemStacks entry (owner ruling A12).
             const stores = grantItemIds({ inventory: removed.inventory, itemStacks }, [rewards.materialId]);

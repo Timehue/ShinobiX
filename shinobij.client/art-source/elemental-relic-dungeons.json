@@ -1,0 +1,757 @@
+{
+  "description": "Elemental Relic Dungeon art (docs/elemental-relic-dungeons-plan.md, Built in Phase 6): five room sets with sealed copies and a passage, five key icons, five Wardens with three forms each, five intro scenes, and four map markers per element (card altar, beast mark, ward stone, Warden's seal).",
+  "tool": "OpenAI images/edits, gpt-image-2, quality high. Made by scripts/gen-elemental-dungeon-art.mjs; re-run with --manifest after any change.",
+  "totalBytes": 11428052,
+  "records": [
+    {
+      "output": "shinobij.client/public/underground/relic-fire-gate-v1.webp",
+      "from": "underground/crypt-threshold-hall-v1.webp",
+      "recipe": "repaint",
+      "bytes": 167190
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-gate-v1-sealed.webp",
+      "from": "underground/relic-fire-gate-v1.webp",
+      "recipe": "sealed",
+      "bytes": 175762
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-card-v1.webp",
+      "from": "underground/crypt-reliquary-room-a-v1.webp",
+      "recipe": "repaint",
+      "bytes": 137020
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-card-v1-sealed.webp",
+      "from": "underground/relic-fire-card-v1.webp",
+      "recipe": "sealed",
+      "bytes": 130182
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-beast-v1.webp",
+      "from": "underground/crypt-kennels-room-b-v1.webp",
+      "recipe": "repaint",
+      "bytes": 120604
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-beast-v1-sealed.webp",
+      "from": "underground/relic-fire-beast-v1.webp",
+      "recipe": "sealed",
+      "bytes": 116718
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-side-v1.webp",
+      "from": "underground/crypt-ossuary-small-v1.webp",
+      "recipe": "repaint",
+      "bytes": 65272
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-side-v1-sealed.webp",
+      "from": "underground/relic-fire-side-v1.webp",
+      "recipe": "sealed",
+      "bytes": 52660
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-passage-v1.webp",
+      "from": "underground/crypt-threshold-passage-v1.webp",
+      "recipe": "repaint",
+      "bytes": 7550
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-sanctum-v1.webp",
+      "from": "underground/crypt-sanctum-arena-v1.webp",
+      "recipe": "repaint",
+      "bytes": 192156
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-sanctum-v1-sealed.webp",
+      "from": "underground/relic-fire-sanctum-v1.webp",
+      "recipe": "sealed",
+      "bytes": 198284
+    },
+    {
+      "output": "shinobij.client/public/items/dungeon-key-fire-v1.webp",
+      "from": "items/starter-dungeon-key-v2.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 24696
+    },
+    {
+      "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-fire-intro-v1.webp",
+      "from": "scenes/story/cinematic/side-stories/craft-dungeon-<biome>.webp",
+      "recipe": "intro repaint, letterboxed",
+      "bytes": 155848
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-marker-card-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7902
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-marker-beast-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7492
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-marker-ward-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7780
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-fire-marker-sanctum-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7532
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/fire-warden-idle.webp",
+      "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 32684
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/cinder-warden.webp",
+      "from": "combat-actors/relic/fire-warden-idle.webp",
+      "recipe": "standee on magenta, keyed",
+      "bytes": 81118
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/fire-stance-idle.webp",
+      "from": "combat-actors/relic/fire-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 30498
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/fire-stance.webp",
+      "from": "portraits/cinematic/relic/cinder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 76788
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/fire-charge-idle.webp",
+      "from": "combat-actors/relic/fire-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 40482
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/fire-charge.webp",
+      "from": "portraits/cinematic/relic/cinder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 103734
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/fire-burn-idle.webp",
+      "from": "combat-actors/relic/fire-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 55124
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/fire-burn.webp",
+      "from": "portraits/cinematic/relic/cinder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 159722
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-gate-v1.webp",
+      "from": "underground/crypt-threshold-hall-v1.webp",
+      "recipe": "repaint",
+      "bytes": 160822
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-gate-v1-sealed.webp",
+      "from": "underground/relic-water-gate-v1.webp",
+      "recipe": "sealed",
+      "bytes": 155870
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-card-v1.webp",
+      "from": "underground/crypt-reliquary-room-a-v1.webp",
+      "recipe": "repaint",
+      "bytes": 115602
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-card-v1-sealed.webp",
+      "from": "underground/relic-water-card-v1.webp",
+      "recipe": "sealed",
+      "bytes": 109248
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-beast-v1.webp",
+      "from": "underground/crypt-kennels-room-b-v1.webp",
+      "recipe": "repaint",
+      "bytes": 122720
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-beast-v1-sealed.webp",
+      "from": "underground/relic-water-beast-v1.webp",
+      "recipe": "sealed",
+      "bytes": 107078
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-side-v1.webp",
+      "from": "underground/crypt-ossuary-small-v1.webp",
+      "recipe": "repaint",
+      "bytes": 72562
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-side-v1-sealed.webp",
+      "from": "underground/relic-water-side-v1.webp",
+      "recipe": "sealed",
+      "bytes": 54350
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-passage-v1.webp",
+      "from": "underground/crypt-threshold-passage-v1.webp",
+      "recipe": "repaint",
+      "bytes": 6054
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-sanctum-v1.webp",
+      "from": "underground/crypt-sanctum-arena-v1.webp",
+      "recipe": "repaint",
+      "bytes": 186630
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-sanctum-v1-sealed.webp",
+      "from": "underground/relic-water-sanctum-v1.webp",
+      "recipe": "sealed",
+      "bytes": 173480
+    },
+    {
+      "output": "shinobij.client/public/items/dungeon-key-water-v1.webp",
+      "from": "items/starter-dungeon-key-v2.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 25282
+    },
+    {
+      "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-water-intro-v1.webp",
+      "from": "scenes/story/cinematic/side-stories/craft-dungeon-<biome>.webp",
+      "recipe": "intro repaint, letterboxed",
+      "bytes": 137106
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-marker-card-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 9242
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-marker-beast-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8358
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-marker-ward-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8132
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-water-marker-sanctum-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8156
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/water-warden-idle.webp",
+      "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 36130
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/drowned-warden.webp",
+      "from": "combat-actors/relic/water-warden-idle.webp",
+      "recipe": "standee on magenta, keyed",
+      "bytes": 89162
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/water-stance-idle.webp",
+      "from": "combat-actors/relic/water-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 37056
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/water-stance.webp",
+      "from": "portraits/cinematic/relic/drowned-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 91276
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/water-charge-idle.webp",
+      "from": "combat-actors/relic/water-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 57376
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/water-charge.webp",
+      "from": "portraits/cinematic/relic/drowned-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 134866
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/water-burn-idle.webp",
+      "from": "combat-actors/relic/water-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 61888
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/water-burn.webp",
+      "from": "portraits/cinematic/relic/drowned-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 167890
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-gate-v1.webp",
+      "from": "underground/crypt-threshold-hall-v1.webp",
+      "recipe": "repaint",
+      "bytes": 190002
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-gate-v1-sealed.webp",
+      "from": "underground/relic-wind-gate-v1.webp",
+      "recipe": "sealed",
+      "bytes": 188058
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-card-v1.webp",
+      "from": "underground/crypt-reliquary-room-a-v1.webp",
+      "recipe": "repaint",
+      "bytes": 140888
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-card-v1-sealed.webp",
+      "from": "underground/relic-wind-card-v1.webp",
+      "recipe": "sealed",
+      "bytes": 126754
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-beast-v1.webp",
+      "from": "underground/crypt-kennels-room-b-v1.webp",
+      "recipe": "repaint",
+      "bytes": 159506
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-beast-v1-sealed.webp",
+      "from": "underground/relic-wind-beast-v1.webp",
+      "recipe": "sealed",
+      "bytes": 146354
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-side-v1.webp",
+      "from": "underground/crypt-ossuary-small-v1.webp",
+      "recipe": "repaint",
+      "bytes": 90232
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-side-v1-sealed.webp",
+      "from": "underground/relic-wind-side-v1.webp",
+      "recipe": "sealed",
+      "bytes": 76420
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-passage-v1.webp",
+      "from": "underground/crypt-threshold-passage-v1.webp",
+      "recipe": "repaint",
+      "bytes": 9060
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-sanctum-v1.webp",
+      "from": "underground/crypt-sanctum-arena-v1.webp",
+      "recipe": "repaint",
+      "bytes": 199108
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-sanctum-v1-sealed.webp",
+      "from": "underground/relic-wind-sanctum-v1.webp",
+      "recipe": "sealed",
+      "bytes": 184824
+    },
+    {
+      "output": "shinobij.client/public/items/dungeon-key-wind-v1.webp",
+      "from": "items/starter-dungeon-key-v2.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 23434
+    },
+    {
+      "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-wind-intro-v1.webp",
+      "from": "scenes/story/cinematic/side-stories/craft-dungeon-<biome>.webp",
+      "recipe": "intro repaint, letterboxed",
+      "bytes": 137140
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-marker-card-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8368
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-marker-beast-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 9628
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-marker-ward-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 9618
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-wind-marker-sanctum-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7254
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/wind-warden-idle.webp",
+      "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 47016
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/howling-warden.webp",
+      "from": "combat-actors/relic/wind-warden-idle.webp",
+      "recipe": "standee on magenta, keyed",
+      "bytes": 102644
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/wind-stance-idle.webp",
+      "from": "combat-actors/relic/wind-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 61698
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/wind-stance.webp",
+      "from": "portraits/cinematic/relic/howling-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 205312
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/wind-charge-idle.webp",
+      "from": "combat-actors/relic/wind-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 71538
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/wind-charge.webp",
+      "from": "portraits/cinematic/relic/howling-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 166970
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/wind-burn-idle.webp",
+      "from": "combat-actors/relic/wind-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 87208
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/wind-burn.webp",
+      "from": "portraits/cinematic/relic/howling-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 237944
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-gate-v1.webp",
+      "from": "underground/crypt-threshold-hall-v1.webp",
+      "recipe": "repaint",
+      "bytes": 194646
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-gate-v1-sealed.webp",
+      "from": "underground/relic-earth-gate-v1.webp",
+      "recipe": "sealed",
+      "bytes": 187734
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-card-v1.webp",
+      "from": "underground/crypt-reliquary-room-a-v1.webp",
+      "recipe": "repaint",
+      "bytes": 147850
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-card-v1-sealed.webp",
+      "from": "underground/relic-earth-card-v1.webp",
+      "recipe": "sealed",
+      "bytes": 141074
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-beast-v1.webp",
+      "from": "underground/crypt-kennels-room-b-v1.webp",
+      "recipe": "repaint",
+      "bytes": 137518
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-beast-v1-sealed.webp",
+      "from": "underground/relic-earth-beast-v1.webp",
+      "recipe": "sealed",
+      "bytes": 127960
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-side-v1.webp",
+      "from": "underground/crypt-ossuary-small-v1.webp",
+      "recipe": "repaint",
+      "bytes": 73478
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-side-v1-sealed.webp",
+      "from": "underground/relic-earth-side-v1.webp",
+      "recipe": "sealed",
+      "bytes": 58514
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-passage-v1.webp",
+      "from": "underground/crypt-threshold-passage-v1.webp",
+      "recipe": "repaint",
+      "bytes": 8926
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-sanctum-v1.webp",
+      "from": "underground/crypt-sanctum-arena-v1.webp",
+      "recipe": "repaint",
+      "bytes": 215424
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-sanctum-v1-sealed.webp",
+      "from": "underground/relic-earth-sanctum-v1.webp",
+      "recipe": "sealed",
+      "bytes": 209738
+    },
+    {
+      "output": "shinobij.client/public/items/dungeon-key-earth-v1.webp",
+      "from": "items/starter-dungeon-key-v2.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 25400
+    },
+    {
+      "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-earth-intro-v1.webp",
+      "from": "scenes/story/cinematic/side-stories/craft-dungeon-<biome>.webp",
+      "recipe": "intro repaint, letterboxed",
+      "bytes": 134574
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-marker-card-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7488
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-marker-beast-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8610
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-marker-ward-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7442
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-earth-marker-sanctum-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8394
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/earth-warden-idle.webp",
+      "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 31990
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/bedrock-warden.webp",
+      "from": "combat-actors/relic/earth-warden-idle.webp",
+      "recipe": "standee on magenta, keyed",
+      "bytes": 95842
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/earth-stance-idle.webp",
+      "from": "combat-actors/relic/earth-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 35602
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/earth-stance.webp",
+      "from": "portraits/cinematic/relic/bedrock-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 111736
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/earth-charge-idle.webp",
+      "from": "combat-actors/relic/earth-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 54942
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/earth-charge.webp",
+      "from": "portraits/cinematic/relic/bedrock-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 136100
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/earth-burn-idle.webp",
+      "from": "combat-actors/relic/earth-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 45738
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/earth-burn.webp",
+      "from": "portraits/cinematic/relic/bedrock-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 125348
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-gate-v1.webp",
+      "from": "underground/crypt-threshold-hall-v1.webp",
+      "recipe": "repaint",
+      "bytes": 172662
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-gate-v1-sealed.webp",
+      "from": "underground/relic-lightning-gate-v1.webp",
+      "recipe": "sealed",
+      "bytes": 158888
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-card-v1.webp",
+      "from": "underground/crypt-reliquary-room-a-v1.webp",
+      "recipe": "repaint",
+      "bytes": 113532
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-card-v1-sealed.webp",
+      "from": "underground/relic-lightning-card-v1.webp",
+      "recipe": "sealed",
+      "bytes": 108820
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-beast-v1.webp",
+      "from": "underground/crypt-kennels-room-b-v1.webp",
+      "recipe": "repaint",
+      "bytes": 126604
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-beast-v1-sealed.webp",
+      "from": "underground/relic-lightning-beast-v1.webp",
+      "recipe": "sealed",
+      "bytes": 108728
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-side-v1.webp",
+      "from": "underground/crypt-ossuary-small-v1.webp",
+      "recipe": "repaint",
+      "bytes": 80752
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-side-v1-sealed.webp",
+      "from": "underground/relic-lightning-side-v1.webp",
+      "recipe": "sealed",
+      "bytes": 62524
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-passage-v1.webp",
+      "from": "underground/crypt-threshold-passage-v1.webp",
+      "recipe": "repaint",
+      "bytes": 7632
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-sanctum-v1.webp",
+      "from": "underground/crypt-sanctum-arena-v1.webp",
+      "recipe": "repaint",
+      "bytes": 228528
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-sanctum-v1-sealed.webp",
+      "from": "underground/relic-lightning-sanctum-v1.webp",
+      "recipe": "sealed",
+      "bytes": 209048
+    },
+    {
+      "output": "shinobij.client/public/items/dungeon-key-lightning-v1.webp",
+      "from": "items/starter-dungeon-key-v2.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 27640
+    },
+    {
+      "output": "shinobij.client/public/scenes/story/cinematic/side-stories/relic-lightning-intro-v1.webp",
+      "from": "scenes/story/cinematic/side-stories/craft-dungeon-<biome>.webp",
+      "recipe": "intro repaint, letterboxed",
+      "bytes": 117468
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-marker-card-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7940
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-marker-beast-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 9266
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-marker-ward-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 8400
+    },
+    {
+      "output": "shinobij.client/public/underground/relic-lightning-marker-sanctum-v1.webp",
+      "from": "underground/cavern-prop-shrine-v1.webp",
+      "recipe": "marker on magenta, keyed",
+      "bytes": 7996
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/lightning-warden-idle.webp",
+      "from": "src/assets/combat-actors/bosses/tower-armored-boss-idle.webp",
+      "recipe": "repaint on magenta, keyed",
+      "bytes": 34454
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/thunder-warden.webp",
+      "from": "combat-actors/relic/lightning-warden-idle.webp",
+      "recipe": "standee on magenta, keyed",
+      "bytes": 90414
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/lightning-stance-idle.webp",
+      "from": "combat-actors/relic/lightning-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 37200
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/lightning-stance.webp",
+      "from": "portraits/cinematic/relic/thunder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 96468
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/lightning-charge-idle.webp",
+      "from": "combat-actors/relic/lightning-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 38270
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/lightning-charge.webp",
+      "from": "portraits/cinematic/relic/thunder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 99742
+    },
+    {
+      "output": "shinobij.client/public/combat-actors/relic/lightning-burn-idle.webp",
+      "from": "combat-actors/relic/lightning-warden-idle.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 51902
+    },
+    {
+      "output": "shinobij.client/public/portraits/cinematic/relic/lightning-burn.webp",
+      "from": "portraits/cinematic/relic/thunder-warden.webp",
+      "recipe": "form edit on magenta, keyed",
+      "bytes": 112994
+    }
+  ]
+}

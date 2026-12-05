@@ -16,6 +16,7 @@
 import { HOLLOW_GATE_MAX_FLOOR, HOLLOW_GATE_SHRINE_W, HOLLOW_GATE_SHRINE_H } from "../constants/game";
 import type { HollowGateEventConfig, HollowGateShrineRun, HollowGateVariant } from "../types/character";
 import { HOLLOW_GATE_DEPTH } from "../../../shared/hollow-gate-contract";
+import { HOLLOW_GATE_DEEP_MAX_FLOOR } from "../../../shared/hollow-gate-depth";
 
 // Sane bounds for authored variants. Floors: 1..5, matching the shared
 // server-authoritative depth contract. Grids: small enough for a
@@ -33,8 +34,11 @@ const clampInt = (v: unknown, lo: number, hi: number, dflt: number): number => {
     return Math.max(lo, Math.min(hi, n));
 };
 
-/** Total floors for a run (its variant's, else the standard shrine's). */
-export function hollowGateRunMaxFloor(run: Pick<HollowGateShrineRun, "variant"> | null | undefined): number {
+/** Total floors for a run (its variant's, else the standard shrine's). A run
+ *  that went below floor 5 carries the server's deeper sealed depth. */
+export function hollowGateRunMaxFloor(run: (Pick<HollowGateShrineRun, "variant"> & Partial<Pick<HollowGateShrineRun, "depthCap">>) | null | undefined): number {
+    const deep = Math.floor(Number(run?.depthCap));
+    if (!run?.variant && Number.isInteger(deep) && deep > HOLLOW_GATE_MAX_FLOOR) return Math.min(deep, HOLLOW_GATE_DEEP_MAX_FLOOR);
     const v = run?.variant?.maxFloor;
     if (v == null) return HOLLOW_GATE_MAX_FLOOR;
     return clampInt(v, HOLLOW_GATE_VARIANT_MIN_FLOORS, HOLLOW_GATE_VARIANT_MAX_FLOORS, HOLLOW_GATE_MAX_FLOOR);
