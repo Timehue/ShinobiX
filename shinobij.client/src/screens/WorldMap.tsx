@@ -5070,7 +5070,7 @@ function WorldMapContent({
                             : `${sectorName(sector.id) ?? `Sector ${sector.id}`} (S${sector.id}) | ${weatherEffects[weatherForSector(sector.id, biomeForSector(sector.id))].name}${sectorShrine ? ` | ⛩ ${sectorShrine.name}` : ""}`;
                     return (
                     <WorldMapPin key={sector.id} active={wmZoom.active} x={sector.x} y={sector.y}
-                        layer={currentSector === sector.id ? 24 : sector.id === worldBossSector || sector.id === weeklyBossSector ? 12 : 10}>
+                        layer={academySectorTargetId === sector.id ? 26 : currentSector === sector.id ? 24 : sector.id === worldBossSector || sector.id === weeklyBossSector ? 12 : 10}>
                     <button
                         className={
                             (sector.id === 99

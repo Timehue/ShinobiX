@@ -93,8 +93,10 @@ describe("mixed-feature public capability wiring", () => {
 
         assert.match(briefing, /if \(!shouldShow\) return;/);
         assert.match(briefing, /const hasAwakenedFirstElement = getCharacterElements\(character\)\.length > 0;/);
-        assert.match(briefing, /!dismissed && tutorialDone && hasAwakenedFirstElement && !storyActive/,
+        assert.match(briefing, /!dismissed && tutorialDone && hasAwakenedFirstElement && !quiet && !storyActive/,
             "the Daily Briefing must wait until the first awakening handoff is complete");
+        assert.match(briefing, /const quiet = firstSessionQuiet\(character, now\);/,
+            "a fresh graduate's first field-journal step comes before the Briefing");
         assert.match(briefing, /if \(legacyAvailable\) void fetchEras/);
         assert.match(briefing, /\{legacyAvailable && activeEra/);
         assert.match(briefing, /\{worldNews\.length > 0/);

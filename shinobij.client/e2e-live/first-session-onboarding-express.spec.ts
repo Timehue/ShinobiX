@@ -410,6 +410,9 @@ test(`a new player completes the full persisted Academy first session against bu
     await expect(sparResult).toHaveCSS('animation-delay', '0s');
     expect((await settleResponse).status()).toBe(200);
     await expect(sparResult).toContainText(/stat points/);
+    // That late command reached a finished fight. It must not tell the winner
+    // their command failed.
+    await expect(page.getByText(/battlefield changed before that command landed/)).toHaveCount(0);
     await sparResult.getByRole('button', { name: 'Continue' }).click();
     const sparAftermath = page.getByRole('dialog', { name: "The dummy's seals glow after the fight." });
     await expect(sparAftermath).toBeVisible();
@@ -459,14 +462,20 @@ test(`a new player completes the full persisted Academy first session against bu
 
     await page.getByRole('button', { name: 'Open Logbook' }).click();
     await expect(page.getByRole('heading', { name: 'Logbook' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open World Map', exact: true })).toBeVisible();
+    // During the Academy the Logbook only lists goals; the coach's button is
+    // the one way forward, so nothing on the page competes with it.
+    // Its accessible name carries the button's decorative glyph and the gold
+    // "Next · click here" badge around the words.
+    const coachWorldMap = page.locator('.coach-guide-actions').getByRole('button', { name: /Open World Map/ });
+    await expect(coachWorldMap).toBeVisible();
+    await expect(page.locator('.logbook-screen').getByRole('button', { name: /^(Review milestone|Continue Academy|Open World Map)$/ })).toHaveCount(0);
 
     // The long authority journey runs once, but its final navigation/recovery
     // seam deliberately switches to the canonical 390x844 viewport. This pairs
     // the stateful desktop coverage with the direct-travel and critical
     // mobile-control contract exercised by adaptive-shell.spec.ts.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Open World Map', exact: true }).click();
+    await coachWorldMap.click();
     await expect(page.locator('.anime-world-map')).toBeVisible();
     const storageNotice = page.getByRole('button', { name: 'Got it' });
     if (await storageNotice.isVisible().catch(() => false)) await storageNotice.click();
@@ -483,8 +492,20 @@ test(`a new player completes the full persisted Academy first session against bu
     expect((await travelResponse).status()).toBe(200);
     expect(travelPosts).toBe(1);
 
+    // Arrival teaches Explore: the HUD's real Explore button carries the
+    // Academy highlight, and only pressing it uncovers the trace. That press
+    // is scripted, so it must not spend a daily explore on the server.
     const fieldTrace = page.getByRole('dialog', { name: 'The foxfire stops at an old road marker.' });
+    const academyExplore = page.locator('.sector-hud-explore.academy-click-target');
+    await expect(academyExplore).toBeVisible();
+    await expect(fieldTrace).toHaveCount(0);
+    let explorePosts = 0;
+    page.on('request', (request) => {
+        if (request.method() === 'POST' && /explore/i.test(new URL(request.url()).pathname)) explorePosts += 1;
+    });
+    await academyExplore.click();
     await expect(fieldTrace).toBeVisible();
+    expect(explorePosts).toBe(0);
     await fieldTrace.getByRole('button', { name: 'Continue' }).click();
     const measuredRoad = page.getByRole('dialog', { name: 'The rings reacted to your vow.' });
     await expect(measuredRoad).toBeVisible();
@@ -559,44 +580,18 @@ test(`a new player completes the full persisted Academy first session against bu
     await hardReload();
     await expect(page.locator('.icx-root')).toHaveCount(0);
     await expect(page.locator('.onboarding-coach-banner')).toHaveCount(0);
-    // The Academy rewards now reach Ninth Rank. Finish the resulting Aura
-    // Sphere story and claim its item before checking the resumed village.
-    // Ninth Rank also qualifies the first village chapters, and either may be
-    // queued ahead of the Aura Sphere. Skip other scenes; read the Aura Sphere
-    // scene through to its claim, which Skip would forfeit.
-    const auraAdvance = page.getByRole('button', { name: /^(Next|Continue|Begin battle)$/ });
-    // Its pages, then the finale (titled after the event), whose claim button
-    // only appears once the closing line finishes typing.
-    const auraScene = page.getByRole('dialog', { name: /^(A Timed Issue Seal|The Sphere Awakens|The Elder's Aura Sphere)\b/ });
-    const claimAura = page.getByRole('button', { name: 'Claim Aura Sphere' });
-    const otherSceneSkip = page.getByRole('button', { name: /^(Skip|Skip visual novel scene)$/ });
+    // The Academy lifts the player to level 10, which qualifies the Aura
+    // Sphere and the first village chapters at once. They are held until the
+    // first field-journal step (or 30 minutes), so the resumed village stays
+    // clear: no story scene, Briefing or patch notes over it.
     const village = page.locator('.stormveil-village-screen');
-    let auraClaimed = false;
-    for (let beat = 0; beat < 60 && !auraClaimed; beat++) {
-        await expect(claimAura.or(auraScene).or(otherSceneSkip).or(closeBriefing).or(closePatchNotes).or(village).first()).toBeVisible();
-        if (await claimAura.isVisible()) {
-            await claimAura.click();
-            auraClaimed = true;
-        } else if (await auraScene.isVisible()) {
-            await expect(claimAura.or(auraAdvance).first()).toBeVisible();
-            if (!await claimAura.isVisible()) await auraAdvance.first().click();
-        } else if (await closePatchNotes.isVisible()) {
-            await closePatchNotes.click();
-        } else if (await closeBriefing.isVisible()) {
-            await closeBriefing.click();
-        } else if (await otherSceneSkip.isVisible()) {
-            await otherSceneSkip.first().click();
-        } else {
-            // The village can show for a render before the next queued scene.
-            await page.waitForTimeout(800);
-            if (await village.isVisible() && !await otherSceneSkip.isVisible() && !await auraScene.isVisible()) break;
-        }
-    }
-    await waitForPersisted(page, playerName, (save) => (
-        save.character?.inventory?.includes('aura-sphere') === true
-        || Object.values(save.character?.equipment ?? {}).includes('aura-sphere')
-    ), 'the Ninth Rank Aura Sphere must be claimed and persisted');
-    await reachAfterStory('.stormveil-village-screen');
+    const anyScene = page.getByRole('button', { name: /^(Skip|Skip visual novel scene)$/ });
+    await expect(village).toBeVisible();
+    await page.waitForTimeout(3_000);
+    await expect(village).toBeVisible();
+    await expect(anyScene).toHaveCount(0);
+    await expect(closeBriefing).toHaveCount(0);
+    await expect(closePatchNotes).toHaveCount(0);
     await expect(page.locator('.mobile-bottom-nav')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 

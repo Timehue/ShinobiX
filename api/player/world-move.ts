@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { cors, parseJsonBody } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
-import { applyWorldMovement, worldMovementSnapshot, nearbyWorldPlayers } from '../_realtime/world-movement-service.js';
+import { adoptWorldPosition, applyWorldMovement, worldMovementSnapshot, nearbyWorldPlayers } from '../_realtime/world-movement-service.js';
 import { onlineStore } from '../_realtime/online-store.js';
 import { changeWorldRun, worldRunWindow } from '../_realtime/world-run.js';
 
@@ -24,6 +24,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'start-run' || action === 'stop-run') {
         const result = changeWorldRun(player, action);
         return res.status(result.ok ? 200 : 409).json(result);
+    }
+    if (action === 'adopt') {
+        // `adopted` tells the client this server knows the action (an older one refuses it as a move).
+        const result = await adoptWorldPosition(identity.name);
+        return res.status(result.ok ? 200 : 409).json({ ...result, adopted: result.ok, run: worldRunWindow(identity.name) });
     }
     const result = await applyWorldMovement(identity.name, parsed.body);
     return res.status(result.ok ? 200 : 409).json(result);

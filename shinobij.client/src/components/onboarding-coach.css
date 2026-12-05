@@ -242,6 +242,15 @@ body.coach-banner-open .game-toast-stack {
     display: none !important;
 }
 
+/* The Academy's first target (Sector 1) sits right beside the home village,
+   whose "YOU" marker is stacked at 24. Lift the target pin and its
+   "Next · travel here" badge above it, so the badge is never cut off by the
+   village ring or its name plate on a phone. The zoomed map does the same
+   through the pin wrapper's layer. */
+.atlas-sector.academy-click-target {
+    z-index: 26 !important;
+}
+
 /* World Map beat: the banner collapses to a one-line chip so the map it points
    at stays visible — the full bubble covered the bottom ~40% of a phone's map
    viewport and the region chips under it. The wrapper stays click-through like

@@ -21,6 +21,7 @@ import type { Character } from "../types/character";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { LATEST_PATCH_NOTE } from "../data/patch-notes";
+import { firstSessionQuiet, firstSessionQuietEndsAt } from "../lib/first-session-quiet";
 import { GameArtIcon } from "./GameArtIcon";
 import "./PatchNotesModal.css";
 
@@ -37,9 +38,21 @@ export function PatchNotesModal({ character, storyActive }: { character: Charact
         return lastSeen !== LATEST_PATCH_NOTE.version;
     });
     const [open, setOpen] = useState(false);
+    // Re-checks the first-session hold when its 30-minute cap runs out.
+    const [quietTick, setQuietTick] = useState(0);
 
     useEffect(() => {
         if (!autoOpenPending || storyActive) return;
+        // The level gate is read once at mount, but the Academy Trial lifts a
+        // player past it mid-tutorial, so a refresh there used to open these
+        // notes over the coach. Hold them through the Academy and the first
+        // field-journal step, exactly as the Daily Briefing does.
+        if (firstSessionQuiet(character, Date.now())) {
+            const endsAt = firstSessionQuietEndsAt(character);
+            if (endsAt === null) return; // still in the Academy: re-runs when the step changes
+            const timer = window.setTimeout(() => setQuietTick((tick) => tick + 1), Math.max(1_000, endsAt - Date.now()));
+            return () => window.clearTimeout(timer);
+        }
         function openWhenClear() {
             if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
             setAutoOpenPending(false);
@@ -54,7 +67,8 @@ export function PatchNotesModal({ character, storyActive }: { character: Charact
             window.cancelAnimationFrame(frame);
             window.removeEventListener("shinobix:daily-briefing-closed", onDailyBriefingClosed);
         };
-    }, [autoOpenPending, storyActive]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the fields the hold reads
+    }, [autoOpenPending, storyActive, character.onboardingStep, character.firstContract, quietTick]);
 
     // Manual re-open from any "What's New" button.
     useEffect(() => {

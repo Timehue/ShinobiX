@@ -203,7 +203,8 @@ async function installApi(page: Page, currentSector = 0, completedLessonIds: str
         const path = new URL(request.url()).pathname.toLowerCase();
         if (path === "/api/perf-beacon") return route.fulfill({ status: 204 });
         if (path === "/api/player/world-move") {
-            if (request.method() === "POST") {
+            // The map's startup `adopt` read is not a move.
+            if (request.method() === "POST" && request.postDataJSON()?.action !== "adopt") {
                 const body = request.postDataJSON(), cursor = worldModel.read(body.worldPosition);
                 if (!cursor || body.expectedSequence !== worldSequence)
                     return json(route, { ok: false, sequence: worldSequence, worldPosition: worldCursor }, 409);
@@ -211,7 +212,7 @@ async function installApi(page: Page, currentSector = 0, completedLessonIds: str
                 currentSector = worldModel.location(cursor).sector;
             }
             const location = worldCursor ? worldModel.location(worldCursor) : { sector: currentSector, tile: 78 };
-            return json(route, { ok: true, ...location, sequence: worldSequence, worldPosition: worldCursor, players: [] });
+            return json(route, { ok: true, adopted: true, ...location, sequence: worldSequence, worldPosition: worldCursor, players: [] });
         }
         if (path === "/api/player/capabilities") {
             return json(route, {

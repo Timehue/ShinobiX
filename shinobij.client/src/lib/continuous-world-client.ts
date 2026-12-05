@@ -5,7 +5,9 @@ import type { VersionedWorldSpace } from '../../../shared/continuous-world-space
 import type { PlayerRecord } from '../types/character';
 import type { WorldRunAction, WorldRunWindow } from '../../../shared/world-run';
 
-export type WorldMovementReply = { ok: boolean; reason?: string; error?: string; sector?: number; tile?: number; sequence?: number; worldPosition?: WorldPosition | null; players?: PlayerRecord[]; run?: WorldRunWindow };
+export type WorldMovementReply = { ok: boolean; reason?: string; error?: string; sector?: number; tile?: number; sequence?: number; worldPosition?: WorldPosition | null; players?: PlayerRecord[]; run?: WorldRunWindow;
+    /** Only on the startup `adopt` action: whether this server adopted its cursor. Missing = a server without the action. */
+    adopted?: boolean };
 let loaded: Promise<Awaited<ReturnType<typeof readLayout>>> | undefined;
 /** A fresh task: unlike setTimeout(0), a channel message is not clamped to 4 ms once nested. */
 const nextTask = () => new Promise<void>(resolve => {
@@ -34,6 +36,15 @@ export function loadContinuousWorld(space?: VersionedWorldSpace) {
     }
     loaded ??= readLayout().catch(error => { loaded = undefined; throw error; });
     return loaded;
+}
+/**
+ * Map startup in one round trip: the server reads its own cursor for this player and adopts it
+ * (which starts its speed clock), and answers with that cursor. The request carries no position.
+ */
+export async function worldAdoptRequest(signal?: AbortSignal): Promise<WorldMovementReply> {
+    const response = await fetch('/api/player/world-move', { method: 'POST', signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'adopt' }) });
+    return await response.json() as WorldMovementReply;
 }
 export async function worldMovementRequest(position?: WorldPosition, expectedSequence?: number, signal?: AbortSignal,
     gaitPresentation?: PlayerRecord['gaitPresentation']): Promise<WorldMovementReply> {
