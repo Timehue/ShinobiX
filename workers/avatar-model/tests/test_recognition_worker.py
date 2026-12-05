@@ -13,7 +13,25 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from recognition_lineup import challenge, png
-from recognition_worker import PrivateRecognitionClaims, approved_decoys, execute_review, post_response, private_claims
+from recognition_worker import (PrivateRecognitionClaims, approved_decoys, execute_review, pool_archive, post_response,
+                                private_claims)
+
+
+class PoolArchiveTest(unittest.TestCase):
+    """During a pool change a job sealed with the previous pool still finishes on that exact pool (2026-12-05)."""
+    def test_picks_the_pool_the_job_was_sealed_with(self):
+        env = {"SPRITE_RECOGNITION_POOL_SHA256":"a"*64, "SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256":"b"*64}
+        self.assertEqual(pool_archive("a"*64, "/opt/sprite", env), Path("/opt/sprite/recognition-pool.zip"))
+        self.assertEqual(pool_archive("b"*64, "/opt/sprite", env), Path("/opt/sprite/recognition-pool-previous.zip"))
+        for unknown in ("c"*64, None, "", "A"*64):
+            with self.assertRaisesRegex(ValueError, "recognition-release-unavailable"):
+                pool_archive(unknown, "/opt/sprite", env)
+
+    def test_without_a_previous_pool_only_the_current_one_is_accepted(self):
+        env = {"SPRITE_RECOGNITION_POOL_SHA256":"a"*64}
+        self.assertEqual(pool_archive("a"*64, "/opt/sprite", env), Path("/opt/sprite/recognition-pool.zip"))
+        with self.assertRaisesRegex(ValueError, "recognition-release-unavailable"):
+            pool_archive("b"*64, "/opt/sprite", env)
 
 
 class Claims(dict):

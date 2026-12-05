@@ -92,6 +92,18 @@ if modal.is_local():
         recognition_image = cpu_image.add_local_file(pool_path, "/opt/sprite/recognition-pool.zip", copy=True).env({
             "SPRITE_RECOGNITION_POOL_SHA256":pool_hash, "SPRITE_RECOGNITION_MODEL":os.environ["SPRITE_RECOGNITION_MODEL"]
         }).run_commands("python -m pip install --no-cache-dir -r /opt/sprite/requirements-recognition.txt", "python -m pip check")
+        # A job is sealed with the pool hash when it starts, and runs for about an hour. During a pool change the
+        # worker also carries the pool before it, so jobs started under the old pin still finish (owner 2026-12-05).
+        previous = os.environ.get("SPRITE_RECOGNITION_PREVIOUS_POOL_ZIP")
+        if previous:
+            previous_hash = os.environ["SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256"]
+            previous_path = Path(previous).resolve(strict=True)
+            if (not re.fullmatch(r"[a-f0-9]{64}", previous_hash) or previous_hash == pool_hash
+                    or hashlib.sha256(previous_path.read_bytes()).hexdigest() != previous_hash):
+                raise ValueError("recognition-previous-pool-binding")
+            recognition_image = recognition_image.add_local_file(
+                previous_path, "/opt/sprite/recognition-pool-previous.zip", copy=True).env({
+                "SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256":previous_hash})
         if openai_secret_name:
             # recognize_sprite's secret list depends on this name. The container re-imports this
             # module, so it must see the same name or Modal refuses to hydrate the function.
@@ -471,14 +483,15 @@ if openai_secret_name:
 def recognize_sprite(asset, descriptor, master, portrait, source, finished_call, model, operation, attempt):
     import sys
     sys.path.insert(0, str(INSTALL))
-    from recognition_worker import execute_review, post_response, prepare_review, validate_operation, private_claims
+    from recognition_worker import (execute_review, pool_archive, post_response, prepare_review, validate_operation,
+                                    private_claims)
     op = {**operation, "assetId":asset, "masterSha256":master, "sourceSha256":source, "version":model["version"]}
     validate_operation(op)
     if (operation.get("model") != os.environ.get("SPRITE_RECOGNITION_MODEL")
-            or operation.get("poolSha256") != os.environ.get("SPRITE_RECOGNITION_POOL_SHA256")
             or type(attempt) is not int or not 1 <= attempt <= MAX_ATTEMPT
             or not re.fullmatch(r"fc-[A-Za-z0-9]{1,100}", finished_call)):
         raise ValueError("recognition-release-unavailable")
+    archive = pool_archive(operation.get("poolSha256"), INSTALL, os.environ)
     acknowledge_reserved_call(f"{asset}/{master}/recognize/{attempt}", "recognition")
     claims = private_claims()
     def prepare():
@@ -488,7 +501,7 @@ def recognize_sprite(asset, descriptor, master, portrait, source, finished_call,
         ffmpeg = subprocess.run([INSTALL/"paint/bin/python", "-c",
                                  "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"],
                                 capture_output=True, text=True, check=True, timeout=30).stdout.strip()
-        return prepare_review(op, descriptor, portrait, result, INSTALL/"recognition-pool.zip", ffmpeg)
+        return prepare_review(op, descriptor, portrait, result, archive, ffmpeg)
     return execute_review(op, prepare, claims, lambda payload:post_response(payload, os.environ.get("OPENAI_API_KEY")))
 
 
@@ -734,7 +747,9 @@ def health_finish():
 def health_recognition():
     """recognize_sprite's image."""
     return health([
-        ("files", installed("recognition-pool.zip", "paint/bin/python")),
+        ("files", installed("recognition-pool.zip", "paint/bin/python",
+                            *(["recognition-pool-previous.zip"] if os.environ.get("SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256")
+                              else []))),
         ("modules", imports_from_install("recognition_worker")),
         ("release", has_env("SPRITE_RECOGNITION_MODEL", "SPRITE_RECOGNITION_POOL_SHA256", "OPENAI_API_KEY",
                             *recognition_keys)),

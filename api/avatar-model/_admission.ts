@@ -5,7 +5,7 @@ import { kv, type KvCasOp } from '../_storage.js';
 import { scheduledJobsDisabled } from '../_launch-controls.js';
 import { sectorModelDisplayEnabled } from '../_release-flags.js';
 import { readSavedPortrait } from './_saved-portrait.js';
-import { isRecognitionPolicy, type RecognitionPolicy } from './_recognition.js';
+import { isRecognitionPolicy, RECOGNITION_POOL_SHA256, type RecognitionPolicy } from './_recognition.js';
 import { ensureModelOwner, modelOwnerProof, validModelOwnerId } from './_owner.js';
 import { declarePrivateRead, withPrivateFileLock, type PrivateReference } from './_private-index.js';
 
@@ -60,6 +60,9 @@ export function modelCreationPolicy(): AdmissionPolicy {
         new URL(artBase);
         const config = JSON.parse(env.AVATAR_MODEL_RESERVATIONS_JSON ?? '{}') as Partial<AdmissionPolicy> | null;
         const policy = { ...config, enabled: true } as AdmissionPolicy;
+        // The pool hash comes from code; the variable keeps the review model.
+        if (policy.recognition && typeof policy.recognition === 'object')
+            policy.recognition = { ...policy.recognition, poolSha256: RECOGNITION_POOL_SHA256 };
         // A job holds one realistic job's cost while it runs. It used to hold three worst-case
         // attempts ($18, later $3.75, a job) when a whole job costs under $1 on Modal, so a few
         // running jobs filled the budget. The month comes from the calendar: a config `cycle` of
