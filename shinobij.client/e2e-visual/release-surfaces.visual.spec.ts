@@ -291,13 +291,14 @@ test('landing mobile gallery shows four playable modes and enlarges each capture
     await expectNoHorizontalOverflow(page);
     await page.addStyleTag({ content: '.landing-topbar { visibility: hidden !important; }' });
     await sectionScreenshot(page, page.locator('.landing-gallery-panel'), 'landing-mobile-gallery.png');
-    const modes = [['Jutsu combat', 'mobile-combat'], ['Card battles', 'mobile-cards'], ['Pet Arena', 'mobile-pet-arena'], ['Story', 'mobile-story']];
+    const modes = [['Jutsu combat', 'mobile-combat.webp?v=11d2cfdf0f'], ['Card battles', 'mobile-cards.webp?v=11d2cfdf0f'], ['Pet Arena', 'mobile-pet-arena.webp'], ['Story', 'mobile-story.webp']];
     for (const [label, file] of modes) {
         const trigger = gallery.getByRole('button', { name: `Enlarge mobile ${label} screenshot` });
         await trigger.click();
         const dialog = page.getByRole('dialog', { name: `${label} screenshot`, exact: true });
         await expect(dialog).toBeVisible();
-        await expect(dialog.locator('img')).toHaveAttribute('src', `/landing/${file}.webp`);
+        await expect(trigger.locator('img')).toHaveAttribute('src', `/landing/${file}`);
+        await expect(dialog.locator('img')).toHaveAttribute('src', `/landing/${file}`);
         await page.keyboard.press('Escape');
         await expect(dialog).not.toBeVisible();
         await expect(trigger).toBeFocused();
