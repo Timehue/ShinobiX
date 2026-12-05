@@ -57,13 +57,18 @@ test("the coast's map is fetched once, and a failed fetch is tried again", async
     globalThis.fetch = (async () => {
         calls += 1;
         if (fail) throw new Error("offline");
-        return new Response(JSON.stringify({ version: "v", space: { layoutVersion: "v", chunks: [], roads: [] }, atlas: { width: 1, height: 1, image: "a.webp" }, regions: [], points: [], roads: [], sectors: {} }), { status: 200 });
+        return new Response(JSON.stringify({
+            version: "v", space: { layoutVersion: "v", chunks: [{ sector: 101, x: 0, y: 0, size: 12 }], roads: [] },
+            atlas: { width: 1, height: 1, image: "a.webp" }, regions: [], points: [], roads: [], sectors: { 101: { name: "Saltstair Slip" } },
+        }), { status: 200 });
     }) as typeof fetch;
     try {
         assert.equal(await loadCoastWorld(), null);
         fail = false;
-        assert.equal((await loadCoastWorld())?.version, "v", "the failure was not remembered");
-        assert.equal((await loadCoastWorld())?.version, "v");
+        const world = await loadCoastWorld();
+        assert.equal(world?.version, "v", "the failure was not remembered");
+        assert.equal(world?.space.chunks[0]?.name, "Saltstair Slip");
+        assert.equal(await loadCoastWorld(), world);
         assert.equal(calls, 2, "a good answer is kept for the session");
     } finally {
         globalThis.fetch = original;

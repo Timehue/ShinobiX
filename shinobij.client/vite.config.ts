@@ -68,6 +68,11 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/sector-geo.ts', ['SECTOR_PLACES']],
     ['/shared/sector-links.ts', ['SECTOR_POINTS', 'SECTOR_ROAD_PAIRS']],
     ['/shared/sector-life-standing.ts', ['LIFE_STANDING_CODES']],
+    ['/shared/sector-life-content.ts', ['LIFE_REGIONS', 'LIFE_EVENTS']],
+    ['/shared/sector-building-stories.ts', ['BUILDING_INVESTIGATIONS']],
+    ['/shared/wanderer-roster.ts', ['WANDERER_ARCHETYPES']],
+    ['/src/data/pet-pool.ts', ['wildPetFlavor']],
+    ['/shared/tailed-beasts.ts', ['TAILED_BEASTS']],
     ['/shared/resource-node-terrain.ts', ['RESOURCE_MEADOW_TILES', 'RESOURCE_ROCK_TILES']],
     ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
     ['/src/components/OutpostResourcePanel.tsx', ['PANEL']],
@@ -92,6 +97,7 @@ import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
 import { SUPPORT_CARDS } from '../shared/chronicle-duel.ts';
 import { hollowRifts } from './src/data/hollow-rifts.ts';
+import { cinderholdBattleModels } from './src/lib/cinderhold-battle-models.ts';
 import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig, loadEnv } from 'vite';
@@ -600,6 +606,8 @@ export default defineConfig({
                         packStaticCatalog(code, name, value), source), map: null };
                 }
                 if (file.endsWith('/src/data/hollow-rifts.ts')) return { code: packStaticCatalog(source, 'hollowRifts', hollowRifts), map: null };
+                // The browser needs only the current and historical model lookup from the art catalog.
+                if (file.endsWith('/src/lib/cinderhold-battle-models.ts')) return { code: packStaticCatalog(source, 'cinderholdBattleModels', cinderholdBattleModels), map: null };
                 // Literal geography tables grew with Cinderhold (2026-11-08); ship them packed.
                 const literalTables = STATIC_LITERAL_TABLES.find(([suffix]) => file.endsWith(suffix));
                 if (literalTables) return { code: literalTables[1].reduce((code, name) => packStaticCatalogLiteral(code, name), source), map: null };

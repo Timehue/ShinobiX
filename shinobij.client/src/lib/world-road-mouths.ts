@@ -58,6 +58,17 @@ export function mouthDepth(mask: readonly string[], mouth: RoadMouth) {
     return depth;
 }
 
+/** The contiguous painted road available as a source for this exact lane. */
+export function pavedDepth(mask: readonly string[], exit: SectorExit) {
+    let depth = 1;
+    while (depth < 12) {
+        const [x, y] = edgeTile(exit.direction, axis(exit), depth);
+        if (mask[y]?.[x] !== '=') break;
+        depth++;
+    }
+    return depth;
+}
+
 function straightRun(road: WorldRoad, exit: SectorExit) {
     const points = road.a === exit ? road.points : [...road.points].reverse();
     const [dx, dy] = inward[exit.direction];
