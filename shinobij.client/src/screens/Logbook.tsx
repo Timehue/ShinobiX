@@ -40,7 +40,6 @@ import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
-import { isAcademyOnboardingActive } from "../lib/onboarding-step";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 
@@ -166,7 +165,9 @@ export function Logbook({
     const priorityHeading = priority ? "Your next milestone" : "Your advancement is open";
     // During the guided Academy the coach's button is the one next step, so the
     // Logbook only shows the goals (no buttons of its own competing with it).
-    const academyGuided = isAcademyOnboardingActive(character.onboardingStep);
+    // Same rule as isAcademyOnboardingActive (any step but "done"), inlined so
+    // this lazy screen does not split lib/onboarding-step into a startup chunk.
+    const academyGuided = Boolean(character.onboardingStep) && character.onboardingStep !== "done";
 
     function openAchievements() {
         try { sessionStorage.setItem("profile.initialTab", "achievements"); } catch { /* Profile remains reachable without storage. */ }
