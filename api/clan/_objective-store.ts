@@ -176,6 +176,14 @@ export async function stampClanHallTiers(): Promise<number> {
     return stamped;
 }
 
+/**
+ * A won run whose members are not all paid yet. Runs won before the payout
+ * was sealed on the run carry no `payout` and count as paid.
+ */
+export function runPayoutPending(run: ClanObjectiveRun | null | undefined): boolean {
+    return !!run && run.status === 'won' && !!run.payout && !run.payout.paidAt;
+}
+
 export function cleanRun(value: unknown): ClanObjectiveRun | null {
     const run = value as ClanObjectiveRun | null;
     if (!run || typeof run !== 'object' || typeof run.runId !== 'string' || !isClanObjectiveId(run.objectiveId)) return null;
@@ -402,6 +410,8 @@ export async function pickClanObjective(playerName: string, objectiveId: unknown
         const current = cleanRun(await kv.get(key));
         if (current && current.objectiveId === objectiveId && current.status !== 'won') return;
         if (current && current.status === 'finale') throw new SaveDebitRefusal(409, 'The finale is under way. Finish it before switching objectives.');
+        // The heal above retried the payout; a share still unpaid keeps the run.
+        if (runPayoutPending(current)) throw new SaveDebitRefusal(409, 'The last objective’s rewards are still being paid. Try again in a minute.');
         const barSize = clanObjectiveBarSize(counted);
         const run: ClanObjectiveRun = {
             runId: `cobj-${randomUUID().replace(/-/g, '')}`,

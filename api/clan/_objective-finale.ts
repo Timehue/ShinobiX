@@ -26,8 +26,8 @@ import type { TowerSession } from '../towers/_tower-session.js';
 import { projectClanBossContributions } from '../clan-boss/_contribution.js';
 import { CLAN_OBJECTIVES, FINALE_BONUS, type ClanObjectiveId, type ClanObjectiveRun } from '../../shared/clan-objectives.js';
 import {
-    barTotals, clanObjectiveKey, cleanRun, eligibleRosterSlugs, evictClanObjectiveCache, loadRunPoints, membership, runBarsFull, storedHallTier,
-    writeClanObjectiveRun,
+    barTotals, clanObjectiveKey, cleanRun, eligibleRosterSlugs, evictClanObjectiveCache, loadRunPoints, membership, runBarsFull, runPayoutPending,
+    storedHallTier, writeClanObjectiveRun,
 } from './_objective-store.js';
 import { readKvProjection } from '../_storage-projection.js';
 import { payClanObjective, type ClanObjectivePayoutResult } from './_objective-payout.js';
@@ -295,14 +295,36 @@ async function settleFinaleCore(clan: string, towerRunId: string, caller: string
 
     let payout: ClanObjectivePayoutResult | null = null;
     if (outcome.won) {
-        await setRunStatus(clan, objective.runId, 'won', { wonAt: objective.wonAt ?? now });
-        // The payout is idempotent per member, so a retried settle finishes it.
-        payout = await payClanObjective({ clan, runId: objective.runId, bonus: outcome.bonus, caller, now, beastTails: outcome.beastTails });
+        // The payout inputs ride on the won run, so the run cannot be replaced
+        // until every share has committed (runPayoutPending), and the heal can
+        // finish a payout whose settle reply was lost.
+        await setRunStatus(clan, objective.runId, 'won', {
+            wonAt: objective.wonAt ?? now,
+            payout: { bonus: outcome.bonus, ...(outcome.beastTails ? { beastTails: outcome.beastTails } : {}) },
+        });
+        payout = await finishRunPayout(clan, objective.runId, caller, now, { bonus: outcome.bonus, beastTails: outcome.beastTails });
     } else if (!outcome.lobby.active) {
         // A replayed loss never reopens a run whose next finale is already under way.
         await setRunStatus(clan, objective.runId, 'filling');
     }
     return { settled: true, won: outcome.won, replayed: outcome.replayed, bonus: outcome.bonus, payout, objectiveId: objective.objectiveId };
+}
+
+/**
+ * Pay a won run (idempotent per member and for the clan payoff), then stamp
+ * `payout.paidAt` so leadership may pick the next objective. Throws when a
+ * share is still pending; the run then stays won and unpaid for a retry.
+ */
+async function finishRunPayout(clan: string, runId: string, caller: string, now: number, sealed: { bonus: Record<string, number>; beastTails?: number }): Promise<ClanObjectivePayoutResult> {
+    const payout = await payClanObjective({ clan, runId, bonus: sealed.bonus, caller, now, beastTails: sealed.beastTails ?? 0 });
+    const key = clanObjectiveKey(clan);
+    await withKvLock(key, async () => {
+        const current = cleanRun(await kv.get(key));
+        if (!current || current.runId !== runId || current.status !== 'won' || current.payout?.paidAt) return;
+        await writeClanObjectiveRun({ ...current, payout: { ...sealed, ...current.payout, paidAt: now } }, now);
+    }, { failClosed: true });
+    evictClanObjectiveCache(clan);
+    return payout;
 }
 
 /**
@@ -314,7 +336,16 @@ async function settleFinaleCore(clan: string, towerRunId: string, caller: string
 export async function healStaleClanFinale(clan: string, now = Date.now()): Promise<void> {
     try {
         const run = cleanRun(await kv.get(clanObjectiveKey(clan)));
-        if (!run || run.status === 'won') return;
+        if (!run) return;
+        if (run.status === 'won') {
+            // A won run with a share still unpaid (a save write failed): finish it.
+            if (runPayoutPending(run)) {
+                await finishRunPayout(clan, run.runId, '', now, run.payout!).catch((error) => {
+                    console.warn('[clan-objective] won finale payout still pending', clan, String(error));
+                });
+            }
+            return;
+        }
         const lobby = cleanLobby(await kv.get(clanObjectiveFinaleKey(clan)), run.runId);
         if (!lobby.active) {
             if (run.status === 'finale') await setRunStatus(clan, run.runId, 'filling');

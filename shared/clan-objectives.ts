@@ -362,6 +362,12 @@ export type ClanObjectiveRun = {
     memberCap: number;
     status: 'filling' | 'finale' | 'won';
     wonAt?: number;
+    /**
+     * A won finale's payout inputs, sealed when the run is marked won. `paidAt`
+     * is stamped once every member's share and the clan payoff have committed;
+     * until then the run cannot be replaced, so a failed save can still be paid.
+     */
+    payout?: { bonus: Record<string, number>; beastTails?: number; paidAt?: number };
     /** Avenge the Clan: the clan it targets, sealed when the objective was picked. */
     rival?: string;
 };

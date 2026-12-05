@@ -140,6 +140,59 @@ test('a win pays each tier once, the clan payoff once, and starts the clan boost
     assert.equal(clanObjectiveRewardText(null), null);
 });
 
+test('a failed member save holds the run until a retry pays everyone exactly once', async () => {
+    await seed();
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, 'squad');
+
+    // Rei's save write fails while the finale settles.
+    const store_ = kv as unknown as Record<string, (...args: any[]) => Promise<any>>;
+    const originals = { compareSet: store_.compareSet, compareSetMany: store_.compareSetMany, set: store_.set };
+    const touchesRei = (args: any[]) => JSON.stringify(args[0] ?? '').includes('save:rei');
+    let failing = true;
+    for (const method of Object.keys(originals) as Array<keyof typeof originals>) {
+        const original = originals[method]!;
+        store_[method] = async (...args: any[]) => {
+            if (failing && touchesRei(args)) throw new Error('injected save failure');
+            return original.apply(kv, args);
+        };
+    }
+    try {
+        await assert.rejects(finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10));
+        assert.equal((await kv.get<Json>('save:akira'))!.character.ryo, 5000, 'akira was paid before rei failed');
+        assert.equal((await kv.get<Json>('save:rei'))!.character.ryo, 1000, 'rei is not paid yet');
+        const held = await kv.get<Json>(store.clanObjectiveKey('Azure'));
+        assert.equal(held!.status, 'won');
+        assert.equal(held!.payout.paidAt, undefined, 'the payout is still pending');
+
+        // Leadership tries to move on while rei's save still fails: refused, the run is kept.
+        await assert.rejects(store.pickClanObjective('akira', 'training-grounds', NOW + 20), /still being paid/);
+        assert.equal((await kv.get<Json>(store.clanObjectiveKey('Azure')))!.runId, held!.runId);
+    } finally {
+        failing = false;
+        Object.assign(store_, originals);
+    }
+
+    // The save recovers. Switching now finishes the payout first, then picks.
+    const picked = await store.pickClanObjective('akira', 'training-grounds', NOW + 30);
+    assert.equal(picked.run?.objectiveId, 'training-grounds');
+    assert.notEqual(picked.run?.runId, started.runId.replace('cobjf-', 'cobj-'));
+    // A late retry of the old settle and of the switch pay nothing more.
+    await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 40).catch(() => undefined);
+    await store.pickClanObjective('akira', 'training-grounds', NOW + 50);
+    for (const name of ['akira', 'rei']) {
+        const character = (await kv.get<Json>(`save:${name}`))!.character;
+        assert.equal(character.ryo, 5000, `${name}: 1,000 + 4,000 Elite ryo, once`);
+        assert.equal(character.clanPoints, 120, `${name}: Clan Points once`);
+    }
+    assert.equal((await kv.get<Json>('save:mei'))!.character.ryo, 1000, 'below the Field floor pays nothing');
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    const { addClanXpServer } = await import('./_mission-catalog.js');
+    assert.equal(clan.xp, addClanXpServer(0, 1, 1000).xp, 'clan XP once');
+    assert.equal(clan.clanObjectiveSettlements.length, 1, 'the clan payoff once');
+    assert.equal(clan.notices.filter((n: Json) => String(n.id).startsWith('clan-objective:')).length, 1);
+});
+
 test('a member who left before the finale forfeits the personal reward', async () => {
     await seed();
     const started = await finale.startClanObjectiveFinale('akira', {}, NOW);

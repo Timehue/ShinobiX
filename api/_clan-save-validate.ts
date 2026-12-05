@@ -98,6 +98,10 @@ function pinMemberCounters(
     });
 }
 
+function isUnsafeKey(key: string): boolean {
+    return key === '__proto__' || key === 'constructor' || key === 'prototype';
+}
+
 /** Memberships stamped before this instant predate the counter offsets below. */
 const CONTRIB_BASE_CUTOVER = Date.parse('2026-12-02T00:00:00.000Z');
 type ContribBaseEntry = { since: number; month: string; battle: number; event: number; mission: number };
@@ -126,9 +130,11 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
     const prior = (prev.memberContribBase && typeof prev.memberContribBase === 'object' && !Array.isArray(prev.memberContribBase)
         ? prev.memberContribBase : {}) as Record<string, ContribBaseEntry>;
     // Only current members keep an entry, so the map stays roster-sized.
+    // safeName keeps underscores, so a slug can spell `__proto__`; such keys are skipped.
     const base: Record<string, ContribBaseEntry> = {};
     for (const member of members) {
         const slug = safeName(String(member?.name ?? ''));
+        if (isUnsafeKey(slug)) continue;
         const entry = slug ? prior[slug] : undefined;
         if (entry && typeof entry === 'object') base[slug] = entry;
     }
@@ -137,7 +143,7 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
     const ownIndex = ctx.callerName && character
         ? members.findIndex((member) => member && typeof member === 'object' && safeName(String(member.name ?? '')) === ctx.callerName)
         : -1;
-    if (ownIndex >= 0 && character) {
+    if (ownIndex >= 0 && character && !isUnsafeKey(ctx.callerName)) {
         // A copy: `next.members` can still be the stored array itself.
         const own: Record<string, unknown> = { ...members[ownIndex] };
         next.members = members.map((member, index) => index === ownIndex ? own : member);
