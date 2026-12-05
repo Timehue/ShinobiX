@@ -204,13 +204,13 @@ export function worldBossPatrol(
         ...(entry ? [worldBossTileToward(ground, entry.tile)] : []),
         home,
         worldBossTileToward(ground, across),
-        worldBossTileToward(ground, across, tile => connected.has(tile)),
+        worldBossTileToward(ground, across, tile => connected.has(tile) && distance(tile, end) >= MIN_PATROL_TILES),
     ];
     const starts = [...candidates.filter(ground.clearOfExits), ...candidates.filter(start => !ground.clearOfExits(start))];
     let waypoints: number[] = [end];
     search: for (const grounds of [[ground.standable], [ground.standable, ground.walkable]]) {
         for (const start of starts) {
-            if (distance(start, end) < MIN_PATROL_TILES) continue;
+            if (!ground.walkable(start) || distance(start, end) < MIN_PATROL_TILES) continue;
             const route = routeBetween(ground, start, end, grounds);
             if (route) { waypoints = route; break search; }
         }
@@ -220,7 +220,7 @@ export function worldBossPatrol(
     const { legs, cycleMs } = still ? { legs: [] as Leg[], cycleMs: 0 } : timeline(waypoints, exitFacing, restFacing);
     const restTile = still ? end : home;
     const legAt = (ms: number) => {
-        const t = ((ms % cycleMs) + cycleMs) % cycleMs;
+        const t = ms - Math.floor(ms / cycleMs) * cycleMs;
         return { t, leg: legs.find(leg => t < leg.endMs) ?? legs.at(-1)! };
     };
     return {

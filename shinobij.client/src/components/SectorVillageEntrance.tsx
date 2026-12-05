@@ -1,7 +1,7 @@
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
 import { openBuildingCounter } from '../lib/sector-building-counter';
 import { isNpcVillage } from "../../../shared/npc-village";
-import { SECTOR_GRID_WIDTH } from "../../../shared/sector-walk-mask";
+import { SECTOR_GRID_WIDTH, sectorWalkMask, tileNeighbors, walkableInMask } from "../../../shared/sector-walk-mask";
 
 /** The existing town admission flow remains owned by WorldMap. */
 export function SectorVillageEntrance({ sector, village, present, onEnter }: {
@@ -19,7 +19,13 @@ export function SectorVillageEntrance({ sector, village, present, onEnter }: {
     const gateRow = Math.floor(entrance.approach / SECTOR_GRID_WIDTH);
     // Canvas taps on painted roofs still find the village. The DOM button
     // occupies just the gate so residents in the surrounding streets can be tapped.
-    const footprint = layout.mask.flatMap((row, y) => [...row].flatMap((cell, x) => cell === 'B' ? [y * SECTOR_GRID_WIDTH + x] : [])).join(' ');
+    const outside = sectorWalkMask(sector)!;
+    const footprint = outside.flatMap((row, y) => [...row].flatMap((cell, x) => {
+        const tile = y * SECTOR_GRID_WIDTH + x;
+        const gate = walkableInMask(outside, tile) && tileNeighbors(tile).some(next =>
+            walkableInMask(layout.mask, next) && !walkableInMask(outside, next));
+        return cell === 'B' || cell === 'P' || gate ? [tile] : [];
+    })).join(' ');
     return <button type="button" className="sector-village-entrance"
         data-footprint={footprint}
         style={{ left: `${(gateCol + 0.5) * tileWidth}%`, top: `${(gateRow + 0.5) * tileWidth}%`, width: `${tileWidth}%` }}

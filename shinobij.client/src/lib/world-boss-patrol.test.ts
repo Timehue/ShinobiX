@@ -82,7 +82,7 @@ test("the boss patrols walkable ground from the road it came in by to the exit i
                     ...(from == null ? [] : [worldBossTileToward(ground, exitTo(sector, from)!.tile)]),
                     home,
                     worldBossTileToward(ground, across),
-                    worldBossTileToward(ground, across, tile => joins(tile, end, headSafe)),
+                    worldBossTileToward(ground, across, tile => span(tile, end) >= 2.5 && joins(tile, end, headSafe)),
                 ];
                 const starts = [...candidates.filter(ground.clearOfExits), ...candidates.filter(start => !ground.clearOfExits(start))]
                     .filter(start => span(start, end) >= 2.5);

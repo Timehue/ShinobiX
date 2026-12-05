@@ -25,6 +25,7 @@ export interface ModalProps {
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** Decorative backdrop content rendered outside the semantic dialog card. */
   backdropDecoration?: ReactNode;
+  village?: string;
   className?: string;
   children: ReactNode;
 }
@@ -107,6 +108,7 @@ export function Modal({
   backdropClassName = "",
   returnFocusRef,
   backdropDecoration,
+  village,
   className = "",
   children,
 }: ModalProps) {
@@ -211,6 +213,7 @@ export function Modal({
       <div
         ref={cardRef}
         className={`ui-modal-card ui-modal-card--${size}${bare ? " ui-modal-card--bare" : ""} ${className}`.trim()}
+        data-village={village}
         role="dialog"
         aria-modal="true"
         aria-labelledby={ariaLabelledBy ?? (title != null ? titleId : undefined)}

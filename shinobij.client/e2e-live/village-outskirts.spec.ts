@@ -97,9 +97,22 @@ for (const transport of ['socket', 'http', 'socket-startup-throttle'] as const) 
     await approach.focus(); await approach.press('Enter');
     await expect(currentTile(gateTile)).toHaveCount(1);
     const gate = page.getByRole('button', { name: 'View Moonshadow Village raid options', exact: true });
-    await gate.click();
+    // Tap a painted courtyard lane while the player stands outside the gate.
+    // The canvas handles the actual pointer input with the current camera scale.
+    const courtyard = board.locator('.continuous-world-tile').nth(77);
+    // Focusing the gate threshold can leave the northern half of the map above a phone's viewport.
+    await board.scrollIntoViewIfNeeded();
+    await expect(courtyard).toBeInViewport({ ratio: 0.9 });
+    const target = (await courtyard.boundingBox())!;
+    const x = target.x + target.width / 2, y = target.y + target.height / 2;
+    if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
     const defenses = page.getByRole('dialog', { name: 'Moonshadow Village defenses', exact: true });
     await expect(defenses).toBeVisible();
+    await expect(defenses.getByRole('img', { name: 'The walled settlement of Moonshadow Village' })).toBeVisible();
+    await defenses.getByRole('button', { name: 'Return to outskirts' }).click();
+    await expect(currentTile(gateTile)).toHaveCount(1);
+    await gate.click();
     await expect(defenses).toContainText('defend in PvP');
     await expect(defenses).toContainText('AI garrison');
     await expect(defenses).toContainText('field mission');

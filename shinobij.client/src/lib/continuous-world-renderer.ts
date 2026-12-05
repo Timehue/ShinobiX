@@ -3,7 +3,7 @@ import type { WorldNavigation } from '../../../shared/continuous-world-navigatio
 import { isWalkableTile, sectorWalkMask } from '../../../shared/sector-walk-mask';
 import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { coastRegionOf } from '../../../shared/world-maps';
-import { sectorFloorImage } from './sector-floor-layout';
+import { sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
 import { sectorLifePainting,sectorLifePaintingRevision,sectorGroundMarks,sectorGroundRevision } from './sector-life-art';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
 import { sectorBannerRevision,tintSectorBanners } from './sector-banner';
@@ -31,17 +31,22 @@ export const worldTilesAcross = (width: number) => width >= 528 ? 12 : Math.max(
 export const WORLD_ZOOM_IN = 1.25;
 /** Tiles that fit the view at the farthest zoom: a little more than a 12-tile sector. The camera stays on the player. */
 export const WORLD_ZOOM_OUT_TILES = 15;
+// A wider desktop viewport reveals more ground beside the player at the same scale.
+const defaultTilePx = (width: number, height: number) => {
+    const side = width >= 528 && height > 0 ? Math.min(width, height) : width;
+    return side / worldTilesAcross(side);
+};
 /** [farthest, closest] zoom for a view; 1 is the default scale. Never farther than the default where it already fits. */
 export function worldZoomRange(width: number, height: number): [number, number] {
     if (!(width > 0 && height > 0)) return [1, WORLD_ZOOM_IN];
-    const base = width / worldTilesAcross(width);
+    const base = defaultTilePx(width, height);
     return [Math.min(1, Math.min(width, height) / WORLD_ZOOM_OUT_TILES / base), WORLD_ZOOM_IN];
 }
 /** Pixels per world tile at a zoom, held inside the view's range. */
 export function worldTilePx(width: number, height: number, zoom = 1) {
     if (!(width > 0)) return 0;
     const [far, near] = worldZoomRange(width, height);
-    return width / worldTilesAcross(width) * Math.min(near, Math.max(far, zoom));
+    return defaultTilePx(width, height) * Math.min(near, Math.max(far, zoom));
 }
 /** A box [left, top, right, bottom] in tiles, measured from the player's feet. */
 export type LeanBox = number[];
@@ -69,7 +74,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const output = canvas.getContext('2d')!;
     type FloorImage=HTMLImageElement&{floorSource:string;failedRevision?:number};
     const images = new Map<number, FloorImage>(), pending=new Map<number,FloorImage>(), ground = new Map<string, HTMLCanvasElement>();
-    let waystone: CanvasPattern | null = null;
     const chunks = new Map(space.chunks.map(c => [c.sector, c]));
     const coast = space.chunks[0]?.floor?.startsWith('/coast-map/');
     const terrainKey = (chunk: WorldChunk) => worldTerrainName(chunk.sector, chunk.biome ?? sectorBiomeOf(chunk.sector));
@@ -78,7 +82,12 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     let trailPatterns: CanvasPattern[] | undefined;
     const materials = new Map<string, HTMLImageElement>();
     const paintings = new Map<number, HTMLCanvasElement>();
+    const villages = coast ? [] : space.chunks.filter(chunk => sectorFloorLayout(chunk.sector)?.village);
+    const roadRow = (sector: number) => villages.some(v => v.sector === sector) ? 4 + sector : trailFor(sector);
     const crossings = worldRoadCrossings(space.roads);
+    const villageCrossings = new Set(crossings.filter(crossing => !coast && space.chunks.some(chunk =>
+        sectorFloorLayout(chunk.sector)?.village && crossing.x >= chunk.x - 2 && crossing.x <= chunk.x + 14
+        && crossing.y >= chunk.y - 2 && crossing.y <= chunk.y + 14)));
     const approaches = sharedApproaches(space, terrain, coast);
     const approachArt = approachPaintings(space.roads);
     const finishedFloors = new Set<number>();
@@ -131,22 +140,15 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     function roadSurfaces() {
         if (trailPatterns) return trailPatterns;
         const atlas = material(trailSource);
-        if (usable(atlas) && atlas.naturalHeight > 0) trailPatterns = [0, 1, 2, 3].map(row => trailPattern(output, atlas, row));
+        if (usable(atlas) && atlas.naturalHeight > 0) {
+            trailPatterns = [0, 1, 2, 3].map(row => trailPattern(output, atlas, row));
+            for (const v of villages) trailPatterns[4 + v.sector] = trailPatterns[trailFor(v.sector)];
+        }
         return trailPatterns;
     }
-    const roads = space.roads.map(r => ({ ...r, brushes: surveyTrail(r, trailFor(r.a.sector), trailFor(r.b.sector), r.a.sector + r.b.sector), left: Math.min(...r.points.map(p => p.x)), right: Math.max(...r.points.map(p => p.x)),
+    const roads = space.roads.map(r => ({ ...r, brushes: surveyTrail(r, roadRow(r.a.sector), roadRow(r.b.sector), r.a.sector + r.b.sector,
+        roadRow(r.a.sector) >= 4, roadRow(r.b.sector) >= 4), left: Math.min(...r.points.map(p => p.x)), right: Math.max(...r.points.map(p => p.x)),
         top: Math.min(...r.points.map(p => p.y)), bottom: Math.max(...r.points.map(p => p.y)) }));
-    // Show a short survey mark only where an actual path crosses a sector boundary.
-    const roadEdges = new Set<string>();
-    for (const road of roads) for (let i = 1; i < road.points.length; i++) {
-        const a = road.points[i - 1], b = road.points[i], horizontal = a.y === b.y;
-        const start = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y);
-        const end = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
-        for (let t = Math.ceil(start); t < end; t++) {
-            roadEdges.add(horizontal ? `${t},${a.y},false` : `${a.x},${t},true`);
-        }
-    }
-    const crossingMarks = boundaries.filter(b => roadEdges.has(`${b.x},${b.y},${b.horizontal}`));
     const nearestChunk = (x: number, y: number) => space.chunks.reduce((best, chunk) =>
         Math.hypot(chunk.x + 6 - x, chunk.y + 6 - y) < Math.hypot(best.x + 6 - x, best.y + 6 - y) ? chunk : best, space.chunks[0]!);
     const blockBiome = new Map<number, string>();
@@ -164,7 +166,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         if ((image?.floorSource!==source||image.failedRevision!==undefined&&image.failedRevision!==sectorLifePaintingRevision())&&(loading?.floorSource!==source||loading.failedRevision!==undefined&&loading.failedRevision!==sectorLifePaintingRevision())) {
             // A floor decoded during the travel wait is drawn at once, on the arrival frame.
             const ready=!image&&!loading?takeWarmImage(source) as FloorImage|undefined:undefined;
-            if(ready){ready.floorSource=source;decoded.add(ready);images.set(sector,ready);revision++;return ready;}
+            if(ready){ready.floorSource=source;decoded.add(ready);images.set(sector,ready);painting(sector,ready);revision++;return ready;}
             const created=new Image() as FloorImage;created.floorSource=source;pending.set(sector,created);
             // Keep the decoded previous floor until the new phase is ready. A
             // failed or superseded image must never blank the terrain or win late.
@@ -190,27 +192,41 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         return image!;
     };
+    function fringeFor(sector: number) {
+        if (coast || !sectorFloorLayout(sector)?.village) return;
+        const art = material(`/sector-map/world-terrain/village-fringe-${sector}-v2.webp`);
+        if (usable(art) && trailPatterns && trailPatterns[4 + sector] === trailPatterns[trailFor(sector)]) {
+            trailPatterns[4 + sector] = trailPattern(output, art, trailFor(sector), true);
+        }
+        return art;
+    }
     function painting(sector: number, image: FloorImage) {
         let result = paintings.get(sector);
         const source = liveLandscapeSource(sector);
         const authored = source ? material(source) : undefined;
         const base = source ? material(sectorFloorImage(sector)) : undefined;
         const patterns = roadSurfaces();
-        const ready = patterns && (!source || usable(authored) && usable(base));
+        const fringe = fringeFor(sector);
+        const edge = fringe ?? material('/sector-map/world-terrain/floor-edge-v1.webp');
+        const ready = patterns && usable(edge) && (!source || usable(authored) && usable(base));
         if (!result || (ready && !finishedFloors.has(sector))) {
             if (result) shrink(result);
             result = document.createElement('canvas'); result.width = result.height = image.naturalWidth;
-            const context = result.getContext('2d')!, size = result.width, feather = size / 12 * .65;
+            const context = result.getContext('2d')!, size = result.width;
             context.drawImage(image, 0, 0);
             if (ready) {
                 if (usable(authored) && usable(base)) paintLiveLandscape(context, size, image, base, authored);
                 const chunk = chunks.get(sector)!;
                 weatherRoadEntrances(context, size, chunk, approaches.byChunk.get(sector) ?? [],
-                    chunk.mask ?? sectorWalkMask(sector, !coast), patterns[trailFor(sector)]);
+                    chunk.mask ?? sectorWalkMask(sector, !coast), patterns[roadRow(sector)]);
                 finishedFloors.add(sector);
             } else finishedFloors.delete(sector);
             tintSectorBanners(context,sector,size); drawSectorRestorations(context,sector,size); context.globalCompositeOperation = 'destination-in';
-            for (const horizontal of [true, false]) {
+            if (usable(edge)) {
+                const maskSize = fringe ? edge.naturalHeight - edge.naturalWidth : edge.naturalWidth;
+                context.drawImage(edge, 0, fringe ? edge.naturalWidth : 0, maskSize, maskSize, 0, 0, size, size);
+            } else for (const horizontal of [true, false]) {
+                const feather = size / 12 * .65;
                 const fade = context.createLinearGradient(0, 0, horizontal ? size : 0, horizontal ? 0 : size);
                 fade.addColorStop(0, '#fff0'); fade.addColorStop(feather / size, '#fff'); fade.addColorStop(1 - feather / size, '#fff'); fade.addColorStop(1, '#fff0');
                 context.fillStyle = fade; context.fillRect(0, 0, size, size);
@@ -219,11 +235,20 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         return result;
     }
-    function fieldPainting(image: HTMLImageElement, shadow = false) {
+    function fieldPainting(image: HTMLImageElement, shadow: boolean, fine: boolean, regional: boolean) {
         const field = document.createElement('canvas');
         const size = field.width = field.height = 576;
         const context = field.getContext('2d')!;
-        context.drawImage(image, 0, 0, size, size);
+        const divisions = fine ? 4 : 1, step = size / divisions;
+        for (let y = 0; y < divisions; y++) for (let x = 0; x < divisions; x++) {
+            context.save(); context.translate((x + .5) * step, (y + .5) * step);
+            context.scale(x % 2 ? -1 : 1, y % 2 ? -1 : 1);
+            if (regional) {
+                const swatch = image.naturalHeight - image.naturalWidth;
+                context.drawImage(image, swatch, image.naturalWidth, swatch, swatch, -step / 2, -step / 2, step, step);
+            } else context.drawImage(image, -step / 2, -step / 2, step, step);
+            context.restore();
+        }
         if (shadow) {
             context.globalCompositeOperation = 'saturation';
             context.fillStyle = 'rgba(128,128,128,.55)'; context.fillRect(0, 0, size, size);
@@ -245,16 +270,18 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     }
     /** Paints the world rectangle [left, right) x [top, bottom) through `ctx`, already in world units. */
     function paint(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
-        const visible = space.chunks.filter(c => c.x < right + 2 && c.x + 12 > left - 2 && c.y < bottom + 2 && c.y + 12 > top - 2);
+        const visible = space.chunks.filter(c => c.x < right + 3 && c.x + 12 > left - 3 && c.y < bottom + 3 && c.y + 12 > top - 3);
         // Overlapping feathered fields have fixed world coordinates and blend biome boundaries.
         ctx.fillStyle = '#3b4238'; ctx.fillRect(left, top, right - left, bottom - top);
         for (let y = Math.floor((top - 10) / 5) * 5; y < bottom + 10; y += 5) for (let x = Math.floor((left - 10) / 5) * 5; x < right + 10; x += 5) {
             const chunk = nearestChunk(x, y), key = terrainKey(chunk), shadow = !coast && sectorBiomeOf(chunk.sector) === 'shadow';
-            const fieldKey = shadow ? key + '-shade' : key;
+            const fine = villages.some(v => Math.hypot(v.x + 6 - x, v.y + 6 - y) < 22);
+            const soil = fine ? fringeFor(chunk.sector) : undefined;
+            const fieldKey = usable(soil) ? soil.src : key + (shadow ? '-shade' : '') + (fine ? '-fine' : '');
             let field = ground.get(fieldKey);
             if (!field) {
-                const source = material(`/sector-map/world-terrain/${key}.webp`);
-                if (usable(source)) { field = fieldPainting(source, shadow); ground.set(fieldKey, field); }
+                const source = usable(soil) ? soil : material(`/sector-map/world-terrain/${key}.webp`);
+                if (usable(source)) { field = fieldPainting(source, shadow && !usable(soil), fine, source === soil); ground.set(fieldKey, field); }
             }
             const radius = 6.1 + hash(x + 11, y) * 1.3;
             const px = x + (hash(x + 9, y) - .5) * 2, py = y + (hash(y - 8, x) - .5) * 2;
@@ -268,10 +295,20 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 ctx.fillStyle = fade; ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
             }
         }
+        // One landscape per village. Its feathered slopes extend across the sector
+        // boundary; world roads and neighboring floor paintings sit above it.
+        for (const chunk of villages) {
+            if (chunk.x + 22 <= left || chunk.x - 10 >= right || chunk.y + 22 <= top || chunk.y - 10 >= bottom) continue;
+            const fringe = fringeFor(chunk.sector);
+            if (usable(fringe)) ctx.drawImage(fringe, 0, 0, fringe.naturalWidth, fringe.naturalWidth, chunk.x - 10, chunk.y - 10, 32, 32);
+        }
+        // The painted outskirts already contain their own trees and rocks.
+        const hasPaintedVerge = (x: number, y: number) => villages.some(v =>
+            Math.hypot(v.x + 6 - x, v.y + 6 - y) < 12 && usable(fringeFor(v.sector)));
         // Closed terrain is visible as organic cliff clusters; open land and roads stay clear.
         for (let y = Math.floor(top / 3) * 3 - 3; y < bottom + 3; y += 3) for (let x = Math.floor(left / 3) * 3 - 3; x < right + 3; x += 3) {
             const n = hash(x, y), px = x + n * 1.3, py = y + hash(y, x) * 1.3;
-            if (n < .88 || !closedAround(Math.floor(px), Math.floor(py), 2)) continue;
+            if (n < .88 || !closedAround(Math.floor(px), Math.floor(py), 2) || hasPaintedVerge(px, py)) continue;
             const key = biomeNear(px, py);
             if (coast) {
                 const relief = material(`/coast-map/trail-relief-${coastRegionOf(nearestChunk(px, py).sector)}.webp`);
@@ -284,7 +321,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // between clumps and keep the feet of every sprite on the closed side.
         if (!coast) for (let y = Math.floor(top) - 1; y < bottom + 1; y++) for (let x = Math.floor(left) - 1; x < right + 1; x++) {
             const n = hash(x, y);
-            if (n < .91 || terrain.kind(x, y) || closedAround(x, y, 1)) continue;
+            if (n < .91 || terrain.kind(x, y) || closedAround(x, y, 1) || hasPaintedVerge(x, y)) continue;
             drawVerge(ctx, biomeNear(x, y), x + .35 + hash(y, x) * .3, y + .35 + n * .3,
                 .82 + n * .48, Math.floor(hash(x + 17, y - 9) * 4));
         }
@@ -293,7 +330,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             ctx.save();
             for (const strip of approaches.strips) {
                 if (strip.x > right || strip.x + strip.width < left || strip.y > bottom || strip.y + strip.height < top) continue;
-                ctx.fillStyle = patterns[trailFor(strip.sector)]; ctx.globalAlpha = strip.alpha;
+                ctx.fillStyle = patterns[roadRow(strip.sector)]; ctx.globalAlpha = strip.alpha;
                 ctx.fillRect(strip.x, strip.y, strip.width, strip.height);
             }
             ctx.restore();
@@ -306,27 +343,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 ctx.lineWidth = .75; ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = '#897b68'; ctx.stroke();
             }
         }
-        for (const crossing of crossings) {
-            if (crossing.x < left - 2 || crossing.x > right + 2 || crossing.y < top - 2 || crossing.y > bottom + 2) continue;
-            ctx.save(); ctx.translate(crossing.x, crossing.y); if (!crossing.horizontal) ctx.rotate(Math.PI / 2);
-            if (coast) {
-                const bridge = material('/coast-map/trail-bridge.webp');
-                if (usable(bridge)) ctx.drawImage(bridge, -1.21, -.65, 2.42, 1.4);
-                ctx.restore(); continue;
-            }
-            if (!waystone) {
-                const stone = material('/sector-map/world-terrain/waystone-v1.webp');
-                if (usable(stone)) {
-                    waystone = ctx.createPattern(stone, 'repeat');
-                    waystone?.setTransform(new DOMMatrix().scale(1 / 64));
-                }
-            }
-            ctx.fillStyle = '#101715a8'; ctx.fillRect(-1.7, -.8, 3.4, 1.9);
-            ctx.fillStyle = waystone ?? '#8f8773'; ctx.fillRect(-1.7, -.65, 3.4, 1.3);
-            // Paired stone parapets and their cast shadows identify a raised deck.
-            for (const y of [-.7, .6]) { ctx.fillStyle = '#302e25'; ctx.fillRect(-1.75, y, 3.5, .16); ctx.fillStyle = waystone ?? '#aaa392'; ctx.fillRect(-1.75, y - .06, 3.5, .12); }
-            ctx.restore();
-        }
         for (const scene of approachArt) {
             if (scene.x + 6 <= left || scene.x - 6 >= right || scene.y + 6 <= top || scene.y - 6 >= bottom) continue;
             const approach = material(`/sector-map/world-terrain/${scene.name}.webp`);
@@ -334,6 +350,18 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const chunk of visible) { const image = images.get(chunk.sector); if (usable(image)) ctx.drawImage(painting(chunk.sector, image), chunk.x, chunk.y, 12, 12); }
+        // An outside span can straddle the edge of the painting. Both ends of
+        // its deck must sit above the ground, including the village-side bank.
+        for (const crossing of crossings) {
+            if (crossing.x < left - 2 || crossing.x > right + 2 || crossing.y < top - 2 || crossing.y > bottom + 2) continue;
+            const timber = coast || villageCrossings.has(crossing);
+            const bridge = material(timber ? '/coast-map/trail-bridge.webp' : '/sector-map/world-terrain/fieldstone-overpass-v1.webp');
+            if (!usable(bridge)) continue;
+            ctx.save(); ctx.translate(crossing.x, crossing.y);
+            if (!crossing.horizontal) ctx.rotate(Math.PI / 2);
+            const width = timber ? 2.42 : 3.4;
+            ctx.drawImage(bridge, -width / 2, -.65, width, 1.4); ctx.restore();
+        }
         // Scraped earth is painted into the same cached ground as the sector.
         // It has no upright sprite, shadow, interaction marker or collision.
         for(const chunk of visible)for(const mark of sectorGroundMarks(chunk.sector)) {
@@ -356,14 +384,14 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             }
         }
         // A small dotted line wherever walkable ground passes into another sector.
-        const seams = crossingMarks.filter(b => b.x > left - 1 && b.x < right + 1 && b.y > top - 1 && b.y < bottom + 1);
+        const seams = boundaries.filter(b => b.x > left - 1 && b.x < right + 1 && b.y > top - 1 && b.y < bottom + 1);
         if (seams.length) {
-            ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([.035, .20]); ctx.beginPath();
+            ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([.001, .249]); ctx.beginPath();
             for (const b of seams) {
                 if (b.horizontal) { ctx.moveTo(b.x - .5, b.y); ctx.lineTo(b.x + .5, b.y); } else { ctx.moveTo(b.x, b.y - .5); ctx.lineTo(b.x, b.y + .5); }
             }
-            ctx.strokeStyle = '#3d322b85'; ctx.lineWidth = .075; ctx.stroke();
-            ctx.strokeStyle = '#d5c6a291'; ctx.lineWidth = .043; ctx.stroke(); ctx.restore();
+            ctx.strokeStyle = '#120e08a6'; ctx.lineWidth = .17; ctx.stroke();
+            ctx.strokeStyle = '#fff0c8f0'; ctx.lineWidth = .09; ctx.stroke(); ctx.restore();
         }
     }
     /** Rasters one fixed world tile at the current scale. Tiles meet exactly: each is the whole picture, shifted by whole pixels. */
@@ -454,6 +482,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         resize?.disconnect();
         // Shrink every offscreen canvas this renderer made, so leaving the world returns its GPU memory at once.
         for (const surface of [...[...tiles.values()].map(tile => tile.surface), ...spare, ...paintings.values(), ...ground.values()]) shrink(surface);
-        tiles.clear(); spare.length = 0; images.clear();pending.clear(); paintings.clear(); materials.clear(); ground.clear(); finishedFloors.clear(); waystone = null; trailPatterns = undefined; blockBiome.clear();
+        tiles.clear(); spare.length = 0; images.clear();pending.clear(); paintings.clear(); materials.clear(); ground.clear(); finishedFloors.clear(); trailPatterns = undefined; blockBiome.clear();
     } };
 }
