@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { bumpLegacyStats, legacyBootstrapBeforeCounterIncrement } from '../_legacy-track.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { recordEconomyTxn } from '../_economy.js';
@@ -118,6 +119,7 @@ export type CappedRaidProgressionResult = {
     territory: RaidTerritoryDamageResult;
     character: Record<string, unknown>;
     _saveVersion: number;
+    clanObjectiveCredit?: ClanObjectiveCredit | null;
 };
 
 /** Shared 60/day policy used by both direct PvP reward settlement and report-raid recovery. */
@@ -147,6 +149,7 @@ export async function settleRaidProgressionWithDailyCap(params: {
             territory: progressed.territory,
             character: progressed.character,
             _saveVersion: progressed._saveVersion,
+            clanObjectiveCredit: progressed.clanObjectiveCredit,
         };
     }
     const [fetchMissionsCredited, territory] = await Promise.all([
@@ -209,6 +212,8 @@ export async function settleRaidProgression(params: {
     _saveVersion: number;
     replayed: boolean;
     territory: RaidTerritoryDamageResult;
+    /** What the raid added to the player's clan objective, for the reward line. */
+    clanObjectiveCredit: ClanObjectiveCredit | null;
 }> {
     const proofId = typeof params.proofId === 'string' ? params.proofId.trim().slice(0, 220) : '';
     const proofAt = Number(params.proofAt);
@@ -298,6 +303,8 @@ export async function settleRaidProgression(params: {
         receiptId: eventReceiptId,
     });
     if (!legacyComplete) throw new Error('raid-legacy-progression-pending');
+    // Clan objective bars: one sealed raid proof counts once. Never throws.
+    const clanObjectiveCredit = await creditClanObjective({ player: params.playerName, activity: 'raidWin', eventId: `raid:${eventReceiptId}` });
     const territory = await settleRaidTerritoryDamage({
         playerName: params.playerName,
         proofId: eventReceiptId,
@@ -334,6 +341,7 @@ export async function settleRaidProgression(params: {
         _saveVersion: Number(authoritative._saveVersion ?? finalSaveVersion),
         replayed: Boolean(prior),
         territory,
+        clanObjectiveCredit,
     };
 }
 

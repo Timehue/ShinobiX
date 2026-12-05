@@ -18,7 +18,7 @@ import { trainingBonusPct } from '../training/_session.js';
 
 describe('clan mirror fields are server-authoritative', () => {
     it('both fields are classified in the ownership manifest', () => {
-        for (const field of ['clanUpgradeLevels', 'clanDoctrine']) {
+        for (const field of ['clanUpgradeLevels', 'clanDoctrine', 'clanBeastBoost']) {
             const defs = definitionsFor(field).filter((d) => d.scope === 'character');
             assert.equal(defs.length, 1, `${field} must have exactly one character-scope entry`);
             assert.equal(defs[0].domain, 'clan');
@@ -37,6 +37,10 @@ describe('clan mirror fields are server-authoritative', () => {
         // No clan → the mirror cannot linger and keep paying bonuses.
         assert.match(block, /delete out\.clanUpgradeLevels/);
         assert.match(block, /delete out\.clanDoctrine/);
+        // The beast boost follows the same rules, from the record's beastSeal.
+        assert.match(block, /out\.clanBeastBoost = exChar\.clanBeastBoost/);
+        assert.match(block, /beastBoostOf\(\(rec as \{ beastSeal\?: unknown \} \| null\)\?\.beastSeal/);
+        assert.match(block, /delete out\.clanBeastBoost/);
     });
 
     it('the mirror is only re-fetched when it actually changes', () => {
@@ -44,7 +48,8 @@ describe('clan mirror fields are server-authoritative', () => {
         const save = readFileSync(join(process.cwd(), 'api', 'save', '[name].ts'), 'utf8');
         const block = save.slice(save.indexOf('Clan upgrade snapshot + doctrine'));
         assert.match(block, /const sameUpgrades = JSON\.stringify/);
-        assert.match(block, /if \(sameUpgrades && sameDoctrine\)/);
+        assert.match(block, /if \(sameUpgrades && sameDoctrine && sameBoost\)/);
+        assert.match(block, /const sameBoost = JSON\.stringify/);
     });
 });
 

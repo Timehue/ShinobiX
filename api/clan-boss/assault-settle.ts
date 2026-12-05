@@ -8,7 +8,7 @@ import { readSession, settleConsumedItemsForMember, type ConsumedItemsResult } f
 import { loadAssault, saveAssault, extractAssaultResult } from './_assault.js';
 import {
     bankAssault, clanBossProgressKey, loadClanBossProgress, newClanBossProgress,
-    loadClanBossWeek, resolveClanBossDef, saveClanBossProgress,
+    loadClanBossWeek, resolveClanBossDef, resolveClanBossForClan, saveClanBossProgress,
 } from './_storage.js';
 import { projectClanBossContributions } from './_contribution.js';
 import { awardOperationProfessionXp } from './_profession.js';
@@ -24,6 +24,7 @@ import { extractTowerLegacyDeltas } from '../_legacy-pve.js';
 import { bumpLegacyStats, acknowledgeLegacyCombatReceipt } from '../_legacy-track.js';
 import { clanBossEnabled } from '../_release-flags.js';
 import { projectTowerSettlementState } from '../towers/_settlement-projection.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 
 /*
  * POST /api/clan-boss/assault-settle — bank a FINISHED clan-boss assault into the
@@ -61,7 +62,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = extractAssaultResult(session);
         const contributions = projectClanBossContributions(session);
         const week = await loadClanBossWeek(assault.weekId);
-        const boss = resolveClanBossDef(week);
+        // The week's boss holds the shared operation sector; the heralds name the
+        // clan's own boss, which in a beast week is the beast pinned on its progress.
+        const weekBoss = resolveClanBossDef(week);
+        // The assault record names the boss this run fought (in a beast week, the
+        // clan's beast), so a lost progress row cannot re-pick it or re-pin the
+        // week to the rotation slot, which would refuse every later start.
+        const boss = resolveClanBossForClan(week, (await loadClanBossProgress(assault.weekId, assault.clanName)) ?? { bossId: assault.bossId }, null);
         const now = Date.now();
 
         const outcome = await withKvLock(clanBossProgressKey(assault.weekId, assault.clanName), async () => {
@@ -75,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { status: 200 as const, body: { ok: true, alreadySettled: true, pool: p?.pool ?? 0, poolMax: p?.poolMax ?? 0, killed: !!p?.killedAt, justKilled } };
             }
             const progress = (await loadClanBossProgress(assault.weekId, assault.clanName))
-                ?? (week ? newClanBossProgress(assault.clanName, week, 1) : null);
+                ?? (week ? newClanBossProgress(assault.clanName, week, 1, boss?.id ?? week.bossId) : null);
             if (!progress) return { status: 400 as const, body: { error: 'No active clan boss to bank into.' } };
 
             const applied = progress.assaults.find((entry) => entry.runId === runId);
@@ -180,8 +187,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (member === playerName && award.character) awardedCharacter = award.character;
         }
 
-        const sector = boss
-            ? await applyOperationPressure({ weekId: assault.weekId, boss, runId, damage: result.damage, contributions, now })
+        const sector = weekBoss
+            ? await applyOperationPressure({ weekId: assault.weekId, boss: weekBoss, runId, damage: result.damage, contributions, now })
             : null;
         if (assault.partyId) await completeParty(assault.partyId, runId, now);
 
@@ -249,6 +256,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 },
             }))) return res.status(503).json({ error: 'Boss rewards are safe; Legacy combat credit is pending. Retry the same assault.', retryable: true });
         }
+        // Clan objective bars: every member who fought counts one assault, once
+        // per run (the event id dedupes a retried settle). Only the caller's own
+        // credit is returned, for its reward line.
+        let clanObjectiveCredit: ClanObjectiveCredit | null = null;
+        for (const member of party) {
+            if (!contributions[member]?.active) continue;
+            const credit = await creditClanObjective({ player: member, clan: assault.clanName, activity: 'clanBossAssault', eventId: `clanboss:${runId}` });
+            if (member === playerName) clanObjectiveCredit = credit;
+        }
 
         // Multiple idempotent helpers may have advanced the caller's save. Echo the
         // final authoritative version/character so the next autosave cannot collide
@@ -279,6 +295,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             sectorPressureReducedBy: sector?.reducedBy ?? 0,
             sectorPressureMilestone: sector?.crossedMilestone,
             ...(callerGearDropId ? { gearDrop: { itemId: callerGearDropId } } : {}),
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             character: awardedCharacter,
             _saveVersion: Number(finalPlayerRecord?._saveVersion) || undefined,
         });

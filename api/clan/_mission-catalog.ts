@@ -10,6 +10,7 @@
  */
 
 import { territoryRewardsSuspended } from '../_territory-lifecycle.js';
+import { hallTierIndex } from '../../shared/clan-hall-tier.js';
 
 export type ClanMissionKey =
     | 'battle' | 'mission' | 'guard' | 'territory'
@@ -184,14 +185,24 @@ export function clanMissionPointEligible(
 export function clanXpNeededServer(level: number): number {
     return Math.floor(500 + level * 275 + Math.pow(level, 1.22) * 45);
 }
-export function addClanXpServer(xp: number, level: number, amount: number): { xp: number; level: number } {
+export function addClanXpServer(xp: number, level: number, amount: number): { xp: number; level: number };
+export function addClanXpServer(xp: number, level: number, amount: number, hallTier: unknown): { xp: number; level: number; hallTier: number };
+/**
+ * Add clan XP. Pass the record's stored `hallTier` as the fourth argument to
+ * get it back stamped: a record with no tier is stamped with the tier of its
+ * level BEFORE this XP (owner ruling D1, grandfathering), so levelling up
+ * never moves the hall by itself; only a Claim New Ground win does.
+ */
+export function addClanXpServer(xp: number, level: number, amount: number, hallTier?: unknown): { xp: number; level: number; hallTier?: number } {
     let nextXp = xp + Math.max(0, Math.floor(amount));
     let nextLevel = level;
     while (nextLevel < 100 && nextXp >= clanXpNeededServer(nextLevel)) {
         nextXp -= clanXpNeededServer(nextLevel);
         nextLevel += 1;
     }
-    return { xp: nextXp, level: nextLevel };
+    if (arguments.length < 4) return { xp: nextXp, level: nextLevel };
+    const stamped = typeof hallTier === 'number' && Number.isInteger(hallTier) && hallTier >= 0 ? hallTier : hallTierIndex(level);
+    return { xp: nextXp, level: nextLevel, hallTier: stamped };
 }
 
 // Clan-XP rewards are per completed objective, so roster size should not also

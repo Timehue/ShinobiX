@@ -14,6 +14,7 @@ import { doctrineShopDiscount, doctrineHospitalDiscount, doctrineXpBonus } from 
 import type { Character } from "../types/character";
 import type { VillageUpgrades, VillageUpgradeKey } from "../types/core";
 import { BANK_INTEREST_PRINCIPAL_CAP } from "../../../shared/bank-interest";
+import { beastBoostTails, boostedBuildingLevel } from "../../../shared/beast-seal";
 
 export const VILLAGE_UPGRADE_MAX_LEVEL = 50;
 
@@ -97,7 +98,8 @@ export function villageUpgradeCost(key: VillageUpgradeKey, currentLevel: number)
 // elder-focus bonuses, so existing players (no clan) are unaffected.
 function clanBonus(character: Character, key: "trainingGrounds" | "petDen" | "medicalWing" | "blacksmith"): number {
     if (!character.clan) return 0;
-    return clanUpgradeEffectPercent(key, character.clanUpgradeLevels?.[key] ?? 0);
+    // A sealed tailed beast raises each built level by its tails (shared/beast-seal.ts).
+    return clanUpgradeEffectPercent(key, boostedBuildingLevel(character.clanUpgradeLevels?.[key] ?? 0, beastBoostTails(character.clanBeastBoost, Date.now())));
 }
 function activeClanDoctrine(character: Character) { return character.clan ? (character.clanDoctrine ?? "none") : "none"; }
 export function getTrainingXpBonus(character: Character) { return villageUpgradeBonus(character, "training") + (activeElderFocus(character) === "training" ? 10 : 0) + clanBonus(character, "trainingGrounds") + doctrineXpBonus(activeClanDoctrine(character)); }

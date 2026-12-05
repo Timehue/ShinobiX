@@ -31,7 +31,8 @@ function nonNegativeDelta(before: number, after: number): number {
 }
 
 export function recordClanBossContribution(session: TowerSession, actorId: string, before: ContributionSnapshot): void {
-    if (!session.runId.startsWith('cboss-')) return;
+    // Clan Boss assaults and clan objective finales (api/clan/_objective-finale.ts).
+    if (!session.runId.startsWith('cboss-') && !session.runId.startsWith('cobjf-')) return;
     const actor = session.actors.find((entry) => entry.id === actorId);
     if (!actor?.ownerSlug || actor.side !== 'squad') return;
     const previous = new Map(before.actors.map((entry) => [entry.id, entry]));

@@ -22,6 +22,7 @@ import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
 import { WORLD_CRISIS_TRIGGER_LEVEL } from '../../shared/world-crisis.js';
 import { WORLD_CRISIS_80_TRIGGER_LEVEL } from '../../shared/world-crisis-80.js';
+import { beastBoostOf } from '../../shared/beast-seal.js';
 import { safeName, mergePreservingImages, cors, parseJsonBody, clanBareSlug } from '../_utils.js';
 import { clanPublicView, playerClanSlug } from '../clans/_clan-public-view.js';
 import { adminAuditIdentity, authedPlayerOrAdmin, isAdmin, isFullAdmin, verifyPlayerPasswordBudgeted } from '../_auth.js';
@@ -611,14 +612,19 @@ async function validateClanAndVillageIdentity(
     if (!finalClan) {
         delete out.clanUpgradeLevels;
         delete out.clanDoctrine;
+        delete out.clanBeastBoost;
     } else {
         const sameUpgrades = JSON.stringify(out.clanUpgradeLevels ?? null) === JSON.stringify(exChar.clanUpgradeLevels ?? null);
         const sameDoctrine = String(out.clanDoctrine ?? '') === String(exChar.clanDoctrine ?? '');
-        if (sameUpgrades && sameDoctrine) {
+        // The sealed-beast boost rides the same way (shared/beast-seal.ts).
+        const sameBoost = JSON.stringify(out.clanBeastBoost ?? null) === JSON.stringify(exChar.clanBeastBoost ?? null);
+        if (sameUpgrades && sameDoctrine && sameBoost) {
             if (exChar.clanUpgradeLevels !== undefined) out.clanUpgradeLevels = exChar.clanUpgradeLevels;
             else delete out.clanUpgradeLevels;
             if (exChar.clanDoctrine !== undefined) out.clanDoctrine = exChar.clanDoctrine;
             else delete out.clanDoctrine;
+            if (exChar.clanBeastBoost !== undefined) out.clanBeastBoost = exChar.clanBeastBoost;
+            else delete out.clanBeastBoost;
         } else {
             const rec = await kv.get<MinimalClanRec>(`save:${clanRecordSlug(finalClan)}`);
             if (rec?.upgrades && typeof rec.upgrades === 'object' && !Array.isArray(rec.upgrades)) {
@@ -626,6 +632,9 @@ async function validateClanAndVillageIdentity(
             } else delete out.clanUpgradeLevels;
             if (typeof rec?.doctrine === 'string' && rec.doctrine) out.clanDoctrine = rec.doctrine;
             else delete out.clanDoctrine;
+            const boost = beastBoostOf((rec as { beastSeal?: unknown } | null)?.beastSeal, Date.now());
+            if (boost) out.clanBeastBoost = boost;
+            else delete out.clanBeastBoost;
         }
     }
 

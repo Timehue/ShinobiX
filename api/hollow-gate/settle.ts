@@ -19,6 +19,7 @@ import {
 } from './_run-token.js';
 import { bumpLegacyStats } from '../_legacy-track.js';
 import { acknowledgeEraContribution, bumpEraContributionOnce } from '../_era.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import {
     hollowGateCombatBindingKey,
     isHollowGatePetAuthority,
@@ -299,6 +300,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             await bumpEraContributionOnce('gateClears', eraReceiptId);
             await acknowledgeEraContribution('gateClears', eraReceiptId);
         }
+        // Clan objective bars: the same qualifying extraction Legacy counts, once
+        // per dive (the token dedupes a replayed settle). A death counts nothing.
+        const clanObjectiveCredit = legacyQualifyingClear
+            ? await creditClanObjective({ player: playerName, activity: 'hollowGateDive', eventId: `hollow-gate:${token}` })
+            : null;
+        const creditField = clanObjectiveCredit ? { clanObjectiveCredit } : {};
         await kv.set(`hg-settled:${playerName}:${token}`, {
             outcome,
             legacyQualifyingClear,
@@ -315,7 +322,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 playerName,
                 source: outcome,
             });
-            return res.status(200).json({ ok: true, alreadyReported: true, character: result.character, _saveVersion: result._saveVersion });
+            return res.status(200).json({ ok: true, alreadyReported: true, character: result.character, _saveVersion: result._saveVersion, ...creditField });
         }
         // Economy telemetry (I-19): one net txn per currency the run banked, at
         // its end. `credited` is already net of in-run spends (Sanctify and the
@@ -344,6 +351,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             outcome,
             credited,
             fragmentsClampedTo,
+            ...creditField,
             character: result.character,
             _saveVersion: result._saveVersion,
         });

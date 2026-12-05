@@ -1660,11 +1660,6 @@
     opacity: 0.42;
     filter: grayscale(0.75);
 }
-.profile-page-card .achievement-badge.concealed {
-    opacity: 0.5;
-    border-style: dashed;
-    border-color: rgba(196,162,90,0.28);
-}
 .profile-page-card .achievement-badge.is-secret.unlocked {
     border-color: rgba(206,147,216,0.55);
     box-shadow: 0 0 14px rgba(206,147,216,0.22), inset 0 1px 0 rgba(255,255,255,0.05);

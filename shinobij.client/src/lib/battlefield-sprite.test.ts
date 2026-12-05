@@ -14,8 +14,12 @@ import {
     battlefieldFacingTowardNearest,
     battlefieldSpriteHeadroom,
     inferSpriteKind,
+    inferSpriteNativeFacing,
     type BattlefieldSpriteKind,
 } from "./battlefield-sprite";
+import { TAILED_BEAST_IDS, tailedBeastArtFor } from "../../../shared/tailed-beast-art";
+import { CLAN_SPIRIT_IDS } from "../../../shared/clan-spirits";
+import { clanSpiritArtFor } from "../../../shared/clan-spirit-art";
 
 const actorCss = readFileSync(new URL("../styles/index/37-battlefield-actors.css", import.meta.url), "utf8");
 
@@ -81,6 +85,29 @@ test("the sprite kind inferred from a filename drives the clearance", () => {
     assert.equal(inferSpriteKind("/assets/clan-boss-ravager-idle.webp"), "boss");
     assert.equal(inferSpriteKind("/assets/hunt-ai-frost-wolf-idle.webp"), "quadruped");
     assert.ok(boss > wolf, "a boss must clear more than a low quadruped");
+});
+
+test("every tailed beast, base and rage, stands in the boss box like the other Clan Bosses", () => {
+    // Their names (wolf, bear, boar, serpent, owl...) must not shrink a nine-tails
+    // below a one-tail, or below the bosses it rotates with.
+    for (const id of TAILED_BEAST_IDS) {
+        const art = tailedBeastArtFor(id);
+        assert.equal(inferSpriteKind(art.sprite), "boss", `${id} body`);
+        assert.equal(inferSpriteKind(art.rageSprite), "boss", `${id} rage body`);
+    }
+});
+
+test("the clan spirits stand larger than a pet, the tortoise just under a boss", () => {
+    const pet = battlefieldSpriteHeadroom(52, "/combat-actors/pets/quadruped/fox-guard.webp");
+    const boss = battlefieldSpriteHeadroom(52, "/assets/clan-boss-ravager-idle.webp");
+    for (const id of CLAN_SPIRIT_IDS) {
+        const sprite = clanSpiritArtFor(id).sprite;
+        assert.equal(inferSpriteKind(sprite), id === "templeshell" ? "construct" : "flying", id);
+        assert.equal(inferSpriteNativeFacing(sprite), "left", `${id} is painted facing left`);
+        const room = battlefieldSpriteHeadroom(52, sprite);
+        assert.ok(room > pet && room < boss, `${id} sits between a pet and a boss`);
+    }
+    assert.ok(battlefieldSpriteHeadroom(52, clanSpiritArtFor("templeshell").sprite) > battlefieldSpriteHeadroom(52, clanSpiritArtFor("inkstorm").sprite));
 });
 
 test("battlefield sprites face the nearest living opponent", () => {

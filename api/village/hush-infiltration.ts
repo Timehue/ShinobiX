@@ -13,6 +13,7 @@ import { legacyEnabled, bumpLegacyStats } from '../_legacy-track.js';
 import { bumpEraContributionOnce } from '../_era.js';
 import { reportMissionEvent, type CompletedMissionInfo } from '../missions/_progress.js';
 import { withRosterEventContrib } from '../clan/_mission-catalog.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { isWarVillage, isWarSector, homeVillageForSector } from '../_war-map-sectors.js';
 import { normalizeVillageWarRecord, sectorConfigFor, villageWarKey } from '../_war-state.js';
@@ -404,6 +405,12 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
                 retryable: true,
             });
         }
+        // A replay of a won run credits too: a credit lost with the first
+        // response lands now, and the run id keeps it to once.
+        const replayCredit = run.settlement.response?.won === true
+            ? await creditClanObjective({ player: playerName, activity: 'vaultRaid', eventId: `hush:${runId}` })
+            : null;
+        if (replayCredit) return res.status(200).json({ ...run.settlement.response, clanObjectiveCredit: replayCredit });
         return res.status(200).json(run.settlement.response);
     }
     const session = await readSoloPveSession(runId);
@@ -515,6 +522,8 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
 
     const response = { ...economicResponse, missionsCompleted, missionXp };
     await writeInfilRun({ ...run, settlement: { settledAt, response } });
+    // Clan objective bars: one Anbu Vault win counts once, by its run. Never throws.
+    const clanObjectiveCredit = await creditClanObjective({ player: playerName, activity: 'vaultRaid', eventId: `hush:${runId}` });
     if (legacyEnabled() && !await deliverInfiltrationLegacy(playerName, runId, out.character)) {
         return res.status(503).json({
             error: 'The raid is safe, but its Legacy record is still being sealed. Retry the same run.',
@@ -522,7 +531,7 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
             retryable: true,
         });
     }
-    return res.status(200).json(response);
+    return res.status(200).json(clanObjectiveCredit ? { ...response, clanObjectiveCredit } : response);
 }
 
 // ── turn-in (caches → standing points, type-locked) ───────────────────────────

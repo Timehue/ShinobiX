@@ -20,6 +20,7 @@ import { runClanBossWeekly } from '../cron/_clan-boss-weekly.js';
 import { seedNpcVillage } from '../_npc-village-seed.js';
 import { ensureNpcPetScaling } from '../_npc-village-scaling.js';
 import { isNpcPossessed } from '../_npc-possession.js';
+import { equipmentWithoutClanScroll } from '../clan/_clan-scroll-uses.js';
 import {
     cancelOrParkSubscription,
     isSubscriptionCancelConfigured,
@@ -395,12 +396,16 @@ export async function deleteDoomedKeys(
  * keep the stored value.
  */
 export function stripWorldStanding(character: Record<string, unknown>): Record<string, unknown> {
+    // The clan's scrolls went with the clan, so the Scroll slot empties too.
+    const equipment = equipmentWithoutClanScroll(character);
     return {
         ...character,
+        ...(equipment ? { equipment } : {}),
         clan: null,
         clanFounder: false,
         clanUpgradeLevels: null,
         clanDoctrine: null,
+        clanBeastBoost: null,
         guardQueued: false,
         elderWinDays: [],
         elderFocus: null,

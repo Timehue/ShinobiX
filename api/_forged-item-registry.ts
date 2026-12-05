@@ -21,6 +21,7 @@
  */
 import type { KvLike } from './_storage.js';
 import { safeLogValue } from './_safe-log.js';
+import { NAMED_ITEM_LEVEL_REQ } from '../shared/item-level-gate.js';
 
 type RegistryKv = Pick<KvLike, 'get' | 'set'>;
 
@@ -65,7 +66,15 @@ export async function recordForgedItem(item: Record<string, unknown>, opts: { kv
  * beyond none; the scan is pure). Never throws: recovery must not stop a
  * fight from starting.
  */
-export async function augmentSaveWithForgedDefs<T extends Record<string, unknown>>(save: T | null, opts: { kv?: RegistryKv } = {}): Promise<T | null> {
+export async function augmentSaveWithForgedDefs<T extends Record<string, unknown>>(saveIn: T | null, opts: { kv?: RegistryKv } = {}): Promise<T | null> {
+    if (!saveIn) return saveIn;
+    // The clan legendary blade's holder wields it in every fight, PvE and PvP
+    // (api/clan/_clan-blade.ts). Only a clan member at the blade's level pays
+    // for the lookup; everyone else keeps the zero-read path.
+    const holderChar = saveIn.character as Record<string, unknown> | undefined;
+    const save = holderChar?.clan && (Number(holderChar.level) || 0) >= NAMED_ITEM_LEVEL_REQ
+        ? await (await import('./clan/_clan-blade.js')).applyClanBladeToSave(saveIn)
+        : saveIn;
     if (!save) return save;
     try {
         const char = save.character as Record<string, unknown> | undefined;

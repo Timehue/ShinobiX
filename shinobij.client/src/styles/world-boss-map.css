@@ -88,8 +88,10 @@
     animation: world-boss-breathe 2.8s ease-in-out infinite;
     pointer-events: none;
 }
+/* Every walk sheet steps through all four frames (0, 1/3, 2/3, 1 of the
+   strip); frame 4 is the stride that leads back into frame 1. */
 .sector-world-boss.is-walking .sector-world-boss-sprite {
-    animation: world-boss-walk 1.3s steps(3, end) infinite, world-boss-breathe 2.8s ease-in-out infinite;
+    animation: world-boss-walk 1.3s steps(4, jump-none) infinite, world-boss-breathe 2.8s ease-in-out infinite;
 }
 .sector-world-boss-sprite.is-white-red-glow {
     filter: drop-shadow(0 0 8px rgba(255, 250, 244, .92)) drop-shadow(0 0 16px rgba(255, 105, 112, .48)) drop-shadow(0 5px 5px rgba(0, 0, 0, .75));
@@ -123,6 +125,14 @@
     letter-spacing: .08em;
     text-transform: uppercase;
 }
+/* The week's Clan Boss (components/SectorClanBossStandee): the same board
+   figure, pacing its sector on its walk sheet like the world boss. Its
+   clan-only glow is ember gold rather than the raid's teal. */
+.sector-world-boss-sprite.is-clan-boss {
+    filter: drop-shadow(0 0 8px rgba(255, 190, 92, .72)) drop-shadow(0 5px 5px rgba(0, 0, 0, .75));
+}
+.sector-world-boss-name.is-clan-boss { border-color: rgba(255, 206, 120, .65); }
+.atlas-sector-clan-boss { box-shadow: 0 0 0 3px rgba(255, 190, 92, .5), 0 0 18px rgba(255, 170, 70, .6), 0 4px 10px rgba(0,0,0,.52); }
 @keyframes world-boss-walk {
     to { background-position: 100% 0; }
 }

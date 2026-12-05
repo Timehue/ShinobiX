@@ -22,6 +22,8 @@ export type ClanData = {
     name: string; village: string; founderName: string;
     image?: string;
     doctrine?: ClanDoctrine;
+    /** A sealed tailed beast (server-owned; shared/beast-seal.ts). */
+    beastSeal?: unknown;
     recruitment?: string; // leader-written pitch shown to clan-seekers in the browse
     createdAt: number; members: ClanMemberEntry[];
     campaignHistory?:ClanCampaignRecord[];

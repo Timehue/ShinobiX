@@ -11,9 +11,12 @@ import { endTurn, runAiUntilHuman } from './_engine.js';
 import { floorForSession } from './_session-floor.js';
 import { makeRng } from './_sim.js';
 
+import { TOWER_TURN_AFK_MS, towerTurnAfkMs } from '../../shared/tower-turn-afk.js';
+
 // A live player gets this long to act before their turn auto-passes (offline/AFK
-// protection so a co-op run never stalls on someone who walked away).
-export const TURN_AFK_MS = 75_000;
+// protection so a co-op run never stalls on someone who walked away). Party
+// finales get less (shared/tower-turn-afk.ts).
+export const TURN_AFK_MS = TOWER_TURN_AFK_MS;
 
 /** Stamp when the CURRENT human's turn began. Call after advancing to a human. */
 export function stampTurnClock(session: TowerSession, now: number): void {
@@ -26,7 +29,7 @@ export function isAfkHumanTurnDue(session: TowerSession, now: number): boolean {
     const actor = activeActor(session);
     if (!actor || actor.ai !== false || actor.hp <= 0) return false;
     const started = Number(session.turnStartedAt ?? now);
-    return now - started >= TURN_AFK_MS;
+    return now - started >= towerTurnAfkMs(session.towerId);
 }
 
 /**

@@ -7,6 +7,7 @@ import { kv } from '../_storage.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { saveUnchangedSince } from '../save/_save-unchanged.js';
 import { applyVillageWarMissionClaim } from './_war-mission.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { warMissionTokenKey, WAR_MISSION_TOKEN_TTL_SEC, type WarMissionToken } from '../_war-battle-receipt.js';
 
 // War-HP damage a settled daily mission authorizes. KEEP IN SYNC with
@@ -101,7 +102,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
-        return res.status(200).json({ ok: true, ...result.value, warMissionToken, character: result.character, _saveVersion: result._saveVersion });
+        // Clan objective bars: the mission committed above. One credit per
+        // mission index per day; a replay is refused as out-of-order before here.
+        const clanObjectiveCredit = await creditClanObjective({
+            player: playerName, clan: String(result.character?.clan ?? ''), activity: 'mission',
+            eventId: `village-war-mission:${playerName}:${today}:${result.value.completed - 1}`,
+        });
+        return res.status(200).json({
+            ok: true, ...result.value, warMissionToken, character: result.character, _saveVersion: result._saveVersion,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
+        });
     } catch (error) {
         console.error('[village/war-mission]', safeLogValue(error));
         return res.status(500).json({ error: 'Internal server error.' });

@@ -1,5 +1,6 @@
 import academySparringSprite from "../assets/combat-actors/builtin-ai-academy-sparring-idle.webp";
 import { storyTwinArt } from '../../../shared/story-twin-art';
+import { TAILED_BEAST_IDS, tailedBeastArtFor } from '../../../shared/tailed-beast-art';
 import mistSentinelSprite from "../assets/combat-actors/builtin-ai-mist-sentinel-idle.webp";
 import emberDuelistSprite from "../assets/combat-actors/builtin-ai-ember-duelist-idle.webp";
 import examProctorSprite from "../assets/combat-actors/builtin-ai-exam-proctor-idle.webp";
@@ -158,6 +159,8 @@ const BUNDLED_AI_BATTLE_SPRITES: Record<string, string> = {
     "frostfang-warlord": towerArmoredBossSprite,
     "moonshadow-oni": clanOniSprite,
     "stormveil-beast": apexAncientChakraBeastSprite,
+    // The tailed beasts fight as `beast-<id>` (api/towers/_enemy-templates.ts).
+    ...Object.fromEntries(TAILED_BEAST_IDS.map((id) => [`beast-${id}`, tailedBeastArtFor(id).sprite])),
 };
 
 const HUNT_MISSION_TO_PROFILE = Object.keys(HUNT_BATTLE_SPRITES).map((profileId) => [

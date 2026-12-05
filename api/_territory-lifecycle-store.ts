@@ -6,6 +6,7 @@ import { clanRecordKey, safeName } from './_utils.js';
 import { REGISTRY_KEY, parsePublicPlayerIndexEntry, publicIndexKey } from './player/_public-index.js';
 import { collectTerritorySupply } from './_territory-supply.js';
 import { homeClanTerritoryOpen } from './_home-clan-territory.js';
+import { recordTerritoryBreachLoss } from './clan/_clan-rival.js';
 import {
     releaseTerritory,
     settleExpiredTerritoryBreach,
@@ -102,6 +103,8 @@ export async function runTerritoryLifecycleSweep(
                 const ownerClan = String(row.ownerClan ?? '').trim();
                 if (!ownerClan) {
                     if (breach.changed) await compareSetExact(store, key, before, row);
+                    // A sector lost to a raid lets its clan avenge the raider's clan.
+                    if (breach.outcome === 'released' && store === kv) await recordTerritoryBreachLoss(before, now);
                     return;
                 }
                 // Clans hold land on the coast only now. Whatever a clan still holds on the home map is given

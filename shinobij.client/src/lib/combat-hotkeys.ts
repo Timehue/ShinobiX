@@ -1,14 +1,14 @@
 import { isLegacyJutsuId } from './legacy-jutsu-id';
 
-export type CombatAction = 'attack' | 'move' | 'dash' | 'heal' | 'clear' | 'cleanse' | 'summon' | 'flee' | 'endTurn' | 'deselect' | 'weapon' | `jutsu${number}` | `item${number}`;
+export type CombatAction = 'attack' | 'move' | 'dash' | 'heal' | 'clear' | 'cleanse' | 'guard' | 'summon' | 'flee' | 'endTurn' | 'deselect' | 'weapon' | `jutsu${number}` | `item${number}`;
 export const COMBAT_ACTIONS: readonly { id: CombatAction; label: string }[] = [
     ...Array.from({ length: 15 }, (_, i) => ({ id: `jutsu${i + 1}` as CombatAction, label: `Jutsu ${i + 1}` })),
     { id: 'weapon', label: 'Weapon' },
     ...Array.from({ length: 4 }, (_, i) => ({ id: `item${i + 1}` as CombatAction, label: `Item ${i + 1}` })),
-    ...(['attack', 'move', 'dash', 'heal', 'clear', 'cleanse', 'summon', 'flee', 'endTurn', 'deselect'] as const).map(id => ({ id, label: id === 'endTurn' ? 'End turn' : id[0].toUpperCase() + id.slice(1) })),
+    ...(['attack', 'move', 'dash', 'heal', 'clear', 'cleanse', 'guard', 'summon', 'flee', 'endTurn', 'deselect'] as const).map(id => ({ id, label: id === 'endTurn' ? 'End turn' : id[0].toUpperCase() + id.slice(1) })),
 ];
 export type CombatBindings = Record<CombatAction, string>;
-export const DEFAULT_COMBAT_BINDINGS = Object.fromEntries(COMBAT_ACTIONS.map(({ id }) => [id, ({ attack: 'a', move: 'm', heal: 'h', clear: 'c', cleanse: 'x', flee: 'f', endTurn: 'w', deselect: 'escape' } as Partial<CombatBindings>)[id] ?? ''])) as CombatBindings;
+export const DEFAULT_COMBAT_BINDINGS = Object.fromEntries(COMBAT_ACTIONS.map(({ id }) => [id, ({ attack: 'a', move: 'm', heal: 'h', clear: 'c', cleanse: 'x', guard: 'g', flee: 'f', endTurn: 'w', deselect: 'escape' } as Partial<CombatBindings>)[id] ?? ''])) as CombatBindings;
 const namedKeys = new Set(['space', 'enter', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'home', 'end', 'pageup', 'pagedown', 'insert', 'delete', 'backspace']);
 export function validBinding(value: unknown): value is string {
     if (typeof value !== 'string') return false;

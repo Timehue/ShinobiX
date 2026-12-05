@@ -4,6 +4,7 @@ import { kv } from '../../_storage.js';
 import { reconcileClanWarCampaign } from './_campaign-reconcile.js';
 import { authedPlayerOrAdmin } from '../../_auth.js';
 import { readKvProjection } from '../../_storage-projection.js';
+import { clanRecordBuildingLevel } from '../../../shared/beast-seal.js';
 import {
     applyLazyClanWarExpiry,
     loadAllClanWars,
@@ -59,8 +60,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ? await reconcileClanWarCampaign(war.id,now) ?? war : applyLazyClanWarExpiry(war,now).war);
         }
         const [clanUpgrades] = !isAdmin && viewerClan && projected.some(war => war.campaign && war.clans.includes(viewerClan))
-            ? await readKvProjection(kv, [clanRecordKey(viewerClan)], { scoutNetwork: ['upgrades', 'scoutNetwork'] }) : [];
-        const scoutLevel = Number(clanUpgrades?.scoutNetwork ?? 0);
+            ? await readKvProjection(kv, [clanRecordKey(viewerClan)], { scoutNetwork: ['upgrades', 'scoutNetwork'], beastSeal: ['beastSeal'] }) : [];
+        // A sealed beast lifts the scout network in wars too (owner, 2026-12-03).
+        const scoutLevel = clanRecordBuildingLevel({ upgrades: { scoutNetwork: clanUpgrades?.scoutNetwork }, beastSeal: clanUpgrades?.beastSeal }, 'scoutNetwork', now);
         const shaped = isAdmin
             ? projected
             : projected.map(w => redactClanWarForViewer(w, viewerClan, identity && !identity.admin ? identity.name : '', now,scoutLevel));

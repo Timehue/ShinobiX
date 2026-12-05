@@ -12,7 +12,7 @@ const currentTeamEngine: TeamEngine = { applyAction, startRound, endTurn, pickAi
 /** Public-state bounded policy: dodge marked tiles, clear guards, maintain a
  * damage setup, use sustain when injured, focus adds, then legal best immediate
  * damage. Resolver previews decide legality and current outcomes only. */
-function squadAction(session: TowerSession, floor: TowerFloor, actor: TowerActor, cautious: boolean, engine: TeamEngine, preferred: string[] = [], guardCounterplay = false): TowerAction {
+export function squadAction(session: TowerSession, floor: TowerFloor, actor: TowerActor, cautious: boolean, engine: TeamEngine, preferred: string[] = [], guardCounterplay = false): TowerAction {
     const enemies = session.actors.filter(a => a.side === 'enemy' && a.hp > 0).sort((a, b) => a.hp - b.hp || a.id.localeCompare(b.id));
     const target = enemies[0];
     if (!target) return { actorId: actor.id, type: 'wait' };

@@ -77,4 +77,18 @@ describe('clan dissolution ending its wars', () => {
         const { loadPool } = await import('./seal-pool/_storage.js');
         assert.equal((await loadPool('Ember')).balance, 0, 'a clan founded later under this name inherits nothing');
     });
+
+    it('takes its chat and mission claims with it, and leaves a similar slug alone', async () => {
+        const clanKey = 'save:clan-ash';
+        await kv.set(clanKey, { name: 'Ash', founderName: 'hai', members: [{ name: 'hai' }], createdAt: 1 });
+        await kv.set('save:hai', { _saveVersion: 1, character: { name: 'hai', clan: 'Ash' } });
+        const gone = ['clan-chat:ash', 'clan:missions-claimed:ash:2026-W48', 'clan:mission-claimed:ash:2026-W48:battle', 'clan:mission-baseline:ash:2026-11:battle'];
+        const kept = ['clan-chat:ashen', 'clan:mission-baseline:ashen:2026-11:battle'];
+        for (const key of [...gone, ...kept]) await kv.set(key, { marker: key });
+
+        await dissolveClanUnderLock(clanKey, await kv.get(clanKey), 'hai');
+
+        for (const key of gone) assert.equal(await kv.get(key), null, key);
+        for (const key of kept) assert.deepEqual(await kv.get(key), { marker: key }, key);
+    });
 });

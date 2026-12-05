@@ -36,6 +36,7 @@ import { currencyLedgerKey } from './_currency-ledger.js';
 import { REGISTRY_KEY } from './player/_public-index.js';
 import { clanSlugBare } from './clan/_kick-core.js';
 import { applyClanSuccession, resolveEligibleClanSuccession } from './clan/_succession.js';
+import { clanStandingReleasePatch } from './clan/_member-release.js';
 import { cancelSubscriptionForDeletedAccount } from './tebex/_cancel-subscription.js';
 import { IMG_OWNER_PREFIX, removeStoredImages, storedImageExists } from './images.js';
 
@@ -92,13 +93,18 @@ async function detachFromClan(slug: string, clanName: string, result: DeletePlay
             const succession = await resolveEligibleClanSuccession(record, slug);
             const next = applyClanSuccession(record, slug, succession);
             const rolesBefore = Object.keys(record.roleOverrides ?? {}).length;
+            // A deleted account (the guest sweep included) stops holding the clan
+            // blade and its Beast Host turns, exactly as Leave does.
+            const standing = clanStandingReleasePatch(record as unknown as Record<string, unknown>, slug);
 
             if (next.members.length === members.length
                 && nextRequests.length === joinRequests.length
                 && Object.keys(next.roleOverrides).length === rolesBefore
-                && succession.kind !== 'succeeded') return;
+                && succession.kind !== 'succeeded'
+                && !standing) return;
             await kv.set(clanKey, {
                 ...record,
+                ...standing,
                 members: next.members,
                 joinRequests: nextRequests,
                 roleOverrides: next.roleOverrides,

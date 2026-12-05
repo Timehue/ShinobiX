@@ -9,6 +9,7 @@ import { getSpireFloor, spireBossForFloor, isValidSpireTier, spireRequiresFullSq
 import { resolveAscensionModifiers, weeklySpireBlessing, type AscensionSeal } from './_modifiers.js';
 import { weekIndex } from '../missions/_weekly-board.js';
 import { sealTowerFighter, sealTowerItemCharges } from './_seal.js';
+import { applyClanJutsuToParty, clanScrollUsesOf, wornClanScroll, type ClanJutsuFighter } from '../clan/_clan-jutsu.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import { resolvePveGapClosingJutsu } from '../_ai-opponent-loadout.js';
 import { buildTowerEncounter, type SquadMemberInput } from './_encounter.js';
@@ -532,6 +533,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
         }
         const squad: SquadMemberInput[] = [];
+        const clanFighters: ClanJutsuFighter[] = [];
         const unavailableAfterClaim: string[] = [];
         for (let index = 0; index < memberSlugs.length; index++) {
             const slug = memberSlugs[index]!;
@@ -541,15 +543,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (authoritativeParty || slug === hostName) unavailableAfterClaim.push(slug);
                 continue;
             }
+            const sealed = sealTowerFighter(character, record, slug === hostName ? hostLoadout : {}, admin);
+            clanFighters.push({ clan: character.clan, character: sealed, scroll: wornClanScroll(character), uses: clanScrollUsesOf(character) });
             squad.push({
                 id: `sq-${index}`,
                 name: String(character.name ?? slug),
                 ownerSlug: slug,
                 ai: false,
-                character: sealTowerFighter(character, record, slug === hostName ? hostLoadout : {}, admin),
+                character: sealed,
                 itemCharges: sealTowerItemCharges(character),
             });
         }
+        // Party PvE only: this file never builds Tower PvP (towers/_pvp-store.ts does).
+        await applyClanJutsuToParty(clanFighters, Date.now());
         for (const member of genericAiMembers) {
             squad.push({
                 id: `sq-${member.slug}`,

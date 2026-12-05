@@ -7,6 +7,7 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { readSoloPveSession, writeSoloPveSession } from '../solo-pve/_store.js';
 import { applySoloPveUsageCosts, withSoloPveSettlementReceipt } from '../solo-pve/_settlement.js';
@@ -275,9 +276,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         }
 
+        // Clan objective bars: a run banked with something in it counts once, at
+        // cash-out rather than per wave, so waves cannot be farmed. The run token
+        // dedupes a replayed cash-out, which returns the same credited amounts.
+        const banked = result.value as { creditedXp?: number; creditedRyo?: number };
+        const clanObjectiveCredit = action === 'cashout' && runToken
+            && ((Number(banked.creditedXp) || 0) > 0 || (Number(banked.creditedRyo) || 0) > 0)
+            ? await creditClanObjective({ player: playerName, activity: 'endlessRun', eventId: `endless:${runToken}` })
+            : null;
+
         return res.status(200).json({
             ok: true,
             ...result.value,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             character: result.character,
             _saveVersion: result._saveVersion,
         });

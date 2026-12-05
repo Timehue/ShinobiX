@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
-import { cors } from '../_utils.js';
+import { clanBareSlug, clanRecordKey, cors } from '../_utils.js';
 import { isFullAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { kv } from '../_storage.js';
@@ -99,6 +99,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!isFullAdmin(req)) return res.status(403).json({ error: 'Full admin access required.' });
     if (!enforceRateLimit(req, res, 'admin-clan-boss-operations', req.method === 'GET' ? 60 : 10, 60_000)) return;
     try {
+        if (req.method === 'GET' && typeof req.query.clan === 'string') {
+            // One clan's objective state, for the admin repair tools.
+            const clan = req.query.clan.trim().slice(0, 64);
+            const { inspectClanObjective } = await import('./_clan-objective-admin.js');
+            const state = clan ? await inspectClanObjective(clan) : null;
+            res.setHeader('Cache-Control', 'no-store');
+            if (!state) return res.status(404).json({ error: 'Clan not found.' });
+            return res.status(200).json({ ok: true, objective: state });
+        }
         if (req.method === 'GET') {
             const cursor = typeof req.query.cursor === 'string' && /^cbp-[a-f0-9]{32}$/i.test(req.query.cursor)
                 ? req.query.cursor
@@ -108,6 +117,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ ok: true, ...(await operationSnapshot({ cursor, limit })) });
         }
         const body = (typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})) as Record<string, unknown>;
+        if (body.action === 'reset-clan-objective') {
+            // A clan objective stuck in its finale (or sitting on "won") is put
+            // back: the run returns to filling with its bars kept, a won run is
+            // cleared so the board opens, and the finale lobby is deleted.
+            const clan = typeof body.clan === 'string' ? body.clan.trim().slice(0, 64) : '';
+            const reason = String(body.reason ?? '');
+            if (!clan || body.confirm !== true || !RECOVERY_REASONS.has(reason)) {
+                return res.status(400).json({ error: 'Objective reset requires clan, confirm=true, and a canonical reason.' });
+            }
+            if (!(await kv.get(clanRecordKey(clan)))) return res.status(404).json({ error: 'Clan not found.' });
+            const { resetClanObjectiveRun } = await import('../clan/_objective-finale.js');
+            const reset = await resetClanObjectiveRun(clan);
+            await recordAudit({
+                domain: 'combat', actor: 'admin', action: 'clan-objective.reset',
+                entityType: 'clan', entityId: clanBareSlug(clan), before: reset.before, after: reset.after, reason,
+            });
+            const { inspectClanObjective } = await import('./_clan-objective-admin.js');
+            return res.status(200).json({ ok: true, clan, ...reset, objective: await inspectClanObjective(clan) });
+        }
+        if (body.action === 'repair-clan-objective') {
+            // Narrow repairs to one clan's objective state: no currency moves.
+            const { inspectClanObjective, isClanObjectiveRepair, repairClanObjective } = await import('./_clan-objective-admin.js');
+            const clan = typeof body.clan === 'string' ? body.clan.trim().slice(0, 64) : '';
+            const reason = String(body.reason ?? '');
+            if (!clan || body.confirm !== true || !RECOVERY_REASONS.has(reason) || !isClanObjectiveRepair(body.repair)) {
+                return res.status(400).json({ error: 'A repair requires clan, repair, confirm=true, and a canonical reason.' });
+            }
+            if (!(await kv.get(clanRecordKey(clan)))) return res.status(404).json({ error: 'Clan not found.' });
+            const repaired = await repairClanObjective(clan, body.repair, { hallTier: body.hallTier });
+            await recordAudit({
+                domain: 'combat', actor: 'admin', action: `clan-objective.${body.repair}`,
+                entityType: 'clan', entityId: clanBareSlug(clan), before: repaired.before, after: repaired.after, reason,
+            });
+            return res.status(200).json({ ok: true, clan, ...repaired, objective: await inspectClanObjective(clan) });
+        }
         const partyId = String(body.partyId ?? '');
         const expectedVersion = Number(body.expectedVersion);
         const reason = String(body.reason ?? '');

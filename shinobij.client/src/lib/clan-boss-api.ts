@@ -8,10 +8,12 @@
 import type { TowerSession, TowerHostLoadout } from "./towers-api";
 import type { ClanBossPartyEnvelope } from "../../../shared/clan-boss-operation";
 
-export type ClanBossStanding = { clanName: string; score: number; killed: boolean; rank: number };
+/** strengthBonusPct: the score bonus for a stronger tailed beast (0 otherwise; absent from older servers). */
+export type ClanBossStanding = { clanName: string; score: number; killed: boolean; rank: number; strengthBonusPct?: number };
 export type ClanBossMyClan = {
     clanName: string; pool: number; poolMax: number; killed: boolean; damageDealt: number;
     participants: number; attemptsPerMember: number; myAttemptsLeft: number; rank: number | null; score: number;
+    strengthBonusPct?: number;
     rulesVersion?: 1 | 2;
     attemptPolicy?: 'each-participant' | 'host-only';
 };

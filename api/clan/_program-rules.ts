@@ -36,7 +36,7 @@ export function applyClanProjectFunding(record:Record<string,unknown>,plan:ClanP
     if(projectProgress(week)===CLAN_PROJECT.target){
         week.projectCompletedAt=now;program.completedProjects+=1;
         program.hallRestored=program.completedProjects>=CLAN_PROJECT.decorationWeeks;
-        next={...next,...addClanXpServer(Number(record.xp)||0,Number(record.level)||1,CLAN_PROJECT.clanXp)};
+        next={...next,...addClanXpServer(Number(record.xp)||0,Number(record.level)||1,CLAN_PROJECT.clanXp,record.hallTier)};
     }
     return next;
 }

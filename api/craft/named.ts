@@ -11,6 +11,7 @@ import { getActiveSilence } from '../admin/moderation.js';
 import { buildNamedItem, debitNamedForge, makeNamedForgeReceipt, namedForgeCostError, resolveNamedForgeReplay, rollNamedForge, type NamedRoll } from './_named.js';
 import { recordForgedItem } from '../_forged-item-registry.js';
 import { NAMED_ITEM_LEVEL_REQ } from '../../shared/item-level-gate.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 
 /**
  * The save sanitizer keeps up to 500 creatorItems (_sanitize-creator-items.ts,
@@ -105,7 +106,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return { ok: true as const, character: forgedCharacter, recordPatch: { creatorItems: [...creatorItems.slice(-(CREATOR_ITEM_CAP - 1)), item] }, value: { replayed: false, item, roll } };
             });
             if (!result.ok) return res.status(result.status).json({ error: result.error });
-            return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });
+            // Clan objective bars: a committed named roll is a craft, like the forge.
+            // A replay is a roll that committed earlier; the event id dedupes it.
+            const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character.clan ?? ''), activity: 'craft', eventId: `named-craft:${requestId}` });
+            return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion,
+                ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
         }
 
         // `forge` only finishes a roll token minted before rolls became paid
@@ -149,6 +154,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         await kv.del(`named-forge:${playerName}:${token}`).catch(() => undefined);
-        return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });
+        const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character.clan ?? ''), activity: 'craft', eventId: `named-craft:${token}` });
+        return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
     } catch (error) { console.error('[craft/named]', safeLogValue(error)); return res.status(500).json({ error: 'Internal server error.' }); }
 }

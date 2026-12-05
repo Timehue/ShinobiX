@@ -67,6 +67,24 @@ export async function initializeTerritory(): Promise<boolean> {
     return result.acquired && result.value;
 }
 
+/**
+ * Clan hall tiers became stored and earned on 2026-12-01 (docs/clan-objectives-plan.md,
+ * owner ruling D1): every clan that predates it keeps the tier its level gives
+ * TODAY. This stamps that tier on each clan that has none yet, once, so a later
+ * level-up does not raise the hall without a Claim New Ground win. Idempotent: a
+ * stamped clan is left alone, so every boot after the first is a read pass.
+ */
+export async function initializeClanHallTiers(): Promise<boolean> {
+    if (scheduledJobsDisabled()) return true;
+    const result = await withScheduledJobLease('startup:clan-hall-tiers', async () => {
+        const { stampClanHallTiers } = await import('./clan/_objective-store.js');
+        const stamped = await stampClanHallTiers();
+        if (stamped > 0) console.log(`[clan-objectives] stamped the hall tier on ${stamped} clans`);
+        return true;
+    }, { ttlSec: STARTUP_LEASE_SECONDS });
+    return result.acquired && result.value;
+}
+
 // Held after a clean seed so a second container booting alongside does not
 // rebuild the thirty accounts again (the scheduler's old boot seed used this).
 export const NPC_VILLAGE_SEED_LEASE_SECONDS = 10 * 60;
@@ -117,5 +135,6 @@ export async function initializeNpcVillage(): Promise<boolean> {
 
 export function startClanBossInitialization() { return recovery.start('clan-boss', initializeClanBoss); }
 export function startTerritoryInitialization() { return recovery.start('territory', initializeTerritory); }
+export function startClanHallTierInitialization() { return recovery.start('clan-hall-tiers', initializeClanHallTiers); }
 export function startNpcVillageInitialization() { return recovery.start('npc-village', initializeNpcVillage); }
 export function stopStartupInitialization() { recovery.stop(); }

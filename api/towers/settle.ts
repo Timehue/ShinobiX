@@ -23,6 +23,7 @@ import { closeTowerPartyRun, towerPartyHumanMembers, type StoredTowerParty } fro
 import type { TowerSession } from './_tower-session.js';
 import { extractTowerLegacyDeltas, extractTowerLegacyProgress } from '../_legacy-pve.js';
 import { bumpLegacyStats, acknowledgeLegacyCombatReceipt } from '../_legacy-track.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { recordTowerRunSettled } from './_telemetry.js';
 import { recordTowerCombatUsage } from '../_combat-usage.js';
 import { refreshTowerBattleLeases, releaseTowerBattleLeases, towerBattleLeaseMembers } from './_battle-lease.js';
@@ -104,6 +105,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const results: Record<string, SettleResult> = {};
         const consumables: Record<string, ConsumedItemsResult> = {};
+        const objectiveCredits = new Map<string, ClanObjectiveCredit>();
         for (const a of session.actors.filter(x => x.side === 'squad')) {
             const slug = a.ownerSlug;
             if (!slug) continue;
@@ -135,6 +137,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         return source.rewardSettlementState === 'settled';
                     },
                 }))) results[slug] = { ...reward, reason: 'legacy-delivery-pending' };
+                // Clan objective bars: a won floor counts once per run and member.
+                // Only the caller's own credit is returned, for its reward line.
+                const credit = await creditClanObjective({ player: slug, activity: 'towerFloor', eventId: `tower:${session.runId}` });
+                if (credit) objectiveCredits.set(slug, credit);
             }
         }
         const retryableReasons = new Set(['contended', 'no-save', 'unknown', 'invalid-receipt', 'legacy-delivery-pending']);
@@ -195,6 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             results,
             consumables,
             personalBest,
+            ...(objectiveCredits.has(responseSlug) ? { clanObjectiveCredit: objectiveCredits.get(responseSlug) } : {}),
             character: committed?.character ?? null,
             _saveVersion: Number(committed?._saveVersion ?? 0),
         });

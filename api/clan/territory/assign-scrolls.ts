@@ -220,6 +220,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
             await kv.set(receiptKey, reserved, { ex: RECEIPT_TTL_SEC });
             const completed = await finishReservedReceipt(receiptKey, reserved, clanKey, territoryKey);
+            // Capturing a sector whose breach just ran out records its old owner's loss
+            // (Avenge the Clan); a no-op for any other sector.
+            if (plan.captured && territoryBefore) {
+                const { recordTerritoryBreachLoss } = await import('../_clan-rival.js');
+                await recordTerritoryBreachLoss(territoryBefore, now);
+            }
             return { ok: true as const, response: completed.response, replayed: false };
         }, { failClosed: true, maxAttempts: 10, baseBackoffMs: 30 }), { failClosed: true, maxAttempts: 10, baseBackoffMs: 30 });
 

@@ -6,6 +6,8 @@ import { clanBareSlug, safeName } from '../_utils.js';
 import { mutatePlayerSaveLocked } from '../save/_mutate-player-save.js';
 import { releaseTerritory } from '../_territory-lifecycle.js';
 import { releaseCoastHoldingsForClan } from '../coast/_land.js';
+import { clanChatKey } from './chat/_storage.js';
+import { equipmentWithoutClanScroll } from './_clan-scroll-uses.js';
 import {
     CLAN_WAR_KEY_PREFIX,
     CLAN_WAR_REMATCH_COOLDOWN_SEC,
@@ -216,6 +218,22 @@ export async function dissolveClanUnderLock(
     // the coast's own lock (api/coast/_land.ts), which never takes a clan lock.
     await releaseCoastHoldingsForClan(receipt.clanName);
 
+    // Chat and the weekly mission latches/baselines are keyed by slug as well.
+    // A clan refounded under this name read the old chat and found its counter
+    // missions already "claimed" against the dead clan's baseline.
+    await kv.del(clanChatKey(receipt.clanSlug)).catch(() => 0);
+    // So do its objective run, finale lobby, clan-only boost and rival: a clan
+    // refounded under this name must not inherit a live run, a lobby, a growth
+    // boost, or an Avenge the Clan grudge against a clan it never fought.
+    await kv.del(
+        `clan-objective:${receipt.clanSlug}`, `clan-objective-finale:${receipt.clanSlug}`, `clan-boost:${receipt.clanSlug}`,
+        `clan-rival:${receipt.clanSlug}`,
+    ).catch(() => 0);
+    for (const pattern of [`clan:missions-claimed:${receipt.clanSlug}:*`, `clan:mission-claimed:${receipt.clanSlug}:*`, `clan:mission-baseline:${receipt.clanSlug}:*`]) {
+        const keys = await kv.keys(pattern).catch(() => [] as string[]);
+        if (keys.length) await kv.del(...keys);
+    }
+
     const founder = receipt.founder;
     const orderedMembers = [...receipt.memberNames].sort((a, b) => {
         const aFounder = safeName(a) === founder ? 1 : 0;
@@ -242,6 +260,10 @@ export async function dissolveClanUnderLock(
             nextCharacter.clan = null;
             nextCharacter.clanUpgradeLevels = null;
             nextCharacter.clanDoctrine = null;
+            nextCharacter.clanBeastBoost = null;
+            // The clan's scrolls go with the clan.
+            const equipment = equipmentWithoutClanScroll(character);
+            if (equipment) nextCharacter.equipment = equipment;
             nextCharacter.clanFounder = false;
             nextCharacter.guardQueued = false;
             return {

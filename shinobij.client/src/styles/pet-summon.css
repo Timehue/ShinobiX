@@ -7,6 +7,8 @@
 .pet-summon-entrance.is-summoning::after { content: ''; position: absolute; pointer-events: none; }
 .pet-summon-entrance.is-summoning::before { bottom: -4%; left: -10%; width: 120%; height: 30%; border: 2px solid var(--pet-summon-color); border-radius: 50%; animation: pet-summon-ring 700ms 600ms ease-out both; }
 .pet-summon-entrance.is-summoning::after { bottom: 0; left: 27%; width: 46%; height: 155%; background: linear-gradient(to top, var(--pet-summon-color), transparent 78%); transform-origin: bottom; animation: pet-summon-pillar 640ms 600ms ease-out both; }
+/* The clan spirit's painted plate (has-plate, pet-summon-plate) is styled in
+   tower-tactical.css: only the tower fight uses it, so it stays off the startup sheet. */
 @keyframes pet-summon-rise { 0%, 48% { opacity: 0; transform: translateY(-18px) scale(.02); } 68%, 100% { opacity: 1; transform: none; } }
 @keyframes pet-summon-card { 0%, 17% { opacity: 0; transform: translate(-160%, -30%) rotate(-25deg) scale(.7); } 45%, 69% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateY(-15%) scale(.8); } }
 @keyframes pet-summon-ring { 0% { opacity: .95; transform: scale(.35); } 60% { opacity: .75; transform: scale(1.22); } 100% { opacity: 0; transform: scale(1); } }

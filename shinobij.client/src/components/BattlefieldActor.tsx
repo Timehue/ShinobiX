@@ -27,6 +27,8 @@ type BattlefieldActorProps = {
     style?: CSSProperties;
     children?: ReactNode;
     summon?: boolean;
+    /** A clan spirit's painted arrival, played in place of the Beast Seal. */
+    summonPlate?: string;
 };
 
 // Re-exported so existing importers keep their one-stop `BattlefieldActor`
@@ -52,6 +54,7 @@ export function BattlefieldActor({
     style,
     children,
     summon = false,
+    summonPlate,
 }: BattlefieldActorProps) {
     const [failed, setFailed] = useState<readonly string[]>([]);
     const modelSprite = useBattlefieldModelSprite(model);
@@ -84,7 +87,7 @@ export function BattlefieldActor({
             data-battlefield-mirrored={String(resolvedFacing !== resolvedNativeFacing)}
             style={style}
         >
-            {summon ? <PetSummonEntrance>{art}</PetSummonEntrance> : art}
+            {summon ? <PetSummonEntrance plate={summonPlate}>{art}</PetSummonEntrance> : art}
             {children}
         </span>
     );

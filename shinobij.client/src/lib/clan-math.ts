@@ -16,6 +16,7 @@ import { loadAllSectorTerritories, territoryRewardsSuspended } from "./world-sta
 import { cleanTreasuryItems } from "./items";
 import { normalizeNoticePosts } from "./clan-notices";
 import { CLAN_UPGRADE_MAX_LEVEL } from "../constants/clan";
+import { clanRecordBuildingLevel } from "../../../shared/beast-seal";
 import type { ClanData, ClanMemberEntry, ClanTreasury, ClanUpgradeKey, ClanUpgradeLevels, ClanWarRecord, EnhancedClanData, ClanRole } from "../types/clan";
 
 // Clan XP objective value by roster size. The authoritative server grants full
@@ -45,9 +46,22 @@ export function scaledClanXp(amount: number, memberCount: number): number { retu
 // Percent-point effect of a clan building at its current level, from the
 // clan-upgrades table. Flat-HP / recon buildings (War Room, Scout Network)
 // return 0 here — they expose their effects via warRoomBonusHp() / scoutIntelTier().
-export function clanUpgradeBonus(data: EnhancedClanData, key: ClanUpgradeKey) { return clanUpgradeEffectPercent(key, data.upgrades?.[key] ?? 0); }
+// A sealed tailed beast raises each built level by its tails (shared/beast-seal.ts).
+export function clanUpgradeBonus(data: EnhancedClanData, key: ClanUpgradeKey, now = Date.now()) { return clanUpgradeEffectPercent(key, clanRecordBuildingLevel(data, key, now)); }
 export function canManageClan(role: ClanRole) { return role === "Founder" || role === "Leader" || role === "Officer"; }
 export function clanHallTier(level: number) { if (level >= 40) return { name: "Legendary Clan Citadel", icon: "🏰", desc: "A mythic fortress known across the shinobi world." }; if (level >= 25) return { name: "War Fortress", icon: "🏰", desc: "Walls, watchtowers, and banners built for war." }; if (level >= 15) return { name: "Hidden Clan Compound", icon: "🏯", desc: "A fortified compound with training yards and sealed rooms." }; if (level >= 7) return { name: "Fortified Dojo", icon: "🏠", desc: "A proper dojo with guard posts and a treasury room." }; return { name: "Empty Clan Camp", icon: "⛺", desc: "A small camp waiting to grow into a feared clan home." }; }
+/**
+ * The hall a clan has actually earned (docs/clan-objectives-plan.md, ruling D1).
+ * Clans store `hallTier` (0 Camp … 4 Citadel), raised by a Claim New Ground win;
+ * a clan with none yet keeps the tier its level gives. Never above the level's tier.
+ */
+const HALL_TIER_LEVELS = [1, 7, 15, 25, 40] as const;
+export function clanHallTierFor(level: number, storedTier?: unknown) {
+    const byLevel = HALL_TIER_LEVELS.filter(min => level >= min).length - 1;
+    const stored = Number(storedTier);
+    const tier = Number.isInteger(stored) && stored >= 0 ? Math.min(stored, byLevel) : byLevel;
+    return clanHallTier(HALL_TIER_LEVELS[Math.max(0, tier)]!);
+}
 export function clanContribTotal(m: ClanMemberEntry): number {
     return m.battleContrib * 10 + m.eventContrib * 5 + m.missionContrib * 2;
 }

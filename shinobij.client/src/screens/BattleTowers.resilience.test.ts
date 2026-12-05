@@ -241,7 +241,7 @@ test("Tower identity, board semantics, and countdown updates remain bounded", ()
     assert.match(fight, /function TowerTurnCountdown/);
     assert.doesNotMatch(fight, /const \[nowTick/);
     assert.match(fight, /tabIndex=\{tileActionable \? 0 : -1\}/);
-    assert.match(fight, /const actorActionable = targetable \|\| selfTargetable \|\| inspectable;/);
+    assert.match(fight, /const actorActionable = targetable \|\| selfTargetable \|\| allyTargetable \|\| inspectable;/);
     assert.match(fight, /tabIndex=\{!busy && actorActionable \? 0 : -1\}/);
     assert.match(fight, /<TowerTerrainProp tile=\{tile\} width=\{w\} kind=\{object\.kind\}/);
     assert.match(terrain, /data-prop-kind=\{kind\}[^>]*aria-hidden="true"/);

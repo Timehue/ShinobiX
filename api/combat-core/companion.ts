@@ -34,7 +34,9 @@ export const COMPANION_RANGE = 2;
 export const COMPANION_DISOBEY_CHANCE = petHappinessDisobeyChance(PET_HAPPINESS_RESTLESS);
 export const COMPANION_OBEDIENT_HAPPINESS = PET_HAPPINESS_OBEDIENT;
 
-const SELF_KINDS = new Set(['heal', 'shield', 'barrier', 'buff', 'haste', 'absorb', 'taunt', 'move', 'cleanse']);
+// `ward`, `twin`, `break` and `miasma` belong to the clan spirits only
+// (shared/clan-spirits.ts); no pet kit carries them.
+const SELF_KINDS = new Set(['heal', 'shield', 'barrier', 'buff', 'haste', 'absorb', 'taunt', 'move', 'cleanse', 'ward']);
 const SUPPORT_KINDS = new Set(['heal', 'shield', 'barrier']);
 const boundedDefense = (value: unknown): number => Number.isFinite(Number(value)) ? Math.max(0, Math.min(10000, Number(value))) : 0;
 const KIND_DAMAGE_SCALE: Record<string, number> = {
@@ -44,6 +46,8 @@ const KIND_DAMAGE_SCALE: Record<string, number> = {
     crush: 1, lifesteal: 1, damage: 1,
     confuse: 0.6, debuff: 0.6, slow: 0.6,
     mark: 0.7, push: 0.6, pull: 0.6,
+    // Clan spirits: a party ward, two strikes, a charge-breaking bolt, poison dust.
+    ward: 0, twin: 0.65, break: 1, miasma: 0.7,
 };
 
 export type CompanionMove = {
@@ -258,6 +262,9 @@ export function pickCompanionMove(
         const cleanse = moves.find(move => move.kind === 'cleanse' && ready(move));
         if (cleanse) return cleanse;
     }
+    // A guardian spirit raises its party ward first, while it is ready.
+    const ward = moves.find((move) => move.kind === 'ward' && ready(move));
+    if (ward) return ward;
     if (hpFrac < 0.5) {
         const support = moves.find((move) => SUPPORT_KINDS.has(move.kind) && ready(move));
         if (support) return support;
