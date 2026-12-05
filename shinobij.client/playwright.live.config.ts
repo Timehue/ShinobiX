@@ -59,6 +59,12 @@ export default defineConfig({
     ] : [
         { name: 'chromium-desktop-live', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },
         { name: 'chromium-mobile-live', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+        ...(process.env.LIVE_E2E_MISSION_FIREFOX === '1' ? [{
+            name: 'firefox-mission-live',
+            testMatch: 'solo-pve-express.spec.ts',
+            grep: /wins and claims the E-Rank Drill after a remembered sign-in/,
+            use: { browserName: 'firefox' as const, viewport: { width: 1440, height: 900 } },
+        }] : []),
         ...(process.env.SECTOR_MODEL_TEST_PORTRAITS || process.env.SECTOR_MODEL_CREATION_QA ? [{
             name: 'webkit-mobile-portrait-live',
             testMatch: 'profile-world-model.spec.ts',

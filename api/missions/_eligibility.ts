@@ -1,4 +1,5 @@
 import { RANKED_MIN_LEVEL } from '../../shared/ranked-eligibility.js';
+import { PET_EXPEDITION_ROUTES, type PetExpeditionType } from '../../shared/pet-expedition-contract.js';
 
 export type MissionSystemRequirement =
     | 'pvp'
@@ -20,6 +21,7 @@ export type MissionEligibility = {
     minProfessionRank?: number;
     requiredProfession?: MissionProfession;
     requiredSystem?: MissionSystemRequirement | MissionSystemRequirement[];
+    requiredExpeditionRoute?: PetExpeditionType;
     requiredFlags?: string[];
     requiredUnlocks?: string[];
     requiresClan?: boolean;
@@ -187,6 +189,12 @@ function hasPet(character: Record<string, unknown> | null | undefined): boolean 
     return Array.isArray(pets) && pets.length > 0;
 }
 
+function hasPetForExpedition(character: Record<string, unknown>, route: PetExpeditionType): boolean {
+    const minimumLevel = PET_EXPEDITION_ROUTES[route].requiredLevel;
+    const pets = character.pets;
+    return Array.isArray(pets) && pets.some(pet => Number(pet?.level) >= minimumLevel);
+}
+
 function hasClan(character: Record<string, unknown> | null | undefined): boolean {
     return cleanString(character?.clan).length > 0;
 }
@@ -279,6 +287,9 @@ export function canPlayerReceiveMission(
     for (const system of systems) {
         const miss = missingSystem(system, char, context);
         if (miss) return miss;
+    }
+    if (eligibility.requiredExpeditionRoute && !hasPetForExpedition(char, eligibility.requiredExpeditionRoute)) {
+        return { ok: false, reason: 'system-locked', playerLevel: level, requiredSystem: 'expedition' };
     }
 
     for (const flag of eligibility.requiredFlags ?? []) {

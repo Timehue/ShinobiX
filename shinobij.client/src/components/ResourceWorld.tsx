@@ -95,6 +95,7 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
     }, [offerLevel, idle]);
     const charges = availability?.remaining ?? 0;
     const occupied = !!availability?.gatherer && availability.gatherer !== playerSlug(character.name);
+    const canInspectOffer = ready && !receipt && !active && Boolean(offer);
     const today = resourceAttemptsToday(character, active?.activity ?? node?.activity ?? receipt?.activity ?? 'mining', now);
     async function request(action: 'start' | 'resolve' | 'cancel', input: Record<string, unknown> = {}) {
         if (inFlight.current || !node || !ready) return;
@@ -166,7 +167,7 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                 <small className="resource-node-charges" aria-hidden="true">{sharedNode?.gatherer ? 'BUSY' : candidate.worldBossCrystal ? 'EVENT' : `${remaining}/3`}</small>
             </button>;
         })}</div>}
-        <Modal open={Boolean(node || receipt)} onClose={close} title={offer?.name ?? node?.name ?? 'Gathering result'} className={`resource-dialog${receipt ? ' resource-dialog--report' : active ? ' resource-dialog--working' : ''}`} disableBackdropClose={Boolean(active)} disableEscapeClose={busy}>
+        <Modal open={Boolean(node || receipt)} onClose={close} title={offer?.name ?? node?.name ?? 'Gathering result'} className={`resource-dialog${receipt ? ' resource-dialog--report' : active ? ' resource-dialog--working' : canInspectOffer ? ' resource-dialog--offer' : ''}`} disableBackdropClose={Boolean(active)} disableEscapeClose={busy}>
             {!ready ? <div className="resource-node-intro">
                 <p role="status">{recovery.status === 'failed' ? 'Gathering could not be checked. Your attempt has not been restarted.' : 'Checking your gathering attempt…'}</p>
                 {recovery.status === 'failed' && <button type="button" className="resource-primary" onClick={() => { setRecovery({ name: character.name, status: 'checking' }); setError(''); setRecoveryRetry(value => value + 1); }}>Check gathering again</button>}
@@ -176,17 +177,24 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                 <ResourceMinigame key={active.id} attempt={active} busy={busy || now >= active.expiresAt} fishingGold={toolId === 'tool-golden-fishing-pole'} resolve={input => void request('resolve', input)} />
                 <button type="button" className="resource-cancel" disabled={busy} onClick={() => void request('cancel')}>{now >= active.expiresAt ? 'Close expired attempt' : 'Abandon attempt (attempt stays spent)'}</button>
             </> : node && offer && <div className="resource-node-intro">
-                <p className="resource-kicker">{node.worldBossCrystal ? 'World threat · Hollow Shard' : node.activity === 'mining' ? 'Mountain seam · Veinbreaking' : node.activity === 'harvesting' ? 'Wild meadow · Kama reaping' : 'Water shoal · Kunai fishing'}</p>
-                <div className="resource-node-stats"><span>Your skill <strong>{level}</strong></span><span>Attempts <strong>{charges}/3</strong></span><span>{node.activity === 'fishing' ? 'Relaxed success' : 'Baseline success'} <strong>{resourceSuccessRate(level, offer.difficulty)}%</strong></span></div>
-                <p>{offer.difficulty === 1 ? 'Basic' : offer.difficulty === 4 ? 'Rich' : 'Master'} site · Requires skill {offer.difficulty} · {node.activity === 'harvesting'
-                    ? `${GATHER_NAMES[offer.family] ?? 'Meadow plants'}${offer.trace ? ` · rare find: ${GATHER_NAMES[offer.trace]}` : ''}`
-                    : `Quality up to ${RESOURCE_GRADES[offer.ceiling]}`}</p>
-                {node.worldBossCrystal && <p>This vein is shared across the world. A successful mine stores one Hollow Shard for you. Turn it in on the World Bosses screen for contribution points and to fill the world's weakening meter.</p>}
-                {node.activity === 'harvesting' && <p>{!coastNode && 'Wild plants spring up in new places every half hour. '}Cut each stalk at its gold band in the calm between gusts. A perfect row pays double.</p>}
-                <p>These three attempts are shared by everyone. Empty nodes replenish after 10 minutes{coastNode ? '.' : ', and every 10 minutes a site can change level.'} Mining, fishing and harvesting each allow 50 attempts per UTC day, separate from your 100 explores. Failures and abandoned attempts count.</p>
-                <p>Gathering does not protect you from PvP. Fighting or leaving ends your claim; prolonged disconnection can also end it. An unfinished attempt grants no reward.</p>
-                <p><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)} {node.activity} attempts left today</strong></p>
-                {!availability ? <p role="status">{shared.error || 'Checking shared node availability…'}</p>
+                <div className="resource-node-details" role="region" aria-label="Gathering site details" tabIndex={0}>
+                    <p className="resource-kicker">{node.worldBossCrystal ? 'World threat · Hollow Shard' : node.activity === 'mining' ? 'Mountain seam · Veinbreaking' : node.activity === 'harvesting' ? 'Wild meadow · Kama reaping' : 'Water shoal · Kunai fishing'}</p>
+                    <div className="resource-node-stats"><span>Your skill <strong>{level}</strong></span><span>Shared attempts <strong>{charges}/3</strong></span><span>{node.activity === 'fishing' ? 'Relaxed success' : 'Baseline success'} <strong>{resourceSuccessRate(level, offer.difficulty)}%</strong></span></div>
+                    <p>{offer.difficulty === 1 ? 'Basic' : offer.difficulty === 4 ? 'Rich' : 'Master'} site · Requires skill {offer.difficulty} · {node.activity === 'harvesting'
+                        ? `${GATHER_NAMES[offer.family] ?? 'Meadow plants'}${offer.trace ? ` · rare find: ${GATHER_NAMES[offer.trace]}` : ''}`
+                        : `Quality up to ${RESOURCE_GRADES[offer.ceiling]}`}</p>
+                    <p><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)} {node.activity} attempts left today</strong></p>
+                    {node.worldBossCrystal && <p>This vein is shared across the world. A successful mine stores one Hollow Shard for you. Turn it in on the World Bosses screen for contribution points and to fill the world's weakening meter.</p>}
+                    {node.activity === 'harvesting' && <p>{!coastNode && 'Wild plants spring up in new places every half hour. '}Cut each stalk at its gold band in the calm between gusts. A perfect row pays double.</p>}
+                    <p>Gathering does not protect you from PvP. Fighting or leaving ends the attempt.</p>
+                    <details className="resource-node-rules">
+                        <summary>Attempt rules</summary>
+                        <p>Empty nodes replenish after 10 minutes{coastNode ? '.' : ', and every 10 minutes a site can change level.'} Each gathering skill allows {DAILY_RESOURCE_ATTEMPT_LIMIT} attempts per UTC day, separate from your 100 explores.</p>
+                        <p>Failures and abandoned attempts count. A prolonged disconnection can end an attempt. Unfinished attempts grant no reward.</p>
+                    </details>
+                </div>
+                <div className="resource-node-controls">
+                    {!availability ? <p role="status">{shared.error || 'Checking shared node availability…'}</p>
                     : offer.dormant ? <p role="status">The plants here have gone to seed. Wild meadows spring up somewhere new every half hour.</p>
                     : occupied ? <ResourceNodeContest gatherer={availability.gatherer!} selfName={character.name} onContest={onContest} />
                     : charges === 0 ? <p role="status">Replenishes in {Math.max(1, Math.ceil((availability.refillAt - now) / 60_000))} {Math.ceil((availability.refillAt - now) / 60_000) <= 1 ? 'minute' : 'minutes'}.</p>
@@ -195,9 +203,11 @@ export function ResourceWorld({ character, sector, tile, commit, walk, worldBoss
                     : tile !== node.approach || sector !== node.sector ? <button type="button" className="resource-primary" onClick={() => { setSelected(null); onLeave?.(); requestAnimationFrame(() => walk(node.sector, node.approach)); }}>Approach {node.activity === 'mining' ? 'rock base' : node.activity === 'harvesting' ? 'meadow' : 'shore'}</button>
                     : <><fieldset className="resource-mode"><legend>Gathering style</legend><label><input type="radio" name="gather-mode" checked={mode === 'active'} onChange={() => setMode('active')} />{node.activity === 'fishing' ? 'Kunai fishing · higher-level fish fail the attempt' : node.activity === 'harvesting' ? 'Reap with the kama · up to +10% success' : 'Play minigame · up to +10% success'}</label><label><input type="radio" name="gather-mode" checked={mode === 'relaxed'} onChange={() => setMode('relaxed')} />Watch animation · baseline success</label></fieldset>
                         <button type="button" className="resource-primary" disabled={busy || today >= DAILY_RESOURCE_ATTEMPT_LIMIT} onClick={() => void request('start')}>{busy ? 'Starting…' : node.activity === 'mining' ? 'Begin mining · 1 attempt' : node.activity === 'harvesting' ? 'Ready kama · 1 attempt' : 'Ready kunai · 1 attempt'}</button></>}
+                    {error && <p className="resource-warning" role="alert">{error}</p>}
+                </div>
             </div>}
             {receipt && node?.worldBossCrystal && receipt.outcome === 'success' && worldBossHollowShard && <p className="resource-world-boss-receipt" role="status">{worldBossHollowShard.harvested ? 'Hollow Shard secured' : 'This Hollow Shard was already claimed'} · You hold {worldBossHollowShard.heldHollowShards} · {worldBossHollowShard.pointsPerShard.toLocaleString()} points per shard when turned in.</p>}
-            {error && <p className="resource-warning" role="alert">{error}</p>}
+            {error && !canInspectOffer && <p className="resource-warning" role="alert">{error}</p>}
         </Modal>
     </>;
 }

@@ -55,13 +55,13 @@ test('interest credits once; a repeated request returns a validated cooldown wit
     assert.equal(first.status, 200);
     const credit = bankInterestResponseContract.parse(first.data);
     assert.equal(credit.eligible, true);
-    assert.equal(credit.claimed, 50);
+    assert.equal(credit.claimed, 500);
     const again = bankInterestResponseContract.parse((await call(handlers[1], JSON.stringify({ playerName: name }))).data);
     assert.equal(again.eligible, false);
     assert.equal(again.claimed, 0);
     assert.equal(again._saveVersion, credit._saveVersion);
     const saved = await kv.get<{ character: { bankRyo: number } }>(`save:${name}`);
-    assert.equal(saved?.character.bankRyo, 10050);
+    assert.equal(saved?.character.bankRyo, 10500);
     assert.deepEqual(credit.character, saved?.character, 'the credited snapshot and version describe the same commit');
     assert.deepEqual(again.character, saved?.character, 'a cooldown reply recovers a previously lost credit');
 });
@@ -84,8 +84,22 @@ test('interest preserves a legacy fractional principal while crediting once', as
     assert.equal(result.status, 200);
     const reply = bankInterestResponseContract.parse(result.data);
     assert.equal(reply.eligible, true);
-    if (reply.eligible) assert.equal(reply.bankRyo, 10050.5);
+    if (reply.eligible) assert.equal(reply.bankRyo, 10500.5);
     const repeat = await call(handlers[1], { playerName: name });
     assert.equal(repeat.status, 200);
     assert.equal(bankInterestResponseContract.parse(repeat.data).claimed, 0);
+});
+
+test('a large balance receives the 1M interest cap once per claim window', async () => {
+    const bankRyo = 300_000_000;
+    await kv.set(`save:${name}`, { _saveVersion: 1, character: { name, level: 20, ryo: 1000, bankRyo, villageUpgrades: { bank: 50 } } });
+    const first = await call(handlers[1], { playerName: name });
+    assert.equal(first.status, 200);
+    const credit = bankInterestResponseContract.parse(first.data);
+    assert.ok(credit.eligible);
+    assert.equal(credit.claimed, 1_000_000);
+    assert.equal(credit.bankRyo, 301_000_000);
+    const repeat = bankInterestResponseContract.parse((await call(handlers[1], { playerName: name })).data);
+    assert.equal(repeat.claimed, 0);
+    assert.equal(repeat._saveVersion, credit._saveVersion);
 });

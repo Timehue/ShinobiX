@@ -338,6 +338,58 @@ test('the ordinary splitstone seam shares claims while its quest materials stay 
     assert.equal((await start(visitor, node.id, 'splitstone-next-attempt')).status, 200);
 });
 
+test('the new coast seams offer ordinary iron without advancing the linked quests', async () => {
+    for (const [id, playerName] of [
+        ['coast-resource-glasswake-iron', 'glasswakeminer'],
+        ['coast-resource-broken-collar-iron', 'brokencollarminer'],
+    ]) {
+        const node = resourceNode(id)!;
+        await seed(playerName);
+        online.remove(playerName);
+        online.upsert({ name: playerName, sector: node.sector, tile: node.approach, character: { level: 100 } });
+        const start = (nodeId: string) => post(playerName, { action: 'start', nodeId, mode: 'relaxed', requestId: `${nodeId}-audit` });
+        if (node.difficulty === 4) {
+            const locked = await start(node.id);
+            assert.equal(locked.status, 409);
+            assert.match(String(locked.body.error), /Mining skill 4/);
+            const save = (await kv.get<Json>(`save:${playerName}`))!;
+            await kv.set(`save:${playerName}`, { ...save, character: { ...save.character as Json, resourceGathering: { miningXp: 450 } } });
+        }
+        const questNode = node.sector === 114 ? 'brackwater-outcrop-114' : 'briarwood-outcrop-128';
+        assert.equal((await start(questNode)).status, 409);
+        const ordinary = await start(node.id);
+        assert.equal(ordinary.status, 200, JSON.stringify(ordinary.body));
+        assert.equal(node.family, 'gather-iron-sand');
+        const cancelled = await post(playerName, { action: 'cancel', nodeId: node.id, requestId: `${node.id}-audit` });
+        assert.equal(cancelled.status, 200);
+    }
+});
+
+test('Whitecrown training sites grant skill XP from level 1', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    for (const [slug, slot, tool] of [
+        ['wind-register-iron', 'pickaxe', 'tool-basic-pickaxe'],
+        ['cinder-assay-pool', 'fishingPole', 'tool-basic-fishing-pole'],
+        ['rime-gate-fibre', 'kama', 'tool-basic-harvest-kama'],
+    ]) {
+        const node = resourceNode('coast-resource-' + slug)!;
+        const name = `whitecrown-${node.activity}`;
+        await seed(name, { equipment: { [slot]: tool }, gatheringToolUses: { [tool]: 0 } });
+        online.remove(name);
+        online.upsert({ name, sector: node.sector, tile: node.approach, character: { level: 90 } });
+
+        const requestId = `whitecrown-train-${node.activity}`;
+        const start = await post(name, { action: 'start', nodeId: node.id, mode: 'relaxed', requestId });
+        assert.equal(start.status, 200, JSON.stringify(start.body));
+        t.mock.timers.tick(5_000);
+        const result = await post(name, { action: 'resolve', requestId });
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        const character = result.body.character as Json;
+        assert.ok(readResourceGathering(character.resourceGathering)[`${node.activity}Xp`] > 0);
+        assert.equal(resourceAttemptsToday(character, node.activity), 1);
+    }
+});
+
 test('Rounds II Wrack Cord batches cap at the hand-in, preserve attempts, and replay exactly once', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const { questSiteNode } = await import('../quests/_sites.js');

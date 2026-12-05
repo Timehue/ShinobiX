@@ -278,6 +278,21 @@ test('the PvP purse percentiles and the exploit alarm come from the player-day r
     assert.equal(summary.window.sinkPlayers['sunscar.exchange'], undefined, 'a transfer is not a sink');
 });
 
+test('the ryo alarm evaluates bank interest against its own cap', () => {
+    const earned = (c: number) => ({ c, d: 0, n: 1 });
+    const summary = summarizePlayerEconomy({ [TODAY]: {
+        saver: { ryo: { 'bank.interest': earned(1_000_000), 'mission.claim': earned(250_000) } },
+        overBankCap: { ryo: { 'bank.interest': earned(1_000_001) } },
+        overMissionThreshold: { ryo: { 'bank.interest': earned(1_000_000), 'mission.claim': earned(250_001) } },
+    } });
+    const today = summary.days[0];
+    assert.equal(today.sourcePlayers['bank.interest'], 3);
+    assert.deepEqual(today.exploitAlarms, [
+        { player: 'overMissionThreshold', ryo: 1_250_001, fateShards: 0 },
+        { player: 'overBankCap', ryo: 1_000_001, fateShards: 0 },
+    ]);
+});
+
 // ─── Exchange thermometer (BTEI-07) ───────────────────────────────────────────
 
 function sale(over: Partial<Parameters<typeof exchangeResourceSample>[0]> = {}) {

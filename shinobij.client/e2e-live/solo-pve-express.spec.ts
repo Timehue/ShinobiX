@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page, type Response, type TestInfo } from '@playwright/test';
+import { dismissStartupNotices, enterMissionHallAfterRestore } from './helpers/mission-hall-entry';
 import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 
 type Session = {
@@ -45,11 +46,12 @@ function distance(a: number, b: number): number {
     ) / 2;
 }
 
-async function seedAccount(request: APIRequestContext, testInfo: TestInfo, options: { hp?: number; equipFlicker?: boolean } = {}) {
-    const suffix = testInfo.project.name.includes('mobile') ? 'mobile' : 'desktop';
-    const journey = testInfo.title.toLowerCase().includes('flee')
+async function seedAccount(request: APIRequestContext, testInfo: TestInfo, options: { hp?: number; equipFlicker?: boolean; journey?: string } = {}) {
+    const suffix = testInfo.project.use.browserName === 'firefox' ? 'firefox'
+        : testInfo.project.name.includes('mobile') ? 'mobile' : 'desktop';
+    const journey = options.journey ?? (testInfo.title.toLowerCase().includes('flee')
         ? 'flee'
-        : testInfo.title.toLowerCase().includes('flicker') ? 'flicker' : 'win';
+        : testInfo.title.toLowerCase().includes('flicker') ? 'flicker' : 'win');
     const name = `live${suffix}${journey}`;
     const password = 'LiveExpress!1234';
     const registered = await request.post('/api/player-auth', { data: { action: 'register', name, password } });
@@ -404,6 +406,84 @@ async function playToTerminal(page: Page, playerName: string, initial: Session):
     }
     return session;
 }
+
+test('wins and claims the E-Rank Drill after a remembered sign-in', async ({ page, request }, testInfo) => {
+    const { name, token } = await seedAccount(request, testInfo, { hp: 450, journey: 'recovery' });
+    await installSession(page, name, token);
+
+    // Fail only the boot save reads. Remembered sign-in and all mission
+    // requests then use the real server, as they do after a connection recovers.
+    const savePath = `**/api/save/${name}`;
+    await page.route(savePath, route => route.request().method() === 'GET'
+        ? route.fulfill({ status: 503, json: { error: 'Temporary connection failure' } })
+        : route.fallback());
+    await page.goto('/#/missions', { waitUntil: 'domcontentloaded' });
+    const remembered = page.getByRole('button', { name: `Continue as ${name}`, exact: true });
+    await expect(remembered).toBeVisible();
+    await dismissStartupNotices(page);
+    await expect(remembered).toBeVisible();
+    await page.unroute(savePath);
+    await enterMissionHallAfterRestore(page, name);
+
+    const drill = page.locator('.mh-combat-card').filter({ hasText: 'E-Rank Drill' });
+    const start = page.waitForResponse(response =>
+        new URL(response.url()).pathname === '/api/missions/combat-start' && response.request().method() === 'POST');
+    await drill.getByRole('button', { name: /Begin mission/ }).click();
+    const started = await start;
+    expect(started.ok()).toBe(true);
+    let session = (await started.json()).session as Session;
+    expect(session.status).toBe('active');
+    const fight = page.locator('.mission-arena-fight');
+    await expect(fight).toBeVisible();
+    await fight.screenshot({ path: testInfo.outputPath('e-rank-drill-start.png') });
+
+    const commands = fight.locator('.shinobi-command-bar');
+    const wait = commands.getByRole('button', { name: /^Wait\b/ });
+    for (let action = 0; action < 30 && session.status === 'active'; action += 1) {
+        // Wait is enabled as soon as the server-scoped turn can accept input.
+        await expect(wait).toBeEnabled();
+        const adjacent = distance(session.player.pos, session.enemy.pos) <= 1;
+        const command = commands.getByRole('button', { name: adjacent ? /^Attack\b/ : /^Move\b/ });
+        const canAct = await command.isEnabled();
+        const actionType = canAct ? (adjacent ? 'basicAttack' : 'move') : 'wait';
+        const actionResponse = page.waitForResponse(response =>
+            new URL(response.url()).pathname === '/api/solo-pve/action'
+            && response.request().method() === 'POST'
+            && response.request().postDataJSON()?.type === actionType);
+        if (canAct) {
+            await command.click();
+            const blocked = new Set(session.environment.blockedTiles);
+            const tile = adjacent ? session.enemy.pos : neighbors(session.player.pos)
+                .filter(candidate => candidate !== session.enemy.pos && !blocked.has(candidate))
+                .sort((a, b) => distance(a, session.enemy.pos) - distance(b, session.enemy.pos) || a - b)[0];
+            expect(tile, 'the drill must offer a reachable melee approach').toBeDefined();
+            await fight.locator(`button.hex-tile[data-tile="${tile}"]`).click();
+        } else {
+            await wait.click();
+        }
+        const response = await actionResponse;
+        expect(response.ok()).toBe(true);
+        const result = await response.json();
+        expect(result.applied, `command ${action + 1} completed by the server`).toBe(true);
+        session = result.session as Session;
+    }
+    expect(session).toMatchObject({ status: 'done', winner: 'player' });
+    await expect(page.getByRole('heading', { name: 'Victory!', exact: true })).toBeVisible();
+    await fight.screenshot({ path: testInfo.outputPath('e-rank-drill-victory.png') });
+    await page.getByRole('button', { name: /Return to Mission Hall/ }).click();
+
+    const claimed = page.waitForResponse(response =>
+        new URL(response.url()).pathname === '/api/missions/claim-mission' && response.request().method() === 'POST');
+    const claimButton = drill.getByRole('button', { name: /Claim reward/ });
+    await claimButton.click();
+    const reward = await claimed;
+    expect(reward.ok()).toBe(true);
+    expect(await reward.json()).toMatchObject({ applied: true, reward: { statPoints: 1 } });
+    await expect(claimButton).toBeHidden();
+    const saved = await browserGet(page, `/api/save/${name}`);
+    expect(saved.status).toBe(200);
+    expect(saved.body.character).toMatchObject({ dailyMissionsCompleted: 1, pendingCombatMissionClaims: [] });
+});
 
 test('real built mission combat casts Flicker through a highlighted destination', async ({ page, request }, testInfo) => {
     const runtimeErrors: string[] = [];

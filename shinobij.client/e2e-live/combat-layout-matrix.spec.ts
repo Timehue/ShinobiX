@@ -10,6 +10,7 @@ import { TOWER_TURN_AFK_MS } from '../src/lib/towers-api';
 // Many calls here follow browser-only work of arbitrary length; see the helper.
 import { API_CONNECTION_RETRIES, test } from './helpers/reconnecting-request';
 import { sampleStableGrid } from '../scripts/combat-layout-settling';
+import { dismissStartupNotices, enterMissionHallAfterRestore } from './helpers/mission-hall-entry';
 import { assertTargetConfirmation } from './helpers/target-confirmation';
 
 // The loadout's scroll container. Phones wrap basic commands and the loadout in
@@ -833,24 +834,6 @@ async function fetchAuthoritativeSave(request: APIRequestContext, account: { nam
         previousShape = shape;
     }
     throw new Error(`Authoritative save did not normalize to a fixed point for ${account.name}`);
-}
-
-async function dismissNotices(page: Page) {
-    for (let guard = 0; guard < 5; guard += 1) {
-        const briefing = page.getByRole('button', { name: /Close briefing/ }).last();
-        if (await briefing.isVisible().catch(() => false)) {
-            await briefing.click();
-            continue;
-        }
-        const continueButton = page.getByRole('button', { name: /Continue/ }).last();
-        if (await continueButton.isVisible().catch(() => false)) {
-            await continueButton.click();
-            continue;
-        }
-        const notice = page.getByRole('button', { name: /Got it/ }).last();
-        if (!(await notice.isVisible().catch(() => false))) break;
-        await notice.click();
-    }
 }
 
 async function resolveSaveConflict(page: Page): Promise<void> {
@@ -2185,8 +2168,8 @@ test('Solo-PvE combat layout viewport matrix', async ({ page, request }, testInf
     // overlay test.
     const savePreview = await fetchAuthoritativeSave(request, { name, token });
     await installSession(page, name, token, { savePreview });
-    await page.goto('/#/missions', { waitUntil: 'networkidle' });
-    await dismissNotices(page);
+    await page.goto('/#/missions', { waitUntil: 'domcontentloaded' });
+    await enterMissionHallAfterRestore(page, name);
     await resolveSaveConflict(page);
     const mission = page.locator('.mh-combat-card').filter({ hasText: 'E-Rank Drill' });
     await mission.getByRole('button', { name: /Begin mission/ }).click();
@@ -2335,7 +2318,7 @@ test('PvP combat layout viewport matrix', async ({ page, request }, testInfo) =>
     // Mount the authenticated fighter who won the real server coin flip. That
     // keeps the arming test deterministic without forging client turn state.
     await page.goto('/#/pvpBattle', { waitUntil: 'domcontentloaded' });
-    await dismissNotices(page);
+    await dismissStartupNotices(page);
     await resolveSaveConflict(page);
     const battleVisible = await page.locator('.pvp-battle-layout').waitFor({ state: 'visible', timeout: 20_000 })
         .then(() => true, () => false);
@@ -2417,7 +2400,7 @@ test('Tower combat shell keeps jutsu selection geometry stable', async ({ page, 
     await installSession(page, name, token, { acknowledgeEstablishedNotices: true, savePreview });
     await page.addInitScript(() => localStorage.setItem('lastScreen.v1', 'battleTowers'));
     await page.goto('/', { waitUntil: 'networkidle' });
-    await dismissNotices(page);
+    await dismissStartupNotices(page);
     await resolveSaveConflict(page);
 
     const firstFloor = page.locator('button[aria-describedby="tower-story-floor-1-details"]');
@@ -2538,7 +2521,7 @@ test('Tower party-MPvE authoritative variant keeps jutsu selection geometry stab
         localStorage.setItem('lastScreen.v1', 'battleTowers');
     }, { activeRunId: runId });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await dismissNotices(page);
+    await dismissStartupNotices(page);
     await resolveSaveConflict(page);
 
     const fight = page.locator('.screen-battleTowerFight:not(.tower-team-pvp-fight)');
@@ -2567,7 +2550,7 @@ test('Tower MPvP authoritative variant keeps jutsu selection geometry stable', a
         localStorage.setItem('lastScreen.v1', 'battleArena');
     }, { matchId: match.matchId });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await dismissNotices(page);
+    await dismissStartupNotices(page);
     await resolveSaveConflict(page);
 
     const fight = page.locator('.screen-battleTowerFight.tower-team-pvp-fight');

@@ -39,6 +39,8 @@ export interface QuestSite {
 export const QUEST_SITE_ATTEMPTS = 3;
 /** How long a player's own attempts at a site take to come back. Matches ordinary nodes. */
 export const QUEST_SITE_REFILL_MS = 10 * 60_000;
+/** Required in each gathering skill for Twin Ward's Hushcrown sites. */
+export const TWIN_WARD_GATHERING_LEVEL = 7;
 
 export const QUEST_SITES: Readonly<Record<string, QuestSite>> = {
     // Saltstair Landing: level 1, the first ground a new arrival can work.
@@ -61,18 +63,10 @@ export const QUEST_SITES: Readonly<Record<string, QuestSite>> = {
     'saltstair-fish-104': { id: 'saltstair-fish-104', activity: 'fishing', level: 1, itemId: 'quest-needle-fish' },
     'briarwood-fish-127': { id: 'briarwood-fish-127', activity: 'fishing', level: 4, itemId: 'quest-scent-carp' },
     'whitecrown-fish-135': { id: 'whitecrown-fish-135', activity: 'fishing', level: 4, itemId: 'quest-icebell-smelt' },
-    // Hushcrown Heights: level 7, the last step (settled 2026-11-20; the owner
-    // asked for the levels to be decided for the game and its players). It is
-    // 1,400 skill XP: about 280 successes, or some 400 attempts when six in ten
-    // succeed, in each skill from nothing (eight days of that skill's daily 50). The first
-    // quest that asks for these is level 88, three weeks or more of training
-    // past Whitecrown's level 75, and each skill has its own daily attempts, so
-    // a shinobi who kept gathering through those weeks arrives ready. It is the
-    // owner's rule that a quest waives no tool and no skill, and the finale is
-    // where that rule should be felt most. To soften it, set these three to 4.
-    'hushcrown-harvest-142': { id: 'hushcrown-harvest-142', activity: 'harvesting', level: 7, itemId: 'quest-windroot' },
-    'hushcrown-mine-143': { id: 'hushcrown-mine-143', activity: 'mining', level: 7, itemId: 'quest-silver-grit' },
-    'hushcrown-fish-145': { id: 'hushcrown-fish-145', activity: 'fishing', level: 7, itemId: 'quest-ink-loach' },
+    // Whitecrown's ordinary sites let players train for all three requirements before Twin Ward.
+    'hushcrown-harvest-142': { id: 'hushcrown-harvest-142', activity: 'harvesting', level: TWIN_WARD_GATHERING_LEVEL, itemId: 'quest-windroot' },
+    'hushcrown-mine-143': { id: 'hushcrown-mine-143', activity: 'mining', level: TWIN_WARD_GATHERING_LEVEL, itemId: 'quest-silver-grit' },
+    'hushcrown-fish-145': { id: 'hushcrown-fish-145', activity: 'fishing', level: TWIN_WARD_GATHERING_LEVEL, itemId: 'quest-ink-loach' },
     // Whitecrown Passes: level 4, as Briarwood.
     'whitecrown-outcrop-133': { id: 'whitecrown-outcrop-133', activity: 'mining', level: 4, itemId: 'quest-emberglass' },
     'whitecrown-outcrop-139': { id: 'whitecrown-outcrop-139', activity: 'mining', level: 4, itemId: 'quest-frost-splinter' },

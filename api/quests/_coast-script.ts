@@ -90,6 +90,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             find: [
                 funade('So the old man sent you. Yes, it’s my hull. I built it for a crossing that every chart says is open water. I won’t rig it until someone tells me there’s a shore on the other side.'),
                 funade('Bring me cord and fittings and I’ll make her ready. You’ll have to find the charts yourself. A runner took the only set off my bench, and he didn’t take them to sell.'),
+                funade('Lay in ten lengths of Binding Fiber and eight measures of Iron Sand. Keep two Stormglass Shards handy, too. If the runner takes off in the dark, we’ll want something that throws a light.'),
             ],
             cord: [funade('Binding Fiber first. Eight lengths. She’s sat a year with no rigging and the old cord has gone to dust.')],
             fittings: [funade('Now Iron Sand for the fittings. I can cast them here. I can’t make sand out of nothing.')],
@@ -97,7 +98,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             tally: [seen('Two men lean on the boardwalk rail and watch everyone but each other. One of them wears a knotted cord at his belt and keeps touching it.')],
             shards: [
                 funade('He’ll run at night and he’ll run in smoke. Hit stormglass hard and it throws a light that smoke can’t hide. Bind it in cord and you have a Signal Shard.'),
-                funade('You’ll have to mine the stormglass yourself. I’m a boatwright. I don’t go down seams.'),
+                funade('If you’re short of stormglass, look for a seam that carries it. Bring a good pickaxe. I’m a boatwright. I don’t go down seams.'),
             ],
             knots: [
                 seen('The tally is a cord with three knots. The first is wound with marsh reed. The second is stiff with pier tar. The third has pale terrace clay ground into it, still damp.'),
@@ -258,6 +259,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         offer: [
             haizumi('You’re the reason my ore carts are late. The Rime Gate has been shut since you crossed the fields, and nothing comes up from the forest. I test what comes out of this mountain. I can’t test what doesn’t arrive.'),
             haizumi('The warden froze the gate himself. I can tell you what his frost stands up to and what it doesn’t. Measuring things is what I’m good at.'),
+            haizumi('If you mean to cross for Twin Ward, practice while the gate’s still shut. Take your pick to the Wind Register, your fishing kunai to the shallows below my house, and your kama to the brambles by the gate.'),
         ],
         stages: {
             assay: [

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { PET_EXPEDITION_ROUTES } from '../../shared/pet-expedition-contract.js';
 import { canPlayerReceiveMission } from './_eligibility.js';
 import { pickDailyMissions, getMissionPool, pickNewbieMissions, pickDailyMissionsForPlayer } from './_pool.js';
 
@@ -82,7 +83,7 @@ describe('pickDailyMissionsForPlayer eligibility filtering', () => {
         }
     });
 
-    it('players without pets cannot receive pet-training missions', () => {
+    it('players without pets cannot receive pet missions even with the expedition system open', () => {
         const picks = pickDailyMissionsForPlayer({
             profession: 'petTamer',
             playerName: 'no-pet',
@@ -91,8 +92,23 @@ describe('pickDailyMissionsForPlayer eligibility filtering', () => {
             context: { systems: { expedition: true } },
             count: 8,
         });
-        assert.ok(picks.length > 0);
-        assert.equal(picks.some((pick) => pick.kind === 'pet-tamer-pet-train'), false);
+        assert.deepEqual(picks, []);
+    });
+
+    it('issues the expedition daily only when at least one pet can start a qualifying route', () => {
+        const scoutLevel = PET_EXPEDITION_ROUTES.scout.requiredLevel;
+        const ruinsLevel = PET_EXPEDITION_ROUTES.ruins.requiredLevel;
+        const kindsAt = (...levels: number[]) => new Set(pickDailyMissionsForPlayer({
+            profession: 'petTamer',
+            playerName: 'tamer',
+            dateKey: '2026-12-05',
+            character: { level: 30, profession: 'petTamer', professionRank: 5, pets: levels.map(level => ({ level })) },
+            count: 8,
+        }).map(pick => pick.kind));
+        assert.deepEqual([...kindsAt(scoutLevel - 1)], ['pet-tamer-pet-train']);
+        assert.ok(kindsAt(scoutLevel).has('pet-tamer-expeditions'));
+        assert.ok(!kindsAt(ruinsLevel - 1).has('pet-tamer-long-expeditions'));
+        assert.ok(kindsAt(scoutLevel, ruinsLevel).has('pet-tamer-long-expeditions'));
     });
 
     it('players without PvP unlock cannot receive Vanguard missions', () => {

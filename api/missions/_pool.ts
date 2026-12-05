@@ -6,6 +6,7 @@
 // advancing a stored mission.
 
 import { canPlayerReceiveMission, type MissionEligibility, type MissionEligibilityContext } from './_eligibility.js';
+import type { PetExpeditionType } from '../../shared/pet-expedition-contract.js';
 
 export type Profession = 'healer' | 'vanguard' | 'petTamer';
 
@@ -41,10 +42,11 @@ const vanguard = (minProfessionRank = 1): MissionEligibility => ({
     requiresPvpUnlocked: true,
     ...(minProfessionRank > 1 ? { minProfessionRank } : {}),
 });
-const tamerExpedition = (minProfessionRank = 1): MissionEligibility => ({
+const tamerExpedition = (minProfessionRank = 1, requiredExpeditionRoute: PetExpeditionType = 'scout'): MissionEligibility => ({
     requiredProfession: 'petTamer',
     minLevel: 13,
     requiredSystem: 'expedition',
+    requiredExpeditionRoute,
     ...(minProfessionRank > 1 ? { minProfessionRank } : {}),
 });
 const tamerPetTraining = (minProfessionRank = 1): MissionEligibility => ({
@@ -84,8 +86,8 @@ const PET_TAMER_POOL: MissionTemplate[] = [
     { templateId: 'tamer-short-walk', profession: 'petTamer', kind: 'pet-tamer-expeditions', name: 'Short Walk', description: 'Complete 1 expedition.', target: 1, xpReward: 30, eligibility: tamerExpedition() },
     { templateId: 'tamer-routine-patrol', profession: 'petTamer', kind: 'pet-tamer-expeditions', name: 'Routine Patrol', description: 'Complete 2 expeditions.', target: 2, xpReward: 50, eligibility: tamerExpedition() },
     { templateId: 'tamer-busy-day', profession: 'petTamer', kind: 'pet-tamer-expeditions', name: 'Busy Day', description: 'Complete 3 expeditions.', target: 3, xpReward: 75, eligibility: tamerExpedition(2) },
-    { templateId: 'tamer-long-haul', profession: 'petTamer', kind: 'pet-tamer-long-expeditions', name: 'Long Haul', description: 'Complete 1 expedition of 4 hours or more.', target: 1, xpReward: 100, eligibility: tamerExpedition(2) },
-    { templateId: 'tamer-deep-dive', profession: 'petTamer', kind: 'pet-tamer-long-expeditions', name: 'Deep Dive', description: 'Complete 2 expeditions of 4 hours or more.', target: 2, xpReward: 150, eligibility: tamerExpedition(4) },
+    { templateId: 'tamer-long-haul', profession: 'petTamer', kind: 'pet-tamer-long-expeditions', name: 'Long Haul', description: 'Complete 1 expedition of 4 hours or more.', target: 1, xpReward: 100, eligibility: tamerExpedition(2, 'ruins') },
+    { templateId: 'tamer-deep-dive', profession: 'petTamer', kind: 'pet-tamer-long-expeditions', name: 'Deep Dive', description: 'Complete 2 expeditions of 4 hours or more.', target: 2, xpReward: 150, eligibility: tamerExpedition(4, 'ruins') },
     { templateId: 'tamer-coach', profession: 'petTamer', kind: 'pet-tamer-pet-train', name: 'Coach', description: 'Claim 2 pet training sessions.', target: 2, xpReward: 60, eligibility: tamerPetTraining() },
     { templateId: 'tamer-conditioning', profession: 'petTamer', kind: 'pet-tamer-pet-train', name: 'Conditioning', description: 'Claim 4 pet training sessions.', target: 4, xpReward: 100, eligibility: tamerPetTraining(3) },
     { templateId: 'tamer-marathon', profession: 'petTamer', kind: 'pet-tamer-expeditions', name: 'Marathon', description: 'Complete 5 expeditions.', target: 5, xpReward: 150, eligibility: tamerExpedition(5) },
