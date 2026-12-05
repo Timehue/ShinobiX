@@ -1659,6 +1659,13 @@ const TEMPEST_CROWN_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 2 *
 // gzip gate is unchanged. Both steps were measured from the Keeper's Path ceiling, so
 // this one stacks on the Tempest Crown step. Revert this line to drop it.
 const ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 10 * 1024;
+// Owner-approved 2026-12-04 ("trim then raise if needed"). The Hollow Gate depth tiers
+// (deep stair to floor 20, weekly affix, Deepest Floor boards) and the one tower hub
+// (Endless Tower in the Battle Towers lobby, the Spire board) took the branch to
+// 10,022,465 B with the CI build env, 14,294 B over. A trim pass found nothing left:
+// every pure-literal lazy table is already packed and dead CSS was used up earlier.
+// Allow 16 KiB. The startup gzip gate is unchanged. Revert this line to drop it.
+const HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES = ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES + 16 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1668,7 +1675,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
-    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES,
+    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
