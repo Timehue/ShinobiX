@@ -2880,7 +2880,8 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
             actor.stamina = Math.max(0, actor.stamina - st);
             spendPoison(session, actor, ck, st, session.round);
             if (Number(jm.cooldown ?? 0) > 0) setSafeRecordValue(actor.cooldowns, action.jutsuId, Number(jm.cooldown));
-            session.log.push(`${actor.name} uses ${jm.name ?? 'a body flicker'} — flickers to hex ${tile}.`);
+            // The Tower grid labels tiles row:column ("Tile 4:7"); the log names the same tile, not the raw index.
+            session.log.push(`${actor.name} uses ${jm.name ?? 'a body flicker'} — flickers to Tile ${Math.floor(tile / session.map.width) + 1}:${(tile % session.map.width) + 1}.`);
             if (dashesOntoBuffTile) {
                 layOccupantTowerTile(session, actor, action.jutsuId, jm, tile, cost);
             } else if (String(jm.method ?? 'SINGLE').toUpperCase() === 'AOE_CIRCLE') {

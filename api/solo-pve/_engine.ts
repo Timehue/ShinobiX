@@ -1232,7 +1232,8 @@ function applyJutsuAction(session: SoloPveSession, side: SoloPveSide, action: Ex
 
     if (plan.move) {
         setFighter(session, side, { ...fighter(session, side), pos: plan.targetTile! });
-        session.log.push(`${self.name} dashes to hex ${tile}.`);
+        // The grid labels tiles from 1 ("Tile 56"); the log names the same tile, not the 0-based index.
+        session.log.push(`${self.name} dashes to Tile ${plan.targetTile! + 1}.`);
         if (plan.createsGroundEffect && plan.groundKind === 'occupant') {
             addOccupantTile(session, side, jutsu, plan);
         } else if (plan.createsGroundEffect) {

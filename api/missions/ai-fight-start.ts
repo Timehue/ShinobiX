@@ -70,7 +70,7 @@ import {
     WANDERER_ENCOUNTER_COOLDOWN_MS,
     withWandererUseState,
 } from '../sector/_wanderer-encounter.js';
-import { sectorPlace } from '../../shared/sector-geo.js';
+import { sectorName, sectorPlace } from '../../shared/sector-geo.js';
 import { coastSectorName } from '../../shared/coast-world.js';
 import { STORY_VILLAGE_BIOMES } from '../story/_authoritative-story-combat.js';
 
@@ -244,6 +244,10 @@ async function sealAiFightEncounter(
             // and the sectorless Apex hunt have none and stay weatherless.
             const sky = await sealedSectorWeather(worldSpec ? worldSpec.context.sector : genericAuthority?.sector, now);
             const locationLabel = worldSpec && coastSectorName(worldSpec.context.sector);
+            // An Explore ambush or a sector raid keeps its generic board and sky, but the header names
+            // the sector it was found in (a Coast or a main-world place) instead of falling back to "Central Lands".
+            const genericLocationLabel = !worldSpec && genericAuthority?.sector !== undefined
+                ? coastSectorName(genericAuthority.sector) ?? sectorName(genericAuthority.sector) : undefined;
             const session = buildSoloPveAiEncounter({
                 playerName,
                 save,
@@ -251,6 +255,7 @@ async function sealAiFightEncounter(
                 sessionId,
                 now,
                 ...(scaling ? { scaling } : {}),
+                ...(genericLocationLabel ? { locationLabel: genericLocationLabel } : {}),
                 // Generic fights keep their central board, and only the sky is added.
                 environment: worldSpec ? { ...worldSpec.environment, ...sky } : { biome: 'central', ...sky },
                 ...(worldSpec ? {

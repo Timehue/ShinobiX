@@ -29,6 +29,7 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
     const buildingsInSector=(id:number)=>Object.values(api.details).filter(detail=>detail.building.sector===id).map(detail=>detail.building);
     const[opened,setOpened]=useState<BuildingCounterRequest|null>(null),[tab,setTab]=useState<Tab>('welcome'),[now,setNow]=useState(serverNow);
     const[materials,setMaterials]=useState<{rows:BuildingMaterialRow[];recipeId?:string}|null>(null),[destination,setDestination]=useState<BuildingPoint>();
+    const[resumeRepair,setResumeRepair]=useState<{buildingId:string;target:BuildingPoint}|null>(null);
     const anchor=useRef<HTMLSpanElement>(null),[hudHost,setHudHost]=useState<HTMLElement|null>(null);
     useLayoutEffect(()=>{setHudHost(anchor.current?.closest<HTMLElement>('main.tile-scene')??null);},[]);
     const walkRef=useRef(walk);useEffect(()=>{walkRef.current=walk;},[walk]);
@@ -62,11 +63,26 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
     const fallbackThreshold=opened?.entrance?{...opened.entrance,label:'Public threshold',description:''}:undefined;
     const needsAtlas=(target:BuildingPoint)=>target.sector!==sector&&(!directRoadWalking||target.sector===99);
     const approach=(target:BuildingPoint)=>{setOpened(null);setMaterials(null);if(needsAtlas(target)){onAtlas?.();return;}setDestination(target);};
+    // "Choose repair materials" from outside counter range walks Rill over; reopen the picker on arrival.
+    // Another dialog opening on the way, or a minute passing, drops the request.
+    const detailsRef=useRef(api.details);useEffect(()=>{detailsRef.current=api.details;},[api.details]);
+    useEffect(()=>{
+        if(!resumeRepair)return;
+        const {buildingId,target}=resumeRepair,until=Date.now()+60_000;
+        const id=window.setInterval(()=>{
+            const at=position?.current;
+            if(Date.now()>until||(!destination&&document.querySelector('[aria-modal=true],dialog[open]'))){setResumeRepair(null);return;}
+            if(at?.sector!==target.sector||Math.abs(at.col-target.tile%12)+Math.abs(at.row-Math.floor(target.tile/12))>.8)return;
+            const rows=detailsRef.current[buildingId]?.materials;
+            setResumeRepair(null);setOpened({buildingId});setTab('repair');if(rows)setMaterials({rows});
+        },250);
+        return()=>clearInterval(id);
+    },[resumeRepair,position,destination]);
     const action=async(input:Omit<BuildingAction,'requestId'|'buildingId'>)=>{
         if(!selected)return false;const ok=await api.act({...input,buildingId:selected.id});if(ok)setMaterials(null);return ok;
     };
     const begin=(service:'repair'|'courier'|'watch'|'intelligence'|'festival'|'tea', practice?: BuildingWorkOrder['practice'])=>{
-        if(!threshold||!near(threshold)){if(threshold)approach(threshold);return;}
+        if(!threshold||!near(threshold)){if(threshold){approach(threshold);if(service==='repair'&&selected&&position&&!needsAtlas(threshold))setResumeRepair({buildingId:selected.id,target:threshold});}return;}
         if(service==='repair'&&detail){setMaterials({rows:detail.materials});return;}
         void action({action:service==='tea'?'tea':'begin',service,...(practice ? {choice:practice} : {})}).then(ok=>{if(ok)setTab('work');});
     };
@@ -127,6 +143,7 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                             <><progress value={n} max={BUILDING_RESTORATION_TARGETS[2]}/><p>{n} completed orders · restoration stages at 4, 12 and 24.{detail.shared.intactUntil?` Standing until ${new Date(detail.shared.intactUntil).toLocaleString()}.`:''}</p></>)(selected?.kind==='ruin'?detail.shared.cycleRepairs??0:detail.shared.repairs)}</div>
                         <p>Each completed order pays <b>{BUILDING_REPAIR_REWARDS.ryo} ryo</b>. Every {BUILDING_REPAIR_REWARDS.boneCharms.repairs} personal repairs earn <b>{BUILDING_REPAIR_REWARDS.boneCharms.amount} bone charms</b>. Every {BUILDING_REPAIR_REWARDS.fateShards.repairs} personal repairs earn <b>{BUILDING_REPAIR_REWARDS.fateShards.amount} fate shards</b>. No daily repair cap or weekly shard limit. Keep repairing while you have the required materials.</p>
                         <p>{progress.repairs} lifetime repairs · {progress.repairsToday} today. {detail.standing.repairCount} of your orders {selected?.kind==='ruin'?'worked on this ruin.':'maintain this frontage. After restoration, orders maintain the public shelter.'}</p>
+                        {detail.materials.length>0&&<><p>Each order needs:</p><CraftIngredientChecklist rows={buildingIngredientChecklist(detail.materials)}/></>}
                         <button type="button" disabled={api.busy||!service?.available} onClick={()=>begin('repair')}>Choose repair materials</button>
                         {detail.shared.contributors.length>0&&<details><summary>The public work roll · leading 20</summary>{detail.shared.contributors.map(c=><p key={c.name}>{c.name} · {c.repairs} orders</p>)}</details>}
                     </>}
