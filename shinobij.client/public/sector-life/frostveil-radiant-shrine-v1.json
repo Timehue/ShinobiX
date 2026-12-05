@@ -39,17 +39,18 @@
     }
   ],
   "changedOutside": 0,
-  "baseSha256": "a7f5e1bb0d55066d1f158b53c865372b6cefb511e1127c808672168a80afbd08",
+  "baseSha256": "c1e3f0bf850c569ce9a24e78a436b816838f39e4044d5235be41bedffd4961ed",
   "sourceHashes": {
     "unlit": "842da10b0c35db98b0dbbbe8e66b5bd09daed63f9605541f688e122237af8ac0",
     "lit": "12c74f95fecfae1cd4032ee3716d2c8c56e34f9ac684e847628e8e68982bab17"
   },
-  "deliveredSha256": "5e4380b67f2d3908277394b1a4fc740c17c8c28fd2c12c124ee4878d65bc2df5",
-  "bytes": 248062,
+  "deliveredSha256": "850c64804b4b23297d13c71d5e171b3e25e574bdf472e52f3b76d12307fa7f90",
+  "bytes": 242396,
   "prompts": "output/living-world/regional-shrine-image-prompts.json",
   "visualReview": "passed: full-floor and actual desktop/phone scene review; authored keeper/visitor posts leave the painted lamps and walking approach clear",
   "evidence": [
     "output/living-world/browser/desktop-regional-shrine-frostveil-radiant.png",
     "output/living-world/browser/phone-regional-shrine-frostveil-radiant.png"
-  ]
+  ],
+  "strongholdSourceSha256": "5253e2fa9c5813564291de123d6744870e5c054c9669a9b2fe2243139d2f6aca"
 }

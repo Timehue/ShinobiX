@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { sectorRoadRoutes } from './sector-road-routes.mjs';
 import { standingStructureTiles } from '../shared/sector-buildings.ts';
 
-export const GUIDE_COLORS = { '.': '#ccd0bf', '=': '#dbb989', '#': '#454951', T: '#365e42', '~': '#427485', B: '#bd85be' };
+export const GUIDE_COLORS = { '.': '#ccd0bf', '=': '#dbb989', '#': '#454951', T: '#365e42', '~': '#427485', B: '#bd85be', P: '#795640' };
 /** A placed road-place building (not painted into the floor) on its solid tiles. */
 export const STRUCTURE_GUIDE_COLOR = '#9a6b45';
 

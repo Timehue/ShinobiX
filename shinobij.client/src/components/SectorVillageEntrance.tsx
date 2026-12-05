@@ -1,6 +1,7 @@
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
 import { openBuildingCounter } from '../lib/sector-building-counter';
 import { isNpcVillage } from "../../../shared/npc-village";
+import { SECTOR_GRID_WIDTH } from "../../../shared/sector-walk-mask";
 
 /** The existing town admission flow remains owned by WorldMap. */
 export function SectorVillageEntrance({ sector, village, present, onEnter }: {
@@ -13,10 +14,15 @@ export function SectorVillageEntrance({ sector, village, present, onEnter }: {
     // village raid (its shinobi are fought in the field and in sector and
     // village wars), so its gate opens the public counter only.
     const closed = isNpcVillage(entrance.name);
-    const footprint = layout.mask.flatMap((row, y) => [...row].flatMap((cell, x) => cell === 'B' ? [y * 12 + x] : [])).join(' ');
+    const tileWidth = 100 / SECTOR_GRID_WIDTH;
+    const gateCol = entrance.approach % SECTOR_GRID_WIDTH;
+    const gateRow = Math.floor(entrance.approach / SECTOR_GRID_WIDTH);
+    // Canvas taps on painted roofs still find the village. The DOM button
+    // occupies just the gate so residents in the surrounding streets can be tapped.
+    const footprint = layout.mask.flatMap((row, y) => [...row].flatMap((cell, x) => cell === 'B' ? [y * SECTOR_GRID_WIDTH + x] : [])).join(' ');
     return <button type="button" className="sector-village-entrance"
         data-footprint={footprint}
-        style={{ left: `${entrance.left}%`, top: `${entrance.top}%`, width: `${entrance.width}%` }}
+        style={{ left: `${(gateCol + 0.5) * tileWidth}%`, top: `${(gateRow + 0.5) * tileWidth}%`, width: `${tileWidth}%` }}
         disabled={!present} onClick={() => closed
             ? openBuildingCounter({buildingId:`village-${sector}`,entrance:{sector,tile:entrance.approach},restriction:`${entrance.name} admits no outsiders.`})
             : home

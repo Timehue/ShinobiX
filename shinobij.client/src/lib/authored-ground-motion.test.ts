@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lifeActorsAt } from "../../../shared/sector-life";
+import { LIFE_ROAD_CREWS } from "../../../shared/sector-life-routines";
 import { lifeActorPosition } from "../../../shared/sector-life-motion";
 import { WORLD_DAY_MS, WORLD_HOUR_MS } from "../../../shared/world-clock";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
@@ -27,7 +28,9 @@ test("a 720ms-late callback catches authored training motion up before the share
         return { col: pose.col, row: pose.row };
     });
     const expected = targets.map(targetAt => targetAt(sampleAt));
-    assert.deepEqual(expected.map(pose => pose.row), [5, 5], "sample must fall inside the authored row-5 hold");
+    const practiceTiles = LIFE_ROAD_CREWS[9]!.training!;
+    assert.deepEqual(expected, practiceTiles.map(tile => ({ col: tile % 12, row: Math.floor(tile / 12) })),
+        "both scouts must be holding on their authored practice tiles at the sample time");
 
     const states = actors.map(actor => ({ col: actor.restTile % 12, row: Math.floor(actor.restTile / 12) }));
     const navigators = actors.map(() => createSectorNavigator());

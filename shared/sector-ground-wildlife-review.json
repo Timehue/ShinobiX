@@ -60,7 +60,7 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s32.webp",
-          "sha256": "07088d98ee722075a32f245585d3c9c63915cbb0be28a61b558e1aefefea62b5"
+          "sha256": "637f24419e2e4da9f38cf6096661f6ee0b7bcd6d12b94f089e598b840ff52a16"
         }
       ]
     },
@@ -82,7 +82,7 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s19.webp",
-          "sha256": "53ddc52139cc73e0d74930db93236563a6b382b46bef65d5aa0cdc555d9e9954"
+          "sha256": "12ef364f24666e047a36011fb96c654993d2ac99feaa278ce37b80bb3a373e74"
         }
       ]
     },
@@ -104,7 +104,7 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s46.webp",
-          "sha256": "65ef4f54bf00b7ec10432bf3f54d6976df195c564660dc77955c763e0fd6f153"
+          "sha256": "472fd32ff671b011c260345c25671feca4a9b2a7da38127ff3bb71fab7502d45"
         }
       ]
     },
@@ -126,19 +126,19 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s42.webp",
-          "sha256": "4690023a96dcbde3354e0d23543a977b4131deaf11401d89482a3a276f909060"
+          "sha256": "e80f50631434a164a2e43190c7c93665f1116280344ae864713fb2e149fd0c4f"
         },
         {
           "file": "shinobij.client/public/sector-life/heartwood-dormant-shrine-v1.webp",
-          "sha256": "466955b013dc1728641f23b312b83c7b8a42553562739f0e7a7ab8993eeafeaf"
+          "sha256": "330b65fa97db4e3897c7ab04c72c3e353b74ea789e468a47fd54c82dcd11c7b7"
         },
         {
           "file": "shinobij.client/public/sector-life/heartwood-supported-shrine-v1.webp",
-          "sha256": "69b627a664b3f9efbbb7a73845da3175e31f0674cc4eca214dd03b88003c7264"
+          "sha256": "c508f3e347440267b85d991cbc8a5ef6b96594bceb5b96694074620f26203c96"
         },
         {
           "file": "shinobij.client/public/sector-life/heartwood-radiant-shrine-v1.webp",
-          "sha256": "7ccbc2412131c5724a35f9f2b375657fba9ae0d4ab1941b55f4056f5f92b76b8"
+          "sha256": "22103315a11671a9ee21d5f2d4e3f77752e58c810557096249e776ca502f5b68"
         }
       ]
     },
@@ -160,7 +160,7 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s28.webp",
-          "sha256": "f5a5b36ef70cb0cb3bc916d92f08e8516d1197cbddd3cef4426a04efec92ceae"
+          "sha256": "42a5cbcd063e32536bd3676c04839b93dcf9e87812c12d2d5cbaceae80965f3a"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "surfaces": [
         {
           "file": "shinobij.client/public/sector-map/s38.webp",
-          "sha256": "dd9fd18478093980eb14339f9c44347b248042479d46f1aaa7a942e5852c5f5b"
+          "sha256": "6f2d4d67c714117b2f21107ce5fd018a51325c699bf53340e6eeb45411dc2e8d"
         }
       ]
     }

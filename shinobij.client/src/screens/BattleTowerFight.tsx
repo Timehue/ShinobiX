@@ -4,6 +4,7 @@ import { towerRoundPresentation } from "../lib/tower-round-presentation";
 import { ClanBossGuardBanner } from '../components/ClanBossGuardBanner';
 import { clanBossGuardMultiplier } from '../../../shared/clan-boss-guard';
 import { TowerResultHeader } from "../components/TowerResultHeader";
+import { TowerBossBurst } from "../components/TowerBossBurst";
 import { clanBossOutcomeLog } from "../../../shared/clan-boss-operation";
 import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { sealedPetSummonApCost } from "../../../shared/pet-summon";
@@ -114,7 +115,7 @@ import arenaFloorShadow from "../assets/towers/battlefield/shadow-v1.webp";
 type Mode = "idle" | "move" | "dash" | "attack" | "jutsu" | "weapon" | "heal" | "clear" | "cleanse" | "item" | "summon" | "disrupt";
 /** A VFX plate in flight on the board. `target` is the anchoring actor's id
  *  (absent for a purely tile-anchored plate). */
-type TowerCombatVfx = { id: string; target?: string; spec: CombatVfxSpec };
+type TowerCombatVfx = { id: string; target?: string; spec: CombatVfxSpec; bossBurst?: NonNullable<TowerSession["vfx"]>[number]["bossBurst"] };
 type TowerImpactFloater = { id: string; tile: number; label: string; kind: "damage" | "heal" | "shield" | "status" };
 type TowerActionForecast = {
     title: string;
@@ -720,6 +721,7 @@ export function BattleTowerFight({
         const mapped = plates.map((plate, i) => ({
             id: `${plate.target ?? "tile"}-vfx-${seq}-${i}`,
             target: plate.target,
+            bossBurst: plate.bossBurst,
             spec: safeCombatVfxSpec({
                 key: plate.key,
                 target: plate.anchor,
@@ -730,8 +732,10 @@ export function BattleTowerFight({
         }));
         // Collapse plates that would land on the same tile (a hit plus its
         // ward reaction, several DoTs ticking together). Mirrors PvP/solo PvE.
-        const deduped = dedupeCombatVfx(mapped, (fx) =>
+        const deduped = dedupeCombatVfx(mapped, (fx) => fx.bossBurst ? fx.id :
             combatVfxAnchorKey(fx.spec, session.actors.find(a => a.id === fx.target)?.pos ?? -1));
+        // Keep the boss cast visible when round-end ticks fill the lite effect budget.
+        deduped.sort((a, b) => Number(!!a.bossBurst) - Number(!!b.bossBurst));
         setCombatVfx((existing) => [...existing, ...deduped].slice(liteFx ? -6 : -14));
         const lifetime = Math.max(...deduped.map((fx) => fx.spec.durationMs), 900);
         // Not the effect's cleanup: the next batch re-runs this effect, and a
@@ -750,6 +754,10 @@ export function BattleTowerFight({
     // share one stylesheet (.pvp-combat-vfx / .pvp-vfx-* in battle-skin.css).
     const renderCombatVfx = (fx: TowerCombatVfx) => {
         const footprint = (fx.spec.tiles ?? []).filter((tile) => tile >= 0 && tile < w * h);
+        if (fx.bossBurst?.impactTiles.length) {
+            return <TowerBossBurst key={fx.id} element={fx.bossBurst.element} source={tileCenter(fx.bossBurst.sourceTile)}
+                footprint={footprint.map(tileCenter)} targets={fx.bossBurst.impactTiles.map(tileCenter)} lite={liteFx} />;
+        }
         const tiles = fx.spec.persistent ? footprint : footprint.slice(0, liteFx ? 7 : 14);
         const anchored = session.actors.find(a => a.id === fx.target);
         const centers = tiles.length

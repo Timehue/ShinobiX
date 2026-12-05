@@ -97,39 +97,40 @@ function Fighter({ pet, paused, turn, take, move, onReady, careCue, baselineCare
     </group><PetCollarAura collarId={collarId} timeline={elapsed} /></>;
 }
 
-export const PetYardModelStage = memo(function PetYardModelStage({ pet, paused, turn, take, move, onFail, careCue, appearance, collarId }: {
+export const PetYardModelStage = memo(function PetYardModelStage({ pet, paused, turn, take, move, onFail, careCue, appearance, collarId, onRevealReady }: {
     pet: Pet; paused: boolean; turn: number; take: number; move?: TacticsMove; onFail: () => void;
-    careCue?: PetCareCue; appearance: PetAppearancePreview; collarId: string;
+    careCue?: PetCareCue; appearance: PetAppearancePreview; collarId: string; onRevealReady?: () => void;
 }) {
     const [ready, setReady] = useState(false);
-    const onReady = useCallback(() => setReady(true), []);
+    const onReady = useCallback(() => { setReady(true); onRevealReady?.(); }, [onRevealReady]);
     const config = petCloseupPresentationModel(pet);
     const [baselineCareSerial] = useState(careCue?.serial ?? 0);
     useEffect(() => { if (!config) onFail(); }, [config, onFail]);
     if (!config) return null;
     return <>
-        {!ready && <p className="pet-yard-inspector-loading" role="status">Loading companion…</p>}
-        <Canvas frameloop="demand" dpr={1} shadows={false} gl={{ antialias: false, powerPreference: 'low-power' }}
-            camera={{ position: [0, 1.65, 6.7], fov: 36 }}
+        {!ready && !onRevealReady && <p className="pet-yard-inspector-loading" role="status">Loading companion…</p>}
+        <Canvas frameloop="demand" dpr={onRevealReady ? [1, 1.5] : 1} shadows={false}
+            gl={{ antialias: Boolean(onRevealReady), alpha: true, powerPreference: 'low-power' }}
+            camera={{ position: [0, 1.65, 6.7], fov: onRevealReady ? 27 : 36 }}
             onCreated={({ camera, gl }) => {
                 camera.lookAt(0, 1, 0);
                 gl.domElement.addEventListener('webglcontextlost', onFail, { once: true });
             }}>
             <RendererRetirement />
             <PreviewClock paused={paused} />
-            <color attach="background" args={['#111b26']} />
+            {!onRevealReady && <color attach="background" args={['#111b26']} />}
             <ambientLight intensity={1.65} />
             <directionalLight position={[3, 5, 4]} intensity={2} />
             <Suspense fallback={null}><Fighter pet={pet} paused={paused} turn={turn} take={take} move={move} careCue={careCue}
                 baselineCareSerial={baselineCareSerial} appearance={appearance} collarId={collarId} onReady={onReady} /></Suspense>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.02, 0]}>
+            {!onRevealReady && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.02, 0]}>
                 <circleGeometry args={[1.4, 32]} /><meshBasicMaterial color="#263242" />
-            </mesh>
+            </mesh>}
         </Canvas>
     </>;
 }, (previous, next) => previous.paused === next.paused && previous.turn === next.turn && previous.take === next.take
     && previous.move === next.move && previous.careCue === next.careCue && previous.appearance === next.appearance
-    && previous.collarId === next.collarId && previous.onFail === next.onFail
+    && previous.collarId === next.collarId && previous.onFail === next.onFail && previous.onRevealReady === next.onRevealReady
     // Server polling can replace a pet object without changing its model. Care
     // and equipment cues are separate props, so those actions still redraw.
     && previous.pet.id === next.pet.id && previous.pet.templateId === next.pet.templateId

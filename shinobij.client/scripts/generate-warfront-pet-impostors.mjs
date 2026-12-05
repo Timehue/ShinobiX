@@ -9,6 +9,7 @@
  *   node scripts/generate-warfront-pet-impostors.mjs
  *   node scripts/generate-warfront-pet-impostors.mjs --check
  *   node scripts/generate-warfront-pet-impostors.mjs --manifest-only [--check]
+ *   node --import tsx scripts/generate-warfront-pet-impostors.mjs --capture-front [--check]
  */
 import { createHash } from "node:crypto";
 import { petImpostorVertexColor } from "./lib/pet-impostor-vertex-color.mjs";
@@ -37,9 +38,10 @@ const tsUrlManifestPath = resolve(clientRoot, "src/generated/pet-warfront-impost
 
 const REVISION = "20260902-warfront-impostor-v1";
 const EXPECTED_SOURCE_COUNT = 161;
-const CELL_SIZE = 128;
+const captureFront = process.argv.includes("--capture-front");
+const CELL_SIZE = captureFront ? 256 : 128;
 const COLUMNS = 4;
-const ROWS = 4;
+const ROWS = captureFront ? 1 : 4;
 const ATLAS_WIDTH = CELL_SIZE * COLUMNS;
 const ATLAS_HEIGHT = CELL_SIZE * ROWS;
 const TEXTURE_SAMPLE_SIZE = 512;
@@ -64,7 +66,7 @@ const FRAMES = Object.freeze([
     { clip: "death", progress: 0.6 },
     { clip: "death", progress: 0.95 },
     { clip: "cast", progress: 0.55 },
-]);
+].slice(0, COLUMNS * ROWS));
 
 const CRITICAL_SOURCE_URLS = new Set([
     "/pet-models/roster/mythic-0.glb",
@@ -220,7 +222,7 @@ function sampleAnimatedFrame(scene, mixer, clip, progress, descriptors) {
     return sampled;
 }
 
-const cameraTowardViewer = new Vector3(1, 0.72, 0.34).normalize();
+const cameraTowardViewer = (captureFront ? new Vector3(0, 0.10, 1) : new Vector3(1, 0.72, 0.34)).normalize();
 const screenRight = new Vector3().crossVectors(new Vector3(0, 1, 0), cameraTowardViewer).normalize();
 const screenUp = new Vector3().crossVectors(cameraTowardViewer, screenRight).normalize();
 const lightDirection = new Vector3(0.35, 0.9, 0.48).normalize();
@@ -390,8 +392,9 @@ function rasterizeFrame(descriptors, sampled, frame) {
     return { cell, triangles, occupiedPixels };
 }
 
-async function buildAtlas(lodPath) {
+async function buildAtlas(lodPath, yaw = 0) {
     const [gltf, materialTextures] = await Promise.all([loadThreeGltf(lodPath), loadMaterialTextures(lodPath)]);
+    gltf.scene.rotation.y += yaw;
     const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
     for (const frame of FRAMES) invariant(clips.has(frame.clip), `${lodPath}: missing authored clip ${frame.clip}`);
     const descriptors = collectMeshDescriptors(gltf.scene, materialTextures, gltf.parser.associations);
@@ -421,7 +424,7 @@ async function buildAtlas(lodPath) {
     }
     mixer.stopAllAction();
     const webp = await sharp(atlas, { raw: { width: ATLAS_WIDTH, height: ATLAS_HEIGHT, channels: 4 } })
-        .webp({ lossless: true, effort: 6 })
+        .webp(captureFront ? { quality: 90, alphaQuality: 100, effort: 4 } : { lossless: true, effort: 6 })
         .toBuffer();
     const webpMetadata = await sharp(webp).metadata();
     invariant(
@@ -526,6 +529,23 @@ if (criticalOnly && !modelFilter) invariant(selected.length === CRITICAL_SOURCE_
 
 const results = [];
 const startedAt = performance.now();
+if (captureFront) {
+    const { petCombatModel } = await import("../src/lib/pet-3d-models.ts");
+    const { petCaptureFacing } = await import("../src/lib/pet-capture-facing.ts");
+    for (const source of selected) {
+        const id = source.sourceUrl.split("/").at(-1).slice(0, -4);
+        const model = petCombatModel({ id, evolutionStage: 0, rarity: "standard" });
+        invariant(model?.visualId === id, `Missing capture model for ${id}`);
+        const lodPath = lodPathFromUrl(source.lodUrl);
+        invariant(sha256(await readFile(lodPath)) === source.lodSha256, `${id}: certified LOD hash changed`);
+        const built = await buildAtlas(lodPath, model.yawOffset + petCaptureFacing(id));
+        const path = resolve(publicRoot, "pet-capture", `${id}.webp`);
+        if (checkOnly) invariant((await readFile(path)).equals(built.webp), `Stale capture artwork for ${id}`);
+        else await writeStable(path, built.webp);
+    }
+    console.log(`[pet-capture] ${checkOnly ? 'checked' : 'rendered'} ${selected.length} front-facing idle strips`);
+    process.exit(0);
+}
 for (const [index, source] of selected.entries()) {
     const lodPath = lodPathFromUrl(source.lodUrl);
     const lodBytes = await readFile(lodPath);

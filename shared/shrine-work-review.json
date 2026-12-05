@@ -26,23 +26,23 @@
   "floors": [
     {
       "file": "shinobij.client/public/sector-life/heartwood-rest-stop-v1.webp",
-      "sha256": "5c6b769560de3cb9109370fabd27d5b2c24620c8439fe42c52da1b8805b02798"
+      "sha256": "b2c1dbca0d36ca3891d1868ca1e98e42dade8cc3478d8857234e14ac0acdf7ad"
     },
     {
       "file": "shinobij.client/public/sector-life/heartwood-dormant-shrine-v1.webp",
-      "sha256": "466955b013dc1728641f23b312b83c7b8a42553562739f0e7a7ab8993eeafeaf"
+      "sha256": "330b65fa97db4e3897c7ab04c72c3e353b74ea789e468a47fd54c82dcd11c7b7"
     },
     {
       "file": "shinobij.client/public/sector-life/heartwood-left-lamp-v1.webp",
-      "sha256": "cd66a33e7df0a0fdd9380576a8dfb33e3d5410aef8f4ed1d89448e05a3d102ce"
+      "sha256": "ff85ccec29a41109276b8342177aecf50936d10c6017cce353dc0ebf16a7056d"
     },
     {
       "file": "shinobij.client/public/sector-life/heartwood-supported-shrine-v1.webp",
-      "sha256": "69b627a664b3f9efbbb7a73845da3175e31f0674cc4eca214dd03b88003c7264"
+      "sha256": "c508f3e347440267b85d991cbc8a5ef6b96594bceb5b96694074620f26203c96"
     },
     {
       "file": "shinobij.client/public/sector-life/heartwood-radiant-shrine-v1.webp",
-      "sha256": "7ccbc2412131c5724a35f9f2b375657fba9ae0d4ab1941b55f4056f5f92b76b8"
+      "sha256": "22103315a11671a9ee21d5f2d4e3f77752e58c810557096249e776ca502f5b68"
     }
   ],
   "floorChanges": 0,

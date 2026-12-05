@@ -13,7 +13,7 @@ import { warmWorldFloors, worldFloorSource, worldTerrainSource } from './world-f
 type Fixture = { renderer: ReturnType<typeof createContinuousWorldRenderer>; canvas: { clientWidth: number }; images: { src: string; onload: (() => void) | null; onerror?: (()=>void)|null; complete:boolean;naturalWidth:number }[];
     counts: { paints: number; tilePaints: number; blits: number; canvases: number; scuffs:number; boots:number };
     /** Image sources drawn onto offscreen (floor and tile) canvases, in order. */
-    drawn: string[] };
+    drawn: string[]; sampled: string[] };
 /**
  * A renderer on fake canvases: `paints` counts screen repaints, `tilePaints` cached-tile rasters,
  * `blits` tiles copied to screen, `canvases` every offscreen canvas created. An image whose
@@ -29,10 +29,14 @@ function harness(run: (fixture: Fixture) => void, options: { chunks?: { sector: 
         set src(value: string) { this.#src = value; if (arrived(value)) { this.complete = true; this.naturalWidth = 1536; } }
     }
     const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
+    const sampled: string[] = [];
     const fake = (methods: Record<string, () => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
     const screen = fake({ clearRect() { counts.paints++; }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; } });
     const tile = fake({ clearRect() { counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
-        drawImage(...args: unknown[]) { const source = (args[0] as { src?: string } | undefined)?.src; if (source) drawn.push(source); } } as Record<string, () => unknown>);
+        drawImage(...args: unknown[]) {
+            const source = (args[0] as { src?: string } | undefined)?.src;
+            if (source) { drawn.push(source); if (args.length === 9) sampled.push(source); }
+        } } as Record<string, () => unknown>);
     Object.defineProperty(globalThis, 'Image', { configurable: true, value: FakeImage });
     Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 1 });
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => { counts.canvases++; return { width: 0, height: 0, getContext: () => tile }; } } });
@@ -40,7 +44,7 @@ function harness(run: (fixture: Fixture) => void, options: { chunks?: { sector: 
     const space = { chunks: options.chunks ?? [{ sector: 9, x: 0, y: 0 }], roads: [] } as unknown as ContinuousWorldSpace;
     try {
         const renderer = createContinuousWorldRenderer(canvas as unknown as HTMLCanvasElement, space);
-        run({ renderer, canvas, images, counts, drawn });
+        run({ renderer, canvas, images, counts, drawn, sampled });
         renderer.dispose();
     } finally { for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } }
 }
@@ -158,6 +162,16 @@ test('worked verges use the cached floor and neighboring records expire without 
         assert.deepEqual(sectorGroundMarks(15),[]);assert.deepEqual(sectorGroundMarks(42),[]);
         assert(counts.tilePaints>before.tilePaints,'expiry invalidates neighboring ground without polling it');
     },{chunks:[{sector:15,x:0,y:0},{sector:42,x:12,y:0}]});}finally{setSectorGroundMarks(15,[],now);setSectorGroundMarks(42,[],now);}
+});
+
+test('mainland scenery samples only the terrain atlases, even when sector paintings arrive first', () => {
+    for (const atlasReady of [false, true]) harness(({ renderer, sampled }) => {
+        settle(renderer, { x: 6, y: 6 }, 62);
+        settle(renderer, { x: -4, y: 15 }, 62);
+        assert.ok(sampled.every(src => src.includes('/world-terrain/')), 'a floor detail escaped into the countryside');
+        assert.ok(!sampled.some(src => src.endsWith('/banks-v1.webp')), 'a repeated bank stamp escaped into the countryside');
+        assert.equal(sampled.some(src => src.endsWith('/verge-v1.webp')), atlasReady);
+    }, { chunks: [{ sector: 62, x: 0, y: 0 }], arrived: src => atlasReady || !src.includes('/world-terrain/') });
 });
 
 test('two maps of one biome settle while the shared ground material is still loading', () => {
@@ -331,8 +345,7 @@ test('a floor map decodes off the frame: a draw never decodes it or builds its p
         finishDecode();
         await decoding; await Promise.resolve();
         assert.equal(built, canvasesBeforeDecode + 1, 'the decode task builds the painting itself');
-        // The biome's ground field and rock patch are then cut from the map once,
-        // as before; after that, frames build nothing.
+        // Subsequent frames reuse the decoded painting and the cached terrain.
         settle(renderer, point);
         const settled = built;
         for (let frame = 0; frame < 60; frame++) renderer.draw(point, 9);

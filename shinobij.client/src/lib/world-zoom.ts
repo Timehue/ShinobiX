@@ -1,4 +1,4 @@
-import { worldTilePx, worldZoomRange } from './continuous-world-renderer';
+import { worldZoomRange } from './continuous-world-renderer';
 
 const STORAGE_KEY = 'sj:world-zoom';
 /** Zoom moves in 4% steps. Each new scale re-rasters the terrain tiles, so a
@@ -32,30 +32,6 @@ export function steppedWorldZoom(zoom: number, width: number, height: number) {
 export function wheelZoomFactor(deltaY: number, deltaMode = 0) {
     const pixels = deltaMode ? deltaY * 16 : deltaY;
     return Math.exp(-Math.max(-300, Math.min(300, pixels)) * .0015);
-}
-
-/**
- * How far to move the camera off the player, in tiles, as the view zooms out.
- * At the default zoom it is zero: the camera follows the player as before. At
- * the farthest zoom the view frames the whole sector, centred. In between it
- * blends, so zooming out glides toward the frame.
- */
-export function sectorFrameOffset(camera: { x: number; y: number }, chunk: { x: number; y: number } | undefined,
-    width: number, height: number, zoom: number): [number, number] {
-    const farthest = worldZoomRange(width, height)[0], size = worldTilePx(width, height, zoom);
-    if (!chunk || !size || !(farthest < 1) || zoom >= 1) return [0, 0];
-    const across = width / size, down = height / size;
-    const blend = Math.min(1, (1 - zoom) / (1 - farthest));
-    const fit = (at: number, start: number, span: number) => {
-        const half = span / 2;
-        // A view as wide as the sector centres on it, the road margin even on every side; a narrower one stays inside it.
-        const framed = span >= 12 ? start + 6 : Math.min(start + 12 - half, Math.max(start + half, at));
-        // On a road out of the sector the player is off its painting: the view follows them
-        // rather than leave them off screen, keeping a tile of room for the figure.
-        const room = Math.max(0, half - 1);
-        return Math.min(at + room, Math.max(at - room, framed));
-    };
-    return [(fit(camera.x, chunk.x, across) - camera.x) * blend, (fit(camera.y, chunk.y, down) - camera.y) * blend];
 }
 
 /** Eight headings, the same snap a drag uses. */

@@ -56,7 +56,7 @@ test('every open sector is drawn with its floor, its trails and its places', asy
     assert.ok(body.atlas.width > 0 && body.atlas.image.endsWith('.webp'));
     assert.deepEqual(Object.keys(body.sectors).map(Number).sort((a, b) => a - b), [...OPEN_COAST_SECTOR_IDS].sort((a, b) => a - b));
     for (const [id, sector] of Object.entries(body.sectors)) {
-        assert.equal(sector.floor, id === '105' ? 'saltstair-landing/floors/s105-v2.webp' : `s${id}.webp`);
+        assert.equal(sector.floor, id === '105' ? 'saltstair-landing/floors/s105-v3.webp' : `s${id}.webp`);
         assert.equal(sector.mask.length, 12);
         assert.ok(sector.exits.length > 0, `sector ${id} has no trail`);
         for (const exit of sector.exits) assert.equal(coastTileWalkable(sector.mask, exit.tile), true, `sector ${id}: a trail leaves from ground that cannot be stood on`);

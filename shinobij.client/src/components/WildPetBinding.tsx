@@ -4,6 +4,7 @@ import type { Character, VersionedCharacterCommit } from '../types/character';
 import type { Pet } from '../types/pet';
 import type { ShowdownStateView, ShowdownTurnResponse } from '../../../shared/pet-showdown-contract';
 import { PetShowdownBattle } from './PetShowdownBattle';
+import { CapturedPetActor } from './CapturedPetActor';
 import { withPetSceneRecall } from './PetSceneRecall';
 import type { WildBindingCinematic } from './WildBindingArenaFx';
 import { petScenicPortraitImage as petCardImage } from '../lib/pet-scenic-portrait';
@@ -282,7 +283,9 @@ function WildPetBindingView({
                 <div className="wild-binding-sigil wild-binding-sigil-inner" />
                 <div className="wild-binding-glyphs">{Array.from({ length: 8 }, (_, index) => <i key={index}>✦</i>)}</div>
                 <div className="wild-binding-capture-pet">
-                    {cardArt ? <img src={cardArt} alt="" /> : <span>{wild.name.slice(0, 1)}</span>}
+                    {captureStage === 'success'
+                        ? <CapturedPetActor pet={{ ...pet, ...capturedPet }} showModel={arenaAvailable} />
+                        : cardArt ? <img src={cardArt} alt="" /> : <span>{wild.name.slice(0, 1)}</span>}
                 </div>
                 <div className="wild-binding-capture-beam" />
                 <div className="wild-binding-capture-beam wild-binding-capture-beam-side" />

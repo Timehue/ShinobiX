@@ -170,9 +170,29 @@ test('travelArrivalTile is the ONE definition both trees arrive by', () => {
     // caller keeps its centre-tile fallback.
     assert.equal(travelArrivalTile(0, 12, false), null);
     assert.equal(travelArrivalTile(0, 12), arrivalStandTile(12, 78));
-    // Each town's centered entrance is 102, where a resident rests, so leaving
-    // town puts you one step beside it instead of inside that NPC.
-    for (const sector of [1, 9, 17, 26]) assert.equal(travelArrivalTile(0, sector), 103, 'leave town beside its centered entrance');
+    // Each gate has its own forecourt and resident posts. Leaving town must
+    // land one walkable step from the occupied counter in every village.
+    for (const sector of [1, 9, 17, 26, 67]) {
+        const arrival = travelArrivalTile(0, sector);
+        assert.ok(arrival !== null && !lifeStandingTiles(sector).includes(arrival));
+        assert.equal(walkPath(sector, 102, arrival)?.length, 2, `leave village ${sector} beside its gate`);
+    }
+});
+
+test('a trip from inside your own village arrives from that village\'s side', () => {
+    // Stepping out into your own outskirts still lands at the gate.
+    for (const home of [1, 9, 17, 26]) assert.equal(travelArrivalTile(0, home, true, home), travelArrivalTile(0, home));
+    // Anywhere else, including a rival's outskirts, is the same arrival as a
+    // trip that began in your outskirts: an edge, never the gate or the centre.
+    const edgeDepth = (tile: number) => Math.min(tile % 12, 11 - tile % 12, Math.floor(tile / 12), 11 - Math.floor(tile / 12));
+    for (const home of [1, 9, 17, 26]) {
+        for (const to of SECTOR_POINTS) {
+            if (to.id === home || NON_WALKABLE_SECTORS.includes(to.id)) continue;
+            const tile = travelArrivalTile(0, to.id, true, home);
+            assert.equal(tile, travelArrivalTile(home, to.id), `${home} → ${to.id}`);
+            assert.ok(tile !== null && edgeDepth(tile) <= 2, `${home} → ${to.id} lands near an edge, got ${tile}`);
+        }
+    }
 });
 
 test('no arrival puts the player inside a resident NPC', () => {

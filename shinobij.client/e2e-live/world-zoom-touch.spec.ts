@@ -42,7 +42,7 @@ const tilePx = (page: Page) => page.locator('[data-world-self]').evaluate(self =
 const canvasBox = async (page: Page) => (await page.locator('.continuous-world-map > canvas').boundingBox())!;
 const worldPoint = (page: Page) => page.locator('.continuous-world-map > canvas').evaluate(c => ({ x: Number((c as HTMLCanvasElement).dataset.worldX), y: Number((c as HTMLCanvasElement).dataset.worldY) }));
 
-test('scroll and pinch zoom between a closer view and the whole sector; a held finger keeps walking', async ({ page, request, context }, info) => {
+test('scroll and pinch zoom between a closer view and a little more than a sector; a held finger keeps walking', async ({ page, request, context }, info) => {
     test.setTimeout(180_000);
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     await openWorld(page, request, context);
@@ -50,17 +50,20 @@ test('scroll and pinch zoom between a closer view and the whole sector; a held f
     const base = box.width / worldTilesAcross(box.width);
     await expect.poll(() => tilePx(page)).toBeCloseTo(base, 0);
     const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const sectorInView = async () => {
-        const sector = (await page.locator('[data-world-chunk]').boundingBox())!, view = await canvasBox(page);        return sector.x >= view.x - 1 && sector.y >= view.y - 1 && sector.x + sector.width <= view.x + view.width + 1 && sector.y + sector.height <= view.y + view.height + 1;
+    // Zoomed out, the camera still follows the player: they stay on screen, well inside the edges.
+    const playerOnScreen = async () => {
+        const self = (await page.locator('[data-world-self]').boundingBox())!, view = await canvasBox(page), x = self.x + self.width / 2, y = self.y + self.height;
+        const room = view.width * .2;
+        return x > view.x + room && x < view.x + view.width - room && y > view.y + room && y < view.y + view.height - room;
     };
 
     if (!info.project.use.hasTouch) {
         await page.mouse.move(centre.x, centre.y);
         for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 200); await page.waitForTimeout(50); }
         await expect.poll(() => tilePx(page)).toBeCloseTo(side / WORLD_ZOOM_OUT_TILES, 0);
-        await expect.poll(sectorInView).toBe(true);
+        await expect.poll(playerOnScreen).toBe(true);
         await page.screenshot({ path: info.outputPath('zoomed-out.png') });
-        // A reload opens zoomed out again, framed on the sector from its first frame.
+        // A reload opens zoomed out again.
         await expect.poll(() => page.evaluate(() => Number(localStorage.getItem('sj:world-zoom')))).toBeLessThan(1);
         await page.reload({ waitUntil: 'domcontentloaded' });
         const back = page.getByRole('button', { name: /Return to Sector \d+\b/ });
@@ -68,7 +71,7 @@ test('scroll and pinch zoom between a closer view and the whole sector; a held f
         if (await back.isVisible()) await back.click();
         await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
         await expect.poll(() => tilePx(page)).toBeCloseTo(side / WORLD_ZOOM_OUT_TILES, 0);
-        await expect.poll(sectorInView).toBe(true);
+        await expect.poll(playerOnScreen).toBe(true);
         await page.mouse.move(centre.x, centre.y);
         for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(50); }
         await expect.poll(() => tilePx(page)).toBeCloseTo(base * WORLD_ZOOM_IN, 0);
@@ -79,7 +82,7 @@ test('scroll and pinch zoom between a closer view and the whole sector; a held f
         const cdp = await context.newCDPSession(page);
         const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) =>
             cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
-        // Pinch the fingers together: out to the whole sector.
+        // Pinch the fingers together: out to the farthest zoom.
         let spread = side * .4;
         await touch('touchStart', [{ x: centre.x - spread / 2, y: centre.y }, { x: centre.x + spread / 2, y: centre.y }]);
         for (; spread > side * .08; spread *= .85) {
@@ -90,7 +93,7 @@ test('scroll and pinch zoom between a closer view and the whole sector; a held f
         // One of these fingers lands on the village entrance: a pinch over a landmark still zooms, and does not enter it.
         await expect(page.locator('.continuous-world-map')).toBeVisible();
         await expect.poll(() => tilePx(page)).toBeCloseTo(side / WORLD_ZOOM_OUT_TILES, 0);
-        await expect.poll(sectorInView).toBe(true);
+        await expect.poll(playerOnScreen).toBe(true);
         await page.screenshot({ path: info.outputPath('pinched-out.png') });
         // Spread them apart: in, a little past the default.
         spread = side * .1;

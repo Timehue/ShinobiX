@@ -1,7 +1,8 @@
 import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
+import { createFishingCameraLimit } from './world-fishing-camera';
 import { cameraLean, createContinuousWorldRenderer, worldTilePx, type LeanBox } from './continuous-world-renderer';
-import { clampWorldZoom, sectorFrameOffset, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
+import { clampWorldZoom, snapHeading, steppedWorldZoom, storeWorldZoom, storedWorldZoom, wheelZoomFactor } from './world-zoom';
 import { loadContinuousWorld, worldMovementRequest, type WorldMovementReply } from './continuous-world-client';
 import { bindContinuousWorldControl } from './continuous-world-control';
 import { isRealtimePresenceLive } from './use-presence-socket';
@@ -86,6 +87,7 @@ export async function mountContinuousWorld(host: Host) {
     const walker = createWorldWalker(world.nodes, initialPosition.from, undefined, !!host.space);
     walker.restore(initialPosition);
     const crossings = worldRoadCrossings(world.space.roads);
+    const limitFishingLean = createFishingCameraLimit(world.space.chunks);
     // Built at the first tap, so a tap measures only the nodes near it, not the whole world.
     let tapIndex: ReturnType<typeof createTapIndex> | null = null;
     let sequence = initial.sequence ?? 0, sector = initial.sector!, tile = initial.tile!;
@@ -109,8 +111,8 @@ export async function mountContinuousWorld(host: Host) {
     // A phone shows about 7 tiles. The camera leans so that the spot the player is about to use,
     // whoever is talking (with their bubble), the landmark at hand and the nearest resident fit beside them.
     let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
-    // Where the camera actually is, off the player: the lean plus the zoomed-out sector framing.
-    let shift = [0, 0], frameOffset = [0, 0];
+    // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
+    let shift = [0, 0];
     const leanTargets = () => {
         const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
@@ -504,20 +506,16 @@ export async function mountContinuousWorld(host: Host) {
                 const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
                 if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
-                // On arrival the view opens already framed. Easing there read as the sector still settling.
-                if (!walked) lean = leanGoal;
             }
+            leanGoal = limitFishingLean(leanGoal, sector, at, viewWidth, viewHeight, tilePx);
+            // Open already framed on arrival; ease while walking.
+            if (!walked) lean = leanGoal;
         }
         if (walker.travelled > before) walked = true;
         // Ease toward the goal, and settle exactly so an idle camera stops redrawing.
         const ease = (from: number[], goal: number[], rate: number) => from.map((v, i) => Math.abs(goal[i] - v) < .01 ? goal[i] : v + (goal[i] - v) * Math.min(1, dt * rate));
         lean = ease(lean, leanGoal, 4);
-        // Zoomed out, the camera slides from the player toward a frame of the whole sector.
-        const frameGoal = sectorFrameOffset({ x: walker.position.x + lean[0], y: walker.position.y + lean[1] }, renderer.chunks.get(sector), viewWidth, viewHeight, zoom);
-        // It glides there, and to the next sector's frame instead of jumping a dozen tiles; it settles
-        // exactly so an idle camera stops redrawing. The arrival frame opens already framed.
-        frameOffset = walked ? ease(frameOffset, frameGoal, 6) : frameGoal;
-        shift = [lean[0] + frameOffset[0], lean[1] + frameOffset[1]];
+        shift = lean;
         const view = renderer.draw({ x: walker.position.x + shift[0], y: walker.position.y + shift[1] }, sector, zoom);
         if (hold?.active && now >= holdAimAt) { holdAimAt = now + 120; aimHold(); }
         place(view, walker.position, walker.travelled > before, figureGait);

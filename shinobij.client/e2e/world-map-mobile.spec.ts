@@ -149,10 +149,9 @@ for (const destination of [
         await page.screenshot({ path: testInfo.outputPath("village-travel-countdown.png") });
         if (destination.sector === 0) await expect(page.getByRole("heading", { name: destination.heading, exact: true })).toBeVisible();
         else {
-            const defenses = page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true });
-            await expect(defenses).toContainText('AI garrison');
-            await defenses.getByRole('button', { name: 'Return to outskirts', exact: true }).click();
             await expect(page.locator(".continuous-world-map > canvas")).toHaveAttribute("data-world-sector", String(destination.sector));
+            // Arriving shows the outskirts. The raid options wait for the gate.
+            await expect(page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true })).toHaveCount(0);
         }
         expect(Date.now() - startedAt).toBeGreaterThanOrEqual(3_000);
         expect(requests).toEqual([destination.sector]);
@@ -185,12 +184,11 @@ for (const destination of villageDestinations) {
             const scene = page.locator('.continuous-world-map');
             await expect(scene).toHaveAttribute('aria-busy', 'false');
             const arrivalDialog = page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true });
-            await expect(arrivalDialog).toContainText('AI garrison');
-            await arrivalDialog.getByRole('button', { name: 'Return to outskirts', exact: true }).click();
-            await expect(arrivalDialog).toHaveCount(0);
             const boardSector = VILLAGE_OUTSKIRTS[destination.name];
             const canvas = scene.locator(':scope > canvas');
             await expect(canvas).toHaveAttribute('data-world-sector', String(boardSector));
+            // Arriving shows the outskirts. The raid options wait for the gate.
+            await expect(arrivalDialog).toHaveCount(0);
             expect(await page.evaluate(async src => {
                 const image = new Image(); image.src = src;
                 await image.decode(); return image.naturalWidth;
@@ -268,7 +266,7 @@ async function openGuardRaid(page: Page, challenge: () => { status: number; body
     if (await page.locator('html').evaluate((html) => html.classList.contains('wm-zoom'))) await chooseRegion(page, "frost");
     await page.getByRole("button", { name: "Enter Frostfang Village", exact: true }).click();
     await expect(page.locator(".continuous-world-map")).toHaveAttribute("aria-busy", "false");
-    await expect(page.getByRole('dialog', { name: 'Frostfang Village defenses', exact: true })).toBeVisible();
+    await openVillageDefenses(page, 'Frostfang Village');
     return seen;
 }
 

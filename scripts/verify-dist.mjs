@@ -142,13 +142,13 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 12_193_470;
+const maxCoastFloorArtBytes = 11_566_832;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
 const maxCoastSiteArtBytes = 19_035_472 + 15_058;
 // Four approved Stair Houses paintings, including the versioned floor.
-const maxCoastSettlementArtBytes = 651_190;
+const maxCoastSettlementArtBytes = 629_270;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
@@ -257,7 +257,9 @@ const CAVERN_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', '
 const maxCavernArtBytes = 8839476;
 // The independently capped bootstrap is 75,463 B with the complete roster.
 // Sprite pages remain on the art host, outside this browser bootstrap.
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+// The 161 on-demand capture strips are rendered from their species' idle clips.
+const maxCaptureArtBytes = 5_388_726;
+const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -443,6 +445,16 @@ if (companionArtBytes > maxPetPortraitBytes) {
     fail(`companion portraits and cutouts use ${companionArtBytes} B; ceiling is ${maxPetPortraitBytes} B`);
 }
 console.log(`[verify:dist] Scenic companions: 161 reviewed portraits and combat cutouts / ${(companionArtBytes / 1024 / 1024).toFixed(1)} MiB (16 MiB ceiling).`);
+let captureArtBytes = 0;
+for (const { id } of portraitEntries) {
+    const file = `pet-capture/${id}.webp`;
+    if (!clientRelativeFileSet.has(file)) fail(`missing capture animation for ${id}`);
+    const released = readFileSync(join(clientDist, file));
+    if (!released.equals(readFileSync(join(root, 'shinobij.client', 'public', file)))) fail(`stale capture animation for ${id}`);
+    captureArtBytes += released.length;
+}
+if (captureArtBytes > maxCaptureArtBytes) fail(`capture animations exceed their ${maxCaptureArtBytes}-byte allowance`);
+console.log(`[verify:dist] Capture animations: ${portraitEntries.length} forms / ${captureArtBytes} B.`);
 const rallyAtlasFiles = clientFiles.filter((file) =>
     relative(clientDist, file).replaceAll('\\', '/').startsWith('pet-rally/'));
 if (rallyAtlasFiles.length !== 161 || rallyAtlasFiles.some((file) => !file.endsWith('.webp'))) {
@@ -577,7 +589,7 @@ const chronicleArtBytes = clientFiles
 if (chronicleArtBytes > maxChronicleArtBytes) {
     fail(`Chronicle art is ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; ceiling is ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
-const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - sectorBuildingArtBytes - cavernArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
+const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
 if (otherClientBytes > maxOtherClientBytes) {
     fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }
