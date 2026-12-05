@@ -76,10 +76,12 @@ On a slow phone the 3 s is the warm-up's working time: at 1.5 s the road's figur
 
 - **`ready` now costs one round trip (2026-12-04).** It used to take two: `GET /api/player/world-move` for the server's cursor, then a POST of that same cursor back to adopt it (which starts the server's speed clock). The second request carried nothing the server did not already hold, so `POST /api/player/world-move {action:'adopt'}` now does both on the server, from the server's own record (`adoptWorldPosition` in `api/_realtime/world-movement-service.ts`). The request has no position or sequence in it, and the adoption goes through the same gate as every step, so locks, fights and travel still refuse it. A server without the action answers it as a refused move, and the client then falls back to the old second request. Measured with the live Express server, Chromium at 150 ms latency and ~1.2 MB/s, re-entering Sector 9 from the atlas, 8 runs each (mount of the sector view → `aria-busy="false"`):
 
-  | Viewport | Before | After |
-  |---|---|---|
-  | Desktop 1366×768 | median 638 ms (552–648) | **median 271 ms (244–406)** |
-  | Phone 390×844 | median 613 ms (540–640) | **median 319 ms (181–394)** |
+  | Viewport | Before | After | After, final build (machine at 100% CPU) |
+  |---|---|---|---|
+  | Desktop 1366×768 | median 638 ms (552–648) | **median 271 ms (244–406)** | median 281 ms (239–324) |
+  | Phone 390×844 | median 613 ms (540–640) | **median 319 ms (181–394)** | median 242 ms (205–255) |
+
+  The adopt answer does not seed the walk pacer's round-trip estimate. The request leaves before the world layout loads, so its time can be seconds on a slow phone, and a slow first sample holds the walk under full speed for several updates. The first step's answer sets the estimate instead.
 
   That is more than one emulated round trip (~190 ms): in the old runs the startup GET finished about 400 ms in, after the nearby-players GET (ContinuousWorldPeers) that leaves at the same moment. That queueing may be partly Chrome's throttling emulation, so on a real link expect the saving to be at least one round trip, not necessarily the full ~330 ms. The peers' GET still runs, in parallel, and nothing waits on it. A real-phone check is still to do.
 - **Phone camera glide.** On phones the camera eases about 1.5 s toward the nearest landmark/resident (the framing from #108). That is deliberate and not loading, but it reads as "settling". Snapping to the framed view on the first ready frame would be a small, separate UX change.
