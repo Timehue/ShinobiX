@@ -97,10 +97,13 @@ for (const layout of Object.values(layouts).filter(layout => layout.village)) {
             * bank(layout, 'south', u, 1 - v, seed + 6));
     }
     // One request delivers the continuous wilderness painting and the floor cutout.
-    await sharp({ create: { width: size, height: size + maskSize, channels: 4, background: '#0000' } })
-        .composite([{ input: rgba, raw: { width: size, height: size, channels: 4 }, left: 0, top: 0 },
-            { input: mask, raw: { width: maskSize, height: maskSize, channels: 4 }, left: 0, top: size },
-            { input: soil, raw: { width: maskSize, height: maskSize, channels: 4 }, left: maskSize, top: size },
-            { input: path, raw: { width: maskSize, height: maskSize, channels: 3 }, left: maskSize * 2, top: size }])
+    // Downsample only the distant wilderness. Keep the three road and floor samples at native resolution.
+    const width = Math.min(size, 768);
+    const wilderness = await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).resize(width, width).raw().toBuffer();
+    await sharp({ create: { width, height: width + maskSize, channels: 4, background: '#0000' } })
+        .composite([{ input: wilderness, raw: { width, height: width, channels: 4 }, left: 0, top: 0 },
+            { input: mask, raw: { width: maskSize, height: maskSize, channels: 4 }, left: 0, top: width },
+            { input: soil, raw: { width: maskSize, height: maskSize, channels: 4 }, left: maskSize, top: width },
+            { input: path, raw: { width: maskSize, height: maskSize, channels: 3 }, left: maskSize * 2, top: width }])
         .webp({ quality: 53, alphaQuality: 90, effort: 6 }).toFile(fileURLToPath(new URL(`world-terrain/village-fringe-${layout.sector}-v2.webp`, maps)));
 }
