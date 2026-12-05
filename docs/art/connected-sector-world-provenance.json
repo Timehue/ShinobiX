@@ -29397,7 +29397,8 @@
       "sector": 60,
       "name": "Ashbrook Hills",
       "file": "ashbrook-hills.webp",
-      "sha256": "93d35d3ad8d4b9ecf01f50260237122f55ee3d3a1cf191163162d28c6a055634",
+      "sha256": "eca38199c6d85a4fa5ffbc9b0b6c99871fdbacce2a58685dedf5c7a9af491e2f",
+      "revision": "Dry gravel wash along the west and southwest banks to match the sector walk mask.",
       "reference": "73ad73f1b9a3786d5a87f79cc816e74160fa37ae9b5326d33318243b990f637f",
       "productionTool": "built-in-image-gen"
     }
@@ -29430,7 +29431,7 @@
       ],
       "distance": 70,
       "file": "hollow-temple-crossing.webp",
-      "sha256": "9c8695b7d955a260e92119259f1a322201626eddb1605d6753508d7c6d0acc80",
+      "sha256": "82a6ef7d110c6531a9ea5bdeacb36db934a5bcd8696c089dde869fdf23638898",
       "productionTool": "built-in-image-gen"
     }
   ]

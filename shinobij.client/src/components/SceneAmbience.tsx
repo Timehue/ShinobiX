@@ -129,7 +129,7 @@ export function SceneAmbience({
     weatherBiome,
     intensity = 1,
     className,
-    hazeStyle = "orbs",
+    hazeStyle = "mist",
     weatherOnly = false,
 }: {
     biome: Biome;
@@ -149,9 +149,8 @@ export function SceneAmbience({
     /** scales particle count (0–1.5). Lower on cramped panels. */
     intensity?: number;
     className?: string;
-    /** Battle cinematics use sparse wind-swept ribbons instead of the broad
-     *  ambient bokeh that suits an overworld backdrop. */
-    hazeStyle?: "orbs" | "wisps";
+    /** Overworld dust has feathered edges. Battles use narrow wind-swept ribbons. */
+    hazeStyle?: "mist" | "wisps";
     /** Draw only the weather's own particles (rain, ash, haze) and none of the
      *  biome's ambient drift. The combat board uses this so a clear sky costs
      *  nothing and a rainy one reads as rain, not confetti. */
@@ -175,6 +174,21 @@ export function SceneAmbience({
         const maxDpr = lowEnd ? 1 : 2;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
+
+        let mist: HTMLCanvasElement | undefined;
+        if (kinds.includes("haze") && hazeStyle === "mist") {
+            mist = document.createElement("canvas");
+            mist.width = mist.height = 96;
+            const brush = mist.getContext("2d");
+            if (brush) {
+                const fade = brush.createRadialGradient(48, 48, 0, 48, 48, 47);
+                fade.addColorStop(0, "rgba(214,195,159,0.33)");
+                fade.addColorStop(0.5, "rgba(214,195,159,0.12)");
+                fade.addColorStop(1, "rgba(214,195,159,0)");
+                brush.fillStyle = fade;
+                brush.fillRect(0, 0, 96, 96);
+            }
+        }
 
         let w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         let particles: P[] = [];
@@ -201,7 +215,7 @@ export function SceneAmbience({
                 const cfg = KINDS[kind];
                 // Heavier rain during a thunderstorm so the bolts land in real weather.
                 const stormFactor = (kind === "rain" && lightning) ? 1.4 : 1;
-                const hazeFactor = kind === "haze" && hazeStyle === "wisps" ? 0.38 : 1;
+                const hazeFactor = kind === "haze" ? (hazeStyle === "wisps" ? 0.38 : 0.2) : 1;
                 const n = Math.round(cfg.count * widthScale * effIntensity * stormFactor * hazeFactor);
                 for (let i = 0; i < n; i++) {
                     const c = cfg;
@@ -233,6 +247,11 @@ export function SceneAmbience({
             canvas!.style.height = h + "px";
             ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
             spawn();
+            if (reduce) paintStillFrame();
+        }
+
+        function paintMist(p: P) {
+            ctx!.drawImage(mist!, p.x - p.size, p.y - p.size * 0.28, p.size * 2, p.size * 0.56);
         }
 
         // Build a jagged top-to-ground lightning bolt with the odd forking branch.
@@ -326,11 +345,9 @@ export function SceneAmbience({
                     ctx!.ellipse(0, 0, p.size, p.size * 0.5, 0, 0, Math.PI * 2);
                     ctx!.fill();
                     ctx!.restore();
+                } else if (p.kind === "haze" && mist) {
+                    paintMist(p);
                 } else if (p.kind === "haze" && hazeStyle === "wisps") {
-                    // A signature camera turns the overworld's broad haze
-                    // circles into giant foreground bokeh. In battle, stretch
-                    // them into low-alpha ribbons so the atmosphere reads as
-                    // moving air without masking pets or authored set pieces.
                     ctx!.save();
                     ctx!.translate(p.x, p.y);
                     ctx!.rotate(Math.sin(p.phase) * 0.16);
@@ -395,31 +412,34 @@ export function SceneAmbience({
             raf = requestAnimationFrame(draw);
         }
 
-        const ro = new ResizeObserver(resize);
-        if (parent) ro.observe(parent);
-        resize();
-
-        if (reduce) {
+        function paintStillFrame() {
             // Single static frame — no motion, but the scene still gets texture.
-            last = 0; running = false;
-            ctx.clearRect(0, 0, w, h);
             for (const p of particles) {
-                ctx.globalAlpha = p.alpha;
-                ctx.fillStyle = p.color;
-                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+                ctx!.globalAlpha = p.alpha;
+                if (p.kind === "haze" && mist) {
+                    paintMist(p);
+                    continue;
+                }
+                ctx!.fillStyle = p.color;
+                ctx!.beginPath(); ctx!.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx!.fill();
             }
             // Reduced motion: one still bolt (no flashing) so the storm still reads.
             if (lightning) {
-                ctx.save();
-                ctx.globalCompositeOperation = "lighter";
-                ctx.globalAlpha = 1;
-                ctx.lineJoin = "round";
-                ctx.lineCap = "round";
+                ctx!.save();
+                ctx!.globalCompositeOperation = "lighter";
+                ctx!.globalAlpha = 1;
+                ctx!.lineJoin = "round";
+                ctx!.lineCap = "round";
                 strokeBolt(makeBolt().pts, 1.6, 0, 0.22);
-                ctx.restore();
+                ctx!.restore();
             }
-            ctx.globalAlpha = 1;
-        } else if (covered) {
+            ctx!.globalAlpha = 1;
+        }
+
+        const ro = new ResizeObserver(resize);
+        if (parent) ro.observe(parent);
+        resize();
+        if (reduce || covered) {
             running = false;
         } else {
             raf = requestAnimationFrame(draw);

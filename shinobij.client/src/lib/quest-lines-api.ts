@@ -176,6 +176,10 @@ export function loadCoastWorld(): Promise<CoastWorld | null> {
     coastWorld ??= fetch("/api/coast/world", { cache: "no-cache", signal: AbortSignal.timeout(15_000) })
         .then(async response => (response.ok ? await response.json() as CoastWorld : null))
         .catch(() => null)
-        .then(world => { if (world?.space) return world; coastWorld = null; return null; });
+        .then(world => {
+            if (!world?.space?.chunks) { coastWorld = null; return null; }
+            const chunks = world.space.chunks.map(chunk => ({ ...chunk, name: world.sectors?.[chunk.sector]?.name }));
+            return { ...world, space: { ...world.space, chunks } };
+        });
     return coastWorld;
 }

@@ -4,7 +4,16 @@ import { CONTINUOUS_WORLD_SPACE } from '../../../shared/continuous-world-layout'
 import { buildWorldNavigation } from '../../../shared/continuous-world-navigation';
 import { sectorExits } from '../../../shared/sector-links';
 import { sectorWalkMask } from '../../../shared/sector-walk-mask';
-import { roadMouths, mouthDepth, sharedApproaches } from './world-road-mouths';
+import { roadMouths, mouthDepth, pavedDepth, sharedApproaches } from './world-road-mouths';
+
+test('painted road extensions use the whole connected stone lane and stop sampling at a bend', () => {
+    const east = sectorExits(70).find(e => e.destinationSector === 71)!;
+    const west = sectorExits(60).find(e => e.direction === 'west')!;
+    const north = sectorExits(22).find(e => e.direction === 'north')!;
+    assert.equal(pavedDepth(sectorWalkMask(70)!, east), 12);
+    assert.equal(pavedDepth(sectorWalkMask(60)!, west), 12);
+    assert.equal(pavedDepth(sectorWalkMask(22)!, north), 2);
+});
 
 test('three southern Hollow Temple exits share one painted threshold', () => {
     const mask = sectorWalkMask(57)!;

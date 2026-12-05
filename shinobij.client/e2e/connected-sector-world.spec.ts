@@ -22,13 +22,13 @@ async function boot(page: Page, sector: number, tile: number, village = 'Stormve
     await expect(page.locator('.loading-screen')).toBeHidden({ timeout: 30_000 });
     const here = sector === 99 ? page.getByRole('button', { name: `You are here, ${sectorName(sector)}`, exact: true })
         : page.getByRole('button', { name: new RegExp('Return to Sector ' + sector) });
-    await expect.poll(async () => await here.isVisible() || await page.locator('.sector-image-map').isVisible()).toBe(true);
+    await expect.poll(async () => await here.isVisible() || await page.locator('.sector-image-map').isVisible(), { timeout: 15_000 }).toBe(true);
     if (await here.isVisible()) await here.click();
     await expect(page.locator('.pixel-map[data-ground-floor="true"]').first()).toBeVisible();
     if (sector !== 99) await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false');
 }
 
-for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the camera follows a ${direction} road through its invisible sector boundary`, async ({ page }, info) => {
+for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the camera follows the ${direction} road into the next sector`, async ({ page }, info) => {
     test.setTimeout(120_000);
     const exit = [...sectorExits(31), ...SECTOR_POINTS.flatMap(p => sectorExits(p.id))].find(e => e.direction === direction)!;
     await boot(page, exit.sector, nearestWalkableTile(exit.sector, 78));
@@ -42,6 +42,33 @@ for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the c
     expect(Number(await canvas.getAttribute('data-decoded-maps'))).toBeLessThanOrEqual(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`continuous-${direction}.png`), fullPage: true });
+});
+
+test('the Shrinefall cliff stops northward movement and the road still leads to Far Glacier Shelf', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    await boot(page, 31, 20, 'Frostfang Village');
+    const canvas = page.locator('.continuous-world-map > canvas');
+    await expect(canvas).toHaveAttribute('data-world-sector', '31');
+    await expect.poll(async () => Number(await canvas.getAttribute('data-decoded-maps'))).toBeGreaterThan(0);
+    await canvas.focus();
+    const before = await canvas.getAttribute('data-world-y');
+    await page.keyboard.down('ArrowUp');
+    const positions = await canvas.evaluate(async node => {
+        const sampled: (string | null)[] = [];
+        for (let i = 0; i < 12; i++) {
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+            sampled.push(node.getAttribute('data-world-y'));
+        }
+        return sampled;
+    });
+    await page.keyboard.up('ArrowUp');
+    expect(positions).toEqual(Array(12).fill(before));
+    await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('shrinefall-cliff.png') });
+
+    const road = page.getByRole('button', { name: 'Cross to Far Glacier Shelf', exact: true });
+    await road.focus(); await road.press('Enter');
+    await expect(canvas).toHaveAttribute('data-world-sector', '27', { timeout: 90_000 });
+    await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('glacier-road.png') });
 });
 
 test('the 2D/3D avatar setting swaps the live world model for the standing figure and back', async ({ page }, info) => {

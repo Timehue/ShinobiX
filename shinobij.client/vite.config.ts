@@ -68,6 +68,9 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/shared/sector-geo.ts', ['SECTOR_PLACES']],
     ['/shared/sector-links.ts', ['SECTOR_POINTS', 'SECTOR_ROAD_PAIRS']],
     ['/shared/sector-life-standing.ts', ['LIFE_STANDING_CODES']],
+    ['/shared/gear-step-names.ts', ['GEAR_STEP_NAMES']],
+    ['/shared/gear-step-art-ready.ts', ['GEAR_STEP_ART_READY']],
+    ['/src/data/starter-pets.ts', ['STARTER_PETS']],
     ['/shared/resource-node-terrain.ts', ['RESOURCE_MEADOW_TILES', 'RESOURCE_ROCK_TILES']],
     ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
     ['/src/components/OutpostResourcePanel.tsx', ['PANEL']],
@@ -87,6 +90,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/components/ScreenHint.tsx', ['HINTS']],
 ];
 import { progressionCatalogDelivery } from './scripts/progression-catalog-delivery.mjs';
+import { rawPetPool } from './src/data/pet-pool.ts';
 import { compactJsonPostInit, JSON_POST_INIT_MODULE } from './scripts/json-post-init.mjs';
 import { CHRONICLE_LEGACY_SOURCES } from '../shared/legacy-card-sources.ts';
 import { artVersions } from '../shared/sector-floor-layouts.ts';
@@ -605,7 +609,7 @@ export default defineConfig({
                 if (literalTables) return { code: literalTables[1].reduce((code, name) => packStaticCatalogLiteral(code, name), source), map: null };
             },
         },
-        progressionCatalogDelivery(SUPPORT_CARDS),
+        progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool),
         {
             // One shared helper call in place of several hundred identical JSON POST
             // option literals (scripts/json-post-init.mjs). Build only; sources unchanged.
@@ -1449,7 +1453,7 @@ export default defineConfig({
         }
     },
     worker: {
-        plugins: () => [progressionCatalogDelivery(SUPPORT_CARDS), packedPoseDecoder()],
+        plugins: () => [progressionCatalogDelivery(SUPPORT_CARDS, rawPetPool), packedPoseDecoder()],
     },
     build: {
         // 2026-09-02 Railway parity drain: production-length public build args
