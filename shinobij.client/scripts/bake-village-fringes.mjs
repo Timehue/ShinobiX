@@ -102,5 +102,5 @@ for (const layout of Object.values(layouts).filter(layout => layout.village)) {
             { input: mask, raw: { width: maskSize, height: maskSize, channels: 4 }, left: 0, top: size },
             { input: soil, raw: { width: maskSize, height: maskSize, channels: 4 }, left: maskSize, top: size },
             { input: path, raw: { width: maskSize, height: maskSize, channels: 3 }, left: maskSize * 2, top: size }])
-        .webp({ quality: 67, alphaQuality: 90, effort: 6 }).toFile(fileURLToPath(new URL(`world-terrain/village-fringe-${layout.sector}-v2.webp`, maps)));
+        .webp({ quality: 53, alphaQuality: 90, effort: 6 }).toFile(fileURLToPath(new URL(`world-terrain/village-fringe-${layout.sector}-v2.webp`, maps)));
 }
