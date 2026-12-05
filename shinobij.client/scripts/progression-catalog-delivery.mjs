@@ -1,14 +1,18 @@
-import { packStaticCatalog, packStaticCatalogLiteral } from './pack-static-catalog.mjs';
+import { packStaticCatalog, packStaticCatalogLiteral, staticCatalogValue } from './pack-static-catalog.mjs';
 
 /** Keep identical synchronous data in app and worker builds without duplicating
  * the full literal payload. The authoritative source registry stays readable. */
-export function progressionCatalogDelivery(supportCards) {
+export function progressionCatalogDelivery(supportCards, petPool) {
     return {
         name: 'progression-catalog-delivery',
         apply: 'build',
         enforce: 'pre',
         transform(source, id) {
             const file = id.split('?')[0].replace(/\\/g, '/');
+            if (petPool && file.endsWith('/src/data/pet-pool.ts')) {
+                const flavor = staticCatalogValue(source, 'wildPetFlavor');
+                return { code: packStaticCatalog(source, 'speciesDescriptions', petPool.map(pet => flavor[pet.name] ?? null)), map: null };
+            }
             if (file.endsWith('/shared/wanderer-roster.ts')) return { code: packStaticCatalogLiteral(source, 'WANDERER_ARCHETYPES'), map: null };
             if (file.endsWith('/shared/pet-ability-progression.ts')) return { code: packStaticCatalogLiteral(source, 'SPECIES_ABILITIES'), map: null };
             if (file.endsWith('/shared/pet-tactics-catalog.ts')) return { code: packStaticCatalogLiteral(source, 'PET_TACTICS_IDENTITIES'), map: null };

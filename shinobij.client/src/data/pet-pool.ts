@@ -180,7 +180,7 @@ const wildPetFlavor: Record<string, string> = {
     "Worldroot Colossus": "Moves once a season, and the valleys adjust. Mapmakers gave up and started dating their maps instead.",
 };
 
-export const rawPetPool: Pet[] = ([
+const templates: Pet[] = [
     // STANDARD PETS — damage + move. Simple kit, mobile enough to close the gap.
     ...[
         "Red Fox", "Snow Rabbit", "Black Cat", "Forest Hawk", "River Otter",
@@ -664,9 +664,13 @@ export const rawPetPool: Pet[] = ([
             { name: "Skywing Leap", power: 0, cooldown: 3, currentCooldown: 0, kind: "move" },
         ],
     },
-] as Pet[]).map((pet) => ({
+];
+
+// Keep flavor keyed by name for authors. Release builds store the lines in template order.
+const speciesDescriptions = templates.map(pet => wildPetFlavor[pet.name] ?? null);
+export const rawPetPool: Pet[] = templates.map((pet, index) => ({
     // Stamp the species flavor line onto every template (an inline
     // description, if a template ever declares one, wins).
     ...pet,
-    description: pet.description ?? wildPetFlavor[pet.name],
+    description: pet.description ?? speciesDescriptions[index] ?? undefined,
 }));
