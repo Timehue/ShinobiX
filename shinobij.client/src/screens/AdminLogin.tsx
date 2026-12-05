@@ -3,6 +3,8 @@ import { type AdminAccount, type AdminRole, type Screen } from "../App";
 import { PLAYER_PASSWORD_MAX_LENGTH, playerPasswordPolicyError } from "../lib/player-auth-policy";
 import { RecoveryCodeReveal } from "../components/RecoveryCodeCard";
 
+const ADMIN_PW_MISSING = "❌ Admin password missing. Log out and back into admin.";
+
 export function AdminLogin({ onLogin, setScreen }: { onLogin: (account: AdminAccount, password: string, role: AdminRole, token: string | null) => void; setScreen: (screen: Screen) => void }) {
     // Require direct entry on this screen; never shuttle an admin password
     // through browser storage merely to avoid retyping it.
@@ -124,7 +126,7 @@ export function AdminPasswordReset({ adminPw }: { adminPw: string }) {
 
     async function issueCode() {
         if (!targetName.trim()) { setMsg("Enter a player name."); return; }
-        if (!adminPw) { setMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setMsg(ADMIN_PW_MISSING); return; }
         setIssuedCode("");
         const data = await post(
             { action: 'admin-recovery', name: targetName.trim().toLowerCase() },
@@ -143,7 +145,7 @@ export function AdminPasswordReset({ adminPw }: { adminPw: string }) {
         if (!targetName.trim() || !newPw.trim()) { setMsg("Enter a player name and new password."); return; }
         const policyError = playerPasswordPolicyError(newPw);
         if (policyError) { setMsg(policyError); return; }
-        if (!adminPw) { setMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setMsg(ADMIN_PW_MISSING); return; }
         setIssuedCode("");
         const data = await post(
             { action: 'adminreset', name: targetName.trim().toLowerCase(), newPassword: newPw, ...(dropGoogle ? { dropGoogle: true } : {}) },
