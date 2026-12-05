@@ -1149,7 +1149,13 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // reads 384,939 B, 14,563 B less; this gate keeps about 14 KB of that as headroom.
 // lib/ai-fight-host-runtime.test.ts names the imports that would put those modules
 // back, and why the host's sign-in probe must not wait for the runtime.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000;
+// 2026-12-05 CLAN OBJECTIVES (#198): owner-approved 1 KiB raise ("Raise 1 KiB"). The
+// clan branch adds about 0.5 KB gzip to startup: the objective reward toast that
+// authFetch reads from every reply, its toast style, and the sealed-beast building
+// boost in the clan bonus reads. With main merged, CI read 399,112 B. After moving the
+// Beast Cloak line and the spirit plate CSS out of startup, a local build reads
+// 398,439 B (CI reads about 580 B more), so this leaves about 1 KB. Revert to drop it.
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
