@@ -8,8 +8,12 @@ const IMAGE_CACHE = 'sj-game-images-v1';
 const MODEL_CACHE = 'sj-3d-models-v1';
 const SHELL_CACHE = 'sj-app-shell-v1';
 const OFFLINE_URL = '/offline.html';
-// Same 8-character hashed-output signature used by server.ts.
-const HASHED_ASSET_RE = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/;
+// The 8-character hashed-output signature, for everything except images. A
+// hand-named painting such as `kunai-steel-v3.webp` matches it by accident, and
+// this worker cannot read the build manifest the server checks
+// (api/_static-hashed-assets.ts), so cache-first would pin a repaint forever.
+// Images take the image branch below, which refreshes what it serves.
+const HASHED_ASSET_RE = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?!(?:avif|gif|jpe?g|png|svg|webp)$)[a-z0-9]+$/;
 // 3D model payloads. `request.destination` is '' for these (they're fetched as
 // array buffers by the GLTF loader), so neither branch below ever saw them and
 // every pet model re-downloaded on each visit. They carry a ?v= revision in the

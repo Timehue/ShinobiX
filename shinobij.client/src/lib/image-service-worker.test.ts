@@ -107,6 +107,20 @@ describe("game image service worker", () => {
         assert.equal(harness.stored.get(key), fresh);
     });
 
+    it("refreshes fixed-name art under /assets even when its name reads as a build hash", async () => {
+        const fresh = response("repainted");
+        const harness = serviceWorkerHarness(async () => fresh);
+        // "steel-v3" is eight characters, the same shape as a Vite hash.
+        const key = "https://shinobijourney.com/assets/fishing/kunai-steel-v3.webp";
+        const nested = "https://shinobijourney.com/assets/awakening-element-earth-v1.webp";
+        for (const url of [key, nested]) {
+            const old = response("old");
+            harness.stored.set(url, old);
+            assert.equal(await harness.request(url), old);
+            assert.equal(harness.stored.get(url), fresh, url);
+        }
+    });
+
     it("refreshes fixed-name art at most once per window instead of on every hit", async () => {
         let fetches = 0;
         const clock = { now: 1_000_000 };
