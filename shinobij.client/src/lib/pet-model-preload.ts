@@ -4,15 +4,27 @@ import { preloadPetGlbAtlas } from "./pet-glb-atlas";
 import { supportsPetWebGl2 } from "./pet-webgl-capability";
 import { preloadPetGltf } from "./pet-gltf-preload";
 
+/** Preloading asks the capability question once per page. It runs on every pet
+ *  selection and before every Showdown, and WebKit keeps a released probe context
+ *  counted against the page's live-context limit until garbage collection: fifty
+ *  back-to-back probes evicted a live WebGL2 context there. The battle still
+ *  makes its own check when it mounts. */
+let preloadWebGl2: boolean | undefined;
+const canDrawPetModels = (): boolean => (preloadWebGl2 ??= supportsPetWebGl2());
+
 /** Begin fetching and parsing every approved matchup model while the player is
  * still on the Coliseum selection screen. Keeping this in a dynamically loaded
  * module preserves the app's cold-start bundle. Completion means the renderer's
  * shared GLTF cache has parsed models and atlas loads have settled; it does not
- * assert Canvas, shader, or GPU readiness. */
+ * assert Canvas, shader, or GPU readiness.
+ *
+ * Without WebGL2 nothing here is ever drawn (the battle uses its 2D stage), so
+ * nothing is fetched. */
 export async function preloadPetColiseumModels(
     pets: readonly Pet[],
     selectModel: (model: PetCombatModelConfig | null) => PetCombatModelConfig | null = (model) => model,
 ): Promise<void> {
+    if (!canDrawPetModels()) return;
     const urls = new Set<string>();
     const loads: Array<Promise<unknown>> = [];
     for (const pet of pets) {
@@ -30,13 +42,6 @@ export async function preloadPetColiseumModels(
  *  but never unboundedly, because a stalled CDN must not strand a player in a
  *  lobby with a dead button. */
 const SHOWDOWN_MODEL_WARMUP_TIMEOUT_MS = 8000;
-
-/** Warming asks the capability question once per page. It runs before every
- *  Showdown, and WebKit keeps a released probe context counted against the
- *  page's live-context limit until garbage collection: fifty back-to-back
- *  probes evicted a live WebGL2 context there. The battle still makes its own
- *  check when it mounts. */
-let warmupWebGl2: boolean | undefined;
 
 /**
  * Warm every model a Showdown session is about to render — BOTH teams.
@@ -63,7 +68,7 @@ export async function warmShowdownModels(
     state: { player: readonly ShowdownFighterView[]; enemy: readonly ShowdownFighterView[] },
     ownPets?: readonly Pet[],
 ): Promise<void> {
-    if (!(warmupWebGl2 ??= supportsPetWebGl2())) return;
+    if (!canDrawPetModels()) return;
     const roster = [...state.player, ...state.enemy].map((view) => showdownFighterIdentity(view, ownPets));
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
