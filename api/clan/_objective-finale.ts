@@ -156,6 +156,9 @@ export async function startClanObjectiveFinale(playerName: string, hostLoadout: 
                 return { runId: lobby.active.towerRunId, session: existing, replayed: true };
             }
         }
+        // A sealed win the run has not recorded yet (openRun's heal could not
+        // finish it) must not be fought over: a second finale would replace it.
+        if (lobby.last?.won) throw new SaveDebitRefusal(409, 'Your clan’s finale win is still being recorded. Try again in a minute.');
         const party = [name, ...Object.entries(lobby.ready)
             .filter(([slug, at]) => slug !== name && now - at < FINALE_READY_TTL_MS && roster.includes(slug))
             .sort((a, b) => a[1] - b[1]).map(([slug]) => slug)].slice(0, FINALE_PARTY_MAX);
@@ -329,7 +332,8 @@ async function finishRunPayout(clan: string, runId: string, caller: string, now:
 
 /**
  * A finale must never block the clan. When the run says 'finale' but the lobby
- * has no fight, the run goes back to filling. When the fight's session is gone,
+ * has no fight, the run goes back to filling, unless the lobby holds a sealed
+ * win, which is recorded and paid instead. When the fight's session is gone,
  * over, or lapsed, it is settled here: a won fight pays, a lost or vanished one
  * returns the run to filling. A live fight is left alone. Never throws.
  */
@@ -348,6 +352,16 @@ export async function healStaleClanFinale(clan: string, now = Date.now()): Promi
         }
         const lobby = cleanLobby(await kv.get(clanObjectiveFinaleKey(clan)), run.runId);
         if (!lobby.active) {
+            // The settle seals the result on the lobby before it writes the run.
+            // A sealed win the run never heard of (that write failed) is finished
+            // here from the sealed bonus, also when an earlier pass already put
+            // the run back to filling. Only a loss, or no result, reopens the run.
+            if (lobby.last?.won) {
+                await settleFinaleCore(clan, lobby.last.towerRunId, '', now).catch((error) => {
+                    console.warn('[clan-objective] sealed finale win not recorded yet', clan, String(error));
+                });
+                return;
+            }
             if (run.status === 'finale') await setRunStatus(clan, run.runId, 'filling');
             return;
         }
@@ -383,7 +397,10 @@ export async function settleClanFinaleForTowerRun(towerRunId: string, members: r
             const run = cleanRun(await kv.get(clanObjectiveKey(clan)));
             if (!run) continue;
             const lobby = cleanLobby(await kv.get(clanObjectiveFinaleKey(clan)), run.runId);
-            if (lobby.active?.towerRunId !== towerRunId) continue;
+            // The fight is the clan's current one, or its result is sealed on the
+            // lobby but the run was never told (the run write failed).
+            const sealedUnrecorded = lobby.last?.towerRunId === towerRunId && run.status !== 'won';
+            if (lobby.active?.towerRunId !== towerRunId && !sealedUnrecorded) continue;
             await settleFinaleCore(clan, towerRunId, '', now);
             return true;
         }
