@@ -14,7 +14,7 @@ import { rewardSummary } from "../lib/currency";
 import { hiddenDungeonVnEvent } from "../data/vn-events";
 import { CinematicVisualNovelStage } from "../components/CinematicVisualNovelStage";
 import { activeCarriedPets } from "../lib/entitlements";
-import { resolveDungeonStage } from "../lib/dungeon-stage";
+import { dungeonRunIsElemental, dungeonStagePage, resolveDungeonStage } from "../lib/dungeon-stage";
 import { resolveDungeonSpeakerPortrait } from "../lib/ai-fight-art";
 import { useVerifiedSharedArt, useVnArtwork } from '../lib/useVnArtwork';
 import { overlayVnImages } from '../lib/vn-shared-artwork';
@@ -34,6 +34,7 @@ import { type CreatorEvent } from "../App";
 // The turn-based battle. Lazy so three/r3f only load when a fight actually
 // mounts — the same deal the continuous-duel renderer had before it.
 const PetShowdownBattle = lazy(() => import("../components/PetShowdownBattle").then((m) => ({ default: m.PetShowdownBattle })));
+const DungeonMap = lazy(() => import("./DungeonMap"));
 
 export function DungeonEncounter({
     event: sourceEvent,
@@ -74,8 +75,9 @@ export function DungeonEncounter({
     // positional slots back to the resolver would resurrect a retired image.
     const dedicatedImages = Object.fromEntries(Object.entries(sharedImages).filter(([id]) => !id.startsWith(`vn:${event.id}:page:`)));
     const stage = resolveDungeonStage(character.activeDungeonRun);
+    const elemental = dungeonRunIsElemental(character.activeDungeonRun);
     const pages = event.vnPages && event.vnPages.length > 0 ? event.vnPages : hiddenDungeonVnEvent.vnPages!;
-    const stagePage = stage === "pet" ? 2 : stage === "tile" ? 1 : 0;
+    const stagePage = dungeonStagePage(stage, elemental);
     const page = pages[Math.min(stagePage, pages.length - 1)];
     const pageDialogue = page.dialogue.length > 0 ? page.dialogue : event.dialogue;
     const activeLine = pageDialogue[lineIndex] ?? pageDialogue[0] ?? (vnSceneCaption(page.scene) || "The dungeon waits.");
@@ -103,11 +105,15 @@ export function DungeonEncounter({
         reducedMotion: prefersReducedMotion(), liteFx: isLowEndMobile() });
     // Seal two has its own authored altar. The entrance backdrop must not replace
     // every room; dedicated tile art also stays consistent with the card battle.
-    const stageBackdrop = stage === 'tile' ? adminTileScene : stage === 'intro' ? adminBackdrop : undefined;
+    const stageBackdrop = stage === 'tile' ? adminTileScene : stage === 'intro' || stage === 'boss' ? adminBackdrop : undefined;
     const canBack = lineIndex > 0;
     const isLastLine = lineIndex >= pageDialogue.length - 1;
-    const actionLabel = stage === "intro" ? "Challenge Seal One" : stage === "tile" ? "Start Chronicle Seal" : "Challenge rare pet";
+    const actionLabel = elemental
+        ? stage === "tile" ? "Duel the Card Guardian" : stage === "pet" ? "Fight the Beast Guardian" : "Enter the Sanctum"
+        : stage === "intro" ? "Challenge Seal One" : stage === "tile" ? "Start Chronicle Seal" : "Challenge rare pet";
     const [encounter, setEncounter] = useState<{ token: string; stage: string } | null>(null);
+    // An elemental run walks its floor to the room of the next fight first.
+    const [arrived, setArrived] = useState("");
     const actionLocked = useRef(false);
     useEffect(() => { actionLocked.current = false; }, [dungeonRunToken, stage, lineIndex]);
     function nextLine() {
@@ -115,7 +121,8 @@ export function DungeonEncounter({
     }
     function startSeal() {
         if (!isLastLine || !claimVnAction(actionLocked)) return;
-        if (stage === 'intro') onStartAiFight();
+        // The Warden (or an Elemental run's Sanctum boss) is the server arena fight.
+        if (stage === 'intro' || stage === 'boss') onStartAiFight();
         else setEncounter({ token: dungeonRunToken, stage });
     }
     // A server proof can arrive before the battle replay/result has finished.
@@ -139,7 +146,9 @@ export function DungeonEncounter({
                 <p className="act-label">HIDDEN DUNGEON</p>
                 <h2>All three trials complete</h2>
                 <p>“You cleared all three trials. Your reward is ready. I need to prepare for the next challenger.”</p>
-                <p>You defeated the Warden, won the Chronicle Showdown, and beat the Rare Beast. Claim your dungeon reward below. If the claim is interrupted, reopen this dungeon to check it.</p>
+                <p>{elemental
+                    ? "You beat the Card Guardian and the Beast Guardian, broke both Holds, and defeated the Warden."
+                    : "You defeated the Warden, won the Chronicle Showdown, and beat the Rare Beast."} Claim your dungeon reward below. If the claim is interrupted, reopen this dungeon to check it.</p>
                 <div className="menu vn-decision-controls">
                     <button className="danger-button" onClick={onLeave}>Abandon dungeon</button>
                     <button className="admin-button" onClick={onClaimReward}>Claim dungeon reward</button>
@@ -147,10 +156,16 @@ export function DungeonEncounter({
             </div>
         );
     }
+    if (elemental && arrived !== `${dungeonRunToken}:${stage}`) {
+        return <Suspense fallback={<p className="hint">Opening the dungeon…</p>}>
+            <DungeonMap character={character} runToken={dungeonRunToken} element={character.activeDungeonRun?.element} target={stage === "tile" ? "card" : stage === "pet" ? "beast" : "sanctum"}
+                actionLabel={actionLabel} onArrive={() => { setLineIndex(0); setArrived(`${dungeonRunToken}:${stage}`); }} onLeave={onLeave} />
+        </Suspense>;
+    }
     return (
         <CinematicVisualNovelStage
             eventId={event.id}
-            eventLabel={`Hidden relic vault · ${event.biome}`}
+            eventLabel={elemental ? `${character.activeDungeonRun?.element ?? ""} Relic Dungeon`.trim() : `Hidden relic vault · ${event.biome}`}
             pageTitle={page.title || event.vnTitle || event.name}
             scene={vnSceneCaption(page.scene, event.vnScene) || 'A hidden dungeon opens underfoot.'}
             speaker={speaker} spoken={spoken}

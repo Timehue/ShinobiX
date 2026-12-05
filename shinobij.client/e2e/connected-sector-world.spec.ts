@@ -159,7 +159,10 @@ test('a rival village opens explained raid options without admitting a visitor i
     await boot(page, 9, 102);
     const entrance=page.getByRole('button', { name: 'View Ashen Leaf Village raid options', exact: true });
     await expect(entrance).toBeEnabled();await entrance.click();
-    await expect(page.getByRole('dialog')).toContainText('entry into the village is reserved for its members');
+    await expect(page.getByRole('dialog')).toContainText('Only members may pass the gate');
+    const ashenAccent = await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--village-ashen').trim());
+    await expect(page.getByRole('dialog')).toHaveCSS('--village-accent', ashenAccent);
+    await expect(page.getByRole('img', {name: 'The walled settlement of Ashen Leaf Village'})).toBeVisible();
     await expect(page.getByRole('dialog')).toContainText('AI garrison');
     await expect(page.getByRole('dialog').getByRole('button',{name:'Enter Ashen Leaf Village',exact:true})).toHaveCount(0);
 });

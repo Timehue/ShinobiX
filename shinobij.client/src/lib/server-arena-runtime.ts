@@ -4,6 +4,8 @@
  * Combat runtimes adapt their authoritative state into this view model. The
  * renderer never imports a runtime client and never computes combat outcomes.
  */
+import type { SoloPveBossHoldView } from "./boss-hold-view";
+
 export type ServerArenaSide = "squad" | "enemy" | "npc";
 
 export type ServerArenaStatus = {
@@ -117,7 +119,7 @@ export type ServerArenaSession = {
     /** A transforming boss's sealed form state; the screen derives its view from it. */
     bossForms?: import('../../../shared/boss-transformations').BossTransformationState;
     /** A quest boss's Hold: it cannot fall until the quest tool breaks this. */
-    bossHold?: { breakerItemId: string; name: string; broken: boolean };
+    bossHold?: SoloPveBossHoldView;
     terminalReason?: import('../../../shared/solo-pve-terminal').SoloPveTerminalReason;
     sessionId: string;
     /** Opaque runtime revision used only by the selected transport. */

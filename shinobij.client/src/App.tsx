@@ -120,7 +120,7 @@ import {
     getItemById,
     addInventoryItems, gearDropRewardLine,
 } from "./lib/items";
-import { ownsItem } from "./lib/inventory";
+import { ELEMENTAL_DUNGEONS, dungeonKeyToSpend } from "../../shared/elemental-dungeons";
 import type { TileCard } from "./data/tile-cards";
 import {
     scaleJutsuTagsForDisplay,
@@ -428,6 +428,7 @@ const MobileNav = lazyWithRetry(() => import("./components/MobileNav").then(m =>
 import { loadStoryTrigger } from "./lib/story-trigger-loader";
 import { resolveStoryContinuation } from "./lib/story-load-authority";
 import { auraSphereLv9VnEvent, hiddenDungeonVnEvent } from "./data/vn-events";
+import { dungeonElementForEvent } from "./data/elemental-dungeon-events";
 import {
     weatherEffects,
 } from "./data/world";
@@ -4396,11 +4397,13 @@ export default function App() {
         // The explore-tile Hidden Dungeon (no override) is free to enter; only the
         // Central Hub relic dungeons (passed as an override) stay gated behind a key.
         if (dungeonOverride) {
-            if (!character.activeDungeonRun?.token && !ownsItem(character, DUNGEON_KEY_ID)) return alert("You need a Dungeon Key to open this relic dungeon.");
+            const element = dungeonElementForEvent(event.id);
+            if (!element) return;
+            if (!character.activeDungeonRun?.token && !dungeonKeyToSpend(character, element)) return alert(`You need a ${ELEMENTAL_DUNGEONS[element].keyName} or a Dungeon Key to open this relic dungeon.`);
             dungeonActionRef.current = true;
             try {
                 const { dungeonEventForRun } = await loadDungeonPresentation();
-                const result = await mutateDungeonRunServer(character.name, "start", '', event.id);
+                const result = await mutateDungeonRunServer(character.name, "start", '', ELEMENTAL_DUNGEONS[element].id);
                 commitVersionedCharacter(result.character, result._saveVersion); // The key is spent even if refused as stale: enter the run.
                 setActiveDungeonRunToken(result.token);
                 event = dungeonEventForRun(result.character.activeDungeonRun, creatorEvents, event);
@@ -5093,7 +5096,7 @@ export default function App() {
             {character && <PlayGameServicesLoader character={character} commitVersionedCharacter={commitVersionedCharacter} confirm={gameConfirm} toast={gameToast} />}
             {character?.guardQueued && gameplayMutationsOpen && <Suspense fallback={null}><GuardDutyRefresher character={character} setCharacter={setCharacter} notify={gameToast} /></Suspense>}
             {/* Sealed AI fights (hunts, guards, ambushes, raids, field missions). The host fails closed unless it receives a canonical solo-PvE session; there is no rewarding local-Arena fallback. Hooks only mirror the remaining non-world UI side effects. Both hosts are code-split (fallback null — they render nothing until a fight is requested); their chunks are fetched from App's FIRST render, i.e. before any lazy launch screen is even requested, so the request-bus listener is live long before a launch site can exist. */}
-            <Suspense fallback={null}><AiFightHost character={character} sharedImages={sharedImages} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} hooks={{ onMissionRaidComplete: (sector, missionIds) => recordMissionRaid(sector, undefined, missionIds, character?.name ?? "") }} onSettled={(result) => {
+            <Suspense fallback={null}><AiFightHost character={character} sharedImages={sharedImages} creatorCards={creatorCards} onVersionedCharacter={commitVersionedCharacter} savedBloodlines={savedBloodlines} creatorJutsus={creatorJutsus} creatorItems={creatorItems} hooks={{ onMissionRaidComplete: (sector, missionIds) => recordMissionRaid(sector, undefined, missionIds, character?.name ?? "") }} onSettled={(result) => {
                 if (result.character && !commitVersionedCharacter(result.character, result._saveVersion)) return;
                 if ((result.raidProgression?.territoryDamage ?? 0) > 0) void refreshWorldStateSnapshot();
                 for (const mission of result.raidProgression?.missionsCompleted ?? []) {
@@ -5363,6 +5366,7 @@ export default function App() {
                         onSearchHiddenChamber={searchHollowGateHiddenChamber}
                         onTakeHiddenChamberRelic={takeHollowGateHiddenChamberRelic}
                         onCloseHiddenChamber={() => setHollowGateHiddenChamber(null)}
+                        onDeepStair={() => { const live = hollowGateMovementRunRef.current, i = live?.tiles.findIndex(t => t.kind === 'boss') ?? -1; if (live && i >= 0 && !hollowGateEvent) void resolveHollowGateTile({ ...live.tiles[i], kind: 'descend' }, i % live.width, Math.floor(i / live.width)); }}
                     />
                 )}
 
@@ -5642,7 +5646,7 @@ export default function App() {
                         character={character}
                         onEnter={startEndlessBattle}
                         onBank={bankEndlessRewards}
-                        onBack={goBack}
+                        onBack={() => navigate("battleTowers")}
                     />
                 )}
                 {/* The sealed PET duel. It renders on the shrine because the
@@ -5696,7 +5700,7 @@ export default function App() {
                     />
                 )}
                 {!activeTriggeredEvent && screen === "battleTowers" && character && (
-                    <BattleTowers character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} onExit={goBack} onWorldBossExit={() => returnToWorldBossHollowBeast(character.name, () => setScreen("weeklyBoss"))} onRecordBattle={recordBattle} />
+                    <BattleTowers character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} onExit={goBack} onWorldBossExit={() => returnToWorldBossHollowBeast(character.name, () => setScreen("weeklyBoss"))} onRecordBattle={recordBattle} onOpenEndless={() => navigate("endlessTower")} />
                 )}
                 {!activeTriggeredEvent && screen === "weeklyBoss" && character && (
                     <WorldBossesHub character={character} currentSector={currentSector}

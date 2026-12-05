@@ -85,15 +85,38 @@ export async function descendHollowGateRun(params: {
     token: string;
     fromFloor: number;
 }, onVersionedCharacter?: VersionedCharacterCommit): Promise<number> {
+    return (await descendHollowGateStair(params, onVersionedCharacter)).floor;
+}
+
+/** What a stair returns: the new floor, the run's sealed depth (deeper than
+ *  5 once the run passed a boss stair) and a first-arrival milestone. */
+export type HollowGateStairResult = {
+    floor: number;
+    floorDepth?: number;
+    milestone?: { floor: number; fateShards: number; hollowShards: number };
+};
+
+export async function descendHollowGateStair(params: {
+    playerName: string;
+    token: string;
+    fromFloor: number;
+}, onVersionedCharacter?: VersionedCharacterCommit): Promise<HollowGateStairResult> {
     const response = await fetch('/api/hollow-gate/descend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
     });
-    const data = await response.json().catch(() => ({})) as { ok?: boolean; floor?: number; error?: string; character?: Character; _saveVersion?: number; pendingAmbush?: { nodeId: string; kind: 'battle' | 'ambush' | 'boss' | 'card' } | null };
+    const data = await response.json().catch(() => ({})) as { ok?: boolean; floor?: number; floorDepth?: number; milestone?: HollowGateStairResult['milestone'];
+        error?: string; character?: Character; _saveVersion?: number; pendingAmbush?: { nodeId: string; kind: 'battle' | 'ambush' | 'boss' | 'card' } | null };
     if (!response.ok || data.ok !== true || !Number.isFinite(data.floor)) {
         throw new HollowGateDescentError(data.error ?? 'The next Hollow Gate floor could not be saved. Try the staircase again.', data.pendingAmbush);
     }
     if (data.character) onVersionedCharacter?.(data.character, data._saveVersion);
-    return Math.max(1, Math.floor(Number(data.floor)));
+    // A replayed stair (alreadyAdvanced) omits floorDepth; the floor it
+    // reached still tells the block it belongs to.
+    return {
+        floor: Math.max(1, Math.floor(Number(data.floor))),
+        ...(Number.isFinite(data.floorDepth) ? { floorDepth: Math.floor(Number(data.floorDepth)) } : {}),
+        ...(data.milestone ? { milestone: data.milestone } : {}),
+    };
 }

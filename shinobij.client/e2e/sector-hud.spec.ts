@@ -404,6 +404,11 @@ for (const [width, height] of [[320,568],[360,800],[390,844],[430,932],[667,375]
         if (!compact) expect(stage!.y + stage!.height).toBeLessThanOrEqual(nav?.height ? nav.y : height);
         if (width >= 980 || (width >= 560 && height <= 450)) {
             expect(hud!.x).toBeGreaterThanOrEqual(stage!.x + stage!.width);
+            if (width >= 980 && await page.locator('.continuous-world-map').count()) {
+                const panel = await page.locator('.sector-stage-panel').boundingBox();
+                expect(stage!.x - panel!.x).toBeLessThanOrEqual(16);
+                expect(hud!.x - stage!.x - stage!.width).toBeLessThanOrEqual(20);
+            }
             if (height <= 450) expect(stage!.width).toBeGreaterThanOrEqual(height - 150);
         }
         else {

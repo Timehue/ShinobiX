@@ -504,6 +504,39 @@ test("Dungeon Card starts bind one deterministic medium external session under c
     [...store.keys()].filter((key) => key.startsWith("cc-ai:")).length,
     1,
   );
+  const board = (session as unknown as { state: { p2: { name: string } }; opponentDeckName?: string });
+  assert.equal(board.state.p2.name, "Chronicle Keeper", "a run without an element keeps the Medium deck");
+  assert.equal(board.opponentDeckName, undefined);
+});
+
+test("an elemental Dungeon run's Card seal is fought against that element's guardian deck", async () => {
+  store.clear();
+  failCardSessionWrites = 0;
+  const token = "dungeonrun_card_water";
+  const character = dungeonCharacter("TideSeal", token);
+  (character.activeDungeonRun as Record<string, unknown>).element = "Water";
+  store.set("save:tideseal", { _saveVersion: 1, character });
+  const started = await call(aiStart, {
+    playerName: "tideseal",
+    difficulty: "easy",
+    externalStakes: false,
+    deck: CHRONICLE_FIXED_FALLBACK_DECK,
+    dungeon: { token },
+  });
+  assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+  const { DUNGEON_GUARDIAN_DECKS } = await import("./_dungeon-guardian-decks.js");
+  const session = store.get(`cc-ai:${dungeonCardMatchId("tideseal", token)}`) as {
+    difficulty: string;
+    opponentDeckName?: string;
+    state: { p2: { name: string; deck: string[]; hand: string[] } };
+  };
+  assert.equal(session.difficulty, "medium", "the guardian is still piloted at Medium");
+  assert.equal(session.state.p2.name, DUNGEON_GUARDIAN_DECKS.Water.name);
+  assert.equal(session.opponentDeckName, DUNGEON_GUARDIAN_DECKS.Water.deckName);
+  const guardianCards = new Set(DUNGEON_GUARDIAN_DECKS.Water.deck);
+  for (const id of [...session.state.p2.deck, ...session.state.p2.hand]) {
+    assert.ok(guardianCards.has(id), `${id} is not in the Tide Guardian's deck`);
+  }
 });
 
 test("Dungeon Card replaces an unproved deterministic session after a rules upgrade", async () => {

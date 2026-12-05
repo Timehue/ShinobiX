@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { applyWeeklyBossReward } from './weekly-boss.js';
+import { applyWeeklyBossReward, weeklyBossDungeonKeyId } from './weekly-boss.js';
 import { DUNGEON_MIN_RUN_MS, mutateDungeonRun } from './dungeon/_run.js';
 import { applyDungeonWardenSettlement } from './dungeon/_ai-fight.js';
 import { applyDungeonCardTerminal, applyDungeonPetTerminal, dungeonCardMatchId } from './dungeon/_encounter-proof.js';
@@ -35,7 +35,7 @@ describe('weekly boss drop', () => {
         const paid = applyWeeklyBossReward(base, '2026-W32', 'boss-ai', reward(name), 1_000);
         assert.equal(stepIds(paid.character.inventory).length, 1);
         // The Core is a counted stack since owner ruling A12; the step piece is a slot item.
-        assert.deepEqual((paid.character.inventory as string[]).slice(0, 1), ['dungeon-key']);
+        assert.deepEqual((paid.character.inventory as string[]).slice(0, 1), [weeklyBossDungeonKeyId('2026-W32', name)]);
         assert.deepEqual(paid.character.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }]);
         const replay = applyWeeklyBossReward(paid.character, '2026-W32', 'boss-ai', reward(name), 2_000);
         assert.equal(replay.alreadyApplied, true);
@@ -43,8 +43,9 @@ describe('weekly boss drop', () => {
     });
 
     it('adds nothing on a miss', () => {
-        const paid = applyWeeklyBossReward(base, '2026-W32', 'boss-ai', reward(nameWhere(false)), 1_000);
-        assert.deepEqual(paid.character.inventory, ['dungeon-key']);
+        const name = nameWhere(false);
+        const paid = applyWeeklyBossReward(base, '2026-W32', 'boss-ai', reward(name), 1_000);
+        assert.deepEqual(paid.character.inventory, [weeklyBossDungeonKeyId('2026-W32', name)]);
         assert.deepEqual(paid.character.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }]);
     });
 
@@ -66,15 +67,20 @@ describe('dungeon run drop', () => {
         throw new Error('no token found');
     };
     function settle(token: string) {
-        const start = mutateDungeonRun({ name: 'Kiri', inventory: ['dungeon-key'], itemStacks: [], pets: [{ id: 'pet-1' }] }, 'start', '', token, 1000, 0, undefined, undefined, 'craft-dungeon-snow');
+        const start = mutateDungeonRun({ name: 'Kiri', inventory: ['dungeon-key'], itemStacks: [], pets: [{ id: 'pet-1' }] }, 'start', '', token, 1000, 0, undefined, undefined, 'relic-dungeon-water');
         assert.equal(start.ok, true); if (!start.ok) throw new Error('start');
-        const warden = applyDungeonWardenSettlement({ character: start.character, dungeonRunToken: token, opponentId: 'dungeon-warden-50', proofId: 'aifightproof123', outcome: 'win', now: 2000 });
-        assert.equal(warden.ok, true); if (!warden.ok) throw new Error('warden');
-        const card = applyDungeonCardTerminal({ character: warden.character, dungeonRunToken: token, matchId: dungeonCardMatchId('Kiri', token), outcome: 'player', now: 3000 });
+        // An elemental run: card guardian, beast guardian, then the boss and its two Holds.
+        const card = applyDungeonCardTerminal({ character: start.character, dungeonRunToken: token, matchId: dungeonCardMatchId('Kiri', token), outcome: 'player', now: 2000 });
         assert.equal(card.ok, true); if (!card.ok) throw new Error('card');
-        const pet = applyDungeonPetTerminal({ character: card.character, dungeonRunToken: token, proofId: 'petfightproof123', outcome: 'win', petIds: ['pet-1'], now: 4000 });
+        const pet = applyDungeonPetTerminal({ character: card.character, dungeonRunToken: token, proofId: 'petfightproof123', outcome: 'win', petIds: ['pet-1'], now: 3000 });
         assert.equal(pet.ok, true); if (!pet.ok) throw new Error('pet');
-        const done = mutateDungeonRun(pet.character, 'settle', token, 'x', 1000 + DUNGEON_MIN_RUN_MS);
+        const cardHold = applyDungeonCardTerminal({ character: pet.character, dungeonRunToken: token, matchId: dungeonCardMatchId('Kiri', token, 'hold'), outcome: 'player', now: 4000, slot: 'hold' });
+        assert.equal(cardHold.ok, true); if (!cardHold.ok) throw new Error('card hold');
+        const warden = applyDungeonWardenSettlement({ character: cardHold.character, dungeonRunToken: token, opponentId: 'dungeon-warden-50', proofId: 'aifightproof123', outcome: 'win', now: 5000 });
+        assert.equal(warden.ok, true); if (!warden.ok) throw new Error('warden');
+        const beastHold = applyDungeonPetTerminal({ character: warden.character, dungeonRunToken: token, proofId: 'petholdproof1234', outcome: 'win', petIds: ['pet-1'], now: 6000, slot: 'hold' });
+        assert.equal(beastHold.ok, true); if (!beastHold.ok) throw new Error('beast hold');
+        const done = mutateDungeonRun(beastHold.character, 'settle', token, 'x', 1000 + DUNGEON_MIN_RUN_MS);
         assert.equal(done.ok, true); if (!done.ok) throw new Error('settle');
         return done;
     }

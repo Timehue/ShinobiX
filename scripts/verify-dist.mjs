@@ -273,11 +273,25 @@ const maxSectorBuildingArtBytes = 3_211_134;
 const CAVERN_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'hollow-gate-cavern-chambers.json'), 'utf8'))
     .records.map((record) => record.output.replace('shinobij.client/public/', ''));
 const maxCavernArtBytes = 8839476;
+// 2026-12-04: the Elemental Relic Dungeon art (five room sets with sealed
+// copies and passages, five key icons, five Wardens with three forms each;
+// shinobij.client/art-source/elemental-relic-dungeons.json) gets the same
+// exact-byte partition. The owner asked for the art up front ("make any
+// artwork you need to we will raise the size or trim if needed"). Re-run
+// `node scripts/gen-elemental-dungeon-art.mjs --manifest` and update this
+// receipt after any repaint.
+const RELIC_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'elemental-relic-dungeons.json'), 'utf8'))
+    .records.map((record) => record.output.replace('shinobij.client/public/', ''));
+// 100 files: rooms and sealed copies re-encoded at WebP 74 and standees at
+// 600x900 / WebP 72 (13,649,666 B as first packaged): 10,580,918 B. Then 25 more
+// (owner 2026-12-04, "Paint 5 new" intro scenes and "Paint 5 sets" of map
+// markers): five intro scenes at WebP 70 and twenty 256 px markers, 847,134 B.
+const maxRelicArtBytes = 11_428_052;
 // The independently capped bootstrap is 75,463 B with the complete roster.
 // Sprite pages remain on the art host, outside this browser bootstrap.
 // The 161 on-demand capture strips are rendered from their species' idle clips.
 const maxCaptureArtBytes = 5_388_726;
-const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
+const maxClientArtifactBytes = maxChronicleArtBytes + maxOtherClientBytes + maxReviewedJourneyArtBytes + maxSixShrinesBackdropBytes + maxPetPortraitBytes + maxCaptureArtBytes + maxSectorBuildingArtBytes + maxCavernArtBytes + maxRelicArtBytes + SECTOR_SPRITE_DELIVERY_LIMIT;
 const maxRallyAtlasBytes = 4 * 1024 * 1024;
 
 function fail(msg) {
@@ -417,6 +431,15 @@ for (const file of CAVERN_ART_FILES) {
 }
 if (cavernArtBytes !== maxCavernArtBytes) fail(`cavern art differs from its ${maxCavernArtBytes}-byte receipt (${cavernArtBytes} B)`);
 console.log(`[verify:dist] Cavern art: ${CAVERN_ART_FILES.length} reviewed assets / ${cavernArtBytes} B, matching source delivery bytes.`);
+let relicArtBytes = 0;
+for (const file of RELIC_ART_FILES) {
+    if (!clientRelativeFileSet.has(file)) { fail(`relic dungeon art is missing from the client: ${file}`); continue; }
+    const delivered = readFileSync(join(clientDist, file));
+    if (!delivered.equals(readFileSync(join(root, 'shinobij.client', 'public', file)))) fail(`relic dungeon art delivery differs from its reviewed source: ${file}`);
+    relicArtBytes += delivered.length;
+}
+if (relicArtBytes !== maxRelicArtBytes) fail(`relic dungeon art differs from its ${maxRelicArtBytes}-byte receipt (${relicArtBytes} B)`);
+console.log(`[verify:dist] Relic dungeon art: ${RELIC_ART_FILES.length} reviewed assets / ${relicArtBytes} B, matching source delivery bytes.`);
 const portraitProduction = JSON.parse(readFileSync(join(root, 'shinobij.client', 'art-source', 'pet-portrait-refresh', 'production.json'), 'utf8'));
 const portraitEntries = portraitProduction.entries;
 if (!portraitProduction.symbolPolicy?.required) fail('scenic companion artwork must require a current visual symbol review');
@@ -607,7 +630,7 @@ const chronicleArtBytes = clientFiles
 if (chronicleArtBytes > maxChronicleArtBytes) {
     fail(`Chronicle art is ${(chronicleArtBytes / 1024 / 1024).toFixed(1)} MiB; ceiling is ${(maxChronicleArtBytes / 1024 / 1024).toFixed(1)} MiB`);
 }
-const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
+const otherClientBytes = clientArtifactBytes - chronicleArtBytes - companionArtBytes - captureArtBytes - sectorBuildingArtBytes - cavernArtBytes - relicArtBytes - sectorSpriteDelivery.bytes - shrineBackdropBytes - reviewedJourneyBytes;
 if (otherClientBytes > maxOtherClientBytes) {
     fail(`general client assets total ${otherClientBytes} B (${(otherClientBytes / 1024 / 1024).toFixed(3)} MiB); ceiling is ${maxOtherClientBytes} B; over by ${otherClientBytes - maxOtherClientBytes} B`);
 }

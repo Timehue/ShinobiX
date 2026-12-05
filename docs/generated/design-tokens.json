@@ -2313,7 +2313,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 160
+            "line": 164
           }
         ]
       },
@@ -2556,7 +2556,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 189
+            "line": 193
           }
         ]
       },
@@ -2578,7 +2578,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 177
+            "line": 181
           }
         ]
       },
@@ -3149,7 +3149,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 177
+            "line": 181
           }
         ]
       },
@@ -3298,7 +3298,7 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 189
+            "line": 193
           }
         ]
       },
@@ -4955,15 +4955,15 @@
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 168
+            "line": 172
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 177
+            "line": 181
           },
           {
             "source": "shinobij.client/src/styles/sector-hud.css",
-            "line": 189
+            "line": 193
           },
           {
             "source": "shinobij.client/src/styles/tower-tactical.css",

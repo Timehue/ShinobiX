@@ -7,6 +7,8 @@ import { reconcileTerminalSoloPveOutcome } from '../pve/_fight-outcome-settlemen
 import { isSoloPveSessionLapsed, soloPveSessionForResponse } from './_session.js';
 import { reconcileLapsedBattle } from '../_battle-lapse.js';
 import { settleTerminalGarrisonFight } from './_garrison-terminal-hook.js';
+import { bossHoldRaised } from './_boss-hold.js';
+import { breakRaisedBossHoldsAtRest } from './_boss-hold-proof.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -52,6 +54,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         // A terminal row past its own retention is readable evidence, not a live fight.
         if (session.expiresAt <= Date.now()) return res.status(410).json({ error: 'Solo-PvE session expired.', session });
+        // An Elemental Relic Dungeon boss parked on a raised Hold resumes once
+        // the run holds that Hold's duel win, so the screen the player comes
+        // back to already shows the fight going on.
+        if (bossHoldRaised(session)) session = await breakRaisedBossHoldsAtRest(session.sessionId) ?? session;
         return res.status(200).json({ ok: true, session: soloPveSessionForResponse(session) });
     } catch (error) {
         console.error('[solo-pve/state]', error);

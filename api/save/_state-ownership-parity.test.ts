@@ -77,6 +77,7 @@ const FROZEN = {
         'unlockedAchievements', 'achievementUnlockedAt',
         'battleHistory',
         'hollowGateRun', 'hollowGateWardenKills', 'hollowGateIntroSeen', 'hollowGateAttunement', 'lastHollowGateStart', 'hollowGateExternalCredits', 'settledHollowGateEventIds', 'settledHollowGateCombatIds', 'hollowGatePendingOperation',
+        'hollowGateDeepestFloor', 'hollowGateDepthMilestones',
         'riftFirstClears', 'riftQuestBossReceipt',
         'endlessTowerRun', 'endlessTowerBestWave',
         'battleTowerRecords', // New private Tower clear records, stripped from combat snapshots.
@@ -212,7 +213,7 @@ const FROZEN = {
         'totalPvpKills', 'totalAiKills', 'totalVillageRaids', 'warsWon', 'warMvpCount',
         'lifetimeWarDamage', 'monthlyPvpKills', 'dailyAiKills', 'totalPetWins',
         'totalEndlessTowerWins', 'battleTowerBestFloor', 'battleTowerRating',
-        'totalTournamentsCompleted', 'totalTilesExplored', 'hollowGateWardenKills',
+        'totalTournamentsCompleted', 'totalTilesExplored', 'hollowGateWardenKills', 'hollowGateDeepestFloor',
         'rankedWins', 'rankedLosses', 'villageWarMissionsCompleted',
         'totalStatsTrained', 'totalMissionsCompleted',
         'cardClashWins', 'cardClashLosses', 'cardClashDraws',
@@ -232,6 +233,7 @@ const FROZEN = {
         'pendingGatherFinds', 'redeemedGatherFinds', 'gatherIntroSeen',
         'battleTowerRecords', // Tower settlement is the only writer.
         'battleTowerBestFloor', 'battleTowerRating', 'battleTowerClearedFloors', // Preserve confirmed progress and free Story replays.
+        'hollowGateDeepestFloor', 'hollowGateDepthMilestones', // hollow-gate/descend is the only writer.
         'accountName',
         'sunscarRally', 'sunscarCaravan', 'brokerCertificates', 'brokerCrateLedger',
         'firstContract', // journal milestones are committed by existing authoritative actions, never generic saves

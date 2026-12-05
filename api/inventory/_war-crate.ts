@@ -1,9 +1,11 @@
 import { grantRelic, ownsRelic, DUPLICATE_RELIC_SHARDS } from '../../shared/relics.js';
 import { relicDropPool, relicForDropRoll } from '../_relic-rewards.js';
+import { WILDCARD_DUNGEON_KEY_ID, dungeonElementForRoll, elementalDungeonKeyId } from '../../shared/elemental-dungeons.js';
 
 export const LEGENDARY_WAR_CRATE_ID = 'legendary-war-crate';
 export const WARFORGED_RELIC_ID = 'warforged-relic';
-export const DUNGEON_KEY_ID = 'dungeon-key';
+/** The wildcard key. A crate now drops an elemental key instead (owner ruling 2026-12-03). */
+export const DUNGEON_KEY_ID = WILDCARD_DUNGEON_KEY_ID;
 export const WAR_CRATE_RYO = 500;
 // Honor on a winner's crate: 10 before the 2026-10 rebalance, which moves Honor
 // Seals from PvE toward war (framework #28). The crate's Bone Charm is its own
@@ -18,7 +20,7 @@ export type WarCrateOpenResult =
     | {
         ok: true;
         character: Record<string, unknown>;
-        rewards: { ryo: number; honorSeals: number; boneCharms: number; relic: true; dungeonKey: boolean; equippableRelicId?: string; fateShards?: number };
+        rewards: { ryo: number; honorSeals: number; boneCharms: number; relic: true; dungeonKey: boolean; dungeonKeyId?: string; equippableRelicId?: string; fateShards?: number };
     }
     | { ok: false; status: 400 | 409; error: string };
 
@@ -51,7 +53,7 @@ function addStack(stacks: Map<string, number>, itemId: string, count: number): b
 }
 
 /** Consume exactly one stored crate and apply its sealed server-side payout. */
-export function applyWarCrateOpen(character: Record<string, unknown>, randomValue: number, relicRoll = 1): WarCrateOpenResult {
+export function applyWarCrateOpen(character: Record<string, unknown>, randomValue: number, relicRoll = 1, keyElementRoll = 0): WarCrateOpenResult {
     const items = storedItems(character);
     if (!items) return { ok: false, status: 409, error: 'Stored inventory is invalid. Contact support.' };
 
@@ -71,11 +73,13 @@ export function applyWarCrateOpen(character: Record<string, unknown>, randomValu
     const honorGain = character.profession === 'vanguard' ? WAR_CRATE_HONOR : 0;
     const charmGain = WAR_CRATE_BONE_CHARMS;
     const gotKey = Number.isFinite(randomValue) && randomValue >= 0 && randomValue < WAR_CRATE_KEY_CHANCE;
+    // Same 35% chance as before; the key's element is a separate server roll.
+    const keyId = elementalDungeonKeyId(dungeonElementForRoll(keyElementRoll));
     if (!Number.isSafeInteger(ryo + WAR_CRATE_RYO)
         || !Number.isSafeInteger(honorSeals + honorGain)
         || !Number.isSafeInteger(boneCharms + charmGain)
         || !addStack(items.stacks, WARFORGED_RELIC_ID, 1)
-        || (gotKey && !addStack(items.stacks, DUNGEON_KEY_ID, 1))) {
+        || (gotKey && !addStack(items.stacks, keyId, 1))) {
         return { ok: false, status: 409, error: 'A reward balance is too large to update safely.' };
     }
 
@@ -98,6 +102,7 @@ export function applyWarCrateOpen(character: Record<string, unknown>, randomValu
     return {
         ok: true,
         rewards: { ryo: WAR_CRATE_RYO, honorSeals: honorGain, boneCharms: charmGain, relic: true, dungeonKey: gotKey,
+            ...(gotKey ? { dungeonKeyId: keyId } : {}),
             ...(bonus.itemId ? { equippableRelicId: bonus.itemId } : {}),
             ...(bonus.fateShards ? { fateShards: bonus.fateShards } : {}),
         },

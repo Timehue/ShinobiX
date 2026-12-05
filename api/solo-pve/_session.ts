@@ -259,6 +259,12 @@ export type SoloPveSession = {
      * Sealed by the host when the fight starts. Absent for every other encounter.
      */
     bossHold?: import('./_boss-hold.js').SoloPveBossHold;
+    /**
+     * An Elemental Relic Dungeon run's side-chamber ward (api/dungeon/step.ts):
+     * the player takes `damageTakenPct` less damage from attacks of `element`.
+     * Sealed by the host when the boss fight starts. Absent for every other encounter.
+     */
+    dungeonWard?: { element: string; damageTakenPct: number };
 };
 
 export type CreateSoloPveSessionParams = {

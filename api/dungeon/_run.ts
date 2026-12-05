@@ -1,12 +1,22 @@
 import { GEAR_DROP_CHANCE_BP, gearRoll, pickGearDrop } from '../_gear-drops.js';
 import { dungeonWardenWasDefeated } from './_ai-fight.js';
 import { dungeonCardWasWon, dungeonPetWasWon } from './_encounter-proof.js';
-import { dungeonPresentationId } from '../../shared/dungeon-presentation.js';
+import { dungeonHoldsBroken, dungeonRunFightsGuardiansFirst } from './_proof-state.js';
+import { dungeonElementForPresentation } from '../../shared/dungeon-presentation.js';
+import {
+    ELEMENTAL_DUNGEONS,
+    WILDCARD_DUNGEON_KEY_ID,
+    dungeonElementForRoll,
+    dungeonKeyToSpend,
+    isDungeonElement,
+    type DungeonElement,
+} from '../../shared/elemental-dungeons.js';
 import { DAILY_SECTOR_EXPLORE_LIMIT } from '../world/_explore.js';
 import { activeCarriedPets } from '../_entitlements.js';
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
 
-export const DUNGEON_KEY_ID = 'dungeon-key';
+/** The wildcard key. A run spends its element's own key first (shared/elemental-dungeons.ts). */
+export const DUNGEON_KEY_ID = WILDCARD_DUNGEON_KEY_ID;
 export const DUNGEON_RELIC_ID = 'dungeon-legendary-relic';
 export const DUNGEON_MIN_RUN_MS = 30_000;
 export const FREE_DUNGEON_LEVEL = 50;
@@ -25,7 +35,14 @@ export type FreeDungeonProbeReceipt = {
     token: string;
     at: number;
     resolvedAt?: number;
+    /** The element a found dungeon rolled, sealed so a replay reopens the same one. */
+    element?: DungeonElement;
 };
+
+/** A found or keyed run's dungeon, recorded on the run and its receipt. */
+function elementalRunFields(element: DungeonElement) {
+    return { element, presentationEventId: ELEMENTAL_DUNGEONS[element].id };
+}
 
 export function cleanDungeonProbeRequestId(value: unknown): string {
     const id = typeof value === 'string' ? value.trim().slice(0, 96) : '';
@@ -44,7 +61,8 @@ function probeReceipts(character: Record<string, unknown>): FreeDungeonProbeRece
             && Number(value.sector) <= MAX_WILD_SECTOR
             && typeof value.found === 'boolean'
             && typeof value.token === 'string'
-            && Number.isFinite(value.at);
+            && Number.isFinite(value.at)
+            && (value.element === undefined || isDungeonElement(value.element));
     }).slice(-179);
 }
 
@@ -102,6 +120,8 @@ export function mutateDungeonRun(
     sectorRaw?: unknown,
     requestIdRaw?: unknown,
     presentationEventIdRaw?: unknown,
+    /** Server entropy in [0, 1) for a found dungeon's element; unused by every other action. */
+    elementRoll = Math.random(),
 ) {
     const action = typeof actionRaw === 'string' ? actionRaw : '';
     const token = typeof tokenRaw === 'string' ? tokenRaw.slice(0, 80) : '';
@@ -133,6 +153,7 @@ export function mutateDungeonRun(
                         entry: 'free',
                         sector: prior.sector,
                         probeRequestId: requestId,
+                        ...elementalRunFields(prior.element ?? dungeonElementForRoll(0)),
                     } }
                     : character,
             };
@@ -184,6 +205,8 @@ export function mutateDungeonRun(
         };
         const sector = requestedSector;
         const found = Number.isFinite(randomValue) && randomValue >= 0 && randomValue < FREE_DUNGEON_CHANCE;
+        // Owner ruling 2026-12-03: a found dungeon is a random element.
+        const element = dungeonElementForRoll(elementRoll);
         const receipt: FreeDungeonProbeReceipt = {
             requestId,
             day: today,
@@ -191,6 +214,7 @@ export function mutateDungeonRun(
             found,
             token: found ? issuedToken : '',
             at: now,
+            ...(found ? { element } : {}),
         };
         const withReceipt: Record<string, unknown> = {
             ...probed,
@@ -213,6 +237,7 @@ export function mutateDungeonRun(
                     entry: 'free',
                     sector: Math.floor(Number(sectorRaw)),
                     probeRequestId: requestId,
+                    ...elementalRunFields(element),
                 },
             },
         };
@@ -222,9 +247,17 @@ export function mutateDungeonRun(
         // The Rare Beast seal needs a carried pet and the run cannot settle without
         // it, so refuse before the key is spent instead of stranding a keyless run.
         if (activeCarriedPets(character).length === 0) return { ok: false as const, reason: 'dungeon-pet-required' as const };
-        const removed = removeOne(character, DUNGEON_KEY_ID);
-        if (!removed) return { ok: false as const, reason: 'dungeon-key-required' as const };
-        return { ok: true as const, alreadyApplied: false, token: issuedToken, character: { ...character, ...removed, activeDungeonRun: { token: issuedToken, startedAt: now, entry: 'key', presentationEventId: dungeonPresentationId(presentationEventIdRaw) } } };
+        // The door the player chose names the element. Its own key is spent
+        // first, then a wildcard Dungeon Key (shared/elemental-dungeons.ts).
+        const element = dungeonElementForPresentation(presentationEventIdRaw);
+        if (!element) return { ok: false as const, reason: 'dungeon-element-required' as const };
+        const keyId = dungeonKeyToSpend(character, element);
+        const removed = keyId ? removeOne(character, keyId) : null;
+        if (!keyId || !removed) return { ok: false as const, reason: 'dungeon-key-required' as const };
+        const started: Record<string, unknown> = { ...character, ...removed, activeDungeonRun: {
+            token: issuedToken, startedAt: now, entry: 'key', spentKeyId: keyId, ...elementalRunFields(element),
+        } };
+        return { ok: true as const, alreadyApplied: false, token: issuedToken, spentKeyId: keyId, character: started };
     }
     if (receipts.includes(token)) return { ok: true as const, alreadyApplied: true, token, character };
     if (!active || !token || String(active.token) !== token) return { ok: false as const, reason: 'invalid-dungeon-run' as const };
@@ -237,7 +270,12 @@ export function mutateDungeonRun(
     if (!dungeonWardenWasDefeated(active)) return { ok: false as const, reason: 'dungeon-warden-proof-required' as const };
     if (!dungeonCardWasWon(active)) return { ok: false as const, reason: 'dungeon-card-proof-required' as const };
     if (!dungeonPetWasWon(active)) return { ok: false as const, reason: 'dungeon-pet-proof-required' as const };
-    if (now - Math.max(0, Number(active.startedAt) || 0) < DUNGEON_MIN_RUN_MS) return { ok: false as const, reason: 'dungeon-run-too-short' as const };
+    // An elemental boss falls only after both of its Holds broke, each on its
+    // own duel. The boss engine already makes that so; settlement checks it too.
+    if (dungeonRunFightsGuardiansFirst(active) && !dungeonHoldsBroken(active)) {
+        return { ok: false as const, reason: 'dungeon-hold-proof-required' as const };
+    }
+    if (now -Math.max(0, Number(active.startedAt) || 0) < DUNGEON_MIN_RUN_MS) return { ok: false as const, reason: 'dungeon-run-too-short' as const };
     const inventory = Array.isArray(character.inventory) ? [...character.inventory] : [];
     inventory.push(DUNGEON_RELIC_ID);
     // Gear step drop (api/_gear-drops.ts). The hit comes from the run token, so a

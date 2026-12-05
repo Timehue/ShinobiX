@@ -1043,7 +1043,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!myPetId) return res.status(400).json({ error: 'Pick one pet for this encounter.' });
 
             if (kind === 'dungeon-seal') {
-                const opened = await startDungeonShowdown(playerName, String(spec?.runToken ?? ''), myPetId);
+                // `slot: 'hold'` is the beast duel an elemental boss fight pauses into.
+                if (spec?.slot !== undefined && spec.slot !== 'guardian' && spec.slot !== 'hold') {
+                    return res.status(400).json({ error: 'The Dungeon Pet slot is invalid.' });
+                }
+                const opened = await startDungeonShowdown(playerName, String(spec?.runToken ?? ''), myPetId, spec?.slot === 'hold' ? 'hold' : 'guardian');
                 if (!opened.ok) return res.status(409).json({ error: opened.error });
                 return res.status(200).json({ ok: true, ...('session' in opened ? { state: viewOf(opened.session) } : { completed: true }), character: opened.character, _saveVersion: opened._saveVersion });
             }

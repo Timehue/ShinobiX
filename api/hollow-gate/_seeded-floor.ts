@@ -1,5 +1,6 @@
 import { generateSeededHollowGateBoard, HOLLOW_GATE_BOARD_GENERATIONS } from '../../shared/hollow-gate-seeded-floor.js';
 import type { HollowGateGeneratedFloor } from '../../shared/hollow-gate-board.js';
+import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
 import type { HollowGateRunToken } from './_run-token.js';
 
 /** What floor-seal reads of a client's board: the spawn and each tile's kind and terrain. */
@@ -34,7 +35,7 @@ function sameFloor(board: HollowGateGeneratedFloor, claimed: HollowGateClaimedBo
  * size, which the generator only accepts within the shrine's bounds.
  */
 export function hollowGateSeededFloor(
-    run: Pick<HollowGateRunToken, 'seed' | 'floorDepth' | 'floorWidth' | 'floorHeight'>,
+    run: Pick<HollowGateRunToken, 'seed' | 'floorDepth' | 'floorWidth' | 'floorHeight'> & Partial<Pick<HollowGateRunToken, 'weeklyAffixId'>>,
     floor: number,
     claimed: HollowGateClaimedBoard,
 ): HollowGateGeneratedFloor | null {
@@ -43,11 +44,13 @@ export function hollowGateSeededFloor(
     if (typeof run.seed !== 'string' || !run.seed || !Number.isInteger(width) || width < 15 || width > 31
         || !Number.isInteger(height) || height < 11 || height > 21) return null;
     const isFinalFloor = floor >= run.floorDepth;
+    // The weekly affix sealed at the run's start adds its traps and elites.
+    const extras = hollowGateAffixFloorExtras(run.weeklyAffixId);
     for (const { secrets, layout } of HOLLOW_GATE_BOARD_GENERATIONS) {
         for (const legacyPacing of [false, true]) {
             let board: HollowGateGeneratedFloor;
             try {
-                board = generateSeededHollowGateBoard(floor, isFinalFloor, { width, height }, run.seed, legacyPacing, secrets, layout);
+                board = generateSeededHollowGateBoard(floor, isFinalFloor, { width, height }, run.seed, legacyPacing, secrets, layout, extras);
             } catch {
                 continue;
             }

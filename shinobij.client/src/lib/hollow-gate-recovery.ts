@@ -59,6 +59,7 @@ export type HollowGateResumeState = {
     variantId?: string;
     variantLabel?: string;
     riftDistortionId?: string;
+    weeklyAffixId?: string;
     floorWidth?: number;
     floorHeight?: number;
     bossProfileId?: string;
@@ -122,6 +123,15 @@ export function hollowGateResumeVariant(state: HollowGateResumeState, previous?:
         height: state.floorHeight,
         bossAiId: state.bossProfileId,
         bossName: state.bossName,
+    };
+}
+
+/** The deeper sealed depth (a standard run below floor 5) and the weekly
+ *  affix: what the floor generator needs beyond the variant. */
+export function hollowGateResumeShape(state: Pick<HollowGateResumeState, "variantId" | "floorDepth" | "weeklyAffixId">): { depthCap?: number; affixId?: string } {
+    return {
+        ...(!state.variantId && state.floorDepth > 5 ? { depthCap: state.floorDepth } : {}),
+        ...(state.weeklyAffixId ? { affixId: state.weeklyAffixId } : {}),
     };
 }
 
@@ -307,13 +317,15 @@ export async function recoverHollowGateRun(params: HollowGateRecoveryParams): Pr
         // Reproduce its original seeded layout, rooms and fog before rebuilding.
         const legacyPacing = state.manifest && Object.values(state.manifest.nodes).filter(kind => kind === 'battle').length === 4 + Math.min(5, state.floor);
         const sealedDims = { width: state.floorWidth, height: state.floorHeight };
-        let generated = generateHollowGateShrineRun(state.floor, variant, state.seed, Boolean(legacyPacing), true, "auto", sealedDims);
+        // A run below floor 5 and this week's affix draw their floors too.
+        const shape = hollowGateResumeShape(state);
+        let generated = generateHollowGateShrineRun(state.floor, variant, state.seed, Boolean(legacyPacing), true, "auto", sealedDims, shape);
         // A floor sealed by an earlier generator (before temple layouts or
         // secret passages): redraw it the way it was drawn, rather than
         // falling back to the bare manifest.
         if (state.manifest && !hollowGateBoardMatchesManifest(generated, state.manifest)) {
             for (const { secrets, layout } of HOLLOW_GATE_BOARD_GENERATIONS.slice(1)) {
-                const earlier = generateHollowGateShrineRun(state.floor, variant, state.seed, Boolean(legacyPacing), secrets, layout, sealedDims);
+                const earlier = generateHollowGateShrineRun(state.floor, variant, state.seed, Boolean(legacyPacing), secrets, layout, sealedDims, shape);
                 if (hollowGateBoardMatchesManifest(earlier, state.manifest)) { generated = earlier; break; }
             }
         }

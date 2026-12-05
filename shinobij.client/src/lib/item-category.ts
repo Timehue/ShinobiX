@@ -16,6 +16,7 @@
 import type { GameItem } from "../types/combat";
 import { VILLAGE_TRANSFER_SCROLL_ID } from "../../../shared/village-transfer";
 import { PROFESSION_CHANGE_APPROVAL_ID } from "../../../shared/profession-change";
+import { ELEMENTAL_DUNGEON_KEY_IDS } from "../../../shared/elemental-dungeon-keys";
 import { isCombatConsumable, normalizeEquipmentSlot } from "./equipment";
 import { petFeedXpForItem } from "../data/pet-config";
 import {
@@ -41,8 +42,9 @@ export type ItemCategory = "gear" | "consumable" | "pet" | "material" | "event";
 // relics below (which are crafting inputs, not spend tokens).
 const EVENT_ITEM_IDS: ReadonlySet<string> = new Set([
     TERRITORY_CONTROL_SCROLL_ID, // spend to claim/reinforce sectors
-    DUNGEON_KEY_ID,              // spend to enter a Hidden Dungeon run
-    HOLLOW_GATE_KEY_ID,          // spend to enter the Hollow Gate Shrine
+    DUNGEON_KEY_ID,              // wildcard: spend to enter a Relic Dungeon of any element
+    ...ELEMENTAL_DUNGEON_KEY_IDS, // spend to enter that element's Relic Dungeon
+    HOLLOW_GATE_KEY_ID,         // spend to enter the Hollow Gate Shrine
     LEGENDARY_WAR_CRATE_ID,      // open for loot
     HOLLOW_BEAST_CACHE_ID,       // open for world-boss rewards
     // Anbu Vault Infiltration war caches — spend at the Clan Hall (2:1 clan

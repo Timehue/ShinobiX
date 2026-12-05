@@ -83,7 +83,7 @@ export function recordEraCampaignEvidence<T extends Record<string, unknown>>(cha
             const matches = proof.kind === 'mission' && evidence.kind === 'mission'
                 ? (MISSION_RANKS[evidence.missionId] ?? -1) >= RANKS[proof.minimumRank]
                 : proof.kind === 'gate' && evidence.kind === 'gate'
-                    ? evidence.extracted && evidence.bossResolved && evidence.depth === 5 && evidence.floor === 5 && evidence.startedAt >= journey.stageStartedAt!
+                    ? evidence.extracted && evidence.bossResolved && evidence.depth >= 5 && evidence.floor >= 5 && evidence.startedAt >= journey.stageStartedAt!
                     : proof.kind === 'tower' && evidence.kind === 'tower'
                         ? (proof.mode === 'spire' ? evidence.spire === true && !evidence.story && evidence.humanMembers === 4 : evidence.story && !evidence.spire)
                             && evidence.floor === proof.floor && evidence.clean && evidence.withinPar

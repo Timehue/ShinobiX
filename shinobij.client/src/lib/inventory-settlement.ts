@@ -6,6 +6,8 @@ export type WarCrateRewards = {
     boneCharms: number;
     relic: true;
     dungeonKey: boolean;
+    /** The elemental key that dropped. Older servers omit it and paid the wildcard Dungeon Key. */
+    dungeonKeyId?: string;
     equippableRelicId?: string;
     fateShards?: number;
 };
@@ -40,6 +42,8 @@ export type HollowBeastCacheRewards = {
     boneCharms: number;
     materialId: string;
     dungeonKey: boolean;
+    /** The elemental key that dropped. Older receipts omit it and paid the wildcard Dungeon Key. */
+    dungeonKeyId?: string;
 };
 
 export async function openHollowBeastCache(playerName: string, requestId: string): Promise<

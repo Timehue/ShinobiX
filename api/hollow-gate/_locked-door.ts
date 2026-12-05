@@ -1,5 +1,6 @@
 import { scaleHollowGateRyo } from './_gate-scale.js';
 import { hollowShardDrop } from './_run-token.js';
+import { hollowGateContentFloor } from '../../shared/hollow-gate-depth.js';
 
 export type HollowLockedDoorResult = {
     // 'pet' is no longer rolled. It stays in the type so a door receipt rolled
@@ -31,7 +32,8 @@ export function rollHollowLockedDoor(random: () => number, now = Date.now(), flo
     // That band rolls the chest now; befriend must NOT start accepting Gate
     // doors, or every fourth door would mint a rare-or-better pet.
     if (roll >= 0.5 && roll < 0.75) return { outcome: 'trap' };
-    const floor = Math.max(1, Math.min(20, Math.floor(Number(floorRaw) || 1)));
+    // Deep floors pay floor 9's door loot (hollowGateContentFloor), as combat does.
+    const floor = hollowGateContentFloor(Math.floor(Number(floorRaw) || 1));
     // Character XP is retired: the old xp line (100 + floor·10) folds into a
     // guaranteed ryo floor. `xp` stays as 0 for old clients.
     const loot: NonNullable<HollowLockedDoorResult['loot']> = { xp: 0, ryo: 75 + floor * 8, hollowShards: hollowShardDrop(floor, 'lockedChest') };

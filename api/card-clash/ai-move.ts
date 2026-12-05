@@ -188,6 +188,7 @@ async function settleDungeonCard(
       error: "The Dungeon Card session has no current authority binding.",
     };
   }
+  const slot = session.dungeonProofSlot === "hold" ? "hold" as const : "guardian" as const;
   // Reset on every pass: the callback reruns after a lost compare-and-set.
   let chroniclePoints = 0;
   const settled = await mutatePlayerSave(
@@ -200,15 +201,17 @@ async function settleDungeonCard(
         matchId: session.matchId,
         outcome: session.winner ?? "draw",
         now,
+        slot,
       });
       if (!applied.ok) {
         return { ok: false as const, status: 409, error: applied.error };
       }
       // A won seal pays its Chronicle Points in the same write that records
       // the proof. The proof is written once per run (a replay finds it
-      // alreadyApplied), so the points are too.
+      // alreadyApplied), so the points are too. The boss fight's Card hold
+      // pays nothing of its own: a run's rewards are as they always were.
       let next = applied.character;
-      if (!applied.alreadyApplied && session.winner === "player") {
+      if (!applied.alreadyApplied && session.winner === "player" && slot === "guardian") {
         chroniclePoints = cardPveDungeonCp();
         next = addChroniclePoints(next, chroniclePoints);
       }

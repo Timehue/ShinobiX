@@ -363,6 +363,8 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('totalTournamentsCompleted', 'character', 'server-owned', 'counters', ['lifetime-counter-char', 'combat-strip-char']),
     f('totalTilesExplored', 'character', 'server-owned', 'exploration', ['lifetime-counter-char', 'combat-strip-char']),
     f('hollowGateWardenKills', 'character', 'server-owned', 'hollow-gate', ['lifetime-counter-char', 'combat-strip-char']),
+    f('hollowGateDeepestFloor', 'character', 'server-owned', 'hollow-gate', ['server-mirror-char', 'lifetime-counter-char', 'combat-strip-char'], 'hollow-gate/descend only; the Deepest Floor record and its leaderboard'),
+    f('hollowGateDepthMilestones', 'character', 'server-owned', 'hollow-gate', ['server-mirror-char', 'combat-strip-char'], 'hollow-gate/descend only; receipts for the one-time floor 10/15/20 rewards'),
     f('rankedWins', 'character', 'server-owned', 'pvp', ['lifetime-counter-char', 'combat-strip-char']),
     f('rankedLosses', 'character', 'server-owned', 'pvp', ['lifetime-counter-char', 'combat-strip-char']),
     f('villageWarMissionsCompleted', 'character', 'server-owned', 'village-war', ['lifetime-counter-char', 'combat-strip-char']),

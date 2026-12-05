@@ -380,6 +380,7 @@ export const COMBAT_ROUTE_CENSUS = deepFreeze({
     '/hollow-gate/attune': 'Parent expedition unlock/progression, outside the embedded combat runtime.',
     '/hollow-gate/forge-key': 'Parent expedition inventory crafting, outside the embedded combat runtime.',
     '/hollow-gate/locked-door': 'Parent expedition door event, outside the embedded combat runtime.',
+    '/hollow-gate/depth-board': 'Read-only weekly Deepest Floor leaderboard; no fight, run or save is touched.',
     '/missions/daily': 'Mission-board projection, outside combat authority.',
     '/missions/weekly-board': 'Mission-board progression, outside combat authority.',
     '/missions/report-raid': 'Mission progression receipt; authoritative raid combat settles through report-ai-fight.',

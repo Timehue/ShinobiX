@@ -40,6 +40,65 @@ actually enforceable — which is what makes this redesign worth doing.
   server ledger. Extraction/death reconcile from that ledger while preserving
   legitimate spending.
 
+## Depth tiers and the weekly affix (owner rulings 2026-12-04)
+
+Constants live in `shared/hollow-gate-depth.ts` and are read by the browser
+and the API alike.
+
+- **Depth is optional and stops at floor 20.** After the floor-5 Alpha falls,
+  the player chooses between leaving with the haul and taking the stair down.
+  A boss guards floors 10, 15 and 20, and floor 20 is the bottom. Event gates
+  and Rifts never go deeper.
+- **Depth is sealed one block at a time.** `descend` raises the run token's
+  `floorDepth` from 5 to 10, 15 and then 20, and only once that block's boss
+  is in `resolvedEncounterIds`. Every final-floor rule (the boss tile, a threat
+  ambush summoning the boss, extraction after the boss) therefore works per
+  block.
+- **Enemies get harder.** Ordinary foes keep their per-floor climb. Each deep
+  boss starts at the floor-5 Alpha's full strength and gains 30% HP and 5%
+  stats per block, so floor 20 is 1.9x HP and 1.15x stats. The floor-5 Alpha
+  is unchanged.
+- **Content counts stop growing at floor 9** (`hollowGateContentFloor`). Elites,
+  traps and veins hold at floor 9's counts, which keeps every floor under the
+  manifest's 16-fight limit and leaves floors 1-9 exactly as before. Loot holds
+  at floor 9's level as well: combat pay, chests, shard veins and locked doors.
+  The deep floors are harder, not richer; the milestones are what depth pays.
+- **Milestones pay once per account, on the first arrival:**
+
+  | Floor | Fate Shards | Hollow Shards |
+  |---|---|---|
+  | 10 | 10 | 150 |
+  | 15 | 15 | 250 |
+  | 20 | 25 | 400 |
+
+  `descend` pays a milestone in the same save write that moves the player down.
+  It is recorded as protected income, so death never claws it back, and the
+  `hollowGateDepthMilestones` receipt makes it exact-once.
+- **The weekly affix only makes the dive harder** and applies to every Hollow
+  Gate run. It is sealed at `start` as `weeklyAffixId` and rotates with the
+  mission week:
+
+  | Affix | Effect |
+  |---|---|
+  | Thorned Halls | +2 traps per floor |
+  | Restless Dead | +1 elite per floor |
+  | Iron Hide | +10% enemy HP |
+  | Guttering Torch | each stair refills the torch by 2 instead of 4 |
+  | Hungry Dark | 5 threat per step instead of 4 |
+
+  The extra traps and elites reach the shared generator on both sides, so
+  `floor-seal` redraws an affixed floor exactly as the browser drew it.
+- **Boards.** `GET /api/hollow-gate/depth-board` is the weekly Deepest Floor
+  board (`hollow-gate-depth-lb:<week>`). The descend that reaches a floor
+  writes to it on a best-effort basis. The all-time record is the server-owned
+  `hollowGateDeepestFloor`, shown as the "Hollow Gate" tab of the public
+  leaderboards. It is not backfilled: rows pick it up on the player's next
+  save.
+- **Staircase stakes.** Every staircase prompt lists what is safe (everything
+  brought in, plus earned XP, fragments and veils), what is at risk on death
+  (the current claw-back), and what the next floor adds (a boss, the milestone,
+  this week's affix).
+
 ## Build status
 - ✅ **Phase 1 COMPLETE** — economy + feel foundation:
   - `0742ea48` (1A): Torch-as-clock (fights no longer refill Torch) + fair death

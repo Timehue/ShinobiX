@@ -6,6 +6,7 @@ import {
     SOLO_PVE_MOVE_TOKEN_HISTORY,
     SOLO_PVE_SESSION_TTL_SECONDS,
     SOLO_PVE_TERMINAL_TTL_SECONDS,
+    soloPveActiveTtlSeconds,
     soloPveSessionForResponse,
     type SoloPveAction,
     type SoloPveCombatEvent,
@@ -21,6 +22,7 @@ import { recordSoloPveLifecycle, type SoloPveTelemetryDeps } from './_telemetry.
 import { recordBetaFunnelStep } from '../_beta-funnel.js';
 import { recordSoloPveCombatUsage } from '../_combat-usage.js';
 import { reconcileLapsedBattle } from '../_battle-lapse.js';
+import { readBossHoldProofs, settleRaisedBossHolds, type BossHoldProofReader } from './_boss-hold-proof.js';
 
 export type SoloPveLock = <T>(
     target: string,
@@ -59,7 +61,11 @@ export type SoloPveActionServiceDeps = {
     telemetry?: SoloPveTelemetryDeps;
     /** F08: terminalize a lapsed session (defaults to the real reconciler). */
     reconcileLapsed?: (sessionId: string, ownerSlug: string) => Promise<unknown>;
+    /** Which hold duels a Dungeon run has won (defaults to the player's save). */
+    holdProofs?: BossHoldProofReader;
 };
+
+const activeTtlSeconds = soloPveActiveTtlSeconds;
 
 export function isValidSoloPveMoveToken(value: string): boolean {
     return /^[A-Za-z0-9_-]{8,96}$/.test(value);
@@ -82,6 +88,7 @@ export async function executeSoloPveAction(
     const write = deps.write ?? writeSoloPveSession;
     const lock = deps.lock ?? withKvLock;
     const now = deps.now ?? Date.now;
+    const holdProofs = deps.holdProofs ?? readBossHoldProofs;
     const engineOptions: SoloPveEngineOptions = deps.engineOptions ?? {
         escapeSucceeds: () => randomInt(2) === 0,
     };
@@ -102,10 +109,29 @@ export async function executeSoloPveAction(
             return { status: 409, body: { error: 'Solo-PvE session version is stale.', reason: 'stale-version', session } };
         }
 
+        // A raised proof Hold (an Elemental Relic Dungeon boss waiting on its
+        // Card or beast duel) breaks here once the run holds that duel's win,
+        // so the action that follows the duel resumes the fight.
+        const holdBroke = await settleRaisedBossHolds(session, holdProofs);
         const resolved = applySoloPveAction(session, command.action, engineOptions);
         if (!resolved.applied) {
+            if (holdBroke) {
+                // The break itself is state: keep it even when the action is refused.
+                const keptAt = now();
+                const kept: SoloPveSession = {
+                    ...session,
+                    version: session.version + 1,
+                    lastActionAt: keptAt,
+                    expiresAt: keptAt + activeTtlSeconds(session) * 1000,
+                };
+                await write(kept);
+                return { status: 200, body: { applied: false, reason: resolved.reason, event: resolved.event, session: kept } };
+            }
             return { status: 200, body: { applied: false, reason: resolved.reason, event: resolved.event, session } };
         }
+        // An action that raises a Hold the run has already won (a boss fight
+        // retried on the same run) breaks it in the same step.
+        await settleRaisedBossHolds(resolved.session, holdProofs);
 
         const actionAt = now();
         const nextVersion = session.version + 1;
@@ -130,10 +156,7 @@ export async function executeSoloPveAction(
             lastActionAt: actionAt,
             expiresAt: actionAt + (resolved.session.status === 'done'
                 ? SOLO_PVE_TERMINAL_TTL_SECONDS
-                : Math.max(
-                    SOLO_PVE_SESSION_TTL_SECONDS,
-                    Math.min(2 * 60 * 60, Math.floor(Number(resolved.session.activeTtlSeconds) || SOLO_PVE_SESSION_TTL_SECONDS)),
-                )) * 1000,
+                : activeTtlSeconds(resolved.session)) * 1000,
             ...(terminalEvidence ? { terminalEvidence } : {}),
         };
         await write(next);

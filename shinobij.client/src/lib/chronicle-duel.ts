@@ -147,6 +147,8 @@ export async function startChronicleAi(
     keeperRun = false,
     /** Hall Ladder: fight this bout; the server names the duelist and difficulty. */
     hallLadderBout?: number,
+    /** "hold": the Card Hold duel inside an Elemental Dungeon boss fight. */
+    dungeonSlot?: "hold",
 ): Promise<ChronicleAiResult> {
     try {
         const response = await fetch("/api/card-clash/ai-start", {
@@ -159,7 +161,7 @@ export async function startChronicleAi(
                 // Only this nested envelope is eligible for a Dungeon proof.
                 // A generic external-stakes duel stays economically neutral but
                 // cannot impersonate the run-bound Card seal.
-                ...(dungeonRunToken ? { dungeon: { token: dungeonRunToken } } : {}),
+                ...(dungeonRunToken ? { dungeon: { token: dungeonRunToken, ...(dungeonSlot ? { slot: dungeonSlot } : {}) } } : {}),
                 // Echoes of War campaign seal: the server fixes the opponent
                 // deck, difficulty and Chronicle Point reward from this id.
                 ...(echoesEncounterId ? { echoes: { encounterId: echoesEncounterId } } : {}),

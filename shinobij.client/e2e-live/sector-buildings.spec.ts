@@ -5,6 +5,7 @@ import { quietRoadCooldowns } from './helpers/quiet-road';
 import { uiAuditSave } from '../e2e/helpers/ui-audit-runtime';
 import { walkUntilOnMap } from '../e2e/helpers/world-camera';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
+import { sectorFloorImage } from '../src/lib/sector-floor-layout';
 import { sectorBuilding } from '../../shared/sector-buildings';
 import { sectorName } from '../../shared/sector-geo';
 import { readBuildingProgress } from '../../shared/sector-building-state';
@@ -116,7 +117,11 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
             const reached=await openCounter(page,id,false,input);await expect(reached.getByRole('button',{name:'Speak with the keeper',exact:true})).toBeVisible();return reached;
         }
     }
-    await expect(counter.locator('.building-counter-art')).toHaveJSProperty('naturalWidth',800);
+    const art = counter.locator('.building-counter-art');
+    const village = b.kind === 'village';
+    await expect(art).toHaveAttribute('src', village ? sectorFloorImage(b.sector) : `/sector-buildings/${b.art}-v1.webp`);
+    await expect(art).toHaveJSProperty('naturalWidth', village ? 1024 : 800);
+    await expect(art).toHaveJSProperty('naturalHeight', village ? 1024 : 450);
     return counter;
 }
 async function world(request:APIRequestContext,owner:Awaited<ReturnType<typeof player>>):Promise<BuildingWorldView>{

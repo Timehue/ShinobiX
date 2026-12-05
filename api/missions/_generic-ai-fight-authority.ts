@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { KvLike } from '../_storage.js';
 import { canTakeApex, isApexBeastForWeek, isoWeekKey } from './_apex-contract.js';
-import { resolveDungeonAiFightAuthority } from '../dungeon/_ai-fight.js';
+import { resolveDungeonAiFightAuthority, type DungeonBossHolds } from '../dungeon/_ai-fight.js';
 import type { AiFightProfile, AiFightScaling } from './_ai-fight-encounter.js';
 import { cleanWorldExploreAuthorityReceipt, worldExploreAuthorityKey } from '../world/_explore-authority.js';
 import { serverFieldMissionRun } from './_field-trail.js';
@@ -30,6 +30,8 @@ export type GenericAiFightAuthority = {
     profile?: AiFightProfile;
     scaling?: AiFightScaling;
     dungeonRunToken?: string;
+    /** An elemental Dungeon boss: sealed with its Card and beast Holds. */
+    bossHolds?: DungeonBossHolds;
 };
 
 export type RaidAiTokenRecord = Record<string, unknown> & {

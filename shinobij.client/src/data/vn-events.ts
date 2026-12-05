@@ -9,8 +9,8 @@
  *   • hiddenDungeonVnEvent  — the 3-seal hidden dungeon intro shown when
  *                             a Hidden Dungeon Gate tile is uncovered.
  *
- * Plus craftDungeonEvents — five biome-themed clones of hiddenDungeonVnEvent
- * used by the Crafter's "Relic Dungeon" entries.
+ * Plus craftDungeonEvents — the five Elemental Relic Dungeons (clones of
+ * hiddenDungeonVnEvent) behind the Crafter's element doors.
  *
  * Pure data. Extracted from App.tsx.
  */
@@ -146,23 +146,86 @@ export const hiddenDungeonVnEvent: CreatorEvent = {
     ],
 };
 
+/*
+ * An Elemental Relic Dungeon is fought in a different order from the old vault:
+ * the Card guardian, then the beast guardian, then the Warden in the Sanctum,
+ * whose fight pauses into a Card Hold and a Beast Hold
+ * (shinobij.client/src/lib/dungeon-stage.ts dungeonStagePage).
+ */
+const elementalDungeonPages: NonNullable<CreatorEvent["vnPages"]> = [
+    {
+        title: "First Room: The Card Guardian",
+        scene: "A stone table fills the first room. A guardian sits behind it with a deck already cut.",
+        speaker: "Dungeon Warden",
+        dialogue: [
+            "Dungeon Warden: You must be level 50 or higher to enter this dungeon.",
+            "Dungeon Warden: Three rooms stand between you and the relic. The guardian in this one plays cards.",
+            "Dungeon Warden: Bring a full, legal Chronicle deck and win the duel at that table. Then the next door opens.",
+        ],
+        leftName: "Player",
+        rightName: "Dungeon Warden",
+    },
+    {
+        title: "Second Room: The Beast Guardian",
+        scene: "Claw marks cover the walls of the second room. Something large is pacing in the dark.",
+        speaker: "Dungeon Warden",
+        dialogue: [
+            "Dungeon Warden: The second guardian is a beast. Bring a companion that is free to fight.",
+            "Dungeon Warden: Win the beast battle and the Sanctum opens.",
+        ],
+        leftName: "Player",
+        rightName: "Dungeon Warden",
+    },
+    {
+        title: "The Sanctum: The Warden",
+        scene: "The relic burns on an altar at the back of the Sanctum. The Warden stands in front of it.",
+        speaker: "Dungeon Warden",
+        dialogue: [
+            "Dungeon Warden: You beat both of my guardians. Now you fight me.",
+            "Dungeon Warden: When you wear me down, I will raise a Card Hold. Win a card duel to break it, and the fight goes on.",
+            "Dungeon Warden: Wear me down again, and I will raise a Beast Hold. Win the beast duel to break that one too.",
+            "Dungeon Warden: Our fight waits while you duel. Break both Holds, then finish me.",
+        ],
+        leftName: "Player",
+        rightName: "Dungeon Warden",
+    },
+];
+
 function craftDungeonEvent(
     patch: Pick<CreatorEvent, "id" | "name" | "biome" | "icon" | "vnTitle" | "vnScene">,
+    boss: { name: string; slug: string },
 ): CreatorEvent {
-    const firstPage = hiddenDungeonVnEvent.vnPages?.[0];
+    // The guide is the hooded Dungeon Warden; in the Sanctum the element's own
+    // Warden speaks, with its painted portrait (scripts/gen-elemental-dungeon-art.mjs).
+    const sanctum = (page: (typeof elementalDungeonPages)[number]) => ({
+        ...page,
+        speaker: boss.name,
+        rightName: boss.name,
+        rightImage: `/portraits/cinematic/relic/${boss.name.toLowerCase().replace(/ /g, "-")}.webp`,
+        dialogue: page.dialogue.map((line) => line.replace(/^Dungeon Warden:/, `${boss.name}:`)),
+    });
     return {
         ...hiddenDungeonVnEvent,
         ...patch,
-        vnPages: hiddenDungeonVnEvent.vnPages?.map((page, index) => index === 0 && firstPage
+        vnPages: elementalDungeonPages.map((page, index) => index === 0
             ? { ...page, scene: patch.vnScene ?? page.scene }
-            : { ...page }),
+            : index === 2 ? sanctum(page) : { ...page }),
     };
 }
 
+/*
+ * The five Elemental Relic Dungeons (shared/elemental-dungeons.ts), listed in
+ * the shared element order: Fire, Water, Wind, Earth, Lightning. Each keeps the
+ * `craft-dungeon-<biome>` id of the biome vault it grew out of, so its painted
+ * scenes and admin art slots carry over until the elemental room art replaces
+ * them (docs/elemental-relic-dungeons-plan.md, phase 6).
+ */
 export const craftDungeonEvents: CreatorEvent[] = [
-    craftDungeonEvent({ id: "craft-dungeon-forest", name: "Forest Relic Dungeon", biome: "forest", icon: "FD", vnTitle: "Forest Relic Dungeon", vnScene: "Roots have buckled the forge gate, and Ashen Leaf repair marks cover its hinges." }),
-    craftDungeonEvent({ id: "craft-dungeon-snow", name: "Snow Relic Dungeon", biome: "snow", icon: "SD", vnTitle: "Snow Relic Dungeon", vnScene: "A stair cut into the glacier descends toward a frozen armory." }),
-    craftDungeonEvent({ id: "craft-dungeon-volcano", name: "Volcano Relic Dungeon", biome: "volcano", icon: "VD", vnTitle: "Volcano Relic Dungeon", vnScene: "Heat leaks around a stone door stamped with an old weapons seal." }),
-    craftDungeonEvent({ id: "craft-dungeon-shadow", name: "Shadow Relic Dungeon", biome: "shadow", icon: "XD", vnTitle: "Shadow Relic Dungeon", vnScene: "A black-painted shrine door opens over a narrow descending stair." }),
-    craftDungeonEvent({ id: "craft-dungeon-central", name: "Central Relic Dungeon", biome: "central", icon: "CD", vnTitle: "Central Relic Dungeon", vnScene: "An old inspection gate beneath Central stands open for the first time in years." }),
+    craftDungeonEvent({ id: "craft-dungeon-volcano", name: "Fire Relic Dungeon", biome: "volcano", icon: "FI", vnTitle: "Fire Relic Dungeon", vnScene: "Heat leaks around a basalt door. The Ember Key glows red in the lock." }, { name: "Cinder Warden", slug: "fire" }),
+    craftDungeonEvent({ id: "craft-dungeon-snow", name: "Water Relic Dungeon", biome: "snow", icon: "WA", vnTitle: "Water Relic Dungeon", vnScene: "Meltwater runs down a stair cut into the glacier. The Tide Key drips in the lock." }, { name: "Drowned Warden", slug: "water" }),
+    craftDungeonEvent({ id: "craft-dungeon-forest", name: "Wind Relic Dungeon", biome: "forest", icon: "WI", vnTitle: "Wind Relic Dungeon", vnScene: "A cold draft pours out of a gate in the roots. The Gale Key hums in the lock." }, { name: "Howling Warden", slug: "wind" }),
+    craftDungeonEvent({ id: "craft-dungeon-central", name: "Earth Relic Dungeon", biome: "central", icon: "EA", vnTitle: "Earth Relic Dungeon", vnScene: "Cracked pillars hold up an old gate beneath Central. The Stone Key grinds in the lock." }, { name: "Bedrock Warden", slug: "earth" }),
+    craftDungeonEvent({ id: "craft-dungeon-shadow", name: "Lightning Relic Dungeon", biome: "shadow", icon: "LI", vnTitle: "Lightning Relic Dungeon", vnScene: "Copper rods crackle above a black shrine door. The Storm Key sparks in the lock." }, { name: "Thunder Warden", slug: "lightning" }),
 ];
+// Every export of this module is read as a scene list by scripts/narrative-corpus.mts.
+// The element-to-event lookup lives in ./elemental-dungeon-events.

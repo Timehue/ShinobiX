@@ -39,6 +39,7 @@ import {
     type HollowGateGeneratedFloor as HollowGateShrineRun, type HollowGateBoardTile as HollowGateTile, type HollowGateTileKind, type HollowGateTerrain,
 } from "./hollow-gate-board.js";
 import { hollowGateOrdinaryBattleCount } from './hollow-gate-pacing.js';
+import { hollowGateContentFloor } from './hollow-gate-depth.js';
 import { hollowGateCryptLayout } from "./hollow-gate-crypt-layout.js";
 
 const CARD: ReadonlyArray<readonly [number, number]> = [[0, -1], [0, 1], [-1, 0], [1, 0]];
@@ -54,9 +55,12 @@ export type HollowGateFloorDims = { width: number; height: number };
  *  sealed at the older board sizes). "auto" picks crypt where the board fits. */
 export type HollowGateFloorLayout = "crypt" | "bsp" | "auto";
 
-export function generateHollowGateFloor(floor: number, isFinalFloor: boolean, dims?: HollowGateFloorDims, rng: () => number = Math.random, legacyPacing = false, layout: HollowGateFloorLayout = "auto"): HollowGateShrineRun {
+/** Extra traps and elites on every floor: the weekly affix (shared/hollow-gate-depth.ts). */
+export type HollowGateFloorExtras = { traps?: number; elites?: number };
+
+export function generateHollowGateFloor(floor: number, isFinalFloor: boolean, dims?: HollowGateFloorDims, rng: () => number = Math.random, legacyPacing = false, layout: HollowGateFloorLayout = "auto", extras: HollowGateFloorExtras = {}): HollowGateShrineRun {
     for (let attempt = 0; attempt < 20; attempt += 1) {
-        const run = tryGenerateFloor(floor, isFinalFloor, dims, rng, legacyPacing, layout);
+        const run = tryGenerateFloor(floor, isFinalFloor, dims, rng, legacyPacing, layout, extras);
         if (run) return run;
     }
     throw new Error("hollow-gate floor generation failed after retries");
@@ -78,7 +82,7 @@ function chamberInLeaf(node: BSPRect, rng: () => number): BSPRect {
     return { x: roomX, y: roomY, w: roomW, h: roomH };
 }
 
-function tryGenerateFloor(floor: number, isFinalFloor: boolean, dims: HollowGateFloorDims | undefined, rng: () => number, legacyPacing: boolean, layout: HollowGateFloorLayout): HollowGateShrineRun | null {
+function tryGenerateFloor(floor: number, isFinalFloor: boolean, dims: HollowGateFloorDims | undefined, rng: () => number, legacyPacing: boolean, layout: HollowGateFloorLayout, extras: HollowGateFloorExtras): HollowGateShrineRun | null {
     const w = dims?.width ?? HOLLOW_GATE_SHRINE_W;
     const h = dims?.height ?? HOLLOW_GATE_SHRINE_H;
     const total = w * h;
@@ -93,7 +97,7 @@ function tryGenerateFloor(floor: number, isFinalFloor: boolean, dims: HollowGate
     if (!geometry) return null;
     const { rooms, terrain, roomIds, centers } = geometry;
     // A crypt's spawn is its entrance (room 0); its stairs wait in the stair hall.
-    const run = placeFloorContent({ floor, isFinalFloor, w, h, total, at, rng, legacyPacing, rooms, terrain, roomIds, centers,
+    const run = placeFloorContent({ floor, isFinalFloor, w, h, total, at, rng, legacyPacing, extras, rooms, terrain, roomIds, centers,
         spawnRoom: crypt ? 0 : undefined, preferredTargetRoom: crypt?.stairRoom });
     // Crypt rooms carry their prefab, so the renderer paints the right room.
     return run && crypt ? { ...run, roomPrefabs: Object.fromEntries(crypt.prefabs.map((prefab, id) => [id, id === crypt.stairRoom ? "stair" : prefab])) } : run;
@@ -165,9 +169,9 @@ function bspGeometry(floor: number, w: number, h: number, rng: () => number):
 }
 
 /** Steps 3-8: connectivity, doors, room roles and content. Shared by both layouts. */
-function placeFloorContent({ floor, isFinalFloor, w, h, total, at, rng, legacyPacing, rooms, terrain, roomIds, centers, spawnRoom: fixedSpawn, preferredTargetRoom }: {
+function placeFloorContent({ floor, isFinalFloor, w, h, total, at, rng, legacyPacing, extras, rooms, terrain, roomIds, centers, spawnRoom: fixedSpawn, preferredTargetRoom }: {
     floor: number; isFinalFloor: boolean; w: number; h: number; total: number; at: (x: number, y: number) => number;
-    rng: () => number; legacyPacing: boolean; rooms: BSPRect[]; terrain: HollowGateTerrain[]; roomIds: number[];
+    rng: () => number; legacyPacing: boolean; extras: HollowGateFloorExtras; rooms: BSPRect[]; terrain: HollowGateTerrain[]; roomIds: number[];
     centers: Array<{ x: number; y: number }>; spawnRoom?: number; preferredTargetRoom?: number;
 }): HollowGateShrineRun | null {
     // ── Spawn (leftmost room, or the layout's own entrance) — needed before the connectivity flood
@@ -304,10 +308,12 @@ function placeFloorContent({ floor, isFinalFloor, w, h, total, at, rng, legacyPa
     // legacy mode). Deep floors stay crossable; elites + traps keep climbing
     // (floor 5 → 3 elites, 5 traps) so the full five-floor descent stays tense.
     const battleCount = hollowGateOrdinaryBattleCount(floor, legacyPacing);
-    const eliteCount = 1 + Math.floor(floor / 2);
-    const trapCount = 3 + Math.floor(floor / 2);
+    // Below floor 9 the counts hold (shared/hollow-gate-depth.ts).
+    const contentFloor = hollowGateContentFloor(floor);
+    const eliteCount = 1 + Math.floor(contentFloor / 2) + Math.max(0, Math.floor(extras.elites ?? 0));
+    const trapCount = 3 + Math.floor(contentFloor / 2) + Math.max(0, Math.floor(extras.traps ?? 0));
     const chestCount = 3;
-    const veinCount = 1 + Math.floor(floor / 2);
+    const veinCount = 1 + Math.floor(contentFloor / 2);
 
     // ── Stair guardian: an elite HOLDS the stair room's main doorway ─────────
     const stairDoors = doorsOfRoom(stairRoomId);

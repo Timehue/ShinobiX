@@ -130,6 +130,10 @@
     .sector-hud-panel { right: calc(100% + 12px); top: 0; bottom: auto; width: 352px; }
 }
 @media (min-width: 980px) {
+    .map-instance .instance-frame.sector-instance-frame > main.tile-scene > .sector-image-map.continuous-world-map {
+        inline-size: 100%;
+        max-block-size: var(--sector-board-size, calc(100dvh - 96px));
+    }
     .map-instance .instance-frame.sector-instance-frame > main.tile-scene.sector-stage-panel {
         grid-template-rows: auto minmax(0, 1fr); min-block-size: var(--sector-stage-height, 0px); row-gap: 12px;
     }

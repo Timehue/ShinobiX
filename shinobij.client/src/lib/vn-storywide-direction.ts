@@ -104,11 +104,12 @@ export const SIDE_STORY_ENVIRONMENTS: Readonly<Record<string, string>> = {
     "builtin-awakening-lv2": "/scenes/story/cinematic/side-stories/builtin-awakening-lv2.webp",
     "builtin-aura-sphere-lv9": "/scenes/story/cinematic/side-stories/builtin-aura-sphere-lv9.webp",
     "builtin-hidden-dungeon": "/scenes/story/cinematic/side-stories/builtin-hidden-dungeon.webp",
-    "craft-dungeon-forest": "/scenes/story/cinematic/side-stories/craft-dungeon-forest.webp",
-    "craft-dungeon-snow": "/scenes/story/cinematic/side-stories/craft-dungeon-snow.webp",
-    "craft-dungeon-volcano": "/scenes/story/cinematic/side-stories/craft-dungeon-volcano.webp",
-    "craft-dungeon-shadow": "/scenes/story/cinematic/side-stories/craft-dungeon-shadow.webp",
-    "craft-dungeon-central": "/scenes/story/cinematic/side-stories/craft-dungeon-central.webp",
+    // The five Elemental Relic Dungeons keep their craft-dungeon ids; each has its own gate painting.
+    "craft-dungeon-forest": "/scenes/story/cinematic/side-stories/relic-wind-intro-v1.webp",
+    "craft-dungeon-snow": "/scenes/story/cinematic/side-stories/relic-water-intro-v1.webp",
+    "craft-dungeon-volcano": "/scenes/story/cinematic/side-stories/relic-fire-intro-v1.webp",
+    "craft-dungeon-shadow": "/scenes/story/cinematic/side-stories/relic-lightning-intro-v1.webp",
+    "craft-dungeon-central": "/scenes/story/cinematic/side-stories/relic-earth-intro-v1.webp",
     "sys-pet-encounter": "/scenes/story/cinematic/side-stories/sys-pet-encounter.webp",
     "sys-ancient-chest": "/scenes/story/cinematic/side-stories/sys-ancient-chest.webp",
 };
@@ -193,6 +194,12 @@ export const STORYWIDE_ACTORS: Record<string, string> = {
     "scribe ihara": "/portraits/cinematic/side-stories/scribe-ihara.webp",
     "village elder": "/portraits/cinematic/side-stories/village-elder.webp",
     "dungeon warden": "/portraits/cinematic/side-stories/dungeon-warden.webp",
+    // The Elemental Relic Dungeon bosses (scripts/gen-elemental-dungeon-art.mjs).
+    "cinder warden": "/portraits/cinematic/relic/cinder-warden.webp",
+    "drowned warden": "/portraits/cinematic/relic/drowned-warden.webp",
+    "howling warden": "/portraits/cinematic/relic/howling-warden.webp",
+    "bedrock warden": "/portraits/cinematic/relic/bedrock-warden.webp",
+    "thunder warden": "/portraits/cinematic/relic/thunder-warden.webp",
 };
 
 export type StoryCharacterGender = "woman" | "man" | "entity" | "unspecified";
@@ -282,6 +289,11 @@ export const STORYWIDE_CHARACTER_GENDERS: Readonly<Record<string, StoryCharacter
     "scribe ihara": "woman",
     "village elder": "unspecified",
     "dungeon warden": "unspecified",
+    "cinder warden": "unspecified",
+    "drowned warden": "unspecified",
+    "howling warden": "unspecified",
+    "bedrock warden": "unspecified",
+    "thunder warden": "unspecified",
 };
 
 export const STORYWIDE_ACTOR_VARIANTS: Record<string, Partial<Record<VnActorPose, string>>> = {

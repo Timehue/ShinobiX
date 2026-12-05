@@ -134,6 +134,7 @@ import cardClashSyncProgressionHandler from './api/card-clash/sync-progression.j
 import craftForgeHandler from './api/craft/forge.js';
 import craftNamedHandler from './api/craft/named.js';
 import dungeonRunHandler from './api/dungeon/run.js';
+import dungeonStepHandler from './api/dungeon/step.js';
 import endlessRunHandler from './api/endless/run.js';
 import endlessWaveStartHandler from './api/endless/wave-start.js';
 import eventsClaimHandler from './api/events/claim.js';
@@ -225,6 +226,7 @@ import clanBossPartyHandler          from './api/clan-boss/party.js';
 // Hollow Gate — server-authoritative run token + augments (sealed-bounds payout)
 import hollowGateStartHandler        from './api/hollow-gate/start.js';
 import hollowGateDescendHandler      from './api/hollow-gate/descend.js';
+import hollowGateDepthBoardHandler   from './api/hollow-gate/depth-board.js';
 import hollowGateChooseAugmentHandler from './api/hollow-gate/choose-augment.js';
 import hollowGateSettleHandler       from './api/hollow-gate/settle.js';
 import hollowGateCombatStartHandler  from './api/hollow-gate/combat-start.js';
@@ -720,6 +722,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     // min(claimed, sealed ceiling) anchored to the entry snapshot, single-use.
     route('/hollow-gate/start', hollowGateStartHandler);
     route('/hollow-gate/descend', hollowGateDescendHandler);
+    route('/hollow-gate/depth-board', hollowGateDepthBoardHandler);
     route('/hollow-gate/choose-augment', hollowGateChooseAugmentHandler);
     route('/hollow-gate/settle', hollowGateSettleHandler);
     route('/hollow-gate/combat-start', hollowGateCombatStartHandler);
@@ -919,6 +922,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/craft/forge', craftForgeHandler);
     route('/craft/named', craftNamedHandler);
     route('/dungeon/run', dungeonRunHandler);
+    route('/dungeon/step', dungeonStepHandler);
     route('/endless/run', endlessRunHandler);
     route('/endless/wave-start', endlessWaveStartHandler);
     route('/events/claim', eventsClaimHandler);

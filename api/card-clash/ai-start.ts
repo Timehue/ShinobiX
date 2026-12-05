@@ -30,6 +30,11 @@ import {
   dungeonCardMatchId,
   resolveDungeonCardAuthority,
 } from "../dungeon/_encounter-proof.js";
+import { dungeonHoldDuelOpen } from "../dungeon/_hold-gate.js";
+import { dungeonCardHoldAttempt, isDungeonProofSlot, proofFields, type DungeonProofSlot } from "../dungeon/_proof-state.js";
+import { dungeonWardenTier } from "../dungeon/_ai-fight.js";
+import { elementalBossName } from "../dungeon/_elemental-bosses.js";
+import { isDungeonElement } from "../../shared/elemental-dungeons.js";
 import {
   echoesEncounterById,
   echoesFloorUnlocked,
@@ -37,6 +42,7 @@ import {
 } from "./_echoes-catalog.js";
 import { keeperNode, keeperPathOf, keeperRunTier } from "../../shared/keeper-path-contract.js";
 import { applyKeeperModifiers, KEEPER_MATCH_BINDING_TTL_SECONDS, keeperMatchBindingKey, keeperOpponentDeck } from "./_keeper-path.js";
+import { dungeonGuardianOpponent } from "./_dungeon-guardian-decks.js";
 import { hallLadderBout, hallLadderBoutOpen, hallLadderOf } from "../../shared/hall-ladder-contract.js";
 import { applyHallLadderBout, HALL_LADDER_DECK_NAMES, hallLadderOpponentDeck } from "./_hall-ladder.js";
 
@@ -58,13 +64,27 @@ const DUNGEON_RUN_TOKEN_RE = /^[A-Za-z0-9_-]{8,80}$/;
 function dungeonCardTerminalRecorded(
   activeRun: Record<string, unknown>,
   matchId: string,
+  slot: DungeonProofSlot = "guardian",
 ): boolean {
-  return activeRun.cardAuthorityVersion === DUNGEON_CARD_AUTHORITY_VERSION
-    && activeRun.cardLastProofId === matchId
-    && (activeRun.cardLastOutcome === "player"
-      || activeRun.cardLastOutcome === "opponent"
-      || activeRun.cardLastOutcome === "draw")
-    && Number.isFinite(Number(activeRun.cardSettledAt));
+  const f = proofFields("card", slot);
+  return activeRun[f.version] === DUNGEON_CARD_AUTHORITY_VERSION
+    && activeRun[f.lastProofId] === matchId
+    && (activeRun[f.lastOutcome] === "player"
+      || activeRun[f.lastOutcome] === "opponent"
+      || activeRun[f.lastOutcome] === "draw")
+    && Number.isFinite(Number(activeRun[f.settledAt]));
+}
+
+/** The guardian's deck. The boss fight's Card hold is the same deck, played
+ * by the boss itself, under the boss's name. */
+function dungeonDuelOpponent(
+  playerName: string,
+  authority: { activeRun: Record<string, unknown>; dungeonRunToken: string; slot: DungeonProofSlot },
+) {
+  const element = authority.activeRun.element;
+  const guardian = dungeonGuardianOpponent(element);
+  if (!guardian || authority.slot !== "hold" || !isDungeonElement(element)) return guardian;
+  return { ...guardian, name: elementalBossName(element, dungeonWardenTier(playerName, authority.dungeonRunToken)) };
 }
 
 async function authoritativePlayerSnapshot(playerName: string): Promise<{
@@ -116,6 +136,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .status(400)
         .json({ error: "A valid nested Dungeon run token is required." });
     }
+    // `slot: "hold"` is the Card duel an elemental boss fight pauses into.
+    // Absent is the guardian duel, as every run has always sent it.
+    const dungeonSlotRaw = dungeonEnvelope?.slot;
+    if (dungeonSlotRaw !== undefined && !isDungeonProofSlot(dungeonSlotRaw)) {
+      return res.status(400).json({ error: "The Dungeon Card slot is invalid." });
+    }
+    const dungeonSlot: DungeonProofSlot = dungeonSlotRaw ?? "guardian";
     // Echoes of War campaign envelope: `{ echoes: { encounterId } }`. The
     // encounter fixes the opponent deck, difficulty and reward server-side.
     const hasEchoesEnvelope = Object.prototype.hasOwnProperty.call(
@@ -289,8 +316,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // The Dungeon Card seal has one stable match id. Its Chronicle lock is
       // always acquired before the nested save mutation, establishing the
       // global cc-ai -> save lock order for starts, moves, and retries.
-      const matchId = dungeonCardMatchId(playerName, dungeonRunToken);
+      // A Card hold may be fought again after a loss: each attempt is its own
+      // match. The attempt is read here to name the match lock, then checked
+      // again against the authority inside the save mutation.
+      const holdAttempt = dungeonSlot === "hold"
+        ? dungeonCardHoldAttempt(
+            ((await authoritativePlayerSnapshot(playerName)).character?.activeDungeonRun ?? null) as Record<string, unknown> | null,
+          )
+        : 0;
+      const matchId = dungeonCardMatchId(playerName, dungeonRunToken, dungeonSlot, holdAttempt);
       const key = cardClashAiTokenKey(matchId);
+      const attemptMoved = (authority: { matchId: string }) => authority.matchId !== matchId
+        ? { ok: false as const, status: 409, error: "This Card hold has moved on to a new attempt. Start it again." }
+        : null;
       const out = await withKvLock(
         key,
         async () => {
@@ -308,7 +346,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               existing.settlementMode !== "external" ||
               existing.dungeonAuthorityVersion !==
                 DUNGEON_CARD_AUTHORITY_VERSION ||
-              existing.dungeonRunToken !== dungeonRunToken
+              existing.dungeonRunToken !== dungeonRunToken ||
+              (existing.dungeonProofSlot ?? "guardian") !== dungeonSlot
             ) {
               return {
                 status: 409,
@@ -335,6 +374,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     playerName,
                     character,
                     dungeonRunToken,
+                    slot: dungeonSlot,
                   });
                 } catch (error) {
                   return {
@@ -346,9 +386,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                       : "The Dungeon Card seal is no longer active.",
                   };
                 }
+                // A lost hold's finished match stays readable: its replay still
+                // shows the loss. Only a fresh start moves to the next attempt.
                 const terminalRecorded = dungeonCardTerminalRecorded(
                   authority.activeRun,
                   matchId,
+                  dungeonSlot,
                 );
                 if (retiredRules && !terminalRecorded) {
                   const deck = resolveChronicleDeckMutation(character, requested);
@@ -394,11 +437,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 Math.random,
                 "external",
                 (state) => captureAiStep(aiSteps, state),
+                dungeonDuelOpponent(playerName, admitted.value.authority),
               );
               replacement.dungeonRunToken =
                 admitted.value.authority.dungeonRunToken;
               replacement.dungeonAuthorityVersion =
                 DUNGEON_CARD_AUTHORITY_VERSION;
+              if (dungeonSlot === "hold") replacement.dungeonProofSlot = "hold";
               await kv.set(key, replacement, {
                 ex: CARD_CLASH_AI_TOKEN_TTL_SECONDS,
               });
@@ -431,6 +476,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             };
           }
 
+          // A new Card hold duel opens only while the boss fight waits on it
+          // (owner ruling 2026-12-04), never before the boss is fought.
+          if (dungeonSlot === "hold" && !(await dungeonHoldDuelOpen(playerName, dungeonRunToken, "card"))) {
+            return {
+              status: 409,
+              body: { error: "The Card Hold has not risen. Fight the boss until it does." },
+            };
+          }
+
           const prepared = await mutatePlayerSave(
             playerName,
             ({ character }) => {
@@ -440,6 +494,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                   playerName,
                   character,
                   dungeonRunToken,
+                  slot: dungeonSlot,
                 });
               } catch (error) {
                 return {
@@ -451,6 +506,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                       : "The Dungeon Card seal is not authorized.",
                 };
               }
+              const moved = attemptMoved(authority);
+              if (moved) return moved;
               const deck = resolveChronicleDeckMutation(character, requested);
               if (!deck.ok) return deck;
               return {
@@ -476,9 +533,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             Math.random,
             "external",
             (state) => captureAiStep(aiSteps, state),
+            // The run's element picks its Card guardian; a run without one
+            // keeps the Medium deck.
+            dungeonDuelOpponent(playerName, prepared.value.authority),
           );
           session.dungeonRunToken = prepared.value.authority.dungeonRunToken;
           session.dungeonAuthorityVersion = DUNGEON_CARD_AUTHORITY_VERSION;
+          if (dungeonSlot === "hold") session.dungeonProofSlot = "hold";
           await kv.set(key, session, {
             ex: CARD_CLASH_AI_TOKEN_TTL_SECONDS,
           });

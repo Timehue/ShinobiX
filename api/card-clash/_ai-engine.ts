@@ -40,6 +40,9 @@ export interface AiMatchSession {
    * Dungeon run. A generic external-stakes duel never receives this binding. */
   dungeonRunToken?: string;
   dungeonAuthorityVersion?: number;
+  /** "hold" for the Card duel an elemental Dungeon boss fight pauses into.
+   * Absent for the guardian duel every run has always had. */
+  dungeonProofSlot?: "hold";
   /** Present only for an Echoes of War campaign duel: sealed at ai-start
    * (after the floor-unlock check) and read by the settle path, so the client
    * can never pick its encounter, opponent deck or reward after the fact. */

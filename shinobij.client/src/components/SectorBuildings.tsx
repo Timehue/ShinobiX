@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { sectorFloorImage } from '../lib/sector-floor-layout';
 import { buildingRepairStageName, BUILDING_RESTORATION_TARGETS, BUILDING_REPAIR_REWARDS } from '../../../shared/sector-building-rules';
 import type { BuildingAction, BuildingDetailView, BuildingMaterialRow, BuildingPoint, BuildingService, BuildingWorkOrder } from '../../../shared/sector-building-types';
 import type { Character, VersionedCharacterCommit } from '../types/character';
@@ -106,7 +107,10 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                 }}>{near(fallbackThreshold)?opened.interiorLabel??'Enter the guarded interior':'Walk to the public threshold'}</button>}
             </div>}
             {selected&&<div className="building-counter" data-building-counter={selected.id}>
-                <img className="building-counter-art" src={`/sector-buildings/${selected.art}-v1.webp`} alt="" width={800} height={450}/>
+                <img className="building-counter-art" src={selected.kind === 'village'
+                    ? sectorFloorImage(selected.sector) : `/sector-buildings/${selected.art}-v1.webp`}
+                    alt={selected.kind === 'village' ? selected.name : ''}
+                    width={selected.kind === 'village' ? 1024 : 800} height={selected.kind === 'village' ? 1024 : 450}/>
                 <header className="building-counter-heading"><div><small>{selected.role} · Sector {selected.sector}</small><p>{selected.keeper}</p></div><span>{detail?.standing.trust??0} trust</span></header>
                 <nav className="building-counter-tabs" aria-label="Building services">{(['welcome',...(selected.services.filter(s=>s!=='reception')), 'work'] as Tab[]).map(name=><button type="button" key={name} aria-pressed={tab===name} onClick={()=>{setTab(name);setMaterials(null);}}>{tabNames[name]??name}</button>)}</nav>
                 {!detail?<p role="status">{api.error||'The keeper is opening the counter book…'}</p>:materials?<BuildingMaterialSelection key={`${selected.id}:${materials.recipeId??'repair'}`} rows={materials.rows} busy={api.busy} label={materials.recipeId?'Confirm craft':'Reserve these materials'} onCancel={()=>setMaterials(null)} onConfirm={selection=>{void action(materials.recipeId?{action:'craft',recipeId:materials.recipeId,materials:selection}:{action:'begin',service:'repair',materials:selection}).then(ok=>{if(ok&&!materials.recipeId)setTab('work');});}}/>:<>

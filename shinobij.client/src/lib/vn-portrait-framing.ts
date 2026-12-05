@@ -17,6 +17,8 @@ const fullLengthPortraits = new Set([
         "scout-vessa-clean-alpha-v1", "houndmaster-bel-clean-alpha-v1", "recorder-sann", "keeper-oru", "broker-nemo",
         "village-elder", "dungeon-warden", "scribe-ihara",
     ].map(name => `/portraits/cinematic/side-stories/${name}.webp`),
+    // The Elemental Relic Dungeon Wardens (full-length standees).
+    ...["cinder", "drowned", "howling", "bedrock", "thunder"].map(name => `/portraits/cinematic/relic/${name}-warden.webp`),
 ]);
 
 const extendedPropPortraits = new Set([

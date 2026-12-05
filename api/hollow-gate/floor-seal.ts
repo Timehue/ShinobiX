@@ -13,6 +13,7 @@ import { hollowGateEncounterRecovery } from './_encounter-recovery.js';
 import { createHollowGateWanderers } from '../../shared/hollow-gate-wanderers.js';
 import { hollowGateWanderersForRun } from './_wanderers.js';
 import { hollowGateSeededFloor } from './_seeded-floor.js';
+import { hollowGateAffixFloorExtras } from '../../shared/hollow-gate-depth.js';
 import { deriveHollowGateFloorFeatures, hollowGateFloorFeatures, hollowGatePhysicalBoard } from './_floor-features.js';
 
 /** Validate a generated floor once and seal its gameplay-relevant manifest into
@@ -74,6 +75,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // once; newer manifests recompute them to verify exact equality.
                 deriveDetour: !existing || Boolean(existing.detour),
                 riftDistortionId: !existing || existing.riftSignal ? run.riftDistortionId : undefined,
+                extras: hollowGateAffixFloorExtras(run.weeklyAffixId),
             });
             if (!validation.ok) return { status: 409, body: { error: `Invalid Hollow Gate floor: ${validation.reason}.` } };
             if (existing && !storedValueEquals(existing, validation.manifest)) {

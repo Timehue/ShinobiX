@@ -15,6 +15,7 @@ import { hollowGateReachableSet, bspSplit, bspRoomInNode, bspRoomCenter, bspCarv
 import { generateHollowGateFloor, type HollowGateFloorLayout } from "./hollow-gate-generate";
 import { sealHollowGateSecretPassage } from "./hollow-gate-secrets";
 import { hollowGateSeededRandom, HOLLOW_GATE_BOARD_GENERATIONS } from "../../../shared/hollow-gate-seeded-floor";
+import { hollowGateAffixFloorExtras } from "../../../shared/hollow-gate-depth";
 import { hollowGateArenaFissures } from "./hollow-gate-arena";
 import { hollowGateRunMaxFloor, hollowGateVariantDims } from "./hollow-gate-variant";
 import { pickRoomTheme } from "../data/hollow-gate-atlas";
@@ -417,17 +418,23 @@ export { hollowGateSeededRandom, HOLLOW_GATE_BOARD_GENERATIONS };
  * default since 2026-11-04) gets painted prefab rooms; a run sealed at an
  * older or event size keeps the BSP rooms at that size.
  */
-export function generateHollowGateShrineRun(floor = 1, variant?: HollowGateVariant, serverSeed?: string, legacyPacing = false, secrets = true, layout: HollowGateFloorLayout = "auto", boardDims?: { width?: number; height?: number }): HollowGateShrineRun {
+export function generateHollowGateShrineRun(floor = 1, variant?: HollowGateVariant, serverSeed?: string, legacyPacing = false, secrets = true, layout: HollowGateFloorLayout = "auto", boardDims?: { width?: number; height?: number },
+    shape: { depthCap?: number; affixId?: string } = {}): HollowGateShrineRun {
     // The run's own shape wins: an event variant can shorten the gate (its
-    // final floor holds the boss) and resize the board.
-    const isFinalFloor = floor >= hollowGateRunMaxFloor({ variant });
+    // final floor holds the boss) and resize the board; a run below floor 5
+    // ends its block at the server's deeper sealed depth.
+    const isFinalFloor = floor >= hollowGateRunMaxFloor({ variant, depthCap: shape.depthCap });
+    // The weekly affix's extra traps and elites, as floor-seal draws them.
+    const extras = hollowGateAffixFloorExtras(shape.affixId);
     const dims = hollowGateVariantDims({ id: variant?.id ?? "", ...variant,
         width: boardDims?.width ?? variant?.width, height: boardDims?.height ?? variant?.height });
     // Every floor then hides one optional side area behind a cracked wall
     // (deterministic, no RNG, so a sealed floor regenerates identically).
     // `secrets: false` redraws a floor sealed before secret passages existed.
     const stamp = (run: HollowGateShrineRun): HollowGateShrineRun => {
-        const stamped = { ...run, ...(variant ? { variant } : {}), ...(serverSeed ? { serverSeed } : {}) };
+        const stamped = { ...run, ...(variant ? { variant } : {}), ...(serverSeed ? { serverSeed } : {}),
+            ...(!variant && shape.depthCap && shape.depthCap > HOLLOW_GATE_MAX_FLOOR ? { depthCap: shape.depthCap } : {}),
+            ...(shape.affixId ? { weeklyAffixId: shape.affixId } : {}) };
         const sealed = secrets ? sealHollowGateSecretPassage(stamped) : stamped;
         const fissures = hollowGateArenaFissures(sealed);
         return fissures.size ? { ...sealed, arenaFissures: Object.fromEntries(fissures) } : sealed;
@@ -445,7 +452,7 @@ export function generateHollowGateShrineRun(floor = 1, variant?: HollowGateVaria
     // fallbacks only.
     try {
         const rng = serverSeed ? hollowGateSeededRandom(serverSeed, floor) : Math.random;
-        return stamp(generateHollowGateFloor(floor, isFinalFloor, dims, rng, legacyPacing, layout));
+        return stamp(generateHollowGateFloor(floor, isFinalFloor, dims, rng, legacyPacing, layout, extras));
     } catch {
         if (serverSeed) throw new Error("The sealed Hollow Gate floor could not be regenerated.");
         // Unseeded (preview) generation only: every live run is seeded.
