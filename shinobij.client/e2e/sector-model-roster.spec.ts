@@ -16,6 +16,7 @@ import {MemoryOnlineStateStore} from '../../api/_realtime/online-store';
 import {toPlayerRecord} from '../../api/_realtime/presence-input';
 import {expectUiAuditBoot,installUiAuditRuntime,uiAuditSave} from './helpers/ui-audit-runtime';
 import {quietRoadCooldowns} from '../e2e-live/helpers/quiet-road';
+import {isWorldPositionRead} from './helpers/world-move-read';
 import {previewRootFor,smokeE2ePort} from '../e2e-ports';
 
 // Exercise every completed appearance in the immutable build. Scripted residents
@@ -131,8 +132,8 @@ for(let start=0; start<catalog.length; start+=6){
         await page.route('**/api/world/sector-layout',route=>route.fulfill({json:{
             obstaclesEnabled:true,playerGaitsEnabled:true,modelArtBase:artBase,
         }}));
-        await page.route('**/api/player/world-move**',route=>route.request().method()!=='GET'?route.fallback():
-            route.fulfill({json:{ok:true,sector,tile,sequence:0,worldPosition:world.fallback(sector,tile),
+        await page.route('**/api/player/world-move**',route=>!isWorldPositionRead(route.request())?route.fallback():
+            route.fulfill({json:{ok:true,adopted:true,sector,tile,sequence:0,worldPosition:world.fallback(sector,tile),
                 players:names.map(name=>toPlayerRecord(store.get(name)!))}}));
         const requested=new Set<string>();
         page.on('response',response=>{if(response.ok())requested.add(new URL(response.url()).pathname);});
@@ -476,8 +477,8 @@ test('crowded sector preserves mobile frame pacing and touch walk response', asy
         worldPosition: world.fallback(sector, tile), movementSequence: 0,
         character: { avatarImage: `/starter-avatar-${index % 2 ? 'one' : 'two'}.webp?v=2` },
     }));
-    await page.route('**/api/player/world-move**', route => route.request().method() !== 'GET' ? route.fallback() :
-        route.fulfill({json: {ok: true, sector, tile: 66, sequence: 0, worldPosition: world.fallback(sector, 66), players: peers}}));
+    await page.route('**/api/player/world-move**', route => !isWorldPositionRead(route.request()) ? route.fallback() :
+        route.fulfill({json: {ok: true, adopted: true, sector, tile: 66, sequence: 0, worldPosition: world.fallback(sector, 66), players: peers}}));
     await page.route('**/api/sector/life**', route => {
         const now = Date.now();
         const scene = lifeSceneView(sector, parseLifeState(null, now), now, 'clear');
