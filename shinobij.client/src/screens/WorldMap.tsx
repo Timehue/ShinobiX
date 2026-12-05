@@ -65,7 +65,7 @@ import { findSectorSpectatorBattle } from "../lib/sector-spectate";
 import { useSectorPlayerAction } from "../lib/use-sector-player-action";
 import { WorldSectorCanvas } from "../components/WorldSectorCanvas";
 import { SectorVillageEntrance } from "../components/SectorVillageEntrance";
-import { sectorFloorLayout } from "../lib/sector-floor-layout";
+import { sectorFloorImage, sectorFloorLayout } from "../lib/sector-floor-layout";
 import { openBuildingCounter } from "../lib/sector-building-counter";
 import { sectorWalkMask } from "../../../shared/sector-walk-mask";
 import { stepSectorTile, useSectorTileGrounding } from "../lib/sector-obstacles";
@@ -4232,13 +4232,16 @@ function WorldMapContent({
         );
         const close = () => setSelectedVillageTerritory(null);
         return (
-            <Modal open onClose={close} title={`${loc.name} defenses`} size="sm">
-                <div>
-                    <p className="territory-hostile-tag"><GameArtIcon kind="warning" size={17} /> Hostile Territory</p>
+            <Modal open onClose={close} title={`${loc.name} defenses`} size="md" className="village-gate-card" village={loc.name}>
+                <div className="village-gate-dialog">
+                    <div className="village-gate-view">
+                        <img src={sectorFloorImage(raidSector)} alt={`The walled settlement of ${loc.name}`} />
+                        <p className="territory-hostile-tag"><GameArtIcon kind="warning" size={17} /> Hostile Territory</p>
+                    </div>
                         <div className="territory-guard-section">
                             <h4>Village Raid</h4>
-                            <p className="territory-raid-guidance">Challenge this rival village’s defenses from its outskirts. Starting a raid begins a battle; entry into the village is reserved for its members.</p>
-                            <p>A player guard who is here and available to fight will defend in PvP. Otherwise, you face the village’s AI garrison.</p>
+                            <p className="territory-raid-guidance">Only members may pass the gate. Challenge the defenses from here or trade at the public counter.</p>
+                            <p>Available player guards defend in PvP. Otherwise, you fight the village’s AI garrison.</p>
                             <p>{villageRaidMissionActive ? "Wins here count toward raid objectives on your accepted field missions." : "Accept a field mission with raid objectives to have victories here count toward it."}</p>
                             {territoryGuards.length > 0 ? (
                                 <>
@@ -4334,13 +4337,10 @@ function WorldMapContent({
                                     >
                                         <GameArtIcon kind="roleDefender" size={17} /> Raid Village Guard
                                     </button>
-                                    <p className="hint" style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 2 }}>
-                                        Guards standing in this sector fight back directly; otherwise, defeat the village garrison.
-                                    </p>
                                 </>
                             ) : (
                                 <>
-                                    <p className="territory-guard-label" style={{ color: "var(--slate-600)" }}>No Active Player Guard</p>
+                                    <p className="territory-guard-label">No Active Player Guard</p>
                                     <button onClick={() => runWhenSectorConfirmed(raidSector, () => {
                                         launchAiGuardRaid(pickGuardAi(character.level), character.level, raidSector, () => {
                                             setCurrentSector(raidSector);

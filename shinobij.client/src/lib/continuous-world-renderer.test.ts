@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraLean, createContinuousWorldRenderer, WORLD_FLOOR_LOOKAHEAD_TILES, worldTilesAcross } from './continuous-world-renderer';
+import { cameraLean, createContinuousWorldRenderer, WORLD_FLOOR_LOOKAHEAD_TILES, worldTilePx, worldTilesAcross } from './continuous-world-renderer';
 import type { ContinuousWorldSpace } from '../../../shared/continuous-world-space';
 import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { sectorWalkMask } from '../../../shared/sector-walk-mask';
@@ -14,6 +14,9 @@ type Fixture = { renderer: ReturnType<typeof createContinuousWorldRenderer>; can
     counts: { paints: number; tilePaints: number; blits: number; canvases: number; scuffs:number; boots:number };
     /** Image sources drawn onto offscreen (floor and tile) canvases, in order. */
     drawn: string[]; sampled: string[] };
+test('widening a desktop sector shows more terrain at the same player scale', () => {
+    for (const zoom of [.6, 1, 1.25]) assert.equal(worldTilePx(1140, 740, zoom), worldTilePx(740, 740, zoom));
+});
 /**
  * A renderer on fake canvases: `paints` counts screen repaints, `tilePaints` cached-tile rasters,
  * `blits` tiles copied to screen, `canvases` every offscreen canvas created. An image whose
@@ -344,7 +347,8 @@ test('a floor map decodes off the frame: a draw never decodes it or builds its p
         assert.equal(built, canvasesBeforeDecode, 'no frame builds a painting before the decode settles');
         finishDecode();
         await decoding; await Promise.resolve();
-        assert.equal(built, canvasesBeforeDecode + 1, 'the decode task builds the painting itself');
+        assert.ok(built > canvasesBeforeDecode, 'the decode task builds the village painting and its feathered banks');
+        assert.ok(drawn.includes(map), 'the decoded floor was painted before the next frame');
         // Subsequent frames reuse the decoded painting and the cached terrain.
         settle(renderer, point);
         const settled = built;

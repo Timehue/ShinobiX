@@ -36,22 +36,22 @@ html body.ui-scroll-locked {
   font-family: var(--font-body);
 }
 
-.app-shell[data-village*="Ashen"] {
+:is(.app-shell, .village-gate-card)[data-village*="Ashen"] {
   --village-accent: var(--village-ashen);
   --village-accent-soft: var(--village-ashen-soft);
 }
 
-.app-shell[data-village*="Stormveil"] {
+:is(.app-shell, .village-gate-card)[data-village*="Stormveil"] {
   --village-accent: var(--village-storm);
   --village-accent-soft: var(--village-storm-soft);
 }
 
-.app-shell[data-village*="Frostfang"] {
+:is(.app-shell, .village-gate-card)[data-village*="Frostfang"] {
   --village-accent: var(--village-frost);
   --village-accent-soft: var(--village-frost-soft);
 }
 
-.app-shell[data-village*="Moonshadow"] {
+:is(.app-shell, .village-gate-card)[data-village*="Moonshadow"] {
   --village-accent: var(--village-moon);
   --village-accent-soft: var(--village-moon-soft);
 }

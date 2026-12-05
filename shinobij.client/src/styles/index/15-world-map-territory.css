@@ -141,3 +141,21 @@
     .map-instance .mentor-action { grid-template-columns: minmax(0, 1fr); }
     .map-instance .pet-mentor-road-art { display: none; }
 }
+.village-gate-card {
+    --sj-gold: var(--village-accent, #a58a58);
+    --sj-gold-bright: var(--village-accent-soft, #e0c69e);
+    --sj-background: color-mix(in srgb, var(--sj-gold) 12%, #090b14);
+    --sj-surface: color-mix(in srgb, var(--sj-gold) 26%, #121420);
+    --sj-surface-raised: color-mix(in srgb, var(--sj-gold) 45%, #181a24);
+    --sj-border-strong: var(--sj-gold);
+}
+.village-gate-dialog { display: grid; gap: .65rem; }
+.village-gate-view { position: relative; overflow: hidden; border: 1px solid var(--sj-gold); border-radius: 5px; }
+.village-gate-view img { display: block; width: 100%; height: clamp(110px, 24dvh, 215px); object-fit: cover; object-position: 50% 52%; }
+.village-gate-view .territory-hostile-tag { position: absolute; bottom: 0; left: 0; margin: 0; padding: .35rem .7rem; color: #ffcec3; background: var(--sj-background); }
+.village-gate-dialog .territory-guard-section { display: grid; gap: .5rem; padding: .8rem 1rem; border-inline-start: 2px solid var(--sj-gold); background: var(--sj-surface); }
+.village-gate-dialog .territory-guard-section > :is(h4, p) { margin: 0; }
+.village-gate-dialog .territory-guard-section > p { line-height: 1.4; }
+.village-gate-dialog .territory-guard-label, .village-gate-card .ui-modal-title { color: var(--sj-gold-bright); }
+.village-gate-dialog button { min-height: 44px; }
+.village-gate-dialog .territory-guard-section > button { border-color: var(--sj-gold-bright); background: var(--sj-surface-raised); }
