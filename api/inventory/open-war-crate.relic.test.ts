@@ -43,7 +43,8 @@ test('concurrent opens consume one authoritative crate and publish one bonus rel
         assert.deepEqual(saved.inventory, ['relic-duelists-red-cord']);
         assert.equal(saved.ryo, 600);
         assert.equal(saved.fateShards, 2);
-        assert.deepEqual(saved.itemStacks, [{ itemId: 'warforged-relic', count: 1 }, { itemId: 'dungeon-key', count: 1 }]);
+        // Math.random() = 0 also rolls the key's element: Fire (owner ruling 2026-12-03).
+        assert.deepEqual(saved.itemStacks, [{ itemId: 'warforged-relic', count: 1 }, { itemId: 'dungeon-key-fire', count: 1 }]);
         assert.equal((await open()).status, 400);
         assert.deepEqual(await character(), saved);
     } finally { Math.random = random; }

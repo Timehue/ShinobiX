@@ -34,9 +34,14 @@ import {
     type GenericAiFightAuthority,
 } from './_generic-ai-fight-authority.js';
 import { findTowerBattleStartConflict, towerBattleActiveErrorBody } from '../_tower-battle-guard.js';
+import { sealBossHold } from '../solo-pve/_boss-hold.js';
+import { DUNGEON_BOSS_ACTIVE_TTL_SECONDS, dungeonBossHoldLinks } from '../dungeon/_ai-fight.js';
+import { DUNGEON_WARD_DAMAGE_TAKEN_PCT, dungeonWardTaken } from '../dungeon/_ward.js';
 import {
+    AI_FIGHT_HELD_TOKEN_TTL_SECONDS,
     AI_FIGHT_TOKEN_TTL_SECONDS,
     aiFightTokenKey,
+    aiFightTokenTtlSeconds,
     computeAiFightBaseReward,
     createAiFightTokenRecord,
     type AiFightToken,
@@ -166,7 +171,7 @@ function genericStartBody(recovered: { pointer: AiFightActivePointer; token: AiF
     return {
         ok: true,
         token: recovered.pointer.token,
-        expiresInSeconds: AI_FIGHT_TOKEN_TTL_SECONDS,
+        expiresInSeconds: aiFightTokenTtlSeconds(recovered.token),
         maxXp: recovered.token.maxXp,
         maxRyo: recovered.token.maxRyo,
         baseXp: recovered.token.baseXp ?? 0,
@@ -276,6 +281,9 @@ async function sealAiFightEncounter(
                 // Standard PvE (generic and world AI fights): the bracket-scaled
                 // turn planner (api/solo-pve/_ai-turn-policy.ts).
                 aiTurnPolicy: STANDARD_PVE_AI_POLICY,
+                // An elemental Dungeon boss waits at its Holds while the player
+                // wins a duel elsewhere, so its session stays parked longer.
+                ...(genericAuthority?.bossHolds ? { activeTtlSeconds: DUNGEON_BOSS_ACTIVE_TTL_SECONDS } : {}),
             });
             // The holding clan's school on its coast sector: the same +10% a player fight seals
             // (api/pvp/session.ts), read from the same claim, so the two cannot differ. Quest bosses are
@@ -287,6 +295,16 @@ async function sealAiFightEncounter(
             // A quest boss with a Hold: seal the Hold and hand the fight its tool,
             // with the charge count the spec read from the save.
             if (worldSpec?.context.questHold) sealQuestFightKit(session, worldSpec.context.questHold);
+            // An elemental Dungeon boss: the Card Hold at 66% and the Beast Hold
+            // at 33%, each broken only by the run's own hold duel win.
+            if (genericAuthority?.bossHolds) {
+                const [cardHold, beastHold] = dungeonBossHoldLinks(genericAuthority.bossHolds);
+                sealBossHold(session, cardHold, [beastHold]);
+                // The side chamber's ward, if this run took it before the fight.
+                if (await dungeonWardTaken(playerName, genericAuthority.bossHolds.runToken)) {
+                    session.dungeonWard = { element: genericAuthority.bossHolds.element, damageTakenPct: DUNGEON_WARD_DAMAGE_TAKEN_PCT };
+                }
+            }
             await writeSoloPveSession(session);
             return { sessionId, session };
         });
@@ -715,10 +733,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     sessionRuntime: 'solo-pve',
                     sessionId: sealed.sessionId,
                     rewardTrait: reward.trait,
+                    ...(genericAuthority.bossHolds ? { ttlSeconds: AI_FIGHT_HELD_TOKEN_TTL_SECONDS } : {}),
                 });
-                await kv.set(aiFightTokenKey(playerName, token), record, { ex: AI_FIGHT_TOKEN_TTL_SECONDS });
+                const tokenTtlSeconds = aiFightTokenTtlSeconds(record);
+                await kv.set(aiFightTokenKey(playerName, token), record, { ex: tokenTtlSeconds });
                 const pointer: AiFightActivePointer = { playerName, token, sessionId: sealed.sessionId, createdAt: Date.now() };
-                await kv.set(aiFightActiveKey(playerName), pointer, { ex: AI_FIGHT_TOKEN_TTL_SECONDS });
+                await kv.set(aiFightActiveKey(playerName), pointer, { ex: tokenTtlSeconds });
                 if (genericAuthority.exploreReceiptKey) {
                     exploreReceiptOwned = await ensureExploreBattleMarker(
                         playerName,

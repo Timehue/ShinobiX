@@ -205,12 +205,15 @@ export function BattleTowersLobby({
     hostLoadout,
     onEnter,
     onBack,
+    onOpenEndless,
 }: {
     character: Character;
     updateCharacter: (c: Character) => void;
     hostLoadout?: TowerHostLoadout;
     onEnter: (runId: string, session: TowerSession) => void;
     onBack: () => void;
+    /** Opens the solo Endless Tower, which lives in this lobby. */
+    onOpenEndless?: () => void;
 }) {
     const [floors, setFloors] = useState<TowerFloorMeta[]>(() => orderedTowerStoryFloors(readScreenCache(FLOOR_CACHE_KEY, isTowerFloorList) ?? []));
     const [selected, setSelected] = useState<number | null>(null);
@@ -380,10 +383,10 @@ export function BattleTowersLobby({
             {/* Hero banner */}
             <section className="tower-lobby-hero" style={{ ["--tower-lobby-key-art" as string]: `url(${TOWER_KEY_ART})` }} aria-labelledby="tower-lobby-title">
                 <div className="tower-lobby-hero-copy">
-                    <span className="tower-lobby-hero-kicker">Squad tactical ascent</span>
+                    <span className="tower-lobby-hero-kicker">Solo and squad ascents</span>
                     <h1 id="tower-lobby-title">Battle Towers</h1>
                     <p>
-                        Built for four players, starting at level {TOWER_MIN_LEVEL}. Enemy strength grows with each floor and stays at full squad strength with fewer fighters.
+                        The Endless Tower is a solo climb. The Endless Spire and the story floors are built for four players, starting at level {TOWER_MIN_LEVEL}. Enemy strength grows with each floor and stays at full squad strength with fewer fighters.
                         Your first three entries into uncleared floors each UTC day are free; later entries cost 1,500 ryo. Replaying a cleared floor is free.
                     </p>
                 </div>
@@ -416,6 +419,24 @@ export function BattleTowersLobby({
                 <Stat label="Tower rating" value={rating.toLocaleString()} color="#a78bfa" />
                 <Stat label="Floors cleared" value={`${clearedCatalogFloorCount}/${orderedFloors.length || "—"}`} color="var(--green-400)" />
             </div>
+
+            {/* The solo Endless Tower lives here, beside the squad climbs (owner ruling 2026-12-04). */}
+            {onOpenEndless && (
+                <section className="tower-route-picker" aria-labelledby="tower-endless-title">
+                    <div className="tower-route-picker-heading">
+                        <span>Solo climb</span>
+                        <h2 id="tower-endless-title">Endless Tower</h2>
+                        <p>Fight one harder opponent per wave, alone. Retreat between waves to bank your ryo; a defeat loses what you have not banked. Milestone currencies stay yours.</p>
+                    </div>
+                    <div className="tower-route-options">
+                        <button type="button" className="tower-route-option" onClick={onOpenEndless}>
+                            <span className="tower-route-option-icon" aria-hidden="true"><GameArtIcon kind="attack" size={24} /></span>
+                            <strong>{character.endlessTowerRun?.runToken ? `Resume at wave ${character.endlessTowerRun.wave}` : "Enter the Endless Tower"}</strong>
+                            <small>Best wave {character.endlessTowerBestWave ?? 0} · {character.totalEndlessTowerWins ?? 0} lifetime clears</small>
+                        </button>
+                    </div>
+                </section>
+            )}
 
             {!towerLevelEligible && <div className="tower-level-gate" role="status">Battle Towers unlock at level {TOWER_MIN_LEVEL}. Floors remain visible so you can plan the climb.</div>}
 

@@ -302,10 +302,17 @@ test('rift first-clear inherited defaults change state while creator images and 
 });
 
 test('shared dungeon stages move indoors and the courier chest opens only on its second page', () => {
+    // The old vault: Warden, Card table, beast. The entrance stays outdoors.
+    assert.doesNotMatch(presentation(hiddenDungeonVnEvent, 0).backgroundImage, /chronicle-altar|companion-chamber/);
+    assert.match(presentation(hiddenDungeonVnEvent, 1).backgroundImage, /chronicle-altar/);
+    assert.match(presentation(hiddenDungeonVnEvent, 2).backgroundImage, /companion-chamber/);
+    // An Elemental dungeon: Card guardian, Beast guardian, then the Sanctum.
+    for (const event of craftDungeonEvents) {
+        assert.match(presentation(event, 0).backgroundImage, /chronicle-altar/);
+        assert.match(presentation(event, 1).backgroundImage, /companion-chamber/);
+        assert.doesNotMatch(presentation(event, 2).backgroundImage, /chronicle-altar|companion-chamber/);
+    }
     for (const event of [hiddenDungeonVnEvent, ...craftDungeonEvents]) {
-        assert.doesNotMatch(presentation(event, 0).backgroundImage, /chronicle-altar|companion-chamber/);
-        assert.match(presentation(event, 1).backgroundImage, /chronicle-altar/);
-        assert.match(presentation(event, 2).backgroundImage, /companion-chamber/);
         assert.equal(presentation({ ...event, image: '/uploads/dungeon.webp' }, 1).backgroundImage, '/uploads/dungeon.webp');
     }
     assert.doesNotMatch(presentation(defaultAncientChestVn, 0).backgroundImage, /chest-open/);

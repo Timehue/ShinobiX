@@ -389,7 +389,7 @@ for (const destination of CENTRAL_ROUTE_CARDS) {
 // sync used to see that dying backdrop, re-mark #root inert, and never take it back
 // off — leaving the whole app scrollable but click-dead, which reads as a hard freeze.
 const CELESTIAL_DESTINATIONS = [
-    { option: "Enter Celestial Tower", screen: "endlessTower" },
+    // The Endless Tower opens from the Battle Towers lobby (owner ruling 2026-12-04).
     { option: "Battle Towers", screen: "battleTowers" },
     { option: "Echoes of War", screen: "echoesOfWar" },
 ] as const;

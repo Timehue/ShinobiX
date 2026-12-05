@@ -1,58 +1,83 @@
 import { describe, it } from 'node:test'; import { strict as assert } from 'node:assert'; import { DUNGEON_CLEAR_REWARD, DUNGEON_MIN_RUN_MS, mutateDungeonRun, resolveFreeDungeonMiss } from './_run.js';
 import { applyDungeonWardenSettlement } from './_ai-fight.js';
+import { DUNGEON_ELEMENTS, ELEMENTAL_DUNGEONS } from '../../shared/elemental-dungeons.js';
 import { applyDungeonCardTerminal, applyDungeonPetTerminal, dungeonCardMatchId } from './_encounter-proof.js';
 describe('dungeon run authority', () => {
-    it('binds cosmetic identity once without changing proof or key requirements', () => {
-        for (const biome of ['forest', 'snow', 'volcano', 'shadow', 'central']) {
-            const id = `craft-dungeon-${biome}`;
+    it('binds each element door once, with a wildcard key, without changing proof requirements', () => {
+        for (const element of DUNGEON_ELEMENTS) {
+            const id = ELEMENTAL_DUNGEONS[element].id;
             const start = mutateDungeonRun({ inventory: ['dungeon-key'], pets: [{ id: 'pet-1' }] }, 'start', '', 'theme12345678', 1, 0, undefined, undefined, id);
             assert.equal(start.ok, true); if (!start.ok) continue;
-            assert.equal((start.character.activeDungeonRun as Record<string, unknown>).presentationEventId, id);
-            const replay = mutateDungeonRun(start.character, 'start', '', 'unused123456', 2, 0, undefined, undefined, 'craft-dungeon-other');
+            const run = start.character.activeDungeonRun as Record<string, unknown>;
+            assert.equal(run.presentationEventId, id);
+            assert.equal(run.element, element);
+            assert.equal(run.spentKeyId, 'dungeon-key');
+            const replay = mutateDungeonRun(start.character, 'start', '', 'unused123456', 2, 0, undefined, undefined, 'relic-dungeon-other');
             assert.equal(replay.ok, true);
             if (replay.ok) assert.equal(replay.character, start.character);
             assert.equal(mutateDungeonRun(start.character, 'settle', 'theme12345678', 'unused123456', 999999).ok, false);
         }
-        const invalid = mutateDungeonRun({ inventory: ['dungeon-key'], pets: [{ id: 'pet-1' }] }, 'start', '', 'theme12345678', 1, 0, undefined, undefined, '/arbitrary-art');
-        assert.equal(invalid.ok, true);
-        if (invalid.ok) assert.equal((invalid.character.activeDungeonRun as Record<string, unknown>).presentationEventId, 'builtin-hidden-dungeon');
-        assert.equal(mutateDungeonRun({}, 'start', '', 'theme12345678', 1, 0, undefined, undefined, 'craft-dungeon-snow').ok, false);
+        for (const bad of ['/arbitrary-art', 'craft-dungeon-snow', undefined]) {
+            const refused = mutateDungeonRun({ inventory: ['dungeon-key'], pets: [{ id: 'pet-1' }] }, 'start', '', 'theme12345678', 1, 0, undefined, undefined, bad);
+            assert.equal(refused.ok, false, String(bad));
+            if (!refused.ok) assert.equal(refused.reason, 'dungeon-element-required');
+        }
+        assert.equal(mutateDungeonRun({}, 'start', '', 'theme12345678', 1, 0, undefined, undefined, 'relic-dungeon-water').ok, false);
     });
-    it('consumes one key and settles once only after all three authoritative win proofs', () => {
-        const start = mutateDungeonRun({ name: 'Kiri', inventory: ['dungeon-key'], itemStacks: [], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1000, 0, undefined, undefined, 'craft-dungeon-snow'); assert.equal(start.ok, true); if (!start.ok) return;
+    it('spends the door\'s own elemental key before a wildcard, and never another element\'s key', () => {
+        const bag = { itemStacks: [{ itemId: 'dungeon-key', count: 1 }, { itemId: 'dungeon-key-fire', count: 1 }, { itemId: 'dungeon-key-earth', count: 2 }], pets: [{ id: 'pet-1' }] };
+        const fire = mutateDungeonRun(bag, 'start', '', 'firetoken123', 1, 0, undefined, undefined, 'relic-dungeon-fire');
+        assert.equal(fire.ok, true); if (!fire.ok) return;
+        assert.equal(fire.spentKeyId, 'dungeon-key-fire');
+        assert.deepEqual(fire.character.itemStacks, [{ itemId: 'dungeon-key', count: 1 }, { itemId: 'dungeon-key-earth', count: 2 }]);
+        const water = mutateDungeonRun({ ...bag, itemStacks: [{ itemId: 'dungeon-key-earth', count: 2 }] }, 'start', '', 'watertoken12', 1, 0, undefined, undefined, 'relic-dungeon-water');
+        assert.equal(water.ok, false);
+        if (!water.ok) assert.equal(water.reason, 'dungeon-key-required');
+    });
+    it('consumes one key and settles once only after every authoritative win proof, guardians first', () => {
+        const start = mutateDungeonRun({ name: 'Kiri', inventory: ['dungeon-key'], itemStacks: [], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1000, 0, undefined, undefined, 'relic-dungeon-water'); assert.equal(start.ok, true); if (!start.ok) return;
         assert.deepEqual(start.character.inventory, []);
         assert.equal(mutateDungeonRun(start.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS - 1).ok, false);
         const unproved = mutateDungeonRun(start.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS);
         assert.equal(unproved.ok, false);
         if (!unproved.ok) assert.equal(unproved.reason, 'dungeon-warden-proof-required');
-        const proved = applyDungeonWardenSettlement({ character: start.character, dungeonRunToken: 'token12345', opponentId: 'dungeon-warden-50', proofId: 'aifightproof123', outcome: 'win', now: 2000 });
-        assert.equal(proved.ok, true); if (!proved.ok) return;
-        const missingCard = mutateDungeonRun(proved.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS);
-        assert.equal(missingCard.ok, false);
-        if (!missingCard.ok) assert.equal(missingCard.reason, 'dungeon-card-proof-required');
 
-        const matchId = dungeonCardMatchId('Kiri', 'token12345');
+        // An elemental run opens on its Card guardian: no Warden win is needed first.
         const card = applyDungeonCardTerminal({
-            character: proved.character, dungeonRunToken: 'token12345', matchId, outcome: 'player', now: 3000,
+            character: start.character, dungeonRunToken: 'token12345', matchId: dungeonCardMatchId('Kiri', 'token12345'), outcome: 'player', now: 2000,
         });
-        assert.equal(card.ok, true); if (!card.ok) return;
-        const missingPet = mutateDungeonRun(card.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS);
-        assert.equal(missingPet.ok, false);
-        if (!missingPet.ok) assert.equal(missingPet.reason, 'dungeon-pet-proof-required');
-
+        assert.equal(card.ok, true, card.ok ? '' : card.error); if (!card.ok) return;
         const pet = applyDungeonPetTerminal({
             character: card.character, dungeonRunToken: 'token12345', proofId: 'petfightproof123',
-            outcome: 'win', petIds: ['pet-1'], now: 4000,
+            outcome: 'win', petIds: ['pet-1'], now: 3000,
         });
-        assert.equal(pet.ok, true); if (!pet.ok) return;
-        for (const result of [proved, card, pet]) {
-            assert.equal((result.character.activeDungeonRun as Record<string, unknown>).presentationEventId, 'craft-dungeon-snow',
+        assert.equal(pet.ok, true, pet.ok ? '' : pet.error); if (!pet.ok) return;
+        const missingWarden = mutateDungeonRun(pet.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS);
+        if (!missingWarden.ok) assert.equal(missingWarden.reason, 'dungeon-warden-proof-required');
+
+        // The boss fight's two Holds, then the boss itself.
+        const cardHold = applyDungeonCardTerminal({
+            character: pet.character, dungeonRunToken: 'token12345', matchId: dungeonCardMatchId('Kiri', 'token12345', 'hold'), outcome: 'player', now: 4000, slot: 'hold',
+        });
+        assert.equal(cardHold.ok, true, cardHold.ok ? '' : cardHold.error); if (!cardHold.ok) return;
+        const proved = applyDungeonWardenSettlement({ character: cardHold.character, dungeonRunToken: 'token12345', opponentId: 'dungeon-warden-50', proofId: 'aifightproof123', outcome: 'win', now: 5000 });
+        assert.equal(proved.ok, true); if (!proved.ok) return;
+        const missingHold = mutateDungeonRun(proved.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS);
+        assert.equal(missingHold.ok, false);
+        if (!missingHold.ok) assert.equal(missingHold.reason, 'dungeon-hold-proof-required');
+        const beastHold = applyDungeonPetTerminal({
+            character: proved.character, dungeonRunToken: 'token12345', proofId: 'petholdproof1234',
+            outcome: 'win', petIds: ['pet-1'], now: 6000, slot: 'hold',
+        });
+        assert.equal(beastHold.ok, true, beastHold.ok ? '' : beastHold.error); if (!beastHold.ok) return;
+        for (const result of [card, pet, cardHold, proved, beastHold]) {
+            assert.equal((result.character.activeDungeonRun as Record<string, unknown>).presentationEventId, 'relic-dungeon-water',
                 'battle settlements must preserve the scene identity saved at entry');
         }
-        const tooShort = mutateDungeonRun(pet.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS - 1);
+        const tooShort = mutateDungeonRun(beastHold.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS - 1);
         assert.equal(tooShort.ok, false);
         if (!tooShort.ok) assert.equal(tooShort.reason, 'dungeon-run-too-short');
-        const settled = mutateDungeonRun(pet.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS); assert.equal(settled.ok, true); if (!settled.ok) return;
+        const settled = mutateDungeonRun(beastHold.character, 'settle', 'token12345', 'x', 1000 + DUNGEON_MIN_RUN_MS); assert.equal(settled.ok, true); if (!settled.ok) return;
         // 2026-10 rebalance: Fate Shards 5 → 2; Bone Charms and Aura Stones unchanged.
         assert.deepEqual(DUNGEON_CLEAR_REWARD, { boneCharms: 10, auraStones: 5, fateShards: 2 });
         assert.equal(settled.character.fateShards, 2); assert.equal(settled.character.boneCharms, 10); assert.equal(settled.character.auraStones, 5);
@@ -79,9 +104,9 @@ describe('dungeon run authority', () => {
         if (!legacyActive.ok) assert.equal(legacyActive.reason, 'dungeon-card-proof-required');
     });
     it('rejects keyless starts and supports abandon without payout', () => {
-        const keyless = mutateDungeonRun({ inventory: [], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345');
+        const keyless = mutateDungeonRun({ inventory: [], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1, 0, undefined, undefined, 'relic-dungeon-wind');
         assert.equal(keyless.ok, false); if (!keyless.ok) assert.equal(keyless.reason, 'dungeon-key-required');
-        const start = mutateDungeonRun({ itemStacks: [{ itemId: 'dungeon-key', count: 2 }], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1); assert.equal(start.ok, true); if (!start.ok) return;
+        const start = mutateDungeonRun({ itemStacks: [{ itemId: 'dungeon-key', count: 2 }], pets: [{ id: 'pet-1' }] }, 'start', '', 'token12345', 1, 0, undefined, undefined, 'relic-dungeon-wind'); assert.equal(start.ok, true); if (!start.ok) return;
         const abandoned = mutateDungeonRun(start.character, 'abandon', 'token12345', 'x', 2); assert.equal(abandoned.ok, true); if (abandoned.ok) assert.equal(abandoned.character.activeDungeonRun, null);
     });
     it('refuses a start with no carried pet before the key is spent', () => {
@@ -106,11 +131,21 @@ describe('dungeon run authority', () => {
         assert.equal(crossDevice.sector, 66);
         const resolved = resolveFreeDungeonMiss(miss.character, 'dungeonprobe0001', Date.UTC(2026, 7, 7) + 1);
         const earned = { ...resolved, serverExploresToday: 1 };
-        const hit = mutateDungeonRun(earned, 'probe-free', '', 'free-token', Date.UTC(2026, 7, 7) + 2, 0.01, 61, 'dungeonprobe0002');
+        // elementRoll 0.65 → Earth (owner ruling 2026-12-03: a found dungeon is a random element).
+        const hit = mutateDungeonRun(earned, 'probe-free', '', 'free-token', Date.UTC(2026, 7, 7) + 2, 0.01, 61, 'dungeonprobe0002', undefined, 0.65);
         assert.equal(hit.ok, true); if (!hit.ok) return;
         assert.equal(hit.found, true);
-        assert.equal((hit.character.activeDungeonRun as Record<string, unknown>).entry, 'free');
-        assert.equal((hit.character.activeDungeonRun as Record<string, unknown>).sector, 61);
+        const run = hit.character.activeDungeonRun as Record<string, unknown>;
+        assert.equal(run.entry, 'free');
+        assert.equal(run.sector, 61);
+        assert.equal(run.element, 'Earth');
+        assert.equal(run.presentationEventId, 'relic-dungeon-earth');
+        // The element is sealed on the receipt, so an exact replay reopens the same dungeon.
+        const receipts = hit.character.serverFreeDungeonProbeReceipts as Array<Record<string, unknown>>;
+        assert.equal(receipts.at(-1)?.element, 'Earth');
+        const replay = mutateDungeonRun({ ...hit.character, activeDungeonRun: null }, 'probe-free', '', 'other-token', Date.UTC(2026, 7, 7) + 3, 0.9, 61, 'dungeonprobe0002', undefined, 0.01);
+        assert.equal(replay.ok, true); if (!replay.ok) return;
+        assert.equal((replay.character.activeDungeonRun as Record<string, unknown>).element, 'Earth');
     });
     it('rejects invalid World sectors and key-entry recovery as a free probe', () => {
         for (const sector of [0, -1, 75, 99]) { // 75: one past MAX_WILD_SECTOR (Cinderhold ends at 74)

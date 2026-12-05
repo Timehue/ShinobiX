@@ -15,6 +15,7 @@ import { hollowGateWanderersForRun } from './_wanderers.js';
 import { hollowGatePhysicalBoard, hollowGateFloorFeatures } from './_floor-features.js';
 import { undergroundFeatureBlocks } from '../../shared/underground-floor-collision.js';
 import { HOLLOW_GATE_HUNTER_BREATHER_STEPS } from '../../shared/hollow-gate-pacing.js';
+import { HOLLOW_GATE_THREAT_PER_STEP, hollowGateAffixById } from '../../shared/hollow-gate-depth.js';
 
 const coord = (value: unknown): number => Math.floor(Number(value));
 const bounded = (x: number, y: number): boolean => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < 31 && y >= 0 && y < 21;
@@ -28,7 +29,7 @@ const bounded = (x: number, y: number): boolean => Number.isInteger(x) && Number
 // still write their own fields into the projection.
 
 export function deriveHollowGateStepState(
-    run: Pick<HollowGateRunToken, 'torch' | 'threat' | 'wardSteps' | 'stepVersion' | 'currentFloor' | 'floorDepth'> & Partial<Pick<HollowGateRunToken, 'variantId' | 'resolvedEncounterIds'>>,
+    run: Pick<HollowGateRunToken, 'torch' | 'threat' | 'wardSteps' | 'stepVersion' | 'currentFloor' | 'floorDepth'> & Partial<Pick<HollowGateRunToken, 'variantId' | 'resolvedEncounterIds' | 'weeklyAffixId'>>,
     torchDrains: boolean,
     playerLevel = 20,
 ) {
@@ -37,7 +38,9 @@ export function deriveHollowGateStepState(
     const wardBefore = Math.max(0, Math.floor(Number(run.wardSteps) || 0));
     const wardSteps = Math.max(0, wardBefore - 1);
     const threatBefore = Math.max(0, Math.min(100, Math.floor(Number(run.threat) || 0)));
-    const threat = wardBefore > 0 ? threatBefore : Math.min(100, threatBefore + 4 * (torch === 0 ? 2 : 1));
+    // Hungry Dark (the weekly affix) raises the per-step threat from 4 to 5.
+    const perStep = hollowGateAffixById(run.weeklyAffixId)?.threatPerStep ?? HOLLOW_GATE_THREAT_PER_STEP;
+    const threat = wardBefore > 0 ? threatBefore : Math.min(100, threatBefore + perStep * (torch === 0 ? 2 : 1));
     const stepVersion = Math.max(0, Math.floor(Number(run.stepVersion) || 0)) + 1;
     const floor = Math.max(1, Math.floor(Number(run.currentFloor) || 1));
     const cardAlreadyResolved = (run.resolvedEncounterIds ?? []).some((entry) => entry.includes(':card:floor:'));

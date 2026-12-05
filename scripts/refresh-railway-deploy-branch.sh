@@ -29,6 +29,7 @@ DROP=(docs release-audit mobile android shinobij.client/art-source shinobij.clie
 # (each mirrors a `!` exception in .dockerignore).
 KEEP=(-e 'shinobij.client/art-source/pet-portrait-refresh/production.json'
   -e 'shinobij.client/art-source/hollow-gate-cavern-chambers.json'
+  -e 'shinobij.client/art-source/elemental-relic-dungeons.json'
   -e 'workers/avatar-model/requirements-dispatch.txt'
   -e 'workers/avatar-model/dispatch_read.py'
   -e 'workers/avatar-model/dispatch_stage.py'

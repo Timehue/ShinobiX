@@ -54,7 +54,9 @@ describe('solo-PvE published content compatibility', () => {
         // of its own: its PvE percentage is read by the multiplier layer.
         // 365 to 369: the Epic "Tempered War" ryo armor (2026-11-29): four armor
         // pieces on the existing bonuses and armorQuality fields, no tags.
-        assert.equal(items.length, 369, 'update the compatibility report when the generated catalog changes');
+        // 369 to 374: the five elemental Relic Dungeon keys (2026-12-03), event
+        // items with no combat fields.
+        assert.equal(items.length, 374, 'update the compatibility report when the generated catalog changes');
     });
 
     it('resolves every catalog AI loadout to compatible server-sealed jutsu', () => {

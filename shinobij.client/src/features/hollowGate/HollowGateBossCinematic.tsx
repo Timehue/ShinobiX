@@ -11,6 +11,9 @@ type HollowGateBossCinematicProps = {
     onContinue: () => void;
     onEmergencyForfeit: () => void;
     exitPending?: boolean;
+    /** An optional second choice, such as taking the deep stair. */
+    secondaryLabel?: string;
+    onSecondary?: () => void;
 };
 
 export function HollowGateBossCinematic({
@@ -23,6 +26,8 @@ export function HollowGateBossCinematic({
     onContinue,
     onEmergencyForfeit,
     exitPending = false,
+    secondaryLabel,
+    onSecondary,
 }: HollowGateBossCinematicProps) {
     const continueWithSting = () => {
         primePetSfx();
@@ -46,6 +51,9 @@ export function HollowGateBossCinematic({
                         <button autoFocus disabled={exitPending} className="hg-boss-cinematic__primary" onClick={continueWithSting}>
                             {actionLabel}
                         </button>
+                        {secondaryLabel && onSecondary && (
+                            <button type="button" disabled={exitPending} onClick={onSecondary}>{secondaryLabel}</button>
+                        )}
                         <button
                             className="danger-button"
                             type="button"

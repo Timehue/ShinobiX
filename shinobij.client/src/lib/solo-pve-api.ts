@@ -6,6 +6,7 @@
 
 import type { HollowGateTelegraph } from '../../../shared/hollow-gate-telegraph';
 import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
+import type { SoloPveBossHoldView } from './boss-hold-view';
 
 export type SoloPveStatus = {
     name: string;
@@ -147,7 +148,7 @@ export type SoloPveSession = {
     /** Sealed multi-stage boss transformation state (shared/boss-transformations.ts). */
     bossForms?: import('../../../shared/boss-transformations').BossTransformationState;
     /** A quest boss's Hold (api/solo-pve/_boss-hold.ts): it cannot fall until the quest tool breaks this. */
-    bossHold?: { breakerItemId: string; name: string; broken: boolean };
+    bossHold?: SoloPveBossHoldView;
     huntCombat?: { purpose?: 'story-twins' | 'narrative-group'; groupId?: string; requiredEnemyIds?: string[]; formation: Omit<import('../../../shared/hunt-combat').HuntFormation, 'count'> & { count: number }; battle: import('./towers-api').TowerSession };
     runtime: 'solo-pve';
     schemaVersion: 1;

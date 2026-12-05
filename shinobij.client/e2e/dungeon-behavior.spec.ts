@@ -2,44 +2,80 @@ import { expect, test } from '@playwright/test';
 import { buildSoloPveAiEncounter } from '../../api/solo-pve/_ai-encounter';
 import { applySoloPveAction } from '../../api/solo-pve/_engine';
 import { STANDARD_PVE_AI_POLICY } from '../../api/solo-pve/_ai-turn-policy';
-import { resolveDungeonAiFightAuthority } from '../../api/dungeon/_ai-fight';
+import { dungeonBossHoldLinks, resolveDungeonAiFightAuthority } from '../../api/dungeon/_ai-fight';
+import { sealBossHold } from '../../api/solo-pve/_boss-hold';
 import { mutateDungeonRun } from '../../api/dungeon/_run';
 import { aiStatsForLevel } from '../../api/_ai-level-curves';
 import { hexNeighbors } from '../../api/combat-core/grid';
+import { applyDungeonStep, freshDungeonMapRow } from '../../api/dungeon/step';
+import { elementalDungeonFloor } from '../../shared/elemental-dungeon-floor';
 import { installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 
 test.beforeEach(({ browserName }, info) => {
     test.skip(browserName !== 'chromium' || !['chromium-desktop', 'chromium-mobile'].includes(info.project.name), 'Dungeon flow coverage on desktop and phone.');
 });
 
-function dungeonSave(entry: 'key' | 'free', complete = false) {
+const cardWin = (p: 'card' | 'cardHold', proof: string) => ({ [`${p}AuthorityVersion`]: 1, [`${p}Defeated`]: true,
+    [`${p}LastOutcome`]: 'player', [`${p}SettledAt`]: 1, [`${p}DefeatedAt`]: 1, [`${p}ProofId`]: proof, [`${p}LastProofId`]: proof });
+const petWin = (p: 'pet' | 'petHold', proof: string) => ({ [`${p}AuthorityVersion`]: 1, [`${p}Defeated`]: true,
+    [`${p}LastOutcome`]: 'win', [`${p}SettledAt`]: 1, [`${p}DefeatedAt`]: 1, [`${p}ProofId`]: proof, [`${p}LastProofId`]: proof,
+    [`${p}LastPetIds`]: ['dungeon-pet'] });
+const dungeonPet = { id: 'dungeon-pet', templateId: 'rare-26', name: 'Kuro', element: 'Fire', rarity: 'rare', level: 45, xp: 0,
+    maxLevel: 100, hp: 420, attack: 72, defense: 58, speed: 64, jutsus: [], unlockedForPve: true, trait: 'Loyal', happiness: 88,
+    origin: 'wild', generation: 0, breedingUsesMax: 8, breedingUsesRemaining: 8 };
+
+/** An Elemental run is fought Card guardian, Beast guardian, then the boss with
+ * its two Holds. `boss`: both guardians and the Card Hold are won. */
+function dungeonSave(entry: 'key' | 'free', phase: 'boss' | 'complete') {
     const save = uiAuditSave();
+    // Every run since the Elemental Relic Dungeons records its element (a door's, or a free find's roll).
     const run = { token: 'dungeonbehaviorrun01', entry, sector: 66, startedAt: Date.now() - 60_000,
-        presentationEventId: 'builtin-hidden-dungeon', ...(entry === 'free' ? { exploreReceiptId: 'dungeonexplore01' } : {}),
-        ...(complete ? { combatAuthorityVersion: 1, wardenDefeated: true, wardenProofId: 'wardenproof001',
-            cardAuthorityVersion: 1, cardDefeated: true, cardLastOutcome: 'player', cardSettledAt: 1, cardDefeatedAt: 1,
-            cardProofId: 'cardproof001', cardLastProofId: 'cardproof001',
-            petAuthorityVersion: 1, petDefeated: true, petLastOutcome: 'win', petSettledAt: 1, petDefeatedAt: 1,
-            petProofId: 'petproof001', petLastProofId: 'petproof001', petLastPetIds: ['dungeonpet001'] } : {}),
+        element: 'Fire', presentationEventId: 'relic-dungeon-fire', ...(entry === 'free' ? { exploreReceiptId: 'dungeonexplore01' } : {}),
+        ...cardWin('card', 'cardproof001'), ...petWin('pet', 'petproof001'), ...cardWin('cardHold', 'cardholdproof01'),
+        ...(phase === 'complete' ? { combatAuthorityVersion: 1, wardenDefeated: true, wardenProofId: 'wardenproof001',
+            ...petWin('petHold', 'petholdproof001') } : {}),
     };
     save.currentSector = 66;
     save.character = { ...save.character, level: 100, storyProgress: 9, stats: aiStatsForLevel(100),
-        hp: 10_000, maxHp: 10_000, activeDungeonRun: run };
+        hp: 10_000, maxHp: 10_000, pets: [dungeonPet], activePetId: dungeonPet.id, activeDungeonRun: run };
     return { save, run };
 }
 
 for (const entry of ['key', 'free'] as const) {
-    test(`${entry} Dungeon Warden advances only after saved victory and returns to its entry screen`, async ({ page }, info) => {
-        const { save, run } = dungeonSave(entry);
+    test(`${entry} Dungeon boss pauses into its Beast Hold duel, wins only after saved victory, and returns to its entry screen`, async ({ page }, info) => {
+        const { save, run } = dungeonSave(entry, 'boss');
         const runtime = await installUiAuditRuntime(page, save);
         const authority = resolveDungeonAiFightAuthority({ playerName: 'auditninja', character: save.character!, dungeonRunToken: run.token });
         let session = buildSoloPveAiEncounter({ sessionId: `dungeon-ui-${entry}`, playerName: 'auditninja', save,
             profile: authority.profile, scaling: authority.scaling, admin: null, now: Date.now(),
             difficultyMode: 'AI_FIGHT', aiTurnPolicy: STANDARD_PVE_AI_POLICY,
             encounter: { kind: 'generic-ai', id: authority.opponentId, sourceId: authority.opponentId } });
-        session.enemy.hp = 1; session.enemy.pos = hexNeighbors(session.player.pos)[0];
-        let reportCalls = 0, abandonCalls = 0;
+        expect(authority.opponentId).toMatch(/^dungeon-fire-boss-(50|75|100)$/);
+        // The Card Hold is already broken; the Beast Hold has risen at 33% and the fight waits on it.
+        const [, beastHold] = dungeonBossHoldLinks(authority.bossHolds!);
+        sealBossHold(session, beastHold);
+        session.bossHold!.raised = true;
+        session.enemy.hp = Math.ceil(session.enemy.maxHp * 0.33);
+        // The Cinder Warden holds at 1 HP while a form is pending; with all three entered, the next blow wins.
+        const forms = session.bossForms!;
+        forms.triggered = forms.plan.phases.map(phase => phase.id); forms.phase = forms.plan.phases.length;
+        session.enemy.pos = hexNeighbors(session.player.pos)[0];
+        let reportCalls = 0, abandonCalls = 0, holdDuels = 0;
         let allowReport = false;
+        // The beast duel is already won on the server: the Showdown entry answers
+        // `completed`, and the boss fight's next read finds the Hold broken.
+        await page.route('**/api/pet/showdown', route => {
+            const body = route.request().postDataJSON();
+            expect(body.action).toBe('encounter');
+            expect(body.encounter).toEqual({ kind: 'dungeon-seal', runToken: run.token, slot: 'hold' });
+            holdDuels++;
+            const character = { ...runtime.serverSave().character,
+                activeDungeonRun: { ...runtime.serverSave().character!.activeDungeonRun, ...petWin('petHold', 'petholdproof001') } };
+            const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(character, version);
+            session = { ...session, bossHold: { ...session.bossHold!, broken: true, raised: false },
+                enemy: { ...session.enemy, hp: 1 }, version: session.version + 1 };
+            return route.fulfill({ json: { completed: true, character, _saveVersion: version } });
+        });
         await page.route('**/api/missions/ai-fight-start', route => {
             const body = route.request().postDataJSON();
             if (body.resumeWorldFight || body.resumeAiFight) return route.fulfill({ status: 204 });
@@ -58,7 +94,7 @@ for (const entry of ['key', 'free'] as const) {
             reportCalls++;
             if (!allowReport) return route.fulfill({ status: 503, json: { error: 'Temporary dungeon result outage.' } });
             const character = { ...runtime.serverSave().character, hp: session.player.hp,
-                activeDungeonRun: { ...run, combatAuthorityVersion: 1, wardenDefeated: true, wardenProofId: 'wardenproof001' } };
+                activeDungeonRun: { ...runtime.serverSave().character!.activeDungeonRun, combatAuthorityVersion: 1, wardenDefeated: true, wardenProofId: 'wardenproof001' } };
             const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(character, version);
             return route.fulfill({ json: { ok: true, outcome: 'win', ryo: 0, statPoints: 0, xp: 0, character, _saveVersion: version } });
         });
@@ -68,14 +104,39 @@ for (const entry of ['key', 'free'] as const) {
             const version = runtime.currentVersion() + 1; runtime.commitServerCharacter(character, version);
             return route.fulfill({ json: { character, token: run.token, _saveVersion: version } });
         });
+        // The floor: the player stands in the passage below a Sanctum door, and
+        // the real step rules (both guardians won, so the door is open) decide each step.
+        const floor = elementalDungeonFloor(run.token), door = floor.sanctumDoors[0]!;
+        let row = { ...freshDungeonMapRow(run.token, floor), position: door + floor.width };
+        let steps = 0;
+        await page.route('**/api/dungeon/step', route => {
+            const body = route.request().postDataJSON();
+            expect(body.runToken).toBe(run.token);
+            if (body.action !== 'resume') {
+                const applied = applyDungeonStep(row, floor, body, true);
+                expect(applied.ok).toBe(true); if (applied.ok) row = applied.row; steps++;
+            }
+            return route.fulfill({ json: { ok: true, position: row.position, visited: row.visited, sanctumOpen: true } });
+        });
         await page.goto('/#/dungeon', { waitUntil: 'domcontentloaded' });
+        await page.getByRole('gridcell', { name: `Walk to ${door % floor.width}, ${Math.floor(door / floor.width)}`, exact: true }).click();
         const stage = page.locator('.cvn-root');
         await expect(stage).toBeVisible();
-        const challenge = page.getByRole('button', { name: 'Challenge Seal One', exact: true });
+        expect(steps).toBe(1);
+        const challenge = page.getByRole('button', { name: 'Enter the Sanctum', exact: true });
         while (!await challenge.isVisible()) await stage.getByRole('button', { name: 'Next', exact: true }).click();
         await challenge.click();
-        await expect(page.locator('.mission-arena-fight')).toBeVisible();
+        // The fight opens paused on the Beast Hold: the duel prompt stands in for the board.
+        const hold = page.getByRole('dialog', { name: 'The Beast Hold rises', exact: true });
+        await expect(hold).toBeVisible();
+        await expect(page.locator('.mission-arena-fight')).toHaveCount(0);
         await expect(stage).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath(`dungeon-${entry}-beast-hold.png`), fullPage: true });
+        await hold.getByRole('button', { name: 'Start the beast duel', exact: true }).click();
+        await page.getByRole('button', { name: 'Start pet battle', exact: true }).click();
+        // The won duel re-reads the fight, the Hold is broken, and the board comes back.
+        await expect(page.locator('.mission-arena-fight')).toBeVisible();
+        expect(holdDuels).toBe(1);
         await page.keyboard.press('Escape');
         expect(abandonCalls).toBe(0);
         await page.locator('.mission-arena-fight').getByRole('button', { name: /^Attack\b/ }).click();
@@ -89,19 +150,21 @@ for (const entry of ['key', 'free'] as const) {
         expect(reportCalls).toBeGreaterThan(1);
         await result.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(page.locator('.mission-arena-fight')).toHaveCount(0);
-        await expect(stage).toBeVisible();
-        await expect(stage).toContainText('Chronicle');
+        // Every room and both Holds are won: the reward waits to be claimed.
+        const claim = page.getByRole('button', { name: 'Claim dungeon reward', exact: true });
+        await expect(claim).toBeVisible();
         await page.reload({ waitUntil: 'domcontentloaded' });
-        await expect(stage).toContainText('Chronicle');
-        await page.screenshot({ path: info.outputPath(`dungeon-${entry}-next-seal.png`), fullPage: true });
-        await stage.getByRole('button', { name: 'Leave', exact: true }).click();
+        await expect(claim).toBeVisible();
+        await expect(page.getByText('broke both Holds')).toBeVisible();
+        await page.screenshot({ path: info.outputPath(`dungeon-${entry}-complete.png`), fullPage: true });
+        await page.getByRole('button', { name: 'Abandon dungeon', exact: true }).click();
         await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', entry === 'key' ? 'centralHub' : 'worldMap');
         expect(abandonCalls).toBe(1);
         expect(runtime.serverSave().character?.activeDungeonRun).toBeNull();
     });
 
     test(`${entry} completed Dungeon keeps a failed claim recoverable and exits after one reward`, async ({ page }, info) => {
-        const { save, run } = dungeonSave(entry, true);
+        const { save, run } = dungeonSave(entry, 'complete');
         const runtime = await installUiAuditRuntime(page, save);
         let attempts = 0, paid = 0;
         await page.route('**/api/dungeon/run', route => {

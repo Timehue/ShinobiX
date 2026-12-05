@@ -113,10 +113,10 @@ export const hollowGateIntroPages: Array<{ title: string; imageKey: string; line
         title: "What Waits Below",
         imageKey: "shrine:intro-3",
         lines: [
-            "Five floors descend through the old intake. Search each one for keys, field relics, and the next stair, but keep track of the route back to a marked exit.",
+            "Five floors descend through the old intake, and a deep stair goes further down for those who beat the Alpha. Search each floor for keys, field relics, and the next stair, but keep track of the route back to a marked exit.",
             "Your Torch of Reiki burns while you walk, not while you fight. Rekindle it at chests and shrines before the light reaches the last mark.",
             "Hollow Shards buy field relics during the run or lasting attunements at the entrance. If you fall, the Gate keeps half your haul unless a Second Wind gets you out.",
-            "The Hollow Hound Alpha holds the deepest seal. Fight it yourself or send your active companion into the tactical ring.",
+            "The Hollow Hound Alpha holds the seal on the fifth floor. Fight it yourself or send your active companion into the tactical ring.",
         ],
     },
 ];

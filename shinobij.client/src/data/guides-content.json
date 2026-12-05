@@ -1751,7 +1751,7 @@
           },
           {
             "type": "p",
-            "text": "Each wave gets harder, and you carry your remaining HP into the next fight. Cash out between waves to keep your run earnings. Defeat costs the unclaimed ryo and sends you to the Hospital; milestone currencies stay yours. Ryo per wave stops rising after wave 20. Bone Charm milestones pay on your free run each UTC day, and Fate Shard milestones pay only on waves beyond your best. Your first fresh run each UTC day is free. Later starts cost 3,000 ryo more each time, while resuming an active run is free."
+            "text": "Open the Endless Tower from the Battle Towers lobby. It is a solo climb. Each wave gets harder, and you carry your remaining HP into the next fight. Cash out between waves to keep your run earnings. Defeat costs the unclaimed ryo and sends you to the Hospital; milestone currencies stay yours. Ryo per wave stops rising after wave 20. Bone Charm milestones pay on your free run each UTC day, and Fate Shard milestones pay only on waves beyond your best. Your first fresh run each UTC day is free. Later starts cost 3,000 ryo more each time, while resuming an active run is free."
           },
           {
             "type": "h",
@@ -1801,7 +1801,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "A standard Hollow Gate dive is a five-floor expedition through a partly hidden map. Your village needs an active 30-day access seal opened by its seated Kage. A fresh standard run spends one Hollow Gate Key and one daily entry. The base allowance is two starts per UTC day, with an extra start available through Attunement. Resume an unfinished run instead of paying for a new one. Ryo found in the Gate and in Rifts scales with your level when the run starts, reaching full pay at level 70."
+            "text": "A standard Hollow Gate dive is a five-floor expedition through a partly hidden map, with an optional deep stair below it. Your village needs an active 30-day access seal opened by its seated Kage. A fresh standard run spends one Hollow Gate Key and one daily entry. The base allowance is two starts per UTC day, with an extra start available through Attunement. Resume an unfinished run instead of paying for a new one. Ryo found in the Gate and in Rifts scales with your level when the run starts, reaching full pay at level 70."
           },
           {
             "type": "p",
@@ -1814,6 +1814,14 @@
           {
             "type": "p",
             "text": "Extract to keep your haul. If you die or abandon the run, you keep 50% of the currencies you earned inside. Each Greedy Hands rank raises that share by 10 percentage points, up to 80%. Items and permanent progress stay yours. Spend Hollow Shards on permanent Attunement upgrades at the Shrine, choosing the ones that address what is ending your runs."
+          },
+          {
+            "type": "p",
+            "text": "After you defeat the floor 5 Alpha, the Descend button in the side panel opens a deep stair. You can go down to floor 20, and a stronger boss guards every fifth floor. Before each step, the stair shows what is safe, what you would lose if you fell, and what the next floor adds. Deep floors are harder but pay the same loot as floor 9. Reaching floors 10, 15 and 20 for the first time pays a one-time bonus of Fate Shards and Hollow Shards."
+          },
+          {
+            "type": "p",
+            "text": "Each week one affix makes every Hollow Gate run harder, for example extra traps, more elites, tougher foes, a weaker stair torch or faster threat. The current affix is shown in the side panel during a run. The Hall of Legends ranks the deepest floor reached this week and of all time."
           }
         ]
       },

@@ -28,6 +28,8 @@ type PublicLeaderboardBoardId =
     | "villageWars"
     | "professions"
     | "battleTower"
+    | "hollowGate"
+    | "spire"
     | "clans";
 type PublicLeaderboardTab = PublicLeaderboardBoardId | "tournament";
 type PublicLeaderboardRow = {
@@ -60,6 +62,19 @@ export function PublicLeaderboard({ onBack }: { onBack: () => void }) {
     const [error, setError] = useState(false);
     // Bumped by Retry to run the same load again.
     const [loadAttempt, setLoadAttempt] = useState(0);
+    // The weekly Deepest Floor board, read each time its tab opens (and on
+    // Retry), so a week rollover shows the new affix. A failed read leaves only
+    // the all-time board.
+    const [gateWeek, setGateWeek] = useState<{ affix?: { name: string; blurb: string }; leaderboard?: { rank: number; name: string; floor: number; village?: string }[] } | null>(null);
+    useEffect(() => {
+        if (tab !== "hollowGate") return;
+        let cancelled = false;
+        fetch("/api/hollow-gate/depth-board?top=10")
+            .then(r => r.ok ? r.json() : null)
+            .then(data => { if (!cancelled) setGateWeek(data); })
+            .catch(() => undefined);
+        return () => { cancelled = true; };
+    }, [tab, loadAttempt]);
 
     useEffect(() => {
         let cancelled = false;
@@ -107,6 +122,8 @@ export function PublicLeaderboard({ onBack }: { onBack: () => void }) {
         { id: "villageWars", label: "Village Wars", icon: "sword" },
         { id: "professions", label: "Professions",  icon: "dumbbell" },
         { id: "battleTower", label: "Battle Tower", icon: "medal" },
+        { id: "spire",       label: "Spire",        icon: "medal" },
+        { id: "hollowGate",  label: "Hollow Gate",  icon: "shard" },
         { id: "tournament",  label: "Tournament",   icon: "medal" },
     ];
 
@@ -126,6 +143,8 @@ export function PublicLeaderboard({ onBack }: { onBack: () => void }) {
             case "tournament": return "Last Tournament";
             case "professions": return "Top Profession XP (all professions)";
             case "battleTower": return "Battle Tower Best Floor";
+            case "hollowGate": return "Hollow Gate Deepest Floor";
+            case "spire": return "Endless Spire Highest Floor";
         }
     }
 
@@ -168,6 +187,18 @@ export function PublicLeaderboard({ onBack }: { onBack: () => void }) {
                     </div>
                 )}
 
+                {tab === "hollowGate" && gateWeek && <>
+                    <p className="start-leaderboard-empty">This week{gateWeek.affix ? ` · ${gateWeek.affix.name}: ${gateWeek.affix.blurb}` : ""}</p>
+                    {(gateWeek.leaderboard ?? []).map(row => (
+                        <div key={`week:${row.name}`} className="start-leaderboard-row">
+                            <span className="start-leaderboard-rank">#{row.rank}</span>
+                            <span className="start-leaderboard-name">{displayPlayerName(row.name)}{row.village ? <span className="start-leaderboard-village"> - {row.village}</span> : null}</span>
+                            <span className="start-leaderboard-value">Floor {row.floor}</span>
+                        </div>
+                    ))}
+                    {!gateWeek.leaderboard?.length && <p className="start-leaderboard-empty">No floors recorded this week yet.</p>}
+                    <p className="start-leaderboard-board-label">All time</p>
+                </>}
                 {!loading && !error && tab !== "tournament" && (
                     activeRows.length === 0
                         ? <p className="start-leaderboard-empty">No shinobi have recorded glory yet.</p>

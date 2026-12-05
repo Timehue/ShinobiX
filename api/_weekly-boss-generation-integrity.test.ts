@@ -209,7 +209,10 @@ test('a late phase-3 continuation for A cannot contaminate B while A pays exactl
         assert.equal(saved?.character?.ryo, 90_100);
         assert.equal(saved?.character?.unspentStats, 10);
         // Paid exactly once: one Core in its stack (owner ruling A12), one key.
-        assert.deepEqual(saved?.character?.inventory, ['dungeon-key']);
+        // The key is one elemental Relic Dungeon key (owner ruling 2026-12-03).
+        const inventory = saved?.character?.inventory as string[] | undefined;
+        assert.equal(inventory?.length, 1);
+        assert.match(inventory?.[0] ?? '', /^dungeon-key-(fire|water|wind|earth|lightning)$/);
         assert.deepEqual(saved?.character?.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }]);
         assert.equal((saved?.character?.serverSettlementReceipts as unknown[])?.length, 1);
     } finally {

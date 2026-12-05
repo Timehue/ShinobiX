@@ -14,6 +14,7 @@ resources, statuses and cooldowns are untouched; only the boss changes.
 | Which solo-PvE bosses transform | `api/solo-pve/_boss-transformation-registry.ts` |
 | Final Kage plans | `api/story/_kage-transformations.ts` |
 | Unmapped Coast quest boss plans (by cast id, joined onto the quest fights) | `api/quests/_coast-boss-forms.ts` |
+| Elemental Relic Dungeon bosses (one per element, carried on the profile) | `api/dungeon/_elemental-bosses.ts` |
 | Phase chip, aura, cut-scene, reveal order | `shinobij.client/src/components/BossFormStatus.tsx`, `BossFormCutscene.tsx`, `src/lib/boss-form-view.ts`, `src/lib/boss-form-reveal.ts`, `src/styles/boss-forms.css` |
 | Form art | portraits: `public/portraits/cinematic/storywide/*-{thunder-shroud,ember-cloak,oath-gate,moon-hermit}.webp`, `public/portraits/towers/forms/*.webp`; battle sprites: `public/combat-actors/forms/*-idle.webp`. All painted over each boss's own art by `scripts/paint-boss-forms.py` |
 
@@ -80,6 +81,10 @@ rejects bad data when a fight is sealed.
   the floor in `api/towers/_floor-catalog.ts`.
 - **Coast quest boss:** add a plan under the boss's cast id in
   `api/quests/_coast-boss-forms.ts`, using one of its three builders.
+- **Relic Dungeon boss:** its kit and words live per element in
+  `api/dungeon/_elemental-bosses.ts`; the three forms are built from
+  `ELEMENTAL_BOSS_FORM_TUNING`, and `api/dungeon/_ai-fight.ts` puts the plan on
+  the profile it seals.
 - **Solo-PvE boss:** add the plan to the registry under the encounter kind and
   AI profile id, or give the profile a `bossTransformation`. Key by kind as
   well as id: raid village guards reuse the story finale ids and must not
@@ -104,6 +109,16 @@ over all of them must stay within 3. A coast form is one of three trades
 (stance, charge, burn; numbers in `COAST_FORM_TUNING`), never heals and never
 changes the kit. The simulator is noisy at the scale of one boss, which is why
 the gate is a band.
+
+The five Elemental Relic Dungeon bosses replace the single Dungeon Warden on its
+own body (stats, health, tiers 50/75/100) with a kit of their nature and three
+forms (stance at 80%, charge at 50%, burn at 20%). Their gate,
+`scripts/dungeon-boss-balance-{50,75,100}.test.ts` (one file per tier, the bands
+in `scripts/dungeon-boss-balance-gate.ts`), compares each boss with the plain
+Warden at its tier: each within 18 points of the boss's health left, the five
+within 12 on average. The mechanics themselves are pinned in
+`scripts/dungeon-boss-balance.test.ts`. Table:
+`node --import tsx scripts/dungeon-boss-balance-audit.ts [--tier=75] [--from-form]`.
 
 ## With a Hold
 

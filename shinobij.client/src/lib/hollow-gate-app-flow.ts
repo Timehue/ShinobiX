@@ -4,6 +4,7 @@ import type { HollowGatePetFightRef } from "../components/HollowGatePetFight";
 import type { Character, HollowGateShrineRun, HollowGateTile, VersionedCharacterCommit } from "../types/character";
 import type { Screen } from "../types/core";
 import { hollowGateHoundName } from "../../../shared/hollow-gate-contract";
+import { hollowGateNextDepthCap } from "../../../shared/hollow-gate-depth";
 import { HOLLOW_GATE_LOSS_HP_PERCENT } from "../../../shared/hollow-gate-loss";
 import { applyAttunementToRun } from "./hollow-gate-attunement";
 import type { HollowGateCombatSettleResult } from "./hollow-gate-combat-api";
@@ -410,24 +411,39 @@ export function useHollowGateAppFlow(params: {
                 resolved?.nodeId,
             );
             const isFinalFloor = latestRun.floor >= hollowGateRunMaxFloor(latestRun);
-            setRun({ ...latestRun, activeCombat: undefined, tiles, completed: isFinalFloor, threat: 0 });
-            pushLog(`${hollowGateBossDisplayName(latestRun)} falls on Floor ${latestRun.floor}. ${isFinalFloor ? "The shrine is cleared!" : "A staircase opens below."}`);
+            // A block boss with a deep stair below leaves the run open: a run
+            // marked completed is not restored on reload, which would strand it.
+            const deeper = isFinalFloor ? hollowGateNextDepthCap({ floorDepth: hollowGateRunMaxFloor(latestRun), variantId: latestRun.variant?.id }) : null;
+            setRun({ ...latestRun, activeCombat: undefined, tiles, completed: isFinalFloor && !deeper, threat: 0 });
+            pushLog(`${hollowGateBossDisplayName(latestRun)} falls on Floor ${latestRun.floor}. ${isFinalFloor ? (deeper ? "The floor is cleared, and a deep stair opens below." : "The shrine is cleared!") : "A staircase opens below."}`);
             if (isFinalFloor) {
+                // Floors 10, 15 and 20 are deep-stair bosses: the shrine was
+                // already reclaimed on floor 5, so they get their own copy.
+                const deepFloor = Boolean(latestRun.depthCap);
                 setEvent({
-                    title: latestRun.variant?.label ? `${latestRun.variant.label} Cleared` : "Hollow Gate Shrine Cleared",
-                    eyebrow: "ALPHA SEAL BROKEN · SHRINE RECLAIMED",
+                    title: latestRun.variant?.label ? `${latestRun.variant.label} Cleared` : deepFloor ? `Floor ${latestRun.floor} Cleared` : "Hollow Gate Shrine Cleared",
+                    eyebrow: deepFloor ? `DEEP SEAL BROKEN · FLOOR ${latestRun.floor}` : "ALPHA SEAL BROKEN · SHRINE RECLAIMED",
                     presentation: "boss-victory",
                     image: hollowGateAlphaCinematicImage(sharedImages),
-                    body: `The Alpha's howl breaks into a thousand violet sparks. For the first time in generations, clean moonlight reaches the shrine floor.\n\nYou did not destroy its old oath. You released it.\n\n${latestRun.variant?.id?.startsWith("rift-") ? "Leave the Rift to close the report and collect its quest reward, including the Veil of the Hollow.\n\n" : ""}RUN SUMMARY\n${buildRunSummary()}`,
+                    body: `${deepFloor
+                        ? `The deep Alpha falls on Floor ${latestRun.floor}. This seal is broken, and the floor is quiet.`
+                        : "The Alpha's howl breaks into a thousand violet sparks. For the first time in generations, clean moonlight reaches the shrine floor.\n\nYou did not destroy its old oath. You released it."}\n\n${latestRun.variant?.id?.startsWith("rift-") ? "Leave the Rift to close the report and collect its quest reward, including the Veil of the Hollow.\n\n" : ""}${deeper ? `A deep stair opens below, toward Floor ${deeper}. Leave now to bank your haul, or go deeper, where the enemies hit harder.\n\n` : ""}RUN SUMMARY\n${buildRunSummary()}`,
                     kind: "boss",
                     choices: [{
-                        label: "Take final rewards + leave",
+                        label: deeper ? "Take rewards + leave" : "Take final rewards + leave",
                         tone: "primary",
                         onSelect: () => {
                             setEvent(null);
                             void leave();
                         },
-                    }],
+                    }, ...(deeper ? [{
+                        label: "Go deeper",
+                        deepStair: true,
+                        onSelect: () => {
+                            setEvent(null);
+                            pushLog(`The deep stair waits below Floor ${latestRun.floor}. You can also take it from the side panel.`);
+                        },
+                    }] : [])],
                 });
                 return;
             }

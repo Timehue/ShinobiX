@@ -47,6 +47,9 @@ export const STORY_ARTWORK_CORRECTIONS: Readonly<Record<string, Readonly<Record<
     ...Object.fromEntries(['builtin-hidden-dungeon', 'craft-dungeon-forest', 'craft-dungeon-snow', 'craft-dungeon-volcano', 'craft-dungeon-shadow', 'craft-dungeon-central'].map(id => [id, {
         'Second Seal: The Chronicle Table': scene("system/dungeon-chronicle-altar-v1"),
         'Third Seal: The Companion': scene("system/dungeon-companion-chamber-v1"),
+        // The Elemental Relic Dungeons' guardian rooms (data/vn-events.ts).
+        'First Room: The Card Guardian': scene("system/dungeon-chronicle-altar-v1"),
+        'Second Room: The Beast Guardian': scene("system/dungeon-companion-chamber-v1"),
     }])),
     'story-interlude-stormveil-village-20': {
         'The Coast Gate': scene("storywide/stormveil-threshold"),

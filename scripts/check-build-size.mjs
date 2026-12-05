@@ -1654,6 +1654,24 @@ const TEMPEST_CROWN_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 2 *
 // Objectives (#198) needs about 2.4 KB more. Owner-approved 8 KiB step covering both
 // (2026-12-04), after the tutorial's startup-chunk split was removed.
 const FIRST_SESSION_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Owner-approved 2026-12-04 ("trim what you can then raise the cap"). The Elemental
+// Relic Dungeons (docs/elemental-relic-dungeons-plan.md) add the element-aware dungeon
+// map, the card and pet room flows, the five Wardens' forms, their VN lines and portrait
+// routing. A local build read 10,004,146 B. Moving the five key ids into
+// shared/elemental-dungeon-keys.ts kept the dungeon catalog out of the item tables and
+// the pet worker, which saved 802 B, so a local build reads 10,003,344 B, 7,461 B over.
+// The production env reads about 2 KB above a local build. Allow 10 KiB. The startup
+// gzip gate is unchanged. The Tempest Crown, first-session and this step were each
+// measured without the others, so this one stacks on the first-session step. Revert
+// this line to drop it.
+const ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES = FIRST_SESSION_JS_CSS_FAIL_BYTES + 10 * 1024;
+// Owner-approved 2026-12-04 ("trim then raise if needed"). The Hollow Gate depth tiers
+// (deep stair to floor 20, weekly affix, Deepest Floor boards) and the one tower hub
+// (Endless Tower in the Battle Towers lobby, the Spire board) took the branch to
+// 10,022,465 B with the CI build env, 14,294 B over. A trim pass found nothing left:
+// every pure-literal lazy table is already packed and dead CSS was used up earlier.
+// Allow 16 KiB. The startup gzip gate is unchanged. Revert this line to drop it.
+const HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES = ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES + 16 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1664,6 +1682,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, FIRST_SESSION_JS_CSS_FAIL_BYTES,
+    ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

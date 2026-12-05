@@ -36,11 +36,30 @@ test('opening a stacked crate consumes one and grants the sealed Vanguard payout
     if (!out.ok) return;
     assert.equal(count(out.character, LEGENDARY_WAR_CRATE_ID), 1);
     assert.equal(count(out.character, WARFORGED_RELIC_ID), 1);
-    assert.equal(count(out.character, DUNGEON_KEY_ID), 1);
-    assert.deepEqual(out.rewards, { ryo: 500, honorSeals: 25, boneCharms: 1, relic: true, dungeonKey: true });
+    // A crate drops an elemental key now (owner ruling 2026-12-03); element roll 0 is Fire.
+    assert.equal(count(out.character, DUNGEON_KEY_ID), 0);
+    assert.equal(count(out.character, 'dungeon-key-fire'), 1);
+    assert.deepEqual(out.rewards, { ryo: 500, honorSeals: 25, boneCharms: 1, relic: true, dungeonKey: true, dungeonKeyId: 'dungeon-key-fire' });
     assert.equal(out.character.ryo, 600);
     assert.equal(out.character.honorSeals, 27);
     assert.equal(out.character.boneCharms, 4);
+});
+
+test('the key keeps its 35% chance and takes its element from its own roll', () => {
+    const elements = ['fire', 'water', 'wind', 'earth', 'lightning'];
+    elements.forEach((element, index) => {
+        const out = applyWarCrateOpen(base(), 0.1, 1, index / 5 + 0.01);
+        assert.equal(out.ok, true);
+        if (!out.ok) return;
+        assert.equal(out.rewards.dungeonKeyId, `dungeon-key-${element}`);
+        assert.equal(count(out.character, `dungeon-key-${element}`), 1);
+    });
+    const miss = applyWarCrateOpen(base(), 0.35, 1, 0.5);
+    assert.equal(miss.ok, true);
+    if (miss.ok) {
+        assert.equal(miss.rewards.dungeonKey, false);
+        assert.equal(miss.rewards.dungeonKeyId, undefined);
+    }
 });
 
 test('crate Bone Charms are their own constant and do not follow the honor (2026-10 rebalance)', () => {
@@ -116,7 +135,7 @@ test('level-100 crates can award any of the four equal offense relics without re
         assert.deepEqual(out.character.inventory, [id]);
         assert.equal(count(out.character, LEGENDARY_WAR_CRATE_ID), 1);
         assert.equal(count(out.character, WARFORGED_RELIC_ID), 1);
-        assert.equal(count(out.character, DUNGEON_KEY_ID), 1);
+        assert.equal(count(out.character, 'dungeon-key-fire'), 1);
         assert.equal(out.character.ryo, 600);
         assert.deepEqual(character.inventory, [], 'pure settlement never mutates its input');
     }

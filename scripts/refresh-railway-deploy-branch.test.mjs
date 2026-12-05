@@ -42,6 +42,7 @@ function publishLean(t, { mainMovedOn }) {
         'shinobij.client/src/main.ts', '.github/workflows/ci.yml',
         'shinobij.client/art-source/pet-portrait-refresh/production.json',
         'shinobij.client/art-source/hollow-gate-cavern-chambers.json',
+        'shinobij.client/art-source/elemental-relic-dungeons.json',
     ];
     const dropped = [
         'docs/evidence.txt', 'release-audit/evidence.txt', 'mobile/source.txt',

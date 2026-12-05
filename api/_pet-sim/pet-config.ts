@@ -14,6 +14,7 @@ import type { Pet, PetRarity, PetTrait, PetTrainingType, PetExpeditionType } fro
 import { PET_EXPEDITION_ROUTES } from "../../shared/pet-expedition-contract.js";
 import { RESOURCE_ITEMS } from "../../shared/resource-items.js";
 import { STACKED_MATERIAL_IDS } from "../../shared/stacked-materials.js";
+import { ELEMENTAL_DUNGEON_KEY_IDS } from "../../shared/elemental-dungeon-keys.js";
 import {
     TERRITORY_CONTROL_SCROLL_ID, DUNGEON_KEY_ID, LEGENDARY_WAR_CRATE_ID,
     HOLLOW_BEAST_CACHE_ID, WARFORGED_RELIC_ID, DUNGEON_LEGENDARY_RELIC_ID,
@@ -143,6 +144,7 @@ export const stackableItemIds = new Set<string>([
     // the evolve paths key off inventory[], so each stone stays one entry there
     // (they still buy in bulk, see petSupplyHoldCap below).
     DUNGEON_KEY_ID,
+    ...ELEMENTAL_DUNGEON_KEY_IDS,
     LEGENDARY_WAR_CRATE_ID,
     HOLLOW_BEAST_CACHE_ID,
     WARFORGED_RELIC_ID,

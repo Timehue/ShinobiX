@@ -8,6 +8,23 @@ import { isCoastSector } from '../../shared/world-maps.js';
 // its settlement/reconnect authority during the final ten minutes.
 export const AI_FIGHT_TOKEN_TTL_SECONDS = 30 * 60;
 
+/**
+ * An Elemental Relic Dungeon boss fight waits at its Holds while the player
+ * wins a Card duel and a beast duel elsewhere (api/solo-pve/_boss-hold.ts),
+ * so its token must outlast those duels. The server picks this life at mint
+ * for a fight sealed with Holds; nothing in a request can ask for it. Its
+ * session lives up to 2 h after its last action, so the token gets 2.5 h.
+ */
+export const AI_FIGHT_HELD_TOKEN_TTL_SECONDS = 150 * 60;
+
+/** The longest life any AI-fight token can carry. */
+export const AI_FIGHT_MAX_TOKEN_TTL_SECONDS = AI_FIGHT_HELD_TOKEN_TTL_SECONDS;
+
+/** The life a minted token was given: the held life only when sealed with it. */
+export function aiFightTokenTtlSeconds(token: Pick<AiFightToken, 'ttlSeconds'> | null | undefined): number {
+    return token?.ttlSeconds === AI_FIGHT_HELD_TOKEN_TTL_SECONDS ? AI_FIGHT_HELD_TOKEN_TTL_SECONDS : AI_FIGHT_TOKEN_TTL_SECONDS;
+}
+
 export type AiFightBattleKind = 'practice' | 'mission' | 'raidAi' | 'defense' | 'explore' | 'endless' | 'world' | 'dungeon';
 
 
@@ -20,7 +37,7 @@ export type AiFightBattleKind = 'practice' | 'mission' | 'raidAi' | 'defense' | 
  * otherwise turn its leftovers into a faucet:
  *   • 'practice' — a consensual spar, which also pays nothing.
  *   • 'dungeon'  — an instanced run with its own settlement.
- *   • 'endless'  — a Spire wave, likewise instanced.
+ *   • 'endless'  — an Endless Tower wave, likewise instanced.
  * The Hollow Gate, story bosses, the Academy spar, the weekly boss and Tower
  * runs build their sessions elsewhere and are untouched by this.
  */
@@ -63,6 +80,8 @@ export type AiFightToken = {
     /** Exact start metadata + versioned non-evicting redemption authority. */
     rewardTrait?: string;
     redemptionAuthorityVersion?: 1;
+    /** Set only to AI_FIGHT_HELD_TOKEN_TTL_SECONDS, for a fight sealed with Holds. */
+    ttlSeconds?: number;
 };
 
 export type AiFightRewardClaim =
@@ -82,7 +101,7 @@ export function createAiFightTokenRecord(
     playerName: string,
     tokenId: string,
     now = Date.now(),
-    context: { opponentId?: unknown; opponentLevel?: unknown; sector?: unknown; worldExploreRequestId?: unknown; encounter?: OrdinaryPveEncounter; raidTokenId?: unknown; raidMissionId?: unknown; dungeonRunToken?: unknown; baseXp?: unknown; baseRyo?: unknown; battleKind?: unknown; sessionRuntime?: unknown; sessionId?: unknown; worldContext?: WorldAiFightContext; rewardTrait?: unknown } = {},
+    context: { opponentId?: unknown; opponentLevel?: unknown; sector?: unknown; worldExploreRequestId?: unknown; encounter?: OrdinaryPveEncounter; raidTokenId?: unknown; raidMissionId?: unknown; dungeonRunToken?: unknown; baseXp?: unknown; baseRyo?: unknown; battleKind?: unknown; sessionRuntime?: unknown; sessionId?: unknown; worldContext?: WorldAiFightContext; rewardTrait?: unknown; ttlSeconds?: unknown } = {},
 ): AiFightToken {
     const sessionIdRaw = typeof context.sessionId === 'string' ? context.sessionId.trim().slice(0, 96) : '';
     const sessionId = /^[A-Za-z0-9:_-]+$/.test(sessionIdRaw) ? sessionIdRaw : undefined;
@@ -144,6 +163,7 @@ export function createAiFightTokenRecord(
         ...(dungeonRunToken ? { dungeonRunToken } : {}),
         ...(sessionRuntime && sessionId ? { sessionRuntime, sessionId } : {}),
         ...(rewardTrait ? { rewardTrait } : {}),
+        ...(context.ttlSeconds === AI_FIGHT_HELD_TOKEN_TTL_SECONDS ? { ttlSeconds: AI_FIGHT_HELD_TOKEN_TTL_SECONDS } : {}),
         ...(context.worldContext ? { worldContext: structuredClone(context.worldContext) } : {}),
     };
 }

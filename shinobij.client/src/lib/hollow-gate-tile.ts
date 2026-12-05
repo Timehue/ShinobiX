@@ -41,7 +41,8 @@ export type HollowGateEventModal = {
     error?: string;
     interactionId?: string;
     onDismiss?: () => void;
-    choices: Array<{ label: string; onSelect: () => void; tone?: "danger" | "safe" | "primary" }>;
+    /** `deepStair`: the shrine view opens the deep stair once this modal closes. */
+    choices: Array<{ label: string; onSelect: () => void; tone?: "danger" | "safe" | "primary"; deepStair?: boolean }>;
 } | null;
 
 /** Hidden-chamber search state for the current run. */

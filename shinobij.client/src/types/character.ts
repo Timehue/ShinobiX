@@ -121,6 +121,11 @@ export type HollowGateShrineRun = {
     detourExtraSteps?: number;
     riftDistortionId?: string;
     riftSignalTileIndex?: number;
+    /** The server's sealed depth once the run went below floor 5 (10, 15 or
+     *  20; shared/hollow-gate-depth.ts). Absent on a standard five-floor dive. */
+    depthCap?: number;
+    /** This week's affix, sealed at the start (shared/hollow-gate-depth.ts). */
+    weeklyAffixId?: string;
     floor: number;
     threat: number; // 0..100
     torch: number; // 0..10
@@ -462,6 +467,10 @@ export type Character = {
         startedAt: number;
         entry?: "free" | "key";
         presentationEventId?: string;
+        /** The run's Relic Dungeon element (shared/elemental-dungeons.ts). */
+        element?: "Fire" | "Water" | "Wind" | "Earth" | "Lightning";
+        /** Which key a keyed run spent: the element's own key or the wildcard. */
+        spentKeyId?: string;
         sector?: number;
         exploreReceiptId?: string;
         combatAuthorityVersion?: number;
@@ -859,6 +868,10 @@ export type Character = {
      * was attached locally. Generic saves cannot originate or clear it. */
     lastHollowGateStart?: { requestId: string; token: string; at: number };
     hollowGateWardenKills?: number;
+    /** Deepest Hollow Gate floor ever reached (server-owned; leaderboard). */
+    hollowGateDeepestFloor?: number;
+    /** Floors (10, 15, 20) whose one-time depth reward was paid (server-owned). */
+    hollowGateDepthMilestones?: number[];
     hollowGateIntroSeen?: boolean;
     // Early-game onboarding flags (additive; undefined = not started / legacy).
     // onboardingStep drives the forced first-session "Academy Path" coach; the

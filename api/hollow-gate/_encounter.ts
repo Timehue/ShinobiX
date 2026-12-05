@@ -3,7 +3,8 @@ import { maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
 import type { AdminCombatContent } from '../_admin-content.js';
 import { buildSoloPveAiEncounter, type SoloPveAiProfile } from '../solo-pve/_ai-encounter.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
-import { hollowGateHoundName } from '../../shared/hollow-gate-contract.js';
+import { HOLLOW_GATE_DEPTH, hollowGateHoundName } from '../../shared/hollow-gate-contract.js';
+import { hollowGateAffixById, hollowGateDeepBossBonus } from '../../shared/hollow-gate-depth.js';
 import { AUGMENT_CATALOG, type HollowGateRunToken } from './_run-token.js';
 import type { HollowGateCombatBinding, HollowGateCombatKind } from './_combat-session.js';
 import { hollowGateWandererForNode } from './_wanderers.js';
@@ -56,21 +57,29 @@ export function buildHollowGateProfile(params: {
     const kind: HollowGateCombatKind = binding.kind;
     const wanderer = kind === 'battle' ? hollowGateWandererForNode(run, binding.nodeId) : undefined;
     const boss = kind === 'boss', elite = kind === 'elite', ambush = kind === 'ambush', beast = kind === 'beast';
-    const scale = bossScaling(binding.floor, run.floorDepth);
+    // A boss below floor 5 (floors 10, 15, 20) starts at the floor-5 Alpha's
+    // full strength and adds its block's bonus (shared/hollow-gate-depth.ts).
+    const deep = boss && binding.floor > HOLLOW_GATE_DEPTH;
+    // Within the first block a boss scales against its own depth (never a
+    // deeper cap the run has since opened), so the floor-5 Alpha is unchanged.
+    const scale = deep ? bossScaling(1, 1) : bossScaling(binding.floor, Math.min(run.floorDepth, HOLLOW_GATE_DEPTH));
+    const deepBoss = deep ? hollowGateDeepBossBonus(binding.floor) : { hpMult: 1, statMult: 1 };
+    // Iron Hide, the weekly affix: every foe has more HP.
+    const affixHpMult = 1 + Math.max(0, hollowGateAffixById(run.weeklyAffixId)?.enemyHpPct ?? 0) / 100;
     const level = Math.max(1, Math.min(100, Math.floor(params.playerLevel) + (boss ? scale.levelOffset : 0)));
     const depth = Math.max(0, binding.floor - 1);
     const augment = augmentEffects(run);
     const gentle = String(run.variantId ?? '').startsWith('rift-') && !boss ? 0.9 : 1;
     const kindHpMult = elite ? 1.3 : ambush ? 1.08 : beast ? 1.15 : 1;
     const kindStatMult = elite ? 1.1 : ambush ? 1.04 : beast ? 1.06 : 1;
-    const statMult = (boss ? 1.18 : 1 + depth * 0.035) * kindStatMult * augment.enemyStatMult * gentle;
+    const statMult = (boss ? 1.18 * deepBoss.statMult : 1 + depth * 0.035) * kindStatMult * augment.enemyStatMult * gentle;
     const stats = Object.fromEntries(Object.entries(aiStatsForLevel(level)).map(([key, value]) => [key, Math.max(1, Math.round(value * statMult))]));
     const baseHp = aiHpForLevel(level, boss ? 0.18 : elite ? 0.1 : 0.04);
     // New shrine mobs keep their attacks, defenses and depth/augment rules,
     // with less HP attrition. Stored sessions resume before this factory runs.
     // Bosses (including named Rift bosses) retain their original HP exactly.
     const mobHpMult = boss ? 1 : elite ? 0.60 : 0.65;
-    const hp = Math.max(1, Math.floor(baseHp * (boss ? scale.hpMult : 1 + depth * 0.06) * kindHpMult * augment.enemyHpMult * gentle * (1 - augment.enemyHpShavePct) * mobHpMult));
+    const hp = Math.max(1, Math.floor(baseHp * (boss ? scale.hpMult * deepBoss.hpMult : 1 + depth * 0.06) * affixHpMult * kindHpMult * augment.enemyHpMult * gentle * (1 - augment.enemyHpShavePct) * mobHpMult));
     const loadoutId = boss ? 'boss' : elite || wanderer?.role === 'bandit' ? 'bruiser'
         : wanderer?.role === 'night-ninja' ? 'burst' : wanderer || beast ? 'hunter'
         : level > 30 && (kind === 'battle' || ambush) ? corridorLoadout(run, binding) : ambush ? 'burst' : 'hunter';

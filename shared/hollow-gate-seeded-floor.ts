@@ -6,7 +6,7 @@
  * floor-seal draws the same floor again and refuses a board that is not it,
  * so a client cannot seal a floor laid out to its own advantage.
  */
-import { generateHollowGateFloor, type HollowGateFloorDims, type HollowGateFloorLayout } from "./hollow-gate-generate.js";
+import { generateHollowGateFloor, type HollowGateFloorDims, type HollowGateFloorExtras, type HollowGateFloorLayout } from "./hollow-gate-generate.js";
 import { sealHollowGateSecretPassage } from "./hollow-gate-secrets.js";
 import type { HollowGateGeneratedFloor } from "./hollow-gate-board.js";
 
@@ -48,7 +48,8 @@ export function generateSeededHollowGateBoard(
     legacyPacing: boolean,
     secrets: boolean,
     layout: HollowGateFloorLayout,
+    extras: HollowGateFloorExtras = {},
 ): HollowGateGeneratedFloor {
-    const board = generateHollowGateFloor(floor, isFinalFloor, dims, hollowGateSeededRandom(serverSeed, floor), legacyPacing, layout);
+    const board = generateHollowGateFloor(floor, isFinalFloor, dims, hollowGateSeededRandom(serverSeed, floor), legacyPacing, layout, extras);
     return secrets ? sealHollowGateSecretPassage(board) : board;
 }

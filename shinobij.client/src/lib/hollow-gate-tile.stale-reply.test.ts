@@ -81,7 +81,7 @@ test("the shrine relic bar, befriend, dungeon and rift-card settles finish on a 
     assert.match(dungeon, /onVersionedCharacter\(result\.character as Character, result\._saveVersion\)\) return null;/);
     assert.match(dungeon, /submitShowdownTurn\(character\.name, sessionId, commands, expectedRound\)/);
     const app = read("../App.tsx");
-    assert.match(app, /const result = await mutateDungeonRunServer\(character\.name, "start", '', event\.id\);\s*commitVersionedCharacter\(result\.character, result\._saveVersion\);[^\n]*\n\s*setActiveDungeonRunToken\(result\.token\);/);
+    assert.match(app, /const result = await mutateDungeonRunServer\(character\.name, "start", '', ELEMENTAL_DUNGEONS\[element\]\.id\);\s*commitVersionedCharacter\(result\.character, result\._saveVersion\);[^\n]*\n\s*setActiveDungeonRunToken\(result\.token\);/);
     assert.match(app, /finishHollowGateCardAmbushFlow\(\{ character, binding: hollowGateCardAmbush,/);
     assert.match(app, /commitCharacter: commitVersionedCharacter, setRun: setHollowGateRun,/);
     const cardReturn = read('./hollow-gate-card-return.ts');

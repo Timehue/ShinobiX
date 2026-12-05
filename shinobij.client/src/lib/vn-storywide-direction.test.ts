@@ -257,7 +257,7 @@ test("every named narrative-VN speaker resolves to cinematic cutout art", () => 
     add("chronicle-scribe", "Scribe Ihara");
     add("legacy-sage-offer", "Wandering Sage");
 
-    assert.equal(speakers.size, 68);
+    assert.equal(speakers.size, 73);
     for (const [speaker, eventId] of speakers) {
         const actor = resolveStorywideActorImage(eventId, speaker);
         assert.ok(actor, `Missing cinematic actor mapping for ${speaker}`);
@@ -339,7 +339,7 @@ test("the story-wide cinematic package is present and within asset budgets", () 
         ...new Set(Object.values(STORYWIDE_ACTOR_VARIANTS).flatMap((variants) => Object.values(variants))),
     ];
 
-    assert.equal(new Set(Object.values(STORYWIDE_ACTORS)).size, 74);
+    assert.equal(new Set(Object.values(STORYWIDE_ACTORS)).size, 79);
     assert.equal(Object.values(STORYWIDE_ENVIRONMENTS).flatMap((families) => Object.values(families)).length, 16);
     assert.equal(Object.values(STORYWIDE_ENVIRONMENT_VARIANTS).flatMap((variants) => Object.values(variants)).length, 8);
     assert.equal(Object.values(STORYWIDE_CLIMAX_ENVIRONMENTS).length, 4);

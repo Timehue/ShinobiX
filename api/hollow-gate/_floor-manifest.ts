@@ -1,5 +1,6 @@
 import { RIFT_WEEKLY_DISTORTIONS } from '../sector/_rift-quest.js';
 import { hollowGateOrdinaryBattleCount } from '../../shared/hollow-gate-pacing.js';
+import { HOLLOW_GATE_DEEP_MAX_FLOOR, hollowGateContentFloor } from '../../shared/hollow-gate-depth.js';
 
 export type HollowGateFloorManifest = {
     floor: number;
@@ -49,13 +50,15 @@ export function validateHollowGateFloorManifest(raw: {
     tiles: unknown;
     riftDistortionId?: unknown;
     deriveDetour?: boolean;
+    /** The run's weekly affix extras (hollowGateAffixFloorExtras). */
+    extras?: { traps?: number; elites?: number };
 }): { ok: true; manifest: HollowGateFloorManifest } | { ok: false; reason: string } {
     const floor = Math.floor(Number(raw.floor));
     const width = Math.floor(Number(raw.width));
     const height = Math.floor(Number(raw.height));
     const playerX = Math.floor(Number(raw.playerX));
     const playerY = Math.floor(Number(raw.playerY));
-    if (!Number.isInteger(floor) || floor < 1 || floor > 5 || !Number.isInteger(width) || width < 15 || width > 31
+    if (!Number.isInteger(floor) || floor < 1 || floor > HOLLOW_GATE_DEEP_MAX_FLOOR || !Number.isInteger(width) || width < 15 || width > 31
         || !Number.isInteger(height) || height < 11 || height > 21 || !Array.isArray(raw.tiles)
         || raw.tiles.length !== width * height || playerX < 0 || playerX >= width || playerY < 0 || playerY >= height) {
         return { ok: false, reason: 'invalid-shape' };
@@ -82,21 +85,25 @@ export function validateHollowGateFloorManifest(raw: {
     if (counts.exit !== 1 || (raw.finalFloor ? counts.boss !== 1 || (counts.descend ?? 0) !== 0 : counts.descend !== 1 || (counts.boss ?? 0) !== 0)) {
         return { ok: false, reason: 'invalid-targets' };
     }
+    // Content counts hold at floor 9's below it; the weekly affix adds traps
+    // and elites (shared/hollow-gate-depth.ts).
+    const contentFloor = hollowGateContentFloor(floor);
+    const extras = { traps: Math.max(0, Math.floor(Number(raw.extras?.traps) || 0)), elites: Math.max(0, Math.floor(Number(raw.extras?.elites) || 0)) };
     const limits: Record<string, number> = {
         chest: 3,
-        shard_vein: 1 + Math.floor(floor / 2),
+        shard_vein: 1 + Math.floor(contentFloor / 2),
         locked: 1,
         shrine: 1,
         npc: 1,
-        trap: 3 + Math.floor(floor / 2),
+        trap: 3 + Math.floor(contentFloor / 2) + extras.traps,
     };
     for (const [kind, limit] of Object.entries(limits)) {
         if ((counts[kind] ?? 0) > limit) return { ok: false, reason: `too-many-${kind}` };
     }
     const exactCounts: Record<string, number> = {
-        elite: 1 + Math.floor(floor / 2),
+        elite: 1 + Math.floor(contentFloor / 2) + extras.elites,
         chest: 3,
-        shard_vein: 1 + Math.floor(floor / 2),
+        shard_vein: 1 + Math.floor(contentFloor / 2),
         locked: 1,
         shrine: 1,
         story: 1,

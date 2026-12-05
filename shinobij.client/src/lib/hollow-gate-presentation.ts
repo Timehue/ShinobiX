@@ -117,8 +117,15 @@ const FLOOR_PROFILES: readonly HollowGateFloorProfile[] = Object.freeze([
     },
 ]);
 
+/** The painted depth (1–5) a floor wears. The deep floors past 5 loop the
+ *  five palettes, so each boss floor (10, 15, 20) is a Sanctum again. */
+export function hollowGateThemeDepth(floorRaw: unknown): number {
+    const n = Math.floor(Number(floorRaw));
+    return n > HOLLOW_GATE_DEPTH ? ((n - 1) % HOLLOW_GATE_DEPTH) + 1 : canonicalHollowGateDepth(floorRaw);
+}
+
 export function hollowGateFloorProfile(floorRaw: unknown): HollowGateFloorProfile {
-    const floor = canonicalHollowGateDepth(floorRaw);
+    const floor = hollowGateThemeDepth(floorRaw);
     return FLOOR_PROFILES[floor - 1] ?? FLOOR_PROFILES[HOLLOW_GATE_DEPTH - 1];
 }
 
@@ -157,7 +164,7 @@ export function hollowGateRoomArt(floor: unknown, finalFloor: boolean, roomPrefa
     if (!roomPrefabs) return undefined;
     // Quest rifts share one rift-breach palette on every depth; their stair
     // hall stays the rift hall, since each rift has its own guardian.
-    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[canonicalHollowGateDepth(floor) - 1] ?? "threshold";
+    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[hollowGateThemeDepth(floor) - 1] ?? "threshold";
     const art: Record<number, string> = {};
     for (const [id, prefab] of Object.entries(roomPrefabs)) {
         const piece = prefab === "stair" && finalFloor && !rift ? "sanctum-arena"
@@ -190,7 +197,7 @@ export function hollowGateLegacyRoomPrefabs(tiles: ReadonlyArray<{ roomId?: numb
 
 /** The painted passage cell between a crypt depth's rooms, in its palette. */
 export function hollowGatePassageArt(floor: unknown, rift = false): string {
-    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[canonicalHollowGateDepth(floor) - 1] ?? "threshold";
+    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[hollowGateThemeDepth(floor) - 1] ?? "threshold";
     return `/underground/crypt-${theme}-passage-v1.webp`;
 }
 

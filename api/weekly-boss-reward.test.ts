@@ -6,6 +6,7 @@ import {
     publicWeeklyBossState,
     weeklyBossRewardParams,
     WEEKLY_BOSS_ADMIN_ACTOR,
+    weeklyBossDungeonKeyId,
     type WeeklyBossState,
 } from './weekly-boss.js';
 
@@ -109,7 +110,10 @@ test('weekly boss payout receipt is committed with and gates the reward', () => 
     assert.equal(first.character.ryo, 600);
     assert.equal(first.character.unspentStats, 10);
     // The Core is a counted stack (owner ruling A12); the key keeps its old path.
-    assert.deepEqual(first.character.inventory, ['dungeon-key']);
+    // The key is an elemental Relic Dungeon key, its element a stable hash of (week, player).
+    const key = weeklyBossDungeonKeyId('2026-W32', reward.name);
+    assert.match(key, /^dungeon-key-(fire|water|wind|earth|lightning)$/);
+    assert.deepEqual(first.character.inventory, [key]);
     assert.deepEqual(first.character.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }]);
     assert.equal((first.character.serverSettlementReceipts as unknown[]).length, 1);
 
@@ -117,7 +121,7 @@ test('weekly boss payout receipt is committed with and gates the reward', () => 
     assert.equal(replay.alreadyApplied, true);
     assert.equal(replay.character.ryo, 600);
     assert.equal(replay.character.unspentStats, 10);
-    assert.deepEqual(replay.character.inventory, ['dungeon-key']);
+    assert.deepEqual(replay.character.inventory, [key]);
     assert.deepEqual(replay.character.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }]);
 });
 
@@ -158,7 +162,7 @@ test('replacement spawns preserve the once-per-week payout cap', () => {
     assert.equal(replacementSpawn.alreadyApplied, true, 'staff replacement cannot create a second weekly reward authority');
     assert.equal(replacementSpawn.character.ryo, 600);
     assert.equal(replacementSpawn.character.unspentStats, 10);
-    assert.deepEqual(replacementSpawn.character.inventory, ['dungeon-key']);
+    assert.deepEqual(replacementSpawn.character.inventory, [weeklyBossDungeonKeyId('2026-W32', reward.name)]);
     assert.deepEqual(replacementSpawn.character.itemStacks, [{ itemId: 'weekly-boss-core', count: 1 }], 'still exactly one Core');
     assert.equal((replacementSpawn.character.serverSettlementReceipts as unknown[]).length, 1);
 });

@@ -48,6 +48,8 @@ export type PublicPlayerIndexEntry = {
     professionXp: number;
     battleTowerBestFloor: number;
     battleTowerRating: number;
+    hollowGateDeepestFloor: number;
+    battleTowerAscension: number;
 };
 
 export type PublicLeaderboardBoardId =
@@ -63,6 +65,8 @@ export type PublicLeaderboardBoardId =
     | 'villageWars'
     | 'professions'
     | 'battleTower'
+    | 'hollowGate'
+    | 'spire'
     | 'clans';
 
 export type PublicLeaderboardRow = {
@@ -131,6 +135,8 @@ const PUBLIC_LEADERBOARD_META: Record<PublicLeaderboardBoardId, Omit<PublicLeade
     villageWars: { id: 'villageWars', label: 'Village War Raids', valueLabel: 'Raids', suffix: ' raids' },
     professions: { id: 'professions', label: 'Profession XP', valueLabel: 'XP', suffix: ' XP' },
     battleTower: { id: 'battleTower', label: 'Battle Tower Floor', valueLabel: 'Floor', suffix: ' floor' },
+    hollowGate: { id: 'hollowGate', label: 'Hollow Gate Deepest Floor', valueLabel: 'Floor', suffix: ' floor' },
+    spire: { id: 'spire', label: 'Endless Spire Highest Floor', valueLabel: 'Floor', suffix: ' floor' },
     clans: { id: 'clans', label: 'Clan Power', valueLabel: 'Power', suffix: ' pts' },
 };
 
@@ -156,8 +162,14 @@ type NumberField = {
         | 'professionXp'
         | 'battleTowerBestFloor'
         | 'battleTowerRating'
+        | 'hollowGateDeepestFloor'
+        | 'battleTowerAscension'
     >;
     fallback: number;
+    /** False for a field added after the rows were built, whose absence
+     *  already means its fallback: rows pick it up on the player's next save
+     *  rather than in a backfill that rewrites the whole registry. */
+    backfill?: false;
 };
 
 const NUMBER_FIELDS: readonly NumberField[] = [
@@ -180,6 +192,11 @@ const NUMBER_FIELDS: readonly NumberField[] = [
     { key: 'professionXp', fallback: 0 },
     { key: 'battleTowerBestFloor', fallback: 0 },
     { key: 'battleTowerRating', fallback: 0 },
+    // The Hollow Gate Deepest Floor record (2026-12-04): 0 until a player
+    // takes a stair, so a row without it is not stale.
+    { key: 'hollowGateDeepestFloor', fallback: 0, backfill: false },
+    // The Endless Spire's highest cleared floor (2026-12-04 Spire tab), same rule.
+    { key: 'battleTowerAscension', fallback: 0, backfill: false },
 ];
 
 const STRING_FIELDS = ['name', 'village', 'specialty', 'clan', 'pvpKillMonth'] as const;
@@ -261,6 +278,8 @@ export function buildPublicPlayerIndexEntry(
         professionXp: publicNumber(char.professionXp, 0),
         battleTowerBestFloor: publicNumber(char.battleTowerBestFloor, 0),
         battleTowerRating: publicNumber(char.battleTowerRating, 0),
+        hollowGateDeepestFloor: publicNumber(char.hollowGateDeepestFloor, 0),
+        battleTowerAscension: publicNumber(char.battleTowerAscension, 0),
     };
 }
 
@@ -281,7 +300,7 @@ export function parsePublicPlayerIndexEntry(raw: unknown, fallbackName: string):
 export function needsPublicPlayerIndexBackfill(raw: unknown): boolean {
     const rec = asRecord(typeof raw === 'string' ? tryParse(raw) : raw);
     if (rec._publicIndexVersion !== PUBLIC_INDEX_VERSION) return true;
-    return NUMBER_FIELDS.some(({ key }) => !(key in rec)) || STRING_FIELDS.some((key) => !(key in rec));
+    return NUMBER_FIELDS.some(({ key, backfill }) => backfill !== false && !(key in rec)) || STRING_FIELDS.some((key) => !(key in rec));
 }
 
 export function publicPlayerIndexChanged(existingCharacter: Record<string, unknown> | null, next: PublicPlayerIndexEntry): boolean {
@@ -332,6 +351,12 @@ export function buildPublicLeaderboards(
         buildPlayerLeaderboard('villageWars', publicEntries, (entry) => entry.totalVillageRaids, rowLimit),
         buildPlayerLeaderboard('professions', publicEntries, (entry) => entry.professionXp, rowLimit),
         buildPlayerLeaderboard('battleTower', publicEntries, (entry) => entry.battleTowerBestFloor, rowLimit, {
+            label: (value) => `Floor ${value.toLocaleString()}`,
+        }),
+        buildPlayerLeaderboard('hollowGate', publicEntries, (entry) => entry.hollowGateDeepestFloor, rowLimit, {
+            label: (value) => `Floor ${value.toLocaleString()}`,
+        }),
+        buildPlayerLeaderboard('spire', publicEntries, (entry) => entry.battleTowerAscension, rowLimit, {
             label: (value) => `Floor ${value.toLocaleString()}`,
         }),
     ];
@@ -541,6 +566,8 @@ export function publicIndexToLeaderboardRosterEntry(entry: PublicPlayerIndexEntr
         professionXp: entry.professionXp,
         battleTowerBestFloor: entry.battleTowerBestFloor,
         battleTowerRating: entry.battleTowerRating,
+        hollowGateDeepestFloor: entry.hollowGateDeepestFloor,
+        battleTowerAscension: entry.battleTowerAscension,
         clan: entry.clan,
     };
     return {

@@ -740,7 +740,9 @@ describe('executable multi-engine runtime registry', () => {
     assert.match(cardAiStartSource, /resolveDungeonCardAuthority/);
     assert.match(cardAiStartSource, /dungeonCardMatchId/);
     assert.match(cardAiMoveSource, /applyDungeonCardTerminal/);
-    assert.match(dungeonProofSource, /DUNGEON_CARD_AUTHORITY_VERSION = 1/);
+    // The version lives in the leaf module _encounter-proof.ts re-exports from.
+    assert.match(dungeonProofSource, /DUNGEON_CARD_AUTHORITY_VERSION/);
+    assert.match(readFileSync(join(ROOT, 'api', 'dungeon', '_proof-state.ts'), 'utf8'), /DUNGEON_CARD_AUTHORITY_VERSION = 1/);
     assert.match(dungeonRunSource, /dungeonCardWasWon\(active\)/);
     assert.match(dungeonRunSource, /dungeon-card-proof-required/);
 

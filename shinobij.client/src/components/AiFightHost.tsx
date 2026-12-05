@@ -5,6 +5,7 @@ import type { SoloPveSession } from "../lib/solo-pve-api";
 import { aiFightStartErrorMessage } from '../lib/ai-fight-start-error';
 import { beginAiFightClose, consumeCommittedAiFightClose, type AiFightCloseHandoff } from '../lib/ai-fight-close-handoff';
 import type { SavedBloodline, Jutsu, GameItem } from "../types/combat";
+import type { TileCard } from "../data/tile-cards";
 import { lazyWithRetry, retryDynamicImport } from "../lib/lazyWithRetry";
 import {
     recoverPendingWorldOutcome,
@@ -44,6 +45,8 @@ const loadAiFightRuntime = () => rtLoad ??= retryDynamicImport(() => import("../
     .then((loaded) => rt = loaded, (error) => { rtLoad = undefined; throw error; });
 const AiFightScreen = lazyWithRetry(() => import("../screens/AiFightScreen"));
 const AiFightResultCard = lazyWithRetry(() => import('./AiFightResultCard'));
+// The Card or beast duel an Elemental Dungeon boss fight pauses into.
+const DungeonBossHold = lazyWithRetry(() => import('../screens/DungeonBossHold'));
 const CircuitCombatResult = lazyWithRetry(() => import('../features/dojo-circuit/CircuitCombatResult').then(m => ({ default: m.CircuitCombatResult })));
 
 type ActiveFight = {
@@ -164,8 +167,14 @@ export function AiFightHost({
     onClose,
     onFightOpenChange,
     onRecordBattle,
+    creatorCards = [],
+    onVersionedCharacter,
 }: {
     character: Character | null;
+    /** For the Card duel a Dungeon boss fight pauses into. */
+    creatorCards?: TileCard[];
+    /** Adopts the save a paused Dungeon boss fight's duel commits. */
+    onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
     sharedImages: Record<string, string>;
     /** The player's own catalogs — the SEALED session carries combat fields but NO
      *  art, so card thumbnails resolve from these by id. */
@@ -671,6 +680,13 @@ export function AiFightHost({
                 recordMode={request.returnScreen === 'dojoCircuit' ? 'Dojo Circuit' : currentFight.worldContext ? "World Encounter" : request.battleKind === "practice" ? "Practice" : "AI Fight"}
                 enemyAvatarOverride={enemyAvatar}
                 onExit={closeFight}
+                // Only a Dungeon boss session carries a proof Hold, and the Hold names
+                // its own run, so this needs nothing from the (server-rebuilt) request.
+                renderBossHold={onVersionedCharacter ? (ctx) => (
+                    <Suspense fallback={null}><DungeonBossHold hold={ctx.hold} bossName={ctx.bossName} character={character}
+                        creatorCards={creatorCards} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter}
+                        onResume={ctx.resume} onGiveUp={ctx.giveUp} /></Suspense>
+                ) : undefined}
                 renderResult={(ctx) => request.returnScreen === 'dojoCircuit' ? <Suspense fallback={null}><CircuitCombatResult playerName={character.name} won={ctx.won} draw={ctx.draw} terminalReason={ctx.terminalReason} settleState={ctx.settleState} onRetry={ctx.retry} onExit={closeFight} /></Suspense> : (
                     <Suspense fallback={null}><AiFightResultCard
                         won={ctx.won}
