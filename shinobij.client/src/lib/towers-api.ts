@@ -235,8 +235,8 @@ export type TowerVfxEvent = {
     persistent?: boolean;
 };
 
-/** Mirrors the server TURN_AFK_MS — how long a player has before their turn auto-passes. */
-export const TOWER_TURN_AFK_MS = 75_000;
+/** How long a player has before their turn auto-passes; party finales get less. */
+export { TOWER_TURN_AFK_MS, towerTurnAfkMs } from "../../../shared/tower-turn-afk";
 
 /** Endless Spire — number of ascension floors (mirrors the server SPIRE_MAX_TIER). */
 export const SPIRE_MAX_TIER = 20;

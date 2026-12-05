@@ -1,8 +1,9 @@
 # Clan Objectives: build plan
 
-Status: built (uncommitted), 2026-12-03. Phase 1 and the Phase 3 objectives are
-in the code; the audit fixes of 2026-12-03 are in. The sections below are the
-plan as written, with the names corrected to what was built.
+Status 2026-12-04: Phases 1–4 are built and in PR #198. Left for the Catacombs
+merge: its boss-kill credit call and the Clear the Catacombs objective (section
+6). Owner to confirm: the Beast Cloak numbers. The sections below are the plan
+as written, with the names corrected to what was built.
 
 Source: the 9-page "Clan & Co-op Design" deck (objective board, three bars,
 finale fight, tiered rewards, hideout ladder, new systems, co-op fights).
@@ -71,7 +72,10 @@ release ships the whole loop on systems that already exist.
   Catacombs rooms and bosses) are painted from **Codex art briefs**, one per
   phase. The owner reviews each set before it ships.
 - **D6. The shared turn timer is dropped.** Party finales and Catacombs boss
-  fights get a shorter AFK pass than 75 s instead.
+  fights get a shorter AFK pass than 75 s instead. **Built 2026-12-04: 60 s**
+  (owner), in `shared/tower-turn-afk.ts`, read by the server's AFK pass and the
+  fight screen's countdown. Clan objective finales use it now; the Catacombs
+  boss fights add their tower id to `PARTY_FINALE_TOWER_IDS` when they land.
 
 ## 3. Architecture
 

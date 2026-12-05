@@ -24,7 +24,7 @@ import { cardArtBackdrop } from "../lib/card-art-backdrop";
 import { combatItemTooltip } from "../lib/combat-item-tooltip";
 import { gearDropRewardLine } from "../lib/items";
 import {
-    submitTowerAction, submitTowerActionWithLostResponseRetry, settleTowerRun, fetchTowerState, joinTowerRun, towerPlayerSlug, TOWER_TURN_AFK_MS, withTowerRequestDeadline,
+    submitTowerAction, submitTowerActionWithLostResponseRetry, settleTowerRun, fetchTowerState, joinTowerRun, towerPlayerSlug, towerTurnAfkMs, withTowerRequestDeadline,
     type TowerSession, type TowerActor, type TowerStatus, type TowerSettleResponse, type TowerSettleResult, type TowerFeature, type TowerBoardObject, type TowerHostLoadout, type TowerActionInput, type TowerActionResponse,
 } from "../lib/towers-api";
 import gameBg from "../assets/background-image.webp";
@@ -304,16 +304,16 @@ function useTowerDialogFocus<TDialog extends HTMLElement, TPrimary extends HTMLE
     }, [open, dialogRef, primaryRef, focusRevision]);
 }
 
-function towerTurnRemaining(turnStartedAt: number): number {
-    return Math.max(0, Math.ceil((TOWER_TURN_AFK_MS - (Date.now() - turnStartedAt)) / 1_000));
+function towerTurnRemaining(turnStartedAt: number, afkMs: number): number {
+    return Math.max(0, Math.ceil((afkMs - (Date.now() - turnStartedAt)) / 1_000));
 }
 
-function TowerTurnCountdown({ turnStartedAt }: { turnStartedAt: number }) {
-    const [remaining, setRemaining] = useState(() => towerTurnRemaining(turnStartedAt));
+function TowerTurnCountdown({ turnStartedAt, afkMs }: { turnStartedAt: number; afkMs: number }) {
+    const [remaining, setRemaining] = useState(() => towerTurnRemaining(turnStartedAt, afkMs));
     useEffect(() => {
-        const id = window.setInterval(() => setRemaining(towerTurnRemaining(turnStartedAt)), 1_000);
+        const id = window.setInterval(() => setRemaining(towerTurnRemaining(turnStartedAt, afkMs)), 1_000);
         return () => window.clearInterval(id);
-    }, [turnStartedAt]);
+    }, [turnStartedAt, afkMs]);
     // The digits sit in a fixed tabular box: at ~1024px the header title row is within a pixel of its wrap threshold, and proportional digits ("58s" vs "57s") flipped the turn pill between rows every tick — a 48px board jump.
     return <span role="timer" aria-label={`${remaining} seconds remaining`}> · <span style={{ display: "inline-block", minWidth: "2ch", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{remaining}</span>s</span>;
 }
@@ -1959,7 +1959,7 @@ export function BattleTowerFight({
                         {turnLabel && (
                             <span className="tower-fight-turn-pill" data-own-turn={myTurn} data-side={activeActor?.side}>
                                 <span className="tower-fight-turn-label" aria-live="polite">{turnLabel}</span>
-                                {activeIsLiveHuman && session.turnStartedAt ? <TowerTurnCountdown turnStartedAt={session.turnStartedAt} /> : null}
+                                {activeIsLiveHuman && session.turnStartedAt ? <TowerTurnCountdown turnStartedAt={session.turnStartedAt} afkMs={towerTurnAfkMs(session.towerId)} /> : null}
                             </span>
                         )}
                         <div className="tower-resource-rail tower-header-resource-rail" aria-label="Action points and turn actions">
