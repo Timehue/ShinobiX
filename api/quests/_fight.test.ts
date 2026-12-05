@@ -11,6 +11,9 @@ import {
 } from '../missions/_world-ai-fight.js';
 import { applyQuestFightWin, questFightSealVersion, questFightStart, questResupplySealVersion } from './_fight.js';
 import { parseQuestLines } from './_record.js';
+import { questLineClientViews } from './_views.js';
+import { QUEST_LINE_CATALOGUE } from './_catalog.js';
+import { coastCastMember } from '../../shared/coast-cast.js';
 import { countOwned } from '../craft/_forge.js';
 import { applySoloPveAction } from '../solo-pve/_engine.js';
 import { bossHoldStands } from '../solo-pve/_boss-hold.js';
@@ -151,6 +154,17 @@ describe('a tool lost in a failed fight never strands the quest', () => {
         const spec = await buildWorldAiFightSpec({ playerName: 'holder', request: request(107, 'first-footing'), save: footing([{ itemId: ORDER, count: 1 }]) });
         assert.deepEqual([spec.context.stage, spec.context.questHold], [CAPTAIN, { breakerItemId: ORDER, name: 'Oath Guard', charges: 1 }]);
         assert.equal(spec.context.sealVersion, questFightSealVersion('first-footing', CAPTAIN, 4_000));
+    });
+
+    it('the fight button names the encounter the server will start', () => {
+        const fightName = (stacks: Array<{ itemId: string; count: number }>) => {
+            const stored = footing(stacks);
+            const list = questLineClientViews({ catalogue: QUEST_LINE_CATALOGUE }, parseQuestLines(stored.questLines), stored.character as never, { level: 50, inClan: false });
+            return list.lines.find(line => line.id === 'first-footing')?.stage?.fight?.name;
+        };
+        assert.equal(fightName([]), coastCastMember('unmoored-patrol')!.name, 'no order and no seal: the patrol');
+        assert.equal(fightName([{ itemId: SEAL, count: 1 }]), coastCastMember('gate-captain')!.name, 'a seal and no order keeps the captain (and the make-order path)');
+        assert.equal(fightName([{ itemId: ORDER, count: 1 }]), coastCastMember('gate-captain')!.name, 'an order: the captain');
     });
 
     it('a resupply seal from an earlier attempt at the quest pays nothing', () => {

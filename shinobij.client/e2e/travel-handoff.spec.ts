@@ -74,7 +74,12 @@ test(refused ? 'Senna travel refusal keeps the original avatar and movement work
     await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap');
     const here = page.locator('.village-back-button').filter({ hasText: `Return to Sector ${origin}` });
-    await expect(here).toBeVisible(); await here.click();
+    // The login restore can open the saved sector directly instead of the atlas,
+    // in which case there is no Return button to press.
+    const sector = page.locator('.map-instance');
+    await expect(here.or(sector).first()).toBeVisible();
+    if (await here.isVisible()) await here.click();
+    await expect(sector).toBeVisible();
     const senna = page.locator('.sector-wanderer-figure[aria-label="Senna Graveward"]');
     await expect(senna).toBeVisible(); await senna.click();
     const accept = page.getByRole('button', { name: 'I will recover the mark and stop the copy.', exact: true });

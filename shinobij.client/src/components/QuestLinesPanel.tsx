@@ -38,6 +38,8 @@ export type QuestLinesPanelProps = Readonly<{
     /** With the character, a quest's offer, choice, boss and closing play as scenes (CoastQuestScene). Without, they stay text. */
     character?: Character;
     sharedImages?: Record<string, string>;
+    /** In a site's sheet: who keeps that site, so its own "enter" step reads as a report to them, not a second door. */
+    keeper?: { name: string; site: string };
 }>;
 
 const STAGE_VERB: Record<string, string> = { speak: "Speak", reach: "Mark this place", enter: "Go in", deliver: "Hand it over", gather: "That is enough" };
@@ -49,6 +51,17 @@ function placeLine(place: { sectorName: string; name?: string } | undefined): st
     if (!place) return "";
     // A site often carries its sector's own name; say it once.
     return place.name && place.name !== place.sectorName ? `${place.name}, ${place.sectorName}` : place.sectorName;
+}
+
+/**
+ * Several quests send the same cast (an Unmoored patrol) to different fights,
+ * each credited to its own quest. Name what this fight is for, so two cards
+ * standing in one sector do not read as the same fight.
+ */
+function fightLabel(line: Pick<QuestLine, "series" | "title" | "stage">, foe: string): string {
+    if (line.stage?.kind === "drop" && line.stage.need) return `Fight ${foe} for the ${line.stage.need.name}`;
+    if (line.series === "coast-rounds") return `Fight ${foe} · ${line.title}`;
+    return `Fight ${foe}`;
 }
 
 const STATE_LABEL: Record<QuestLine["state"], string> = { locked: "Locked", open: "On offer", active: "Under way", ready: "Ready to claim", done: "Finished" };
@@ -84,7 +97,7 @@ function Recipe({ recipe }: { recipe: QuestRecipe }) {
 
 type Playing = { event: CreatorEvent; pick: boolean; then: (optionKey?: string) => void };
 
-export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter, onLoaded, refreshKey = 0, character, sharedImages }: QuestLinesPanelProps) {
+export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter, onLoaded, refreshKey = 0, character, sharedImages, keeper }: QuestLinesPanelProps) {
     const [scene, setScene] = useState<Playing | null>(null);
     const playing = useRef<Playing | null>(null);
     const [list, setList] = useState<QuestLinesList | null>(null);
@@ -273,11 +286,11 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 {/* A step found inside a building moves on by itself once its last clue is found there. */}
                                 {!!stage?.clues?.length && <span className="hint">Found {stage.clues.filter(clue => clue.found).length} of {stage.clues.length} inside.</span>}
                                 {stage && STAGE_VERB[stage.kind] && !stage.clues?.length && (stage.kind === "gather" ? (stage.need?.have ?? 0) >= (stage.need?.count ?? 1) : atStage)
-                                    && <button type="button" disabled={waiting} onClick={() => void act(line, "advance")}>{STAGE_VERB[stage.kind]}</button>}
+                                    && <button type="button" disabled={waiting} onClick={() => void act(line, "advance")}>{stage.kind === "enter" && keeper && stage.place?.name === keeper.site ? "Report to " + keeper.name : STAGE_VERB[stage.kind]}</button>}
                                 {stage?.kind === "make" && atStage && <button type="button" disabled={waiting} onClick={() => void act(line, "make")}>Make it</button>}
                                 {line.remake && here(line.remake.place, sector)
                                     && <button type="button" disabled={waiting} onClick={() => void act(line, "make", { stageKey: line.remake!.stageKey })}>Make it again</button>}
-                                {foe && atStage && mode === "sector" && <button type="button" disabled={waiting} onClick={() => play(line, () => fight(line))}>Fight {foe.name}</button>}
+                                {foe && atStage && mode === "sector" && <button type="button" disabled={waiting} onClick={() => play(line, () => fight(line))}>{fightLabel(line, foe.name)}</button>}
                                 {((mode === "journal" && line.state === "active" && !line.committed)
                                     || (note?.id === line.id && note.reason === "clan-left" && (line.state === "active" || line.state === "ready")))
                                     && <button type="button" className="danger-button" disabled={waiting} onClick={() => void act(line, "abandon")}>Abandon</button>}

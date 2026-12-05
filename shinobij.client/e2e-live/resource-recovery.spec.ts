@@ -113,7 +113,7 @@ for (const activity of ['mining', 'fishing'] as const) {
         await page.screenshot({ path: info.outputPath(`${activity}-recovered-result.png`), fullPage: true });
         if (activity === 'fishing') {
             // A restored watch attempt keeps that choice for its repeat action.
-            await page.getByRole('button', { name: 'Fish again', exact: true }).click();
+            await page.getByRole('button', { name: 'Fish again · 1 attempt', exact: true }).click();
             await expect(page.getByText('River technique', { exact: true })).toBeVisible();
             const repeated = readResourceGathering((await readSave()).resourceGathering).active!;
             expect(repeated.mode).toBe('relaxed');

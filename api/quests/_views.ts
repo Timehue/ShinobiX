@@ -16,7 +16,7 @@ import { coastCastMember, coastCastPortrait } from '../../shared/coast-cast.js';
 import { coastSectorName, coastSite } from '../../shared/coast-world.js';
 import { sectorBuilding } from '../../shared/sector-buildings.js';
 import { sectorName } from '../../shared/sector-geo.js';
-import { questDeliveryReservation, questLineViews, questSaysHeard, type QuestEngineDeps, type QuestLineView } from './_engine.js';
+import { questDeliveryReservation, questLineViews, questResupplyDrop, questSaysHeard, type QuestEngineDeps, type QuestLineView } from './_engine.js';
 import { coastQuestPresence, type CoastFigure, type CoastQuestMark } from './_coast-presence.js';
 import { coastResidents, type CoastResident } from './_coast-residents.js';
 import { hasQuestLineUnlock, openedCoastRegion, type ActiveQuestLine, type QuestLinesRecord } from './_record.js';
@@ -395,6 +395,22 @@ export function questLineClientViews(
         const current = active && active.stage < line.stages.length ? line.stages[active.stage] : undefined;
         const remake = active ? remakeView(deps, line, active, character) : undefined;
         const stage = current && active ? stageView(deps, current, active.stage, character, active.choices, active.found) : undefined;
+        if (current?.kind === 'boss' && active && stage?.fight) {
+            // With a Hold's tool gone and its dropped material missing, the fight button here starts
+            // the earlier drop fight instead (questFightStart). Name that fight, so the label is the one fought.
+            const fight = deps.catalogue.fights[questStageFightId(current, active.choices)];
+            const missing = fight ? questFightHolds(fight).find(hold => countOwned(character, hold.breakerItemId) < 1) : undefined;
+            const supply = missing ? questResupplyDrop(deps, line, active, character, missing.breakerItemId) : null;
+            const supplyFight = supply ? deps.catalogue.fights[supply.stage.fightId] : undefined;
+            const cast = supplyFight && supplyFight.sector === fight?.sector ? coastCastMember(supplyFight.castId) : undefined;
+            if (supplyFight && cast) {
+                stage.fight = {
+                    ...stage.fight, name: cast.name, model: cast.model,
+                    face: coastCastPortrait(supplyFight.castId) ?? castFaceOf(cast.model),
+                    level: Math.max(1, Math.min(100, Math.floor(Number(character.level) || 1) + supplyFight.levelOffset)),
+                };
+            }
+        }
         if (current?.kind === 'deliver' && stage?.need) {
             const reservation = questDeliveryReservation(deps, record, line.id, current.itemId, current.count, stage.need.have);
             if (reservation) stage.deliveryReservation = reservation;

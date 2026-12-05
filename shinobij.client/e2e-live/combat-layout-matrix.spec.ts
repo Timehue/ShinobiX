@@ -448,6 +448,7 @@ type TowerAuthoritySession = {
         };
     }>;
     log: string[];
+    map: { width: number };
 };
 
 type TowerAuthority =
@@ -588,7 +589,7 @@ async function assertAuthoritativeTowerFlickerCast(
         expect(afterActor!.stamina, `${authority.kind} Flicker stamina spend`).toBe(beforeActor!.stamina - canonicalFlicker.staminaCost);
         expect(afterActor!.cooldowns?.['starter-universal-flicker'], `${authority.kind} Flicker cooldown`).toBe(canonicalFlicker.cooldown);
         expect(after.log, `${authority.kind} exactly one combat-log entry`).toHaveLength(before.log.length + 1);
-        expect(after.log.at(-1), `${authority.kind} Flicker log`).toMatch(new RegExp(`uses Flicker.*flickers to hex ${targetTile}`, 'i'));
+        expect(after.log.at(-1), `${authority.kind} Flicker log`).toMatch(new RegExp(`uses Flicker.*flickers to Tile ${Math.floor(targetTile / after.map.width) + 1}:${(targetTile % after.map.width) + 1}\\.`, 'i'));
 
         await expect(flicker).not.toHaveClass(/selected-action/);
         await expect(flicker, `${authority.kind} Flicker enters cooldown`).toBeDisabled();
