@@ -176,6 +176,16 @@ def pool_entries(source):
     return pool["entries"]
 
 
+def pool_archive(pool_sha256, install, environ):
+    """The pool a job was sealed with when it started: the current one, or during a pool change the one before it.
+    approved_decoys still checks the archive's bytes against this exact hash."""
+    pools = {environ.get("SPRITE_RECOGNITION_POOL_SHA256"): Path(install) / "recognition-pool.zip",
+             environ.get("SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256"): Path(install) / "recognition-pool-previous.zip"}
+    if not isinstance(pool_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", pool_sha256) or pool_sha256 not in pools:
+        raise ValueError("recognition-release-unavailable")
+    return pools[pool_sha256]
+
+
 def approved_decoys(archive, expected, template, target, ffmpeg):
     """The operator pins an owner-approved pool; never promote local candidates here."""
     from browser_motion import checked_browser_objects

@@ -23,6 +23,7 @@ param(
     [string]$Intake,
     [string]$Movement,
     [string]$Pool,
+    [string]$PreviousPool,
     [string]$Environment = 'shinobix-avatar-staging',
     [string]$SmokePortrait = 'shinobij.client/public/npc-portraits/daigo.avif',
     # Run the checks against the live worker without deploying. Versions before the health checks existed
@@ -31,7 +32,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $App = 'shinobix-avatar-sprites'
-$PoolSha256 = 'cf8cce7d053b8982b773d75304625dc861122e791da3497b093527516067a31c'
+# The recognition pool. api/avatar-model/_recognition.ts RECOGNITION_POOL_SHA256 pins the same hash for the server.
+# d219230f = the 12 approved decoys of cf8cce7d byte-for-byte plus 3 owner-approved chibi (stocky) decoys, 2026-12-05.
+# Every bundle lives in %LOCALAPPDATA%\shinobix-avatar-bundles; never delete that folder.
+$PoolSha256 = 'd219230f4fd7a927ade2cc164e8a55f193d1ffde305f65edab7d5f8ddd1e6bb1'
+# The pool before it, carried too so jobs sealed under the old pin still finish while the server switches over.
+# Clear it (set to '') on the deploy after every job started before the switch has finished.
+$PreviousPoolSha256 = 'cf8cce7d053b8982b773d75304625dc861122e791da3497b093527516067a31c'
 $RecognitionModel = 'gpt-5.4-mini-2026-03-17'
 
 function Step([string]$text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Cyan }
@@ -77,6 +84,10 @@ if (-not $SmokeOnly) {
     $Movement = Find-Bundle $Movement $pins.movement 'Movement' @('*movement*.zip', '*motion*.zip')
     $Pool = Find-Bundle $Pool $PoolSha256 'Pool' @('recognition-pool*.zip')
     "intake   $Intake"; "movement $Movement"; "pool     $Pool"
+    if ($PreviousPoolSha256) {
+        $PreviousPool = Find-Bundle $PreviousPool $PreviousPoolSha256 'PreviousPool' @('recognition-pool*.zip')
+        "previous $PreviousPool"
+    }
 
     Step 'Local worker tests'
     $env:OPENAI_API_KEY = ''
@@ -102,6 +113,12 @@ if (-not $SmokeOnly) {
     $env:SPRITE_MOVEMENT_ZIP = $Movement
     $env:SPRITE_RECOGNITION_POOL_ZIP = $Pool
     $env:SPRITE_RECOGNITION_POOL_SHA256 = $PoolSha256
+    if ($PreviousPoolSha256) {
+        $env:SPRITE_RECOGNITION_PREVIOUS_POOL_ZIP = $PreviousPool
+        $env:SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256 = $PreviousPoolSha256
+    } else {
+        Remove-Item Env:SPRITE_RECOGNITION_PREVIOUS_POOL_ZIP, Env:SPRITE_RECOGNITION_PREVIOUS_POOL_SHA256 -ErrorAction SilentlyContinue
+    }
     $env:SPRITE_RECOGNITION_MODEL = $RecognitionModel
     $tag = if ($dirty) { "$head-dirty" } else { $head }
     & $modal deploy --env $Environment --tag $tag workers/avatar-model/modal_sprite_worker.py 2>&1 | ForEach-Object { "$_" }

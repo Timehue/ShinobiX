@@ -145,6 +145,7 @@ class StockyTemplateTest(unittest.TestCase):
                     painter(root/"portrait","1"*64,template,attempt,None if attempt == 1 else "repair leg")
                     self.assertEqual(request.call_args.kwargs.get("stocky",False), first)
                     self.assertEqual(request.call_args.kwargs.get("stocky_feet",False), first)
+                    self.assertEqual(request.call_args.kwargs.get("stocky_torso",False), first)
                     self.assertEqual(request.call_args.kwargs.get("tail_fit",False), not first)
                 receipts = [json.loads((job/f"edit-{i}/completed.json").read_bytes())["binding"] for i in (1,2)]
                 self.assertEqual(*receipts)
@@ -153,10 +154,107 @@ class StockyTemplateTest(unittest.TestCase):
                 receipt = root/f"True/edit-{attempt}/completed.json"
                 saved = json.loads(receipt.read_bytes())
                 del saved["binding"]["stockyFeet"]
+                del saved["binding"]["stockyTorso"]
                 receipt.write_text(json.dumps(saved))
             painter(root/"portrait","1"*64,template,3,"repair leg")
             self.assertTrue(request.call_args.kwargs["stocky"])
             self.assertNotIn("stocky_feet",request.call_args.kwargs)
+            self.assertNotIn("stocky_torso",request.call_args.kwargs)
+
+
+TEMPLATE = WORKER/"stocky"/animal_build.STOCKY_TEMPLATE
+
+
+def stocky_prompt(**flags):
+    with TemporaryDirectory() as tmp:
+        upload = Path(tmp)/"portrait"
+        frame = BytesIO()
+        Image.new("RGB", (64, 64), "white").save(frame, "PNG")
+        upload.write_bytes(frame.getvalue())
+        portrait = Mock(png=frame.getvalue(), source_sha256="1"*64)
+        with patch.dict(sys.modules, {"avatar_worker": Mock(), "avatar_worker.portrait": Mock(
+                    prepare_portrait=Mock(return_value=portrait))}):
+            return paint_portrait.edit_request(upload, "1"*64, TEMPLATE, None, sector_guide=None,
+                                               upright_animal=True, **flags)["prompt"]
+
+
+def sheet(feet=False, tail=False):
+    """The stocky guide's own outlines, optionally ending each torso in two feet or giving it a tail at the seat."""
+    from PIL import ImageDraw
+    spec = json.loads(TEMPLATE.read_bytes())
+    with Image.open(TEMPLATE.with_suffix(".png")) as guide:
+        page = guide.convert("RGBA")
+    draw = ImageDraw.Draw(page)
+    for parts in spec["views"].values():
+        x0, y0, x1, y1 = parts["body"]["slot"]
+        box = page.crop((x0, y0, x1, y1)).getchannel("A").getbbox()
+        left, top, right, bottom = box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0
+        middle = (left + right) // 2
+        if feet:
+            # As the 2026-12-04 paintings did: the seat cut off, two stubby legs with splayed feet in its place.
+            draw.rectangle((x0, bottom - 36, x1 - 1, y1 - 1), fill=(0, 0, 0, 0))
+            draw.ellipse((middle - 72, bottom - 40, middle - 12, bottom + 2), fill=(90, 140, 90, 255))
+            draw.ellipse((middle + 12, bottom - 40, middle + 72, bottom + 2), fill=(90, 140, 90, 255))
+        if tail:
+            draw.ellipse((left - 40, bottom - 30, left - 4, bottom), fill=(90, 140, 90, 255))
+    out = BytesIO()
+    page.save(out, "PNG")
+    return out
+
+
+class StockyTorsoTest(unittest.TestCase):
+    """2026-12-04: every stocky trial painting put legs and feet on the egg-shaped torso; in game they stood still
+    at hip height while the real legs walked below them."""
+
+    def test_a_stocky_job_is_told_the_torso_is_an_egg_and_other_jobs_are_not(self):
+        old = stocky_prompt(bare_animal=True, stocky=True, stocky_feet=True)
+        for line in paint_portrait.COAT_TORSO:
+            self.assertIn(line, old)
+        new = stocky_prompt(bare_animal=True, stocky=True, stocky_feet=True, stocky_torso=True)
+        for line in paint_portrait.COAT_TORSO:
+            self.assertNotIn(line, new)
+        self.assertIn(paint_portrait.STOCKY_TORSO, new)
+        self.assertIn(paint_portrait.STOCKY_LIMBS, new)
+        for flags in ({}, {"bare_animal": True}):
+            self.assertNotIn(paint_portrait.STOCKY_TORSO, stocky_prompt(**flags))
+            self.assertIn(paint_portrait.COAT_TORSO[0], stocky_prompt(**flags))
+
+    def test_feet_on_the_torso_are_found_and_a_plain_egg_or_tail_passes(self):
+        import stocky_body_feet
+        with TemporaryDirectory() as tmp:
+            def views(**shape):
+                path = Path(tmp)/"sheet.png"
+                path.write_bytes(sheet(**shape).getvalue())
+                return stocky_body_feet.split_views(path, TEMPLATE)
+            self.assertEqual(views(), [])
+            self.assertEqual(views(tail=True), [])
+            self.assertEqual(views(feet=True), ["s", "se", "e", "ne", "n", "nw", "w", "sw"])
+        self.assertEqual(stocky_body_feet.message(["s", "n"]),
+                         "Incompatible painting: s/body:legs-on-body, n/body:legs-on-body")
+
+    def test_the_rig_refuses_feet_on_a_stocky_torso_in_words_and_leaves_other_rigs_alone(self):
+        import types
+        import paint_admitted_costume
+        class Refused(ValueError):
+            pass
+        with TemporaryDirectory() as tmp:
+            written = Path(tmp)/"candidate.png"
+            def register_sheet(source, template, output, **options):
+                Path(output).write_bytes(source.getvalue())
+                return {"s": 1.0}
+            kit = types.SimpleNamespace(register_sheet=register_sheet, PaintingGeometryError=Refused)
+            paint_admitted_costume.with_stocky_body_check(kit)
+            paint_admitted_costume.with_stocky_body_check(kit)
+            self.assertTrue(kit.register_sheet.stocky_body)
+            self.assertEqual(kit.register_sheet(sheet(), TEMPLATE, written), {"s": 1.0})
+            with self.assertRaises(Refused) as refused:
+                kit.register_sheet(sheet(feet=True), TEMPLATE, written)
+            # The coat rigs never run the check, whatever their sheet looks like.
+            self.assertEqual(kit.register_sheet(sheet(feet=True), Path(tmp)/"male-coat-template.json", written),
+                             {"s": 1.0})
+        words = paint_admitted_costume.explain(str(refused.exception))
+        self.assertIn("The head and torso in the south view (column 1, row 1) has legs or feet painted at its bottom",
+                      words)
 
 
 if __name__ == "__main__":

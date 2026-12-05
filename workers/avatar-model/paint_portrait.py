@@ -65,6 +65,19 @@ If the character has a tail, keep it simple: one plain shape on the torso cutout
 STOCKY_BODY = """
 Follow the stocky guide: keep the portrait's large round head, broad belly and short hips. Paint small separate arms and short legs with broad bare feet and visible toes. A visible tail joins the back of the hips, trailing left when the snout faces right and right when the snout faces left. Keep it clear of other cutouts. Use the animal's own skin and markings on all forty pieces."""
 
+# The stocky guide's torso is a plain egg; its legs and feet are separate cutouts that walk below it. On 2026-12-04
+# all three stocky trial paintings (dinosaur, piglet, penguin) still ended the torso in two stubby legs with feet,
+# following the hips-and-thighs lines written for the coat rigs. In game those feet stood still at hip height while
+# the real legs walked below them. A stocky job swaps those lines for this one (stocky_body_feet.py checks it).
+STOCKY_TORSO = """
+Each head-and-torso cutout ends in one rounded belly and seat, the same egg shape as its guide. Paint no legs, thighs, knees, feet, toes or claws on it, and no gap between legs. The legs and feet are painted only on the leg cutouts in rows four and five, which walk below the body. Paint no arms, wings, flippers or hands on the torso either. They are painted only on the arm cutouts in rows two and three. A tail may join the back of the seat."""
+
+# The sentences of the coat-rig prompt that told the painter the torso carries hips, thighs and a split between legs.
+COAT_TORSO = ("The torso includes the hips and the upper-thigh length of the guide, with a plausible continuation of the costume.\n",
+              " The flared bottom of each torso cutout is the character's hips and the tops of its thighs, with a clear split between the legs, never a skirt or a coat hem.",
+              "Paint small separate arms and short legs with broad bare feet and visible toes.")
+STOCKY_LIMBS = "Paint small arms on the arm cutouts, and short legs with broad bare feet and visible toes on the leg cutouts."
+
 STOCKY_FEET = """
 Match the portrait's leg thickness, toes and claw size. The bare leg flows into the ankle and forefoot in a single painted cutout. In profile show the forward toe reach. In rear views show the heel and only the toes visible around it. Keep scales, pads, fur or claws specific to the portrait."""
 
@@ -113,7 +126,7 @@ def layout_png(template):
 def edit_request(upload, source_hash, template, correction, previous=None, *, sector_guide=SECTOR_GUIDE,
                  head_turnaround=True, closeup=False, armored_raccoon=False, upright_animal=False,
                  palette_prompt=False, torso_fit=False, tail_fit=False, reference_identity=False, attempt=2,
-                 bare_animal=False, stocky=False, stocky_feet=False):
+                 bare_animal=False, stocky=False, stocky_feet=False, stocky_torso=False):
     from avatar_worker.portrait import prepare_portrait
 
     with upload.open("rb") as source:
@@ -145,7 +158,10 @@ def edit_request(upload, source_hash, template, correction, previous=None, *, se
         prompt += TORSO_FIT
     if tail_fit:
         prompt += TAIL_FIT
-    images = [image_input(guide),image_input(clean.getvalue())]
+    if stocky_torso:
+        hips, thighs, limbs = COAT_TORSO
+        prompt = prompt.replace(hips, "").replace(thighs, "").replace(limbs, STOCKY_LIMBS) + STOCKY_TORSO
+    images =[image_input(guide),image_input(clean.getvalue())]
     if sector_guide is not None:
         reference = Path(__file__).with_name("sector-costume-light.png").read_bytes()
         if sector_guide != SECTOR_GUIDE or sha256(reference).hexdigest() != sector_guide:
@@ -216,6 +232,10 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
         stocky_feet = stocky_body and (first["binding"].get("stockyFeet", False) if first else True)
         if stocky_feet:
             binding["stockyFeet"] = True
+        # The egg-torso line arrived after the first stocky trials; their repairs keep the prompt they were billed with.
+        stocky_torso = stocky_body and (first["binding"].get("stockyTorso", False) if first else True)
+        if stocky_torso:
+            binding["stockyTorso"] = True
         # Resume using the same inputs billed on the first edit, including jobs
         # created before the sector reference was added.
         sector_guide = first["binding"].get("sectorGuide") if first else SECTOR_GUIDE
@@ -269,6 +289,7 @@ def costume_painter(directory, job_id, reserve, submit, *, closeup=False, armore
                                **({"bare_animal": True} if bare_animal else {}),
                                **({"stocky": True} if stocky_body else {}),
                                **({"stocky_feet": True} if stocky_feet else {}),
+                               **({"stocky_torso": True} if stocky_torso else {}),
                                **({"palette_prompt": True} if palette_prompt else {}),
                                **({"torso_fit": True} if torso_fit else {}),
                                **({"tail_fit": True} if tail_fit else {}),
