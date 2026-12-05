@@ -7,6 +7,7 @@ import {
     petMentorWandererFor,
 } from "./pet-tutorial-mentor";
 import type { PetTutorialProgress } from "../../../shared/pet-tutorial";
+import { isAcademyOnboardingActive } from "./onboarding-step";
 import tomoePortrait from "../assets/pet-mentor/tomoe-portrait.webp";
 import tomoeKuroKeyArt from "../assets/pet-mentor/tomoe-kuro-key-art.webp";
 import { MapNotificationBanner } from "../components/MapNotificationBanner";
@@ -35,13 +36,18 @@ export function usePetMentorGuide({
     const [open, setOpen] = useState(false);
     const returnFocusRef = useRef<HTMLElement | null>(null);
     const [PetMentorGuide] = useState(() => lazy(() => loadPetMentorGuide().then((module) => ({ default: module.PetMentorGuide }))));
+    // Tomoe waits until the Academy is over. Her lesson unlocks at level 2, so
+    // without this she stood in the very sector the foxfire trail leads to,
+    // competing with the highlighted Explore button for a brand-new player.
+    const academyActive = isAcademyOnboardingActive(character.onboardingStep);
+    const mentorSector = academyActive ? null : selectedSector;
     const wanderers = useMemo(
         () => petMentorWandererFor({
             level: character.level,
             pets: character.pets,
             petTutorialProgress: character.petTutorialProgress,
-        }, selectedSector).map((wanderer) => ({ ...wanderer, avatarImage: tomoePortrait })),
-        [character.level, character.pets, character.petTutorialProgress, selectedSector],
+        }, mentorSector).map((wanderer) => ({ ...wanderer, avatarImage: tomoePortrait })),
+        [character.level, character.pets, character.petTutorialProgress, mentorSector],
     );
     const mentor = wanderers[0] ?? null;
 

@@ -40,6 +40,7 @@ import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
+import { isAcademyOnboardingActive } from "../lib/onboarding-step";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 
@@ -162,6 +163,10 @@ export function Logbook({
     const priorityLabel = priorityIsHold ? "Continue your advancement"
         : priority?.progressionImpact === "prestige" ? "An optional distinction"
         : priority?.kind === "exam" ? "Prepare for your next advancement" : "Your next milestone";
+    const priorityHeading = priority ? "Your next milestone" : "Your advancement is open";
+    // During the guided Academy the coach's button is the one next step, so the
+    // Logbook only shows the goals (no buttons of its own competing with it).
+    const academyGuided = isAcademyOnboardingActive(character.onboardingStep);
 
     function openAchievements() {
         try { sessionStorage.setItem("profile.initialTab", "achievements"); } catch { /* Profile remains reachable without storage. */ }
@@ -408,7 +413,7 @@ export function Logbook({
                 <p>{progressText}{requirement.detail ? ` | ${requirement.detail}` : ""}</p>
                 <div className="mission-progress" aria-label={`${requirement.label} progress ${progressText}`}><span style={{ width: `${Math.min(100, (requirement.progress / requirement.target) * 100)}%` }}></span></div>
                 {!readOnly && requirement.aiId && !complete && <button onClick={() => startExamFight(requirement.aiId as string)}>Fight {requirement.label.replace("Defeat ", "")}</button>}
-                {!readOnly && requirement.goScreen && !complete && <button onClick={() => setScreen(requirement.goScreen as Screen)}>{requirement.goLabel ?? "Go"}</button>}
+                {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => setScreen(requirement.goScreen as Screen)}>{requirement.goLabel ?? "Go"}</button>}
             </div>
         );
     }
@@ -460,13 +465,13 @@ export function Logbook({
             )}
             <p className="hint">Your next milestone, the work you have taken on, and the career you are building.</p>
             <section className="logbook-priority" aria-labelledby="logbook-priority-heading">
-                <p className="logbook-eyebrow">{priorityLabel}</p>
-                <h3 id="logbook-priority-heading">{priority ? "Your next milestone" : "Your advancement is open"}</h3>
+                {priorityLabel !== priorityHeading && <p className="logbook-eyebrow">{priorityLabel}</p>}
+                <h3 id="logbook-priority-heading">{priorityHeading}</h3>
                 {priority && <p className="logbook-priority-title"><strong>{priority.title}</strong></p>}
                 {priority ? <>
                     <p>{priorityIsHold ? `Pass this exam to continue beyond level ${priority.unlockLevel}.` : priority.summary}</p>
                     <p><strong>{nextRequirement ? "Work toward: " : "Ready: "}</strong>{nextRequirement ? nextRequirement.label : priority.progressionImpact === "prestige" ? "Claim your distinction below." : "Review your completed requirements below."}</p>
-                    <button className="start-primary-btn" onClick={reviewPriority}>Review milestone</button>
+                    {!academyGuided && <button className="start-primary-btn" onClick={reviewPriority}>Review milestone</button>}
                 </> : <>
                     <p>Your available advancement milestones are complete. Choose your next ambition from the activities you already enjoy.</p>
                     <div className="menu"><button onClick={() => setScreen("missions")}>Visit Mission Hall</button><button onClick={openAchievements}>Browse achievements</button></div>

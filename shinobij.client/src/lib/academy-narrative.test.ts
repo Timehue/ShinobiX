@@ -45,36 +45,42 @@ describe("Academy narrative continuity", () => {
     it("orders authored moments around real progress and survives refresh boundaries", () => {
         assert.equal(academyStoryMomentFor({
             step: "cafeteria", screen: "village", currentSector: 0,
-            incidentSeen: false, sectorVisited: false,
+            incidentSeen: false, sectorVisited: false, traceSearched: false,
         }), "sparOmen");
         assert.equal(academyStoryMomentFor({
             step: "cafeteria", screen: "cafeteria", currentSector: 0,
-            incidentSeen: true, sectorVisited: false,
+            incidentSeen: true, sectorVisited: false, traceSearched: false,
         }), null);
 
         // Merely opening the map from the village must not count as fieldwork.
         assert.equal(academyStoryMomentFor({
             step: "sectorReturn", screen: "worldMap", currentSector: 0,
-            incidentSeen: true, sectorVisited: false,
+            incidentSeen: true, sectorVisited: false, traceSearched: true,
+        }), null);
+        // Arriving in a sector is not enough: the player must press the
+        // highlighted Explore button, which is what this beat teaches.
+        assert.equal(academyStoryMomentFor({
+            step: "sectorReturn", screen: "worldMap", currentSector: 1,
+            incidentSeen: true, sectorVisited: false, traceSearched: false,
         }), null);
         assert.equal(academyStoryMomentFor({
             step: "sectorReturn", screen: "worldMap", currentSector: 1,
-            incidentSeen: true, sectorVisited: false,
+            incidentSeen: true, sectorVisited: false, traceSearched: true,
         }), "fieldTrace");
 
         // After acknowledging the trace, refreshes resume at the return rite;
         // they never replay the field discovery or finish the Academy silently.
         assert.equal(academyStoryMomentFor({
             step: "sectorReturn", screen: "worldMap", currentSector: 1,
-            incidentSeen: true, sectorVisited: true,
+            incidentSeen: true, sectorVisited: true, traceSearched: true,
         }), null);
         assert.equal(academyStoryMomentFor({
             step: "sectorReturn", screen: "village", currentSector: 0,
-            incidentSeen: true, sectorVisited: true,
+            incidentSeen: true, sectorVisited: true, traceSearched: false,
         }), "returnCeremony");
         assert.equal(academyStoryMomentFor({
             step: "done", screen: "village", currentSector: 0,
-            incidentSeen: true, sectorVisited: true,
+            incidentSeen: true, sectorVisited: true, traceSearched: false,
         }), null);
     });
 });

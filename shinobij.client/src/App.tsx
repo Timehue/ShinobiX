@@ -147,6 +147,7 @@ export { endlessScaleFactor, endlessWaveReward, endlessTowerMilestoneReward };
 
 import { dailyMissionsCompleted, dailyHuntsCompleted } from "./lib/character-progress";
 import { nextNarrativeDelivery, prepareStorySettlement } from "./lib/story-history";
+import { useStoryScenePacing } from "./lib/use-story-scene-pacing";
 import { regenerateIdleVitals } from "./lib/loaded-vitals";
 import { tickIdleVitals, useIdleVitalsCharacter } from "./lib/idle-vitals-store";
 import { hasEmbeddedCombat } from "./lib/embedded-combat";
@@ -163,50 +164,50 @@ export { dailyMissionsCompleted, dailyHuntsCompleted };
 installAuthFetch();
 import backgroundImage from "./assets/background-image.webp";
 import { academyTrainingDummyImg, withAcademySparringPortrait } from "./lib/academy-ai-art";
-const Inventory = lazyWithRetry(() => import("./screens/Inventory").then(m => ({ default: m.Inventory })));
+const Inventory = lazyWithRetry(() => import("./screens/Inventory").then(m => ({ default: m.Inventory })), "inventory");
 const PetEggIncubator = lazyWithRetry(() => import('./components/PetEggIncubator').then(m => ({ default: m.PetEggIncubator })));
-const BattleLogScreen = lazyWithRetry(() => import("./screens/BattleLogScreen").then(m => ({ default: m.BattleLogScreen })));
-const Hospital = lazyWithRetry(() => import("./screens/Hospital").then(m => ({ default: m.Hospital })));
+const BattleLogScreen = lazyWithRetry(() => import("./screens/BattleLogScreen").then(m => ({ default: m.BattleLogScreen })), "battleLog");
+const Hospital = lazyWithRetry(() => import("./screens/Hospital").then(m => ({ default: m.Hospital })), "hospital");
 const GuardDutyRefresher = lazyWithRetry(() => import("./components/GuardDutyRefresher").then(m => ({ default: m.GuardDutyRefresher })));
-const VillageTavern = lazyWithRetry(() => import("./screens/VillageTavern").then(m => ({ default: m.VillageTavern })));
-const AdminLogin = lazyWithRetry(() => import("./screens/AdminLogin").then(m => ({ default: m.AdminLogin })));
-const Cafeteria = lazyWithRetry(() => import("./screens/Cafeteria").then(m => ({ default: m.Cafeteria })));
-const HallOfLegends = lazyWithRetry(() => import("./screens/HallOfLegends").then(m => ({ default: m.HallOfLegends })));
+const VillageTavern = lazyWithRetry(() => import("./screens/VillageTavern").then(m => ({ default: m.VillageTavern })), "tavern");
+const AdminLogin = lazyWithRetry(() => import("./screens/AdminLogin").then(m => ({ default: m.AdminLogin })), "adminLogin");
+const Cafeteria = lazyWithRetry(() => import("./screens/Cafeteria").then(m => ({ default: m.Cafeteria })), "cafeteria");
+const HallOfLegends = lazyWithRetry(() => import("./screens/HallOfLegends").then(m => ({ default: m.HallOfLegends })), "hallOfLegends");
 const ProfessionPicker = lazyWithRetry(() => import("./screens/ProfessionPicker").then(m => ({ default: m.ProfessionPicker })));
-const Professions = lazyWithRetry(() => import("./screens/Professions").then(m => ({ default: m.Professions })));
+const Professions = lazyWithRetry(() => import("./screens/Professions").then(m => ({ default: m.Professions })), "professions");
 const loadIntroCinematic = () => import("./features/intro-cinematic/IntroCinematic").then(m => ({ default: m.IntroCinematic }));
 const IntroCinematic = lazyWithRetry(loadIntroCinematic);
-const Bank = lazyWithRetry(() => import("./screens/Bank").then(m => ({ default: m.Bank })));
-const EndlessTowerLobby = lazyWithRetry(() => import("./screens/EndlessTowerLobby").then(m => ({ default: m.EndlessTowerLobby })));
+const Bank = lazyWithRetry(() => import("./screens/Bank").then(m => ({ default: m.Bank })), "bank");
+const EndlessTowerLobby = lazyWithRetry(() => import("./screens/EndlessTowerLobby").then(m => ({ default: m.EndlessTowerLobby })), "endlessTower");
 const EndlessTowerFight = lazyWithRetry(() => import("./screens/EndlessTowerFight").then(m => ({ default: m.EndlessTowerFight })));
 const HollowGateFight = lazyWithRetry(() => loadHollowGateFight().then(m => ({ default: m.HollowGateFight })));
 // The sealed PET duel, on the Showdown engine and bound to the run.
 const HollowGatePetFight = lazyWithRetry(() => import("./components/HollowGatePetFight").then(m => ({ default: m.HollowGatePetFight })));
-const VillageWarScreen = lazyWithRetry(() => import("./screens/VillageWarScreen").then(m => ({ default: m.VillageWarScreen })));
-const VillageWarMap = lazyWithRetry(() => import("./screens/VillageWarMap").then(m => ({ default: m.VillageWarMap })));
-const SectorWarCardBattle = lazyWithRetry(() => import("./screens/SectorWarCardBattle").then(m => ({ default: m.SectorWarCardBattle })));
-const SectorWarPetBattle = lazyWithRetry(() => import("./screens/SectorWarPetBattle").then(m => ({ default: m.SectorWarPetBattle })));
-const SectorWarGarrisonAssault = lazyWithRetry(() => import("./screens/SectorWarGarrisonAssault").then(m => ({ default: m.SectorWarGarrisonAssault })));
-const ClanWarPetBattle = lazyWithRetry(() => import("./screens/ClanWarPetBattle").then(m => ({ default: m.ClanWarPetBattle })));
-const ClanWar2v2Battle = lazyWithRetry(() => import("./screens/ClanWar2v2Battle").then(m => ({ default: m.ClanWar2v2Battle })));
-const CardClashFreePlay = lazyWithRetry(() => import("./screens/CardClashFreePlay").then(m => ({ default: m.CardClashFreePlay })));
-const WorldBossesHub = lazyWithRetry(() => import("./screens/WorldBossesHub").then(m => ({ default: m.WorldBossesHub })));
-const BloodlineMaker = lazyWithRetry(() => import("./screens/BloodlineMaker").then(m => ({ default: m.BloodlineMaker })));
-const Settings = lazyWithRetry(() => import("./screens/Settings").then(m => ({ default: m.Settings })));
-const Profile = lazyWithRetry(() => import("./screens/Profile").then(m => ({ default: m.Profile })));
-const Logbook = lazyWithRetry(() => import("./screens/Logbook").then(m => ({ default: m.Logbook })));
-const HunterBoard = lazyWithRetry(() => import("./screens/ShinobiOutpost").then(m => ({ default: m.ShinobiOutpost })));
-const Missions = lazyWithRetry(() => import("./screens/Missions").then(m => ({ default: m.Missions })));
-const StoryHall = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryArchiveHall })));
-const StoryBoss = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryBoss })));
-const TownHall = lazyWithRetry(() => import("./screens/TownHall").then(m => ({ default: m.TownHall })));
-const ClanTown = lazyWithRetry(() => import("./screens/world-map/ClanTown"));
-const ClanHall = lazyWithRetry(() => import("./screens/ClanHall").then(m => ({ default: m.ClanHall })));
+const VillageWarScreen = lazyWithRetry(() => import("./screens/VillageWarScreen").then(m => ({ default: m.VillageWarScreen })), "villageWar");
+const VillageWarMap = lazyWithRetry(() => import("./screens/VillageWarMap").then(m => ({ default: m.VillageWarMap })), "villageWarMap");
+const SectorWarCardBattle = lazyWithRetry(() => import("./screens/SectorWarCardBattle").then(m => ({ default: m.SectorWarCardBattle })), "sectorCard");
+const SectorWarPetBattle = lazyWithRetry(() => import("./screens/SectorWarPetBattle").then(m => ({ default: m.SectorWarPetBattle })), "sectorPet");
+const SectorWarGarrisonAssault = lazyWithRetry(() => import("./screens/SectorWarGarrisonAssault").then(m => ({ default: m.SectorWarGarrisonAssault })), "sectorGarrison");
+const ClanWarPetBattle = lazyWithRetry(() => import("./screens/ClanWarPetBattle").then(m => ({ default: m.ClanWarPetBattle })), "clanWarPet");
+const ClanWar2v2Battle = lazyWithRetry(() => import("./screens/ClanWar2v2Battle").then(m => ({ default: m.ClanWar2v2Battle })), "clanWar2v2");
+const CardClashFreePlay = lazyWithRetry(() => import("./screens/CardClashFreePlay").then(m => ({ default: m.CardClashFreePlay })), "cardClashFreePlay");
+const WorldBossesHub = lazyWithRetry(() => import("./screens/WorldBossesHub").then(m => ({ default: m.WorldBossesHub })), "weeklyBoss");
+const BloodlineMaker = lazyWithRetry(() => import("./screens/BloodlineMaker").then(m => ({ default: m.BloodlineMaker })), "bloodlineMaker");
+const Settings = lazyWithRetry(() => import("./screens/Settings").then(m => ({ default: m.Settings })), "settings");
+const Profile = lazyWithRetry(() => import("./screens/Profile").then(m => ({ default: m.Profile })), "profile");
+const Logbook = lazyWithRetry(() => import("./screens/Logbook").then(m => ({ default: m.Logbook })), "logbook");
+const HunterBoard = lazyWithRetry(() => import("./screens/ShinobiOutpost").then(m => ({ default: m.ShinobiOutpost })), "hunting");
+const Missions = lazyWithRetry(() => import("./screens/Missions").then(m => ({ default: m.Missions })), "missions");
+const StoryHall = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryArchiveHall })), "storyHall");
+const StoryBoss = lazyWithRetry(() => import("./screens/StoryBoss").then(m => ({ default: m.StoryBoss })), "storyBoss");
+const TownHall = lazyWithRetry(() => import("./screens/TownHall").then(m => ({ default: m.TownHall })), "townHall");
+const ClanTown = lazyWithRetry(() => import("./screens/world-map/ClanTown"), "clanTown");
+const ClanHall = lazyWithRetry(() => import("./screens/ClanHall").then(m => ({ default: m.ClanHall })), "clan");
 import { BATTLE_LOCK_ID_KEY, BATTLE_LOCK_RESOLVED_KEY, postBattleLock, arenaStoryCtxKey, battleResumeStateExists, readArenaStoryContext, type ClientBattleLock } from "./lib/battle-save";
 import { notifyFieldTrailStateChanged, postFieldTrail } from "./lib/field-trail-api";
 import { loadPlayerApi, warmPlayerApi } from "./lib/player-api-loader";
-const WorldMap = lazyWithRetry(() => import("./screens/WorldMap").then(m => ({ default: m.WorldMap })));
-const WorldCrisis = lazyWithRetry(() => import("./screens/WorldCrisis").then(m => ({ default: m.WorldCrisis })));
+const WorldMap = lazyWithRetry(() => import("./screens/WorldMap").then(m => ({ default: m.WorldMap })), "worldMap");
+const WorldCrisis = lazyWithRetry(() => import("./screens/WorldCrisis").then(m => ({ default: m.WorldCrisis })), "worldCrisis");
 const loadMissionCatalog = () => import("./data/missions");
 const mutateDungeonRunServer = (playerName: string, action: "start" | "settle" | "abandon", token = "", presentationEventId?: string) =>
     import("./lib/dungeon-api").then((api) => api.mutateDungeonRunServer(playerName, action, token, presentationEventId));
@@ -217,32 +218,32 @@ const loadPvpSessionCreate = () => import("./lib/pvp-session-create"), loadPvpPe
 import { usePvpSessionController } from "./lib/use-pvp-session-controller";
 import type { OwnSaveReadAnchor, OwnSaveReadResult } from "./lib/own-save-read"; const loadOwnSaveRead = () => import("./lib/own-save-read");
 import { playerRankedAuthorityFromChallenge } from "./lib/player-ranked-authority";
-const CentralHub = lazyWithRetry(() => import("./screens/CentralHub").then(m => ({ default: m.CentralHub })));
-const BattleTowers = lazyWithRetry(() => import("./screens/BattleTowers").then(m => ({ default: m.BattleTowers })));
-const SunscarFestival = lazyWithRetry(() => import("./screens/SunscarFestival").then(m => ({ default: m.SunscarFestival })));
+const CentralHub = lazyWithRetry(() => import("./screens/CentralHub").then(m => ({ default: m.CentralHub })), "centralHub");
+const BattleTowers = lazyWithRetry(() => import("./screens/BattleTowers").then(m => ({ default: m.BattleTowers })), "battleTowers");
+const SunscarFestival = lazyWithRetry(() => import("./screens/SunscarFestival").then(m => ({ default: m.SunscarFestival })), "sunscarFestival");
 const ExchangeReturnPrompt = lazyWithRetry(() => import("./components/ExchangeReturnPrompt").then(m => ({ default: m.ExchangeReturnPrompt })));
 import { clearExchangeReturnContext } from "./lib/exchange-return";
-const PetArena = lazyWithRetry(() => import("./screens/PetArena").then(m => ({ default: m.PetArena })));
-const PetShowdown = lazyWithRetry(() => import("./screens/PetShowdown").then(m => ({ default: m.PetShowdown })));
-const FirstPact = lazyWithRetry(() => import("./screens/FirstPactJourney").then(m => ({ default: m.FirstPact })));
-const PetLadder = lazyWithRetry(() => import("./screens/PetLadder").then(m => ({ default: m.PetLadder })));
+const PetArena = lazyWithRetry(() => import("./screens/PetArena").then(m => ({ default: m.PetArena })), "petArena");
+const PetShowdown = lazyWithRetry(() => import("./screens/PetShowdown").then(m => ({ default: m.PetShowdown })), "petShowdown");
+const FirstPact = lazyWithRetry(() => import("./screens/FirstPactJourney").then(m => ({ default: m.FirstPact })), "firstPact");
+const PetLadder = lazyWithRetry(() => import("./screens/PetLadder").then(m => ({ default: m.PetLadder })), "petLadder");
 import { type PetArenaOpponent } from "./data/pet-arena-opponents";
-const PetYard = lazyWithRetry(() => import("./screens/PetYard").then(m => ({ default: m.PetYard })));
-const Home = lazyWithRetry(() => import("./screens/Home").then(m => ({ default: m.Home })));
-const ClanWarTileCardDuel = lazyWithRetry(() => import("./screens/ClanWarTileCardDuel").then(m => ({ default: m.ClanWarTileCardDuel })));
-const ShinobiCouncilHall = lazyWithRetry(() => import("./screens/ShinobiCouncilHall").then(m => ({ default: m.ShinobiCouncilHall })));
-const CardClashDuel = lazyWithRetry(() => import("./screens/CardClashDuel").then(m => ({ default: m.CardClashDuel })));
-const DojoCircuit = lazyWithRetry(() => import("./screens/DojoCircuit").then(m => ({ default: m.DojoCircuit })));
+const PetYard = lazyWithRetry(() => import("./screens/PetYard").then(m => ({ default: m.PetYard })), "pets");
+const Home = lazyWithRetry(() => import("./screens/Home").then(m => ({ default: m.Home })), "home");
+const ClanWarTileCardDuel = lazyWithRetry(() => import("./screens/ClanWarTileCardDuel").then(m => ({ default: m.ClanWarTileCardDuel })), "tilecardsDuel");
+const ShinobiCouncilHall = lazyWithRetry(() => import("./screens/ShinobiCouncilHall").then(m => ({ default: m.ShinobiCouncilHall })), "shinobiCouncil");
+const CardClashDuel = lazyWithRetry(() => import("./screens/CardClashDuel").then(m => ({ default: m.CardClashDuel })), "eventTiles");
+const DojoCircuit = lazyWithRetry(() => import("./screens/DojoCircuit").then(m => ({ default: m.DojoCircuit })), "dojoCircuit");
 const CircuitReturnRibbon = lazyWithRetry(() => import("./features/dojo-circuit/CircuitEntry").then(m => ({ default: m.CircuitReturnRibbon })));
-const CardHall = lazyWithRetry(() => import("./screens/CardHall").then(m => ({ default: m.CardHall })));
-const EchoesOfWar = lazyWithRetry(() => import("./screens/EchoesOfWar").then(m => ({ default: m.EchoesOfWar })));
-const GuidesLibrary = lazyWithRetry(() => import("./components/GuidesLibrary").then(m => ({ default: m.GuidesLibrary })));
+const CardHall = lazyWithRetry(() => import("./screens/CardHall").then(m => ({ default: m.CardHall })), "shinobiTiles");
+const EchoesOfWar = lazyWithRetry(() => import("./screens/EchoesOfWar").then(m => ({ default: m.EchoesOfWar })), "echoesOfWar");
+const GuidesLibrary = lazyWithRetry(() => import("./components/GuidesLibrary").then(m => ({ default: m.GuidesLibrary })), "guides");
 const DungeonEncounter = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonEncounter })));
 const DungeonPetBattle = lazyWithRetry(() => import("./screens/Dungeon").then(m => ({ default: m.DungeonPetBattle })));
 import { sharedClanWarCache, cwListWars, type CwChallenge, type CwChallengeResult } from "./lib/clan-war-read-api";
 const loadPvpBattleScreen = () => import("./screens/PvpBattleScreen").then(m => ({ default: m.PvpBattleScreen }));
-const PvpBattleScreen = lazyWithRetry(loadPvpBattleScreen);
-const Arena = lazyWithRetry(() => import("./screens/Arena").then(m => ({ default: m.Arena })));
+const PvpBattleScreen = lazyWithRetry(loadPvpBattleScreen, "pvpBattle");
+const Arena = lazyWithRetry(() => import("./screens/Arena").then(m => ({ default: m.Arena })), ["battleArena", "arena", "arenaDistrict"]);
 import type { HollowGatePetFightRef } from "./components/HollowGatePetFight";
 import { BattleLockKeeper } from "./components/BattleLockKeeper";
 import { isHospitalNavigationBlocked, isUnresolvedBattle, hasActiveTowerFight, restoreScreenForSave, safeFallbackScreen, screenResetsSector, atTownStop, type TownFacilityStop, isWildSector, isFieldSector, setTowerFightRunId, setTowerPvpMatchId } from "./lib/screen-guards";
@@ -264,7 +265,7 @@ import { mergePlayerRoster, mergeRosterSnapshot } from "./lib/roster-merge";
 import { setOwnAvatarFallback } from "./lib/own-avatar";
 import { sharedAvatarFor } from "./lib/shared-avatar";
 import { activeCarriedPets } from "./lib/entitlements";
-const AdminPanel = lazyWithRetry(() => import("./screens/AdminPanel").then(m => ({ default: m.AdminPanel })));
+const AdminPanel = lazyWithRetry(() => import("./screens/AdminPanel").then(m => ({ default: m.AdminPanel })), "adminPanel");
 import { builtinAis, balanceExistingAiProfiles } from "./lib/combat-ai";
 import { extendHollowGateUnlock, hydrateSharedGameState, hydrateSharedWorldState, isHollowGateUnlocked, loadVillageState, normalizeVillageState, saveVillageState, setSharedGameStateOwnerName, subscribeSharedWorldStateLateChanges, unlockVillageKageSystem, weatherForSector } from "./lib/world-state";
 import { useWarRewardClaims } from "./lib/use-war-reward-claims";
@@ -279,7 +280,7 @@ const ScreenHint = lazyWithRetry(() => import("./components/ScreenHint").then(m 
 const LiveServiceNotice = lazyWithRetry(() => import("./components/LiveServiceNotice").then(m => ({ default: m.LiveServiceNotice })));
 const NextGoalPin = lazyWithRetry(() => import("./components/NextGoalPin").then(m => ({ default: m.NextGoalPin })));
 const FirstContractHost = lazyWithRetry(() => import("./components/FirstContractHost").then(m => ({ default: m.FirstContractHost })));
-const Village = lazyWithRetry(() => import("./screens/Village").then(m => ({ default: m.Village })));
+const Village = lazyWithRetry(() => import("./screens/Village").then(m => ({ default: m.Village })), "village");
 import {
     type Profession,
     type Screen,
@@ -406,9 +407,9 @@ import type { PvpRewardClaimConfirmed, PvpRewardContinuationContext } from "./li
 const readPvpOwnerSaveForContinuation: typeof import("./lib/pvp-reward-claim").readPvpOwnerSaveForContinuation = (...args) =>
     import("./lib/pvp-reward-claim").then((claim) => claim.readPvpOwnerSaveForContinuation(...args));
 
-const UserHub = lazyWithRetry(() => import("./screens/UserHub").then(m => ({ default: m.UserHub })));
-const Messages = lazyWithRetry(() => import("./screens/Messages").then(m => ({ default: m.Messages })));
-const UserView = lazyWithRetry(() => import("./screens/UserView").then(m => ({ default: m.UserView })));
+const UserHub = lazyWithRetry(() => import("./screens/UserHub").then(m => ({ default: m.UserHub })), "userHub");
+const Messages = lazyWithRetry(() => import("./screens/Messages").then(m => ({ default: m.Messages })), "messages");
+const UserView = lazyWithRetry(() => import("./screens/UserView").then(m => ({ default: m.UserView })), "userView");
 const ScreenTopChrome = lazyWithRetry(() => import("./components/ScreenTopChrome").then(m => ({ default: m.ScreenTopChrome })));
 const HollowGateShrineView = lazyWithRetry(() => loadHollowGateShrineView().then(m => ({ default: m.HollowGateShrineView })));
 const LeftProfileCard = lazyWithRetry(() => import("./components/LeftProfileCard").then(m => ({ default: m.LeftProfileCard })));
@@ -416,11 +417,11 @@ const SectorBanner = lazyWithRetry(() => import("./components/SectorBanner").the
 const IncomingChallengeModal = lazyWithRetry(() => import("./components/IncomingChallengeModal").then(m => ({ default: m.IncomingChallengeModal })));
 const ActiveStoryVisualNovel = lazyWithRetry(() => import("./components/ActiveStoryVisualNovel").then(m => ({ default: m.ActiveStoryVisualNovel })));
 const StoryDeliveryHost = lazyWithRetry(() => import("./lib/use-story-delivery").then(m => ({ default: m.StoryDeliveryHost })));
-const Training = lazyWithRetry(() => import("./screens/Training").then(m => ({ default: m.Training })));
-const JutsuTrainingHall = lazyWithRetry(() => import("./screens/Training").then(m => ({ default: m.JutsuTrainingHall })));
-const Shop = lazyWithRetry(() => import("./components/Shop").then(m => ({ default: m.Shop })));
-const GrandMarketplace = lazyWithRetry(() => import("./components/Shop").then(m => ({ default: m.GrandMarketplace })));
-const PremiumShop = lazyWithRetry(() => import("./screens/PremiumShop").then(m => ({ default: m.PremiumShop })));
+const Training = lazyWithRetry(() => import("./screens/Training").then(m => ({ default: m.Training })), "training");
+const JutsuTrainingHall = lazyWithRetry(() => import("./screens/Training").then(m => ({ default: m.JutsuTrainingHall })), "jutsuTraining");
+const Shop = lazyWithRetry(() => import("./components/Shop").then(m => ({ default: m.Shop })), "shop");
+const GrandMarketplace = lazyWithRetry(() => import("./components/Shop").then(m => ({ default: m.GrandMarketplace })), "grandMarketplace");
+const PremiumShop = lazyWithRetry(() => import("./screens/PremiumShop").then(m => ({ default: m.PremiumShop })), "premiumShop");
 const RightMenu = lazyWithRetry(() => import("./components/RightMenu").then(m => ({ default: m.RightMenu })));
 const MobileNav = lazyWithRetry(() => import("./components/MobileNav").then(m => ({ default: m.MobileNav })));
 
@@ -3178,11 +3179,12 @@ export default function App() {
     }, [screen, visitingTownHospital]);
 
     const hasPendingNarrativeDelivery = !!character && !!nextNarrativeDelivery(character, triggeredEvents);
+    const storyScenesHeld = useStoryScenePacing(character, screen, activeTriggeredEvent?.id ?? null); // first-session hold + one auto scene per visit
     useEffect(() => {
         if (!character || activeTriggeredEvent || storyFightOpen) return;
         if (hasPendingNarrativeDelivery) return;
         if (isBattleFlowScreen(screen, sealedFightOpen)) return;
-        if (character.level < 9 || triggeredEvents.includes(AURA_SPHERE_VN_ID) || dismissedStoryScenesRef.current.has(AURA_SPHERE_VN_ID)) return;
+        if (storyScenesHeld || character.level < 9 || triggeredEvents.includes(AURA_SPHERE_VN_ID) || dismissedStoryScenesRef.current.has(AURA_SPHERE_VN_ID)) return;
         const alreadyHasAuraSphere = character.inventory.includes(AURA_SPHERE_ITEM_ID) || Object.values(character.equipment).includes(AURA_SPHERE_ITEM_ID);
         if (alreadyHasAuraSphere) {
             setTriggeredEvents((ids) => ids.includes(AURA_SPHERE_VN_ID) ? ids : [...ids, AURA_SPHERE_VN_ID]);
@@ -3192,7 +3194,7 @@ export default function App() {
         setActiveTriggerReturnScreen(screen);
         setTriggerPage(0);
         setTriggerLine(0);
-    }, [activeTriggeredEvent, character, hasPendingNarrativeDelivery, screen, sealedFightOpen, storyFightOpen, triggeredEvents]);
+    }, [activeTriggeredEvent, character, hasPendingNarrativeDelivery, screen, sealedFightOpen, storyFightOpen, storyScenesHeld, triggeredEvents]);
     // Auto-trigger level-gated creator VN events (eventKind === "visualNovel", no special trigger)
     // The two VN auto-trigger effects below run in the same commit and would
     // both fire on the same stale null activeTriggeredEvent (last writer wins,
@@ -3208,7 +3210,7 @@ export default function App() {
         if (!character || activeTriggeredEvent || storyFightOpen) return;
         if (hasPendingNarrativeDelivery) return;
         if (isBattleFlowScreen(screen, sealedFightOpen)) return;
-        if (normalizeOnboardingStep(character.onboardingStep) !== "done") return; // never consume a VN beneath the cinematic/tutorial
+        if (storyScenesHeld || normalizeOnboardingStep(character.onboardingStep) !== "done") return; // never consume a VN beneath the cinematic/tutorial
         const candidate = creatorEvents.find(
             (ev) =>
                 ev.eventKind === "visualNovel" &&
@@ -3225,7 +3227,7 @@ export default function App() {
         setActiveTriggerReturnScreen(screen);
         setTriggerPage(0);
         setTriggerLine(0);
-    }, [activeTriggeredEvent, character, creatorEvents, hasPendingNarrativeDelivery, screen, sealedFightOpen, storyFightOpen, triggeredEvents]);
+    }, [activeTriggeredEvent, character, creatorEvents, hasPendingNarrativeDelivery, screen, sealedFightOpen, storyFightOpen, storyScenesHeld, triggeredEvents]);
     // Auto-trigger the next story beat — a milestone chapter VN (boss) or a
     // VN-only interlude (road scene) — when the player qualifies. Selection and
     // Ordering/reward rules live in lib/story-trigger; opening a scene pays nothing.
@@ -3238,7 +3240,7 @@ export default function App() {
         if (normalizeOnboardingStep(character.onboardingStep) !== "done") return;
         // Don't fire beneath the forced ProfessionPicker modal (level 13+, no
         // profession) — it out-z-indexes the VN and traps input until picked.
-        if (character.level >= 13 && !character.profession) return;
+        if ((character.level >= 13 && !character.profession) || (storyScenesHeld && !forcedStoryChapterRef.current)) return; // a chapter chosen in the Story Hall is never paced
         // Selection lives behind the lazy story chunk (lib/story-trigger-loader);
         // the idle prefetch makes this resolve in a microtask in practice. The
         // stale guard drops a resolution whose effect deps have already changed.
@@ -3263,7 +3265,7 @@ export default function App() {
             setTriggerLine(resume?.lineIndex ?? 0);
         }).catch(() => undefined);
         return () => { stale = true; };
-    }, [activeTriggeredEvent, character, creatorEvents, hasPendingNarrativeDelivery, screen, sealedFightOpen, sharedImages, storyFightOpen, triggeredEvents]);
+    }, [activeTriggeredEvent, character, creatorEvents, hasPendingNarrativeDelivery, screen, sealedFightOpen, sharedImages, storyFightOpen, storyScenesHeld, triggeredEvents]);
 
     const storyDeliveryProps = {
         character,
@@ -5110,11 +5112,11 @@ export default function App() {
                     backgroundImage: `linear-gradient(rgba(2, 6, 23, 0.30), rgba(2, 6, 23, 0.72))`,
                 }}
             >
-                {/* Suspense for lazy screens; the per-screen ErrorBoundary (keyed by screen) isolates a render crash to one view so the nav stays usable and navigating away clears it. */}
+                {/* Suspense for lazy screens; the per-screen ErrorBoundary (keyed by screen) isolates a render crash to one view so the nav stays usable and navigating away clears it. Small lazy extras get their own null boundary so they never blank the screen. */}
                 <Suspense fallback={<ScreenLoadingFallback screen={screen} travelingUntil={isTraveling ? travelingUntil : 0} />}>
                 <ScreenErrorBoundary key={screen}>
                 {character && ['home', 'pets', 'inventory', 'shinobiTiles'].includes(screen) && (
-                    <ExchangeReturnPrompt key={character.name} account={character.name} onReturn={() => navigate('sunscarFestival')} />
+                    <Suspense fallback={null}><ExchangeReturnPrompt key={character.name} account={character.name} onReturn={() => navigate('sunscarFestival')} /></Suspense>
                 )}
                 {/* Hidden on the full-screen battle boards — the in-combat side HUDs
                     already show the player's HP/chakra/stamina, so the top status bar

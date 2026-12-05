@@ -23,6 +23,7 @@ import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import { currentDateKey } from "../lib/utils";
 import { normalizeOnboardingStep } from "../lib/onboarding-step";
+import { firstSessionQuiet } from "../lib/first-session-quiet";
 import { getCharacterElements } from "../lib/elements";
 import { useSharedNow } from "../lib/use-shared-now";
 import { claimDailyLoginOutcome, type DailyLoginResult, type DailyLoginCommitFactory } from "../lib/daily-login-api";
@@ -80,7 +81,9 @@ export function DailyBriefingModal({
     // getCharacterElements, not `elements` alone: an older save carries its one
     // element in the legacy `element` field and must not lose the briefing.
     const hasAwakenedFirstElement = getCharacterElements(character).length > 0;
-    const shouldShow = character.level >= MIN_LEVEL && !dismissed && tutorialDone && hasAwakenedFirstElement && !storyActive;
+    // A fresh graduate's first field-journal step comes first (capped at 30 min).
+    const quiet = firstSessionQuiet(character, now);
+    const shouldShow = character.level >= MIN_LEVEL && !dismissed && tutorialDone && hasAwakenedFirstElement && !quiet && !storyActive;
 
     // The login reward is collected by an explicit Claim button (not auto-granted).
     // `claim` holds the server result once collected this session; the save's
