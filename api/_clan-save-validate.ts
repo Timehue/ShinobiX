@@ -130,13 +130,15 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
     const prior = (prev.memberContribBase && typeof prev.memberContribBase === 'object' && !Array.isArray(prev.memberContribBase)
         ? prev.memberContribBase : {}) as Record<string, ContribBaseEntry>;
     // Only current members keep an entry, so the map stays roster-sized.
-    // safeName keeps underscores, so a slug can spell `__proto__`; such keys are skipped.
-    const base: Record<string, ContribBaseEntry> = {};
+    // safeName keeps underscores, so a slug can spell `__proto__`: such keys are
+    // skipped, and the map is built as a Map so no player-named key is written
+    // onto a plain object.
+    const base = new Map<string, ContribBaseEntry>();
     for (const member of members) {
         const slug = safeName(String(member?.name ?? ''));
-        if (isUnsafeKey(slug)) continue;
-        const entry = slug ? prior[slug] : undefined;
-        if (entry && typeof entry === 'object') base[slug] = entry;
+        if (!slug || isUnsafeKey(slug) || !Object.prototype.hasOwnProperty.call(prior, slug)) continue;
+        const entry = prior[slug];
+        if (entry && typeof entry === 'object') base.set(slug, entry);
     }
 
     const character = ctx.callerCharacter;
@@ -153,7 +155,7 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
             .find((member) => safeName(String(member?.name ?? '')) === ctx.callerName) as Record<string, unknown> | undefined;
         const storedSameMonth = !!prevRow && prevRow.month === month;
         const charSameMonth = character.clanContribMonth === month;
-        let entry = base[ctx.callerName];
+        let entry = base.get(ctx.callerName);
         if (!entry || entry.since !== since) {
             // First own write in this membership. The month's counters already
             // belong to this clan when the member was here before the month began,
@@ -176,7 +178,7 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
             // A continuing member in a new month: both sides restart at 0.
             entry = { since, month, battle: 0, event: 0, mission: 0 };
         }
-        base[ctx.callerName] = entry;
+        base.set(ctx.callerName, entry);
         for (const [rowField, charField] of MEMBER_COUNTER_FIELDS) {
             if (!Object.prototype.hasOwnProperty.call(own, rowField)) continue;
             const storedValue = storedSameMonth ? Math.max(0, Number(prevRow![rowField]) || 0) : 0;
@@ -184,7 +186,7 @@ function applyOwnContribBase(next: ClanBlob, prev: ClanBlob, ctx: ClanContext): 
             own[rowField] = Math.max(storedValue, charValue - (Number(entry[BASE_FIELD[rowField]]) || 0));
         }
     }
-    if (Object.keys(base).length) next.memberContribBase = base;
+    if (base.size) next.memberContribBase = Object.fromEntries(base);
     else delete next.memberContribBase;
 }
 
