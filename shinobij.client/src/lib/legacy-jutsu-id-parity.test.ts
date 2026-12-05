@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { isLegacyJutsuId, LEGACY_JUTSU_ID_PREFIX } from './legacy-jutsu-id.js';
+import { existsSync } from 'node:fs';
+import { isLegacyJutsuId, legacyJutsuArt, LEGACY_JUTSU_ID_PREFIX } from './legacy-jutsu-id.js';
 import { LEGACY_JUTSU_DEFS } from '../data/legacy-jutsu.js';
 import { starterJutsus } from '../data/jutsu.js';
 
@@ -24,6 +25,15 @@ describe('legacy-jutsu-id: prefix test ≡ table membership', () => {
         for (const j of starterJutsus) {
             assert.ok(!isLegacyJutsuId(j.id), `base jutsu ${j.id} would be mistaken for a legacy signature`);
         }
+    });
+
+    it('every signature has a delivered icon at the path derived from its id', () => {
+        for (const { jutsu } of LEGACY_JUTSU_DEFS) {
+            const art = legacyJutsuArt(jutsu.id);
+            assert.equal(jutsu.image, art);
+            assert.ok(existsSync(new URL(`../../public${art}`, import.meta.url)), `${art} is missing`);
+        }
+        assert.equal(legacyJutsuArt('starter-fire-1'), '');
     });
 
     it('rejects non-legacy shapes', () => {

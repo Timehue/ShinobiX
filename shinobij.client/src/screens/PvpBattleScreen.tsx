@@ -118,6 +118,7 @@ import { fetchBountyReceipt, type BountyReceipt } from "../lib/pvp-bounty";
 import { PvpBattleResultPanel, type PvpBattleOutcome } from "../components/PvpBattleResultPanel";
 import { canCancelUnstartedPvpDuel, isCancelledUnstartedPvpDuel, isPvpNoShowForfeit } from "../../../shared/pvp-cancellation";
 import { BASIC_CLEAR_RANGE } from "../../../shared/combat-basic-actions";
+import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 
 // Avatar travel animation. A fighter's marker steps through each hex on the line
 // between its old and new cell (PATH_STEP_MS apart) and CSS-glides each hop, so
@@ -1852,7 +1853,7 @@ export function PvpBattleScreen({
             return {
                 ...jutsu,
                 ...(raw.bloodlineRank ? { bloodlineRank: raw.bloodlineRank } : {}),
-                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || "",
+                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || legacyJutsuArt(jutsu.id),
             };
         })
         : equippedJutsu;

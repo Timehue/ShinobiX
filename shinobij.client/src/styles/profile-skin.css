@@ -2361,6 +2361,12 @@
     background: linear-gradient(90deg, rgba(109, 40, 217, 0.16), rgba(109, 40, 217, 0.03));
 }
 
+.profile-page-card .jutsu-legacy-signature img {
+    flex: none;
+    object-fit: cover;
+    border-radius: 6px;
+}
+
 .profile-page-card .jutsu-legacy-signature span,
 .profile-page-card .jutsu-legacy-signature strong {
     color: #d8b4fe;

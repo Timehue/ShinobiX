@@ -426,6 +426,7 @@ export function JutsuLoadoutPanel({
 
                     {signature && (
                         <div className="jutsu-legacy-signature">
+                            <img src={signature.image} alt="" width={40} height={40} decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                             <span>◆ Legacy Signature</span>
                             <strong>{signature.name}</strong>
                             <small>Always equipped · no loadout slot</small>
