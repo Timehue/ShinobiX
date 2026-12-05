@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { Screen } from "../types/core";
 
 /** Share an optional module's warm-up with its real load, including rejection.
  * Vite skips an already-linked stylesheet on a second factory call even when
@@ -122,12 +123,45 @@ function delay(ms: number): Promise<void> {
     });
 }
 
+const lazyWarmers = new Map<string, () => Promise<unknown>>();
+
+/**
+ * Load the lazy component registered under `key` (see lazyWithRetry's
+ * `warmKeys`) so its first render does not suspend. Returns undefined when no
+ * component is registered under that key.
+ */
+export function warmLazyComponent(key: string): Promise<unknown> | undefined {
+    return lazyWarmers.get(key)?.();
+}
+
 // Mirror React.lazy's own generic exactly so per-screen prop types are
 // preserved at every <Screen /> call site. React types this with
 // ComponentType<any>; matching it keeps the single justified `any`.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyWithRetry<T extends ComponentType<any>>(
     factory: () => Promise<{ default: T }>,
+    warmKeys?: Screen | readonly Screen[],
 ): LazyExoticComponent<T> {
-    return lazy(() => retryDynamicImport(factory));
+    let loaded: { default: T } | undefined;
+    let pending: Promise<{ default: T }> | undefined;
+    const load = () => pending ??= retryDynamicImport(factory).then(
+        (module) => (loaded = module),
+        (err: unknown) => {
+            // Forget the failure so a later render starts its own attempt,
+            // exactly as it did before warming existed.
+            pending = undefined;
+            throw err;
+        },
+    );
+    for (const key of warmKeys === undefined ? [] : [warmKeys].flat()) lazyWarmers.set(key, load);
+    // React.lazy suspends on the first render even when the chunk is already
+    // downloaded, because a native promise never resolves synchronously. The
+    // Screen boundary then shows its "Loading" card for React's fallback
+    // throttle (~0.3 s). Once this component's module has loaded (warmed by
+    // preloadScreen, or an earlier mount), hand React a thenable that settles
+    // synchronously, so lazy() resolves inside the same render and never
+    // suspends.
+    return lazy(() => loaded
+        ? ({ then: (resolve: (module: { default: T }) => void) => resolve(loaded!) } as unknown as Promise<{ default: T }>)
+        : load());
 }

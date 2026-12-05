@@ -89,7 +89,7 @@ test("the World Map beat collapses the banner to a chip that can re-aim the came
     // through the window event the map's focus hook listens for.
     assert.match(coach, /if \(!visitedSector && screen === "worldMap"\) return renderTrailChip\(\);/);
     assert.match(coach, /className="onboarding-coach-banner coach-trail-chip"/);
-    assert.match(coach, /className="coach-trail-chip-find" onClick=\{requestAcademyTrailFocus\}/);
+    assert.match(coach, /\{!awaitingExplore && \(\s*<button type="button" className="coach-trail-chip-find" onClick=\{requestAcademyTrailFocus\}/);
     assert.match(coach, /import \{ requestAcademyTrailFocus \} from "\.\.\/lib\/academy-trail-focus";/);
     // The chip keeps the full coaching line for screen readers.
     assert.match(coach, /coach-trail-chip[\s\S]*?className="coach-guide-sr" aria-live="polite">\{bannerText\}/);
@@ -98,4 +98,18 @@ test("the World Map beat collapses the banner to a chip that can re-aim the came
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.coach-trail-chip-pill[\s\S]*?animation: none/);
     const worldMapZoom = readFileSync(new URL("../lib/use-world-map-zoom.ts", import.meta.url), "utf8");
     assert.match(worldMapZoom, /addEventListener\(ACADEMY_TRAIL_FOCUS_EVENT, onFindTrail\)/);
+});
+
+test("the first sector visit highlights Explore, and pressing it uncovers the trace", () => {
+    // Arriving in a sector used to open the Hollow Gate trace at once, so a new
+    // player never learned what Explore was. Now the coach lights the sector
+    // HUD's real Explore button and the trace waits for that press.
+    assert.match(coach, /const awaitingExplore = step === "sectorReturn" && screen === "worldMap" && currentSector >= 1/);
+    assert.match(coach, /setAcademyExploreCue\(awaitingExplore\)/);
+    assert.match(coach, /addEventListener\(ACADEMY_EXPLORE_EVENT, onExplore\)/);
+    assert.match(coach, /traceSearched,\s*\}\);/);
+    assert.match(coach, /Press Explore to search this sector\./);
+    const hud = readFileSync(new URL("./SectorHud.tsx", import.meta.url), "utf8");
+    assert.match(hud, /const academyCue = useAcademyExploreCue\(\) && present;/);
+    assert.match(hud, /className="sector-hud-explore academy-click-target"[\s\S]*?data-academy-hint="Next · explore" data-academy-autoscroll="true"[\s\S]*?onClick=\{reportAcademyExplore\}/);
 });

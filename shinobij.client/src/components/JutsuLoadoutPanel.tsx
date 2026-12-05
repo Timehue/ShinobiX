@@ -391,6 +391,7 @@ export function JutsuLoadoutPanel({
                             tabIndex={workspaceTab === "collection" ? 0 : -1}
                             className={`${workspaceTab === "collection" ? "is-active" : ""}${academyLoadoutStep && workspaceTab !== "collection" ? " academy-click-target" : ""}`}
                             data-academy-hint={academyLoadoutStep && workspaceTab !== "collection" ? "Next · learned Jutsu" : undefined}
+                            data-academy-autoscroll={academyLoadoutStep && workspaceTab !== "collection" ? "true" : undefined}
                             onKeyDown={handleHorizontalTabKeyDown}
                             onClick={() => setWorkspaceTab("collection")}
                         >
