@@ -23,6 +23,7 @@ import { safeName } from '../_utils.js';
 import { withKvLock } from '../_lock.js';
 import { WAR_VILLAGES } from '../_war-map-sectors.js';
 import { applyClanSuccession, resolveEligibleClanSuccession, type ClanSuccessionRecord } from '../clan/_succession.js';
+import { clanStandingReleasePatch } from '../clan/_member-release.js';
 
 export type PermanentBanRelease = { released: string[]; failures: string[] };
 
@@ -47,6 +48,26 @@ async function handOffFoundedClan(slug: string, out: PermanentBanRelease): Promi
     }, { failClosed: true });
 }
 
+/**
+ * A banned member stays on the roster, but stops holding the clan legendary
+ * blade and their Beast Host turns, so a clanmate who can play gets them.
+ * Under the clan record's lock, like the founder hand-off.
+ */
+async function releaseClanBladeAndHost(slug: string, out: PermanentBanRelease): Promise<void> {
+    const save = await kv.get<{ character?: { clan?: unknown } }>(`save:${slug}`);
+    const clanSlug = clanSlugBare(String(save?.character?.clan ?? ''));
+    if (!clanSlug) return;
+    const clanKey = `save:clan-${clanSlug}`;
+    await withKvLock(clanKey, async () => {
+        const record = await kv.get<Record<string, unknown>>(clanKey);
+        const patch = clanStandingReleasePatch(record, slug);
+        if (!record || !patch) return;
+        await kv.set(clanKey, { ...record, ...patch });
+        if (patch.clanBlade) out.released.push(`clan-blade:${clanSlug}`);
+        if (patch.beastSeal) out.released.push(`clan-beast-host:${clanSlug}`);
+    }, { failClosed: true });
+}
+
 export async function releasePermanentlyBannedStanding(rawName: string): Promise<PermanentBanRelease> {
     const slug = safeName(rawName);
     const out: PermanentBanRelease = { released: [], failures: [] };
@@ -66,6 +87,18 @@ export async function releasePermanentlyBannedStanding(rawName: string): Promise
         }
     });
     await step('clan founder', () => handOffFoundedClan(slug, out));
+    await step('clan standing', () => releaseClanBladeAndHost(slug, out));
+    // The worn clan scroll empties, as on leave and kick. The uses ledger stays,
+    // so a ban lifted on appeal gets the scroll back with the uses it had left.
+    await step('clan scroll', async () => {
+        const { mutatePlayerSave } = await import('../save/_mutate-player-save.js');
+        const { equipmentWithoutClanScroll } = await import('../clan/_clan-scroll-uses.js');
+        const result = await mutatePlayerSave(slug, ({ character }) => {
+            const equipment = equipmentWithoutClanScroll(character);
+            return equipment ? { ok: true, value: true, character: { ...character, equipment } } : { ok: true, value: false, character, write: false };
+        });
+        if (result.ok && result.value) out.released.push('clan-scroll');
+    });
     // A head on someone who can never log in again can never be claimed, so the
     // backers' stakes would sit in escrow for good: refund them, exactly as when
     // the target's account is deleted (each stake once, behind a save receipt).

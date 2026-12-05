@@ -1,0 +1,9 @@
+Asset: Eclipsefang (eclipse-wolf), 9-tail base-form sector walk.
+Canvas: 2160 x 720 px, lossy WebP with alpha.
+Frames: four 540 x 720 px cells in one row, left to right. Frame 1 doubles as idle.
+Facing: left, forward three-quarter.
+Foot anchor: (270, 712) px in each cell, measured from the top left.
+Reference: eclipse-wolf-idle.webp (base painting).
+
+Prompt:
+Paint a world-map walk strip for the original Eclipsefang from the reference. Wide 3:1 transparent canvas with exactly FOUR full-body paintings in one horizontal row, each centered in its own 3:4 cell with a little air between. Same beast and 9 separate, distinctly tipped tails in EVERY pose. Preserve the reference tail fan part for part; keep it compact over the haunches for the narrow frames. Face LEFT in forward three-quarter view, same scale and bottom-center ground line. a measured predatory four-pawed stalk, far and near forepaws exchanging weight, ruff and tail fan trailing. Pose 1 doubles as idle. Pose 2 lifts a limb to pass, pose 3 shifts weight to the opposite side, pose 4 brings the near limb forward to loop into the poised first frame. For a serpent do this through four alternating coil shapes with no limbs. Tail tips follow the motion subtly. Real painted articulated poses for a slow walk in place. All appendages fully within the individual frame. No lettering, floor, shadows, scene, divisions or glow outside the figure.

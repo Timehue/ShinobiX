@@ -7,6 +7,7 @@ import {CLAN_WAR_RULES,clanWarCampaignDay,clanWarOwnValue} from '../../../shared
 import {redactClanWarForViewer,type ClanWar} from './_storage.js';
 import {ClanWarQueueRefusal} from './_campaign-queue.js';
 import {isNpcAccount} from '../../../shared/npc-village-roster.js';
+import {clanRecordBuildingLevel} from '../../../shared/beast-seal.js';
 
 /** Provisions are an explicit, once-per-war-day shared treasury transaction. */
 export async function activateClanWarProvisions(warId:string,playerName:string,now=Date.now()):Promise<Record<string,unknown>> {
@@ -25,7 +26,7 @@ export async function activateClanWarProvisions(warId:string,playerName:string,n
             const character=save?.character as Record<string,unknown>|undefined;
             if(!clan||!clanLeadershipRole(clan,name)||clanBareSlug(String(character?.clan??''))!==clanBareSlug(roster.clan))
                 throw new ClanWarQueueRefusal(403,'Clan leadership must authorize the provision expense.');
-            const scout=Number((clan.upgrades as Record<string,unknown>|undefined)?.scoutNetwork??0);
+            const scout=clanRecordBuildingLevel(clan,'scoutNetwork',now);
             const prior=clanWarOwnValue(war.campaign!.provisions,roster.clan)??[];
             if(prior.some(entry=>entry.day===day))return {war:redactClanWarForViewer(war,roster.clan,name,now,scout),serverNow:now};
             const treasury=clan.treasury as Record<string,unknown>|undefined,balance=Number(treasury?.provisions??0);

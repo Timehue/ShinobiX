@@ -1,6 +1,11 @@
 import { clanBossGuardMultiplier, syncClanBossGuard, clanBossGuardSnapshot, noteClanBossGuardAction, openClanBossGuard, isHuman, clanBossPhasePercent } from '../clan-boss/_combat-guard.js';
 import { petSignatureMastery } from '../../shared/pet-ability-mastery.js';
 import { sealedPetSummonApCost } from '../../shared/pet-summon.js';
+import {
+    CLAN_SPIRIT_FIELD_ROUNDS, CLAN_SPIRIT_MIASMA_POISON_PCT, CLAN_SPIRIT_MIASMA_WEAKEN_PCT, CLAN_SPIRIT_SUMMON_AP,
+    CLAN_SPIRIT_WARD_PCT, CLAN_SPIRIT_WARD_RANGE, clanSpirit, clanSpiritActorId, clanSpiritBaseDamage, clanSpiritHp, clanSpiritVisual,
+} from '../../shared/clan-spirits.js';
+import { CLAN_JUTSU_ID, CLAN_SCROLL_CHARGES_FIELD } from '../../shared/clan-jutsu.js';
 import { clanBossOutcomeLog } from '../../shared/clan-boss-operation.js';
 import { pveSpecialistDamagePercent } from '../../shared/relics.js';
 import { HUNT_AI_POLICY, huntOpeningIsPreparation, pickHuntAiAction } from './_hunt-ai.js';
@@ -130,8 +135,71 @@ export type TowerAction =
     | { actorId: string; type: 'heal'; token?: string }
     | { actorId: string; type: 'cleanse'; token?: string }
     | { actorId: string; type: 'clear'; targetId: string; token?: string }
-    | { actorId: string; type: 'summon'; token?: string }
+    /** With `spiritId`, call a clan spirit (shared/clan-spirits.ts); without, the sealed pet. */
+    | { actorId: string; type: 'summon'; spiritId?: string; token?: string }
+    | { actorId: string; type: 'guard'; targetId: string; token?: string }
     | { actorId: string; type: 'wait'; token?: string };
+
+/** Guard: take the next hit aimed at an adjacent teammate before your next turn. */
+export const GUARD_AP = 30;
+/** Self-cast heals and shields are authored with range 0; cast on a teammate, they reach this far. */
+export const ALLY_SUPPORT_RANGE = 3;
+function allySupportRange(jutsu: JutsuLike): number {
+    return Math.max(ALLY_SUPPORT_RANGE, Number(jutsu.range ?? 0));
+}
+
+/** Ally support and Guard are PvE party features: never between human teams. */
+function coopSession(session: TowerSession): boolean {
+    return session.towerId !== TOWER_PVP_TOWER_ID;
+}
+/** A teammate the caster may heal, shield or guard: alive, same side, not itself. */
+function supportableAlly(session: TowerSession, actor: TowerActor, targetId: string | undefined): TowerActor | null {
+    if (!targetId || targetId === actor.id || !coopSession(session)) return null;
+    const ally = getActor(session, targetId);
+    return ally && ally.hp > 0 && ally.side === actor.side ? ally : null;
+}
+/** Heal and Shield jutsu may be cast on a teammate (deck: "Save your friend"). */
+export function towerJutsuSupportsAlly(jutsu: JutsuLike): boolean {
+    if (!Array.isArray(jutsu.tags)) return false;
+    const names = (jutsu.tags as Array<{ name?: string }>).map(t => (t?.name ? canonicalTagName(t.name) : ''));
+    return (names.includes('Heal') || names.includes('Shield')) && !names.includes('Barrier') && !names.includes('Move');
+}
+/**
+ * A single-target hostile hit on a guarded teammate lands on the guard instead,
+ * if the guard is still alive and still next to them. The guard is spent.
+ */
+function interceptGuardedHit(session: TowerSession, actor: TowerActor, target: TowerActor): TowerActor {
+    if (!coopSession(session) || !hostileSidesFor(actor.side).includes(target.side)) return target;
+    const guard = session.actors.find(a => a.guarding === target.id && a.id !== target.id);
+    if (!guard) return target;
+    if (guard.hp <= 0 || hexDistance(guard.pos, target.pos, session.map.width) > 1) return target;
+    delete guard.guarding;
+    session.log.push(`${guard.name} steps in front of ${target.name} and takes the hit.`);
+    return guard;
+}
+/**
+ * Cast a heal or shield jutsu on a teammate. The caster's stats, tags and AP
+ * drive it exactly as a self-cast would, but it resolves on the teammate's
+ * health, shield and statuses: the caster lends their vitals slots to the
+ * teammate for the one resolve, then takes their own back.
+ */
+function castSupportOnAlly(session: TowerSession, floor: TowerFloor, actor: TowerActor, ally: TowerActor, jutsu: JutsuLike, cost: number): void {
+    const own = { hp: actor.hp, maxHp: actor.maxHp, shield: actor.shield, shieldExpiresAtRound: actor.shieldExpiresAtRound, statuses: actor.statuses };
+    actor.hp = ally.hp; actor.maxHp = ally.maxHp; actor.shield = ally.shield;
+    actor.shieldExpiresAtRound = ally.shieldExpiresAtRound; actor.statuses = ally.statuses;
+    const hpBefore = ally.hp, shieldBefore = ally.shield;
+    try {
+        resolveHit(session, floor, actor, actor, jutsu, cost, true);
+    } finally {
+        ally.hp = Math.min(ally.maxHp, Math.max(1, actor.hp));
+        ally.shield = actor.shield; ally.shieldExpiresAtRound = actor.shieldExpiresAtRound; ally.statuses = actor.statuses;
+        actor.hp = own.hp; actor.maxHp = own.maxHp; actor.shield = own.shield;
+        actor.shieldExpiresAtRound = own.shieldExpiresAtRound; actor.statuses = own.statuses;
+    }
+    const healed = Math.max(0, ally.hp - hpBefore), shielded = Math.max(0, ally.shield - shieldBefore);
+    const parts = [healed ? `${healed} HP` : '', shielded ? `${shielded} shield` : ''].filter(Boolean);
+    session.log.push(`${actor.name} casts it on ${ally.name}${parts.length ? `: +${parts.join(', +')}` : ''}.`);
+}
 
 export type ActionResult = { applied: boolean; reason?: string };
 
@@ -978,6 +1046,19 @@ function nearestOpponent(session: TowerSession, actor: TowerActor): TowerActor |
     return best;
 }
 
+/** The opponent with the least health left (by share of max), nearest first on a tie.
+ *  A boss its objective still shields is passed over while anything else stands. */
+function weakestOpponent(session: TowerSession, actor: TowerActor): TowerActor | undefined {
+    const w = session.map.width;
+    const all = opponentsOf(session, actor);
+    const open = all.filter(o => !objectiveBossDamageLocked(session, o));
+    const pool = open.length ? open : all;
+    const share = (o: TowerActor) => o.maxHp > 0 ? o.hp / o.maxHp : 1;
+    return [...pool].sort((a, b) => share(a) - share(b)
+        || hexDistance(actor.pos, a.pos, w) - hexDistance(actor.pos, b.pos, w)
+        || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+}
+
 // ─── Loadout helpers ─────────────────────────────────────────────────────────
 function actorSpecialty(actor: TowerActor): string {
     const s = String(actor.character.specialty ?? 'Taijutsu');
@@ -1756,6 +1837,8 @@ function resolveHit(
     jutsu: JutsuLike, cost: number, deferWinnerCheck = false, areaCenter?: number, excludeAreaCenter = false,
     areaTiles?: readonly number[], flavorJutsu: JutsuLike = jutsu,
 ): void {
+    // Guard redirects a single-target hit to the teammate guarding the target.
+    if (actor.id !== target.id && jutsuAreaRadius(jutsu, actor, session) === 0) target = interceptGuardedHit(session, actor, target);
     const selfCast = actor.id === target.id;
     // Snapshot before tags resolve: an Overclock cast cannot discount itself, and
     // clearing Lag cannot retroactively erase this action's surcharge.
@@ -2043,7 +2126,8 @@ export function humanHasTowerAction(session: TowerSession, actor: TowerActor, mo
     const openNeighbor = towerNeighbors(actor.pos, w, h).some(tile => !isTileBlocked(session, tile));
     if (mode === 'pve' && session.pendingCompanion
         && session.activeAp >= sealedPetSummonApCost(session.pendingCompanion, actor.character)
-        && !session.actors.some(a => a.id === COMPANION_ACTOR_ID) && openNeighbor) return true;
+        && !session.actors.some(a => a.id === COMPANION_ACTOR_ID) && !ownCompanionOnField(session, actor) && openNeighbor) return true;
+    if (mode === 'pve' && clanSpiritAvailable(session, actor) && session.activeAp >= CLAN_SPIRIT_SUMMON_AP && openNeighbor) return true;
     if (session.actionsThisTurn >= MAX_ACTIONS) return false;
 
     const hostiles = session.actors.filter(target => target.hp > 0
@@ -2057,6 +2141,10 @@ export function humanHasTowerAction(session: TowerSession, actor: TowerActor, mo
     if (canAct(session, HEAL_AP, actor) && actor.chakra >= HEAL_CHAKRA && (actor.cooldowns.basicHeal ?? 0) <= 0) return true;
     if (canAct(session, CLEANSE_AP, actor) && (actor.cooldowns.cleanse ?? 0) <= 0) return true;
     if (canAct(session, CLEAR_AP, actor) && (actor.cooldowns.clear ?? 0) <= 0 && inRange(BASIC_CLEAR_RANGE)) return true;
+    // Guard an adjacent teammate (PvE party fights).
+    if (mode === 'pve' && coopSession(session) && !actor.guarding && canAct(session, GUARD_AP, actor)
+        && session.actors.some(a => a.side === actor.side && a.id !== actor.id && a.hp > 0 && !isCompanionActor(a)
+            && hexDistance(actor.pos, a.pos, w) <= 1 && !session.actors.some(g => g.guarding === a.id))) return true;
     if (mode === 'pve' && session.towerTactics && canAct(session, TOWER_DISRUPT_AP, actor)
         && session.map.features?.some(feature => feature.kind === 'pylon' && feature.tiles[0] != null
             && !session.towerTactics!.disruptedPylons.includes(feature.tiles[0])
@@ -2149,6 +2237,8 @@ function refreshAp(session: TowerSession): void {
     // HP (the mercy floor reads it) and clear the per-turn damage tally. This is
     // the one hook that runs at every turn start (startRound + endTurn).
     if (actor && actor.side === 'enemy') resetPveGuardTurn(session);
+    // A Guard lasts until the guard's own next turn.
+    if (actor?.guarding) delete actor.guarding;
     if (actor) tickCooldowns(actor);
     if (actor && COMBAT_RESOURCES_V2) {
         // combatResourcesV2: the active actor regenerates chakra/stamina at turn start
@@ -2169,6 +2259,54 @@ function refreshAp(session: TowerSession): void {
     }
     session.actionsThisTurn = 0;
 }
+/** The fighter's own pet or spirit, if one is on the board (one per player, owner ruling 2026-12-03). */
+function ownCompanionOnField(session: TowerSession, actor: TowerActor): TowerActor | undefined {
+    return session.actors.find(a => isCompanionActor(a) && a.hp > 0 && a.character.summonerId === actor.id);
+}
+
+/** Can this fighter call a clan spirit right now (ignoring AP)? */
+function clanSpiritAvailable(session: TowerSession, actor: TowerActor): boolean {
+    return coopSession(session)
+        && Number(actor.character.clanSpiritsUntil ?? 0) > 0
+        && actor.character.clanSpiritCalled !== true
+        && !isCompanionActor(actor)
+        && !ownCompanionOnField(session, actor);
+}
+
+/**
+ * Call a clan spirit beside the fighter: once per fight, for CLAN_SPIRIT_SUMMON_AP,
+ * without spending an action slot, like the pet. Only a fighter marked by a won
+ * Summoning Contract may (api/clan/_clan-spirits.ts), never in Tower PvP, and
+ * never while their own pet or spirit is out.
+ */
+function summonClanSpirit(session: TowerSession, actor: TowerActor, spiritId: string): ActionResult {
+    const spirit = clanSpirit(spiritId);
+    if (!spirit) return { applied: false, reason: 'unknown-spirit' };
+    if (!coopSession(session) || Number(actor.character.clanSpiritsUntil ?? 0) <= 0) return { applied: false, reason: 'no-spirits' };
+    if (actor.character.clanSpiritCalled === true) return { applied: false, reason: 'spirit-used' };
+    if (ownCompanionOnField(session, actor)) return { applied: false, reason: 'already-summoned' };
+    if (session.activeAp < CLAN_SPIRIT_SUMMON_AP) return { applied: false, reason: 'insufficient-ap' };
+    const spot = towerNeighbors(actor.pos, session.map.width, session.map.height).find(t => !isTileBlocked(session, t));
+    if (spot === undefined) return { applied: false, reason: 'no-space' };
+    session.activeAp -= CLAN_SPIRIT_SUMMON_AP;
+    const summoned = companionActor({
+        petId: clanSpiritVisual(spirit.id), name: spirit.name,
+        hp: clanSpiritHp(spirit, actor.maxHp), damage: clanSpiritBaseDamage(spirit, actor.character.level),
+        happiness: 100, loyal: true, pveGearId: '',
+        moves: spirit.moves.map(move => ({ ...move })),
+    }, spot, CLAN_SPIRIT_FIELD_ROUNDS);
+    summoned.id = clanSpiritActorId(actor.id);
+    if (session.worldBossEvent) summoned.ownerSlug = actor.ownerSlug;
+    Object.assign(summoned.character, {
+        summonerId: actor.id, clanSpirit: spirit.id, companionRange: spirit.range, companionTargeting: spirit.targeting,
+    });
+    actor.character.clanSpiritCalled = true;
+    session.actors.push(summoned);
+    session.turnQueue.splice(session.activeIndex + 1, 0, summoned.id);
+    session.log.push(`${actor.name} calls ${spirit.name}, ${spirit.title}!`);
+    return { applied: true };
+}
+
 function reviveCompanions(session: TowerSession): void {
     if (session.status !== 'active') return;
     for (const actor of session.actors) {
@@ -2221,6 +2359,7 @@ export function startRound(session: TowerSession): void {
     }
     recordTowerKnockouts(session);
     expireCompanions(session);
+    if (session.map.goalOpensRound && session.round === session.map.goalOpensRound) session.log.push('The exit opens. Reach it!');
     deployPendingEnemyWaves(session);
     refreshObjectiveProgress(session);
     applyFieldRuleAtRoundStart(session);
@@ -2336,6 +2475,8 @@ function squadWinsByObjective(session: TowerSession, floor: TowerFloor): boolean
             // bossId, fall back to a full wipe so a genuine clear is never scored as a loss.
             return session.phaseState.bossId ? bossDead(session) : !isSideAlive(session, 'enemy');
         case 'reach-tile':
+            // A sealed exit (map.goalOpensRound) counts only once it opens.
+            if (session.round < (session.map.goalOpensRound ?? 0)) return false;
             // Robust to spawn-on-goal + (future) displacement: a LIVING squad actor on the
             // goal tile wins, not just one that *moved* there this turn.
             return typeof floor.goalTile === 'number'
@@ -2566,7 +2707,18 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
  * resolver below still owns combat math; rejected actions retain neither a
  * command receipt nor newly initialized origin metadata.
  */
+/** A cast of the Forbidden Scroll's jutsu or a spirit call: one clan scroll use. */
+function isClanScrollUse(action: TowerAction): boolean {
+    return (action.type === 'jutsu' && action.jutsuId === CLAN_JUTSU_ID) || (action.type === 'summon' && !!action.spiritId);
+}
+
 export function applyAction(session: TowerSession, floor: TowerFloor, action: TowerAction, rng: () => number): ActionResult {
+    // Clan scroll uses (owner ruling 2026-12-03): the party start seals the uses
+    // left; a use at zero is refused, and each use counts one down. The action
+    // endpoint debits the save by what was spent (api/clan/_clan-scroll-uses.ts).
+    const scrollUser = isClanScrollUse(action) ? session.actors.find(a => a.id === action.actorId) : undefined;
+    const scrollCharges = scrollUser?.character[CLAN_SCROLL_CHARGES_FIELD];
+    if (typeof scrollCharges === 'number' && scrollCharges <= 0) return { applied: false, reason: 'scroll-spent' };
     const initializedOrigins = prepareWorldBossEffectOrigins(session);
     const guardBefore = clanBossGuardSnapshot(session);
     const hpBefore = new Map(session.actors.map(a => [a.id, a.hp]));
@@ -2576,6 +2728,7 @@ export function applyAction(session: TowerSession, floor: TowerFloor, action: To
         for (const effect of initializedOrigins) Reflect.deleteProperty(effect, 'worldBossOwnerSlug');
         return result;
     }
+    if (scrollUser && typeof scrollCharges === 'number') scrollUser.character[CLAN_SCROLL_CHARGES_FIELD] = scrollCharges - 1;
     const source = session.actors.find(actor => actor.id === action.actorId);
     stampWorldBossEffectOrigins(session, source ? worldBossActorOwner(session, source) : null);
     noteClanBossGuardAction(session, action, guardBefore);
@@ -2599,6 +2752,21 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
     if (actor.hp <= 0) return { applied: false, reason: 'down' };
 
     if (action.type === 'wait') return { applied: true };
+
+    // ── Guard: stand by an adjacent teammate and take the next hit aimed at them ──
+    if (action.type === 'guard') {
+        const ally = supportableAlly(session, actor, action.targetId);
+        if (!ally || isCompanionActor(ally)) return { applied: false, reason: 'no-target' };
+        if (hexDistance(actor.pos, ally.pos, session.map.width) > 1) return { applied: false, reason: 'out-of-range' };
+        if (session.actors.some(a => a.guarding === ally.id && a.id !== actor.id)) return { applied: false, reason: 'already-guarded' };
+        const cost = towerAdjustedApCost(session, actor, GUARD_AP);
+        if (!canAct(session, GUARD_AP)) return { applied: false, reason: 'cannot-act' };
+        actor.guarding = ally.id;
+        session.activeAp = Math.max(0, session.activeAp - cost);
+        session.actionsThisTurn += 1;
+        session.log.push(`${actor.name} guards ${ally.name}.`);
+        return { applied: true };
+    }
 
     if (action.type === 'disrupt') {
         const tactics = session.towerTactics;
@@ -2638,6 +2806,9 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
     // like the Arena, instead of rebuilding the queue mid-turn.
     if (action.type === 'summon') {
         if (isCompanionActor(actor)) return { applied: false, reason: 'companion-cannot-summon' };
+        if (action.spiritId !== undefined) return summonClanSpirit(session, actor, action.spiritId);
+        // One per player: a fighter whose spirit is out cannot also call the pet.
+        if (ownCompanionOnField(session, actor)) return { applied: false, reason: 'already-summoned' };
         const seal = session.pendingCompanion;
         if (!seal) return { applied: false, reason: 'no-companion' };
         const summonAp = sealedPetSummonApCost(seal, actor.character);
@@ -2649,6 +2820,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
         session.activeAp -= summonAp;
         const companion = companionActor(seal, spot);
         if (session.worldBossEvent) companion.ownerSlug = actor.ownerSlug;
+        companion.character.summonerId = actor.id;
         session.actors.push(companion);
         session.pendingCompanion = undefined;
         session.companionUsage = {
@@ -2835,8 +3007,19 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
             if ((actor.cooldowns[action.jutsuId] ?? 0) > 0) return { applied: false, reason: 'on-cooldown' };
             if (ck > 0 && actor.chakra < ck) return { applied: false, reason: 'no-chakra' };
             if (st > 0 && actor.stamina < st) return { applied: false, reason: 'no-stamina' };
+            // A heal or shield jutsu aimed at a teammate lands on them (PvE party fights).
+            // A self-cast aimed at anyone else (older clients send the foe's id) still
+            // resolves on the caster, as it always has.
+            const named = action.targetId && action.targetId !== actor.id ? getActor(session, action.targetId) : undefined;
+            const aimsAtTeammate = !!named && named.side === actor.side;
+            const ally = aimsAtTeammate ? supportableAlly(session, actor, action.targetId) : null;
+            if (aimsAtTeammate) {
+                if (!ally || !towerJutsuSupportsAlly(jSelf)) return { applied: false, reason: 'friendly-fire' };
+                if (hexDistance(actor.pos, ally.pos, session.map.width) > allySupportRange(jSelf)) return { applied: false, reason: 'out-of-range' };
+            }
             if (!canAct(session, cost)) return { applied: false, reason: 'cannot-act' };
-            resolveHit(session, floor, actor, actor, jSelf, cost, true);
+            if (ally) castSupportOnAlly(session, floor, actor, ally, jSelf, cost);
+            else resolveHit(session, floor, actor, actor, jSelf, cost, true);
             actor.chakra = Math.max(0, actor.chakra - ck);
             actor.stamina = Math.max(0, actor.stamina - st);
             spendPoison(session, actor, ck, st, session.round);
@@ -3319,6 +3502,34 @@ function bestSelfUtilityJutsu(session: TowerSession, actor: TowerActor): JutsuLi
         || (String(a.id) < String(b.id) ? -1 : 1))[0];
 }
 
+/**
+ * An AI teammate (an ownerless squad ally, never an AFK human or an enemy)
+ * saves a friend: heal or shield a hurt teammate in range, or guard an adjacent
+ * teammate who is close to falling while foes are near. Null when nothing fits.
+ */
+function aiTeamworkAction(session: TowerSession, actor: TowerActor): TowerAction | null {
+    if (actor.side !== 'squad' || !coopSession(session) || !isAiCombatant(actor) || isCompanionActor(actor)) return null;
+    const w = session.map.width;
+    const mates = session.actors.filter(a => a.side === 'squad' && a.id !== actor.id && a.hp > 0 && !isCompanionActor(a))
+        .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id.localeCompare(b.id));
+    const list = Array.isArray(actor.character.jutsu) ? actor.character.jutsu as JutsuLike[] : [];
+    const support = list.filter(j => j?.id && towerJutsuTargetsSelf(j) && towerJutsuSupportsAlly(j) && aiJutsuReady(session, actor, j));
+    for (const mate of mates) {
+        const frac = mate.hp / mate.maxHp;
+        const inReach = (j: JutsuLike) => hexDistance(actor.pos, mate.pos, w) <= allySupportRange(j);
+        const heal = frac <= 0.5 ? support.find(j => aiTagNames(j).has('Heal') && inReach(j)) : undefined;
+        const shield = frac <= 0.65 && mate.shield < mate.maxHp * 0.12 ? support.find(j => aiTagNames(j).has('Shield') && inReach(j)) : undefined;
+        const pick = heal ?? shield;
+        if (pick?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: pick.id, targetId: mate.id };
+    }
+    if (actor.guarding || actor.hp < actor.maxHp * 0.6 || !canAct(session, GUARD_AP, actor)) return null;
+    const threatened = mates.find(mate => mate.hp < mate.maxHp * 0.35
+        && hexDistance(actor.pos, mate.pos, w) <= 1
+        && !session.actors.some(a => a.guarding === mate.id)
+        && session.actors.some(foe => foe.side === 'enemy' && foe.hp > 0 && hexDistance(foe.pos, mate.pos, w) <= 3));
+    return threatened ? { actorId: actor.id, type: 'guard', targetId: threatened.id } : null;
+}
+
 /** Ground control is aimed at the selected opponent's current tile. */
 function bestGroundJutsu(session: TowerSession, actor: TowerActor, target: TowerActor): JutsuLike | undefined {
     const list = actor.character.jutsu;
@@ -3725,6 +3936,8 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
     if (actor.character.towerGenericAiProfile === 'story-recruit-v1') {
         return pickNoviceRecruitAction(session, actor);
     }
+    const teamwork = aiTeamworkAction(session, actor);
+    if (teamwork) return teamwork;
     // A boss/enemy with an authored aiTargetMode focus-fires by priority; everyone else keeps
     // the nearest-opponent policy → floors that set no targetMode are byte-identical.
     const focusMode = actor.side === 'enemy'
@@ -4030,8 +4243,9 @@ function runCompanionActions(session: TowerSession, floor: TowerFloor, actor: To
     // rather than getting one scripted move.
     let ap = Math.max(0, Number(session.activeAp ?? 0));
     let acted = 0;
+    const reach = Math.max(1, Math.floor(Number(c.companionRange ?? COMPANION_RANGE)) || COMPANION_RANGE);
     while (acted < MAX_ACTIONS && session.status === 'active' && actor.hp > 0) {
-        const target = nearestOpponent(session, actor);
+        const target = c.companionTargeting === 'weakest' ? weakestOpponent(session, actor) : nearestOpponent(session, actor);
         if (!target) break;
         const danger = aiDangerTiles(session, actor);
         // A pet is a field actor, not a disposable projectile. If it begins an action on a
@@ -4056,7 +4270,7 @@ function runCompanionActions(session: TowerSession, floor: TowerFloor, actor: To
             });
         const selfCast = isCompanionSupportMove(move);
         // Out of reach for anything offensive → spend a step closing the distance.
-        if (!selfCast && hexDistance(actor.pos, target.pos, session.map.width) > COMPANION_RANGE) {
+        if (!selfCast && hexDistance(actor.pos, target.pos, session.map.width) > reach) {
             const moveCost = towerAdjustedApCost(session, actor, companionMoveAp(c.companionSpeed, MOVE_AP));
             if (ap < moveCost) break;
             const step = aiSafeStepToward(session, actor, target.pos, danger);
@@ -4130,12 +4344,53 @@ function companionCast(
             session.log.push(`${actor.name}${label} and repositions.`);
             return;
         }
+        case 'ward': {
+            // Clan spirit guardian: shield every teammate within reach (not other summons).
+            const mates = session.actors.filter(a => a.side === actor.side && a.hp > 0 && !isCompanionActor(a)
+                && hexDistance(actor.pos, a.pos, session.map.width) <= CLAN_SPIRIT_WARD_RANGE);
+            for (const mate of mates) {
+                mate.shield = Math.max(Number(mate.shield ?? 0), Math.max(1, Math.floor(mate.maxHp * CLAN_SPIRIT_WARD_PCT / 100)));
+                mate.shieldExpiresAtRound = shieldExpiryForGrant(session.round);
+            }
+            session.log.push(mates.length
+                ? `${actor.name}${label} and shields ${mates.length === 1 ? mates[0]!.name : `${mates.length} allies`} for ${CLAN_SPIRIT_WARD_PCT}% of their health.`
+                : `${actor.name}${label}, but no ally stands close enough.`);
+            return;
+        }
         default: break;
     }
 
     const dealt = companionDealDamage(session, actor, target, move);
     session.log.push(`${actor.name}${label}, dealing ${dealt} damage to ${target.name}.`);
     switch (kind) {
+        case 'twin': {
+            // Clan spirit striker: its ink shadow lands a second hit.
+            if (target.hp > 0) {
+                const second = companionDealDamage(session, actor, target, move);
+                session.log.push(`${actor.name}'s ink shadow strikes again, dealing ${second} damage to ${target.name}.`);
+            }
+            break;
+        }
+        case 'break': {
+            // Clan spirit breaker: the bolt stuns a boss that is charging its strike,
+            // which breaks the charge when tickBossPhases runs below.
+            if (target.hp > 0 && session.bossForms?.charge && target.id === session.phaseState.bossId) {
+                addTowerStatus(target, { name: 'Stun', rounds: 1, kind: 'negative' } as never);
+                session.log.push(`${actor.name}'s bolt cuts through ${target.name}'s charge.`);
+            }
+            break;
+        }
+        case 'miasma': {
+            // Clan spirit poisoner: the dust settles on the target and every enemy beside it.
+            const caught = session.actors.filter(a => a.side === target.side && a.hp > 0
+                && hexDistance(target.pos, a.pos, session.map.width) <= 1);
+            for (const enemy of caught) {
+                addTowerStatus(enemy, { name: 'Poison', rounds, percent: CLAN_SPIRIT_MIASMA_POISON_PCT, kind: 'negative' } as never);
+                addTowerStatus(enemy, { name: 'Decrease Damage Given', rounds, percent: CLAN_SPIRIT_MIASMA_WEAKEN_PCT, kind: 'negative' } as never);
+            }
+            session.log.push(`${actor.name}'s dust poisons and weakens ${caught.length === 1 ? target.name : `${caught.length} enemies`}.`);
+            break;
+        }
         case 'stun': case 'freeze': case 'movelock':
             if (progression && Number(target.character.companionControlImmuneUntil ?? 0) > session.round) {
                 session.log.push(target.name + ' resists repeated companion control.'); break;

@@ -98,7 +98,7 @@ export async function actClanProgram(playerName:string,input:Record<string,unkno
             if(week.claimed[id])return;
             if(proof![id].progress<terms.target)throw new SaveDebitRefusal(409,'This contract needs more verified activity.');
             week.claimed[id]={at:now,contributors:proof![id].contributors};
-            next={...next,...addClanXpServer(Number(current.xp)||0,Number(current.level)||1,terms.clanXp)};
+            next={...next,...addClanXpServer(Number(current.xp)||0,Number(current.level)||1,terms.clanXp,current.hallTier)};
         }else if(input.action==='assign'){
             const target=safeName(String(input.member??name));
             if(!names(current).includes(target))throw new SaveDebitRefusal(400,'Choose a current clanmate.');

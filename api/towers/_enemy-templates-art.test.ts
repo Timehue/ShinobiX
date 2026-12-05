@@ -3,6 +3,7 @@ import test from "node:test";
 import { GROUND_EFFECT_TAGS, canonicalTagName } from "../pvp/_tags";
 import { ENEMY_TEMPLATE_IDS, getEnemyTemplate, requireEnemyTemplate } from "./_enemy-templates";
 import { getSpireFloor, spireBossForFloor, SPIRE_BOSS_VISUALS, SPIRE_MAX_TIER } from "./_spire-catalog";
+import { TAILED_BEASTS } from "../../shared/tailed-beasts";
 
 const PUBLISHED_TOWER_VISUALS = new Set([
     "bandit", "archer", "blocker", "brute", "acolyte", "warden", "ravager", "genin", "revenant", "sovereign",
@@ -10,6 +11,8 @@ const PUBLISHED_TOWER_VISUALS = new Set([
     "stormglass-lancer", "stormglass-marksman", "stormglass-bastion", "stormglass-weaver",
     "thunder-archivist", "stormglass-regent", "tower-scout",
     "clan-boss-oni", "clan-boss-leviathan", "clan-boss-kage", "clan-boss-golem",
+    // The tailed beasts' public portraits (client lib/ai-fight-art resolveTowerEnemyPortrait).
+    ...TAILED_BEASTS.map((beast) => `beast-${beast.id}`),
 ]);
 
 test("every authored enemy template points at a published Tower portrait key", () => {

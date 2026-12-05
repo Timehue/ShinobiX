@@ -4,8 +4,8 @@ import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import {
     CB_ASSAULTS_PER_MEMBER, CB_WEEK_MS, clanBossArchiveKey, clanBossAttemptsLeft,
-    clanBossDamageDealt, clanBossProgressKey, clanBossWeekId, clanSlug,
-    loadClanBossProgress, loadClanBossWeek, newClanBossProgress, rankClanBoss, resolveClanBossDef,
+    clanBossDamageDealt, clanBossProgressKey, clanBossStrengthBonusPct, clanBossWeekId, clanSlug,
+    loadClanBossProgress, loadClanBossWeek, newClanBossProgress, rankClanBoss, resolveClanBossDef, resolveClanBossForClan,
     type ClanBossProgress,
 } from './_storage.js';
 import { loadSectorState } from './_sector-state.js';
@@ -33,13 +33,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const week = await loadClanBossWeek(weekId);
         if (!week || week.endsAt <= now) return res.status(200).json({ ok: true, active: false });
 
-        const boss = resolveClanBossDef(week);
-        if (!boss) return res.status(500).json({ error: 'Clan boss data missing.' });
+        // The week's boss names the shared operation sector; in a beast week
+        // each clan's own beast (resolveClanBossForClan) is what it fights.
+        const weekBoss = resolveClanBossDef(week);
+        if (!weekBoss) return res.status(500).json({ error: 'Clan boss data missing.' });
 
         // Independent plain reads, run together: the sector state, the live
         // standings, and the caller's save (for their clan name).
         const [sectorState, progressList, save] = await Promise.all([
-            loadSectorState(weekId, boss),
+            loadSectorState(weekId, weekBoss),
             // Live standings: scan every clan's progress for the week, rank by composite score.
             (async () => {
                 const progressKeys = await kv.keys(`clan-boss:progress:${weekId}:*`);
@@ -56,15 +58,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // always was: that read lands on the same read-cache snapshot, so the
         // clan's pool and attempts never show older than its rank and score.
         let progress: ClanBossProgress | null = null;
+        let boss = weekBoss;
         let archive: { standings?: Array<{ clanName: string; score: number; killed: boolean; rank: number }> } | null = null;
         if (clanName) {
             [progress, archive] = await Promise.all([
                 (async () => {
-                    const stored = await loadClanBossProgress(weekId, clanName);
+                    const [stored, clanRec] = await Promise.all([
+                        loadClanBossProgress(weekId, clanName),
+                        kv.get<{ members?: Array<unknown>; level?: unknown; hallTier?: unknown }>(`save:clan-${clanSlug(clanName)}`),
+                    ]);
+                    boss = resolveClanBossForClan(week, stored, clanRec) ?? weekBoss;
                     if (stored) return stored;
-                    const clanRec = await kv.get<{ members?: Array<unknown> }>(`save:clan-${clanSlug(clanName)}`);
                     const memberCount = Array.isArray(clanRec?.members) ? clanRec!.members!.length : 1;
-                    return newClanBossProgress(clanName, week, memberCount);
+                    return newClanBossProgress(clanName, week, memberCount, boss.id);
                 })(),
                 // Last week's result for this clan (from the archive) — a "how'd we do" line.
                 kv.get<{ standings?: Array<{ clanName: string; score: number; killed: boolean; rank: number }> }>(clanBossArchiveKey(clanBossWeekId(now - CB_WEEK_MS))),
@@ -87,6 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 myAttemptsLeft: clanBossAttemptsLeft(progress, playerName),
                 rank: myRank?.rank ?? null,
                 score: myRank?.score ?? 0,
+                strengthBonusPct: clanBossStrengthBonusPct(boss.id),
             };
         }
 

@@ -46,7 +46,7 @@ test('every authored form (tower and story) ships its portrait and battle sprite
     const { STORY_KAGE_TRANSFORMATIONS } = await import('../story/_kage-transformations.js');
     const publicDir = resolve(process.cwd(), 'shinobij.client/public'); // tests run from the repo root
     const plans = [...Object.values(TOWER_BOSS_TRANSFORMATIONS), ...Object.values(STORY_KAGE_TRANSFORMATIONS)];
-    assert.equal(plans.length, 7);
+    assert.equal(plans.length, 16, '7 authored forms plus the nine tailed beasts\' rages');
     for (const plan of plans) for (const phase of plan.phases) {
         for (const art of [phase.portrait, phase.sprite]) {
             assert.ok(art, `${plan.id}/${phase.id}: portrait and sprite are authored`);

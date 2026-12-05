@@ -4,6 +4,7 @@ import { sealGatherFind } from './_gather.js';
 import { gatherGroundOrigin } from './_harvest-ground.js';
 import { onlineStore as gatheringPresence } from '../_realtime/online-store.js';
 import { safeLogValue } from '../_safe-log.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { storeWorldExploreAuthority } from './_store-explore-authority.js';
 import { isIncapacitated } from '../_elapsed-state.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -534,6 +535,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // cannot inflate progress.
             await deliverWorldEffect(playerName, { kind: 'intel', requestId, village: pool.village, sector: scoutedSector }, { owner: pool.frame?.owner });
         }
+        // Clan objective bars: every five fresh explores add a point. Deduped by
+        // request id and never throws. A replay is an explore that committed
+        // earlier, so it credits too (a credit lost with the first response
+        // lands now); the request id keeps it to once.
+        const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character?.clan ?? ''), activity: 'explore', eventId: `explore:${requestId}` });
         // New receipt generations can redeliver after an outbox write fails or
         // a process stops between the save commit and delivery. Older receipts
         // lack deduplication proof, so replaying those must not mint a new tick.
@@ -590,7 +596,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     : pool.reservation?.ok
                         ? pool.reservation.view
                         : await readSectorPool(authority.sector, pool.village, Date.now(), pool.frame?.owner).catch(() => undefined);
-            return res.status(200).json({ ok: true, ...result.value, fieldProgress, sectorPool, character: result.character, _saveVersion: result._saveVersion });
+            return res.status(200).json({ ok: true, ...result.value, fieldProgress, sectorPool, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
         } catch (sideEffectError) {
             // The save mutation above has COMMITTED the reward/discovery and its
             // receipt; only the secondary work (durable receipt, field progress,

@@ -5,6 +5,7 @@ import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { cors, safeName } from '../_utils.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import {
@@ -156,7 +157,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }))) {
             return res.status(503).json({ error: 'Dungeon rewards are safe; its Legacy record is pending. Retry the same run.', reason: 'legacy-delivery-pending', retryable: true });
         }
-        return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });
+        // Clan objective bars: a cleared run counts once (the run token dedupes
+        // a replayed settle, which returns alreadyApplied and reaches here too).
+        const clanObjectiveCredit = action === 'settle'
+            ? await creditClanObjective({ player: playerName, activity: 'dungeonClear', eventId: `dungeon:${String(result.value.token)}` })
+            : null;
+        return res.status(200).json({ ok: true, ...result.value, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
         if (error instanceof LockContendedError) {
             return res.status(503).json({ error: 'Your dungeon request is busy. Try again in a moment.', reason: 'busy', retryable: true });

@@ -8,6 +8,8 @@ import { withKvLock } from '../_lock.js';
 import { clanSlugBare } from './_kick-core.js';
 import { applyClanSuccession, resolveEligibleClanSuccession } from './_succession.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { equipmentWithoutClanScroll } from './_clan-scroll-uses.js';
+import { clanStandingReleasePatch } from './_member-release.js';
 
 /*
  * /api/clan/leave — POST only
@@ -80,10 +82,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 // Explicit JSON nulls: dropping the keys makes the save merger
                 // preserve — and therefore resurrect — the stored clan fields.
+                // The clan's scrolls stay with the clan, so the Scroll slot empties too.
+                const equipment = equipmentWithoutClanScroll(character);
                 return {
                     ok: true,
                     value: true,
-                    character: { ...character, clan: null, clanUpgradeLevels: null, clanDoctrine: null, clanFounder: false, guardQueued: false },
+                    character: {
+                        ...character, clan: null, clanUpgradeLevels: null, clanDoctrine: null, clanBeastBoost: null, clanFounder: false, guardQueued: false,
+                        ...(equipment ? { equipment } : {}),
+                    },
                 };
             });
             if (left.ok && left.value) {
@@ -106,6 +113,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             await kv.set(clanSaveKey, {
                 ...clanRec,
+                // A leaver stops holding the clan blade and their Beast Host turns.
+                ...clanStandingReleasePatch(clanRec, playerName),
                 members: next.members,
                 roleOverrides: next.roleOverrides,
                 founderName: next.founderName,

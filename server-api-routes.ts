@@ -190,6 +190,7 @@ import clanWarTilecardsHandler from './api/clan/war/tilecards.js';
 import clanWarPetHandler from './api/clan/war/pet.js';
 import clanWarQueueHandler from './api/clan/war/queue.js';
 import clanProgramHandler from './api/clan/program.js';
+import clanObjectiveHandler from './api/clan/objective.js';
 // Card Clash — free-play PvP (open matchmaking + server-authoritative match)
 import cardClashQueueHandler   from './api/card-clash/queue.js';
 import cardClashChallengeHandler from './api/card-clash/challenge.js';
@@ -663,6 +664,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/clan/war/pet', clanWarPetHandler);
     route('/clan/war/queue', clanWarQueueHandler);
     route('/clan/program',clanProgramHandler);
+    route('/clan/objective',clanObjectiveHandler);
 
     // ─── Card Clash: free-play PvP ─────────────────────────────────────────────────
     route('/card-clash/queue', cardClashQueueHandler);

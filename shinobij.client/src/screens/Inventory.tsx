@@ -1,4 +1,5 @@
 import { questItem } from "../../../shared/quest-items";
+import { ClanScrollSlot } from "../components/ClanScrollSlot";
 import { LEGENDARY_WAR_CRATE_ID } from "../constants/game";
 import { armorReductionForItem, consolidateItemBonuses } from "../lib/equipment";
 import { getAllItems, getItemById } from "../lib/items";
@@ -889,16 +890,6 @@ export function Inventory({
                                             src={equipped.image}
                                             alt={equipped.name}
                                             onError={(e) => { e.currentTarget.style.display = "none"; }}
-                                            style={{
-                                                width: "100%",
-                                                height: "100%",
-                                                objectFit: "contain",
-                                                borderRadius: 4,
-                                                position: "absolute",
-                                                top: 0,
-                                                left: 0,
-                                                padding: 4,
-                                            }}
                                         />
                                     ) : equipped ? (
                                         <span className="equip-slot-initials">{itemInitials(equipped.name)}</span>
@@ -922,25 +913,7 @@ export function Inventory({
                                     )}
 
                                     {equipped && isConsumableSlot && (
-                                        <span
-                                            className="equip-slot-count"
-                                            style={{
-                                                position: "absolute",
-                                                top: 2,
-                                                right: 2,
-                                                zIndex: 2,
-                                                background: "rgba(0,0,0,0.85)",
-                                                color: "#fff",
-                                                border: "1px solid rgba(255,255,255,0.35)",
-                                                borderRadius: 8,
-                                                padding: "0 5px",
-                                                fontSize: "0.7rem",
-                                                fontWeight: "bold",
-                                                lineHeight: "1.35",
-                                            }}
-                                        >
-                                            ×{remaining}
-                                        </span>
+                                        <span className="equip-slot-count">×{remaining}</span>
                                     )}
 
                                     {toolUsesLeft !== null && toolDurability !== null && (
@@ -951,6 +924,7 @@ export function Inventory({
                                 </button>
                             );
                         })}
+                        <ClanScrollSlot character={character} onVersionedCharacter={onVersionedCharacter} />
                     </div>
                 </section>
 

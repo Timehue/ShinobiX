@@ -757,6 +757,9 @@ export type Character = {
     // per-character bonus helpers can apply the doctrine perk (same pattern as
     // clanUpgradeLevels above).
     clanDoctrine?: import("../lib/clan-doctrines").ClanDoctrine;
+    // A sealed tailed beast's building boost, mirrored from the clan record's
+    // beastSeal (server-owned; shared/beast-seal.ts).
+    clanBeastBoost?: { tails: number; until: number } | null;
     lastBankInterestAt?: number;
     dailyTilesExplored?: number;
     dailyMissionsCompleted?: number;

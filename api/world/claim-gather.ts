@@ -9,6 +9,7 @@ import { isCommonGatherId } from '../../shared/gathering.js';
 import { applyGatherClaim } from './_gather.js';
 import { rememberHarvestGround } from './_harvest-ground.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -36,7 +37,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
         if (!result.ok) return res.status(result.status).json({ error: result.error });
         await rememberHarvestGround(playerName,id,sector,result.value.ground);
-        return res.status(200).json({ ok: true, rewards:result.value.rewards,replayed:result.value.replayed, character: result.character, _saveVersion: result._saveVersion });
+        // Clan objective bars: a collected find counts once. Never throws. A
+        // replay is a find collected earlier, so it credits too; the event id
+        // keeps it to once.
+        const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character.clan ?? ''), activity: 'gather', eventId: `gather:${id}` });
+        return res.status(200).json({ ok: true, rewards:result.value.rewards,replayed:result.value.replayed, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
         console.error('[world/claim-gather]', safeLogValue(error));
         return res.status(500).json({ error: 'Your find remains saved. Try collecting it again.' });

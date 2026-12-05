@@ -108,6 +108,20 @@ async function paidAndReleasedBeforeDeployment() {
     return oldReceipt;
 }
 
+test('a pairing whose student left the clan earns no new milestones', async () => {
+    await patchStudent({ clan: 'Another Hall' });
+    const before = await saves();
+    const out = await action('claim');
+    assert.equal(out.status, 403, JSON.stringify(out.body));
+    assert.match(out.body.error, /no longer in the same clan/);
+    assert.deepEqual(await saves(), before, 'neither player is paid');
+    // Back in the same clan, the milestone pays as normal.
+    await patchStudent({ clan: 'History Hall' });
+    const paid = await action('claim');
+    assert.equal(paid.status, 200, JSON.stringify(paid.body));
+    assert.deepEqual(paid.body.milestones, ['academy']);
+});
+
 describe('historical mentor payment repair', { concurrency: false }, () => {
     test('a pair released before #413 cannot replay its paid Academy reward after reassignment', async () => {
         const receipt = await paidAndReleasedBeforeDeployment();

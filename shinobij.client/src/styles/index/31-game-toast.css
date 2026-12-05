@@ -52,6 +52,26 @@
 
 .game-toast-success { border-left-color: var(--gold-400, var(--sj-gold-bright)); }
 .game-toast-info { border-left-color: var(--sky-400, #38bdf8); }
+/* Clan objective reward line (lib/clan-objective-toast.ts): the objective's name as a
+   small gold title over the bars it filled, beside the painted clan-boost emblem. */
+.game-toast-objective {
+    position: relative;
+    padding-left: 58px;
+    border-color: rgba(230, 196, 119, 0.8);
+    border-left-color: var(--gold-400, var(--sj-gold-bright));
+    background: linear-gradient(160deg, rgba(48, 34, 12, 0.97), rgba(19, 24, 40, 0.97));
+}
+.game-toast-objective::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 36px;
+    height: 36px;
+    transform: translateY(-50%);
+    background: url("/ui/clan-icons/clan-boosts-v1.webp") center / contain no-repeat;
+}
+.game-toast-objective::first-line { color: #e8ce85; font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
 @keyframes game-toast-in {
     from { opacity: 0; transform: translateY(8px); }

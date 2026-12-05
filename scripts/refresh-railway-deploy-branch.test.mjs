@@ -80,8 +80,12 @@ function publishLean(t, { mainMovedOn }) {
     const executable = join(root, 'refresh.sh');
     const trace = join(root, 'trace.jsonl');
     writeFileSync(executable, script.replace(/\r\n/g, '\n'));
+    // The limit only has to catch a hang (the 2026-11-17 lazy fetch stalled for
+    // ~10 minutes); the trace assertion below catches any blob fetch whatever
+    // the time. The script takes ~8 s on an idle Windows machine but ran past
+    // 30 s under the full parallel suite, so 30 s failed a working script.
     const output = execFileSync(bash, [executable.replaceAll('\\', '/'), source, 'railway-deploy'], {
-        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 30000,
+        cwd: partial, encoding: 'utf8', windowsHide: true, timeout: 120_000,
         env: { ...process.env, GIT_TRACE2_EVENT: trace.replaceAll('\\', '/'),
             GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null' },
     });

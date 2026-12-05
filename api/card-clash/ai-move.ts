@@ -7,6 +7,7 @@ import { cors } from "../_utils.js";
 import { withKvLock } from "../_lock.js";
 import { mutatePlayerSave } from "../save/_mutate-player-save.js";
 import { recordEconomyTxn } from "../_economy.js";
+import { creditClanObjective, type ClanObjectiveCredit } from "../clan/_objective-credit.js";
 import { bumpLegacyStats, legacyBootstrapBeforeCounterIncrement } from "../_legacy-track.js";
 import {
   CARD_CLASH_AI_MIN_WIN_DURATION_MS,
@@ -108,6 +109,16 @@ type SettleInput = Pick<StoredSession, "playerName" | "createdAt" | "winner" | "
 async function repairCircuitCredit(session: StoredSession, key: string) {
   if (session.settlementMode === 'external' || session.endedBy === 'forfeit' || !session.settledAt || session.settledReward?.result !== 'player') return;
   await recordCircuitPendingVictory(session.playerName, 'cards', { matchId: key, startedAt: session.createdAt, finishedAt: session.settledAt });
+}
+
+/**
+ * Clan objective bars: a win that Legacy counts (not a quick or forfeit win)
+ * counts once per match. The match id dedupes the settled-replay branch.
+ */
+async function creditCardWin(session: StoredSession): Promise<{ clanObjectiveCredit?: ClanObjectiveCredit }> {
+  if (!session.legacyCredit || session.legacyCredit.status === "skipped") return {};
+  const credit = await creditClanObjective({ player: session.playerName, activity: "cardClashWin", eventId: `card-ai:${session.matchId}` });
+  return credit ? { clanObjectiveCredit: credit } : {};
 }
 
 function ensureAiLegacyCredit(session: StoredSession, key: string): boolean {
@@ -436,6 +447,7 @@ async function persistOrSettle(
         session: projectAiMatch(session),
         reward: session.settledReward,
         ...(session.chroniclePointsAwarded ? { chroniclePoints: session.chroniclePointsAwarded } : {}),
+        ...(await creditCardWin(session)),
         ...snapshot,
         ...steps,
       },
@@ -518,6 +530,7 @@ async function persistOrSettle(
       ok: true,
       session: projectAiMatch(session),
       reward: paid.reward,
+      ...(await creditCardWin(session)),
       character: paid.character,
       _saveVersion: paid.saveVersion,
       ...steps,

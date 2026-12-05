@@ -153,7 +153,7 @@ describe("Tower narrow combat composition", () => {
         assert.match(source, /<button key=\{a\.id\} type="button" className="tower-board-actor" onClick=\{\(\) => onTileClick\(a\.pos\)\}/);
         assert.match(source, /const inspectable = mode === "idle" \|\| !myTurn;/,
             "inspection must yield to movement and ground-target aiming");
-        assert.match(source, /const actorActionable = targetable \|\| selfTargetable \|\| inspectable;/);
+        assert.match(source, /const actorActionable = targetable \|\| selfTargetable \|\| allyTargetable \|\| inspectable;/);
         assert.match(source, /tabIndex=\{!busy && actorActionable \? 0 : -1\}/);
         assert.match(source, /aria-hidden=\{busy \|\| !actorActionable\}/);
         assert.match(source, /inert=\{busy \|\| !actorActionable \? true : undefined\}/);

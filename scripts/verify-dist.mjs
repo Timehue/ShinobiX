@@ -116,6 +116,24 @@ const maxHarvestingArtBytes = 407_568;
 // caps", then "they need new sprites as well"), so the headroom left for
 // everything else is unchanged. Delete to drop the allowance.
 const maxBossFormArtBytes = 664_320;
+// 2026-12-02: the nine tailed beasts and the Clan Boss map walk
+// (docs/clan-objectives-plan.md Phase 4, docs/clan-boss-walk-art-brief.md).
+// 36 beast files (portrait, rage portrait, idle and rage idle each, in
+// public/portraits/towers/beasts and public/combat-actors/beasts, 2,276,346 B)
+// and 13 four-frame walk sheets with their .txt specs in public/clan-boss
+// (1,918,472 B). Every file is at most 150 KB and none is in the startup
+// download. The owner ruled each beast gets its own painted art, and for this
+// project said "trim if you can, raise if you have to"; re-encoding painted
+// sheets already at the brief's 150 KB cap could not recover 3.9 MB. Credited
+// exactly, so the headroom left for everything else is unchanged.
+const maxClanBeastArtBytes = 2_276_346 + 1_918_472;
+// 2026-12-03: the four clan spirits (Summoning Contract objective) and the
+// contract's scroll icon, painted from docs/clan-spirits-art-brief.md and
+// approved by the owner: 5 portraits (public/portraits/spirits) plus an idle
+// and a summon plate each (public/combat-actors/spirits), 701,110 B in all.
+// The summon plates were painted on black; they are keyed to alpha (alpha = the
+// brightest channel) at 320 px, so they need no CSS blend. Credited exactly.
+const maxClanSpiritArtBytes = 701_110;
 // 2026-11-08: Cinderhold (the NPC fifth village) adds eight composed sector
 // floors (public/sector-map/s67-s74.webp, each under 205 KB), their eight card
 // thumbnails, the map crest (src/assets/map-landmarks/cinderhold.webp), and new
@@ -227,7 +245,7 @@ const reviewedJourneyArt = [
 ];
 // 85 directional field sheets replace seven pilot sheets (5,855,698 - 611,964 bytes).
 const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
-const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
+const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

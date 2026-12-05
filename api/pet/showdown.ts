@@ -112,6 +112,7 @@ import {
     activeWorldCrisis80Encounter,
     recordWorldCrisis80Defense,
 } from '../world-crisis-80/_state.js';
+import { creditPetDuelWin } from './_pet-duel-objective.js';
 
 /*
  * /api/pet/showdown — POST only. The flagship turn-based pet battle mode.
@@ -1332,6 +1333,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             { sessionId: session.sessionId, at: Date.now(), legacyApplied: true },
                             { ex: PAID_RECEIPT_TTL_SECONDS },
                         ).catch(() => undefined);
+                        // Clan objective bars: the committed paying win, once by its
+                        // session (a replayed finishing turn credits nothing twice).
+                        const clanObjectiveCredit = await creditPetDuelWin(playerName, `pet-showdown:${session.sessionId}`);
+                        if (clanObjectiveCredit) settlement = { ...settlement, clanObjectiveCredit };
                     } else {
                         return res.status(503).json({
                             error: 'The arena win is safe, but its Legacy record is still being sealed. Retry the finishing turn.',

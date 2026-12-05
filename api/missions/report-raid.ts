@@ -200,12 +200,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
         }
         if (!progression.settlement) throw new Error('raid-progression-settlement-missing');
-        return res.status(200).json(progressionBody(
-            progression.settlement,
-            progression.character,
-            progression._saveVersion,
-            progression.replayed,
-        ));
+        return res.status(200).json({
+            ...progressionBody(
+                progression.settlement,
+                progression.character,
+                progression._saveVersion,
+                progression.replayed,
+            ),
+            // What the raid added to the clan objective, for the reward line.
+            ...(progression.clanObjectiveCredit ? { clanObjectiveCredit: progression.clanObjectiveCredit } : {}),
+        });
     } catch (error) {
         console.error('[missions/report-raid]', error);
         return res.status(500).json({ error: 'Internal server error.' });

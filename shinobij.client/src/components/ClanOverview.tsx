@@ -8,14 +8,17 @@ import type {MentorView} from '../lib/clan-mentor';
 import {cwListWars,type CwWar} from '../lib/clan-war-api';
 import {inventoryItemStacks} from '../lib/items';
 import {GameArtIcon} from './GameArtIcon';
+import {ClanObjectiveCard} from './clan/ClanObjectiveCard';
 import {gameConfirm} from './GameAlert';
 import '../styles/clan-overview.css';
 
 type OverviewTab='wars'|'boss'|'mentor'|'missions'|'notices'|'treasury';
 type PendingFund={clan:string;itemId:string;count:number;requestId:string};
-export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersionedCharacter,onClanChanged,canManage}:{
+export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersionedCharacter,onClanChanged,canManage,fight}:{
     character:Character;clan:EnhancedClanData;mentor:MentorView|null;bossAvailable:boolean;onOpen:(tab:OverviewTab)=>void;
     onVersionedCharacter:VersionedCharacterCommit;onClanChanged:()=>Promise<void>;canManage:boolean;
+    /** Passed through to the objective finale fight, as the Boss tab does. */
+    fight?:Pick<Parameters<typeof ClanObjectiveCard>[0],'sharedImages'|'onRecordBattle'|'onInventory'>;
 }){
     const [view,setView]=useState<ClanProgramView|null>(null),[war,setWar]=useState<CwWar|null>(null);
     const [error,setError]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false);
@@ -79,6 +82,7 @@ export function ClanOverview({character,clan,mentor,bossAvailable,onOpen,onVersi
             <button disabled={!bossAvailable} onClick={()=>onOpen('boss')}><GameArtIcon kind="clanBoss" size={32}/><strong>Clan Boss Operations</strong><span>{bossAvailable?'Join clanmates in the ready room':'Operations are temporarily unavailable'}</span></button>
             <button onClick={()=>onOpen('mentor')}><GameArtIcon kind="clanMentor" size={32}/><strong>Mentorship</strong><span>{mentor?.asStudent.sensei?`Your sensei: ${mentor.asStudent.sensei}`:students.length?`${students.length} students · ${claimable} ready for rewards`:'Guide a new member or meet your sensei'}</span></button>
         </div>
+        <ClanObjectiveCard {...fight} character={character} onVersionedCharacter={onVersionedCharacter} clanLevel={clan.level} hallTier={(clan as {hallTier?:unknown}).hallTier}/>
         {clan.notices.find(notice=>notice.pinned)&&<button className="clan-overview-notice" onClick={()=>onOpen('notices')}><strong>Clan orders · {clan.notices.find(notice=>notice.pinned)!.title}</strong><span>Read the notice board</span></button>}
         {error&&<p role="alert" className="clan-overview-error">{error}</p>}
         {!ready&&<p role="status">Loading verified shared goals…</p>}

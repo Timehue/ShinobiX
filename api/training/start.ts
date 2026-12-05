@@ -11,6 +11,7 @@ import { trainingRateTable, trainingTiersFor } from '../_training-config.js';
 import { ACADEMY_LEVEL_FLOORS, grantAcademyLevelFloor } from '../_tutorial-progression.js';
 import { moraleForCharacter, applyMoraleToGain } from '../_war-morale.js';
 import { boostMultiplier } from '../_boost-event.js';
+import { clanBoostMultiplier, combineBoosts } from '../clan/_clan-boost.js';
 import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from '../save/_mutate-player-save.js';
 import { activeTrainingBlocksStart, normalizeActiveTrainingSession, trustedTrainingRewards, TRAINING_TOKEN_TTL_SECONDS } from './_session.js';
 
@@ -229,7 +230,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // base 65 × 2.5 aggregate × 6 rookie × 1.1 war-morale × 2 event
                 // = 2,145 ≤ MAX_SEALED_STAT_GAIN 2,500 (legacy table: 72 → 2,376).
                 // The Training preview runs the same arithmetic (previewTrainingGain).
-                const sealedGain = applyMoraleToGain(trusted.sealedGain, morale.xpMult * eventBoost);
+                // A won Hidden Training Grounds objective boosts this clan's
+                // training. combineBoosts caps event × clan at the event maximum
+                // (×2), so the worst case above still holds.
+                const trainingBoost = combineBoosts(eventBoost, await clanBoostMultiplier(character.clan, 'training', startedAt));
+                const sealedGain = applyMoraleToGain(trusted.sealedGain, morale.xpMult * trainingBoost);
                 const sealedXp = applyMoraleToGain(trusted.sealedXp, morale.xpMult);
                 const bonusPct = trusted.bonusPct;
                 const activeTraining = {

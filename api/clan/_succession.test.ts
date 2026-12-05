@@ -74,6 +74,30 @@ describe('resolveClanSuccession', () => {
         assert.equal(out.kind === 'succeeded' && out.successorSlug, 'rin', 'a real tenure beats an unknown one');
     });
 
+    it('ranks tenure by the server-stamped join time, not the client-written roster field', () => {
+        // Roster rows pass through the clan save validator, so a member can set
+        // their own `joinedAt` to 1. Only memberJoinedAt is stamped by the server.
+        const out = resolveClanSuccession(
+            clan({
+                members: [member('Kaze', 1_000), member('Rin', 2_000), member('Toshi', 1)],
+                memberJoinedAt: { kaze: 1_000, rin: 2_000, toshi: 9_000 },
+            }),
+            'kaze',
+        );
+        assert.equal(out.kind === 'succeeded' && out.successorSlug, 'rin', 'a backdated roster row must not win the tie-break');
+    });
+
+    it('treats a member missing from memberJoinedAt as the newest', () => {
+        const out = resolveClanSuccession(
+            clan({
+                members: [member('Kaze', 1_000), member('Rin', 1), member('Toshi', 3_000)],
+                memberJoinedAt: { kaze: 1_000, toshi: 3_000 },
+            }),
+            'kaze',
+        );
+        assert.equal(out.kind === 'succeeded' && out.successorSlug, 'toshi');
+    });
+
     it('matches a role override keyed by display name or by slug', () => {
         const bySlug = resolveClanSuccession(clan({ roleOverrides: { toshi: 'Leader' } }), 'kaze');
         assert.equal(bySlug.kind === 'succeeded' && bySlug.successorSlug, 'toshi');

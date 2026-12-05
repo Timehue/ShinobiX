@@ -8,6 +8,7 @@ import { worldBossDefinitionForVisual, worldBossDefinitionForGuardVisual } from 
 import { STORY_KAGE_PORTRAITS } from '../../../shared/story-kage-art';
 import { STORY_ROAD_FIGHTS } from '../../../shared/story-road-fights';
 import { narrativeEnemyIdentity } from '../../../shared/narrative-enemy-identity';
+import { isTailedBeastId, tailedBeastArtFor } from '../../../shared/tailed-beast-art';
 
 export type TowerEnemySpriteKey =
     | "bandit"
@@ -83,6 +84,9 @@ export function resolveTowerEnemyPortrait(
 
     const riftPortrait = RIFT_BOSS_PORTRAITS[visual];
     if (riftPortrait) return riftPortrait;
+
+    const beastId = visual.startsWith("beast-") ? visual.slice(6) : "";
+    if (isTailedBeastId(beastId)) return tailedBeastArtFor(beastId).portrait;
 
     const worldBossPortrait = (worldBossDefinitionForVisual(visual) ?? worldBossDefinitionForGuardVisual(visual))?.battlePortrait;
     if (worldBossPortrait) return worldBossPortrait;

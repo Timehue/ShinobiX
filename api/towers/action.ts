@@ -34,6 +34,7 @@ import {
     withTowerSessionMutation,
 } from './_session-mutation.js';
 import { publishTowerSessionKick } from './_realtime.js';
+import { clanScrollChargesSnapshot, debitClanScrollUses } from '../clan/_clan-scroll-uses.js';
 
 function towerActionCommandFingerprint(
     runId: string,
@@ -43,7 +44,7 @@ function towerActionCommandFingerprint(
     const type = String(body.type ?? '');
     const intent: Record<string, unknown> = { runId, actor, type };
     if (type === 'move' || type === 'dash' || type === 'disrupt') intent.tile = Number(body.tile);
-    else if (type === 'attack' || type === 'clear') intent.targetId = String(body.targetId ?? '');
+    else if (type === 'attack' || type === 'clear' || type === 'guard') intent.targetId = String(body.targetId ?? '');
     else if (type === 'jutsu') {
         intent.jutsuId = String(body.jutsuId ?? '');
         if (body.targetId !== undefined) intent.targetId = String(body.targetId);
@@ -53,6 +54,8 @@ function towerActionCommandFingerprint(
         if (body.itemId) intent.itemId = String(body.itemId);
     } else if (type === 'item' && body.itemId) {
         intent.itemId = String(body.itemId);
+    } else if (type === 'summon' && body.spiritId !== undefined) {
+        intent.spiritId = String(body.spiritId);
     }
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');
 }
@@ -267,9 +270,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : type === 'heal' ? { actorId: actor.id, type: 'heal', ...token }
                 : type === 'cleanse' ? { actorId: actor.id, type: 'cleanse', ...token }
                 : type === 'clear' ? { actorId: actor.id, type: 'clear', targetId: String(body.targetId ?? ''), ...token }
-                : type === 'summon' ? { actorId: actor.id, type: 'summon', ...token }
+                : type === 'summon' ? { actorId: actor.id, type: 'summon', ...(body.spiritId !== undefined ? { spiritId: String(body.spiritId).slice(0, 40) } : {}), ...token }
+                : type === 'guard' ? { actorId: actor.id, type: 'guard', targetId: String(body.targetId ?? ''), ...token }
                 : { actorId: actor.id, type: 'wait', ...token };
 
+            const scrollChargesBefore = clanScrollChargesSnapshot(session.actors);
             const contributionBefore = snapshotContributionState(session);
             const worldBossContributionBefore = session.worldBossEvent ? snapshotWorldBossContribution(session) : null;
             const result = applyAction(session, floor, action, rng);
@@ -290,6 +295,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             stampTurnClock(session, now); // (re)start the AFK clock for whoever is up now
             commitTowerActionMetadata(session, command.moveToken, commandFingerprint);
             await writeSession(session);
+            // Clan scroll uses spent by this action come off the saves after the
+            // fight is written, so a failed session write never costs a use (and
+            // a failed save debit after it leaves the player that use for free).
+            // An admin taking a player's turn never spends that player's save.
+            if (!identity.admin) await debitClanScrollUses(session.actors, scrollChargesBefore);
             realtimeSession = session;
             realtimeReason = 'action';
             return { status: 200, body: { applied: true, replayed: false, session, currentVersion: towerActionVersion(session) } };

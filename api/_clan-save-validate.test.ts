@@ -442,7 +442,8 @@ describe('validateClanSaveWrite — wrong-type fields and roster counters (2026-
     });
 
     const month = new Date().toISOString().slice(0, 7);
-    const roster = { name: 'Storm', founderName: 'Kaze', members: [
+    // Long-standing members: their whole month's counters belong to this clan.
+    const roster = { name: 'Storm', founderName: 'Kaze', memberJoinedAt: { akira: 1_000, kaze: 1_000 }, members: [
         { name: 'Akira', battleContrib: 2, eventContrib: 1, missionContrib: 0, level: 20, month },
         { name: 'Kaze', battleContrib: 5, eventContrib: 3, missionContrib: 1, level: 60, month },
     ] };
@@ -466,7 +467,7 @@ describe('validateClanSaveWrite — wrong-type fields and roster counters (2026-
     });
 
     it('refreshes a spaced display name from its own slug-authenticated character only', () => {
-        const prev = { name: 'Storm', founderName: 'Kaze', members: [
+        const prev = { name: 'Storm', founderName: 'Kaze', memberJoinedAt: { akaito: 1_000, othermember: 1_000 }, members: [
             { name: 'Aka Ito', missionContrib: 0, battleContrib: 2, level: 1, month },
             { name: 'Other Member', missionContrib: 3, battleContrib: 4, level: 20, month },
         ] };
@@ -488,6 +489,33 @@ describe('validateClanSaveWrite — wrong-type fields and roster counters (2026-
         assert.ok(added, 'the founder may add a member');
         assert.equal(added.battleContrib, 0);
         assert.equal(added.level, undefined);
+    });
+
+    it('a member who joined mid-month brings none of their earlier counters (clan-hopping)', () => {
+        // A busy month in clan A must not satisfy clan B's counter missions too.
+        const hopper = { level: 30, clanBattleContrib: 40, clanEventContrib: 9, clanMissionContrib: 50, clanContribMonth: month };
+        const added = validateClanSaveWrite(roster, forged([...roster.members, { name: 'Hopper', missionContrib: 999, battleContrib: 999, month }]),
+            { callerName: 'kaze', isAdmin: false }).next;
+        const hopperRow = (rows: unknown) => (rows as Array<Record<string, unknown>>).find((row) => row.name === 'Hopper')!;
+        assert.equal(hopperRow(added.members).month, undefined, 'a leader cannot stamp a month on a row they add');
+
+        const first = validateClanSaveWrite(added, added, { callerName: 'hopper', isAdmin: false, callerCharacter: hopper }).next;
+        assert.equal(hopperRow(first.members).missionContrib, 0);
+        assert.equal(hopperRow(first.members).battleContrib, 0);
+
+        // What they do after joining counts.
+        const later = validateClanSaveWrite(first, first, { callerName: 'hopper', isAdmin: false,
+            callerCharacter: { ...hopper, clanMissionContrib: 53, clanBattleContrib: 41 } }).next;
+        assert.equal(hopperRow(later.members).missionContrib, 3);
+        assert.equal(hopperRow(later.members).battleContrib, 1);
+    });
+
+    it('the counter offsets are server-owned', () => {
+        const forgedBase = { ...roster, memberContribBase: { akira: { since: 1_000, month, battle: -99, event: -99, mission: -99 } } };
+        const callerCharacter = { level: 22, clanBattleContrib: 4, clanEventContrib: 1, clanMissionContrib: 0, clanContribMonth: month };
+        const { next } = validateClanSaveWrite(roster, forgedBase, { ...member, callerCharacter });
+        assert.equal((next.members as Array<Record<string, unknown>>)[0].battleContrib, 4, 'a forged negative offset is ignored');
+        assert.deepEqual((next as Record<string, unknown>).memberContribBase, { akira: { since: 1_000, month, battle: 0, event: 0, mission: 0 } });
     });
 
     it('an authenticated admin may still correct roster numbers by hand', () => {

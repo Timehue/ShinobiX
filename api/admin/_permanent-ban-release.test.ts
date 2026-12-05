@@ -44,7 +44,7 @@ beforeEach(async () => {
     for (const key of await kv.keys('*')) await kv.del(key);
     for (const name of ['kaze', 'rival']) await kv.set(`auth:${name}`, { hash: 'scrypt:owner', salt: name, sessionEpoch: 0 });
     const [home] = WAR_VILLAGES;
-    await kv.set('save:wanderer', save('Wanderer', { clan: 'Storm Petals', inventory: [itemId] }));
+    await kv.set('save:wanderer', save('Wanderer', { clan: 'Storm Petals', inventory: [itemId], equipment: { scroll: 'clan-forbidden-scroll' } }));
     await kv.set('save:kaze', save('Kaze', { clan: 'Storm Petals' }));
     await kv.set('save:rival', save('Rival', { inventory: [itemId] }));
     await kv.set(kageKey(home), { kageSystemUnlocked: true, seatedKage: 'Wanderer', seatedAt: 5, history: [{ kage: 'Wanderer', startedAt: 5 }] });
@@ -85,6 +85,19 @@ describe('banning a player', () => {
             return mget(...keys);
         });
         await assert.rejects(resolveEligibleClanSuccession(clan, 'wanderer'), /ban lookup outage/);
+    });
+    it('skips a roster row whose player has since joined another clan', async () => {
+        const { resolveEligibleClanSuccession } = await import('../clan/_succession.js');
+        const clan = (await kv.get<Obj>('save:clan-stormpetals'))!;
+        // Rival outranks Kaze on tenure but their save now says Night Owls.
+        await kv.set('save:rival', save('Rival', { clan: 'Night Owls' }));
+        await kv.set('save:quiet', save('Quiet', { clan: '' }));
+        const rec = { ...clan, members: [{ name: 'Rival', joinedAt: 1 }, ...clan.members, { name: 'Quiet', joinedAt: 9 }] };
+        const result = await resolveEligibleClanSuccession(rec, 'wanderer');
+        assert.equal(result.kind === 'succeeded' && result.successorSlug, 'kaze');
+        // A save with no clan yet (an accepted join not seen) stays eligible.
+        const onlyQuiet = await resolveEligibleClanSuccession({ ...rec, members: [{ name: 'Wanderer' }, { name: 'Rival' }, { name: 'Quiet' }] }, 'wanderer');
+        assert.equal(onlyQuiet.kind === 'succeeded' && onlyQuiet.successorSlug, 'quiet');
     });
     it('does not give the clan back to an earlier permanently banned founder', async () => {
         const clan = (await kv.get<Obj>('save:clan-stormpetals'))!;
@@ -147,6 +160,8 @@ describe('banning a player', () => {
         const clan = await kv.get<Obj>('save:clan-stormpetals');
         assert.equal(clan?.founderName, 'Kaze', 'the clan goes to the next in line');
         assert.equal(clan?.members.length, 2, 'the banned player stays on the roster, so an appeal needs no rejoin');
+        assert.ok(!(await kv.get<Obj>('save:wanderer'))!.character.equipment?.scroll, 'the worn clan scroll empties');
+        assert.ok(body.released.includes('clan-scroll'));
 
         assert.equal((await kv.get<Obj>(exchange.exchangeListingKey(listing.id)))?.state, 'cancelled');
         assert.deepEqual((await kv.get<Obj>('save:wanderer'))!.character.inventory, [itemId], 'the escrow comes back to the banned save');

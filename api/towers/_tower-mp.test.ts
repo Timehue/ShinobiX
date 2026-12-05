@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { createTowerSession, type TowerActor, type TowerMap } from './_tower-session.js';
 import { startRound } from './_engine.js';
-import { autoPassAfkHumans, stampTurnClock, TURN_AFK_MS } from './_tower-mp.js';
+import { autoPassAfkHumans, isAfkHumanTurnDue, stampTurnClock, TURN_AFK_MS } from './_tower-mp.js';
+import { towerTurnAfkMs } from '../../shared/tower-turn-afk.js';
 
 const MAP: TowerMap = { width: 8, height: 8, blockedTiles: [], hazardTiles: [], objectiveTiles: [] };
 function human(id: string, pos: number): TowerActor {
@@ -35,6 +36,22 @@ describe('Battle Towers co-op AFK auto-pass', () => {
         assert.equal(s.turnQueue[s.activeIndex], 'b', 'advanced to the next human');
         // and b gets a FRESH window (only one absent player passes per call)
         assert.equal(autoPassAfkHumans(s, 1000 + TURN_AFK_MS + 1), false);
+    });
+
+    it('a clan objective finale passes an AFK turn after 60 s; other towers keep 75 s (ruling D6)', () => {
+        assert.equal(TURN_AFK_MS, 75_000);
+        const finale = createTowerSession({ towerId: 'clan-objective', runId: 'cobjf-x', floor: 9100, seed: 1, partySize: 2, map: MAP,
+            actors: [human('a', 0), human('b', 8), enemy('e', 63)], objectiveKind: 'defeat-all', now: 1000 });
+        startRound(finale);
+        stampTurnClock(finale, 1000);
+        assert.equal(isAfkHumanTurnDue(finale, 1000 + 60_000 - 1), false);
+        assert.equal(isAfkHumanTurnDue(finale, 1000 + 60_000), true);
+        const tower = mk([human('a', 0), human('b', 8), enemy('e', 63)]);
+        startRound(tower);
+        stampTurnClock(tower, 1000);
+        assert.equal(isAfkHumanTurnDue(tower, 1000 + 60_000), false, 'ordinary co-op keeps the full 75 s');
+        assert.equal(towerTurnAfkMs('clan-objective'), 60_000);
+        assert.equal(towerTurnAfkMs('t'), 75_000);
     });
 
     it('no-ops when the active actor is AI or the run is done', () => {

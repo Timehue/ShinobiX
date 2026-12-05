@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
-import { kv } from '../_storage.js';
 import { cors, parseJsonBody, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
+import { settleGuardDuty, swapGuardRow } from './_duty.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -20,8 +20,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(403).json({ error: 'Cannot dequeue another player.' });
         }
 
-        await kv.del(`guard:${safeName(name)}`);
-        return res.status(200).json({ ok: true });
+        // Leaving settles the last partial span: the time since the row's last
+        // heartbeat was served on the wall. The row is removed in the same locked
+        // swap, so a heartbeat racing the leave cannot charge that span again.
+        // The level is the row's own, written by the server on queue.
+        const slug = safeName(name);
+        const swapped = await swapGuardRow(slug, null);
+        const clanObjectiveCredit = await settleGuardDuty({
+            slug, level: swapped.previousLevel, now: swapped.now, previousSeen: swapped.previousSeen,
+        }).catch(() => null);
+        return res.status(200).json({ ok: true, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
     } catch (err) {
         console.error('[village-guard/dequeue]', err);
         return res.status(500).json({ error: 'Internal server error.' });

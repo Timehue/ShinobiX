@@ -12,6 +12,7 @@ import { recordEconomyTxn } from '../_economy.js';
 import { rankedArenaWinner, retainSettledRankedArena } from '../_pet-tactics/ranked.js';
 import { TacticsError } from '../_pet-tactics/engine.js';
 import { replayCasualPetDuel, parseDuelInputLog } from './_duel-replay.js';
+import { creditPetDuelWin } from './_pet-duel-objective.js';
 import type { SealedDuelParams } from './_duel-replay.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 import type { WfBuyPolicy, WfDoctrine, WfStance } from '../_pet-sim/pet-warfront-contract.js';
@@ -662,8 +663,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             { ex: PAID_RECEIPT_TTL_SECONDS },
                         ).catch(() => undefined);
                     }
+                    // A paid win's replay credits the clan objective too; the
+                    // receipt id keeps it to once (a credit lost with the first
+                    // response lands now).
+                    const replayCredit = paidMarker ? await creditPetDuelWin(playerName, `pet-casual:${battleToken}`) : null;
                     const replayReceipt = petWitnessReceiptForSettlement(priorCharacter, `pet-casual:${battleToken}`);
                     return res.status(200).json({
+                        ...(replayCredit ? { clanObjectiveCredit: replayCredit } : {}),
                         ok: true,
                         replayed: true,
                         reward: 0,
@@ -1189,6 +1195,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (!legacyDelivered) {
                             return res.status(503).json({ error: 'The ranked result is safe, but its Legacy record is still being sealed. Please retry.' });
                         }
+                        // The winner's clan objective credit, deduped by the match receipt.
+                        await creditPetDuelWin(settlementReceipt.winnerName, `pet-ranked:${matchToken}`);
                     }
                     const replayReceipt = won
                         ? petWitnessReceiptForSettlement(replayCharacter, `pet-ranked:${matchToken}`)
@@ -1238,6 +1246,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         if (!legacyDelivered) {
                             return res.status(503).json({ error: 'The ranked result is safe, but its Legacy record is still being sealed. Please retry.' });
                         }
+                        // The winner's clan objective credit, deduped by the match receipt.
+                        await creditPetDuelWin(structured.winnerName, `pet-ranked:${matchToken}`);
                     }
                     // A lone historical save receipt proves only this side. Do
                     // not promote it to a shared final receipt: that would make a
@@ -1432,12 +1442,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                  if (!legacyDelivered || !resultReceiptWritten) {
                      return res.status(503).json({ error: 'The ranked result is safe, but its settlement records are still being sealed. Please retry.' });
                  }
+                 // The winner's clan objective credit, after both saves committed.
+                 // Deduped by the match receipt, so either side's retry credits once.
+                 const rankedObjectiveCredit = await creditPetDuelWin(winnerName, `pet-ranked:${matchToken}`);
                  const finalSave = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                  const finalChar = characterFromSave(finalSave);
                  if (!finalChar) throw new Error('Ranked result settled, but the authoritative save could not be reloaded.');
                  await retireRankedMatchProof(rankedTokenKey, tok);
                  await cleanupRankedMatchAuthority(matchToken, tok);
                  return res.status(200).json({
+                    ...(rankedObjectiveCredit && winnerName === playerName ? { clanObjectiveCredit: rankedObjectiveCredit } : {}),
                     ok: true,
                     ranked: true,
                     ...(out.rating?.replayed === true ? { replayed: true } : {}),
@@ -1684,6 +1698,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 { at: Date.now(), legacyApplied: true },
                 { ex: PAID_RECEIPT_TTL_SECONDS },
             ).catch(() => undefined);
+            // Clan objective bars: a committed paying pet win, once by its receipt.
+            const clanObjectiveCredit = await creditPetDuelWin(playerName, `pet-casual:${battleToken}`);
+            if (clanObjectiveCredit) result.clanObjectiveCredit = clanObjectiveCredit;
         }
         return res.status(200).json(result);
     } catch (err) {

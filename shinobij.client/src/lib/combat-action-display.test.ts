@@ -198,7 +198,7 @@ describe("combat action affordance parity", () => {
             "invalid-target", "match-not-found", "member-busy", "move-token-conflict", "no-ammo", "no-chakra",
             "no-companion", "no-item", "no-jutsu", "no-space", "no-stamina", "no-target", "no-weapon",
             "not-a-member", "not-adjacent", "not-your-turn", "objective-locked", "occupied", "on-cooldown",
-            "out-of-ammo", "out-of-item", "out-of-range", "rejected", "retreat-sealed", "session-done",
+            "out-of-ammo", "out-of-item", "out-of-range", "rejected", "retreat-sealed", "scroll-spent", "session-done",
             "session-not-active", "stale-version", "turn-expired", "unknown-action",
         ];
         assert.deepEqual([...COMBAT_REJECTION_CODES], canonicalReasons);
