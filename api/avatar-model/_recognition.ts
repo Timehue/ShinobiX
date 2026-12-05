@@ -4,6 +4,11 @@
  *  ask by luck about 0.04% of the time, so three asks keep the gate (owner, 2026-11-30: "Up to 3 asks").
  *  workers/avatar-model/cleanup_sprite.py erases up to this many journals per job. */
 export const RECOGNITION_ASKS = 3;
+/** The recognition pool every new job is sealed with. It lives in code, not in AVATAR_MODEL_RESERVATIONS_JSON, so a
+ *  pool change ships with its pull request (owner, 2026-12-05). scripts/deploy-avatar-worker.ps1 pins the same hash,
+ *  and also carries the previous pool so jobs sealed before a switch still finish. d219230f = the 12 approved decoys
+ *  plus 3 owner-approved chibi (stocky) decoys. */
+export const RECOGNITION_POOL_SHA256 = 'd219230f4fd7a927ade2cc164e8a55f193d1ffde305f65edab7d5f8ddd1e6bb1';
 export type RecognitionPolicy = {model:string; poolSha256:string};
 export type RecognitionOperation = RecognitionPolicy & {nonce:string};
 export type RecognitionReceipt = {

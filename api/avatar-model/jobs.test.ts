@@ -102,7 +102,9 @@ test('admission binds the authenticated portrait, slot, reserved costs and dispa
     assert.equal(job.entitlement.source,'promo');
     assert.equal(job.sourceKey,'avatar-model/private/portraits/'+hash);
     assert.equal(job.recognition.model,'local-vision-fixture');
-    assert.equal(job.recognition.poolSha256,'9'.repeat(64));
+    // The pool comes from code even though the fixture variable names another one (owner, 2026-12-05).
+    const {RECOGNITION_POOL_SHA256}=await import('./_recognition.js');
+    assert.equal(job.recognition.poolSha256,RECOGNITION_POOL_SHA256);
     assert.match(job.recognition.nonce,/^[a-f0-9]{64}$/);
     const {endModelJob} = await import('./_settlement.js');
     // Players cannot cancel (owner, 2026-11-20). A moderator removal ends a job the same way: the month stays used.

@@ -106,11 +106,24 @@ bucket. By default the recognition secret also supplies `OPENAI_API_KEY`.
 Set `SPRITE_OPENAI_SECRET` at deployment to load that key from an existing
 Modal secret in the same environment, for example `openai-secret`.
 Verify public access is
-disabled on the private bucket. The server's `AVATAR_MODEL_RESERVATIONS_JSON.recognition` must
-match the deployed pool hash and model. Deploy the worker before enabling
+disabled on the private bucket. The server's `AVATAR_MODEL_RESERVATIONS_JSON.recognition.model`
+must match the deployed model. The pool hash is pinned in code
+(`api/avatar-model/_recognition.ts` `RECOGNITION_POOL_SHA256`, since 2026-12-05) and in
+`scripts/deploy-avatar-worker.ps1`. Deploy the worker before enabling
 dispatch. Missing configuration fails closed.
 
+**Changing the pool.** Each job is sealed with the pool hash when it starts and runs for about an
+hour, so the worker and the server cannot switch at the same moment. The deploy script also
+carries the previous pool (`$PreviousPoolSha256`, sent as `SPRITE_RECOGNITION_PREVIOUS_POOL_ZIP`
+and `..._SHA256`), and `recognize_sprite` serves each job the exact pool it was sealed with.
+Order: deploy the worker with both pools, then ship the server pin. Once every job sealed with
+the old pool has finished, clear `$PreviousPoolSha256` on a later deploy. All bundles live in
+`%LOCALAPPDATA%\shinobix-avatar-bundles`; never delete that folder.
+
 The pool is a private operator-supplied ZIP, pinned by its complete SHA-256.
+On 2026-12-05 the pool became `d219230f…`: the 12 roster entries of `cf8cce7d…` byte-for-byte
+plus three owner-approved chibi decoys (penguin, dinosaur, piglet) for `stocky-template.json`,
+which turns on the stocky proportion vote for players.
 The locally prepared staging candidate uses 12 exact owner-approved roster
 revisions, four for each of the three supported portrait templates. Its receipt
 is in the release checkout at `.ci-evidence/recognition-pool-approved-roster/receipt.json`.

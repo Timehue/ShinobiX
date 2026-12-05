@@ -452,7 +452,8 @@ test('model admissions and removal notices commit once across two API workers on
             assert.equal(await get('avatar-model:budget:modal:pg-race'), undefined);
             // OpenAI is guarded by the OpenAI account's own limit: admission holds no OpenAI money.
             assert.equal(await get('avatar-model:budget:openai:pg-race'), undefined);
-            assert.equal(job.recognition.poolSha256,'9'.repeat(64));
+            // The pool comes from code, not the variable (owner, 2026-12-05).
+            assert.equal(job.recognition.poolSha256,(await import('./avatar-model/_recognition.js')).RECOGNITION_POOL_SHA256);
             assert.match(job.recognition.nonce,/^[a-f0-9]{64}$/);
             assert.equal(await get('avatar-model:read:' + createHash('sha256').update(readToken).digest('hex')), undefined);
             for (const prefix of ['avatar-model:job:', 'avatar-model:slot:', 'avatar-model:idem:']) {

@@ -117,7 +117,8 @@ test('First Footing gives the exact approach, then advances at the Garrison', as
     await page.getByRole('button', { name: `${site.verb} ${site.name}`, exact: true }).click();
     const panel = page.getByRole('dialog', { name: site.name, exact: true });
     await expect(panel).toBeVisible({ timeout: 90_000 });
-    await panel.locator('.quest-line-card').filter({ hasText: /First Footing/ }).getByRole('button', { name: 'Go in' }).click();
+    // Inside a kept site the enter step reads as a report to its keeper.
+    await panel.locator('.quest-line-card').filter({ hasText: /First Footing/ }).getByRole('button', { name: /^(Go in|Report to )/ }).click();
     await expect(panel.locator('.quest-line-card').filter({ hasText: /First Footing/ }).getByText('Step 3 of 6')).toBeVisible();
 });
 

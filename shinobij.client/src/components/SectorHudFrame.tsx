@@ -11,8 +11,10 @@ type Props = {
     sector: number; present: boolean; biome: Biome; chatName: string;
     weather?: ReactNode; name?: string; region?: string; claimable?: boolean; questHere?: boolean;
     explore: ReactNode; context?: ReactNode; nearby: ReactNode; details: ReactNode;
+    /** Where "Quest step here" leads when the step has its own place in the sector (a quest gathering site); Sector Info otherwise. */
+    onQuestStep?: () => void;
 };
-export function SectorHudFrame({ sector, present, chatName, claimable, questHere, explore, context, nearby, details, ...identity }: Props) {
+export function SectorHudFrame({ sector, present, chatName, claimable, questHere, onQuestStep, explore, context, nearby, details, ...identity }: Props) {
     // Mobile info expands into the scrollable page; desktop uses a sheet.
     const [sheet, setSheet] = useState<'info' | 'chat' | null>(null);
     // The HUD stays mounted across sectors (remounting it was the crossing's
@@ -55,7 +57,7 @@ export function SectorHudFrame({ sector, present, chatName, claimable, questHere
         </div>
         <div className="sector-hud-context">
             {context}
-            {questHere && present && <button type="button" onClick={() => setOpen(true)}>Quest step here</button>}
+            {questHere && present && <button type="button" onClick={() => onQuestStep ? onQuestStep() : setOpen(true)}>Quest step here</button>}
         </div>
         {compact && open && <section id={`${id}-info`} className="sector-hud-inline-info" aria-labelledby={`${id}-info-title`}>
             <header className="sector-hud-panel-heading">

@@ -56,9 +56,13 @@ export function useCoastFigure<T extends HTMLElement>(scale: number, tile: numbe
             // A figure nobody can see (hidden tab, a fight covering the map, scrolled or
             // panned out of the view) draws nothing. Its position is a function of the
             // clock, so it is right again on the first frame after it comes back.
-            if ((motion || moving || figure.current?.stop()) && shown()) frame = requestAnimationFrame(draw);
+            const live = motion || moving || figure.current?.stop();
+            if (live && shown()) frame = requestAnimationFrame(draw);
+            // Off the view, a walking patrol still moves its box twice a second, so it can
+            // walk back into view on a still camera and wake the observer below.
+            else if (motion && !onScreen && !idle) idle = window.setTimeout(() => { idle = 0; if (!frame) draw(performance.now()); }, 500);
         };
-        let onScreen = true;
+        let onScreen = true, idle = 0;
         // The browser already holds frames back in a hidden tab.
         const shown = () => onScreen && !isCoveredByCombat();
         const wake = () => { if (!frame && shown()) draw(performance.now()); };
@@ -72,7 +76,7 @@ export function useCoastFigure<T extends HTMLElement>(scale: number, tile: numbe
         const seen = new IntersectionObserver(entries => { onScreen = entries.at(-1)!.isIntersecting; wake(); }, { rootMargin: '120px' });
         seen.observe(element);
         const stopCover = subscribeCombatCover(wake);
-        return () => { cancelAnimationFrame(frame); observer.disconnect(); seen.disconnect(); stopCover(); };
+        return () => { cancelAnimationFrame(frame); clearTimeout(idle); observer.disconnect(); seen.disconnect(); stopCover(); };
     }, [base, scale, tile, motion, gait]);
     return { anchor, figure, base };
 }

@@ -479,7 +479,7 @@ test('kunai stale settlement replies offer direct recovery without abandoning or
     const state = readResourceGathering(runtime.character().resourceGathering);
     expect(state.receipts).toHaveLength(1); expect(state.receipts[0].id).toBe(id);
     expect(state.attemptsToday).toBe(1); expect(runtime.settlements()).toBe(1);
-    await page.getByRole('button', { name: 'Fish again', exact: true }).click();
+    await page.getByRole('button', { name: 'Fish again · 1 attempt', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Throw kunai', exact: true })).toBeEnabled();
     expect(readResourceGathering(runtime.character().resourceGathering).attemptsToday).toBe(2);
 });
@@ -503,7 +503,7 @@ test('kunai watch mode recovered from status keeps its mode when fishing again',
     allowSettlement = true;
     await expect(page.getByRole('region', { name: 'Fishing result' })).toBeVisible();
     expect(readResourceGathering(runtime.character().resourceGathering).receipts.at(-1)?.id).toBe(id);
-    await page.getByRole('button', { name: 'Fish again', exact: true }).click();
+    await page.getByRole('button', { name: 'Fish again · 1 attempt', exact: true }).click();
     await expect(page.getByText('River technique', { exact: true })).toBeVisible();
     const state = readResourceGathering(runtime.character().resourceGathering);
     expect(state.active?.mode).toBe('relaxed'); expect(state.attemptsToday).toBe(2);
