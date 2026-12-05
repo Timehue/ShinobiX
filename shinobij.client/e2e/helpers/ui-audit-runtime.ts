@@ -182,14 +182,17 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
                     }
                     return json(route, { ok, run: { serverTime, endsAt: runEndsAt, readyAt: runReadyAt } }, ok ? 200 : 409);
                 }
-                const cursor = worldModel.read(body.worldPosition);
-                if (!cursor || body.expectedSequence !== worldSequence) return json(route, { ok: false, reason: 'sequence', sequence: worldSequence, worldPosition: worldCursor,
-                    sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78) }, 409);
-                worldCursor = cursor; worldSequence++;
-                const location = worldModel.location(cursor); save.currentSector = location.sector; save.currentTile = location.tile;
+                // The map's startup read: the server adopts its own cursor, which is not a move.
+                if (body.action !== 'adopt') {
+                    const cursor = worldModel.read(body.worldPosition);
+                    if (!cursor || body.expectedSequence !== worldSequence) return json(route, { ok: false, reason: 'sequence', sequence: worldSequence, worldPosition: worldCursor,
+                        sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78) }, 409);
+                    worldCursor = cursor; worldSequence++;
+                    const location = worldModel.location(cursor); save.currentSector = location.sector; save.currentTile = location.tile;
+                }
             }
             if (!worldCursor || worldModel.location(worldCursor).sector !== Number(save.currentSector)) worldCursor = worldModel.fallback(Number(save.currentSector), Number(save.currentTile ?? 78));
-            return json(route, { ok: true, sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78), sequence: worldSequence,
+            return json(route, { ok: true, adopted: true, sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78), sequence: worldSequence,
                 worldPosition: worldCursor, players: [], run: { serverTime, endsAt: runEndsAt, readyAt: runReadyAt } });
         }
         if (normalizedPath === `/api/save/${accountName.toLowerCase()}`) {

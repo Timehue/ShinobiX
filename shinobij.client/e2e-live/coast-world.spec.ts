@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { test } from './helpers/reconnecting-request';
 import { openWorld, seedWorldActor } from './helpers/world-actor';
 import { uiAuditSave } from '../e2e/helpers/ui-audit-runtime';
+import { isWorldPositionRead } from '../e2e/helpers/world-move-read';
 import { takeCoastTrail } from './helpers/coast-walk';
 import { coastWalkSpace, sectorPositionModel } from '../../api/_coast-walk-space';
 import { coastPatrolsIn } from '../../api/coast/_patrols';
@@ -542,7 +543,8 @@ test.describe('working inside coast buildings', () => {
         let resume!: () => void;
         const delayed = new Promise<void>(resolve => { resume = resolve; });
         await page.route('**/api/player/world-move', async route => {
-            if (route.request().method() === 'GET') await delayed;
+            // Holds the map's startup read (the `adopt` POST) and the peers' GET.
+            if (isWorldPositionRead(route.request())) await delayed;
             await route.continue();
         });
         try {

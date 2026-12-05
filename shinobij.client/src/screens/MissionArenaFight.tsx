@@ -1160,7 +1160,9 @@ export function MissionArenaFight({
     })();
 
     async function send(action: ServerArenaAction) {
-        if (actionInFlightRef.current) return;
+        // A finished fight takes no more commands (an extra click after the
+        // winning blow would only come back as a stale-command error).
+        if (actionInFlightRef.current || session.status === "done") return;
         actionInFlightRef.current = true;
         setBusy(true); setReject(null);
         try {
@@ -1169,7 +1171,9 @@ export function MissionArenaFight({
             if (!res.applied) {
                 // Keep the action armed after a soft rejection so the player can
                 // choose another legal target without finding the card again.
-                setReject(combatRejectionMessage(res.reason));
+                // A click that raced the fight's end is not an error: the result
+                // screen is already on its way, so say nothing.
+                if (res.session.status !== "done") setReject(combatRejectionMessage(res.reason));
             } else {
                 resetTargeting();
                 // Tutorial guidance follows authoritative success, never intent.

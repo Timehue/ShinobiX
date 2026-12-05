@@ -106,6 +106,7 @@ export function AcademyReturnCeremony(props: SharedProps & {
     const rite = academyCeremony(props.character.village);
     const vow = academyVowDefinition(props.character.academyVow);
     const handoff = buildAcademyHandoff({ ...props.character, onboardingStep: "done" });
+    const awakenFirst = handoff?.primary.intent === 'openAwakening';
     const saveAction = async (action: "seal" | "complete", route?: FirstContractRoute): Promise<boolean> => {
         if (saveLock.current) return false;
         saveLock.current = true;
@@ -148,9 +149,14 @@ export function AcademyReturnCeremony(props: SharedProps & {
                         <button type="button" className="asm-primary" autoFocus disabled={saving} onClick={() => { void acceptSeal(); }}>{saving ? "Saving…" : "Accept the Field Seal"}</button>
                         <button type="button" className="asm-skip" onClick={props.onSkip}>Skip Academy</button>
                     </> : <>
-                        <p className="asm-body">Academy tutorial complete. Begin with Step 1 and finish each assignment to unlock the next. We’ll guide you to each destination and show you what to do; your Logbook keeps the whole path visible.</p>
+                        {/* The free awakening is the handoff's real first step,
+                            so it leads as the primary action, not a grey link
+                            under the three route cards. */}
+                        {awakenFirst ? <>
+                            <p className="asm-body">Academy tutorial complete. First, awaken your element at the Awakening Stone. It's free. Then begin your field journal with Step 1; your Logbook keeps the whole path visible.</p>
+                            <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>
+                        </> : <p className="asm-body">Academy tutorial complete. Begin with Step 1 and finish each assignment to unlock the next. We’ll guide you to each destination and show you what to do; your Logbook keeps the whole path visible.</p>}
                         <FirstContractRoutes onChoose={(route) => { void finish(FIRST_CONTRACT_COPY[route].screen, route); }} busy={saving} hasCompanion={props.character.pets.length > 0} />
-                        {handoff?.primary.intent === 'openAwakening' && <button type="button" className="asm-skip" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>}
                         <button type="button" className="asm-skip" disabled={saving} onClick={() => { void finish("village"); }}>Stay in the village for now</button>
                     </>}
                 </div>

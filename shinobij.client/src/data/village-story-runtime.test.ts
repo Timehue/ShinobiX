@@ -70,9 +70,10 @@ for (const [village, chapters] of Object.entries(storylines)) {
         };
         apply("incident");
         apply("logbook");
-        assert.equal(academyStoryMomentFor({ step: "sectorReturn", screen: "worldMap", currentSector: sector, incidentSeen: true, sectorVisited: false }), "fieldTrace");
+        assert.equal(academyStoryMomentFor({ step: "sectorReturn", screen: "worldMap", currentSector: sector, incidentSeen: true, sectorVisited: false, traceSearched: false }), null);
+        assert.equal(academyStoryMomentFor({ step: "sectorReturn", screen: "worldMap", currentSector: sector, incidentSeen: true, sectorVisited: false, traceSearched: true }), "fieldTrace");
         apply("trace");
-        assert.equal(academyStoryMomentFor({ step: "sectorReturn", screen: "village", currentSector: 0, incidentSeen: true, sectorVisited: true }), "returnCeremony");
+        assert.equal(academyStoryMomentFor({ step: "sectorReturn", screen: "village", currentSector: 0, incidentSeen: true, sectorVisited: true, traceSearched: false }), "returnCeremony");
         assert.notEqual(academyCeremony(village).rite, "First Field-Return Rite");
         apply("seal");
         apply("complete");

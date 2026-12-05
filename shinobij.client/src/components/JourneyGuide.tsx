@@ -22,19 +22,20 @@ function readCollapsed(key: string): boolean {
         const stored = localStorage.getItem(key);
         if (stored === "1") return true;
         if (stored === "0") return false;
-        // No saved preference: default COLLAPSED on phones, where the coach
-        // speech bubble already carries the current step + action and the full
-        // roadmap would otherwise overlap it. Expanded by default on desktop.
-        return typeof window !== "undefined" && window.innerWidth <= 800;
+        // No saved preference: default COLLAPSED everywhere. The coach speech
+        // bubble already carries the current step + action, and on desktop the
+        // full roadmap covered half the village on the player's first visit.
+        // The collapsed strip still names the phase and step; "+" expands it.
+        return true;
     } catch {
-        return false;
+        return true;
     }
 }
 
 function writeCollapsed(key: string, collapsed: boolean) {
     try {
-        // Store the explicit choice both ways so it sticks past the mobile
-        // default (an expand on mobile must not re-collapse on the next mount).
+        // Store the explicit choice both ways so it sticks past the collapsed
+        // default (an expand must not re-collapse on the next mount).
         localStorage.setItem(key, collapsed ? "1" : "0");
     } catch {
         // Storage can be disabled; the guide still works for this session.
