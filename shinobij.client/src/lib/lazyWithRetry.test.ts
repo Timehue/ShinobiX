@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { after, before, describe, it } from "node:test";
-import { cacheDynamicImport, retryDynamicImport } from "./lazyWithRetry";
+import { cacheDynamicImport, lazyWithRetry, retryDynamicImport, warmLazyComponent } from "./lazyWithRetry";
 import { isChunkLoadError } from "./chunk-load-recovery";
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -10,6 +10,47 @@ before(() => {
 after(() => {
     if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
     else Reflect.deleteProperty(globalThis, "window");
+});
+
+describe("warmed lazy screens", () => {
+    // React's lazy() keeps its loader in _payload and resolves through _init.
+    // _init throws the pending thenable when the render would suspend.
+    type LazyInternals = { _payload: unknown; _init: (payload: unknown) => unknown };
+    const Screen = () => null;
+
+    it("resolves on the first render once warmed, so the Loading card never shows", async () => {
+        let attempts = 0;
+        const component = lazyWithRetry(async () => {
+            attempts += 1;
+            return { default: Screen };
+        }, ["inventory", "bank"]) as unknown as LazyInternals;
+        await warmLazyComponent("bank");
+        assert.equal(component._init(component._payload), Screen);
+        assert.equal(attempts, 1);
+    });
+
+    it("still suspends when nothing warmed it", () => {
+        const component = lazyWithRetry(async () => ({ default: Screen }), "logbook") as unknown as LazyInternals;
+        assert.throws(() => component._init(component._payload), (thrown: unknown) => typeof (thrown as PromiseLike<unknown>)?.then === "function");
+    });
+
+    it("lets a later render retry after a failed warm-up", async () => {
+        let attempts = 0;
+        const component = lazyWithRetry(async () => {
+            attempts += 1;
+            if (attempts === 1) throw new Error("Unable to preload CSS for /assets/x.css");
+            return { default: Screen };
+        }, "settings") as unknown as LazyInternals;
+        await assert.rejects(warmLazyComponent("settings")!);
+        const pending = (() => { try { component._init(component._payload); } catch (thrown) { return thrown; } })() as Promise<unknown>;
+        await pending;
+        assert.equal(component._init(component._payload), Screen);
+        assert.equal(attempts, 2);
+    });
+
+    it("returns undefined for an unregistered key", () => {
+        assert.equal(warmLazyComponent("warm-test-missing"), undefined);
+    });
 });
 
 describe("lazy screen import recovery", () => {

@@ -1,6 +1,7 @@
 import { SectorHudFrame } from "./SectorHudFrame";
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { sectorGatherLineFor } from '../lib/sector-pool';
+import { reportAcademyExplore, useAcademyExploreCue } from '../lib/academy-explore-cue';
 import { sectorContestLabel } from '../lib/sector-war-engagement';
 import type { SectorPlayerActionState, SectorPlayerIntent } from '../lib/use-sector-player-action';
 import type { SectorRosterState } from '../lib/presence-store';
@@ -33,10 +34,20 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
     const dailyActions = props.dailyExplores;
     const dailyCapped = (dailyActions ?? 0) >= 100;
     const dailyLabel = dailyActions !== undefined ? `Explores: ${dailyActions}/100 daily explores${dailyCapped ? ' · Resets at midnight UTC' : ''}` : undefined;
+    // Academy first sector visit: this press uncovers the foxfire trace (the
+    // coach's story moment) instead of rolling a real explore, so it spends no
+    // daily explore and cannot start an ambush in the middle of the tutorial.
+    const academyCue = useAcademyExploreCue() && present;
 
     return <><SectorHudFrame sector={sector} present={present} biome={biome} chatName={chatName}
         claimable={props.contract?.claimable} questHere={props.questHere}
-        explore={<button type="button" className="sector-hud-explore" data-sector-explore=""
+        explore={academyCue
+            ? <button type="button" className="sector-hud-explore academy-click-target" data-sector-explore=""
+                    data-academy-hint="Next · explore" data-academy-autoscroll="true"
+                    aria-label="Explore" onClick={reportAcademyExplore}>
+                    <span>Explore</span>
+                    <small aria-hidden="true">Search this sector</small></button>
+            : <button type="button" className="sector-hud-explore" data-sector-explore=""
                     aria-label={gatherDepleted ? 'Find richer ground' : 'Explore'}
                     aria-description={dailyLabel}
                     disabled={!gatherDepleted && (!present || dailyCapped || props.exploreBusy)} onClick={gatherDepleted ? onFindRicherGround : onExplore}>

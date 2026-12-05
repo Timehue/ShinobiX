@@ -39,6 +39,19 @@ export function nearbyWorldPlayers(viewer: OnlinePlayer) {
         .map(({ player, position }) => ({ ...toPlayerRecord(player), worldPosition: position, movementSequence: player.movementSeq ?? 0 }));
 }
 
+/**
+ * Map startup in one round trip. The client used to read the server cursor (GET) and then
+ * post that same cursor back to adopt it, which starts the speed clock. This does both on
+ * the server, from the server's own record: the request carries no position or sequence,
+ * and the adoption still goes through the same gate as every step.
+ */
+export async function adoptWorldPosition(name: string) {
+    const player = onlineStore.get(name);
+    if (!player) return { ok: false as const, reason: 'offline' };
+    const { worldPosition, sequence } = worldMovementSnapshot(player);
+    return applyWorldMovement(name, { worldPosition, expectedSequence: sequence });
+}
+
 /** Both transports use this authority boundary. Only zone changes mint a durable lease. */
 export async function applyWorldMovement(name: string, payload: unknown) {
     const player = onlineStore.get(name);

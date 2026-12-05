@@ -37,6 +37,7 @@
  */
 import type { Screen } from "../types/core";
 import { isStoryContentVillage } from "./story-content-contract";
+import { warmLazyComponent } from "./lazyWithRetry";
 
 // nav Screen name → the module App.tsx lazy-loads that screen from. Only the
 // screens reachable from the nav menus are listed; anything else is a no-op.
@@ -98,6 +99,15 @@ export function preloadScreen(screen: Screen, storyVillage?: string): void {
         // Start the validated payload beside the screen chunk. Import and fetch
         // dedupe with the eventual Suspense read; neither blocks other routes.
         void import("./story-content-loader").then(({ preloadStoryContent }) => preloadStoryContent(storyVillage)).catch(() => undefined);
+    }
+    // Load App's lazy component itself (registered with lazyWithRetry's
+    // warmKeys), so its first render resolves synchronously instead of
+    // flashing the "Loading" card. This covers every keyed screen, including
+    // ones with no entry below; a repeat call shares the first load.
+    try {
+        void warmLazyComponent(screen)?.catch(() => undefined);
+    } catch {
+        /* best-effort */
     }
     const load = SCREEN_PRELOADERS[screen];
     if (!load || preloadPromises.has(screen)) return;

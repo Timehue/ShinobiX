@@ -301,11 +301,13 @@ for (const [index, content] of contents.entries()) {
         await retry.click();
         await expect(result.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
         await result.getByRole('button', { name: 'Continue', exact: true }).click();
-        // This accelerated fixture qualifies for the next chapter. Dismiss it
-        // through the supported reader action before opening completed stories.
-        await expect(page.locator('.cvn-root')).toBeVisible();
-        await page.locator('.cvn-root').getByRole('button', { name: 'Skip', exact: true }).click();
+        // This accelerated fixture qualifies for the next chapter, but story
+        // pacing holds it: auto scenes no longer chain on the screen where the
+        // last one closed, and a held scene opens only back at the village or
+        // Central Hub, never over the Story Hall archive.
+        await expect(page.locator('.cvn-root')).toHaveCount(0);
         await page.getByRole('button', { name: 'Enter Story Hall', exact: true }).click();
+        await expect(page.locator('.cvn-root')).toHaveCount(0);
         const entry = page.locator('.story-archive-entry').filter({ hasText: content.chapters[0].title });
         await expect(entry).toBeVisible();
         await entry.locator('.story-archive-toggle').click();

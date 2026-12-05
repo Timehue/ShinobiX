@@ -64,7 +64,9 @@ export type AcademyStoryMomentId = "sparOmen" | "fieldTrace" | "returnCeremony";
  * One source of truth for the three authored interruptions in the Academy path.
  * Keeping this pure makes the important negative cases explicit: opening the
  * World Map at the village (sector 0) is not a field discovery, and reaching a
- * sector does not count until the player acknowledges the trace.
+ * sector does not count until the player acknowledges the trace. Arriving is
+ * not enough either: the trace waits until the player presses Explore there
+ * (`traceSearched`), so the first sector visit teaches the Explore button.
  */
 export function academyStoryMomentFor({
     step,
@@ -72,16 +74,18 @@ export function academyStoryMomentFor({
     currentSector,
     incidentSeen,
     sectorVisited,
+    traceSearched,
 }: {
     step: CanonicalOnboardingStep;
     screen: Screen;
     currentSector: number;
     incidentSeen: boolean;
     sectorVisited: boolean;
+    traceSearched: boolean;
 }): AcademyStoryMomentId | null {
     if (step === "cafeteria" && !incidentSeen) return "sparOmen";
     if (step !== "sectorReturn") return null;
-    if (screen === "worldMap" && currentSector >= 1 && !sectorVisited) return "fieldTrace";
+    if (screen === "worldMap" && currentSector >= 1 && !sectorVisited && traceSearched) return "fieldTrace";
     if (screen === "village" && sectorVisited) return "returnCeremony";
     return null;
 }

@@ -1649,15 +1649,20 @@ const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES
 // Tempest Crown, the wider Warden burst and pet cast origins measure 9,997,066 B with the CI
 // build settings, 1,183 B above the prior ceiling. Owner-approved 2 KiB step (2026-12-04).
 const TEMPEST_CROWN_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 2 * 1024;
+// Academy tutorial + first session (#199, with one-round-trip sector arrival) measures
+// 10,002,754 B with the CI build settings, 4,823 B above the prior ceiling; Clan
+// Objectives (#198) needs about 2.4 KB more. Owner-approved 8 KiB step covering both
+// (2026-12-04), after the tutorial's startup-chunk split was removed.
+const FIRST_SESSION_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 8 * 1024;
 // 2026-12-01 CLAN OBJECTIVES (docs/clan-objectives-plan.md, Phase 1): the objective card on
 // the Clan Hall Overview (three bars, donations, contributor board, finale lobby and fight).
 // With the production settings it adds 8,555 B (9,985,736 B against 9,981,547 B) after a
 // 4.3 KB trim: the server sends the display text so the card imports no catalog, and its
 // CSS uses short class names. All of it loads with the Clan Hall; the startup graph does
 // not change. The owner approved "Raise cap ~8 KiB" (CLAN_OBJECTIVES). Revert to drop it.
-// Merged with main (Building Activities, Keeper's Path, Tempest Crown), the clan steps
-// stack on TEMPEST_CROWN, the last step main landed first from the same base.
-const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Merged with main (Building Activities, Keeper's Path, Tempest Crown, First Session), the
+// clan steps stack on FIRST_SESSION, the last step main landed first from the same base.
+const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = FIRST_SESSION_JS_CSS_FAIL_BYTES + 8 * 1024;
 // 2026-12-02 CLAN OBJECTIVES Phases 2-3: the Legendary Blade panel, Guard and ally
 // heal/shield in the tower command bar, the clan jutsu and the inventory Scroll slot
 // (components/ClanScrollSlot.tsx). With the production settings they came to about 3.5 KB
@@ -1709,8 +1714,11 @@ const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL
 // clan passes. CI's production build (PR #198, run 47458833640) then read 10,032,079 B,
 // 2,495 B more than that local build and 1,892 B over a 4 KiB step, so the step is
 // 7 KiB, about 1.2 KB of margin over the CI reading. Same owner rule (CLAN_SPIRITS).
-// Revert to drop it.
-const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 7 * 1024;
+// Merged again with main's First Session step (#199), which the clan chain now stacks on,
+// the local build read 10,034,832 B (about 10,037,330 B on CI). Stacking on First Session
+// carried its full 8 KiB, more than the merge needed, so this step came DOWN from 7 KiB to
+// 4.5 KiB, leaving about 1.5 KB over the expected CI reading. Revert to drop it.
+const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 4608;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1720,7 +1728,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
-    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES,
+    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, FIRST_SESSION_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
