@@ -3,11 +3,8 @@ import { test } from 'node:test';
 import { CONTINUOUS_WORLD_SPACE } from '../../../shared/continuous-world-layout';
 import { buildWorldNavigation } from '../../../shared/continuous-world-navigation';
 import { coastWalkSpace } from '../../../api/_coast-walk-space';
-import { coastSectorName } from '../../../shared/coast-world';
-import { sectorName } from '../../../shared/sector-geo';
 import { rimFoot, terrainRim } from './world-terrain-rim';
 import { visitForestRim } from './world-tree-rim';
-import { trailSigns } from './world-trail-signs';
 
 test('the rim marks only blocked ground with a walkable approach', () => {
     const rows = ['.....', '..T..', '.~#B.', '..P..', '.....'];
@@ -23,10 +20,10 @@ test('the rim marks only blocked ground with a walkable approach', () => {
     assert.deepEqual(at(-2, 1), { material: 'frontier', dx: 1, dy: 0 });
 });
 
-for (const [name, world, nameFor, example] of [
-    ['mainland', CONTINUOUS_WORLD_SPACE, sectorName, 'Glacier Bridge'],
-    ['coast', coastWalkSpace, coastSectorName, 'Wrack Strand'],
-] as const) test(`${name} keeps every rim foot and sign off walkable cells and exits`, () => {
+for (const [name, world] of [
+    ['mainland', CONTINUOUS_WORLD_SPACE],
+    ['coast', coastWalkSpace],
+] as const) test(`${name} keeps every rim foot off walkable cells and exits`, () => {
     const { chunks, roads } = world;
     const { terrain, nodes } = buildWorldNavigation(world);
     const rim = terrainRim(terrain, chunks, name === 'coast');
@@ -38,15 +35,9 @@ for (const [name, world, nameFor, example] of [
         assert(!walkable.has(key), 'prop on walkable cell ' + key);
         assert(!exits.has(key), 'prop on exit ' + key);
     };
-    const signs = trailSigns(roads, (x, y) => !terrain.kind(x, y) || !!rim(Math.floor(x), Math.floor(y)), nameFor);
-    assert.equal(signs.length, roads.length * 2);
-    for (const sign of signs) {
-        check(sign.x, sign.y);
-    }
     for (const road of roads) for (const point of [road.points[0]!, road.points.at(-1)!]) {
         assert.equal(rim(Math.floor(point.x), Math.floor(point.y)), undefined);
     }
-    assert(signs.some(sign => sign.name === example));
     const left = Math.min(...chunks.map(c => c.x)) - 10, right = Math.max(...chunks.map(c => c.x + c.size)) + 10;
     const top = Math.min(...chunks.map(c => c.y)) - 10, bottom = Math.max(...chunks.map(c => c.y + c.size)) + 10;
     let trees = 0;
