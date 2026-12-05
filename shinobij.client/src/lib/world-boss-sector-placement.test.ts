@@ -83,11 +83,14 @@ test("wherever the boss stops, its tap area never reaches over a painted buildin
     const shelter = worldBossGround(3, candidate => isWalkableTile(3, candidate)).footprint(125);
     assert.deepEqual(shelter, [125], "the boss below the shelter keeps only its feet");
     for (const sector of PLAYABLE) {
-        const mask = sectorFloorLayout(sector)?.mask ?? [];
+        const layout = sectorFloorLayout(sector);
+        const mask = layout?.mask ?? [];
         const ground = worldBossGround(sector, candidate => isWalkableTile(sector, candidate));
         for (let tile = 0; tile < 144; tile += 1) {
             for (const tap of ground.footprint(tile)) {
                 assert.notEqual(mask[Math.floor(tap / 12)]?.[tap % 12], "B", `sector ${sector}: the boss at ${tile} takes the taps for the building on ${tap}`);
+                assert.notEqual(mask[Math.floor(tap / 12)]?.[tap % 12], "P", `sector ${sector}: the boss at ${tile} claims palisade tile ${tap}`);
+                assert.notEqual(tap, layout?.village?.approach, `sector ${sector}: the boss at ${tile} claims the village entrance`);
             }
         }
     }

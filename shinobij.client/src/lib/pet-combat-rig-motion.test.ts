@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { createPetCombatRigMotion } from './pet-combat-rig-motion';
+import { createPetMouthTracker, petCastModelName, calibratePetMouth } from './pet-mouth-anchor';
 
 async function rig(id: string, folder = 'roster') {
     const bytes=await readFile(new URL(`../../public/pet-models/${folder}/${id}.glb`,import.meta.url));
@@ -19,6 +20,51 @@ async function rig(id: string, folder = 'roster') {
     return loader.parseAsync(output.buffer.slice(output.byteOffset,output.byteOffset+output.byteLength),'');
 }
 const frame = {motion:'idle' as const,timeline:1,delta:1/60,phase:.75,galloping:false,locomotion:false,wingPhase:null as number|null,breath:1,lookYaw:0,contact:false};
+
+test('Vermillion Suzaku breathes from its beak throughout its authored attack', async () => {
+    const { scene: model, animations } = await rig('mythic-5');
+    const scene = new THREE.Scene();
+    model.name = petCastModelName('suzaku');
+    scene.add(model);
+    const tracker = createPetMouthTracker();
+    const mixer = new THREE.AnimationMixer(model);
+    const clip = THREE.AnimationClip.findByName(animations, 'attack')!;
+    mixer.clipAction(clip).play();
+    const head = model.getObjectByName('head')!;
+    const samples: THREE.Vector3[] = [];
+    for (const phase of [.1, .4, .7]) {
+        mixer.setTime(clip.duration * phase);
+        scene.updateMatrixWorld(true);
+        const beak = tracker(scene, 'suzaku', 1, 0, 1)!.clone();
+        assert.ok(beak.z > head.getWorldPosition(new THREE.Vector3()).z, 'origin is forward of the head joint');
+        samples.push(beak);
+    }
+    assert.ok(samples[0]!.distanceTo(samples[2]!) > 0.001, 'origin follows the casting pose');
+});
+
+test('reviewed pets cast from their facial landmarks through a change of target', async () => {
+    for (const [id, releaseHeight] of [['standard-13', .38], ['rare-39', .76], ['legendary-20', .61], ['rare-47', .34]] as const) {
+        const {scene: surface} = await rig(id);
+        // Mounted as the pet renderer mounts it (root > body > scale > surface),
+        // already turned to face a target, and calibrated from outside.
+        const scene = new THREE.Scene(), fighter = new THREE.Group(), root = new THREE.Group(), body = new THREE.Group(), fit = new THREE.Group();
+        fighter.name = petCastModelName(id);
+        root.rotation.y = .7;
+        fit.add(surface); body.add(fit); root.add(body); fighter.add(root);
+        scene.add(fighter);
+        calibratePetMouth(fighter, 0, id);
+        scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(surface, true);
+        const sample = createPetMouthTracker();
+        const front = sample(scene, id, 1, 0, 1)!.clone();
+        assert.ok(Math.abs((front.y - box.min.y) / (box.max.y - box.min.y) - releaseHeight) < .025, id + ' release height');
+        fighter.rotation.y = Math.PI;
+        fighter.position.set(3, 0, -4);
+        scene.updateMatrixWorld(true);
+        const turned = sample(scene, id, 2, 1, 0)!;
+        assert.ok(turned.distanceTo(fighter.localToWorld(front)) < .0001, id + ' must track the same facial landmark');
+    }
+});
 
 test('actual Pine Owl baked middle wings are preserved through 10 dodge cycles and defeat', async () => {
     const gltf=await rig('standard-10'), mixer=new THREE.AnimationMixer(gltf.scene);

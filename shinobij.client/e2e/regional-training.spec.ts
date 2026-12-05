@@ -3,7 +3,7 @@ import {mkdirSync} from 'node:fs';
 import {installUiAuditRuntime,uiAuditSave} from './helpers/ui-audit-runtime';
 import {quietRoadCooldowns} from '../e2e-live/helpers/quiet-road';
 import {lifeActorsAt,lifeSceneView,parseLifeState} from '../../shared/sector-life';
-import {LIFE_TRAINING_LINES} from '../../shared/sector-life-routines';
+import {LIFE_ROAD_CREWS,LIFE_TRAINING_LINES} from '../../shared/sector-life-routines';
 import {WORLD_DAY_MS,WORLD_HOUR_MS} from '../../shared/world-clock';
 import {isWalkableTile} from '../../shared/sector-walk-mask';
 type Pose={col:number;row:number;visible:boolean;activity:string|undefined};
@@ -19,7 +19,9 @@ for(const mode of ['drill','rain','cached shift'] as const)test(`Ashen training 
     const motion=pair[0].motion!,practice=pair[0].cyclePhases!.find(phase=>phase.activity==='Practising footwork')!.at;
     const cycle=motion.start+Math.ceil((base-motion.start)/motion.repeat!)*motion.repeat!,now=cycle+practice+1000;
     await page.clock.install({time:new Date(now)});await page.clock.setFixedTime(now);
-    const save=uiAuditSave();save.currentSector=9;save.currentTile=75;
+    const crew=LIFE_ROAD_CREWS[9]!;
+    const save=uiAuditSave();save.currentSector=9;save.currentTile=crew.meeting[0]+1;
+    expect(isWalkableTile(9,save.currentTile)).toBe(true);
     save.character={...save.character,starterCardsClaimed:true,village:'Frostfang Village',wandererCooldowns:quietRoadCooldowns([9],now)};
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let weather='clear',offline=false;const errors:string[]=[],mutations:string[]=[];page.on('pageerror',error=>errors.push(error.message));
@@ -48,7 +50,13 @@ for(const mode of ['drill','rain','cached shift'] as const)test(`Ashen training 
     if(mode==='drill'){
         const rows:number[]=[];for(let i=0;i<7;i++){
             await page.clock.runFor(3000);const p=await read();rows.push(p[0].row);
-            for(let j=0;j<2;j++){expect(Math.abs(p[j].col-(j?1:2))).toBeLessThan(.05);expect(p[j].row).toBeGreaterThanOrEqual(4.98);expect(p[j].row).toBeLessThanOrEqual(6.02);expect(p[j].visible).toBe(true);}
+            for(const [j,drillTile] of crew.training!.entries()){
+                const drillRow=Math.floor(drillTile/12),restRow=Math.floor(crew.meeting[j]/12);
+                expect(Math.abs(p[j].col-drillTile%12)).toBeLessThan(.05);
+                expect(p[j].row).toBeGreaterThanOrEqual(Math.min(drillRow,restRow)-.02);
+                expect(p[j].row).toBeLessThanOrEqual(Math.max(drillRow,restRow)+.02);
+                expect(p[j].visible).toBe(true);
+            }
             expect(Math.abs(p[0].row-p[1].row)).toBeLessThan(.05);
         }
         expect(Math.max(...rows)-Math.min(...rows)).toBeGreaterThan(.85);

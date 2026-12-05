@@ -22,7 +22,7 @@ export function validateSectorLayouts(layouts) {
         assert.ok(l, `Missing ${place.id}`);
         assert.equal(l.sector, place.id); assert.equal(l.biome, place.biome);
         assert.equal(l.mask.length, 12);
-        l.mask.forEach(row => assert.match(row, /^[.=~#TB]{12}$/));
+        l.mask.forEach(row => assert.match(row, l.village ? /^[.=~#TBP]{12}$/ : /^[.=~#TB]{12}$/));
         const mask = l.mask.join(''), open = [...mask].flatMap((c, n) => '.='.includes(c) ? [n] : []);
         // Standing road-place buildings (shared/sector-buildings.ts `building`) are
         // placed on the painting, not painted into it. The painting keeps its own
@@ -38,7 +38,11 @@ export function validateSectorLayouts(layouts) {
             const unsited = [...mask].flatMap((c, n) => c === 'B' && !sited.has(n) ? [n] : []);
             assert.deepEqual(unsited, structures, `Building tiles in ${place.id} must match the registry`);
         }
-        const blocked = 144 - open.length - structures.length;
+        // P marks the village palisade. The terrain budget covers the landscape
+        // and houses, while the enclosure has its own limit and gate-route tests.
+        const palisadeTiles = [...mask].filter(cell => cell === 'P').length;
+        assert.ok(palisadeTiles <= 40, `Oversized village perimeter in sector ${place.id}`);
+        const blocked = 144 - open.length - structures.length - palisadeTiles;
         assert.ok(blocked >= 14 && blocked <= 43, `Sector ${place.id}: ${blocked} blocked`);
         assert.ok(!signatures.has(mask), `Duplicated sector ${place.id}`); signatures.add(mask);
         for (const n of open) assert.ok(pathInMask(l.mask, open[0], n), `Disconnected ${place.id}:${n}`);

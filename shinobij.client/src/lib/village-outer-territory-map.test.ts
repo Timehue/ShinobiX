@@ -18,16 +18,24 @@ test("every village outer territory shows its gate compound, including rival vis
         const url = villageOuterTerritoryMapUrl(village, outskirtsSector + 4);
         assert.equal(villageOuterTerritoryMapSector(village, outskirtsSector + 4), outskirtsSector);
         assert.equal(url, sectorFloorImage(outskirtsSector), village);
-        assert.equal(sectorFloorLayout(outskirtsSector)?.village?.name, village);
+        const layout = sectorFloorLayout(outskirtsSector);
+        assert.ok(layout?.village);
+        assert.equal(layout.village.name, village);
         const pathname = url.split('?')[0];
         assert.equal(pathname, `/sector-map/s${compoundArtKeys[village]}.webp`);
         assert.equal(existsSync(new URL(`../../public${pathname}`, import.meta.url)), true, `${village}: ${url}`);
         // The target village owns the artwork even when gameplay uses another sector.
         assert.equal(villageOuterTerritoryMapUrl(village, 99), url);
         const arrival = nearestWalkableTile(outskirtsSector, 78);
-        assert.equal(isWalkableTile(outskirtsSector, 78), false, 'compound roof is blocked');
+        const roofs = [...layout.mask.join('')].flatMap((cell, tile) => cell === 'B' ? [tile] : []);
+        assert.ok(roofs.length > 1, `${village}: the settlement has multiple roof tiles`);
+        for (const tile of roofs) {
+            assert.equal(isWalkableTile(outskirtsSector, tile), false, `${village}: roof tile ${tile} is blocked`);
+            const restored = nearestWalkableTile(outskirtsSector, tile);
+            assert.ok(walkPath(outskirtsSector, restored, layout.village.approach), `${village}: a save under roof ${tile} recovers on a path to the gate`);
+        }
         assert.equal(isWalkableTile(outskirtsSector, arrival), true);
-        assert.ok(walkPath(outskirtsSector, arrival, sectorFloorLayout(outskirtsSector)!.village!.approach), `${village}: arrival reaches the gate`);
+        assert.ok(walkPath(outskirtsSector, arrival, layout.village.approach), `${village}: arrival reaches the gate`);
     }
 });
 

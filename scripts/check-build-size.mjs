@@ -1646,6 +1646,9 @@ const HEADROOM_PASS_TRIM_BYTES = 10_000;
 const BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES = ROSTER_DELTA_JS_CSS_FAIL_BYTES + 6 * 1024;
 // Keeper's Path game mode: the owner-approved 8 KiB step (see the 2026-12-03 note above).
 const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Tempest Crown, the wider Warden burst and pet cast origins measure 9,997,066 B with the CI
+// build settings, 1,183 B above the prior ceiling. Owner-approved 2 KiB step (2026-12-04).
+const TEMPEST_CROWN_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 2 * 1024;
 // Owner-approved 2026-12-04 ("trim what you can then raise the cap"). The Elemental
 // Relic Dungeons (docs/elemental-relic-dungeons-plan.md) add the element-aware dungeon
 // map, the card and pet room flows, the five Wardens' forms, their VN lines and portrait
@@ -1653,8 +1656,9 @@ const KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES = BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES
 // shared/elemental-dungeon-keys.ts kept the dungeon catalog out of the item tables and
 // the pet worker, which saved 802 B, so a local build reads 10,003,344 B, 7,461 B over.
 // The production env reads about 2 KB above a local build. Allow 10 KiB. The startup
-// gzip gate is unchanged. Revert this line to drop it.
-const ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES = KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES + 10 * 1024;
+// gzip gate is unchanged. Both steps were measured from the Keeper's Path ceiling, so
+// this one stacks on the Tempest Crown step. Revert this line to drop it.
+const ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES = TEMPEST_CROWN_JS_CSS_FAIL_BYTES + 10 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1664,7 +1668,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     COAST_JS_CSS_FAIL_BYTES, COAST_QUESTS_JS_CSS_FAIL_BYTES, COAST_SCREENS_JS_CSS_FAIL_BYTES, COAST_WORKS_ADMIN_JS_CSS_FAIL_BYTES,
     COAST_FIGURES_JS_CSS_FAIL_BYTES, COAST_REPLAY_SCORE_JS_CSS_FAIL_BYTES, COAST_ACHIEVEMENT_JS_CSS_FAIL_BYTES, COAST_PEOPLE_JS_CSS_FAIL_BYTES, COAST_STREET_AND_HALLS_JS_CSS_FAIL_BYTES, COAST_TOWN_JS_CSS_FAIL_BYTES, COAST_CLUES_JS_CSS_FAIL_BYTES,
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
-    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES,
+    KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

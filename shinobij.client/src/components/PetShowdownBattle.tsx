@@ -48,6 +48,7 @@ import { useShowdownPointGeometry } from "./use-showdown-point-geometry";
 import { petBloomEnabled } from "../lib/pet-coliseum-flag";
 import * as THREE from "three";
 import { PetModel3D, DEFAULT_PET_MODEL_FRAME, type PetModelFrame } from "./PetModel3D";
+import { calibratePetMouth, petCastModelName } from "../lib/pet-mouth-anchor";
 import { PetCollarAura } from './PetCollarAura';
 import { petModelVariantSurface } from '../lib/pet-visual-variant';
 import type { PetModelSurfaceTreatment } from '../lib/pet-model-surface';
@@ -1205,6 +1206,14 @@ function ArrivalReady({ id, notify }: { id: string; notify: (id: string) => void
     return null;
 }
 
+/** Calibrates cast origins from outside the reviewed pet renderer. It sits
+ * before the model so its frame hook sees each new rig before the mixer does. */
+function PetMouthCalibration({ model }: { model: PetCombatModelConfig }) {
+    const ref = useRef<THREE.Group>(null);
+    useFrame(() => { if (ref.current?.parent) calibratePetMouth(ref.current.parent, model.yawOffset, model.visualId); });
+    return <group ref={ref} />;
+}
+
 function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
     info: FighterSlotInfo;
     displayHp: number;
@@ -1704,7 +1713,8 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                             visibly larger than a standard. Purely visual; the
                             reticle, rings and popups are siblings and keep
                             their shared scale. */}
-                        <group scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
+                        <group name={petCastModelName(info.view.id)} scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
+                            <PetMouthCalibration model={info.model} />
                             <PetModel3D config={info.model} frame={frame} element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} />
                             {!ko && info.collarId && <PetCollarAura collarId={info.collarId} timeline={timeline} haloVisible={quality.id !== 'low'} />}
                         </group>
