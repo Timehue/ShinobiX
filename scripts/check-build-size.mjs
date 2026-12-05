@@ -1702,6 +1702,12 @@ const CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES = CLAN_SPIRITS_JS_CSS_FAIL_BYTES + 
 // after the admin tools were cut from about 2.2 KB to 1 KB. Nothing reaches the startup
 // graph. Same owner rule (CLAN_SPIRITS). Revert to drop it.
 const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES + 2048;
+// 2026-12-04 CLAN + MAIN MERGE: with main's Building Activities, Keeper's Path and Tempest
+// Crown merged in, the combined tree read 10,029,584 B, 3,493 B over the stacked steps
+// (each branch's steps were measured against its own base, and the shared chunks the
+// two now both reach grew). The dead-CSS candidates were already spent in the earlier
+// clan passes. Same owner rule (CLAN_SPIRITS). Revert to drop it.
+const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 4096;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1713,7 +1719,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
-    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

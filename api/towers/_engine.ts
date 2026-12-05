@@ -1838,7 +1838,7 @@ function resolveHit(
     areaTiles?: readonly number[], flavorJutsu: JutsuLike = jutsu,
 ): void {
     // Guard redirects a single-target hit to the teammate guarding the target.
-    if (actor.id !== target.id && jutsuAreaRadius(jutsu) === 0) target = interceptGuardedHit(session, actor, target);
+    if (actor.id !== target.id && jutsuAreaRadius(jutsu, actor, session) === 0) target = interceptGuardedHit(session, actor, target);
     const selfCast = actor.id === target.id;
     // Snapshot before tags resolve: an Overclock cast cannot discount itself, and
     // clearing Lag cannot retroactively erase this action's surcharge.
