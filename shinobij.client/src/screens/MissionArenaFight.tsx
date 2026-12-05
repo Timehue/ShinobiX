@@ -329,7 +329,11 @@ export function MissionArenaFight({
     // the footprint it would leave there. Hover-only by nature — see
     // `hittingTargets` for the affordance that survives on touch.
     const [hoverTile, setHoverTile] = useState<number | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [sending, setBusy] = useState(false);
+    // The mount re-read below can replace the opening session, and that resets any armed card.
+    // Until it lands, the actions are not ready, so they stay disabled instead of eating a first click.
+    const [synced, setSynced] = useState(false);
+    const busy = sending || !synced;
     const [reject, setReject] = useState<string | null>(null);
     const actionInFlightRef = useRef(false);
     const settledRef = useRef(false);
@@ -754,10 +758,14 @@ export function MissionArenaFight({
     // Reconnect: always pull the latest revision once after mounting.
     useEffect(() => {
         let alive = true;
+        const ready = () => { if (alive) setSynced(true); };
+        // A slow or failed read must not lock the fight: the opening session is still playable.
+        const fallback = window.setTimeout(ready, 4000);
         transport.fetchState(runId, me)
             .then(next => { if (alive) adoptAuthoritativeSession(next); })
-            .catch(() => {});
-        return () => { alive = false; };
+            .catch(() => {})
+            .finally(ready);
+        return () => { alive = false; window.clearTimeout(fallback); };
     }, [runId, me, transport, adoptAuthoritativeSession]);
 
     // While it is NOT our turn, poll so we see the enemy's moves and learn the
@@ -1402,7 +1410,7 @@ export function MissionArenaFight({
     })();
     const academyClickStep = !academyCoachOpen && !academyGuideJutsu && !inspectedJutsu ? academyNextStep : null;
     const academyPrompt = !academyGuideEnabled ? "Academy jutsu lessons paused."
-        : busy ? "Resolving your action…"
+        : sending ? "Resolving your action…"
         : !myTurn ? "Watch the dummy’s turn. Your AP refills next turn."
         : reject || targetingHint || academyNextStep?.description || coachBand;
     function closeAcademyGuide() {
@@ -1509,7 +1517,9 @@ export function MissionArenaFight({
                         </div>
                         {myTurn && !done && coach !== "academySpar" ? (
                             <CombatRoundTimer
-                                active={myTurn && !done}
+                                // The transformation scene blocks the controls, so it must not spend the turn:
+                                // the countdown holds at full until the player resumes (or the scene replays after a reconnect).
+                                active={myTurn && !done && !bossFormReveal.pending}
                                 resetSignal={session.round * 100 + session.actionsThisTurn}
                                 seconds={Math.round(transport.turnTimeoutMs / 1000)}
                                 onExpire={() => { if (myTurn) void send({ type: "wait" }); }}
@@ -1872,7 +1882,9 @@ export function MissionArenaFight({
                                                         {art && <img src={art} alt={item.name} draggable={false} />}
                                                     </span>
                                                     <span className="combat-jutsu-name">{item.name}</span>
-                                                    <span className="combat-jutsu-info">{ap} AP | R{range}{thrown ? ` | ×${left === Infinity ? "∞" : left}` : ""}</span>
+                                                        {/* The remaining cooldown on the card itself, as PvP and the Tower show it,
+                                                        so touch players see it without the tooltip. */}
+                                                    <span className="combat-jutsu-info">{ap} AP | R{range}{thrown ? ` | ×${left === Infinity ? "∞" : left}` : ""}{onCd ? ` | CD ${cd}` : ""}</span>
                                                 </CombatHotkeyButton>
                                             </div>
                                         );

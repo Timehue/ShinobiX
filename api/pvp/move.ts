@@ -2464,7 +2464,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (moveTag && plan.targetTile !== undefined) {
                     const destTile = plan.targetTile;
                     const movedSelf = paySpendPoison({ ...me, pos: destTile, chakra: Math.max(0, me.chakra - jChakraCost), stamina: Math.max(0, me.stamina - jStaminaCost) });
-                    lines.push(`${me.name} dashes to hex ${destTile}.`);
+                    // Same 1-based label the grid shows ("Tile 56"), not the 0-based index.
+                    lines.push(`${me.name} dashes to Tile ${destTile + 1}.`);
                     if (plan.createsGroundEffect && plan.groundKind === 'occupant') {
                         result = layOccupantTile(movedSelf, destTile);
                         break;

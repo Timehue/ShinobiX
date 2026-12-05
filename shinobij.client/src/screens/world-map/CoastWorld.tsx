@@ -237,7 +237,17 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const atlasGoals = atlasOpen ? coastAtlasGoals(quests) : null;
     const avatar = resolveOwnAvatar(character, sharedImages);
-    const questPanel = <QuestLinesPanel playerName={character.name} mode="sector" sector={sector} onVersionedCharacter={onVersionedCharacter} onLoaded={setQuests} refreshKey={questKey} character={character} sharedImages={sharedImages} />;
+    const questPanel = (keeper?: { name: string; site: string }) => <QuestLinesPanel playerName={character.name} mode="sector" sector={sector} onVersionedCharacter={onVersionedCharacter} onLoaded={setQuests} refreshKey={questKey} character={character} sharedImages={sharedImages} keeper={keeper} />;
+    // The keeper who works this site's counter, by name ("Orito"): the site's own hand-in is a report to them.
+    const keeperOf = (target: CoastSite) => {
+        const name = quests?.coast.figures?.find(figure => figure.site === target.id && figure.room && !figure.boss)?.label.split(",")[0];
+        return name ? { name, site: target.name } : undefined;
+    };
+    // A one-room site names its room ("Enter the writing room") so it cannot be mistaken for the quest hand-in.
+    const roomLabel = (target: CoastSite) => {
+        const title = target.floors?.length === 1 ? target.floors[0].title : "";
+        return title.startsWith(target.name + " ") ? "Enter the " + title.slice(target.name.length + 1) : "Enter " + target.name;
+    };
 
     if (!world || !layout) {
         return (
@@ -284,6 +294,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     /** True where a quest can be taken or moved on: a whole sector for the atlas, or one site in the sector the player stands in. */
     const questHere = (at: number, siteId?: string) => !!quests?.coast.places?.some(place => place.sector === at && (!siteId || place.site === siteId));
 
+    // A gather step's own site here (Wrack Strand's strand for the Cord): "Quest step here" opens that site,
+    // whose quest button credits the step, not Sector Info, whose ordinary node would not.
+    const questGatherSite = layout.sites.find(entry => quests?.sites.some(q => q.id === entry.id && q.sector === sector
+        &&quests.lines.some(line => line.id === q.questId && line.state === "active" && line.stage?.kind === "gather")));
     const statusLine = <p className="coast-world-status" role="status">{busy ? `${busy.label}…` : status}</p>;
     const questMark = <GameArtIcon kind="scroll" size={28} className="coast-quest-mark" title="A quest has something for you here" />;
     const clanPanel = <CoastClanPanel ground={ground} key={sector} plot={site?.id === "saltstair-plot-108"}
@@ -421,6 +435,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                         weather={layout.contestable && !areas ? (ground.lands.error ? "Weather unavailable" : "Reading weather…") :
                             <CoastWeather sector={sector} biome={layout.biome} area={area} />}
                         name={layout.name} region={world.regions[region - 1]} questHere={questHere(sector)}
+                        onQuestStep={questGatherSite && !busy ? () => visit(questGatherSite) : undefined}
                         explore={<CoastExplore key={sector} character={character} sector={sector} commit={onVersionedCharacter} disabled={!!busy} />}
                         nearby={<CoastNearby sector={sector} name={character.name} village={character.village} images={sharedImages} present={present}
                             attack={busy ? undefined : sectorAttackPlayer}
@@ -435,7 +450,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             {statusLine}</>}
                         details={<div className="coast-side">
                             {layout.contestable && !site && clanPanel}
-                            {!site && questPanel}
+                            {!site && questPanel()}
                             <section>
                                 <h3>Places</h3>
                                 <div className="coast-list">
@@ -475,7 +490,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             <p>{site.description}</p>
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
-                            {!!site.floors?.length && <button type="button" onClick={() => setView("room")}>Enter {site.name}</button>}
+                            {!!site.floors?.length && <button type="button" onClick={() => setView("room")}>{roomLabel(site)}</button>}
                             {isPlot(site.id) && clanPanel}
                             {site.id === "saltstair-plot-108" && <button type="button" onClick={() => setView("plans")}>View building plans</button>}
                             {site.gather && (questSite ? (
@@ -486,7 +501,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                 </div>
                             ) : <p className="hint">Story materials become available when a quest sends you here.</p>)}
                             {siteNode && <button type="button" disabled={!!busy} onClick={() => workNode(siteNode)}>{WORK[siteNode.activity]} {siteNode.name}</button>}
-                            {questPanel}
+                            {questPanel(keeperOf(site))}
                             {site.boat && <section><h4>The boatwright’s crew</h4><p>The crew needs binding fibre from Wrack Strand (102), ore from Splitstone Seam (103), and fish from Needle Shoal (104). The net mender at the shoal can use a second pair of hands.</p><button type="button" onClick={openRack}>Visit the net rack</button></section>}
                             {boatAt(site) && <button type="button" disabled={!!busy} onClick={() => { setSiteId(null); void travel(HOME_HARBOR_SECTOR, "Sailing home"); }}><img className="coast-slip-boat" src={boatArt} alt="" />Sail home to the Western Piers</button>}
                             {statusLine}

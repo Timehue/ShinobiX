@@ -6,10 +6,11 @@ import type { Character } from '../types/character';
 import { gatheringToolArtwork } from '../lib/gathering-tool-art';
 
 const EMPTY_TOOL = { mining: 'tool-basic-pickaxe', fishing: 'tool-basic-fishing-pole', harvesting: 'tool-basic-harvest-kama' } as const;
-const AGAIN = { mining: 'Mine again', fishing: 'Fish again', harvesting: 'Reap again' } as const;
+// Retry starts the next attempt at once, so it names the attempt it spends like the first-attempt buttons.
+const AGAIN = { mining: 'Mine again · 1 attempt', fishing: 'Fish again · 1 attempt', harvesting: 'Reap again · 1 attempt' } as const;
 
-export function GatheringResult({ character, receipt, node, requiredSkill = 1, charges, today, busy, onBack, onAgain }: {
-    character: Character; receipt: ResourceReceipt; node: ResourceNode | null | undefined; requiredSkill?: number;
+export function GatheringResult({ character, receipt, relaxed = false, node, requiredSkill = 1, charges, today, busy, onBack, onAgain }: {
+    character: Character; receipt: ResourceReceipt; relaxed?: boolean; node: ResourceNode | null | undefined; requiredSkill?: number;
     charges: number; today: number; busy: boolean; onBack: () => void; onAgain: () => void;
 }) {
     const mining = receipt.activity === 'mining', harvesting = receipt.activity === 'harvesting';
@@ -35,7 +36,8 @@ export function GatheringResult({ character, receipt, node, requiredSkill = 1, c
     const detail = caught?.tooStrong ? `${caught.name} requires Fishing Lv.${caught.requiredLevel}. You were Lv.${caught.fisherLevel}; it broke free.` : receipt.outcome === 'failed' ? mining
         ? receipt.miningFailure === 'extraction' ? 'The fracture held, but no usable ore could be extracted. Mining skill still determines extraction success.'
             : receipt.miningFailure === 'fracture' ? 'Crossing fractures crushed the core. Keep each pocket on a single fracture path.' : 'No usable ore survived the break.'
-        : harvesting ? cuts && cuts.tear >= 2 ? 'Cutting below the band tore the roots. Wait for the calm and cut at the gold line.'
+        // Animation mode takes no input, so its failure is the baseline roll, not the player's cut.
+        : harvesting ? relaxed ? 'The cut stalks were too poor to keep this time.' : cuts && cuts.tear >= 2 ? 'Cutting below the band tore the roots. Wait for the calm and cut at the gold line.'
             : cuts && cuts.clean + cuts.rough + cuts.wasted === 0 ? 'The kama never found a stalk.' : 'The cut stalks were too poor to keep. Cleaner cuts raise your success.'
         : 'Your kunai came back empty.'
         : receipt.outcome === 'expired' ? 'The attempt expired before you finished.' : 'You left the node before finishing.';

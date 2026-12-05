@@ -236,6 +236,8 @@ export function buildSoloPveAiEncounter(params: {
      */
     storedVitals?: { hp?: unknown; chakra?: unknown; stamina?: unknown };
     encounter?: SoloPveEncounter;
+    /** Display-only place name for the battle header (a Coast sector), stamped on the encounter metadata. */
+    locationLabel?: string;
     environment?: Partial<SoloPveEnvironment>;
     env?: NodeJS.ProcessEnv;
     /**
@@ -294,9 +296,10 @@ export function buildSoloPveAiEncounter(params: {
     // second source of truth. `kind` alone cannot carry them: ai-fight-start
     // stamps 'generic-ai' for an explore ambush, a hunt, a practice spar AND a
     // dungeon fight, which do not all share the rules.
-    const flags: Record<string, boolean> = {
+    const flags: Record<string, boolean | string> = {
         ...(continuous ? { continuousVitals: true } : {}),
         ...(params.spar === true ? { spar: true } : {}),
+        ...(params.locationLabel ? { locationLabel: params.locationLabel } : {}),
     };
     const encounter: SoloPveEncounter = params.encounter
         ? { ...params.encounter, level: Number(enemy.character.level) || params.encounter.level }

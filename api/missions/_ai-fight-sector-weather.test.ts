@@ -11,7 +11,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { resolveSectorWeather, sectorWeatherElements } from '../../shared/sector-weather.js';
-import { sectorBiomeOf } from '../../shared/sector-geo.js';
+import { sectorBiomeOf, sectorName } from '../../shared/sector-geo.js';
+import { coastSectorName } from '../../shared/coast-world.js';
 
 process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
@@ -89,8 +90,11 @@ async function start(name: string, body: Record<string, unknown>, address: strin
         socket: { remoteAddress: address },
     } as never, res as never);
     assert.equal(out.statusCode, 200, JSON.stringify(out.body));
-    return ((out.body?.session as Record<string, unknown>)?.environment ?? {}) as SealedEnvironment;
+    lastSession = (out.body?.session ?? {}) as Record<string, unknown>;
+    return (lastSession.environment ?? {}) as SealedEnvironment;
 }
+let lastSession: Record<string, unknown> = {};
+const sealedLabel = () => (lastSession.encounter as { metadata?: { locationLabel?: unknown } } | undefined)?.metadata?.locationLabel;
 
 test('a world encounter seals the sector sky a holding clan has stamped', async () => {
     const name = 'wildweatherstamp';
@@ -128,6 +132,17 @@ test('an exploration fight seals the sky of the sector its receipt proved', asyn
     assert.equal(env.weatherPositiveElement, 'Lightning');
     assert.equal(env.weatherNegativeElement, 'Wind');
     assert.equal(env.biome, 'central', 'an exploration fight keeps its central board; only the sky is added');
+    assert.equal(sealedLabel(), sectorName(sector), 'the header names the sector, not "Central Lands"');
+});
+
+test('a Coast exploration fight names its Coast sector and keeps its generic board', async () => {
+    for (const [i, sector] of [101, 109].entries()) {
+        const name = `coastexplorelabel${i}`, id = `coastexplore0${i}`;
+        await seedSave(name, sector, { level: 80, redeemedSectorExplorations: [{ id, sector, at: Date.now(), outcome: { kind: 'battle' } }] });
+        const env = await start(name, { battleKind: 'explore', sector, worldExploreRequestId: id }, `127.6.1.${i + 1}`);
+        assert.equal(sealedLabel(), coastSectorName(sector));
+        assert.equal(env.biome, 'central', 'terrain is unchanged');
+    }
 });
 
 test('a practice bout stays weatherless even while the player stands under a stamped sky', async () => {
