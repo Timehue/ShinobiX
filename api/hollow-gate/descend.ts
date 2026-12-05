@@ -13,6 +13,7 @@ import {
     type HollowGateRunToken,
 } from './_run-token.js';
 import { recordBetaMetric } from '../_beta-metrics.js';
+import { recordEconomyTxn } from '../_economy.js';
 import { hollowGateManifestNode, hollowGatePositionNodeId } from './_floor-manifest.js';
 import { HOLLOW_GATE_STAIR_TORCH, hollowGateAffixById, hollowGateNextDepthCap } from '../../shared/hollow-gate-depth.js';
 import { applyHollowGateDepthReached } from './_depth.js';
@@ -107,6 +108,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }, value: reached.milestone };
             });
             if (!saved.ok) return { status: saved.status, body: { error: saved.error } };
+            // Economy telemetry (I-19): a depth milestone pays once per account,
+            // so its txn id is the account and floor.
+            for (const currency of ['fateShards', 'hollowShards'] as const) {
+                const amount = saved.value?.[currency] ?? 0;
+                if (amount > 0) {
+                    void recordEconomyTxn({
+                        txnId: `hollowgate-depth:${playerName}:${saved.value!.floor}:${currency}`, player: playerName, currency,
+                        delta: amount, source: 'hollowgate.depth_milestone',
+                        balanceAfter: Number((saved.character as Record<string, unknown>)[currency] ?? 0),
+                    }, { list: false });
+                }
+            }
             await recoverHollowGatePendingOperation(kv, runKey, run, playerName, token);
             return { status: 200, body: { ...response, ...(saved.value ? { milestone: saved.value } : {}),
                 character: saved.character, _saveVersion: saved._saveVersion } };
