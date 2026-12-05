@@ -29,8 +29,14 @@ export const BEAST_CLOAK = { pveDamagePct: 30, pveDamageTakenPct: 20 } as const;
  * strips it from everyone else, and nothing reads it for power.
  */
 export const BEAST_CLOAK_WORN_FIELD = 'beastCloakWorn';
-/** The fight screen's line for a cloaked fighter. */
-export const BEAST_CLOAK_LINE = `Beast Cloak: deals ${BEAST_CLOAK.pveDamagePct}% more damage and takes ${BEAST_CLOAK.pveDamageTakenPct}% less in this PvE fight.`;
+/**
+ * The fight screen's line for a cloaked fighter. A function, not a template
+ * constant, so the startup bundle (which reads this module for the building boost)
+ * can drop it.
+ */
+export function beastCloakLine(): string {
+    return `Beast Cloak: deals ${BEAST_CLOAK.pveDamagePct}% more damage and takes ${BEAST_CLOAK.pveDamageTakenPct}% less in this PvE fight.`;
+}
 
 export type BeastSeal = {
     tails: number;

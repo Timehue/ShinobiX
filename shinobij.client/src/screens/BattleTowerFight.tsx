@@ -90,7 +90,7 @@ import { clanScrollCharges, clanSpiritArtForVisual, clanSpiritState, SCROLL_OUT 
 import { ClanSpiritCards } from "../components/ClanSpiritCards";
 import { CLAN_JUTSU_ID, CLAN_SCROLL_USES } from "../../../shared/clan-jutsu";
 import { CLAN_SPIRIT_SUMMON_AP, clanSpiritInfo } from "../../../shared/clan-spirits";
-import { BEAST_CLOAK_LINE, BEAST_CLOAK_WORN_FIELD } from "../../../shared/beast-seal";
+import { beastCloakLine, BEAST_CLOAK_WORN_FIELD } from "../../../shared/beast-seal";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { petScenicPortraitImage as petPortraitImage } from "../lib/pet-scenic-portrait";
 import { petVisualId } from "../data/pet-evolutions";
@@ -2321,7 +2321,7 @@ export function BattleTowerFight({
                     )}
                     {scrollUses === 0 && <p className="tower-arena-loadout-note" role="note">{SCROLL_OUT}</p>}
                     {session.actors.filter(a => a.side === "squad" && a.character?.[BEAST_CLOAK_WORN_FIELD] === true).map(a => (
-                        <p key={a.id} className="tower-arena-loadout-note" role="note">{a.id === myActor?.id ? "You wear" : `${a.name} wears`} the {BEAST_CLOAK_LINE}</p>
+                        <p key={a.id} className="tower-arena-loadout-note" role="note">{a.id === myActor?.id ? "You wear" : `${a.name} wears`} the {beastCloakLine()}</p>
                     ))}
 
                     {/* Action bar — command bar + painted jutsu/weapon/item cards (the main combat UI) */}
