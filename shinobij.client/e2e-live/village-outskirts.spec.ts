@@ -100,8 +100,13 @@ for (const transport of ['socket', 'http', 'socket-startup-throttle'] as const) 
     // Tap a painted courtyard lane while the player stands outside the gate.
     // The canvas handles the actual pointer input with the current camera scale.
     const courtyard = board.locator('.continuous-world-tile').nth(77);
+    // Focusing the gate threshold can leave the northern half of the map above a phone's viewport.
+    await board.scrollIntoViewIfNeeded();
+    await expect(courtyard).toBeInViewport({ ratio: 0.9 });
     const target = (await courtyard.boundingBox())!;
-    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+    const x = target.x + target.width / 2, y = target.y + target.height / 2;
+    if (info.project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
     const defenses = page.getByRole('dialog', { name: 'Moonshadow Village defenses', exact: true });
     await expect(defenses).toBeVisible();
     await expect(defenses.getByRole('img', { name: 'The walled settlement of Moonshadow Village' })).toBeVisible();
