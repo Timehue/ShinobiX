@@ -1420,7 +1420,7 @@ function resolveEquippedPvpItems(
             // A quest item is never armed from a save, even one that predates the
             // equip refusal: only its own quest's fight seals it in, by hand.
             // The Scroll slot holds a clan scroll, which is not an item: the
-            // PvE party starts read it themselves (api/clan/_clan-jutsu.ts).
+            // PvE party starts read it themselves; 1v1 PvP never does.
             .filter(([slot, v]) => slot !== 'scroll' && typeof v === 'string' && namedGearFitsEquipSlot(slot, v) && !isQuestOnlyItem(v))
             .map(([, v]) => v as string),
     )];

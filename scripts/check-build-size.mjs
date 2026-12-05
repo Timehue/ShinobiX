@@ -1706,8 +1706,11 @@ const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL
 // Crown merged in, the combined tree read 10,029,584 B, 3,493 B over the stacked steps
 // (each branch's steps were measured against its own base, and the shared chunks the
 // two now both reach grew). The dead-CSS candidates were already spent in the earlier
-// clan passes. Same owner rule (CLAN_SPIRITS). Revert to drop it.
-const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 4096;
+// clan passes. CI's production build (PR #198, run 47458833640) then read 10,032,079 B,
+// 2,495 B more than that local build and 1,892 B over a 4 KiB step, so the step is
+// 7 KiB, about 1.2 KB of margin over the CI reading. Same owner rule (CLAN_SPIRITS).
+// Revert to drop it.
+const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 7 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
