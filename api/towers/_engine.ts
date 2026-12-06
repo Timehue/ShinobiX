@@ -60,8 +60,9 @@ import {
 import {
     COMPANION_ACTOR_ID, COMPANION_MAX_DAMAGE_FRAC, COMPANION_RANGE, companionActor, companionConsumableHealPct, companionGearDamageMult,
     companionHealOnSummonPct, companionMoveDamage, companionMoveAp, isCompanionSupportMove, companionObeys, companionOwnerLifestealPct, companionReviveHp,
-    isCompanionActor, pickCompanionMove, companionCooldownKey, type CompanionMove,
+    isCompanionActor, pickCompanionMove, companionCooldownKey, type CompanionMove, type CompanionSeal,
 } from './_companion.js';
+import { CATACOMBS_HEAL_HP_PER_CHAKRA } from '../../shared/catacombs-professions.js';
 // statusDurationFor: towers used to keep its own copy of the duration table;
 // sharing the PvP one keeps a status lasting the same rounds in every mode.
 import { directDamageBaseFormula, JUTSU_MAX_LEVEL, jutsuLevelCapForLevel, PUSH_PULL_TILES, statusDurationFor } from '../combat-core/formulas.js';
@@ -133,7 +134,8 @@ export type TowerAction =
     | { actorId: string; type: 'item'; itemId?: string; token?: string }
     | { actorId: string; type: 'disrupt'; tile: number; token?: string }
     | { actorId: string; type: 'support'; targetId: string; token?: string }
-    | { actorId: string; type: 'heal'; token?: string }
+    /** `targetId`: a teammate, for a Healer in the Catacombs. Absent: the caster. */
+    | { actorId: string; type: 'heal'; targetId?: string; token?: string }
     | { actorId: string; type: 'cleanse'; token?: string }
     | { actorId: string; type: 'clear'; targetId: string; token?: string }
     /** With `spiritId`, call a clan spirit (shared/clan-spirits.ts); without, the sealed pet. */
@@ -2130,6 +2132,8 @@ export function humanHasTowerAction(session: TowerSession, actor: TowerActor, mo
     if (mode === 'pve' && session.pendingCompanion
         && session.activeAp >= sealedPetSummonApCost(session.pendingCompanion, actor.character)
         && !session.actors.some(a => a.id === COMPANION_ACTOR_ID) && !ownCompanionOnField(session, actor) && openNeighbor) return true;
+    const ownPet = mode === 'pve' ? catacombsCompanionSeal(session, actor) : undefined;
+    if (ownPet && session.activeAp >= sealedPetSummonApCost(ownPet, actor.character) && !ownCompanionOnField(session, actor) && openNeighbor) return true;
     if (mode === 'pve' && clanSpiritAvailable(session, actor) && session.activeAp >= CLAN_SPIRIT_SUMMON_AP && openNeighbor) return true;
     if (session.actionsThisTurn >= MAX_ACTIONS) return false;
 
@@ -2141,7 +2145,7 @@ export function humanHasTowerAction(session: TowerSession, actor: TowerActor, mo
     if (canAct(session, DASH_AP, actor) && filledDiskTiles(actor.pos, DASH_RANGE, w, h)
         .some(tile => tile !== actor.pos && !isTileBlocked(session, tile))) return true;
     if (canAct(session, BASIC_ATTACK_AP, actor) && inRange(1)) return true;
-    if (canAct(session, HEAL_AP, actor) && actor.chakra >= HEAL_CHAKRA && (actor.cooldowns.basicHeal ?? 0) <= 0) return true;
+    if (canAct(session, HEAL_AP, actor) && actor.chakra >= (catacombsHealer(session, actor) ? 1 : HEAL_CHAKRA) && (actor.cooldowns.basicHeal ?? 0) <= 0) return true;
     if (canAct(session, CLEANSE_AP, actor) && (actor.cooldowns.cleanse ?? 0) <= 0) return true;
     if (canAct(session, CLEAR_AP, actor) && (actor.cooldowns.clear ?? 0) <= 0 && inRange(BASIC_CLEAR_RANGE)) return true;
     // Guard an adjacent teammate (PvE party fights).
@@ -2262,6 +2266,17 @@ function refreshAp(session: TowerSession): void {
     }
     session.actionsThisTurn = 0;
 }
+/** A Healer in a Catacombs fight: their Basic Heal reaches teammates and is paid for by the HP it restores. */
+function catacombsHealer(session: TowerSession, actor: TowerActor): boolean {
+    return !!session.catacombs && actor.character.catacombsHealer === true;
+}
+/** The pet a Pet Tamer brought into a Catacombs fight and has not called yet. Each tamer has their own. */
+function catacombsCompanionSeal(session: TowerSession, actor: TowerActor): CompanionSeal | undefined {
+    const seal = session.catacombs ? actor.character.catacombsCompanion : undefined;
+    return seal && typeof seal === 'object' ? seal as CompanionSeal : undefined;
+}
+/** The board id of a Catacombs pet: one per summoner, so a party of Pet Tamers can each call theirs. */
+export const catacombsCompanionActorId = (summonerId: string) => `companion-${summonerId}`;
 /** The fighter's own pet or spirit, if one is on the board (one per player, owner ruling 2026-12-03). */
 function ownCompanionOnField(session: TowerSession, actor: TowerActor): TowerActor | undefined {
     return session.actors.find(a => isCompanionActor(a) && a.hp > 0 && a.character.summonerId === actor.id);
@@ -2644,7 +2659,7 @@ function towerActionVfx(session: TowerSession, actor: TowerActor, action: TowerA
         case 'weapon':
             return foe ? [{ key: ko ? 'ko' : 'weapon', target: foe, anchor: 'target' }] : [];
         case 'heal':
-            return [{ key: 'heal', target: actor.id, anchor: 'caster' }];
+            return foe && foe !== actor.id ? [{ key: 'heal', target: foe, anchor: 'target' }] : [{ key: 'heal', target: actor.id, anchor: 'caster' }];
         case 'cleanse':
             return [{ key: 'cleanse', target: actor.id, anchor: 'caster' }];
         case 'clear':
@@ -2812,26 +2827,35 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
         if (action.spiritId !== undefined) return summonClanSpirit(session, actor, action.spiritId);
         // One per player: a fighter whose spirit is out cannot also call the pet.
         if (ownCompanionOnField(session, actor)) return { applied: false, reason: 'already-summoned' };
-        const seal = session.pendingCompanion;
+        // In the Catacombs only a Pet Tamer has a pet to call, and each calls their own.
+        const own = catacombsCompanionSeal(session, actor);
+        const seal = session.catacombs ? own : session.pendingCompanion;
         if (!seal) return { applied: false, reason: 'no-companion' };
+        const companionId = own ? catacombsCompanionActorId(actor.id) : COMPANION_ACTOR_ID;
         const summonAp = sealedPetSummonApCost(seal, actor.character);
         if (session.activeAp < summonAp) return { applied: false, reason: 'insufficient-ap' };
-        if (session.actors.some(a => a.id === COMPANION_ACTOR_ID)) return { applied: false, reason: 'already-summoned' };
+        if (session.actors.some(a => a.id === companionId)) return { applied: false, reason: 'already-summoned' };
         const spot = towerNeighbors(actor.pos, session.map.width, session.map.height)
             .find(t => !isTileBlocked(session, t));
         if (spot === undefined) return { applied: false, reason: 'no-space' };
         session.activeAp -= summonAp;
         const companion = companionActor(seal, spot);
+        companion.id = companionId;
         if (session.worldBossEvent) companion.ownerSlug = actor.ownerSlug;
         companion.character.summonerId = actor.id;
         session.actors.push(companion);
-        session.pendingCompanion = undefined;
-        session.companionUsage = {
-            petId: seal.petId,
-            ...(seal.pveGearId ? { pveGearId: seal.pveGearId } : {}),
-            ...(seal.consumableId ? { consumableId: seal.consumableId } : {}),
-        };
-        session.turnQueue.splice(session.activeIndex + 1, 0, COMPANION_ACTOR_ID);
+        if (own) {
+            // Called once. Nothing of a Catacombs fight settles to a save, so there is no usage to record.
+            delete actor.character.catacombsCompanion;
+        } else {
+            session.pendingCompanion = undefined;
+            session.companionUsage = {
+                petId: seal.petId,
+                ...(seal.pveGearId ? { pveGearId: seal.pveGearId } : {}),
+                ...(seal.consumableId ? { consumableId: seal.consumableId } : {}),
+            };
+        }
+        session.turnQueue.splice(session.activeIndex + 1, 0, companionId);
         session.log.push(`${actor.name} summons ${seal.name}!`);
         // PVE-gear perk: some collars heal the summoner as the pet lands. The battle
         // consumable's 25% heal applies here too: the caravan spent the consumable
@@ -2887,6 +2911,31 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
     // ── heal: restore HEAL_PCT of max HP for chakra (PvP basic action; on cooldown) ──
     if (action.type === 'heal') {
         if ((actor.cooldowns['basicHeal'] ?? 0) > 0) return { applied: false, reason: 'on-cooldown' };
+        // Owner ruling 2026-12-06: in the Catacombs a Healer may heal a teammate as well as themselves,
+        // and pays 1 chakra for every 5 HP restored instead of the flat price.
+        const healer = catacombsHealer(session, actor);
+        const onAlly = action.targetId !== undefined && action.targetId !== actor.id;
+        if (onAlly && !healer) return { applied: false, reason: 'no-target' };
+        if (healer) {
+            const mended = onAlly ? supportableAlly(session, actor, action.targetId) : actor;
+            if (!mended || isCompanionActor(mended)) return { applied: false, reason: 'no-target' };
+            if (actor.chakra < 1) return { applied: false, reason: 'no-chakra' };
+            if (!canAct(session, HEAL_AP)) return { applied: false, reason: 'cannot-act' };
+            // The usual tenth of the target's health, no more than they are missing or than the Healer's chakra pays for.
+            const restored = Math.min(Math.max(1, Math.floor(mended.maxHp * HEAL_PCT)), Math.max(0, mended.maxHp - mended.hp),
+                Math.floor(actor.chakra) * CATACOMBS_HEAL_HP_PER_CHAKRA);
+            if (restored <= 0) return { applied: false, reason: 'full-health' };
+            const price = Math.ceil(restored / CATACOMBS_HEAL_HP_PER_CHAKRA);
+            mended.hp = Math.min(mended.maxHp, mended.hp + restored);
+            actor.chakra = Math.max(0, actor.chakra - price);
+            actor.cooldowns['basicHeal'] = HEAL_CD;
+            spendActionAp(session, actor, HEAL_AP);
+            session.actionsThisTurn += 1;
+            session.log.push(mended === actor
+                ? `${actor.name} uses Basic Heal, restoring ${restored} HP for ${price} chakra.`
+                : `${actor.name} heals ${mended.name}, restoring ${restored} HP for ${price} chakra.`);
+            return { applied: true };
+        }
         if (actor.chakra < HEAL_CHAKRA) return { applied: false, reason: 'no-chakra' };
         if (!canAct(session, HEAL_AP)) return { applied: false, reason: 'cannot-act' };
         // Basic Heal restores HP DIRECTLY (not via runJutsu), so the Endless Spire heal-cut

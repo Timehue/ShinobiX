@@ -8,6 +8,7 @@ import { TowerBossBurst } from "../components/TowerBossBurst";
 import { clanBossOutcomeLog } from "../../../shared/clan-boss-operation";
 import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { sealedPetSummonApCost } from "../../../shared/pet-summon";
+import { CATACOMBS_HEAL_HP_PER_CHAKRA } from "../../../shared/catacombs-professions";
 import { TowerPersonalBestReceipt } from "../components/TowerPersonalBestReceipt";
 import { TOWER_DISRUPT_AP, TOWER_SIGNATURES, TOWER_HONORS, towerSignaturePattern } from "../../../shared/tower-progression";
 import { towerImpactCues, type TowerImpactCue } from "../lib/tower-impact-cues";
@@ -119,6 +120,11 @@ import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 // usable. On a squad clear it auto-settles rewards. See docs/battle-towers-plan.md §11.
 
 type Mode = "idle" | "move" | "dash" | "attack" | "jutsu" | "weapon" | "heal" | "clear" | "cleanse" | "item" | "summon" | "disrupt" | "guard";
+/** The pet a Pet Tamer brought into a Catacombs fight (sealed by the server on their own fighter). */
+const catacombsPetSeal = (character: unknown): { name: string; summonApCost?: number } | undefined => {
+    const seal = (character as Record<string, unknown> | undefined)?.catacombsCompanion as { name?: unknown; summonApCost?: number } | undefined;
+    return seal && typeof seal.name === "string" ? { name: seal.name, summonApCost: seal.summonApCost } : undefined;
+};
 /** Guard costs this much AP (api/towers/_engine.ts GUARD_AP). */
 const GUARD_AP = 30;
 /** Heal and shield jutsu reach a teammate this far (api/towers/_engine.ts ALLY_SUPPORT_RANGE). */
@@ -1231,7 +1237,10 @@ export function BattleTowerFight({
     const attackAp = adjustedActionAp(40);
     const moveAp = adjustedActionAp(30);
     const utilityAp = adjustedActionAp(60);
-    const summonAp = sealedPetSummonApCost(session.pendingCompanion, myActor?.character);
+    // The Catacombs: a Pet Tamer's own pet is sealed on their fighter, and a Healer's Basic Heal reaches teammates.
+    const petSeal = session.pendingCompanion ?? catacombsPetSeal(myActor?.character);
+    const catacombsHealer = (myActor?.character as Record<string, unknown> | undefined)?.catacombsHealer === true;
+    const summonAp = sealedPetSummonApCost(petSeal, myActor?.character);
     const disruptAp = adjustedActionAp(TOWER_DISRUPT_AP);
     const nearbyPylon = session.towerTactics && myActor ? session.map.features?.find(feature => feature.kind === "pylon" && feature.tiles[0] != null && !session.towerTactics!.disruptedPylons.includes(feature.tiles[0]) && towerHexDistance(myActor.pos, feature.tiles[0], w) <= 1) : undefined;
     // The weapon currently armed for targeting (when in weapon mode).
@@ -1537,6 +1546,7 @@ export function BattleTowerFight({
         // A teammate: Guard them, or cast the armed heal or shield on them.
         if (occ && alliesInRange.has(occ.id)) {
             if (mode === "guard") void send({ type: "guard", targetId: occ.id });
+            else if (mode === "heal") void send({ type: "heal", targetId: occ.id });
             else if (mode === "jutsu" && selJutsu?.id) void send({ type: "jutsu", jutsuId: selJutsu.id, targetId: occ.id });
             return;
         }
@@ -1628,6 +1638,7 @@ export function BattleTowerFight({
         && (j!.target === "SELF" || !pvpAffectsOpponent(j!));
     const alliesInRange = new Set(
         mode === "guard" ? guardable.map(a => a.id)
+            : mode === "heal" && catacombsHealer ? teammates.filter(a => a.hp > 0 && a.hp < a.maxHp).map(a => a.id)
             : mode === "jutsu" && isSelfCastJutsu(selJutsu) && supportsAlly(selJutsu)
                 ? teammates.filter(a => towerHexDistance(myPos, a.pos, w) <= Math.max(ALLY_SUPPORT_RANGE, Number(selJutsu?.range ?? 0))).map(a => a.id)
                 : [],
@@ -1806,6 +1817,8 @@ export function BattleTowerFight({
             const healCut = Math.max(0, Math.min(100, (session.modifierStack ?? []).filter(modifier => modifier.kind === "healcut").reduce((total, modifier) => total + Number(modifier.value || 0), 0)));
             const restored = Math.min(myActor.maxHp - myActor.hp, Math.max(0, Math.floor(myActor.maxHp * 0.1 * (1 - healCut / 100))));
             metrics.push(`+${restored} HP`);
+            if (catacombsHealer) return { title: armedActionName, target: "You or a teammate", metrics: [...metrics, `1 chakra per ${CATACOMBS_HEAL_HP_PER_CHAKRA} HP`],
+                detail: "Click your ninja or a wounded teammate. It restores a tenth of their health." };
             return { title: armedActionName, target: myActor.name, metrics, detail: `Click your ninja to confirm${healCut ? ` · ${healCut}% healing penalty applied` : ""}.` };
         }
         if (mode === "cleanse") {
@@ -2357,8 +2370,9 @@ export function BattleTowerFight({
                             </CombatHotkeyButton>
                             <CombatHotkeyButton action="heal" className={mode === "heal" ? "selected-action" : ""}
                                 aria-pressed={mode === "heal"} onClick={() => toggleMode("heal")}
-                                disabled={!myTurn || busy || healCd > 0 || myChakra < 10 || session.activeAp < utilityAp}>
-                                <i className="cmd-icon" aria-hidden="true"><GiHealing /></i><span>Heal</span><small>{utilityAp} AP · 10◆{healCd > 0 ? ` · CD${healCd}` : ""}</small>
+                                title={catacombsHealer ? `Healer: heal yourself or a teammate. 1 chakra per ${CATACOMBS_HEAL_HP_PER_CHAKRA} HP restored.` : undefined}
+                                disabled={!myTurn || busy || healCd > 0 || myChakra < (catacombsHealer ? 1 : 10) || session.activeAp < utilityAp}>
+                                <i className="cmd-icon" aria-hidden="true"><GiHealing /></i><span>Heal</span><small>{utilityAp} AP · {catacombsHealer ? `1◆/${CATACOMBS_HEAL_HP_PER_CHAKRA} HP` : "10◆"}{healCd > 0 ? ` · CD${healCd}` : ""}</small>
                             </CombatHotkeyButton>
                             <CombatHotkeyButton action="clear" className={mode === "clear" ? "selected-action" : ""}
                                 title={`Clear enemy buffs within ${BASIC_CLEAR_RANGE} tiles. Ground effects cannot be cleared.`}
@@ -2380,18 +2394,18 @@ export function BattleTowerFight({
                                     <i className="cmd-icon" aria-hidden="true"><GiShield /></i><span>Guard</span><small>{GUARD_AP} AP{myActor?.guarding ? " · On guard" : " · Ally R1"}</small>
                                 </CombatHotkeyButton>
                             )}
-                            {(session.pendingCompanion || summonedCompanion) && (
+                            {(petSeal || summonedCompanion) && (
                                 <CombatHotkeyButton action="summon"
                                     className={mode === "summon" && !selSpiritId ? "selected-action" : ""}
                                     aria-pressed={mode === "summon" && !selSpiritId} onClick={() => toggleMode("summon")}
-                                    disabled={!myTurn || busy || !session.pendingCompanion || !!summonedCompanion || !!mySummon || session.activeAp < summonAp}
+                                    disabled={!myTurn || busy || !petSeal || !!summonedCompanion || !!mySummon || session.activeAp < summonAp}
                                     title={summonedCompanion
                                         ? `${summonedCompanion.name} is already on the field`
                                         : mySummon ? `${mySummon.name} is already at your side: one pet or spirit each`
-                                        : `Summon ${session.pendingCompanion?.name ?? "your active pet"} · ${summonAp} AP${summonAp === 0 ? " · Max-rank Pet Tamer" : ""}`}
+                                        : `Summon ${petSeal?.name ?? "your active pet"} · ${summonAp} AP${summonAp === 0 ? " · Max-rank Pet Tamer" : ""}`}
                                 >
                                     <i className="cmd-icon" aria-hidden="true"><GiPawPrint /></i><span>Summon</span>
-                                    <small>{summonedCompanion?.name ?? `${summonAp} AP · ${session.pendingCompanion?.name ?? "Active pet"}`}</small>
+                                    <small>{summonedCompanion?.name ?? `${summonAp} AP · ${petSeal?.name ?? "Active pet"}`}</small>
                                 </CombatHotkeyButton>
                             )}
                             <CombatHotkeyButton action="endTurn" onClick={() => void send({ type: "wait" })} disabled={!myTurn || busy}>

@@ -1885,7 +1885,9 @@
         max-height: 560px;
         margin-block: 0;
     }
-    #combat.tower-tactical-combat .tower-fight-main { justify-content: center; }
+    /* The stage starts level with the two rails. Centred, it floated between them on a tall window
+       while the rails ran the full height (owner report 2026-12-06). */
+    #combat.tower-tactical-combat .tower-fight-main { justify-content: flex-start; }
     #combat.tower-tactical-combat .tower-rail-battle-log:not(.is-expanded) { flex: 1 1 160px; min-height: 120px; }
     #combat.tower-tactical-combat .tower-combatant-inspect { min-height: 0; }
     @media (hover: hover) {

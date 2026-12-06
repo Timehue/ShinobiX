@@ -52,6 +52,8 @@ function towerActionCommandFingerprint(
     } else if (type === 'weapon') {
         intent.targetId = String(body.targetId ?? '');
         if (body.itemId) intent.itemId = String(body.itemId);
+    } else if (type === 'heal' && body.targetId !== undefined) {
+        intent.targetId = String(body.targetId);
     } else if (type === 'item' && body.itemId) {
         intent.itemId = String(body.itemId);
     } else if (type === 'summon' && body.spiritId !== undefined) {
@@ -267,7 +269,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : type === 'jutsu' ? { actorId: actor.id, type: 'jutsu', jutsuId: String(body.jutsuId ?? ''), targetId: body.targetId !== undefined ? String(body.targetId) : undefined, tile: body.tile !== undefined ? Number(body.tile) : undefined, ...token }
                 : type === 'weapon' ? { actorId: actor.id, type: 'weapon', targetId: String(body.targetId ?? ''), itemId: body.itemId ? String(body.itemId) : undefined, ...token }
                 : type === 'item' ? { actorId: actor.id, type: 'item', itemId: body.itemId ? String(body.itemId) : undefined, ...token }
-                : type === 'heal' ? { actorId: actor.id, type: 'heal', ...token }
+                : type === 'heal' ? { actorId: actor.id, type: 'heal', ...(body.targetId !== undefined ? { targetId: String(body.targetId) } : {}), ...token }
                 : type === 'cleanse' ? { actorId: actor.id, type: 'cleanse', ...token }
                 : type === 'clear' ? { actorId: actor.id, type: 'clear', targetId: String(body.targetId ?? ''), ...token }
                 : type === 'summon' ? { actorId: actor.id, type: 'summon', ...(body.spiritId !== undefined ? { spiritId: String(body.spiritId).slice(0, 40) } : {}), ...token }

@@ -251,7 +251,8 @@ export type TowerActionInput =
     | { type: 'jutsu'; jutsuId: string; targetId?: string; tile?: number }
     | { type: 'weapon'; targetId: string; itemId?: string }
     | { type: 'item'; itemId?: string }
-    | { type: 'heal' }
+    /** `targetId`: a teammate, for a Healer in the Catacombs. */
+    | { type: 'heal'; targetId?: string }
     | { type: 'cleanse' }
     | { type: 'clear'; targetId: string }
     /** With `spiritId`, call a clan spirit (shared/clan-spirits.ts); without, the pet. */

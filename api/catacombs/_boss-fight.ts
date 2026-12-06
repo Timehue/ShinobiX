@@ -24,6 +24,7 @@ import { isIncapacitated } from '../_elapsed-state.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
 import { claimTowerBattleLeases, releaseTowerBattleLeases } from '../towers/_battle-lease.js';
 import { closeCatacombsFightSession } from './_fight-close.js';
+import { sealCatacombsProfession } from './_professions.js';
 import type { SquadMemberInput } from '../towers/_encounter.js';
 import { runAiUntilHuman, startRound } from '../towers/_engine.js';
 import { terminalizeLapsedTowerRun } from '../towers/_lapse.js';
@@ -178,9 +179,11 @@ export async function sealFighters(slugs: readonly string[]): Promise<{ squad: S
         const character = record?.character as Record<string, unknown> | undefined;
         if (!record || !character) return null;
         if (isIncapacitated(character)) return { hospitalized: String(character.name ?? slug) };
+        const sealed = sealTowerFighter(character, record, {}, admin);
+        sealCatacombsProfession(sealed, character);
         squad.push({
             id: `sq-${squad.length}`, name: String(character.name ?? slug), ownerSlug: slug, ai: false,
-            character: sealTowerFighter(character, record, {}, admin), itemCharges: sealTowerItemCharges(character),
+            character: sealed, itemCharges: sealTowerItemCharges(character),
         });
     }
     return { squad, gapClosingJutsu: resolvePveGapClosingJutsu(admin) };

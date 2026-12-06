@@ -36,7 +36,7 @@ type Reply = {
 };
 type Member = { name: string; token: string; headers: Record<string, string>; canonical: Record<string, unknown> };
 
-async function seedMember(request: APIRequestContext, name: string): Promise<Member> {
+async function seedMember(request: APIRequestContext, name: string, profession: 'healer' | 'vanguard' | 'petTamer' = 'vanguard'): Promise<Member> {
     const registered = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'CatacombsJourney!1234' } });
     expect(registered.status(), await registered.text()).toBe(200);
     const token = String((await registered.json()).token ?? '');
@@ -46,7 +46,7 @@ async function seedMember(request: APIRequestContext, name: string): Promise<Mem
         name, village: VILLAGE, storyVillage: VILLAGE, clan: CLAN, specialty: 'Taijutsu', bloodline: 'None',
         level: 60, rankTitle: 'Jonin', xp: 0, unspentStats: 0, storyProgress: 99,
         onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
-        examsPassed: ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionRank: 1, professionXp: 0, professionChosenAt: 1,
+        examsPassed: ['genin', 'chunin', 'jonin'], profession, professionRank: 1, professionXp: 0, professionChosenAt: 1,
         hp: 900, maxHp: 900, chakra: 900, maxChakra: 900, stamina: 900, maxStamina: 900,
         stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense',
             'bukijutsuDefense', 'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense',
@@ -165,7 +165,8 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     const tag = uniqueNameStamp((stamp) => [`catc${stamp}`, `catd${stamp}`, `cate${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
-    const host = await seedMember(request, `catc${tag}`);
+    // The browser member is a Healer; the two clanmates are Vanguards.
+    const host = await seedMember(request, `catc${tag}`, 'healer');
     const mates = [await seedMember(request, `catd${tag}`), await seedMember(request, `cate${tag}`)];
     await installSession(page, host);
     await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene/i }), async (scene) => {
@@ -235,9 +236,18 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     await page.screenshot({ path: info.outputPath('catacombs-boss-fight.png'), animations: 'disabled' });
     if (process.env.CATACOMBS_SHOTS) await page.screenshot({ path: `../.ci-evidence/catacombs/live-${info.project.name}-boss-fight.png`, animations: 'disabled' });
     const { session } = await (await request.get(`/api/towers/state?runId=${fightRunId}&playerName=${caller!.name}`, { headers: caller!.headers })).json() as
-        { session: { status: string; actors: Array<{ ownerSlug: string | null }> } };
+        { session: { status: string; actors: Array<{ ownerSlug: string | null; character?: Record<string, unknown> }> } };
     expect(session.status).toBe('active');
     expect(session.actors.map((actor) => actor.ownerSlug).filter(Boolean).sort()).toEqual(fighters);
+    // The professions are sealed by the server: the Healer may heal teammates, a Vanguard deals 10% more, and nobody here has a pet.
+    const sealedOf = (member: Member) => session.actors.find((actor) => actor.ownerSlug === member.name)!.character!;
+    expect(sealedOf(host).catacombsHealer).toBe(true);
+    expect(Number(sealedOf(host).pveDamagePct ?? 0)).toBe(0);
+    expect(sealedOf(caller!).pveDamagePct).toBe(10);
+    expect(sealedOf(caller!).catacombsHealer).toBeUndefined();
+    for (const actor of session.actors) expect(actor.character?.catacombsCompanion).toBeUndefined();
+    // The Healer's own Heal command shows the Catacombs price.
+    await expect(page.locator('button', { hasText: '1◆/5 HP' })).toHaveCount(1);
 
     // Everyone leaves. The last fighter out ends the fight, the browser drops out of it to the run summary, and nobody is paid.
     for (const member of [...mates, host]) await catacombs(request, member, 'leave', { runId });

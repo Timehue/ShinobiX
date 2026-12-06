@@ -393,3 +393,15 @@ After clicking a card, a modal appears:
 - **Profession swap policy** — not added in v1. Players are locked to their chosen profession until this is designed.
 - **Village upgrade Honor Seal sinks** (Training Hall, Town Defense, Mission Hall, Hospital, Guard upgrades) — deferred until the village upgrade system exists.
 - **Pet Tamer Phase 2** (training speed + expedition rewards) — deferred until pet training and expedition APIs are built.
+
+## The Catacombs
+
+Each profession does one thing inside the Catacombs, from Rank 1 (owner ruling 2026-12-06). The server
+seals all three when a boss or combat-mob fight starts (`api/catacombs/_professions.ts`).
+
+- **Healer** — Basic Heal can be cast on a teammate as well as on yourself. It restores a tenth of the
+  target's health and costs 1 chakra for every 5 HP restored (everyone else pays the flat 10 chakra and
+  can only heal themselves).
+- **Vanguard** — deals 10% more damage to every Catacombs boss, guard and mob.
+- **Pet Tamer** — the only profession that can summon a pet in Catacombs boss and combat-mob fights. Each
+  Pet Tamer in the party summons their own active pet (level 50 or higher, as everywhere else).
