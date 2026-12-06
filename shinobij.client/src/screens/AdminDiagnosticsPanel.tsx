@@ -16,6 +16,7 @@ import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
 import { canReconcileEconomyTx } from "../lib/economy-reconcile-kinds";
 import { summarizeCurrencyLedgerEvidence, type CurrencyLedgerEvidence } from "../lib/currency-ledger-evidence";
 import { AdminCombatUsagePanel } from "../components/AdminCombatUsagePanel";
+import { AdminCatacombsPanel } from "./AdminCatacombsPanel";
 
 // ─── Admin Diagnostics Panel ──────────────────────────────────────────────────
 // Read-only operations/observability surface backing the reliability work:
@@ -53,10 +54,10 @@ type AuditEntry = {
     reason?: string; meta?: Record<string, unknown>;
 };
 type AuditDomain = "content" | "reward" | "sector" | "combat" | "legacy" | "admin" | "auth";
-type DiagnosticsSection = "capabilities" | "assets" | "receipts" | "audit" | "economy" | "beta" | "balance" | "operations" | "index";
+type DiagnosticsSection = "capabilities" | "assets" | "receipts" | "audit" | "economy" | "beta" | "balance" | "operations" | "catacombs" | "index";
 
 const DIAGNOSTICS_SECTIONS: readonly DiagnosticsSection[] = [
-    "capabilities", "assets", "receipts", "audit", "economy", "beta", "balance", "operations", "index",
+    "capabilities", "assets", "receipts", "audit", "economy", "beta", "balance", "operations", "catacombs", "index",
 ];
 type RuntimeCapabilityRow = {
     modeId: string;
@@ -534,7 +535,7 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                         onKeyDown={handleHorizontalTabKeyDown}
                         onClick={() => setSection(s)}
                     >
-                        {s === "capabilities" ? "Capabilities" : s === "assets" ? "Assets" : s === "receipts" ? "Battle Receipts" : s === "audit" ? "Audit Log" : s === "economy" ? "Economy" : s === "beta" ? "Beta" : s === "balance" ? "Combat Balance" : s === "operations" ? "Clan Boss" : "Player Index"}
+                        {s === "capabilities" ? "Capabilities" : s === "assets" ? "Assets" : s === "receipts" ? "Battle Receipts" : s === "audit" ? "Audit Log" : s === "economy" ? "Economy" : s === "beta" ? "Beta" : s === "balance" ? "Combat Balance" : s === "operations" ? "Clan Boss" : s === "catacombs" ? "Catacombs" : "Player Index"}
                     </button>
                 ))}
             </div>
@@ -977,6 +978,8 @@ export function AdminDiagnosticsPanel({ adminPw, fullAdmin = false }: { adminPw:
                     <AdminClanObjectiveTools adminPw={adminPw} reason={recoveryReason} box={box} />
                 </div>
             )}
+
+            {section === "catacombs" && <AdminCatacombsPanel adminPw={adminPw} canSwitch={fullAdmin} />}
 
             {section === "index" && (
                 <div>

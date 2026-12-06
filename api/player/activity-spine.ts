@@ -14,6 +14,23 @@ import { clanBossAttemptsLeft, clanBossWeekId, loadClanBossProgress, loadClanBos
 import { loadSectorState } from '../clan-boss/_sector-state.js';
 import { discoverActivityTowerRecovery } from './_activity-spine-tower-recovery.js';
 import { discoverActivityPetRecovery } from './_activity-spine-pet-recovery.js';
+import { CATACOMBS_MIN_LEVEL } from '../../shared/catacombs.js';
+import { catacombsActiveKey, catacombsRunsToday, loadCatacombsRun } from '../catacombs/_run.js';
+import { catacombsRunsPerDay } from '../catacombs/_clan-pass.js';
+import { catacombsClosed } from '../catacombs/_switch.js';
+
+/** The Catacombs for the daily card. A failed read drops the card and nothing else. */
+async function catacombsToday(player: string, clan: string, now: number) {
+    try {
+        const [runsToday, runsPerDay, activeRunId, closed] = await Promise.all([
+            catacombsRunsToday(player), catacombsRunsPerDay(clan, now), kv.get<string>(catacombsActiveKey(player)), catacombsClosed(),
+        ]);
+        const run = activeRunId ? await loadCatacombsRun(activeRunId) : null;
+        return { runsLeft: Math.max(0, runsPerDay - runsToday), runsPerDay, activeRun: run?.status === 'active' && run.endsAt > now, closed };
+    } catch {
+        return null;
+    }
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -83,6 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 pressure: sector?.pressure,
                 sectorName: sector?.sectorName,
             },
+            catacombs: clanName && level >= CATACOMBS_MIN_LEVEL ? await catacombsToday(playerName, clanName, now) : null,
         };
         const selected = normalizeMasteryFocus(input.focus);
         const facts = activitySaveFacts(character, now);

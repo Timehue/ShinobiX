@@ -48,7 +48,7 @@ same commit as the workflow.
 | `CI / e2e-responsive` | `e2e_responsive` | 5 min | Fail-closed aggregate requiring every responsive smoke slice (`e2e_responsive_matrix`) and all nineteen flow jobs with the CSP, Stronghold, and dedicated suites (`e2e_responsive_flows`), and the WebKit Chronicle Snare lane (`e2e_responsive_chronicle_webkit`) to succeed. |
 | `CI / e2e-combat` | `e2e_combat` | 5 min | Fail-closed stable aggregate requiring all three combat browser shards to succeed. |
 | `CI / e2e-warfront` | `e2e_warfront` | 5 min | Fail-closed aggregate requiring both Warfront browser shards (`e2e_warfront_matrix`) to succeed. |
-| `CI / e2e-village-stores` | `e2e_village_stores` | 5 min | Requires all three gameplay shards; twelve live Express player-journey steps retain separate real servers and all existing cases. |
+| `CI / e2e-village-stores` | `e2e_village_stores` | 5 min | Requires all three gameplay shards; thirteen live Express player-journey steps retain separate real servers and all existing cases. |
 
 The pet shape-review gate has two halves. The receipt half (each pet's asset,
 LOD, atlas and renderer hashes, clips and views against its review) runs in
@@ -238,12 +238,12 @@ retains that coverage and leaves room for evidence upload. Require the stable
 `CI / e2e-village-stores` keeps the name of its first journey, the Village Stores
 economy loop. Three `e2e_village_stores_matrix` shards, named
 `CI / e2e-village-stores / 1-of-3` through `CI / e2e-village-stores / 3-of-3`,
-each have a 35-minute ceiling. They partition the twelve live Express steps in
+each have a 35-minute ceiling. They partition the thirteen live Express steps in
 Chromium without changing any command, project, assertion, or retry setting.
 Shard 1 runs economy/Academy/routes, the clan objective, and desktop recovery; shard 2 runs mobile
 recovery, connected village outskirts/raids, and fieldwork/crafting/binding;
 shard 3 runs MMO, authored missions, PvP, Exchange/sector war, presence/tavern,
-and Hollow Gate. The stable aggregate
+Hollow Gate, and the Catacombs. The stable aggregate
 requires every shard to succeed, and each shard retains uniquely named evidence. Each step
 starts its own real server from the release artifact with a fresh in-memory
 store, so each step gets its own budget under the real registration limit of 25
@@ -265,6 +265,8 @@ accounts per IP per 15 minutes. The steps are:
 - Two-client sector presence and tavern push (realtime). The desktop project
   drives a desktop client, and each spec opens its own phone client.
 - The Hollow Gate "Send pet" duel (desktop and mobile).
+- The Catacombs party run: two clanmates form a party, start, walk a tile and
+  leave unpaid (desktop and mobile).
 
 Realtime steps turn on the server's Socket.IO transport, which the other steps
 leave off. The ceiling went from 30 to 35 minutes on 2026-10-10, after fifteen

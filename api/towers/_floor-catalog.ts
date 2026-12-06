@@ -862,6 +862,17 @@ export const CLAN_OBJECTIVE_FLOORS: readonly TowerFloor[] = [
         features: [pylon(14, 10), ward(14, 10, 25)],
         balanceFor: 3, firstClearReward: {},
     },
+    {
+        // Clear the Catacombs: the guardian of the lowest vault raises the dead of
+        // its hall each time it loses a third of its health.
+        id: CLAN_OBJECTIVE_FLOOR_BASE + 7, name: 'The Deepest Guardian', biome: 'shadow', objective: 'defeat-boss',
+        roundBudget: 16, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
+        terrainPillars: 8,
+        enemies: [{ aiId: 'grunt-brute', count: 2 }, { aiId: 'grunt-acolyte', count: 1, spawnRound: 3 }],
+        boss: { aiId: 'boss-revenant', hp: 18000, phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 2, targetMode: 'lowest-hp' },
+        features: [pylon(14, 10), ward(14, 10, 25)],
+        balanceFor: 3, firstClearReward: {},
+    },
 ];
 
 // ─── Tailed beasts (docs/clan-objectives-plan.md, Phase 4) ───────────────────

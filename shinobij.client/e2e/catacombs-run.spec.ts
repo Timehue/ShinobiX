@@ -1,0 +1,473 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
+import { CATACOMBS_FLOOR_DEPTH, catacombsBoard, catacombsFloors, catacombsStairArrival } from '../../shared/catacombs';
+import { catacombsBossTiles } from '../../shared/catacombs-boss';
+
+const SEED = 'catacombs-e2e-seed';
+const RUN_ID = `tower-${'a'.repeat(32)}`;
+const ME = 'auditninja';
+const floors = catacombsFloors(SEED);
+/** Where the first stair down of floor 1 lands on floor 2. The teammate waits there. */
+const mateAt = catacombsStairArrival(floors['1'], floors['2'], floors['1'].downs[0], 'down')!;
+
+/** Floor 1's two bosses stand here: the first is the one these tests walk to. */
+const [BOSS_TILE, SECOND_BOSS_TILE] = catacombsBossTiles(catacombsBoard(SEED, 1, CATACOMBS_FLOOR_DEPTH), 2) as [number, number];
+const BOSS_NAME = 'The Ossuary Warden';
+type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
+
+/** The server side of the Catacombs, in the page: a party of two and one run. */
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; call?: MockCall; mobAt?: number; hp?: number; closed?: boolean; party?: boolean } = {}) {
+    const level = options.level ?? 85;
+    const floor1 = floors['1'];
+    const tile = options.at ?? floor1.downs[0];
+    const downAt = { x: tile % floor1.width, y: Math.floor(tile / floor1.width) };
+    const state = {
+        ready: false,
+        started: options.started === true,
+        position: { floor: 1, ...downAt, stepVersion: 0 },
+        steps: [] as Array<Record<string, unknown>>,
+        call: options.call ?? null as MockCall | null,
+        knockedOutUntil: null as number | null,
+        hp: options.hp ?? null as number | null,
+        healed: [] as string[],
+        mob: options.mobAt === undefined ? null : { tile: options.mobAt, by: null as string | null, fights: 0, dead: false },
+        meets: [] as string[],
+        over: false,
+        chests: [] as string[],
+        shards: 100,
+        orders: [] as Array<Record<string, unknown>>,
+    };
+    // The Hollow Shard shop: two shelves, one this wallet can pay for.
+    const shelves = () => [
+        { id: 'shuriken', name: 'Shuriken', description: 'Five Shuriken.', cost: 20, limit: { kind: 'weekly', count: 10 }, reward: { kind: 'items', itemId: 'thrown-shuriken', count: 5 },
+            bought: state.orders.length, remaining: 10 - state.orders.length },
+        { id: 'elite-card-pack', name: 'Elite Card Pack', description: 'One Elite card pack.', cost: 300, limit: { kind: 'weekly', count: 3 }, reward: { kind: 'cardPack', pack: 'epic' }, bought: 0, remaining: 3 },
+    ];
+    await page.route(url => url.pathname === '/api/catacombs/shop', async route => {
+        if (route.request().method() !== 'POST') return route.fulfill({ json: { ok: true, shards: state.shards, items: shelves() } });
+        state.orders.push(route.request().postDataJSON());
+        state.shards -= 20;
+        await route.fulfill({ json: { ok: true, bought: state.orders.length, remaining: 10 - state.orders.length, shards: state.shards,
+            character: { ...uiAuditSave().character, hollowShards: state.shards }, _saveVersion: 2, reveal: { kind: 'items', itemId: 'thrown-shuriken', count: 5 } } });
+    });
+    const envelope = () => ({
+        party: state.started || options.party === false ? null : {
+            id: `tp-${'b'.repeat(24)}`, inviteCode: 'CRYPT7', hostSlug: ME, status: 'forming', version: state.ready ? 2 : 1, runId: null, min: 2, max: 3,
+            members: [{ slug: ME, displayName: 'AuditNinja', ready: state.ready }, { slug: 'kaede', displayName: 'Kaede', ready: true }],
+            invitedSlugs: [], canStart: state.ready,
+        },
+        invitations: [],
+        entry: { slug: ME, minLevel: 50, level, eligible: level >= 50, clan: options.clan ?? 'Ember Court', runsToday: options.runsToday ?? 0, runsPerDay: 2, activeRunId: state.started ? RUN_ID : null,
+            activeRunEndsAt: state.started ? Date.now() + 29 * 60_000 : null, closed: options.closed === true },
+    });
+    const run = () => ({
+        id: RUN_ID, seed: SEED, floorDepth: CATACOMBS_FLOOR_DEPTH, startedAt: Date.now() - 60_000, endsAt: Date.now() + 29 * 60_000, now: Date.now(), status: state.over ? 'settled' : 'active',
+        members: [
+            { slug: ME, displayName: 'AuditNinja', floor: state.position.floor, x: state.position.x, y: state.position.y, left: false, points: state.over ? 57 : 0 },
+            { slug: 'kaede', displayName: 'Kaede', floor: 2, x: mateAt % floors['2'].width, y: Math.floor(mateAt / floors['2'].width), left: false, starterWorldModel: 'starter-two', points: state.over ? 9 : 0 },
+        ],
+        visited: {},
+        you: { slug: ME, ...state.position, hp: state.hp, fightRunId: null, knockedOutUntil: state.knockedOutUntil,
+            mobId: state.mob?.by ? 'm1-1' : null, mobFight: null, mobKills: state.mob?.dead ? 1 : 0, points: state.over ? 57 : state.mob?.dead ? 3 : state.chests.length * 5, paid: state.over ? 5 : null, healed: state.healed,
+            clanCredit: state.over ? { objective: 'Clear the Catacombs', points: 24 } : null },
+        chests: state.chests,
+        // One mob that stands on its tile (a road of one tile).
+        mobs: state.mob && !state.mob.dead ? [{ id: 'm1-1', floor: 1, kind: 'combat', look: 'robber', path: [state.mob.tile], phase: 0,
+            tile: state.mob.by ? state.mob.tile : null, by: state.mob.by }] : [],
+        bosses: {
+            '1': { bossId: 'ossuary-warden', name: BOSS_NAME, floor: 1, tile: BOSS_TILE, defeated: false, call: state.call },
+            '1b': { bossId: 'gravedigger', name: 'The Gravedigger', floor: 1, tile: SECOND_BOSS_TILE, defeated: false, call: null },
+        },
+    });
+    // The boss: a call, a join, and a fight this mock ends at once as a loss (the fight itself is the Tower's screen).
+    await page.route(url => url.pathname === '/api/catacombs/boss', async route => {
+        const body = route.request().postDataJSON();
+        if (body.action === 'call') state.call = { by: ME, closesAt: Date.now() + (body.solo ? 0 : 3000), joined: [ME], fightRunId: null };
+        if (body.action === 'join' && state.call) state.call = { ...state.call, joined: [...state.call.joined, ME] };
+        if (body.action === 'fight') {
+            if (!state.call || Date.now() < state.call.closesAt) return route.fulfill({ status: 409, json: { error: 'The call is still open for teammates.', errorCode: 'call-waiting' } });
+            state.call = null;
+            state.knockedOutUntil = Date.now() + 60_000;
+            state.hp = 5000;
+            state.position = { floor: 1, x: floor1.spawn.x, y: floor1.spawn.y, stepVersion: state.position.stepVersion + 1 };
+        }
+        await route.fulfill({ json: { ok: true, run: run() } });
+    });
+    // A mob: the meeting is accepted, the first fight request is refused, and the second is won at once (the fight itself is another screen).
+    await page.route(url => url.pathname === '/api/catacombs/mob', async route => {
+        const body = route.request().postDataJSON();
+        const mob = state.mob!;
+        if (body.action === 'meet') { state.meets.push(body.mobId); mob.by = ME; return route.fulfill({ json: { ok: true, mobId: 'm1-1', run: run() } }); }
+        if (body.action === 'fight' && (mob.fights += 1) === 1) return route.fulfill({ status: 409, json: { error: 'Finish your other battle first.', errorCode: 'member-busy' } });
+        mob.by = null; mob.dead = true;
+        await route.fulfill({ json: { ok: true, run: run() } });
+    });
+    await page.route(url => url.pathname === '/api/catacombs/party', async route => {
+        if (route.request().method() === 'POST') {
+            const body = route.request().postDataJSON();
+            if (body.action === 'ready') state.ready = true;
+            if (body.action === 'unready') state.ready = false;
+        }
+        await route.fulfill({ json: envelope() });
+    });
+    await page.route(url => url.pathname === '/api/catacombs/start', async route => {
+        state.started = true;
+        await route.fulfill({ json: { run: run() } });
+    });
+    // A closed run is no longer the member's active one: it is read by the id the browser was last in.
+    await page.route(url => url.pathname === '/api/catacombs/state', route => route.fulfill({ json: {
+        run: state.started && (!state.over || new URL(route.request().url()).searchParams.get('runId') === RUN_ID) ? run() : null } }));
+    await page.route(url => url.pathname === '/api/catacombs/step', async route => {
+        const body = route.request().postDataJSON();
+        state.steps.push(body);
+        const here = floors[String(state.position.floor)];
+        if (body.stairs === 'down') {
+            const next = floors[String(state.position.floor + 1)];
+            const arrival = catacombsStairArrival(here, next, state.position.y * here.width + state.position.x, 'down');
+            expect(arrival).not.toBeNull();
+            state.position = { floor: next.floor, x: arrival! % next.width, y: Math.floor(arrival! / next.width), stepVersion: state.position.stepVersion + 1 };
+        } else {
+            expect([body.floor, body.fromX, body.fromY]).toEqual([state.position.floor, state.position.x, state.position.y]);
+            expect(Math.abs(body.toX - body.fromX) + Math.abs(body.toY - body.fromY)).toBe(1);
+            expect(here.walkable[body.toY * here.width + body.toX]).toBe('1');
+            state.position = { floor: body.floor, x: body.toX, y: body.toY, stepVersion: state.position.stepVersion + 1 };
+        }
+        // A chest under the member opens once, for 5 points.
+        const now = floors[String(state.position.floor)];
+        const key = `${state.position.floor}:${state.position.y * now.width + state.position.x}`;
+        const chest = now.chests?.includes(state.position.y * now.width + state.position.x) && !state.chests.includes(key) ? { key, points: 5 } : null;
+        if (chest) state.chests.push(key);
+        // The Keeper under a wounded member heals them once.
+        const healed = !!now.keepers?.includes(state.position.y * now.width + state.position.x) && state.hp !== null && !state.healed.includes(key);
+        if (healed) { state.healed.push(key); state.hp = null; }
+        await route.fulfill({ json: { ok: true, position: state.position, endsAt: Date.now() + 29 * 60_000, ...(chest ? { chest } : {}), ...(healed ? { healed: true } : {}) } });
+    });
+    return state;
+}
+
+/** Owner review captures (CATACOMBS_SHOTS=1): the real viewport of each project, into the gitignored evidence folder. */
+async function capture(page: Page, project: string, name: string) {
+    if (!process.env.CATACOMBS_SHOTS) return;
+    await page.waitForTimeout(2500);   // the room paintings decode
+    await page.screenshot({ path: `../.ci-evidence/catacombs/${project}-${name}.png` });
+}
+
+test('a party readies up and its leader starts the run', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page);
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today');
+    await expect(lobby.getByTestId('catacombs-join-code')).toHaveText('CRYPT7');
+    await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText('Kaede');
+    const enter = lobby.getByRole('button', { name: 'Enter the Catacombs' });
+    await expect(enter).toBeDisabled();
+    await lobby.getByRole('button', { name: 'Ready', exact: true }).click();
+    await expect(enter).toBeEnabled();
+    await capture(page, testInfo.project.name, 'ready-room');
+    await enter.click();
+    await expect(page.getByTestId('catacombs-run').getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+});
+
+test('a member returns to the run in progress, takes the stairs and walks a step', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+    await expect(runView.getByTestId('catacombs-timer')).toHaveText(/^2[89]:\d\d$/);
+    await expect(runView.getByRole('list', { name: 'Party' })).toContainText('Kaede floor 2');
+    // The HUD and the floor fit the screen together, with no sideways scroll.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await capture(page, testInfo.project.name, 'floor-1-stairs');
+
+    // The member starts on the stair down: the HUD offers it, and the next floor opens at its arrival tile.
+    await runView.getByTestId('catacombs-stairs').click();
+    await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 2 of ${CATACOMBS_FLOOR_DEPTH}`);
+    expect(state.steps.at(-1)).toMatchObject({ runId: RUN_ID, stairs: 'down' });
+    // The teammate waiting on floor 2 is drawn there by name.
+    await expect(runView.locator('.hg-avatar-label')).toContainText('Kaede');
+    await capture(page, testInfo.project.name, 'floor-2-teammate');
+
+    // One step to a free neighbour of the arrival tile, checked by the mocked server above.
+    const floor2 = floors['2'];
+    const [x, y] = [mateAt % floor2.width, Math.floor(mateAt / floor2.width)];
+    const [toX, toY] = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].find(([nx, ny]) => floor2.walkable[ny * floor2.width + nx] === '1')!;
+    await runView.getByRole('gridcell', { name: new RegExp(`, row ${toY + 1}, column ${toX + 1}$`) }).click();
+    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', new RegExp(`row ${toY + 1}, column ${toX + 1}$`));
+    await expect.poll(() => state.steps.at(-1)).toMatchObject({ floor: 2, fromX: x, fromY: y, toX, toY });
+
+    // Leaving asks first.
+    await runView.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(runView.getByRole('status')).toContainText("still counts as one of today's runs");
+    await runView.getByRole('button', { name: 'Stay' }).click();
+    await expect(runView.getByRole('button', { name: 'Leave', exact: true })).toBeVisible();
+});
+
+test('a member on the boss tile calls the party, and a lost fight knocks them out to the stairs', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, at: BOSS_TILE });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    // The boss is named on its tile, and the HUD offers the call and the solo fight.
+    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', /current location/);
+    await expect(runView.getByTestId('catacombs-boss-solo')).toBeVisible();
+    await capture(page, testInfo.project.name, 'boss-tile');
+    await runView.getByTestId('catacombs-boss-call').click();
+    await expect(runView.getByTestId('catacombs-boss-wait')).toHaveText(/^The fight begins in 0:0\d$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+    // The call closes, the browser asks for the fight by itself, and the mocked fight is lost.
+    const knockout = runView.getByTestId('catacombs-knockout');
+    await expect(knockout).toHaveText(/^You are knocked out\. You wake in (1:00|0:5\d)\.$/, { timeout: 15_000 });
+    await expect(runView.getByTestId('catacombs-hp')).toHaveText('Health 5,000');
+    const floor1 = floors['1'];
+    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label',
+        new RegExp(`row ${floor1.spawn.y + 1}, column ${floor1.spawn.x + 1}$`));
+    await capture(page, testInfo.project.name, 'knocked-out');
+    // Knocked out, a tap on the floor sends no step.
+    const sent = state.steps.length;
+    const { x, y } = floor1.spawn;
+    const [toX, toY] = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].find(([nx, ny]) => floor1.walkable[ny * floor1.width + nx] === '1')!;
+    await runView.getByRole('gridcell', { name: new RegExp(`, row ${toY + 1}, column ${toX + 1}$`) }).click();
+    await page.waitForTimeout(600);
+    expect(state.steps.length).toBe(sent);
+});
+
+test('a teammate\'s call can be joined from the same floor', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { started: true, call: { by: 'kaede', closesAt: Date.now() + 60_000, joined: ['kaede'], fightRunId: null } });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    await expect(runView.getByRole('status').filter({ hasText: 'calling the party' })).toHaveText(`Kaede is calling the party to fight ${BOSS_NAME}.`);
+    await runView.getByTestId('catacombs-boss-join').click();
+    await expect(runView.getByTestId('catacombs-boss-wait')).toHaveText(/^The fight begins in 0:\d\d$/);
+});
+
+test('a roaming mob catches a member beside it, holds them, and is gone once beaten', async ({ page }, testInfo) => {
+    const floor1 = floors['1'];
+    const start = floor1.downs[0];
+    const beside = [start + 1, start - 1, start + floor1.width, start - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, mobAt: beside });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    // The mob is drawn by name, and touching it is reported to the server, which holds the member.
+    await expect(runView.locator('.hg-wanderer.is-hostile .hg-avatar-label')).toContainText('Grave Robber');
+    await expect(runView.getByTestId('catacombs-mob-caught')).toHaveText('Grave Robber has caught you. You cannot walk on until the fight is over.');
+    expect(state.meets[0]).toBe('m1-1');
+    // This screen opens here without the world map: the member's figure must still stand on its own tile, not in the grid's flow.
+    expect(await runView.locator('.hg-avatar:not(.hg-wanderer)').evaluate(el => getComputedStyle(el).position)).toBe('absolute');
+    await expect(runView.getByTestId('catacombs-stairs')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await capture(page, testInfo.project.name, 'mob-caught');
+    // Held, a tap on the floor sends no step.
+    await runView.getByRole('gridcell', { name: new RegExp(`, row ${Math.floor(beside / floor1.width) + 1}, column ${beside % floor1.width + 1}$`) }).click({ force: true });
+    await page.waitForTimeout(600);
+    expect(state.steps.length).toBe(0);
+
+    await expect(runView.getByTestId('catacombs-points')).toHaveText('Points 0');
+    await runView.getByTestId('catacombs-mob-fight').click();
+    await expect(runView.getByTestId('catacombs-points')).toHaveText('Points 3');
+    await expect(runView.locator('.hg-wanderer.is-hostile')).toHaveCount(0);
+    await expect(runView.getByTestId('catacombs-stairs')).toBeVisible();
+});
+
+test('a run that ends shows each member\'s points and what this member was paid', async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    await expect(page.getByTestId('catacombs-run').getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+
+    state.over = true;
+    const summary = page.getByTestId('catacombs-ended');
+    await expect(summary).toBeVisible({ timeout: 30_000 });
+    await expect(summary).toContainText('AuditNinja');
+    await expect(summary).toContainText('57');
+    await expect(summary).toContainText('Kaede');
+    await expect(summary.getByTestId('catacombs-paid')).toContainText('5 Hollow Shards');
+    await expect(summary.getByTestId('catacombs-clan-credit')).toHaveText("Your boss kills added 24 points to your clan's objective, Clear the Catacombs.");
+    await capture(page, testInfo.project.name, 'run-over');
+});
+
+test('a chest pays its points to the member who steps on it and stays open', async ({ page }, testInfo) => {
+    const floor1 = floors['1'];
+    const chest = floor1.chests![0];
+    const beside = [chest + 1, chest - 1, chest + floor1.width, chest - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, at: beside });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    const cell = runView.getByRole('gridcell', { name: new RegExp(`^Chest, row ${Math.floor(chest / floor1.width) + 1}, column ${chest % floor1.width + 1}$`) });
+    await expect(cell.getByTestId('catacombs-chest')).toBeVisible();
+    await capture(page, testInfo.project.name, 'chest');
+    await cell.click();
+    // The game's reward reveal opens the chest and names what it held.
+    const reveal = page.getByRole('dialog', { name: 'Burial chest reward reveal' });
+    await expect(reveal.getByRole('status', { name: 'Items received' })).toContainText('Run points');
+    await expect(reveal.getByRole('status', { name: 'Items received' })).toContainText('+5');
+    await capture(page, testInfo.project.name, 'chest-reveal');
+    await reveal.getByRole('button', { name: 'Walk on' }).click();
+    await expect(reveal).toBeHidden();
+    await expect(runView.getByTestId('catacombs-points')).toHaveText('Points 5');
+    expect(state.chests).toEqual([`1:${chest}`]);
+    await capture(page, testInfo.project.name, 'chest-open');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('a mob that catches a member at a chest takes the reveal away for good', async ({ page }, testInfo) => {
+    const floor1 = floors['1'];
+    const chest = floor1.chests![0];
+    const beside = [chest + 1, chest - 1, chest + floor1.width, chest - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
+    // The mob stands on the far side of the chest: out of reach of the start, touching the chest tile.
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, at: beside, mobAt: 2 * chest - beside });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    const reveal = page.getByRole('dialog', { name: 'Burial chest reward reveal' });
+    await page.waitForTimeout(1800);
+    expect(state.meets).toEqual([]);
+    await runView.getByRole('gridcell', { name: new RegExp(`^Chest, row ${Math.floor(chest / floor1.width) + 1}, column ${chest % floor1.width + 1}$`) }).click();
+    await expect(runView.getByTestId('catacombs-mob-caught')).toBeVisible();
+    await expect(reveal).toBeHidden();
+    await capture(page, testInfo.project.name, 'chest-mob');
+    expect(state.chests).toEqual([`1:${chest}`]);
+    // Once the mob is beaten the reveal does not come back, and the member walks on.
+    await runView.getByTestId('catacombs-mob-fight').click();
+    await expect(runView.locator('.hg-wanderer.is-hostile')).toHaveCount(0);
+    await page.waitForTimeout(1200);
+    await expect(reveal).toBeHidden();
+});
+
+test('the Shrine Keeper heals a wounded member once and looks the same after', async ({ page }, testInfo) => {
+    const floor1 = floors['1'];
+    const keeper = floor1.keepers![0];
+    const beside = [keeper + 1, keeper - 1, keeper + floor1.width, keeper - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, at: beside, hp: 4000 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    const cell = runView.getByRole('gridcell', { name: new RegExp(`^Shrine Keeper, row ${Math.floor(keeper / floor1.width) + 1}, column ${keeper % floor1.width + 1}$`) });
+    await expect(cell.getByTestId('catacombs-npc')).toBeVisible();
+    // The tile is named for the member once they stand on it, so the figure is found by itself.
+    const figure = runView.getByTestId('catacombs-npc');
+    await expect(figure).toBeVisible();
+    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+    await capture(page, testInfo.project.name, 'keeper');
+    await cell.click();
+    await expect(runView.getByRole('status').filter({ hasText: 'Keeper' })).toHaveText('The Keeper restores you to full health.');
+    expect(state.healed).toEqual([`1:${keeper}`]);
+    // He is not faded once he has healed: he looks as he did.
+    await expect(runView.getByText('Health 4,000')).toHaveCount(0);
+    expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+    await capture(page, testInfo.project.name, 'keeper-healed');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('the Shard shop sells a shelf the wallet can pay for and shows what is short', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page);
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await lobby.getByTestId('catacombs-shop-toggle').click();
+    const shop = lobby.getByTestId('catacombs-shop');
+    await expect(shop.getByTestId('catacombs-shards')).toHaveText('100');
+    await expect(shop.getByTestId('catacombs-shelf-elite-card-pack').getByRole('button')).toHaveText('200 shards short');
+    await expect(shop.getByTestId('catacombs-shelf-elite-card-pack').getByRole('button')).toBeDisabled();
+    // Each shelf shows a picture the game already has, and it loads.
+    for (const id of ['shuriken', 'elite-card-pack']) {
+        await expect.poll(() => shop.getByTestId(`catacombs-shelf-${id}`).locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+    const shelf = shop.getByTestId('catacombs-shelf-shuriken');
+    await expect(shelf).toContainText('10 of 10 left this week');
+    await shelf.getByRole('button', { name: 'Buy' }).click();
+    await capture(page, testInfo.project.name, 'shop');
+    await shelf.getByRole('button', { name: 'Pay 20 shards' }).click();
+    await expect(shop.getByRole('status')).toHaveText('Shuriken bought. It is in your bag.');
+    await expect(shop.getByTestId('catacombs-shards')).toHaveText('80');
+    await expect(shelf).toContainText('9 of 10 left this week');
+    expect(state.orders[0]).toMatchObject({ itemId: 'shuriken' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    // The party room is one tap back.
+    await lobby.getByTestId('catacombs-shop-toggle').click();
+    await expect(lobby.getByTestId('catacombs-join-code')).toHaveText('CRYPT7');
+});
+
+test('the Catacombs entrance shows the level gate and a spent day',async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { level: 42, runsToday: 2 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByRole('list', { name: 'Entry rules' })).toContainText('Level 50 or higher (you are level 42)');
+    await expect(lobby.getByTestId('catacombs-runs')).toHaveText('0 of 2 runs left today');
+    await expect(lobby.getByRole('button', { name: 'Enter the Catacombs' })).toBeDisabled();
+});
+
+test('a player in no clan is told so and cannot form a party', async ({ page }) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { clan: '', started: undefined });
+    await page.route(url => url.pathname === '/api/catacombs/party', route => route.fulfill({ json: {
+        party: null, invitations: [],
+        entry: { slug: ME, minLevel: 50, level: 85, eligible: true, clan: '', runsToday: 0, runsPerDay: 2, activeRunId: null },
+    } }));
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByRole('list', { name: 'Entry rules' })).toContainText('you are in no clan');
+    await expect(lobby.getByRole('button', { name: 'Form a party' })).toBeDisabled();
+});
+
+test('a closed Catacombs says so, forms no party and keeps its shop open', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { closed: true, party: false });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByTestId('catacombs-closed')).toHaveText('The Catacombs are closed for now. The shard shop is still open.');
+    await expect(lobby.getByRole('button', { name: 'Form a party' })).toBeDisabled();
+    await capture(page, testInfo.project.name, 'closed');
+    await lobby.getByTestId('catacombs-shop-toggle').click();
+    await expect(lobby.getByTestId('catacombs-shelf-shuriken')).toBeVisible();
+});
+
+test('a member who comes back to the game mid-run is offered the way back in', async ({ page }, testInfo) => {
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { started: true });
+    // The note the Catacombs screen left in this browser before the tab was closed.
+    await page.addInitScript((endsAt) => localStorage.setItem('shinobix:catacombsRun:auditninja', String(endsAt)), Date.now() + 20 * 60_000);
+    await expectUiAuditBoot(page, runtime, 'village');
+
+    await expect(page.getByText('Return to the Catacombs?')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Your Catacombs run is still open, with about 20 minutes left. Your party is inside.')).toBeVisible();
+    await capture(page, testInfo.project.name, 'resume-prompt');
+    await page.getByRole('button', { name: 'Return to the run' }).click();
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'catacombs');
+    await expect(page.getByTestId('catacombs-run').getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+});
+
+test('the Hollow Gate shows a run in progress and leads back into it', async ({ page }, testInfo) => {
+    await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { started: true });
+    await page.goto('/#/worldMap', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'worldMap', { timeout: 45_000 });
+    // A phone's map shows the roads around the player, so the Hollow Gate is off its camera: the tap is sent to the landmark itself.
+    const gate = page.getByRole('button', { name: /Hollow Gate/ }).first();
+    await gate.waitFor({ state: 'attached', timeout: 45_000 });
+    await gate.click({ timeout: 5_000 }).catch(() => gate.dispatchEvent('click'));
+
+    const entry = page.getByTestId('hollow-gate-catacombs');
+    await expect(entry).toContainText('Return to your Catacombs run');
+    await expect(entry).toContainText(/Run in progress . about (29|30) min left/);
+    await capture(page, testInfo.project.name, 'gate-run-in-progress');
+    await entry.click();
+    await expect(page.getByTestId('catacombs-run').getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+});

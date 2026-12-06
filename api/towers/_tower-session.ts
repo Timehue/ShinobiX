@@ -18,6 +18,7 @@ import type { PvpStatus, PvpGroundEffect } from '../pvp/session.js';
 import type { TowerFeature, TowerBoardObject, TowerFieldRule } from './_floor-catalog.js';
 import type { TowerFloor } from './_floor-catalog.js';
 import type { TowerModifier } from './_modifiers.js';
+import type { CatacombsSignature, CatacombsSignatureState } from './_catacombs-signature.js';
 import type { ClanBossContribution } from '../../shared/clan-boss-operation.js';
 import type { WorldBossContribution } from '../../shared/world-boss-event.js';
 import { timeStartingShield } from '../combat-core/shields.js';
@@ -368,6 +369,22 @@ export type TowerSession = {
     worldBossContributions?: Record<string, WorldBossContribution>;
     /** Engine-verified damage whose retained effect has no provable player owner. */
     worldBossUnattributedDamage?: number;
+
+    /**
+     * A Catacombs boss fight (api/catacombs/_boss-fight.ts). The Catacombs run
+     * owns its outcome: fighters are seated at the HP they carry in the run and
+     * leave with it there, and a loss is a knockout in the run, so nothing from
+     * this fight settles to a save (api/pve/_fight-outcome-settlement.ts).
+     */
+    catacombs?: {
+        runId: string; floor: number; bossId?: string; mobId?: string;
+        /** The top level of the boss's level bracket (api/catacombs/_bosses.ts). */
+        bracket?: number;
+        /** The boss's signature move (api/towers/_catacombs-signature.ts). Absent: no move. */
+        signature?: CatacombsSignature;
+        /** What a pending signature move chose at round start, and the toll count. */
+        signatureState?: CatacombsSignatureState;
+    };
 };
 
 /**

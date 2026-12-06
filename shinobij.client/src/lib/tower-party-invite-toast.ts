@@ -79,9 +79,14 @@ export async function noteTowerPartyInvites(
         toast?: (message: string) => void;
         isCurrent?: () => boolean;
         now?: () => number;
+        /** Shows the Catacombs screen: the first beat offers the way back into a run left open (lib/catacombs-return.ts). */
+        openCatacombs?: () => void;
     } = {},
 ): Promise<void> {
     if (!playerName) return;
+    listenForCatacombsInvites();
+    const { openCatacombs } = deps;
+    if (openCatacombs && typeof window !== "undefined") void import("./catacombs-return").then((module) => module.offerCatacombsReturn(playerName, openCatacombs)).catch(() => {});
     const account = playerName.toLowerCase();
     const live = [...new Set((ids ?? []).filter((id) => typeof id === "string" && !!id))];
     latestInvites.set(account, live);
@@ -141,6 +146,22 @@ export async function noteTowerPartyInvites(
     } finally {
         validating.delete(account);
     }
+}
+
+/*
+ * "You were invited to a Catacombs party": the server sends it over the socket to the invited player
+ * alone (api/catacombs/party.ts), wherever they are in the game. A player who is offline sees the
+ * invitation only when they next open the Catacombs ready room, which lists it.
+ */
+// The first heartbeat starts it, in the browser only: the socket module does not load under the test runner.
+let listening = false;
+function listenForCatacombsInvites(): void {
+    if (listening || typeof window === "undefined") return;
+    listening = true;
+    void import("./presence-socket").then(({ onCatacombs }) => onCatacombs((event, data) => {
+        const kick = data as { reason?: string; by?: string } | null;
+        if (event === "catacombs:kick" && kick?.reason === "invite") gameToast(`${typeof kick.by === "string" && kick.by ? kick.by : "A clanmate"} invited you to a Catacombs party. Open the Hollow Gate on the world map to accept.`, { kind: "info" });
+    })).catch(() => {});
 }
 
 /** Test seam: the in-flight guard is module state and must be resettable. */

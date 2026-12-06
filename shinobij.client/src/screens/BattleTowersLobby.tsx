@@ -311,7 +311,7 @@ export function BattleTowersLobby({
         // Boss tab. Joining one here would pay the wrong (tower) settle.
         const check = () => fetchMyRunStatus(me).then(status => {
             if (!alive) return;
-            const isTowerRun = Boolean(status?.runId && !status.runId.startsWith("cboss-"));
+            const isTowerRun = Boolean(status?.runId && !/^(cboss|catab)-/.test(status.runId)); // Catacombs boss fights (`catab-`) likewise belong to their own screen.
             setPendingRun(isTowerRun && status?.runId && status.session ? { runId: status.runId, session: status.session } : null);
             setRunRecoveryPending(Boolean(isTowerRun && !status?.session && status?.recoveryPending));
         }).catch(() => {});

@@ -224,10 +224,11 @@ export async function dissolveClanUnderLock(
     await kv.del(clanChatKey(receipt.clanSlug)).catch(() => 0);
     // So do its objective run, finale lobby, clan-only boost and rival: a clan
     // refounded under this name must not inherit a live run, a lobby, a growth
-    // boost, or an Avenge the Clan grudge against a clan it never fought.
+    // boost, a Catacombs pass, or an Avenge the Clan grudge against a clan it
+    // never fought.
     await kv.del(
         `clan-objective:${receipt.clanSlug}`, `clan-objective-finale:${receipt.clanSlug}`, `clan-boost:${receipt.clanSlug}`,
-        `clan-rival:${receipt.clanSlug}`,
+        `clan-rival:${receipt.clanSlug}`, `catacombs-pass:${receipt.clanSlug}`,
     ).catch(() => 0);
     for (const pattern of [`clan:missions-claimed:${receipt.clanSlug}:*`, `clan:mission-claimed:${receipt.clanSlug}:*`, `clan:mission-baseline:${receipt.clanSlug}:*`]) {
         const keys = await kv.keys(pattern).catch(() => [] as string[]);

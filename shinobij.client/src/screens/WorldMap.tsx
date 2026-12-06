@@ -4986,9 +4986,9 @@ function WorldMapContent({
             )}
             {hollowGateMenu && (
                 <HollowGateEntryMenu
-                    hollowGateEventConfig={hollowGateEventConfig}
+                    playerName={character.name} hollowGateEventConfig={hollowGateEventConfig}
                     onEnterHollowGateEvent={onEnterHollowGateEvent}
-                    onEnterHollowGate={onEnterHollowGate}
+                    onEnterHollowGate={onEnterHollowGate} onEnterCatacombs={() => setScreen("catacombs")}
                     onClose={() => setHollowGateMenu(false)}
                     onShowAttunement={() => setShowAttunement(true)}
                 />

@@ -50,6 +50,8 @@ export interface AiMatchSession {
   /** Server-sealed Hollow Gate rift ambush. Only the matching run may redeem it.
    * `loanerDeck` marks a match fought with the lent starter deck (card-start.ts). */
   hollowGateCard?: { tokenDigest: string; nodeId: string; loanerDeck?: boolean };
+  /** Server-sealed Catacombs mob card battle. Only that run's settle reads it (api/catacombs/_mob-fight.ts). */
+  catacombsMob?: { runId: string; mobId: string };
   /** Display-only override for the AI deck's board name (campaign decks). */
   opponentDeckName?: string;
   /** Keeper's Path: the run and node this duel was sealed for at ai-start. */

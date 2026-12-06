@@ -10,7 +10,7 @@ export const ACTIVITY_SCREENS = [
     'hospital', 'logbook', 'clan', 'battleTowers', 'hollowGateShrine', 'endlessTower',
     'training', 'profile', 'missions', 'jutsuTraining', 'centralHub', 'storyHall',
     'arenaDistrict', 'pets', 'petShowdown', 'petColiseum', 'petLadder', 'shinobiTiles',
-    'hallOfLegends', 'professions', 'professionPicker', 'worldMap',
+    'hallOfLegends', 'professions', 'professionPicker', 'worldMap', 'catacombs',
 ] as const;
 export type ActivityScreen = typeof ACTIVITY_SCREENS[number];
 

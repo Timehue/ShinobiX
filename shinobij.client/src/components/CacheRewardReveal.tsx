@@ -31,7 +31,13 @@ export function CacheRewardReveal({
     glow = "rgba(245, 197, 110, .55)",
     jackpot = false,
     autoRevealAfterMs,
+    overline = "REWARD CACHE",
+    closedSrc = crateClosed,
+    openSrc = crateOpen,
 }: {
+    overline?: string;
+    closedSrc?: string;
+    openSrc?: string;
     open: boolean;
     title: string;
     rewards: CacheRevealReward[];
@@ -84,12 +90,12 @@ export function CacheRewardReveal({
             returnFocusRef={returnFocusRef}
         >
             <section className={`cache-reveal-stage${jackpot ? " cache-reveal-stage--jackpot" : ""}`} style={theme}>
-                <p className="cache-reveal-overline">REWARD CACHE</p>
+                <p className="cache-reveal-overline">{overline}</p>
                 {!revealed ? (
                     <>
                         <h2 className="cache-reveal-title">{title}</h2>
                         <div className="cache-reveal-chest-wrap">
-                            <img src={crateClosed} alt="" className="cache-reveal-chest cache-reveal-chest--closed" />
+                            <img src={closedSrc} alt="" className="cache-reveal-chest cache-reveal-chest--closed" />
                         </div>
                         <p className="cache-reveal-copy">{intro}</p>
                         <button type="button" className="cache-reveal-action" onClick={reveal}>{revealLabel}</button>
@@ -99,7 +105,7 @@ export function CacheRewardReveal({
                     <>
                         <h2 ref={titleRef} tabIndex={-1} className="cache-reveal-title cache-reveal-title--result">{title}</h2>
                         <div className="cache-reveal-chest-wrap cache-reveal-chest-wrap--open">
-                            <img src={crateOpen} alt="" className="cache-reveal-chest cache-reveal-chest--open" />
+                            <img src={openSrc} alt="" className="cache-reveal-chest cache-reveal-chest--open" />
                         </div>
                         <div className="cache-reveal-rewards" role="status" aria-label="Items received">
                             {rewards.length ? rewards.map((reward, index) => (

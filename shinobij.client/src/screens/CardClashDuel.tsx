@@ -46,7 +46,7 @@ export type EchoesDuelBinding = {
  * torch and seal consequences; the showdown server owns every card-game decision. */
 export function CardClashDuel({
     character, creatorCards, tileDifficulty = "normal", dungeonSceneImage,
-    opponentAvatar, dungeonRunToken, dungeonSlot, echoes, keeperRun, hollowGateCardMatchId, onVersionedCharacter, onEchoesSettled, onMatchStarted,
+    opponentAvatar, dungeonRunToken, dungeonSlot, echoes, keeperRun, hollowGateCardMatchId, catacombsMob, onVersionedCharacter, onEchoesSettled, onMatchStarted,
     onDungeonWin, onDungeonLose, onDungeonDraw, onDungeonLeave,
 }: {
     /** Keeper's Path: the server names this node's Keeper; these fields frame the board. */
@@ -62,6 +62,8 @@ export function CardClashDuel({
     echoes?: EchoesDuelBinding;
     /** Already bound to the server-owned rift ambush. */
     hollowGateCardMatchId?: string;
+    /** The Catacombs mob this server-owned duel is against (its name frames the result). */
+    catacombsMob?: string;
     onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
     /** Fires once the server has committed an Echoes settlement (null on a
      * loss/draw settle). Settlement lands BEFORE the replay animation ends. */
@@ -265,7 +267,7 @@ export function CardClashDuel({
     const sceneStyle = dungeonSceneImage ? { "--chronicle-scene": `url(${dungeonSceneImage})` } as CSSProperties : undefined;
     // Encounter hosts don't pass an avatar, so the Keeper resolves its own.
     const foeName = duel ? duel[duel.viewerSide === "p1" ? "p2" : "p1"].name : "";
-    const headerSmall = hollowGateCardMatchId
+    const headerSmall = catacombsMob ? `The Catacombs · ${catacombsMob}` : hollowGateCardMatchId
         ? "Rift · Chronicle Ambush"
         : echoes
         ? `Echoes of War · Floor ${echoes.floor} · ${echoes.opponentName}, ${echoes.opponentTitle}`
@@ -331,6 +333,11 @@ export function CardClashDuel({
                 {keeperSummary?.chroniclePoints ? <div className="echoes-reward-lines"><span className="echoes-reward-row">Run complete <strong>+{keeperSummary.chroniclePoints}</strong> Chronicle Points</span></div> : null}
                 {keeperSummary?.title ? <p className="echoes-result-unlock">New title: {keeperSummary.title}</p> : null}
                 <button className="echoes-primary" onClick={() => void resolve()} disabled={busy}>Back to the path</button>
+            </section>
+        ) : done && catacombsMob ? (
+            <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }} data-testid="catacombs-card-result">
+                <h2>{won ? "Victory" : draw ? "Draw" : "You were knocked out"}</h2>
+                <button onClick={() => void resolve()} disabled={busy}>Continue</button>
             </section>
         ) : done ? (
             <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }}><h2>{won ? "Seal Claimed" : hollowGateCardMatchId ? draw ? "Draw — Ambush Fades" : "Keeper Wins" : draw ? "Draw — Seal Holds" : "Seal Holds"}</h2><p>{won ? `You won the Chronicle Showdown.${sealPoints > 0 ? ` +${sealPoints} Chronicle Points.` : ""}` : hollowGateCardMatchId ? "The ambush fades after 33% max HP recoil, stopping at 1 HP." : draw ? "A draw is not enough to break the seal." : "The Chronicle Keeper won the showdown."}</p><button onClick={() => void resolve()} disabled={busy}>Continue</button></section>

@@ -119,6 +119,7 @@ export const STUDIO_SCREEN_PRESENTATION: Record<Screen, StudioScreenPresentation
   userView: archive,
   pvpBattle: combat,
   hollowGateShrine: frontier,
+  catacombs: frontier,
   hollowGateTiles: frontier,
   endlessTower: combat,
   battleTowers: combat,

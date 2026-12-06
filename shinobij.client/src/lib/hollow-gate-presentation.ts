@@ -159,20 +159,47 @@ export function hollowGateEncounterPresentation(floor: unknown, kind: HollowGate
  *  its own palette: two chamber paintings (alternated) and a hall. The final
  *  floor's stair hall is always the Sanctum, because that is where the boss
  *  waits. Undefined for BSP floors, which have no prefabs. */
-const HOLLOW_GATE_CRYPT_THEMES = ["threshold", "ossuary", "reliquary", "kennels", "sanctum"] as const;
-export function hollowGateRoomArt(floor: unknown, finalFloor: boolean, roomPrefabs: Readonly<Record<number, string>> | undefined, rift = false): Record<number, string> | undefined {
+/**
+ * A painted room set for the crypt board: which paintings each depth uses.
+ * Every dungeon drawn on the board names its own (the Hollow Gate here, the
+ * Catacombs in lib/catacombs-floor.ts), so the terrain renderer is told what
+ * to draw and holds no room map of its own. Files are
+ * `/underground/<set>-<palette>-<piece>-v1.webp`, the pieces being `room-a`,
+ * `room-b`, `small`, `hall` and `passage`.
+ */
+export type CryptArtTheme = {
+    set: string;
+    /** One palette per depth, shallowest first. Deeper floors reuse the last. */
+    depths: readonly string[];
+    /** The painting of the deepest floor's stair hall, when it has its own. */
+    finalHall?: string;
+};
+export const HOLLOW_GATE_ART_THEME: CryptArtTheme = {
+    set: "crypt", depths: ["threshold", "ossuary", "reliquary", "kennels", "sanctum"], finalHall: "sanctum-arena",
+};
+const RIFT_ART_THEME: CryptArtTheme = { set: "crypt", depths: ["rift"] };
+const cryptPalette = (theme: CryptArtTheme, depth: number) => theme.depths[Math.min(depth, theme.depths.length) - 1];
+
+/** Each room's painting, by roomId, for one depth of a theme. */
+export function cryptRoomArt(theme: CryptArtTheme, depth: number, finalFloor: boolean, roomPrefabs: Readonly<Record<number, string>> | undefined): Record<number, string> | undefined {
     if (!roomPrefabs) return undefined;
-    // Quest rifts share one rift-breach palette on every depth; their stair
-    // hall stays the rift hall, since each rift has its own guardian.
-    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[hollowGateThemeDepth(floor) - 1] ?? "threshold";
+    const palette = cryptPalette(theme, depth);
     const art: Record<number, string> = {};
     for (const [id, prefab] of Object.entries(roomPrefabs)) {
-        const piece = prefab === "stair" && finalFloor && !rift ? "sanctum-arena"
-            : prefab === "room" ? (Number(id) % 2 === 0 ? `${theme}-room-a` : `${theme}-room-b`)
-            : prefab === "small" ? `${theme}-small` : `${theme}-hall`;
-        art[Number(id)] = `/underground/crypt-${piece}-v1.webp`;
+        const piece = prefab === "stair" && finalFloor && theme.finalHall ? theme.finalHall
+            : prefab === "room" ? (Number(id) % 2 === 0 ? `${palette}-room-a` : `${palette}-room-b`)
+            : prefab === "small" ? `${palette}-small` : `${palette}-hall`;
+        art[Number(id)] = `/underground/${theme.set}-${piece}-v1.webp`;
     }
     return art;
+}
+/** The painted passage cell between a depth's rooms, in its palette. */
+export const cryptPassageArt = (theme: CryptArtTheme, depth: number) => `/underground/${theme.set}-${cryptPalette(theme, depth)}-passage-v1.webp`;
+
+// Quest rifts share one rift-breach palette on every depth; their stair
+// hall stays the rift hall, since each rift has its own guardian.
+export function hollowGateRoomArt(floor: unknown, finalFloor: boolean, roomPrefabs: Readonly<Record<number, string>> | undefined, rift = false): Record<number, string> | undefined {
+    return cryptRoomArt(rift ? RIFT_ART_THEME : HOLLOW_GATE_ART_THEME, hollowGateThemeDepth(floor), finalFloor, roomPrefabs);
 }
 
 /**
@@ -197,8 +224,7 @@ export function hollowGateLegacyRoomPrefabs(tiles: ReadonlyArray<{ roomId?: numb
 
 /** The painted passage cell between a crypt depth's rooms, in its palette. */
 export function hollowGatePassageArt(floor: unknown, rift = false): string {
-    const theme = rift ? "rift" : HOLLOW_GATE_CRYPT_THEMES[hollowGateThemeDepth(floor) - 1] ?? "threshold";
-    return `/underground/crypt-${theme}-passage-v1.webp`;
+    return cryptPassageArt(rift ? RIFT_ART_THEME : HOLLOW_GATE_ART_THEME, hollowGateThemeDepth(floor));
 }
 
 export const HOLLOW_GATE_HOUND_COMBAT = "/hollow-gate/hollow-hound-idle.webp";

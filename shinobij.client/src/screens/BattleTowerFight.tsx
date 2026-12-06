@@ -485,7 +485,10 @@ export function BattleTowerFight({
     enemyAvatarOverride = initialSession.worldBossEvent ? (worldBossDefinitionForVisual(String(initialSession.actors.find(actor => actor.id === initialSession.phaseState.bossId)?.character.visual ?? ""))?.keyArt ?? worldBossDefinition(initialSession.worldBossEvent.bossId).keyArt) : undefined,
     worldBossReturnLabel = "Return to World Boss event",
     renderResult,
+    resumeFrom,
 }: {
+    /** A host that is not the Battle Towers names where a left fight is resumed. */
+    resumeFrom?: string;
     character: Character;
     onVersionedCharacter?: VersionedCharacterCommit;
     sharedImages?: Record<string, string>;
@@ -1651,7 +1654,8 @@ export function BattleTowerFight({
         ? resolveTowerStoryArt(sealedStoryFloor.artKey)
         : null;
     const storyEncounterTitle = clanBossResult ? `${clanBossResult.encounter} · Clan Boss assault` : isStoryTrial ? (storyTheme?.chapterLabel ?? sealedStoryFloor?.name ?? phaseBoss?.name ?? 'Group encounter') : isWorldBoss ? `${phaseBoss?.name ?? sealedStoryFloor?.name ?? 'World Boss'} · World Boss Raid` : isCaravanAmbush ? (sealedStoryFloor?.name ?? 'Caravan Ambush') : isHunt ? (sealedStoryFloor?.name ?? 'Hunt encounter') : sealedStoryFloor?.name
-        ? `Floor ${session.floor} · ${sealedStoryFloor.name}`
+        // A Catacombs fight's tower floor is a reserved id (9600 and up), not a floor a player knows.
+        ? `${sealedStoryFloor.chapterTitle === "The Catacombs" ? sealedStoryFloor.chapterTitle : `Floor ${session.floor}`} · ${sealedStoryFloor.name}`
         : `Floor ${session.floor} · ${objective.replace(/-/g, " ")}`;
     // The squad rail also lists protect-target npcs (allies) so the player can watch
     // the genin's HP on a protect floor.
@@ -1996,8 +2000,8 @@ export function BattleTowerFight({
                                     } else if (isTeamPvp) {
                                         if (await gameConfirm(`Forfeit your fighter from this match? This is immediate.${session.actors.filter(a => a.side === 'squad').length > 1 ? ' Your teammate may have to continue alone.' : ''}`)) void send({ type: "forfeit" });
                                     } else if (isSoloTowerRun) {
-                                        if (await gameConfirm('Forfeit this run? It ends as a defeat, you keep nothing from it, and your other battles unlock right away.')) void send({ type: "forfeit" });
-                                    } else if (await gameConfirm(`Leave the battle view? The fight continues, and your turns may be skipped. Resume from ${isClanBoss ? 'Clan Hall → Boss' : 'Battle Towers'}.`)) {
+                                        if (await gameConfirm(resumeFrom ? 'Forfeit this fight? It ends as a defeat.' : 'Forfeit this run? It ends as a defeat, you keep nothing from it, and your other battles unlock right away.')) void send({ type: "forfeit" });
+                                    } else if (await gameConfirm(`Leave the battle view? The fight continues, and your turns may be skipped. Resume from ${resumeFrom ?? (isClanBoss ? 'Clan Hall → Boss' : 'Battle Towers')}.`)) {
                                         (onLeaveActive ?? onExit)();
                                     }
                                 }}

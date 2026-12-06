@@ -55,6 +55,7 @@ import { settleDueSectorWars } from '../_sector-war-settle.js';
 import { runCoastLandTick } from '../coast/_landing.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
 import { runCurrencyLedgerSweep } from './_currency-ledger-sweep.js';
+import { sweepCatacombsRuns } from '../catacombs/_settle.js';
 
 const KAGE_CLOCK_TICK_MS = 15_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +63,7 @@ const MERC_TICK_MS = 10 * 60_000; // village-war mercenary auto-snipe cadence
 const SETTLEMENT_RECONCILIATION_TICK_MS = 5 * 60_000;
 const CLAN_BOSS_PARTY_SWEEP_TICK_MS = 5 * 60_000;
 const TERRITORY_LIFECYCLE_TICK_MS = 5 * 60_000;
+const CATACOMBS_SWEEP_TICK_MS = 60_000;
 // 72h sector wars end at whatever hour they were declared. Settling only in the
 // 03:00 daily pass left a finished war unflipped for up to a day.
 const SECTOR_WAR_SETTLE_TICK_MS = 5 * 60_000;
@@ -106,6 +108,7 @@ const LEASE_TTL = {
     mercAuto: 9 * 60,
     settlementReconciliation: 4 * 60,
     clanBossPartySweep: 4 * 60,
+    catacombsSweep: 50,
     territoryLifecycle: 4 * 60,
     sectorWarSettle: 4 * 60,
     coastLandSettle: 4 * 60,
@@ -148,6 +151,8 @@ let _villageWarCatchUpRunning = false;
 let _settlementScanRunning = false;
 let _clanBossPartySweepRunning = false;
 let _territoryLifecycleRunning = false;
+let _catacombsSweepInterval: ReturnType<typeof setInterval> | null = null;
+let _catacombsSweepRunning = false;
 let _sectorWarSettleRunning = false;
 let _coastLandSettleRunning = false;
 let _battleLapseRunning = false;
@@ -260,6 +265,25 @@ async function fireClanBossPartySweep(): Promise<void> {
         logTickFailure('clan-boss party sweep', err);
     } finally {
         _clanBossPartySweepRunning = false;
+    }
+}
+
+/** Close Catacombs runs whose 30 minutes ran out with nobody there to close them. */
+async function fireCatacombsSweep(): Promise<void> {
+    if (_catacombsSweepRunning) return;
+    _catacombsSweepRunning = true;
+    try {
+        const leased = await withScheduledJobLease('catacombs-sweep', () => sweepCatacombsRuns(), { ttlSec: LEASE_TTL.catacombsSweep, holdUntilExpiryOnSuccess: true });
+        if (!leased.acquired) return;
+        const result = leased.value;
+        if (result.settled.length || result.failures.length) {
+            console.log(`[cron-scheduler] catacombs sweep: ${result.settled.length} of ${result.open} open runs closed${result.failures.length ? `, ${result.failures.length} failures` : ''}.`);
+            if (result.failures.length) console.warn(`[cron-scheduler] catacombs sweep failures: ${result.failures.slice(0, 5).join('; ')}`);
+        }
+    } catch (err) {
+        logTickFailure('catacombs sweep', err);
+    } finally {
+        _catacombsSweepRunning = false;
     }
 }
 
@@ -791,6 +815,11 @@ export function startSnapshotCron(): void {
         _clanBossPartySweepInterval.unref?.();
         afterBoot(BOOT_SWEEP_STAGGER_MS.clanBossParty, () => void fireClanBossPartySweep());
     }
+    if (!_catacombsSweepInterval) {
+        // One small row read a minute when no run is open.
+        _catacombsSweepInterval = setInterval(() => void fireCatacombsSweep(), CATACOMBS_SWEEP_TICK_MS);
+        _catacombsSweepInterval.unref?.();
+    }
     if (!_territoryLifecycleInterval) {
         _territoryLifecycleInterval = setInterval(() => void fireTerritoryLifecycleSweep(), TERRITORY_LIFECYCLE_TICK_MS);
         _territoryLifecycleInterval.unref?.();
@@ -930,6 +959,7 @@ export function stopSnapshotCron(): void {
     if (_settlementInterval) { clearInterval(_settlementInterval); _settlementInterval = null; }
     if (_clanBossPartySweepInterval) { clearInterval(_clanBossPartySweepInterval); _clanBossPartySweepInterval = null; }
     if (_territoryLifecycleInterval) { clearInterval(_territoryLifecycleInterval); _territoryLifecycleInterval = null; }
+    if (_catacombsSweepInterval) { clearInterval(_catacombsSweepInterval); _catacombsSweepInterval = null; }
     if (_sectorWarSettleInterval) { clearInterval(_sectorWarSettleInterval); _sectorWarSettleInterval = null; }
     if (_coastLandSettleInterval) { clearInterval(_coastLandSettleInterval); _coastLandSettleInterval = null; }
     for (const timer of _bootSweepTimeouts.splice(0)) clearTimeout(timer);

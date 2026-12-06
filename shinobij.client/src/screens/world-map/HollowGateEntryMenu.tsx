@@ -1,14 +1,30 @@
+import { useEffect, useState } from 'react';
 import type { HollowGateEventConfig } from '../../types/character';
 import { GameArtIcon } from '../../components/GameArtIcon';
 
 /** The map owns admission and overlay state; this leaf renders the gate choices. */
-export function HollowGateEntryMenu({ hollowGateEventConfig, onEnterHollowGateEvent, onEnterHollowGate, onClose, onShowAttunement }: {
+export function HollowGateEntryMenu({ playerName, hollowGateEventConfig, onEnterHollowGateEvent, onEnterHollowGate, onEnterCatacombs, onClose, onShowAttunement }: {
+    playerName: string;
     hollowGateEventConfig?: HollowGateEventConfig | null;
     onEnterHollowGateEvent?: (config: HollowGateEventConfig) => void;
     onEnterHollowGate?: () => void;
+    onEnterCatacombs: () => void;
     onClose: () => void;
     onShowAttunement: () => void;
 }) {
+    // What the server says of this player's Catacombs: a run still open (and when it ends), or the mode closed.
+    const [catacombs, setCatacombs] = useState<{ inRun?: boolean; minutes?: number; closed?: boolean }>({});
+    useEffect(() => {
+        let alive = true;
+        void import('../../lib/catacombs-api').then((api) => api.fetchCatacombsParty(playerName))
+            .then(({ entry }) => { if (alive) setCatacombs({
+                inRun: !!entry.activeRunId, closed: entry.closed,
+                minutes: entry.activeRunEndsAt ? Math.max(1, Math.round((entry.activeRunEndsAt - Date.now()) / 60_000)) : 0,
+            }); })
+            .catch(() => { /* offline: the plain entry still leads in */ });
+        return () => { alive = false; };
+    }, [playerName]);
+    const inRun = !!catacombs.inRun;
     return (
                 <div onClick={() => onClose()} style={{ position: "fixed", inset: 0, zIndex: 8999, background: "rgba(2,6,23,0.8)", display: "grid", placeItems: "center", padding: 16 }}>
                     <div onClick={(e) => e.stopPropagation()} style={{ background: "#160f2b", border: "1px solid #7c3aed", borderRadius: 12, padding: 20, maxWidth: 380, width: "100%", textAlign: "center" }}>
@@ -29,6 +45,12 @@ export function HollowGateEntryMenu({ hollowGateEventConfig, onEnterHollowGateEv
                                 </button>
                             )}
                             <button onClick={() => { onClose(); onEnterHollowGate?.(); }} style={{ padding: 8, borderRadius: 8, border: "none", background: "linear-gradient(#7c3aed,#4c1d95)", color: "#fff", fontWeight: 600, cursor: "pointer" }}>Enter the shrine</button>
+                            <button onClick={() => { onClose(); onEnterCatacombs(); }} data-testid="hollow-gate-catacombs" style={{ padding: 8, borderRadius: 8, border: `1px solid ${inRun ? "#e6c477" : "#7c3aed"}`, background: "transparent", color: "#e9d5ff", fontWeight: 600, cursor: "pointer" }}>
+                                {inRun ? "Return to your Catacombs run" : "The Catacombs"}
+                                <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: inRun ? "var(--gold-300)" : "#c4b5fd" }}>
+                                    {inRun ? `Run in progress${catacombs.minutes ? ` · about ${catacombs.minutes} min left` : ""}` : catacombs.closed ? "Closed for now" : "Party of 2 or 3 · Level 50 · 30 minutes"}
+                                </span>
+                            </button>
                             <button onClick={() => { onClose(); onShowAttunement(); }} style={{ padding: 8, borderRadius: 8, border: "1px solid #7c3aed", background: "transparent", color: "#e9d5ff", cursor: "pointer" }}><GameArtIcon kind="fateShard" size={16} /> Shrine attunement</button>
                             <button onClick={() => onClose()} style={{ padding: 6, borderRadius: 8, border: "1px solid var(--slate-600)", background: "transparent", color: "var(--text-dim)", cursor: "pointer" }}>Cancel</button>
                         </div>

@@ -111,6 +111,6 @@ describe("Tower completed-run recovery", () => {
         assert.doesNotMatch(hostSource, /phase: "pvpFight"/);
         assert.match(hostSource, /if \(towerPvpMatchIdFromRunKey\(saved\)\) return \{ phase: "lobby" \}/);
         assert.match(fightSource, /\(onLeaveActive \?\? onExit\)\(\)/);
-        assert.match(fightSource, /Resume from \$\{isClanBoss \? 'Clan Hall → Boss' : 'Battle Towers'\}/);
+        assert.match(fightSource, /Resume from \$\{resumeFrom \?\? \(isClanBoss \? 'Clan Hall → Boss' : 'Battle Towers'\)\}/);
     });
 });

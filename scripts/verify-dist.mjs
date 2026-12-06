@@ -245,7 +245,22 @@ const reviewedJourneyArt = [
 ];
 // 85 directional field sheets replace seven pilot sheets (5,855,698 - 611,964 bytes).
 const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
-const maxOtherClientBytes = 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
+// 2026-12-03 CATACOMBS (step C-1): the lazy Catacombs screen (ready room and run view) is
+// code, not art. With the production VITE_* settings the tree read 11,382 B over this
+// ceiling. The owner was shown the figure and approved "a 12 KiB asset step". Revert to drop it.
+// 2026-12-04 (C-2 bosses, mobs, run summary): the owner answered "Yes, raise 12 KiB"; that is the
+// second term. The tree then read 1,129 B over. The owner was asked whether to raise both gates
+// by 2 KiB more and answered "Yes raise the cap". That is the third term.
+// 2026-12-04 (owner approved, "shouldnt you do bosses androoms?"): the Catacombs' own paintings
+// (24 rooms, 3 passages, 2 stairs, nine bosses with portraits, the ready-room painting;
+// receipt in shinobij.client/art-source/catacombs-art.json). Credit exactly the bytes delivered.
+// The title painting was then re-encoded 2,204 B smaller so the screen code fits; the credit stays.
+// 2026-12-04 (owner: "build what you think we need on those for sure a new fighting sprite for
+// bone gambler or bell wraith"): the Bell Wraith sprite and portrait, the Shrine Keeper prop and
+// the burial chest closed and open (docs/catacombs-mob-art-brief.md), 125,418 B as delivered.
+const maxCatacombsArtBytes = 5611820 + 125418;
+const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsArtBytes;
+const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

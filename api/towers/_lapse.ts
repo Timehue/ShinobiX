@@ -123,7 +123,7 @@ export const TOWER_FORFEIT_SOLO_ONLY_ERROR = 'Only a solo Story or Spire run can
 
 /**
  * Why an ACTIVE run cannot be forfeited by this player, or null. Only a solo
- * Story/Spire run qualifies: a party run, a Clan Boss assault, a world boss
+ * Story/Spire run or a Catacombs fight fought alone qualifies: a party run, a Clan Boss assault, a world boss
  * raid, a caravan ambush or a crisis fight has other members or another owner
  * whose outcome a lone forfeit must not decide. Those keep "leave the view"
  * and the lapse reconciler.
@@ -136,8 +136,18 @@ export function towerForfeitRefusal(session: TowerSession, playerName: string): 
     const solo = !partyId && humans.length === 1
         && !session.runId.startsWith('cboss-')
         && !session.worldBossEvent && !session.caravanAmbush && !session.worldCrisis80
-        && (isPublicTowerRun(session) || isSpireRun(session));
+        // A Catacombs fight fought alone may be given up too: its run reads the loss as a knockout.
+        && (isPublicTowerRun(session) || isSpireRun(session) || !!session.catacombs);
     return solo ? null : { status: 409, error: TOWER_FORFEIT_SOLO_ONLY_ERROR };
+}
+
+/**
+ * End a Catacombs fight its run has closed, or whose last fighter has left the
+ * run. A loss, in the same terminal shape as a forfeit, whatever the number of
+ * fighters: the run owns the outcome, so no fighter decides it for another.
+ */
+export async function endCatacombsFight(runId: string, deps: LapsedTowerDeps = {}): Promise<LapsedTowerResult> {
+    return terminalizeTowerRun(runId, deps, (session, now) => (session.status === 'active' && session.catacombs ? forfeitedTowerSession(session, now) : null));
 }
 
 /** Decide, under the session lock, whether an ACTIVE run becomes terminal now. */

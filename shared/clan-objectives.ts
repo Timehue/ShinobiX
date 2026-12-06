@@ -105,7 +105,7 @@ export function huntPoints(levelReq: unknown): number {
     return level >= 80 ? 10 : level >= 60 ? 9 : level >= 40 ? 8 : level >= 20 ? 7 : 6;
 }
 
-export type ClanObjectiveId = 'festival' | 'training-grounds' | 'claim-new-ground' | 'avenge-the-clan' | 'forge-blade' | 'forbidden-scroll' | 'seal-beast' | 'summoning-contract';
+export type ClanObjectiveId = 'festival' | 'training-grounds' | 'claim-new-ground' | 'avenge-the-clan' | 'forge-blade' | 'forbidden-scroll' | 'seal-beast' | 'summoning-contract' | 'clear-catacombs';
 export type ClanObjectiveBar = { key: string; label: string; activities: readonly ClanObjectiveActivity[]; hint: string };
 export type ClanObjectivePayoff =
     | { kind: 'clan-boost'; target: 'growth' | 'training'; multiplier: number; hours: number }
@@ -122,7 +122,9 @@ export type ClanObjectivePayoff =
     | { kind: 'beast-seal' }
     /** Every member can wear the Summoning Contract and call any of the four clan spirits in PvE party
      *  fights: 5 calls per member, ending after 4 weeks or when the calls run out (shared/clan-spirits.ts). */
-    | { kind: 'clan-spirits' };
+    | { kind: 'clan-spirits' }
+    /** Every member may enter the Catacombs one more time a day for `days` days (api/catacombs/_clan-pass.ts). */
+    | { kind: 'catacombs-pass'; days: number };
 export type ClanObjectiveDef = {
     id: ClanObjectiveId;
     name: string;
@@ -273,6 +275,22 @@ export const CLAN_OBJECTIVES: Readonly<Record<ClanObjectiveId, ClanObjectiveDef>
         payoff: { kind: 'clan-spirits' },
         payoffText: 'Every member holds the Summoning Contract, good for 5 calls over 4 weeks. Equip it in your Scroll slot to call one of four legendary spirits, once per PvE party fight: Templeshell, Inkstorm, Skyriver or Lanternqueen. A spirit fights at your side for 4 rounds, in place of your pet. The Scroll slot holds one scroll, so the contract takes the Forbidden Scroll\'s place.',
         paysFateShards: true,
+    },
+    'clear-catacombs': {
+        id: 'clear-catacombs',
+        name: 'Clear the Catacombs',
+        tagline: 'Map the tunnels under the Hollow Gate, thin out what lives there, and break the guardian of the lowest vault.',
+        hallTier: 1,
+        bars: [
+            { key: 'tunnels', label: 'Map the tunnels', activities: ['explore'], hint: 'Explore sectors to find the old ways down.' },
+            { key: 'depths', label: 'Fight below ground', activities: ['catacombsBoss', 'hollowGateDive', 'dungeonClear'], hint: 'Kill Catacombs bosses, bring Hollow Gate dives home, or clear Relic Dungeons.' },
+            { key: 'supplies', label: 'Lamps and rope', activities: ['craft', 'donateCommon', 'donateRare'], hint: 'Craft items at the forge, or donate materials here.' },
+        ],
+        finale: { name: 'The deepest guardian', description: 'The party must bring down the guardian of the lowest vault and the dead that answer it.' },
+        payoff: { kind: 'catacombs-pass', days: 7 },
+        payoffText: 'For 7 days, every member may enter the Catacombs 3 times a day, not 2.',
+        // The extra runs are the reward: each one can pay Hollow Shards.
+        paysFateShards: false,
     },
 };
 export const CLAN_OBJECTIVE_IDS = Object.keys(CLAN_OBJECTIVES) as ClanObjectiveId[];

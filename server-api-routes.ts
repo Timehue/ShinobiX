@@ -234,6 +234,14 @@ import hollowGateCombatSettleHandler from './api/hollow-gate/combat-settle.js';
 import hollowGateUseConsumableHandler from './api/hollow-gate/use-consumable.js';
 import hollowGateEventHandler         from './api/hollow-gate/event.js';
 import hollowGateStepHandler          from './api/hollow-gate/step.js';
+import catacombsPartyHandler from './api/catacombs/party.js';
+import catacombsStartHandler from './api/catacombs/start.js';
+import catacombsStateHandler from './api/catacombs/state.js';
+import catacombsStepHandler  from './api/catacombs/step.js';
+import catacombsLeaveHandler from './api/catacombs/leave.js';
+import catacombsBossHandler  from './api/catacombs/boss.js';
+import catacombsMobHandler   from './api/catacombs/mob.js';
+import catacombsShopHandler  from './api/catacombs/shop.js';
 import hollowGateFloorSealHandler     from './api/hollow-gate/floor-seal.js';
 import hollowGateCardStartHandler     from './api/hollow-gate/card-start.js';
 import hollowGateCardSettleHandler    from './api/hollow-gate/card-settle.js';
@@ -372,6 +380,7 @@ import adminEconomySettlementsHandler from './api/admin/economy-settlements.js';
 import adminSlimPlayerSavesHandler from './api/admin/slim-player-saves.js';
 import adminBetaMetricsHandler from './api/admin/beta-metrics.js';
 import adminClanBossOperationsHandler from './api/admin/clan-boss-operations.js';
+import adminCatacombsOperationsHandler from './api/admin/catacombs-operations.js';
 
 export { seedHomeSectorOwnership, villageWarMapEnabled, googleRedirectUriProblem };
 
@@ -730,6 +739,15 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/hollow-gate/use-consumable', hollowGateUseConsumableHandler);
     route('/hollow-gate/event', hollowGateEventHandler);
     route('/hollow-gate/step', hollowGateStepHandler);
+    // The Catacombs: the 2-3 player dungeon (docs/clan-objectives-plan.md, section 6).
+    route('/catacombs/party', catacombsPartyHandler);
+    route('/catacombs/start', catacombsStartHandler);
+    route('/catacombs/state', catacombsStateHandler);
+    route('/catacombs/step', catacombsStepHandler);
+    route('/catacombs/leave', catacombsLeaveHandler);
+    route('/catacombs/boss', catacombsBossHandler);
+    route('/catacombs/mob', catacombsMobHandler);
+    route('/catacombs/shop', catacombsShopHandler);
     route('/hollow-gate/floor-seal', hollowGateFloorSealHandler);
     route('/hollow-gate/card-start', hollowGateCardStartHandler);
     route('/hollow-gate/card-settle', hollowGateCardSettleHandler);
@@ -908,6 +926,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/admin/slim-player-saves', adminSlimPlayerSavesHandler);
     route('/admin/beta-metrics', adminBetaMetricsHandler);
     route('/admin/clan-boss-operations', adminClanBossOperationsHandler);
+    route('/admin/catacombs-operations', adminCatacombsOperationsHandler);
 
     // Release-handoff endpoints. Express has no folder-convention routing, so every
     // handler added during the feature and settlement work must be mounted here.

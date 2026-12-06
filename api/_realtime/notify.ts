@@ -17,6 +17,7 @@
 import { safeName } from '../_utils.js';
 import { SECTOR_CHAT_EVENT } from '../../shared/sector-chat.js';
 import { CHAT_PUSH_EVENT, chatPushRoom, villageChatSlug, type ChatPush, type ChatPushChannel } from '../../shared/chat-push.js';
+import { CATACOMBS_KICK_EVENT, CATACOMBS_STEP_EVENT, catacombsRoom, type CatacombsKick, type CatacombsStep } from '../../shared/catacombs.js';
 import type { WorldPosition } from '../../shared/world-position.js';
 import { seamRoomsForMove } from './world-seam-rooms.js';
 import { queueWorldMove, worldMoveBatchingActive } from './world-move-batch.js';
@@ -192,6 +193,26 @@ export function kickVillageChat(village: string, ts: number): void {
 /** Same hint for a clan's chat; `slug` is the clanBareSlug its key was built from. */
 export function kickClanChat(slug: string, ts: number): void {
     kickChat('clan', slug, ts);
+}
+
+/** Tell these players their Catacombs party or run changed; each refetches it over HTTP. */
+export function kickCatacombsPlayers(names: Iterable<string | undefined | null>, payload: CatacombsKick): void {
+    if (!_emit) return;
+    for (const name of new Set(names)) {
+        if (!name) continue;
+        try { _emit(`user:${canon(name)}`, CATACOMBS_KICK_EVENT, payload); }
+        catch { /* best-effort: the entrance and the run both poll */ }
+    }
+}
+
+/**
+ * Show a member's accepted step to the rest of the party. Only members are in
+ * the room (catacombs-room.ts), and the step endpoint stays the authority: a
+ * dropped frame is repaired by the run's next poll.
+ */
+export function pushCatacombsStep(step: CatacombsStep): void {
+    try { _emit?.(catacombsRoom(step.runId), CATACOMBS_STEP_EVENT, step); }
+    catch { /* best-effort */ }
 }
 
 /** Publish only a revision hint; clients refetch authenticated Tower authority. */

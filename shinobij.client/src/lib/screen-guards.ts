@@ -36,6 +36,9 @@ export const DEEP_LINKABLE_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
     // interrupted Showdown resumes through its sessionStorage pointer, which
     // the screen tolerates missing.
     "echoesOfWar",
+    // The Catacombs party and run live on the server (api/catacombs); the
+    // screen reads them again on mount, so a refresh returns to the same run.
+    "catacombs",
 ]);
 
 // Screens we restore on refresh: the deep-linkable hubs plus the Arena
@@ -263,7 +266,7 @@ export function towerFightRunKey(): string | null {
 export const SCREEN_FIGHT_STATE_EVENT = "shinobix:screen-fight-state";
 /** Screens that host a fight in their own state: the Weekly Boss tracker and the
  * Card Hall, whose live AI showdown forfeits when left. */
-export const SCREEN_FIGHT_HOSTS: ReadonlySet<Screen> = new Set<Screen>(["weeklyBoss", "shinobiTiles", "arenaDistrict"]);
+export const SCREEN_FIGHT_HOSTS: ReadonlySet<Screen> = new Set<Screen>(["weeklyBoss", "shinobiTiles", "arenaDistrict", "catacombs"]);
 const screensWithLiveFight = new Set<Screen>();
 
 export function setScreenFightActive(screen: Screen, active: boolean): void {
@@ -362,6 +365,8 @@ export function isUnresolvedBattle(s: BattleGuardSignals): boolean {
                                    // Walking out through the menus used to leave the run
                                    // to lapse — the attempt spent, the damage unbanked.
             return hasLiveScreenFight("weeklyBoss");
+        case "catacombs":          // walking the floors is free; a boss fight opened on it is not.
+            return hasLiveScreenFight("catacombs");
         case "shinobiTiles":       // Card Hall is free; a live AI showdown on it is not.
                                    // Its own exits forfeit it (a loss), like the PvP
                                    // card duel screens above.

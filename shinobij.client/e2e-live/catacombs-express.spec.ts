@@ -1,0 +1,324 @@
+import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
+import { test } from './helpers/reconnecting-request';
+import { uniqueNameStamp } from './helpers/player-names';
+import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
+import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
+import { CATACOMBS_FLOOR_DEPTH, catacombsFloors } from '../../shared/catacombs';
+
+/*
+ * The Catacombs, end to end on the real Express server and its disposable
+ * memory store (playwright.live.config.ts).
+ *
+ * Two clanmates: one plays in the browser, the other is driven through the
+ * API, because a party needs two members and one browser is one player.
+ *
+ * THROUGH THE API: registering and seeding both accounts (admin save seed),
+ * and every action of the second member (join by code, ready, read the run,
+ * leave). THROUGH THE UI: forming the party, readying, starting the run,
+ * walking one tile (a real /api/catacombs/step) and leaving.
+ *
+ * It proves what the mocked browser spec (e2e/catacombs-run.spec.ts) cannot:
+ * that the screen and the real handlers agree on the party, the start, a step
+ * and a leave, and that a member who leaves early is paid nothing.
+ * Fights and the end-of-run payout are covered by api/catacombs/*.test.ts.
+ */
+
+const ADMIN = 'live-express-e2e-admin';
+const VILLAGE = 'Moonshadow Village';
+const CLAN = 'Ember Court';
+const SHARDS = 40;
+
+type Seen = { slug: string; x: number; y: number; floor: number };
+type Reply = {
+    party: { id: string; version: number; members: Seen[] };
+    run: { id: string; status: string; mobs: unknown[]; members: Seen[] };
+};
+type Member = { name: string; token: string; headers: Record<string, string>; canonical: Record<string, unknown> };
+
+async function seedMember(request: APIRequestContext, name: string): Promise<Member> {
+    const registered = await request.post('/api/player-auth', { data: { action: 'register', name, password: 'CatacombsJourney!1234' } });
+    expect(registered.status(), await registered.text()).toBe(200);
+    const token = String((await registered.json()).token ?? '');
+    expect(token.length, 'the server must mint a session token').toBeGreaterThan(10);
+    const headers = { 'x-player-name': name, 'x-player-token': token };
+    const character = {
+        name, village: VILLAGE, storyVillage: VILLAGE, clan: CLAN, specialty: 'Taijutsu', bloodline: 'None',
+        level: 60, rankTitle: 'Jonin', xp: 0, unspentStats: 0, storyProgress: 99,
+        onboardingStep: 'done', academyChecklistClaimed: true, starterCardsClaimed: true,
+        examsPassed: ['genin', 'chunin', 'jonin'], profession: 'vanguard', professionRank: 1, professionXp: 0, professionChosenAt: 1,
+        hp: 900, maxHp: 900, chakra: 900, maxChakra: 900, stamina: 900, maxStamina: 900,
+        stats: Object.fromEntries(['strength', 'speed', 'intelligence', 'willpower', 'bukijutsuOffense',
+            'bukijutsuDefense', 'taijutsuOffense', 'taijutsuDefense', 'genjutsuOffense',
+            'genjutsuDefense', 'ninjutsuOffense', 'ninjutsuDefense'].map((key) => [key, 120])),
+        ryo: 1000, hollowShards: SHARDS, inventory: [], itemStacks: [], equipment: {}, pets: [],
+        tileCards: [], jutsuMastery: [], equippedJutsuIds: [], pendingCombatMissionClaims: [],
+        seenHints: ['worldMap'], dailyTilesExplored: 0, totalTilesExplored: 0, hollowGateIntroSeen: true,
+    };
+    const seedSave = () => request.post(`/api/save/${name}?signal=1`, {
+        headers: { 'x-admin-password': ADMIN },
+        data: { character, worldGeoV: WORLD_GEO_VERSION, currentSector: 0, acceptedMissionIds: [], missionProgress: {},
+            triggeredEvents: ['builtin-awakening-lv2', 'builtin-aura-sphere-lv9', 'builtin-hidden-dungeon',
+                ...[20, 30, 42, 58].map((level) => `story-interlude-moonshadow-village-${level}`)] },
+    });
+    let seeded = await seedSave();
+    if (seeded.status() === 429) {
+        // Neighbouring live cases share the loopback save-burst bucket; wait as the server asks.
+        const hinted = Number((await seeded.json().catch(() => ({})) as { retryAfterMs?: number }).retryAfterMs);
+        await new Promise((resolve) => setTimeout(resolve, (Number.isFinite(hinted) ? Math.min(5_000, Math.max(0, hinted)) : 3_100) + 100));
+        seeded = await seedSave();
+    }
+    expect(seeded.status(), await seeded.text()).toBe(200);
+    expect((await request.post(`/api/save/${name}?ack=1`, { headers })).status()).toBe(200);
+    const saved = await request.get(`/api/save/${name}`, { headers });
+    expect(saved.status(), await saved.text()).toBe(200);
+    return { name, token, headers, canonical: await saved.json() };
+}
+
+let requests = 0;
+/** One Catacombs call by the member the API drives. */
+async function catacombs(request: APIRequestContext, member: Member, path: string, body?: Record<string, unknown>) {
+    const reply = body
+        ? await request.post(`/api/catacombs/${path}`, { headers: member.headers, data: { playerName: member.name, requestId: `live-cata-${Date.now()}-${requests += 1}`, ...body } })
+        : await request.get(`/api/catacombs/${path}?playerName=${member.name}`, { headers: member.headers });
+    expect(reply.status(), `${path}: ${await reply.text()}`).toBe(200);
+    return await reply.json() as Reply;
+}
+
+async function installSession(page: Page, member: Member) {
+    await page.addInitScript(({ name, token, canonical, patchVersion }) => {
+        if (localStorage.getItem('live-catacombs-installed') === name) return;
+        localStorage.setItem('ninjav-admin-build-v1', JSON.stringify({ currentAccountName: name }));
+        localStorage.setItem('ninjav-player-accounts-v1', JSON.stringify({ [name]: { token } }));
+        localStorage.setItem('shinobix:activePlayerPersist', name);
+        localStorage.setItem('shinobix:activeTokenPersist', token);
+        localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
+        localStorage.setItem('shinobix:storage-notice-ack', '1');
+        localStorage.setItem('patchNotes.lastSeenVersion.v1', patchVersion);
+        localStorage.setItem('dailyBriefing.seen.v1', new Date().toISOString().slice(0, 10));
+        localStorage.setItem('live-catacombs-installed', name);
+    }, { name: member.name, token: member.token, canonical: member.canonical, patchVersion: LATEST_PATCH_NOTE?.version ?? '' });
+}
+
+type LiveRun = {
+    id: string; seed: string; status: string;
+    you: { floor: number; x: number; y: number; mobId: string | null; fightRunId: string | null };
+    mobs: Array<{ floor: number; path: number[] }>;
+    bosses: Record<string, { name: string; floor: number; tile: number; call: { joined: string[]; closesAt: number; fightRunId: string | null } | null }>;
+};
+
+/**
+ * Walk a member the API drives to a tile of floor 1, one sealed step at a time, by the way that keeps
+ * clear of the mobs' roads where it can. False when a mob caught them on the way.
+ */
+async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, target: number): Promise<boolean> {
+    const floor = catacombsFloors(run.seed)['1'];
+    const { width, walkable } = floor;
+    const gap = (a: number, b: number) => Math.abs(a % width - b % width) + Math.abs(Math.floor(a / width) - Math.floor(b / width));
+    const roads = run.mobs.filter((mob) => mob.floor === 1).flatMap((mob) => mob.path);
+    const cost = (tile: number) => 1 + (roads.some((road) => gap(road, tile) <= 2) ? 40 : 0);
+    const start = run.you.y * width + run.you.x;
+    const best = new Map<number, number>([[start, 0]]), from = new Map<number, number>();
+    const open = [start];
+    while (open.length) {
+        open.sort((a, b) => best.get(a)! - best.get(b)!);
+        const here = open.shift()!;
+        if (here === target) break;
+        for (const next of [here + 1, here - 1, here + width, here - width]) {
+            if (walkable[next] !== '1' || gap(here, next) !== 1) continue;
+            const total = best.get(here)! + cost(next);
+            if (total < (best.get(next) ?? Infinity)) { best.set(next, total); from.set(next, here); open.push(next); }
+        }
+    }
+    expect(best.has(target), 'the boss tile can be reached from the way in').toBe(true);
+    const road: number[] = [];
+    for (let tile = target; tile !== start; tile = from.get(tile)!) road.unshift(tile);
+    let here = start;
+    for (const next of road) {
+        const reply = await request.post('/api/catacombs/step', { headers: member.headers, data: { playerName: member.name, runId: run.id,
+            requestId: `live-cata-${Date.now()}-${requests += 1}`, floor: 1, fromX: here % width, fromY: Math.floor(here / width), toX: next % width, toY: Math.floor(next / width) } });
+        const body = await reply.json() as { mobId?: string; errorCode?: string };
+        if (reply.status() !== 200 || body.mobId) {
+            expect(body.mobId || ['mob-caught', 'member-held', 'member-busy'].includes(String(body.errorCode)), `step refused: ${reply.status()} ${JSON.stringify(body)}`).toBeTruthy();
+            return false;
+        }
+        here = next;
+    }
+    return true;
+}
+
+test('three clanmates answer one call and the boss fight opens for all of them', async ({ page, request }, info: TestInfo) => {
+    test.setTimeout(300_000);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const tag = uniqueNameStamp((stamp) => [`catc${stamp}`, `catd${stamp}`, `cate${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
+    const host = await seedMember(request, `catc${tag}`);
+    const mates = [await seedMember(request, `catd${tag}`), await seedMember(request, `cate${tag}`)];
+    await installSession(page, host);
+    await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene/i }), async (scene) => {
+        await scene.getByRole('button', { name: 'Skip', exact: true }).click();
+    });
+
+    await page.goto('/#/catacombs', { waitUntil: 'domcontentloaded' });
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today', { timeout: 45_000 });
+    await lobby.getByRole('button', { name: 'Form a party', exact: true }).click();
+    const code = (await lobby.getByTestId('catacombs-join-code').textContent() ?? '').trim();
+    // Both join first: a new member changes the room, so each readies against the room as it then stands.
+    await catacombs(request, mates[0]!, 'party', { action: 'join', inviteCode: code });
+    let room =(await catacombs(request, mates[1]!, 'party', { action: 'join', inviteCode: code })).party;
+    for (const mate of mates) room = (await catacombs(request, mate, 'party', { action: 'ready', partyId: room.id, expectedVersion: room.version })).party;
+    for (const mate of mates) await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText(mate.name, { timeout: 20_000 });
+    // The page must have read the room after both mates readied: a Ready pressed against an
+    // older room is refused as stale ("The party changed"), and the leader would stay unready.
+    await expect(lobby.getByRole('list', { name: 'Party members' }).getByText('Ready', { exact: true })).toHaveCount(2, { timeout: 20_000 });
+    const enter = lobby.getByRole('button', { name: 'Enter the Catacombs', exact: true });
+    await lobby.getByRole('button', { name: 'Ready', exact: true }).click();
+    await expect(enter).toBeEnabled({ timeout: 20_000 });
+    await enter.click();
+    const runView = page.getByTestId('catacombs-run');
+    await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+    for (const mate of mates) await expect(runView.getByRole('list', { name: 'Party' })).toContainText(mate.name);
+
+    // One clanmate walks to a floor-1 boss through the real step endpoint and calls the party. A mob
+    // may catch the first walker on the way; the other then walks to the floor's second boss.
+    const stateOf = async (member: Member) => (await catacombs(request, member, 'state')).run as unknown as LiveRun;
+    let caller: Member | null = null;
+    for (const [index, mate] of mates.entries()) {
+        const seen = await stateOf(mate);
+        const bosses = Object.values(seen.bosses).filter((boss) => boss.floor === 1);
+        if (!await walkTo(request, mate, seen, bosses[index % bosses.length]!.tile)) continue;
+        await catacombs(request, mate, 'boss', { runId: seen.id, action: 'call' });
+        caller = mate;
+        break;
+    }
+    expect(caller, 'one of the two clanmates reached a boss').not.toBeNull();
+    const other = mates.find((mate) => mate !== caller)!;
+    const runId = (await stateOf(caller!)).id;
+
+    // The browser member joins from where they stand; the third joins through the API if a mob has not caught them.
+    // A roaming mob can catch the browser member too while they stand at the way in (about one run in five).
+    // A caught member cannot answer a call, so the page shows that notice and the fight starts without them.
+    const caught = runView.getByTestId('catacombs-mob-caught');
+    await expect(runView.getByRole('status').filter({ hasText: 'calling the party' }).or(caught)).toBeVisible({ timeout: 15_000 });
+    let hostIn = !(await caught.isVisible());
+    if (hostIn) hostIn = await runView.getByTestId('catacombs-boss-join').click({ timeout: 5_000 }).then(() => true, () => false);
+    if (hostIn) await expect(runView.getByTestId('catacombs-boss-wait')).toBeVisible();
+    else {
+        await expect(caught).toBeVisible();
+        expect((await stateOf(host)).you.mobId, 'the server holds the browser member for the mob').toBeTruthy();
+    }
+    const otherFree = !(await stateOf(other)).you.mobId;
+    if (otherFree) await catacombs(request, other, 'boss', { runId, action: 'join' });
+    const fighters = [caller!.name, ...(hostIn ? [host.name] : []), ...(otherFree ? [other.name] : [])].sort();
+
+    // When the 20-second call closes, the caller starts the fight for everyone who joined.
+    let fightRunId = '';
+    await expect.poll(async () => {
+        const reply = await request.post('/api/catacombs/boss', { headers: caller!.headers, data: { playerName: caller!.name, requestId: `live-cata-${Date.now()}-${requests += 1}`, runId, action: 'fight' } });
+        const body = await reply.json() as { fightRunId?: string; fighters?: string[]; errorCode?: string };
+        if (reply.status() === 200) { fightRunId = String(body.fightRunId); expect([...body.fighters!].sort()).toEqual(fighters); }
+        return reply.status() === 200 ? 'started' : body.errorCode;
+    }, { timeout: 40_000, intervals: [2_000] }).toBe('started');
+
+    // The real fight screen opens in the browser, and the server's session seats every fighter against one boss.
+    if (hostIn) {
+        await expect(page.getByLabel('Tactical battlefield')).toBeVisible({ timeout: 45_000 });
+        await page.screenshot({ path: info.outputPath('catacombs-boss-fight.png'), animations: 'disabled' });
+        if (process.env.CATACOMBS_SHOTS) await page.screenshot({ path: `../.ci-evidence/catacombs/live-${info.project.name}-boss-fight.png`, animations: 'disabled' });
+    }
+    const { session } = await (await request.get(`/api/towers/state?runId=${fightRunId}&playerName=${caller!.name}`, { headers: caller!.headers })).json() as
+        { session: { status: string; actors: Array<{ ownerSlug: string | null }> } };
+    expect(session.status).toBe('active');
+    expect(session.actors.map((actor) => actor.ownerSlug).filter(Boolean).sort()).toEqual(fighters);
+
+    // Everyone leaves. The last fighter out ends the fight, the browser drops out of it to the run summary, and nobody is paid.
+    for (const member of [...mates, host]) await catacombs(request, member, 'leave', { runId });
+    await expect(page.getByRole('heading', { name: 'The run is over' })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('You earned no Hollow Shards.')).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'The Catacombs' }).getByTestId('catacombs-runs')).toHaveText('1 of 2 runs left today', { timeout: 45_000 });
+    for (const member of [host, ...mates]) {
+        const saved = await request.get(`/api/save/${member.name}`, { headers: member.headers });
+        expect((await saved.json()).character.hollowShards, `${member.name} was paid nothing`).toBe(SHARDS);
+    }
+    expect(pageErrors, 'no uncaught page errors').toEqual([]);
+});
+
+test('two clanmates form a party, enter the Catacombs, walk a tile and leave unpaid', async ({ page, request }, info: TestInfo) => {
+    test.setTimeout(240_000);
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const tag = uniqueNameStamp((stamp) => [`cata${stamp}`, `catb${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
+    const host = await seedMember(request, `cata${tag}`);
+    const mate = await seedMember(request, `catb${tag}`);
+    await installSession(page, host);
+    await page.addLocatorHandler(page.getByRole('dialog', { name: /visual novel scene/i }), async (scene) => {
+        await scene.getByRole('button', { name: 'Skip', exact: true }).click();
+    });
+
+    await page.goto('/#/catacombs', { waitUntil: 'domcontentloaded' });
+    const lobby = page.getByRole('region', { name: 'The Catacombs' });
+    await expect(lobby.getByTestId('catacombs-runs')).toHaveText('2 of 2 runs left today', { timeout: 45_000 });
+
+    // The browser forms the party; the clanmate joins by its code and readies up.
+    await lobby.getByRole('button', { name: 'Form a party', exact: true }).click();
+    const code = (await lobby.getByTestId('catacombs-join-code').textContent() ?? '').trim();
+    expect(code.length, 'the party shows its join code').toBeGreaterThan(3);
+    let room = (await catacombs(request, mate, 'party', { action: 'join', inviteCode: code })).party;
+    room = (await catacombs(request, mate, 'party', { action: 'ready', partyId: room.id, expectedVersion: room.version })).party;
+    expect(room.members.map((member) => member.slug).sort()).toEqual([host.name, mate.name].sort());
+    await expect(lobby.getByRole('list', { name: 'Party members' })).toContainText(mate.name, { timeout: 20_000 });
+    // As above: wait until the page shows the mate ready before the leader readies.
+    await expect(lobby.getByRole('list', { name: 'Party members' }).getByText('Ready', { exact: true })).toHaveCount(1, { timeout: 20_000 });
+
+    const enter = lobby.getByRole('button', { name: 'Enter the Catacombs', exact: true });
+    await lobby.getByRole('button', { name: 'Ready', exact: true }).click();
+    await expect(enter).toBeEnabled({ timeout: 20_000 });
+    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/start');
+    await enter.click();
+    const startReply = await started;
+    expect(startReply.status(), await startReply.text()).toBe(200);
+    const runId = String((await startReply.json()).run.id);
+
+    const runView = page.getByTestId('catacombs-run');
+    await expect(runView.getByTestId('catacombs-floor')).toHaveText(`Floor 1 of ${CATACOMBS_FLOOR_DEPTH}`);
+    await expect(runView.getByTestId('catacombs-points')).toHaveText('Points 0');
+    await expect(runView.getByRole('list', { name: 'Party' })).toContainText(mate.name);
+    // The clanmate's own read of the server shows the same run, with its mobs walking.
+    const seen = (await catacombs(request, mate, 'state')).run;
+    expect(seen.id).toBe(runId);
+    expect(seen.status).toBe('active');
+    expect(seen.mobs.length, 'four mobs walk each of the five floors').toBe(4 * CATACOMBS_FLOOR_DEPTH);
+    await page.screenshot({ path: info.outputPath('catacombs-floor.png'), animations: 'disabled' });
+
+    // One tile, to any open neighbour: the server seals the step and the clanmate sees it.
+    const label = await runView.locator('[aria-current="location"]').getAttribute('aria-label') ?? '';
+    const [, row, column] = /row (\d+), column (\d+)$/.exec(label)!.map(Number);
+    let walked: { x: number; y: number } | null = null;
+    for (const [r, c] of [[row, column + 1], [row, column - 1], [row + 1, column], [row - 1, column]]) {
+        const cell = runView.getByRole('gridcell', { name: `Floor, row ${r}, column ${c}`, exact: true });
+        if (await cell.count() !== 1) continue;
+        const sealed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/step');
+        await cell.click();
+        const reply = await sealed;
+        expect(reply.status(), await reply.text()).toBe(200);
+        walked = { x: c - 1, y: r - 1 };
+        break;
+    }
+    expect(walked, 'the arrival tile has an open neighbour').not.toBeNull();
+    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', new RegExp(`row ${walked!.y + 1}, column ${walked!.x + 1}$`));
+    const moved = (await catacombs(request, mate, 'state')).run.members.find((member) => member.slug === host.name);
+    expect({ x: moved?.x, y: moved?.y, floor: moved?.floor }).toEqual({ ...walked!, floor: 1 });
+
+    // Both leave early. A member who leaves is paid nothing, and the run still counts for the day.
+    await catacombs(request, mate, 'leave', { runId });
+    await runView.getByRole('button', { name: 'Leave', exact: true }).click();
+    await runView.getByRole('button', { name: 'Leave the run', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'The Catacombs' }).getByTestId('catacombs-runs')).toHaveText('1 of 2 runs left today', { timeout: 20_000 });
+    for (const member of [host, mate]) {
+        const saved = await request.get(`/api/save/${member.name}`, { headers: member.headers });
+        expect(saved.status()).toBe(200);
+        expect((await saved.json()).character.hollowShards, `${member.name} was paid nothing`).toBe(SHARDS);
+    }
+    expect(pageErrors, 'no uncaught page errors').toEqual([]);
+});

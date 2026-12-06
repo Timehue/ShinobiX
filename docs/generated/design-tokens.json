@@ -3981,6 +3981,10 @@
             "line": 231
           },
           {
+            "source": "shinobij.client/src/features/catacombs/catacombs.css",
+            "line": 40
+          },
+          {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic-preview.css",
             "line": 112
           },

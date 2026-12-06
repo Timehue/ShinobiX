@@ -1,0 +1,623 @@
+/*
+ * The Catacombs: the party room and the run, on one screen.
+ *
+ * Before a run it is the ready room (form a party, invite, ready up, start).
+ * During a run it is the floor: each member walks alone, the whole party shares
+ * the fog, the stairs and the 30-minute timer. Every step is checked by the
+ * server (api/catacombs/step.ts); teammates' steps arrive on the party socket
+ * room, and a slow poll repairs anything a dropped frame missed.
+ *
+ * The floor is drawn with the Hollow Gate's terrain painter, cells and avatar,
+ * themed by CATACOMBS_ART_THEME (lib/catacombs-floor.ts).
+ */
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// The walking avatar's rules. The world map loads them too, but a reload mid-run opens this screen without it.
+import "../../styles/index/29-clan-exchange-storefront.css";
+import "./catacombs.css";
+import { UndergroundSectorTerrain } from "../../components/UndergroundSectorTerrain";
+import { HollowGateAvatar } from "../hollowGate/HollowGateAvatar";
+import { useHollowGateWalk } from "../hollowGate/use-hollow-gate-walk";
+import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergroundTileSize } from "../../lib/underground-sector-camera";
+import { cryptPassageArt, cryptRoomArt } from "../../lib/hollow-gate-presentation";
+import { CATACOMBS_ART_THEME, catacombsFloorRun, catacombsKnown, catacombsSight } from "../../lib/catacombs-floor";
+import { catacombsMarkVisited } from "../../../../shared/catacombs";
+import {
+    CatacombsError, fetchCatacombsParty, fetchCatacombsRun, leaveCatacombsRun, postCatacombsBoss, postCatacombsMob, postCatacombsParty, postCatacombsStep,
+    startCatacombsRun, type CatacombsEnvelope, type CatacombsMobFight as MobFight, type CatacombsPosition, type CatacombsRunView,
+} from "../../lib/catacombs-api";
+import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
+import { setScreenFightActive } from "../../lib/screen-guards";
+import { visiblePoll } from "../../lib/poll";
+import { emitRealtime, onCatacombs, onStatus, requestRealtime } from "../../lib/presence-socket";
+import { fetchClanData } from "../../lib/clan-api";
+import { isPlayerModel, starterModel, useSprintStyle } from "../../lib/player-model";
+import { usePlayerGaits, useWorldModelArtBase } from "../../lib/sector-obstacles";
+import type { Character, HollowGateShrineRun } from "../../types/character";
+import type { TileCard } from "../../data/tile-cards";
+import { CATACOMBS_MOB_LOOKS } from "../../../../shared/catacombs-mobs";
+import { CatacombsMobs } from "./CatacombsMobs";
+import { CacheRewardReveal } from "../../components/CacheRewardReveal";
+import { noteCatacombsRun } from "../../lib/catacombs-return";
+
+// The boss fight is the Tower's fight screen, loaded only when a fight opens.
+const BattleTowerFight = lazy(() => import("../../screens/BattleTowerFight").then((module) => ({ default: module.BattleTowerFight })));
+// A card or pet mob's fight screen, loaded only when one opens.
+const CatacombsMobFight = lazy(() => import("./CatacombsMobFight").then((module) => ({ default: module.CatacombsMobFight })));
+const CatacombsShop = lazy(() => import("./CatacombsShop").then((module) => ({ default: module.CatacombsShop })));
+// A boss stands on its tile as the sprite its fight uses, so what a member walks up to is what they fight.
+const bossArt = (id: string) => `/underground/catacombs-${id}-idle.webp`;
+/** For a request whose failure the next poll repairs. */
+const quiet = () => undefined;
+const failure = (error: unknown) => error instanceof Error ? error.message : "That did not go through.";
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const clock = (ms: number) => {
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+export function CatacombsScreen({ character, sharedImages, creatorCards, onVersionedCharacter, onExit }: {
+    character: Character; sharedImages?: Record<string, string>; creatorCards?: TileCard[];
+    /** Takes the save a closed run paid into. */
+    onVersionedCharacter?: (character: Character, saveVersion: number) => boolean; onExit: () => void;
+}) {
+    const me = character.name;
+    const [envelope, setEnvelope] = useState<CatacombsEnvelope | null>(null);
+    const [run, setRun] = useState<CatacombsRunView | null>(null);
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const hasRun = run !== null;
+    // The run this browser was last in, and how it ended once it has.
+    const lastRun = useRef("");
+    useEffect(() => { if (run) lastRun.current = run.id; });
+    const [ended, setEnded] = useState<CatacombsRunView | null>(null);
+    // This browser remembers a live run, so a member who closes the game is offered the way back (lib/catacombs-return.ts).
+    const runEndsAt = run?.endsAt ?? null, noRun = !run && !!envelope && !envelope.entry.activeRunId;
+    useEffect(() => { if (runEndsAt !== null || noRun) noteCatacombsRun(me, runEndsAt); }, [me, runEndsAt, noRun]);
+
+    const loadRun = useCallback(async () => {
+        const { run: next, character: paid, _saveVersion } = await fetchCatacombsRun(me, lastRun.current);
+        // A slow poll never replaces a newer reply.
+        if (next && next.status === "active" && next.you) return setRun((current) => current?.id === next.id && current.now > next.now ? current : next);
+        if (next?.you && next.id === lastRun.current) {
+            lastRun.current = "";
+            setEnded(next);
+            if (paid && _saveVersion) onVersionedCharacter?.(paid, _saveVersion);
+        }
+        setRun(null);
+    }, [me, onVersionedCharacter]);
+    const refresh = useCallback(async () => {
+        try {
+            const next = await fetchCatacombsParty(me);
+            setEnvelope(next);
+            // An answer clears the note a failed poll left; any other note stays until the next action.
+            setNote((current) => current === SILENT ? "" : current);
+            if (next.entry.activeRunId) await loadRun();
+        } catch { setNote(SILENT); }
+    }, [me, loadRun]);
+
+    // The ready room is polled; a run is repaired by a slower poll (steps ride the socket).
+    useEffect(() => hasRun ? visiblePoll(() => loadRun().catch(quiet), 8000) : visiblePoll(refresh, 5000, 0.1, { immediate: true }),
+        [hasRun, loadRun, refresh]);
+
+    const act = async (work: () => Promise<void>) => {
+        if (busy) return;
+        setBusy(true); setNote("");
+        try { await work(); } catch (error) {
+            setNote(failure(error));
+            if (error instanceof CatacombsError) void refresh();
+        } finally { setBusy(false); }
+    };
+    const party = (action: string, extra?: Record<string, unknown>) => act(async () => setEnvelope(await postCatacombsParty(me, action, envelope?.party, extra)));
+
+    return (
+        <div className="catacombs" data-testid="catacombs">
+            {run
+                ? <CatacombsRun key={run.id} character={character} sharedImages={sharedImages} creatorCards={creatorCards} run={run} setRun={setRun} reload={loadRun} note={note} setNote={setNote}
+                    onLeave={() => act(async () => { await leaveCatacombsRun(me, run.id); setRun(null); setNote("You left the Catacombs."); await refresh(); })} />
+                : ended ? (
+                    <section className="card catacombs-lobby" data-testid="catacombs-ended" aria-label="Run summary">
+                        <h2>{ended.cleared ? "Every boss is dead" : "The run is over"}</h2>
+                        <ul className="catacombs-members">
+                            {ended.members.map((member) => (
+                                <li key={member.slug} className="catacombs-row"><b>{member.displayName}</b>
+                                    <span>{member.left ? "left early" : `${(member.points ?? 0).toLocaleString()} points`}</span></li>
+                            ))}
+                        </ul>
+                        <p className="catacombs-lead" data-testid="catacombs-paid">{ended.you?.paid
+                            ? `You were paid ${ended.you.paid.toLocaleString()} Hollow Shards, one for every 10 points.`
+                            : "You earned no Hollow Shards. They are paid one for every 10 points to members who stay to the end."}
+                            {ended.you?.withheld ? ` ${ended.you.withheld.toLocaleString()} more were held back: you have reached this week's limit.` : ""}</p>
+                        {ended.you?.clanCredit ? <p className="catacombs-lead" data-testid="catacombs-clan-credit">
+                            Your boss kills added {ended.you.clanCredit.points.toLocaleString()} points to your clan's objective, {ended.you.clanCredit.objective}.</p> : null}
+                        <button onClick={() => { setEnded(null); void refresh(); }}>Continue</button>
+                    </section>
+                )
+                : <CatacombsLobby character={character} creatorCards={creatorCards} onVersionedCharacter={onVersionedCharacter} envelope={envelope} note={note} busy={busy} party={party} onExit={onExit}
+                    onStart={() => act(async () => { if (envelope?.party) setRun((await startCatacombsRun(me, envelope.party)).run); })} />}
+        </div>
+    );
+}
+
+const SILENT = "The Catacombs did not answer.";
+
+function CatacombsLobby({ character, creatorCards, onVersionedCharacter, envelope, note, busy, party, onStart, onExit }: {
+    character: Character; creatorCards?: TileCard[]; onVersionedCharacter?: (character: Character, saveVersion: number) => boolean;
+    envelope: CatacombsEnvelope | null; note: string; busy: boolean;
+    party: (action: string, extra?: Record<string, unknown>) => void; onStart: () => void; onExit: () => void;
+}) {
+    const [shop, setShop] = useState(false);
+    const [code, setCode] = useState("");
+    const [target, setTarget] = useState("");
+    const [clanmates, setClanmates] = useState<string[]>([]);
+    useEffect(() => {
+        if (!character.clan) return;
+        let alive = true;
+        void fetchClanData(character.clan).then((clan) => { if (alive && clan) setClanmates(clan.members.map((member) => member.name)); });
+        return () => { alive = false; };
+    }, [character.clan]);
+
+    const entry = envelope?.entry;
+    const room = envelope?.party ?? null;
+    const host = !!room && !!entry && room.hostSlug === entry.slug;
+    const mine = room?.members.find((member) => member.slug === entry?.slug);
+    const runsLeft = entry ? Math.max(0, entry.runsPerDay - entry.runsToday) : 0;
+    const taken = (name: string) => sameName(name, character.name)
+        || !!room?.members.some((member) => sameName(member.displayName, name) || sameName(member.slug, name))
+        || !!room?.invitedSlugs.some((slug) => sameName(slug, name));
+    const inClan = !!entry?.clan;
+    const mayEnter = !!entry?.eligible && inClan && !entry.closed;
+    const suggestions = clanmates.filter((name) => !taken(name)).slice(0, 12);
+    const invite = (name: string) => { if (name.trim()) { party("invite", { target: name.trim() }); setTarget(""); } };
+
+    return (
+        <section className="card catacombs-lobby" aria-labelledby="catacombs-title">
+            <img className="catacombs-art" src="/underground/catacombs-title-v1.webp" alt="" width={1280} height={360} />
+            <header className="catacombs-head">
+                <h2 id="catacombs-title">The Catacombs</h2>
+                <span className="catacombs-actions">
+                    <button className="secondary" data-testid="catacombs-shop-toggle" onClick={() => setShop(!shop)}>{shop ? "Party" : "Shard shop"}</button>
+                    <button className="secondary" onClick={onExit}>Back</button>
+                </span>
+            </header>
+            {shop ? <Suspense fallback={null}><CatacombsShop character={character} creatorCards={creatorCards} onVersionedCharacter={onVersionedCharacter} /></Suspense> : <>
+            <p className="catacombs-lead">You have 30 minutes from the moment the party enters. Each of you walks alone, and what one finds, all see.</p>
+            {entry && (
+                <ul className="catacombs-facts" aria-label="Entry rules">
+                    <li><b>Level {entry.minLevel}</b> or higher{entry.eligible ? "" : ` (you are level ${entry.level})`}</li>
+                    <li data-testid="catacombs-runs"><b>{runsLeft}</b> of {entry.runsPerDay} runs left today</li>
+                    <li>Party of <b>2 or 3</b> clanmates{inClan ? "" : " (you are in no clan)"}</li>
+                </ul>
+            )}
+            {entry?.closed && <p className="catacombs-note" data-testid="catacombs-closed">The Catacombs are closed for now. The shard shop is still open.</p>}
+            {note && <p className="catacombs-note" role="status">{note}</p>}
+            {!envelope ?<p className="catacombs-muted">Opening the gate…</p> : !room ? (
+                <>
+                    {envelope.invitations.map((invitation) => (
+                        <div className="catacombs-row" key={invitation.partyId}>
+                            <span><b>{invitation.hostDisplayName}</b> invited you ({invitation.memberCount} in the party)</span>
+                            <span className="catacombs-actions">
+                                <button disabled={busy || !mayEnter} onClick={() => party("accept", { partyId: invitation.partyId })}>Accept</button>
+                                <button className="secondary" disabled={busy} onClick={() => party("decline", { partyId: invitation.partyId })}>Decline</button>
+                            </span>
+                        </div>
+                    ))}
+                    <div className="catacombs-actions">
+                        <button disabled={busy || !mayEnter} onClick={() => party("create")}>Form a party</button>
+                    </div>
+                    <form className="catacombs-inline" onSubmit={(event) => { event.preventDefault(); if (code.trim()) party("join", { inviteCode: code.trim() }); }}>
+                        <label htmlFor="catacombs-code">Join code</label>
+                        <input id="catacombs-code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" maxLength={16} />
+                        <button type="submit" disabled={busy || !code.trim() || !mayEnter}>Join</button>
+                    </form>
+                </>
+            ) : (
+                <>
+                    <p className="catacombs-code">Join code <b data-testid="catacombs-join-code">{room.inviteCode}</b></p>
+                    <ul className="catacombs-members" aria-label="Party members">
+                        {room.members.map((member) => (
+                            <li key={member.slug} className="catacombs-row">
+                                <span><b>{member.displayName}</b>{member.slug === room.hostSlug ? " (leader)" : ""}</span>
+                                <span className="catacombs-actions">
+                                    <span className={member.ready ? "catacombs-ready" : "catacombs-muted"}>{member.ready ? "Ready" : "Not ready"}</span>
+                                    {host && member.slug !== entry?.slug && <button className="secondary" disabled={busy} onClick={() => party("kick", { target: member.slug })}>Remove</button>}
+                                </span>
+                            </li>
+                        ))}
+                        {room.invitedSlugs.map((slug) => (
+                            <li key={slug} className="catacombs-row">
+                                <span>{slug} <span className="catacombs-muted">(invited)</span></span>
+                                {host && <button className="secondary" disabled={busy} onClick={() => party("revoke-invite", { target: slug })}>Cancel invite</button>}
+                            </li>
+                        ))}
+                    </ul>
+                    {host && room.members.length + room.invitedSlugs.length < room.max && (
+                        <>
+                            <form className="catacombs-inline" onSubmit={(event) => { event.preventDefault(); invite(target); }}>
+                                <label htmlFor="catacombs-invite">Invite a clanmate</label>
+                                <input id="catacombs-invite" value={target} onChange={(event) => setTarget(event.target.value)} autoComplete="off" maxLength={32} />
+                                <button type="submit" disabled={busy || !target.trim()}>Invite</button>
+                            </form>
+                            {suggestions.length > 0 && (
+                                <div className="catacombs-actions" aria-label="Clanmates">
+                                    {suggestions.map((name) => <button key={name} className="secondary" disabled={busy} onClick={() => invite(name)}>{name}</button>)}
+                                </div>
+                            )}
+                        </>
+                    )}
+                    <div className="catacombs-actions">
+                        <button disabled={busy} onClick={() => party(mine?.ready ? "unready" : "ready")}>{mine?.ready ? "Not ready" : "Ready"}</button>
+                        {host && <button disabled={busy || !room.canStart || runsLeft < 1} onClick={onStart}>Enter the Catacombs</button>}
+                        <button className="secondary" disabled={busy} onClick={() => party("leave")}>Leave party</button>
+                    </div>
+                    {host && (runsLeft < 1 || !room.canStart) && <p className="catacombs-muted">{runsLeft < 1 ? "You have no runs left today."
+                        : `The party enters once ${room.min} or ${room.max} members are all ready.`}</p>}
+                </>
+            )}
+            </>}
+        </section>
+    );
+}
+
+function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, reload, note, setNote, onLeave }: {
+    character: Character; sharedImages?: Record<string, string>; creatorCards?: TileCard[]; run: CatacombsRunView; setRun: (update: (current: CatacombsRunView | null) => CatacombsRunView | null) => void;
+    reload: () => Promise<void>; note: string; setNote: (note: string) => void; onLeave: () => void;
+}) {
+    const me = character.name;
+    const mySlug = run.you?.slug ?? "";
+    const [position, setPosition] = useState<CatacombsPosition>(() => run.you ?? { floor: 1, x: 0, y: 0, stepVersion: 0 });
+    const positionRef = useRef(position);
+    useEffect(() => { positionRef.current = position; });
+    const [confirmLeave, setConfirmLeave] = useState(false);
+
+    // ── The timer: the server's clock decides; the browser only counts down.
+    const [left, setLeft] = useState(() => run.endsAt - run.now);
+    useEffect(() => {
+        // Each read of the run restates how long is left; this browser's own clock only measures from then.
+        const deadline = performance.now() + (run.endsAt - run.now);
+        const tick = () => {
+            const remaining = deadline - performance.now();
+            setLeft(remaining);
+            if (remaining <= 0) void reload().catch(quiet);
+        };
+        tick();
+        const timer = window.setInterval(tick, 1000);
+        return () => window.clearInterval(timer);
+    }, [run.endsAt, run.now, reload]);
+
+    // ── The party room: teammates' steps, and hints to read the run again.
+    useEffect(() => {
+        const join = () => { void requestRealtime("catacombs:subscribe", { runId: run.id })?.catch(quiet); };
+        join();
+        const offStatus = onStatus((connected) => { if (connected) join(); });
+        const offEvents = onCatacombs((event, data) => {
+            if (event === "catacombs:kick") { void reload().catch(quiet); return; }
+            const step = data as { runId?: string; slug?: string; floor?: number; x?: number; y?: number } | null;
+            if (!step || step.runId !== run.id || typeof step.slug !== "string" || step.slug === mySlug) return;
+            const { slug, floor, x, y } = step;
+            if (!Number.isInteger(floor) || !Number.isInteger(x) || !Number.isInteger(y)) return;
+            setRun((current) => current && current.id === run.id ? {
+                ...current,
+                members: current.members.map((member) => member.slug === slug ? { ...member, floor: floor!, x: x!, y: y! } : member),
+            } : current);
+        });
+        return () => { offStatus(); offEvents(); emitRealtime("catacombs:unsubscribe", { runId: run.id }); };
+    }, [run.id, mySlug, reload, setRun]);
+
+    // ── The floor this member stands on, drawn from the run's seed.
+    const floorRun = useMemo(() => catacombsFloorRun(run.seed, position.floor, run.floorDepth), [run.seed, position.floor, run.floorDepth]);
+    const walkable = useMemo(() => floorRun.tiles.map((tile) => tile.kind === "wall" || tile.terrain === "wall" ? "0" : "1").join(""), [floorRun.tiles]);
+    const { width, height } = floorRun;
+    const size = width * height;
+    // Tiles this browser has stepped on since the last read of the run (the server's mask catches up on the poll).
+    const [walked, setWalked] = useState<{ floor: number; mask: string }>({ floor: position.floor, mask: "" });
+    const mates = useMemo(() => run.members.filter((member) => member.slug !== mySlug && !member.left), [run.members, mySlug]);
+    const matesHere = useMemo(() => mates.filter((member) => member.floor === position.floor), [mates, position.floor]);
+    const visible = useMemo(() => {
+        const lit = catacombsSight(floorRun, position.x, position.y);
+        for (const mate of matesHere) for (const index of catacombsSight(floorRun, mate.x, mate.y)) lit.add(index);
+        return lit;
+    }, [floorRun, position.x, position.y, matesHere]);
+    const serverMask = run.visited[String(position.floor)];
+    const known = useMemo(() => {
+        let mask = catacombsMarkVisited(serverMask, size, position.y * width + position.x);
+        if (walked.floor === position.floor && walked.mask.length === size) {
+            let merged = "";
+            for (let index = 0; index < size; index += 1) merged += mask[index] === "1" || walked.mask[index] === "1" ? "1" : "0";
+            mask = merged;
+        }
+        const set = catacombsKnown(floorRun, mask);
+        for (const index of visible) set.add(index);
+        return set;
+    }, [floorRun, serverMask, walked, size, width, position.floor, position.x, position.y, visible]);
+
+    // The walker plots over tiles marked seen, so the fog decides where a tap can lead.
+    const walkRun = useMemo<HollowGateShrineRun>(() => ({
+        ...floorRun, runToken: run.id, playerX: position.x, playerY: position.y,
+        tiles: floorRun.tiles.map((tile, index) => known.has(index) ? { ...tile, seen: true } : tile),
+    }), [floorRun, run.id, position.x, position.y, known]);
+
+    // ── Steps: shown at once, sent in order, and put back where the server says on a refusal.
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const foundUntil = useRef(0);
+    // A chest this member has just opened: the game's reward reveal plays over the floor.
+    const [opened, setOpened] = useState<{ key: string; points: number } | null>(null);
+    const send = useCallback((body: Record<string, unknown>, apply: boolean) => {
+        queue.current = queue.current.then(() => postCatacombsStep(me, run.id, body)).then((reply) => {
+            if (reply.chest) setOpened(reply.chest);
+            // What the Keeper gave stays up for a few seconds of walking on.
+            const found = reply.healed ? "The Keeper restores you to full health." : "";
+            if (found) foundUntil.current = Date.now() + 5000;
+            if (found || Date.now() > foundUntil.current) setNote(found);
+            if (apply && reply.position) setPosition(reply.position);
+            if (reply.mobId || reply.mobs || reply.chest || reply.healed) void reload().catch(quiet);
+        }).catch((error) => {
+            const refused = error instanceof CatacombsError ? error : null;
+            const back = refused?.body.position as CatacombsPosition | undefined;
+            if (back) setPosition(back);
+            if (refused?.code === "run-ended" || refused?.code === "left-run") void reload().catch(quiet);
+            else if (refused?.code !== "stale-origin") setNote(refused?.message ?? "That step did not reach the server.");
+        });
+    }, [me, run.id, reload, setNote]);
+    const moveStep = useCallback((dx: number, dy: number) => {
+        const from = positionRef.current;
+        const x = from.x + dx, y = from.y + dy;
+        if (x < 0 || y < 0 || x >= width || y >= height) return;
+        if (walkable[y * width + x] !== "1") return;
+        const next = { ...from, x, y };
+        positionRef.current = next;
+        setPosition(next);
+        setWalked((current) => ({ floor: from.floor, mask: catacombsMarkVisited(current.floor === from.floor ? current.mask : undefined, size, y * width + x) }));
+        send({ floor: from.floor, fromX: from.x, fromY: from.y, toX: x, toY: y }, false);
+    }, [walkable, width, height, size, send]);
+    // ── The floor's bosses (two, so a party can split up): the call, the fight, and the knockout. Times are read against the server's clock.
+    const serverNow = run.endsAt - left;
+    const bosses = Object.entries(run.bosses ?? {}).filter(([, entry]) => entry.floor === position.floor && !entry.defeated);
+    // The boss this member is dealing with: the one whose call they joined, else one a teammate is calling, else the one underfoot.
+    const mine = bosses.find(([, entry]) => entry.call?.joined.includes(mySlug))
+        ?? bosses.find(([, entry]) => entry.call && !entry.call.fightRunId && entry.call.closesAt > serverNow)
+        ?? bosses.find(([, entry]) => entry.tile === position.y * width + position.x);
+    const bossKey = mine?.[0];
+    const boss = mine?.[1];
+    const call = boss?.call;
+    const callLeft = call && !call.fightRunId ? call.closesAt - serverNow : 0;
+    const joined = !!call?.joined.includes(mySlug);
+    const onBoss = !!boss && position.y * width + position.x === boss.tile;
+    const knockedOutUntil = run.you?.knockedOutUntil ?? null;
+    const knockLeft = (knockedOutUntil ?? 0) - serverNow;
+    const fightId = run.you?.fightRunId ?? null;
+    // The mob that has caught this member: they stand until that fight is settled.
+    const mobId = run.you?.mobId ?? null;
+    const mob = mobId ? run.mobs?.find((entry) => entry.id === mobId) : undefined;
+    const mobName = (mob && CATACOMBS_MOB_LOOKS[mob.look]?.name) || "The mob";
+    const held = !!fightId || knockLeft > 0 || !!mobId;
+    const [fight, setFight] = useState<{ runId: string; session: TowerSession; mob?: string } | null>(null);
+    const [mobFight, setMobFight] = useState<MobFight | null>(null);
+    const [dismissed, setDismissed] = useState("");
+    // A knockout moves this member to the stairs: stand where the server says.
+    const [wakeSeen, setWakeSeen] = useState(knockedOutUntil);
+    if (wakeSeen !== knockedOutUntil) {
+        setWakeSeen(knockedOutUntil);
+        if (knockedOutUntil && run.you) setPosition(run.you);
+    }
+    const { walkTo, stopWalk, walkTarget } = useHollowGateWalk({ active: true, run: walkRun, blocked: confirmLeave || held, moveStep });
+
+    // The boss a request is about is read when it is sent, so the callback keeps its identity.
+    const bossKeyNow = useRef(bossKey);
+    useEffect(() => { bossKeyNow.current = bossKey; });
+    const bossAct = useCallback((action: "call" | "join" | "fight" | "settle", solo = false) =>
+        postCatacombsBoss(me, run.id, action, solo, bossKeyNow.current).then((reply) => { setRun(() => reply.run); return reply.run; }), [me, run.id, setRun]);
+    const bossTry = (action: "call" | "join" | "fight", solo = false) => {
+        stopWalk();
+        void bossAct(action, solo).catch(oops);
+    };
+    // When the call closes, everyone who joined asks for the fight; the server starts it once.
+    const due = joined && !!call && !call.fightRunId && callLeft <= 0;
+    useEffect(() => { if (due) void bossAct("fight").catch(quiet); }, [due, bossAct]);
+    // A fight this member is seated in opens by itself, on each read of the run until it has.
+    const fightOpen = fight?.runId ?? "";
+    useEffect(() => {
+        if (!fightId || fightId === dismissed || fightId === fightOpen) return;
+        let alive = true;
+        void fetchTowerState(fightId, me).then((session) => { if (alive) setFight({ runId: fightId, session }); }).catch(quiet);
+        return () => { alive = false; };
+    }, [fightId, dismissed, fightOpen, me, run.now]);
+    const fighting = !!fightOpen || !!mobFight;
+    // A member a mob has caught, or who is in a fight, loses the chest's reveal for good: the points are theirs already.
+    if (opened && (fighting || mobId)) setOpened(null);
+    useEffect(() => { setScreenFightActive("catacombs", fighting); return () => setScreenFightActive("catacombs", false); }, [fighting]);
+    const mobAct = useCallback((action: "meet" | "join" | "fight" | "settle", id?: string) =>
+        postCatacombsMob(me, run.id, action, id).then((reply) => { setRun(() => reply.run); return reply; }), [me, run.id, setRun]);
+    const meetMob = useCallback((id: string) => { void mobAct("meet", id).catch(quiet); }, [mobAct]);
+    // Open the fight with the mob that has caught this member. Asking again returns the same fight.
+    const openMobFight = useCallback(async () => {
+        const { fight: next } = await mobAct("fight");
+        if (!next) return;
+        if (next.kind !== "combat") return setMobFight(next);
+        const session = await fetchTowerState(next.id, me);
+        setFight({ runId: next.id, session, mob: next.name });
+    }, [mobAct, me]);
+    const oops = (error: unknown) => setNote(failure(error));
+    const mobTry = () => { void openMobFight().catch(oops); };
+    // A mob that has just caught this member starts its fight by itself, once. A combat mob waits while
+    // a teammate is on the floor, so they can join; either of them starts it from the HUD.
+    const mobMine = mob?.by === mySlug && (mob.kind !== "combat" || matesHere.length === 0);
+    const mobSeen = useRef("");
+    useEffect(() => {
+        if (!mobId || !mobMine || mobSeen.current === mobId) return;
+        mobSeen.current = mobId;
+        stopWalk();
+        void openMobFight().catch(quiet);
+    }, [mobId, mobMine, openMobFight, stopWalk]);
+    // A combat fight this member is in (their own, or one they joined) opens when the server has started it.
+    const mobCombat = run.you?.mobFight?.kind === "combat" ? run.you.mobFight.id : "";
+    useEffect(() => {
+        if (!mobCombat || mobCombat === dismissed || mobCombat === fightOpen) return;
+        let alive = true;
+        void fetchTowerState(mobCombat, me).then((session) => { if (alive) setFight({ runId: mobCombat, session, mob: mobName }); }).catch(quiet);
+        return () => { alive = false; };
+    }, [mobCombat, dismissed, fightOpen, me, mobName, run.now]);
+    // A teammate's combat mob in this member's room can be joined until its fight starts.
+    const hereTile = floorRun.tiles[position.y * width + position.x];
+    const roomHere = hereTile?.roomId;
+    const joinable = held || roomHere == null ? undefined : run.mobs?.find((entry) => entry.floor === position.floor && entry.kind === "combat"
+        && !!entry.by && entry.by !== mySlug && !entry.fighting && entry.tile !== null && floorRun.tiles[entry.tile]?.roomId === roomHere);
+    const fightMob = fight?.mob;
+    const settleFight = useCallback(async () => { await (fightMob ? mobAct("settle") : bossAct("settle")); return {}; }, [bossAct, mobAct, fightMob]);
+    const closeFight = () => { setDismissed(fightOpen); setFight(null); };
+
+    const here = hereTile?.kind;
+    const stairs = held ? null : here === "descend" ? "down" : here === "exit" && position.floor > 1 ? "up" : null;
+    const takeStairs = () => { if (stairs) { stopWalk(); send({ stairs }, true); } };
+
+    // ── Camera, as in the Hollow Gate: the measured viewport follows the member.
+    const viewportRef = useRef<HTMLDivElement | null>(null);
+    const [view, setView] = useState({ width: 0, height: 0 });
+    useLayoutEffect(() => {
+        const element = viewportRef.current;
+        if (!element) return;
+        const observer = new ResizeObserver(() => {
+            const box = element.getBoundingClientRect();
+            setView((current) => current.width === box.width && current.height === box.height ? current : { width: box.width, height: box.height });
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    const rooms = useMemo(() => undergroundRooms(floorRun.tiles, width), [floorRun.tiles, width]);
+    const tilePx = undergroundTileSize(view, rooms, "chamber");
+    const camera = undergroundCamera({ view, width, height, tileSize: tilePx, playerX: position.x, playerY: position.y,
+        room: roomHere == null ? undefined : rooms.get(roomHere) });
+    const terrainWindow = useMemo(() => undergroundRenderWindow({ view, width, height, tileSize: tilePx, camera: { x: camera.x, y: camera.y } }),
+        [view, width, height, tilePx, camera.x, camera.y]);
+    const roomArt = useMemo(() => cryptRoomArt(CATACOMBS_ART_THEME, position.floor, false, floorRun.roomPrefabs),
+        [position.floor, floorRun.roomPrefabs]);
+    const passageArt = cryptPassageArt(CATACOMBS_ART_THEME, position.floor);
+
+    const modelArtBase = useWorldModelArtBase();
+    const playerGaits = usePlayerGaits();
+    const sprintStyle = useSprintStyle();
+    const isWall = (x: number, y: number) => x < 0 || x >= width || walkable[y * width + x] !== "1";
+
+    const callOpen = !!call && callLeft > 0;
+    // A beaten boss leaves the list, so its name is kept for the result banner.
+    const [bossSeen, setBossSeen] = useState("The boss");
+    if (boss && boss.name !== bossSeen) setBossSeen(boss.name);
+    const bossName = fight?.mob ?? bossSeen;
+    return (<>
+        {fight && (
+            <Suspense fallback={<p className="catacombs-note" role="status">{bossName} turns to face you…</p>}>
+                <BattleTowerFight character={character} sharedImages={sharedImages} runId={fight.runId} initialSession={fight.session}
+                    settleFn={settleFight} settleOnAnyDone resumeFrom="the Catacombs" onExit={closeFight} onLeaveActive={closeFight}
+                    renderResult={({ won, settleState, retry, onExit: exit }) => (
+                        <div className="battle-ended-overlay"><div className="card battle-ended-card" role="status">
+                            <h2>{won ? `${bossName} is dead` : "You were knocked out"}</h2>
+                            <p>{settleState === "failed" ? "The outcome could not be saved." : won ? "It stays dead for the whole party."
+                                : `You wake at this floor's stairs in a minute.${fight.mob ? "" : " The boss is whole again."}`}</p>
+                            {settleState === "failed" && <button onClick={retry}>Retry</button>}
+                            <button disabled={settleState === "pending" || settleState === "idle"} onClick={exit}>Return to the Catacombs</button>
+                        </div></div>
+                    )} />
+            </Suspense>
+        )}
+        {mobFight && (
+            <Suspense fallback={null}>
+                <CatacombsMobFight character={character} creatorCards={creatorCards ?? []} sharedImages={sharedImages ?? {}} fight={mobFight}
+                    onSettle={() => mobAct("settle")} onClose={() => setMobFight(null)} />
+            </Suspense>
+        )}
+        <section className="card catacombs-run underground-world underground-world--cave" data-testid="catacombs-run" data-floor={position.floor} hidden={fighting}
+            style={{ ["--hg-step-duration" as string]: "200ms", ["--hg-floor-accent-soft" as string]: "transparent" }}>
+            <header className="catacombs-hud">
+                <div className="catacombs-hud-main">
+                    <b>The Catacombs</b>
+                    <span data-testid="catacombs-floor">Floor {position.floor} of {run.floorDepth}</span>
+                    <span className={left < 5 * 60_000 ? "catacombs-timer is-low" : "catacombs-timer"} role="timer" aria-label="Time left" data-testid="catacombs-timer">{clock(left)}</span>
+                    {run.you?.hp != null && <span data-testid="catacombs-hp">Health {run.you.hp.toLocaleString()}</span>}
+                    <span data-testid="catacombs-points">Points {(run.you?.points ?? 0).toLocaleString()}</span>
+                </div>
+                <ul className="catacombs-party" aria-label="Party">
+                    {run.members.map((member) => (
+                        <li key={member.slug} className={member.left ? "is-left" : undefined}>
+                            <b>{member.displayName}</b> {member.left ? "left" : `floor ${member.slug === mySlug ? position.floor : member.floor}`}
+                        </li>
+                    ))}
+                </ul>
+                <div className="catacombs-actions">
+                    {stairs && <button data-testid="catacombs-stairs" onClick={takeStairs}>{stairs === "down" ? "Go down" : "Go up"}</button>}
+                    {mobId ? <button data-testid="catacombs-mob-fight" onClick={mobTry}>Fight {mobName}</button>
+                        : joinable ? <button onClick={() => { stopWalk(); void mobAct("join", joinable.id).catch(oops); }}>Join the fight</button>
+                        : fightId ? <button onClick={() => setDismissed("")}>Resume the fight</button>
+                        : knockLeft > 0 ? null
+                        : due ? <button onClick={() => bossTry("fight")}>Start the fight</button>
+                        : callOpen ? (joined ? <span role="status" data-testid="catacombs-boss-wait">The fight begins in {clock(callLeft)}</span>
+                            : <button data-testid="catacombs-boss-join" onClick={() => bossTry("join")}>Join the fight ({clock(callLeft)})</button>)
+                        : onBoss && !call?.fightRunId && <>
+                            <button data-testid="catacombs-boss-call" onClick={() => bossTry("call")}>Call the party</button>
+                            <button className="secondary" data-testid="catacombs-boss-solo" onClick={() => bossTry("call", true)}>Fight alone</button>
+                        </>}
+                    {confirmLeave
+                        ? <><button onClick={onLeave}>Leave the run</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Stay</button></>
+                        : <button className="secondary" onClick={() => { stopWalk(); setConfirmLeave(true); }}>Leave</button>}
+                </div>
+            </header>
+            {confirmLeave && <p className="catacombs-note" role="status">If you leave now you are paid nothing for this run, and it still counts as one of today's runs.</p>}
+            {note && !confirmLeave && <p className="catacombs-note" role="status">{note}</p>}
+            {knockLeft > 0 ? <p className="catacombs-note" role="status" data-testid="catacombs-knockout">You are knocked out. You wake in {clock(knockLeft)}.</p>
+                : mobId ? <p className="catacombs-note" role="status" data-testid="catacombs-mob-caught">{mobName} has caught you. You cannot walk on until the fight is over.</p>
+                : callOpen && !joined && <p className="catacombs-note" role="status">
+                    {run.members.find((member) => member.slug === call.by)?.displayName ?? "A teammate"} is calling the party to fight {bossName}.</p>}
+            <div className="hg-viewport" ref={viewportRef} style={{ ["--hg-bh" as string]: `${height * tilePx}px` }} aria-label={`Catacombs floor ${position.floor} map`}>
+                <div key={position.floor} className="hg-board" data-gamepad-mode="sector" role="grid" aria-label={`Floor ${position.floor} grid`}
+                    aria-rowcount={height} aria-colcount={width}
+                    style={{ width: width * tilePx, height: height * tilePx, gridTemplateColumns: `repeat(${width}, ${tilePx}px)`, gridAutoRows: `${tilePx}px`,
+                        transform: `translate3d(${Math.round(camera.x)}px, ${Math.round(camera.y)}px, 0)`, ["--hg-tile" as string]: `${tilePx}px` }}>
+                    <UndergroundSectorTerrain tiles={floorRun.tiles} width={width} height={height} known={known} visible={visible} mode="cave"
+                        roomArt={roomArt} passageArt={passageArt} renderWindow={terrainWindow} />
+                    {floorRun.tiles.map((tile, index) => {
+                        if (!known.has(index)) return null;
+                        const x = index % width, y = Math.floor(index / width);
+                        const wall = isWall(x, y);
+                        const self = x === position.x && y === position.y;
+                        const clickable = !wall && !self;
+                        const bossHere = bosses.find(([, entry]) => entry.tile === index)?.[1];
+                        // A chest the party has opened stays, open. A Keeper who has healed this member looks as he did (owner, 2026-12-05).
+                        const spent = tile.kind === "chest" && !!run.chests?.includes(`${position.floor}:${index}`);
+                        const stair = bossHere ? bossHere.name
+                            : tile.kind === "chest" ? (spent ? "Opened chest" : "Chest") : tile.kind === "npc" ? "Shrine Keeper"
+                            : tile.kind === "descend" ? "Stairs down" : tile.kind === "exit" ? (position.floor > 1 ? "Stairs up" : "The way in") : "";
+                        const shape = wall ? (isWall(x, y + 1) ? "hg-wall-top" : "hg-wall-face")
+                            : tile.terrain === "door" ? "hg-door" : tile.terrain === "corridor_floor" ? "hg-floor-corridor" : "hg-floor-room";
+                        return (
+                            <div key={index} role="gridcell" aria-rowindex={y + 1} aria-colindex={x + 1} aria-current={self ? "location" : undefined}
+                                aria-label={`${self ? `${me}, current location` : wall ? "Wall" : stair || "Floor"}, row ${y + 1}, column ${x + 1}`}
+                                tabIndex={clickable ? 0 : -1}
+                                className={`hg-cell ${shape} ${visible.has(index) ? "hg-lit" : "hg-dim"}${clickable ? " hg-clickable" : ""}${walkTarget === index ? " hg-dest" : ""}`}
+                                style={{ gridColumn: x + 1, gridRow: y + 1 }}
+                                onClick={clickable ? () => walkTo(index) : undefined}
+                                onKeyDown={clickable ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); walkTo(index); } } : undefined}>
+                                {stair && tile.kind !== "chest" && tile.kind !== "npc" && <span className="hg-cave-waypoint" aria-hidden="true">{stair}</span>}
+                                {bossHere && <img className="hg-painted-prop catacombs-boss" src={bossArt(bossHere.bossId)} alt="" draggable={false} />}
+                                {(tile.kind === "descend" || tile.kind === "exit") && <img className="hg-painted-prop" src={`/underground/catacombs-prop-${tile.kind}-v1.webp`} alt="" draggable={false} />}
+                                {(tile.kind === "chest" || tile.kind === "npc") && <img className={tile.kind === "chest" ? "hg-painted-prop catacombs-prop is-chest" : "hg-painted-prop catacombs-prop"} data-testid={`catacombs-${tile.kind}`}
+                                    src={`/underground/catacombs-prop-${tile.kind === "npc" ? "keeper" : spent ? "chest-open" : "chest"}-v1.webp`} alt="" draggable={false} />}
+                            </div>
+                        );
+                    })}
+                    {matesHere.map((mate) => (
+                        <HollowGateAvatar key={mate.slug} tileX={mate.x} tileY={mate.y} tilePx={tilePx} name={mate.displayName} label="Party"
+                            artBase={playerGaits ? modelArtBase : null} modelKind={starterModel("", mate.starterWorldModel)}
+                            equipped={isPlayerModel(mate.playerModel) ? mate.playerModel : undefined} sprintStyle={sprintStyle} />
+                    ))}
+                    <CatacombsMobs run={run} floor={position.floor} width={width} walkable={walkable} tilePx={tilePx} at={position.y * width + position.x} visible={visible}
+                        artBase={modelArtBase} free={!held && !joined} onMeet={meetMob} />
+                    <HollowGateAvatar tileX={position.x} tileY={position.y} tilePx={tilePx} name={me} self
+                        artBase={playerGaits ? modelArtBase : null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)}
+                        equipped={isPlayerModel(character.playerModel) ? character.playerModel : undefined} sprintStyle={sprintStyle} />
+                </div>
+            </div>
+        </section>
+        <CacheRewardReveal open={!!opened && !fighting} rewardKey={opened?.key} title="Burial chest" overline="THE CATACOMBS" autoRevealAfterMs={700}
+            closedSrc="/underground/catacombs-prop-chest-v1.webp" openSrc="/underground/catacombs-prop-chest-open-v1.webp"
+            intro="The lid grinds back…" deliveryCopy="These points count for you in this run." collectLabel="Walk on"
+            rewards={opened ? [{ id: "points", name: "Run points", quantity: opened.points, prefix: "+" }] : []} onClose={() => setOpened(null)} />
+    </>);
+}

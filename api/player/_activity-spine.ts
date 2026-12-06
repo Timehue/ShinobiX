@@ -17,6 +17,7 @@ import { LEGACY_MIN_LEVEL } from '../_legacy-defs.js';
 import { PROFESSION_UNLOCK_LEVEL } from '../../shared/profession-change.js';
 import { STARTER_CARDS_MIN_LEVEL } from '../card-clash/_starter-cards.js';
 import { MAIN_DECK_SIZE } from '../../shared/chronicle-duel.js';
+import { CATACOMBS_MIN_LEVEL } from '../../shared/catacombs.js';
 
 type Focus = Exclude<MasteryFocus, 'auto'>;
 export type FocusFacts = {
@@ -58,6 +59,8 @@ export type ActivitySpineInput = {
         pressure?: number;
         sectorName?: string;
     };
+    /** The Catacombs as the member stands today (api/catacombs). Absent when it was not read. */
+    catacombs?: { runsLeft: number; runsPerDay: number; activeRun: boolean; closed: boolean } | null;
 };
 
 const DEFAULT_FACTS: FocusFacts = {
@@ -640,6 +643,20 @@ export function buildActivitySpine(input: ActivitySpineInput): ActivitySpine {
         commitment: '3–5 min', screen: 'centralHub', section: 'crafter', cta: 'Review Recipes', eligibility: 'eligible',
         context: 'economy', capabilityId: 'gameplayMutations',
     })];
+    // The Catacombs is a clan party run with a daily limit, so it is offered as a
+    // daily card to members who can enter and still have a run (or one under way).
+    const catacombs = input.catacombs;
+    if (catacombs && input.clanName && input.level >= CATACOMBS_MIN_LEVEL && !catacombs.closed && (catacombs.activeRun || catacombs.runsLeft > 0)) {
+        todayCandidates.push(item('today', {
+            id: 'daily-catacombs', title: catacombs.activeRun ? 'Return to your Catacombs run' : 'Enter the Catacombs with your clan',
+            why: catacombs.activeRun ? 'Your party is still underground, and the run pays only members who stay to the end.'
+                : 'A party of two or three clanmates has 30 minutes to kill bosses for Hollow Shards, and each boss kill fills your clan objective.',
+            commitment: catacombs.activeRun ? 'Run in progress' : '30 min',
+            progress: catacombs.activeRun ? undefined : `${catacombs.runsLeft} of ${catacombs.runsPerDay} runs left today`,
+            screen: 'catacombs', cta: catacombs.activeRun ? 'Return to the Run' : 'Open the Catacombs',
+            eligibility: 'eligible', reward: 'Hollow Shards', context: 'clan-war', capabilityId: 'gameplayMutations',
+        }));
+    }
     today.push(...todayCandidates.filter((activity) =>
         !(now[0]?.screen === activity.screen && now[0]?.section === activity.section) && activityServiceAvailable(input, activity)));
 
