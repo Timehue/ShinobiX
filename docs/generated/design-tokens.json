@@ -2339,7 +2339,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 88
+            "line": 171
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -2513,7 +2513,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 87
+            "line": 170
           },
           {
             "source": "shinobij.client/src/styles/cache-reward-reveal.css",
@@ -2567,7 +2567,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
-            "line": 85
+            "line": 97
           }
         ]
       },
@@ -2827,6 +2827,10 @@
           {
             "source": "shinobij.client/src/components/kunai-fishing.css",
             "line": 13
+          },
+          {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 99
           },
           {
             "source": "shinobij.client/src/components/resource-minigames.css",
@@ -3758,6 +3762,10 @@
           {
             "source": "shinobij.client/src/components/resource-gathering.css",
             "line": 34
+          },
+          {
+            "source": "shinobij.client/src/components/resource-gathering.css",
+            "line": 99
           },
           {
             "source": "shinobij.client/src/features/dojo-circuit/dojo-circuit.css",
