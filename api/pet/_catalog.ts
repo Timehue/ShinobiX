@@ -10001,7 +10001,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "element": "Lightning",
         "trait": "Battleborn",
         "unlockedForPve": true,
-        "description": "A thunder-god's hound — each bite lands a clap of lightning.",
+        "description": "A thunder-god's hound. Each bite lands a clap of lightning.",
         "jutsus": [
             {
                 "name": "Jolt Bite",
@@ -10104,7 +10104,7 @@ export const PET_CATALOG: Record<string, Record<string, unknown>> = {
         "element": "Earth",
         "trait": "Guardian",
         "unlockedForPve": true,
-        "description": "The black tortoise of legend — a walking mountain that cannot be moved.",
+        "description": "The black tortoise of legend, a walking mountain that cannot be moved.",
         "jutsus": [
             {
                 "name": "Shell Bash",

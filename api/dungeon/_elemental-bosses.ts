@@ -133,13 +133,13 @@ const WORDS: Readonly<Record<DungeonElement, BossWords>> = {
     Fire: {
         stance: {
             formName: 'Basalt Mantle', aura: 'obsidian',
-            lines: ['This vault was sealed in fire and cooled into stone.', 'Strike the stone all you like. It has outlasted every thief before you.'],
+            lines: ['This vault was sealed in fire and cooled into stone.', 'Hit the stone all you like. Every thief before you tried that.'],
             summary: 'Cooled basalt closes over the Warden. It takes {less} less from most attacks, but {weakElement} and {weakSchool} crack the mantle for {weak} more.',
             mechanic: 'Basalt Mantle', tell: 'Most attacks deal {less} less. {weakElement} techniques and {weakSchool} hit the mantle {weak} harder.',
         },
         charge: {
             formName: 'Kindled Core', aura: 'flame',
-            lines: ['The mantle breaks, and the furnace beneath it wakes.', 'Feel the heat gather. When it is released, nothing in this hall will stand.'],
+            lines: ['The mantle breaks, and the furnace beneath it wakes.', 'Feel that heat? When I let it go, nothing in this hall stays standing.'],
             summary: 'The Warden opens its furnace. Every third round it gathers a Furnace Breath that strikes for {charge} of your health.',
             mechanic: 'Furnace Breath', tell: 'Deal {break} of its health or stun it before its next turn to break the breath and stagger it. A staggered Warden takes {stagger} more until its next turn ends.',
         },
@@ -153,7 +153,7 @@ const WORDS: Readonly<Record<DungeonElement, BossWords>> = {
     Water: {
         stance: {
             formName: 'Still Depths', aura: 'moon',
-            lines: ['The flood remembers every shape it has ever swallowed.', 'Your blows sink into the water and are gone.'],
+            lines: ['This flood has swallowed bigger fools than you.', 'Go on, hit me. Your blows just sink.'],
             summary: 'Deep water settles around the Warden. It takes {less} less from most attacks, but {weakElement} and {weakSchool} break the stillness for {weak} more.',
             mechanic: 'Still Depths', tell: 'Most attacks deal {less} less. {weakElement} techniques and {weakSchool} hit the depths {weak} harder.',
         },
@@ -179,7 +179,7 @@ const WORDS: Readonly<Record<DungeonElement, BossWords>> = {
         },
         charge: {
             formName: 'Eye of the Storm', aura: 'storm',
-            lines: ['Listen. The wind has gone quiet.', 'That silence is the storm drawing breath.'],
+            lines: ['Listen. The wind has gone quiet.', 'That\'s the storm taking a breath.'],
             summary: 'The Warden draws every gust inward. Every third round it gathers a Howling Gale that strikes for {charge} of your health.',
             mechanic: 'Howling Gale', tell: 'Deal {break} of its health or stun it before its next turn to break the gale and stagger it. A staggered Warden takes {stagger} more until its next turn ends.',
         },
@@ -193,7 +193,7 @@ const WORDS: Readonly<Record<DungeonElement, BossWords>> = {
     Earth: {
         stance: {
             formName: 'Bedrock Bastion', aura: 'obsidian',
-            lines: ['The mountain does not bend, and neither do I.', 'You are striking a cliff, and the cliff is patient.'],
+            lines: ['The mountain does not bend, and neither do I.', 'You\'re hitting a cliff. I can wait all day.'],
             summary: 'Stone plates lock across the Warden. It takes {less} less from most attacks, but {weakElement} and {weakSchool} split the bastion for {weak} more.',
             mechanic: 'Bedrock Bastion', tell: 'Most attacks deal {less} less. {weakElement} techniques and {weakSchool} hit the bastion {weak} harder.',
         },
@@ -213,13 +213,13 @@ const WORDS: Readonly<Record<DungeonElement, BossWords>> = {
     Lightning: {
         stance: {
             formName: 'Grounded Coil', aura: 'storm',
-            lines: ['Every strike you throw is drawn into the coil.', 'It drinks your force and leaves you nothing.'],
+            lines: ['Every strike you throw is drawn into the coil.', 'Hit as hard as you want. The coil eats all of it.'],
             summary: 'A coil of charged copper wraps the Warden. It takes {less} less from most attacks, but {weakElement} and {weakSchool} scatter the charge for {weak} more.',
             mechanic: 'Grounded Coil', tell: 'Most attacks deal {less} less. {weakElement} techniques and {weakSchool} hit the coil {weak} harder.',
         },
         charge: {
             formName: 'Gathering Thunderhead', aura: 'storm',
-            lines: ['Do you smell the air burning? That is the storm choosing you.', 'Run if you like. Lightning is faster.'],
+            lines: ['Smell that? The air is burning, and the storm has picked you.', 'Run if you like. Lightning is faster.'],
             summary: 'The Warden releases the coil. Every third round it gathers a Thunderfall that strikes for {charge} of your health.',
             mechanic: 'Thunderfall', tell: 'Deal {break} of its health or stun it before its next turn to break the thunderfall and stagger it. A staggered Warden takes {stagger} more until its next turn ends.',
         },

@@ -512,10 +512,10 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                             the canonical server fight reports a verified win. Leaving here
                             dismisses the event with no reward. */}
                         <button onClick={cancelScene}>
-                            Leave — no reward
+                            Leave (no reward)
                         </button>
                         <button className="admin-button" onClick={() => startBattle()}>
-                            Enter battle — {biomeLabel(event.biome)}
+                            Enter battle: {biomeLabel(event.biome)}
                         </button>
                     </>
                 ) : (
@@ -535,7 +535,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                         : isAuraSphereEvent
                         ? "Reward: Aura Sphere item"
                         : isSageEvent
-                            ? "One Legacy, forever. Turning him down is always free."
+                            ? "You can only ever hold one Legacy. Turning him down is always free."
                             : isStoryEpilogue
                                 ? "Your reckoning is written. The village remembers what you chose."
                                 : isStoryInterlude
@@ -698,7 +698,7 @@ export function TriggeredVisualNovel({ event: sourceEvent, character, pageIndex,
                 {!isSageEvent && !isStoryInterlude && !isStoryEpilogue && (
                     <div className="vn-reward-strip">
                         {isStoryChapterEvent
-                            ? <span>Chapter reward: paid when the boss falls — choose your answer above.</span>
+                            ? <span>Chapter reward: paid when the boss falls. Choose your answer above.</span>
                             : <>
                                 <span>Trigger: {event.trigger === "firstBattleArena" ? "First Battle Arena click" : "First Village exit"}</span>
                                 <span>Reward: {rewardSummary(event.ryoReward, event.staminaReward, event.currencyRewards)}</span>

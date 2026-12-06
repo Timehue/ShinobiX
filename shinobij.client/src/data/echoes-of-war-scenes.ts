@@ -103,8 +103,8 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
         ],
         rematch: [
             pg("Replay the Memory", "The landing, the deck squared and waiting", "Vetta",
-                "The tower has brought the scale out again. Apparently a settled match is not the same as a finished one.",
-                "Come on, then. It remembers every bargain I used to win."),
+                "The tower has brought the scale out again. Apparently settling a match once isn't enough for it.",
+                "Come on, then. It plays every bargain I used to win."),
         ],
     },
     "echoes-3-aya": {
@@ -123,7 +123,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
                 "I challenged him on the spot. The city fell before the table was ever set."),
             pg("The Match", "The landing, Aya already cutting her deck one-handed", "Aya",
                 "So here's what you get from me. I won't stall, and I won't build careful little walls. I spent my whole life being fast and one night being slow.",
-                "And since you're collecting stories on the way up, here's what the message said. The aqueduct under the sealed district had gone dry. Weeks of rain, and the channel was dry as a scroll.",
+                "And since you're collecting stories on the way up, here's what the message said. The aqueduct under the sealed district had gone dry. Weeks of rain, and the channel was bone dry.",
                 "Nobody ever explained to me where all that water went. Set your cards."),
         ],
         defeat: [
@@ -202,7 +202,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
                 "The charge on this floor says I spent the last medicine on twelve patients and lost them anyway.",
                 "That is accurate. It is not complete. Sit."),
             pg("The Ward", "The landing, a long row of empty cots behind the curtains", "Sela",
-                "That final winter, the sickness didn't behave like sickness. There was no fever, no rash, and no spread I could map. People simply came in drained of strength. Strong men were shaking like the last leaf on a branch.",
+                "That final winter, the sickness didn't behave like sickness. There was no fever, no rash, and no spread I could map. People simply came in drained of strength. Strong men came in shaking too hard to hold a cup.",
                 "We had one chest of restoratives left in the quarter. Talis wanted it divided thin across everyone. I wanted full doses for the twelve worst.",
                 "We argued for two days. Then I took it to the arbitration table and won the right to decide. My deck against hers, in front of the whole ward."),
             pg("The Decision", "The landing, her thumb pressed against a dried bloodstain on the curtain edge", "Sela",
@@ -254,7 +254,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
                 "The emergency outlasted the city. The refusals were lawful. I checked every seal myself."),
             pg("One Detail", "The landing, Korin finally looking at you", "Korin",
                 "Here is the detail that never made a report. The order came down at the second bell. The hill terraces were already empty by the first.",
-                "They cleared their own people, and then they sealed mine in. The gate was never about saving the city. It was about choosing which half.",
+                "They cleared their own people, and then they sealed mine in. Somebody had already decided which half of the city to save.",
                 "Take the table, then. Four hundred years late, I stand for the gate. Somebody finally answers for it, and it appears to be me."),
         ],
         defeat: [
@@ -321,7 +321,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
         rematch: [
             pg("Replay the Memory", "The landing, the catalog reordered overnight", "Nima",
                 "The tower kept our match in its original order. I've tried to rearrange it.",
-                "Come back whenever you like. The ash will tell the same story."),
+                "Come back whenever you like. You'll find the same ash."),
         ],
     },
     "echoes-8-eren": {
@@ -368,7 +368,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
         rematch: [
             pg("Replay the Memory", "The landing, the hall reconvened", "Eren",
                 "The tower convenes this court now. Its certifications are, at last, accurate.",
-                "Retry the case at will. This time the verdict waits for the cards."),
+                "Retry the case at will. This time nobody drafts the verdict before the cards are played."),
         ],
     },
     "echoes-9-lyra": {
@@ -427,7 +427,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
             pg("What I Knew", "The chamber, the empty council chairs ranked down the table", "Halden",
                 "Let us dispose of the mystery early. I knew. From Lyra's third report onward, I knew what the Gate was drawing, and from whom.",
                 "People imagine a chancellor deceived by his ministers. I was the best-informed man in the Court. Every floor below you crossed this desk as a number.",
-                "The question was never knowledge. It was what would fail first if I ordered a shutdown."),
+                "So I knew. What I had to decide was what would fail first if I ordered a shutdown."),
             pg("The Ledger", "The chamber, Halden turning a single page as if it weighs a great deal", "Halden",
                 "Turn the Gate off, and by the fourth day the pumps stop, and the high cisterns hold three days of water. The cold stores fail, and half a winter's food spoils in a week. The healing wards go dark with four hundred people inside them.",
                 "Every one of those figures was real. I checked each one twice because I wanted one of them to be false.",
@@ -468,7 +468,7 @@ export const ECHOES_SCENES: Readonly<Record<string, EchoesOpponentScenes>> = {
         rematch: [
             pg("Replay the Memory", "The chamber, the head chair occupied by lamplight", "Halden",
                 "The tower convenes the session without me now. It sits at the head of the table and offers the same bargain I did.",
-                "Refuse it as often as you like. Refusing was the only vote that ever mattered."),
+                "Refuse it as often as you like. I wish someone had refused me."),
         ],
     },
 };
@@ -491,13 +491,13 @@ export const ECHOES_ERA_INTROS: Readonly<Record<string, EchoesEraIntro>> = {
             "The people you'll meet are memories preserved by the tower. They can speak and play their old decks, but their souls aren't trapped here.",
             "Start at the bottom, with the people the Court blamed first. A bell keeper. A grain seller. A girl who ran messages."),
         pg("What the Gate Took First", "The quarter below, lamps failing one by one along a street", "Shiranui",
-            "The Court built the Hollow Gate to end famine and winter, and at first it did. Then it began to take more than it gave.",
+            "The Court built the Hollow Gate to end famine and winter, and at first it did. Then it began taking a little more each year.",
             "The Gate followed its collection rules. Those rules took from the lower city first, where people had little to spare and few officials willing to hear them.",
             "Bells failed. Grain went short. Water dried in the low wards. It all looked like ordinary bad luck, and ordinary people carried the blame for it."),
         pg("Why They Linger", "The tower landing, a single worn table waiting", "Shiranui",
             "Each floor holds a challenge left unanswered. Tovin was promised his table. Doran and Aya issued theirs. Not one was ever held.",
             "So the Chronicle preserved each accusation as if nobody had ever disputed it.",
-            "That is why they linger. What keeps them here is not revenge but the answer they were owed and never given."),
+            "That is why they're still here. Each of them is waiting for an answer."),
         pg("Sit Down", "The table, two seats, your deck in your hands", "Shiranui",
             "You cannot give them back their city. You can do the one thing the Court would not.",
             "You can show up, and let them finish.",
@@ -541,7 +541,7 @@ export const ECHOES_ERA_INTROS: Readonly<Record<string, EchoesEraIntro>> = {
             "None of the challenges against him was held before the city fell.",
             "You can sit across from him now."),
         pg("The Witness He Could Not Choose", "The head chair, a single lamp, your deck on the table", "Shiranui",
-            "You are the one thing he never accounted for. A witness he did not appoint, cannot dismiss, and does not control.",
+            "He never planned for you. He did not appoint you, and he cannot dismiss you.",
             "Sit down across from the man who governed a city that was already gone. Close the last page of the Sunken Court honestly, for the first time.",
             "Then bring what you learn back to your villages. Their four intake systems were built on the same machinery. Halden's choices help explain how it came to this."),
     ],
@@ -642,7 +642,7 @@ export const ECHOES_WITNESS_CONTENT: EchoesWitnessContent = {
             "denied-attack": pg("Entered into Session", "Halden watches the Chronicle preserve a denied attack", "Halden", "You stopped my attack before it could do damage. I saw the opening close. It's there in the match record."),
             "recovered-ground": pg("Entered into Session", "Halden watches damage and recovery settle into the Chronicle", "Halden", "You recovered after taking damage. The Chronicle records both."),
             "rebuilt-line": pg("Entered into Session", "Halden watches a new summon take a lost card's place", "Halden", "You summoned another card after losing one. The record keeps both events."),
-            unrecorded: pg("Entered into Session", "Halden watches the Chronicle close around the finished match", "Halden", "Let the match certify only that it was held. My record does not need a victory to become true."),
+            unrecorded: pg("Entered into Session", "Halden watches the Chronicle close around the finished match", "Halden", "The match shows only that it was held. My testimony stands whether I won or lost."),
         },
         nextEraAcknowledgements: {},
         haldenAcknowledgements: {},

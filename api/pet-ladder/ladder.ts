@@ -221,7 +221,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             const order0 = (await kv.get<LadderEntry[]>(orderKey(mode))) ?? [];
             const lastTarget = (await kv.get<string>(lastKey(mode, me))) ?? undefined;
-            if (lastTarget && targetId === lastTarget) return res.status(409).json({ error: 'You just challenged this opponent — pick someone else.' });
+            if (lastTarget && targetId === lastTarget) return res.status(409).json({ error: 'You just challenged this opponent. Pick someone else.' });
             if (!canChallenge(order0, me, targetId, lastTarget)) return res.status(409).json({ error: 'That opponent is not available to challenge.' });
 
             // Fail fast if already out of challenges — but DON'T consume a slot yet.

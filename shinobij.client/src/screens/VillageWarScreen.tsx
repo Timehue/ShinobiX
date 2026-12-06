@@ -283,7 +283,7 @@ export function VillageWarScreen({
                     <strong style={{ color: "#4ade80" }}><GiTrophy style={VW_ICON} />Victory rewards available</strong>
                     {claimable.map(w => (
                         <div key={w.warCrateId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
-                            <span>vs {w.villages.find(v => v !== myVillage) ?? "?"} — won {new Date(w.endedAt).toLocaleDateString()}</span>
+                            <span>vs {w.villages.find(v => v !== myVillage) ?? "?"}, won {new Date(w.endedAt).toLocaleDateString()}</span>
                             <button disabled={Boolean(claimingCrate)} onClick={() => claimVictory(w)} style={{ padding: "0.3rem 0.7rem", background: "linear-gradient(#1a3a1a,#0a2010)", borderColor: "#4ade80", fontSize: "0.85rem" }}>
                                 {claimingCrate === w.warCrateId ? "Claiming…" : "Claim reward"}
                             </button>

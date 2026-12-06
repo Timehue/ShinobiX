@@ -23,7 +23,7 @@ const SIGNS: readonly ServerHuntSign[] = [
         { id: 'wait', label: 'Lie in wait', detail: 'Take the hollow and hold still. The beast returns on ground you chose.', risk: '', outcome: { quality: 1, advances: true, ambushChance: 0 } },
         { id: 'smoke', label: 'Smoke it out', detail: 'Seal the exits with fire and force the target into the open. A clean flush leaves it badly placed for the final fight.', risk: 'The smoke carries far: 20% chance the pack closes in, but this route can corner the target.', outcome: { quality: 2, advances: true, ambushChance: .2 } },
     ] },
-    { id: 'fork', kicker: 'The trail forks', prose: 'Two sets of tracks leave the streambed. One is deep, dragging, and favours a side. The other is light and even — and there are several of them.', choices: [
+    { id: 'fork', kicker: 'The trail forks', prose: 'Two sets of tracks leave the streambed. One is deep, dragging, and favours a side. The other is light and even, and there are several of them.', choices: [
         { id: 'heavy', label: 'Follow the dragging track', detail: 'Deep and uneven means weight and a bad leg. That is your contract.', risk: '', outcome: { quality: 1, advances: true, ambushChance: 0 } },
         { id: 'light', label: 'Follow the light tracks', detail: 'Cut through the fresher tracks to close quickly on the target.', risk: 'Several sets rarely mean one animal: 30% chance the pack catches you in its feeding ground.', outcome: { quality: 2, advances: true, ambushChance: .3 } },
     ] },

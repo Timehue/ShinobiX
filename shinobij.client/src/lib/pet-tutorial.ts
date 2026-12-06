@@ -184,7 +184,7 @@ export const PET_TUTORIAL_LESSONS: readonly PetTutorialLesson[] = [
             },
             {
                 kicker: "Lesson 3 · Preparation",
-                title: "Bring a plan, not only a favorite",
+                title: "Plan your team before you queue",
                 body: "Check the selected format, field only available pets, and review the elemental spread. In larger formats the bench is part of the plan: it can cover a bad lead, keep a healthy companion for a close judges' decision, or carry a synergy your opening line needs.",
                 points: [
                     "Pick a legal full team before asking the arena to match you.",

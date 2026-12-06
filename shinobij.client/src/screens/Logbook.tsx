@@ -434,7 +434,7 @@ export function Logbook({
                     ? <p className="hint"><strong>{prestige ? "Distinction earned" : "Passed"}</strong>{milestone ? ` · ${milestone.name}` : ""}</p>
                     : prestige
                     ? <p className="hint">Recognition of your service. This distinction does not block leveling, stats, jutsu, or content.</p>
-                    : <p className="hint">Progression hold: level {exam.unlockLevel}. Status: <strong>{upcoming ? "Upcoming — prepare now" : complete ? "Ready to pass" : "In progress"}</strong></p>}
+                    : <p className="hint">Progression hold: level {exam.unlockLevel}. Status: <strong>{upcoming ? "Upcoming. Prepare now" : complete ? "Ready to pass" : "In progress"}</strong></p>}
                 {isBlocking && !complete && <p style={{ color: "var(--red-400)", fontWeight: "bold" }}>You cannot level past {exam.unlockLevel} until you pass this exam.</p>}
                 {passed ? <details className="logbook-completed-requirements"><summary>Review exam requirements</summary><p className="hint">Current progress is shown below. This milestone is already earned; you do not need to repeat these requirements.</p><div className="location-grid">{exam.requirements.map((requirement) => renderRequirement(requirement, true))}</div></details>
                     : <div className="location-grid">{exam.requirements.map((requirement) => renderRequirement(requirement))}</div>}

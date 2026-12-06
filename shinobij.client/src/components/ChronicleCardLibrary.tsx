@@ -25,7 +25,7 @@ export function Collection({
             className="chronicle-card-inspect-trigger"
             key={card.id}
             type="button"
-            aria-label={`Inspect ${card.name} — you own ${owned.get(card.id) ?? 0}`}
+            aria-label={`Inspect ${card.name} (you own ${owned.get(card.id) ?? 0})`}
             onClick={() => setInspected(card)}
           >
             <ChronicleCardView card={card} />

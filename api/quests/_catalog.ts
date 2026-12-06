@@ -133,7 +133,7 @@ export const QUEST_LINES: Readonly<Record<string, QuestLine>> = {
             // it is theirs to carry out or leave. Neither way pays more or fights harder.
             // The commander, the keeper and the finale's record each say which it was.
             { key: 'tallies', kind: 'choice', text: 'Decide what to do with the cut tally bundles on the command table.', choice: { prompt: 'The cut bundles lie on his table. What do you do with them?', options: [
-                { key: 'carry', label: 'Carry the cut bundles out to the Record House', blurb: 'He will know his table was read. The record will know who was cut.', standing: 'tide-tallies-carried' },
+                { key: 'carry', label: 'Carry the cut bundles out to the Record House', blurb: 'He will know his table was read. Orito will learn who was cut.', standing: 'tide-tallies-carried' },
                 { key: 'leave', label: 'Leave the bundles where they lie', blurb: 'He will not know you were here. Neither will anyone else.', standing: 'tide-tallies-left' },
             ] } },
             { key: 'count', kind: 'enter', buildingId: RECORD_HOUSE, text: 'Tell the Record House keeper what is on the commander’s table.' },
@@ -280,7 +280,7 @@ export const QUEST_LINES: Readonly<Record<string, QuestLine>> = {
                 { key: 'closed', label: 'Ask her to keep the coast closed', blurb: 'Nobody here is put on a roll. Neither are you. Her mantle is yours.', standing: 'coast-kept-closed', items: ['coast-quiet-crown-mantle'], artKey: 'gear-mantle' },
             ] } },
             { key: 'garrison', kind: 'enter', buildingId: HUSHCROWN_GARRISON, text: 'Climb the Hushcrown Garrison to the door of the quiet crown.' },
-            { key: 'crown', kind: 'boss', fightId: 'unmoored-leader', text: 'Break her three Holds in order. The order for the Oath Guard, a snare for the Beast Bond, a senbon for the Rime Lock.' },
+            { key: 'crown', kind: 'boss', fightId: 'unmoored-leader', text: 'Break her three Holds in order. Use the order on the Oath Guard, a snare on the Beast Bond and a senbon on the Rime Lock.' },
         ],
         rewards: { badges: ['coast-finale-v1'], weight: 30, statPoints: 80, gearChanceBp: QUEST_GEAR_CHANCE_BP, fateShards: 1, boneCharms: 2, auraStones: 2, title: QUEST_LINE_TITLES.theUnmoored },
     },

@@ -171,8 +171,8 @@ export function garrisonReportCopy(
     if (!report) return withNote('Assault Over', 'The assault is over.');
     if (report.outcome === 'attacker') {
         return withNote('Garrison Fallen', report.points > 0
-            ? `${name} fell — +${report.points} to your side's war score.`
-            : `${name} fell, but the garrison's war-wide cap is already spent — no points this time.`);
+            ? `${name} fell. +${report.points} to your side's war score.`
+            : `${name} fell, but the garrison's war-wide cap is already spent, so no points this time.`);
     }
     if (report.outcome === 'garrison') {
         return withNote('The Garrison Held', report.lapsed
@@ -182,5 +182,5 @@ export function garrisonReportCopy(
     if (report.outcome === 'superseded') {
         return withNote('Assault Over', 'The war on this sector was already over when this assault ended, so it no longer moves the score. The fight still cost what it cost.');
     }
-    return withNote('Assault Over', 'The clash ended without a decision — no points changed hands.');
+    return withNote('Assault Over', 'The clash ended without a decision. No points changed hands.');
 }

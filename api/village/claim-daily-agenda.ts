@@ -187,7 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     heldSectors = await heldSectorsForVillage(village);
                 } catch (e) {
                     console.error('[village/claim-daily-agenda] territory scan failed', safeLogValue(e));
-                    return res.status(503).json({ error: 'Could not read territory — retry.' });
+                    return res.status(503).json({ error: 'Could not read territory. Please retry.' });
                 }
             }
             const gate = verifyAgendaCompletion(seededKinds, heldSectors);
@@ -246,7 +246,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         } catch (e) {
             console.error('[village/claim-daily-agenda] personal credit failed', e);
-            return res.status(503).json({ error: 'Could not credit your daily reward — please retry.', ...villageTaxEcho(villageTax) });
+            return res.status(503).json({ error: 'Could not credit your daily reward. Please retry.', ...villageTaxEcho(villageTax) });
         }
 
         // One treasury credit per player per UTC day. The bounded claim-ID list

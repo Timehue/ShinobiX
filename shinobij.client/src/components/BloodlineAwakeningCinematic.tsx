@@ -95,7 +95,7 @@ export function BloodlineAwakeningCinematic({ rank, resumed, onFinished }: {
                 </header>
                 <div className="bl-ritual-copy">
                     <span className="bl-ritual-stage" aria-hidden="true">
-                        {phase === "binding" ? "Binding the ancestral offering" : phase === "surge" ? "The seal answers your chakra" : "Your legacy awaits"}
+                        {phase === "binding" ? "Binding the ancestral offering" : phase === "surge" ? "The seal answers your chakra" : "Your bloodline is awake"}
                     </span>
                     <h2 id={titleId}>{rank} {resumed ? "Rekindled" : "Attuned"}</h2>
                     <p id={descriptionId}>Shape your bloodline. Inherit its power.</p>

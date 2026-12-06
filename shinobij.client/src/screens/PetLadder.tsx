@@ -319,7 +319,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                     <div className="pl-panel">
                         <h3 className="pl-h"><GameIcon name="shield" size={15} /> Your defense{mode === "tactical" ? " team" : ""}</h3>
                         <p className="pl-sub">
-                            {mode === "tactical" ? "Pick 4 pets to defend your rank — they fight for you even while you're offline. Trained stats, roles, and formation count. Warfront uses no gear or consumables." : "Pick the pet that defends your rank while you're away. Stats and PvP gear count."}
+                            {mode === "tactical" ? "Pick 4 pets to defend your rank. They fight for you even while you're offline. Trained stats, roles, and formation count. Warfront uses no gear or consumables." : "Pick the pet that defends your rank while you're away. Stats and PvP gear count."}
                         </p>
                         {available.length < teamSize
                             ? <div className="pl-empty">You need {teamSize} available pet{teamSize > 1 ? "s" : ""} (not breeding or on expeditions) to set a defense.</div>
@@ -366,7 +366,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                         {!you?.hasDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Set a defense first to enter the ladder.</p>}
                         {you?.hasDefense && !defenseReady && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Your sealed defense can still be challenged while its pets train or travel. Bring all four defense pets back before you challenge.</p>}
                         {hasUnsavedDefense && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>Save your changed team and formation before challenging.</p>}
-                        {you?.hasDefense && (you?.challengesLeft ?? 0) <= 0 && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>You're out of challenges today — back tomorrow.</p>}
+                        {you?.hasDefense && (you?.challengesLeft ?? 0) <= 0 && <p className="pl-sub" style={{ textAlign: "center", margin: "9px 0 0" }}>You're out of challenges today. Come back tomorrow.</p>}
                     </div>
                     )}
                 </div>
@@ -375,7 +375,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <div className="pl-panel">
                     <h3 className="pl-h"><GameIcon name="medal" size={15} /> The ladder{view ? ` · ${view.total} ranked` : ""}</h3>
                     {!view ? (err ? <EmptyState icon={<GameIcon name="hazard" size={28} style={{ color: "var(--sj-warning)" }} />}>The ladder could not be loaded.</EmptyState> : <LoadingState />)
-                        : view.ladder.length === 0 ? <EmptyState icon={<img className="pl-empty-art" src={MODE_ART[mode]} alt="" />}>No one is ranked yet — set a defense and beat the AI to claim the first rung!</EmptyState>
+                        : view.ladder.length === 0 ? <EmptyState icon={<img className="pl-empty-art" src={MODE_ART[mode]} alt="" />}>No one is ranked yet. Set a defense and beat the AI to claim the first rung!</EmptyState>
                             : <div className="pl-list">
                                 {view.ladder.map((e) => (
                                     <div key={e.slug} className={`pl-row${e.rank === you?.rank ? " is-you" : ""}`}>
@@ -395,7 +395,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 <div className="pl-modal-bg" onClick={() => { if (!busy) setOffer(null); }}>
                     <div className="pl-modal" onClick={(e) => e.stopPropagation()}>
                         <h3 className="pl-h" style={{ fontSize: 18 }}>Choose your opponent</h3>
-                        <p className="pl-sub">Rivals just above your rank. Beat one to take their spot — uses 1 of your daily challenges.</p>
+                        <p className="pl-sub">Rivals just above your rank. Beat one to take their spot. It uses 1 of your daily challenges.</p>
                         <div className="pl-offer-grid">
                             {offer.map((o) => (
                                 <button key={o.id} className="pl-opp" onClick={() => doChallenge(o.id)} disabled={busy}>

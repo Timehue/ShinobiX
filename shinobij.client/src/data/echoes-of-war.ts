@@ -225,7 +225,7 @@ export const ECHOES_OPPONENTS: readonly EchoesOpponent[] = [
         lockedHint: "Finish the Healer's Showdown to open this memory.",
         portrait: "/portraits/korin.webp",
         sceneImage: scene("korin"),
-        chronicleNote: "The hill terraces were empty before the order to seal the lower district was issued. The gate was never about saving the whole city. It chose a half.",
+        chronicleNote: "The hill terraces were empty before the order to seal the lower district was issued. Whoever wrote the order had already chosen which half of the city to save.",
     },
     {
         id: "echoes-7-nima", floor: 7, name: "Nima", title: "The Archivist",
@@ -258,7 +258,7 @@ export const ECHOES_OPPONENTS: readonly EchoesOpponent[] = [
         lockedHint: "Finish the Chronicle Arbiter's Showdown to open this memory.",
         portrait: "/portraits/lyra.webp",
         sceneImage: scene("lyra"),
-        chronicleNote: "The Hollow Gate drew directly on the population. The people were not starving beside the machine. They were the fuel.",
+        chronicleNote: "The Hollow Gate drew directly on the population. The people living beside the machine were its fuel.",
     },
     {
         id: "echoes-10-halden", floor: 10, name: "Halden", title: "The Last Chancellor",
@@ -269,7 +269,7 @@ export const ECHOES_OPPONENTS: readonly EchoesOpponent[] = [
         lockedHint: "Finish the Gate Engineer's Showdown to open the last memory.",
         portrait: "/portraits/halden.webp",
         sceneImage: scene("halden"),
-        chronicleNote: "The Hollow Gate did not destroy the Sunken Court in a night. It dimmed the Court for a generation, and every day it ran made the day without it costlier, until there were no days left.",
+        chronicleNote: "The Hollow Gate did not destroy the Sunken Court in a night. It weakened the Court for a generation. Each year it ran, shutting it down cost more, until nothing was left to save.",
     },
 ];
 
@@ -293,7 +293,7 @@ export const ECHOES_ERAS: readonly EchoesEra[] = [
     },
     {
         id: "echoes-age-2", ageLabel: "Age II", title: "The Buried",
-        tagline: "When the ledgers learned to lie.",
+        tagline: "When the Court's clerks began faking the books.",
         sealedTease: "The people who kept the Court's books are waiting above.",
         floors: [4, 5, 6], plateImage: eraScene("age-2"), band: "mid",
     },
@@ -305,7 +305,7 @@ export const ECHOES_ERAS: readonly EchoesEra[] = [
     },
     {
         id: "echoes-age-4", ageLabel: "Age IV", title: "The Last Day",
-        tagline: "One man, and one more day.",
+        tagline: "The chancellor who kept the Gate running one more day.",
         sealedTease: "One door at the top, and one lamp still burning behind it.",
         floors: [10], plateImage: eraScene("age-4"), band: "court",
     },

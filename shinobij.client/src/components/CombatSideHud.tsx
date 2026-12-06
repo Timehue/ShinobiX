@@ -340,11 +340,11 @@ export function CombatEffectsPanel({
                     const valueText = statusValueText(s);
                     const label = SHORT_LABELS[s.name] ?? s.name;
                     const title = pooled
-                        ? `${s.name} — ${rawPct}% effect strength across ${s.count} stack${s.count > 1 ? "s" : ""}. This is not the final damage change: bonuses have diminishing returns and combine with other damage modifiers.`
+                        ? `${s.name}: ${rawPct}% effect strength across ${s.count} stack${s.count > 1 ? "s" : ""}. This is not the final damage change: bonuses have diminishing returns and combine with other damage modifiers.`
                         : capped
-                            ? `${s.name} — ${s.count} stack${s.count > 1 ? "s" : ""} · ${rawPct}% total${(rawPct ?? 0) > HARD_CAP_PCT ? `, capped at ${HARD_CAP_PCT}%` : ""}. ${STATUS_HELP[s.name] ?? ""}`
+                            ? `${s.name}: ${s.count} stack${s.count > 1 ? "s" : ""} · ${rawPct}% total${(rawPct ?? 0) > HARD_CAP_PCT ? `, capped at ${HARD_CAP_PCT}%` : ""}. ${STATUS_HELP[s.name] ?? ""}`
                             : potency
-                                ? `${s.name} — ${rawPct}% effect strength. Adds a flat stat bonus with diminishing returns; it is not a percentage increase to your current stats.`
+                                ? `${s.name}: ${rawPct}% effect strength. Adds a flat stat bonus with diminishing returns; it is not a percentage increase to your current stats.`
                             : `${s.name}. ${STATUS_HELP[s.name] ?? ""}`;
                     return (
                         <div key={i} className="effect-pill" title={title}>

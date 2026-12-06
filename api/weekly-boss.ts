@@ -989,7 +989,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             let boss = await loadOrInitBoss();
             if (!boss) return res.status(409).json({ error: 'No boss is currently spawned. An admin needs to hit "Spawn Now" in the admin panel.' });
-            if (weekKey && weekKey !== boss.weekKey) return res.status(409).json({ error: 'Stale week — boss has reset.' });
+            if (weekKey && weekKey !== boss.weekKey) return res.status(409).json({ error: 'Stale week: the boss has reset.' });
 
             // Auto-despawn + distribute. Any POST after the 72-hour mark
             // triggers reward distribution before refusing further input.
@@ -1115,7 +1115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         }
                         const used = boss!.attemptsByPlayer?.[actorName] ?? 0;
                         if (!identity.admin && used >= WEEKLY_BOSS_MAX_ATTEMPTS) {
-                            return { status: 429 as const, body: { error: `Locked out — you've used your ${WEEKLY_BOSS_MAX_ATTEMPTS} attempts for this boss spawn.` } };
+                            return { status: 429 as const, body: { error: `Locked out. You've used your ${WEEKLY_BOSS_MAX_ATTEMPTS} attempts for this boss spawn.` } };
                         }
                         if (!identity.admin && Number(actorChar.stamina ?? 0) < 20) {
                             return { status: 400 as const, body: { error: 'You need at least 20 stamina to challenge the weekly boss.' } };
@@ -1348,7 +1348,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // player's summary entry if it exists so old clients can
                 // still display it; otherwise tell them rewards aren't ready.
                 if (!boss.rewardsDistributed) {
-                    return res.status(409).json({ error: 'Boss is still alive — rewards distribute automatically when it despawns.' });
+                    return res.status(409).json({ error: 'The boss is still alive. Rewards go out automatically when it despawns.' });
                 }
                 const entry = (boss.distributionSummary ?? []).find(e => e.name === actorName);
                 if (!entry) return res.status(403).json({ error: 'You did not damage this boss.' });

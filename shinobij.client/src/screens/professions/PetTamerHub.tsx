@@ -33,20 +33,20 @@ export function PetTamerHub({ character, onVersionedCharacter, setScreen, onBack
     const pets = character.pets ?? [];
 
     return <div className="profession-hub profession-hub-pet-tamer ph-hub">
-        <ProfessionHero image={petTamerBg} title="Pet Tamer" tagline="Walk with beasts." chapter="The wilds / Companion sanctuary" description="A bond forged in trust. A strength shared in battle." village={character.village} onBack={onBack} />
+        <ProfessionHero image={petTamerBg} title="Pet Tamer" tagline="Fight beside your pets." chapter="The wilds / Companion sanctuary" description="Train your pets, send them on expeditions, and take them into battle." village={character.village} onBack={onBack} />
         <div className="ph-body">
             <ProfessionRankBar character={character} headquarters />
             <section className="ph-panel" aria-label="Active profession bonuses">
-                <ProfessionSectionHeading eyebrow="Strength in kinship" title="Your bond, amplified" detail="Active bonuses" />
+                <ProfessionSectionHeading eyebrow="Profession perks" title="Your pet bonuses" detail="Active bonuses" />
                 <dl className="ph-metrics"><ProfessionMetric label="PvE pet damage" value={`+${pveBonusPct}%`} detail="Fight as one" /><ProfessionMetric label="Training speed" value={`+${trainSpeedPct}%`} detail="Grow together" /><ProfessionMetric label="Expedition rewards" value={`+${expeditionPct}%`} detail="Bring more home" /></dl>
                 <div className="ph-daily-perk"><strong>{petTamerExpeditionMult(character)}×</strong><p><b>Every journey brings more home</b><span>Every expedition earns {expeditionPct}% more ryo and pet XP, with larger material hauls and better rare-find odds. Expeditioner mastery adds to this bonus.</span></p></div>
             </section>
             <section aria-label="Pet Tamer destinations">
                 <ProfessionSectionHeading eyebrow="Beyond the sanctuary" title="Answer the wild" />
-                <div className="ph-destinations"><ProfessionDestination image={yardArt} title="Pet Yard" description="Care, training & expeditions" onClick={() => setScreen("pets")} featured /><ProfessionDestination image={arenaArt} title="Pet Arena" description="Put your bond to the test" onClick={() => setScreen("petArena")} /></div>
+                <div className="ph-destinations"><ProfessionDestination image={yardArt} title="Pet Yard" description="Care, training & expeditions" onClick={() => setScreen("pets")} featured /><ProfessionDestination image={arenaArt} title="Pet Arena" description="Battle other players' pets" onClick={() => setScreen("petArena")} /></div>
             </section>
             <section className="ph-panel" aria-label="Your companions">
-                <ProfessionSectionHeading eyebrow="Your companions" title="The company you keep" detail={`${pets.length} bonded`} />
+                <ProfessionSectionHeading eyebrow="Your companions" title="Your pets" detail={`${pets.length} bonded`} />
                 {pets.length === 0 ? <div className="ph-empty"><strong>Every bond begins with a first encounter.</strong><p>Visit the Pet Yard to find a companion and begin your journey together.</p><button type="button" onClick={() => setScreen("pets")}>Find a companion <span aria-hidden="true">↗</span></button></div> : <><div className="ph-companions">{pets.slice(0, 8).map((pet, i) => <article className={`ph-companion rarity-${pet.rarity}`} key={pet.id ?? `${pet.name}-${i}`}><CompanionPortrait pet={pet} sharedImages={sharedImages} /><div className="ph-companion-copy"><span>{pet.rarity} · {pet.element}</span><h4 title={petDisplayName(pet)}>{petDisplayName(pet)}</h4></div></article>)}</div>{pets.length > 8 && <button type="button" className="ph-roster-link" onClick={() => setScreen("pets")}>View all {pets.length} companions <span aria-hidden="true">↗</span></button>}</>}
             </section>
             <DailyProfessionMissions character={character} headquarters />

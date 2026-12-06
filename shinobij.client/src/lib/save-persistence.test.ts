@@ -386,7 +386,7 @@ describe("extracted save persistence", () => {
     it("still protects a draft for an ordinary version 409", async () => {
         const h = harness({ latestVersion: 5, payloadRevision: 7 });
         globalThis.fetch = (async (_input, init) => {
-            if (init?.method === "POST") return jsonResponse(409, { error: "Save conflict — another tab or device wrote first.", currentVersion: 6 });
+            if (init?.method === "POST") return jsonResponse(409, { error: "Save conflict: another tab or device wrote first.", currentVersion: 6 });
             return jsonResponse(200, { character: { name: "Kaya", level: 9 }, currentBiome: "coast", _saveVersion: 6 });
         }) as typeof fetch;
 

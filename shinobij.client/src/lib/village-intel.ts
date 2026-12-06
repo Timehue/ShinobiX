@@ -293,7 +293,7 @@ const STRUCTURE_NAMES: Record<IntelStructureKey, string> = {
 };
 const GARRISON_LABEL: Record<IntelGarrisonState, string> = {
     none: "No siege",
-    locked: "Locked — defenders still turning up",
+    locked: "Locked while defenders are still turning up",
     open: "Open to assault",
 };
 /** Neutral / gold / red. See SectorIntelPlateView.tierPillClass. */
@@ -309,7 +309,7 @@ const SCOUTED_BY_PHRASE: Record<IntelTier, string> = {
     none: "has been probing this sector.",
     scouted: "has scouted this sector.",
     mapped: "has mapped this sector.",
-    infiltrated: "has infiltrated this sector — they know your garrison and your structures.",
+    infiltrated: "has infiltrated this sector. They know your garrison and your structures.",
 };
 
 /** "Intel goes cold in 2d" / "… in 5h" / "… in under an hour". */

@@ -1022,7 +1022,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return res.status(409).json({
                         ok: false,
                         error: doors.length
-                            ? `This character has an owner now — sign in with ${doors.join(' or ')}.`
+                            ? `This character has an owner now. Sign in with ${doors.join(' or ')}.`
                             : 'This character has an owner now.',
                     });
                 }
@@ -1115,7 +1115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 google: !!record.google,
                 error: record.google
                     ? 'This account signs in with Google.'
-                    : 'This account has no password yet — continue as a guest on the device you created it on, or link Google to secure it.',
+                    : 'This account has no password yet. Continue as a guest on the device you created it on, or link Google to secure it.',
             });
         }
 

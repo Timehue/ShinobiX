@@ -33,6 +33,6 @@ export function CoastWorkRoutes({ world, quests, sector, busy, go }: {
             </button><span>{stop.activities.join(" · ")}</span>
         </li>)}</ul> : <p role="status">{!quests ? "Reading your coast record…" : kind === "Unfinished work"
             ? "Your notebook has no unfinished orders. Choose a trade to find work." : kind === "Fieldwork"
-            ? "No fieldwork currently available in your open regions." : "No location in your open regions offers this work yet."}</p>}
+            ? "There is no fieldwork in your open regions right now." : "No location in your open regions offers this work yet."}</p>}
     </details>;
 }

@@ -18,7 +18,7 @@ export function SectorGroundLandmarks({ sector, rift, vault, shrine, onOpenShrin
             onOpen: vault?.onOpen },
         ...(rift ? [{ kind: "rift" as const, name: "Quest Rift",
             title: rift.title, onOpen: rift.onOpen }] : []),
-        ...(shrineDef ? [{ kind: "shrine" as const, name: shrineDef.name, title: `${shrineDef.name} — make an offering`, onOpen: shrine ? onOpenShrine : undefined }] : []),
+        ...(shrineDef ? [{ kind: "shrine" as const, name: shrineDef.name, title: `${shrineDef.name}: make an offering`, onOpen: shrine ? onOpenShrine : undefined }] : []),
     ];
     return <>{entries.map(entry => {
         const site = layout.sites[entry.kind];

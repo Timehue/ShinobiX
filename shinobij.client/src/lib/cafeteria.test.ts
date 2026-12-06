@@ -58,12 +58,12 @@ test('cook materials are named, never raw ids', () => {
 });
 
 test('cookRecipeLine reads as voice and takes every number from the recipe', () => {
-    assert.equal(cookRecipeLine(field), '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 30 ryo — five days of field rations.');
-    assert.equal(cookRecipeLine(campaign), '4 Beast Meat, 3 Field Herbs, 3 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 80 ryo — twenty days of siege rations.');
+    assert.equal(cookRecipeLine(field), '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 30 ryo for five days of field rations.');
+    assert.equal(cookRecipeLine(campaign), '4 Beast Meat, 3 Field Herbs, 3 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 80 ryo for twenty days of siege rations.');
     // an unlisted yield still renders, as a numeral rather than a blank
     assert.equal(
         cookRecipeLine({ ...field, ryo: 45, rations: 7 }),
-        '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 45 ryo — 7 days of field rations.',
+        '1 Beast Meat, 2 Field Herbs, 2 Heartwood Bark for fuel (or Ember Ore / Ember Scale) and 45 ryo for 7 days of field rations.',
     );
 });
 

@@ -161,7 +161,7 @@ export function clanStoresReadout(input: ClanStoresReadoutInput): ClanStoresRead
             held,
             burn,
             cover,
-            line: `${clan} is at peace — ${held} stand ready and nothing is drawn. A clan war burns ${CLAN_WAR_RATIONS_PER_DAY} rations a day.`,
+            line: `${clan} is at peace. ${held} stand ready and nothing is drawn. A clan war burns ${CLAN_WAR_RATIONS_PER_DAY} rations a day.`,
         };
     }
     if (unfed > 0) {
@@ -170,7 +170,7 @@ export function clanStoresReadout(input: ClanStoresReadoutInput): ClanStoresRead
             held,
             burn,
             cover,
-            line: `${clan} went unfed today — the war costs ${burn} and the stores could not cover it. ${STOCK_CALL}`,
+            line: `${clan} went unfed today. The war costs ${burn} and the stores could not cover it. ${STOCK_CALL}`,
         };
     }
     if (provisions === null) {
@@ -197,7 +197,7 @@ export function clanStoresReadout(input: ClanStoresReadoutInput): ClanStoresRead
             held,
             burn,
             cover,
-            line: `${held} left against ${burn} — under ${CLAN_LOW_RATION_DAYS} days of war. ${STOCK_CALL}`,
+            line: `${held} left against ${burn}, under ${CLAN_LOW_RATION_DAYS} days of war. ${STOCK_CALL}`,
         };
     }
     return {
@@ -206,8 +206,8 @@ export function clanStoresReadout(input: ClanStoresReadoutInput): ClanStoresRead
         burn,
         cover,
         line: fed > 0
-            ? `${held} in the clan stores against ${burn} — enough for ${cover}. Today's rations are paid.`
-            : `${held} in the clan stores against ${burn} — enough for ${cover}. Rations are drawn from the stores each day.`,
+            ? `${held} in the clan stores against ${burn}, enough for ${cover}. Today's rations are paid.`
+            : `${held} in the clan stores against ${burn}, enough for ${cover}. Rations are drawn from the stores each day.`,
     };
 }
 
@@ -233,7 +233,7 @@ export function clanRationDonationCount(character: object, owned: number, now: n
 export function clanRationDonateBlock(character: object, owned: number, now: number = Date.now()): string | null {
     if (nonNeg(owned) <= 0) return "You are not carrying any ration packs. Cook them at the Noodle Den.";
     if (clanRationDonationCount(character, owned, now) <= 0) {
-        return `Daily limit reached — ${DAILY_RATION_DONATION_CAP.toLocaleString()} rations donated today. The allowance resets at midnight UTC.`;
+        return `Daily limit reached: ${DAILY_RATION_DONATION_CAP.toLocaleString()} rations donated today. The allowance resets at midnight UTC.`;
     }
     return null;
 }
@@ -255,5 +255,5 @@ export function clanRationCreditLine(clanName: string, credited: number, held: n
     if (!isKnown(held)) {
         return `${n.toLocaleString()} ration pack${n === 1 ? "" : "s"} donated to ${clan}'s treasury.`;
     }
-    return `+${n.toLocaleString()} ration${n === 1 ? "" : "s"} to ${clan}'s war stores — ${nonNeg(held).toLocaleString()} now held.`;
+    return `+${n.toLocaleString()} ration${n === 1 ? "" : "s"} to ${clan}'s war stores. ${nonNeg(held).toLocaleString()} now held.`;
 }

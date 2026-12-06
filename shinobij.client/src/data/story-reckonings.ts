@@ -298,7 +298,7 @@ export const storyReckonings: StoryReckoning[] = [
                 dialogue: [
                     "I brought the ledger I least wanted you to see. That is probably the one we need.",
                     "I keep a working copy. Every name the official register erases, I copy into a second book first. Forty years of that, and I still caught myself calling the second book honest.",
-                    "But a complete book is not the same as an honest one. I closed mine every night and let the official book do its work in daylight.",
+                    "I closed mine every night and let the official book do its work in daylight.",
                 ],
             },
             {
@@ -307,7 +307,7 @@ export const storyReckonings: StoryReckoning[] = [
                 speaker: "Elder Mori",
                 dialogue: [
                     "A redactor named Sella is working this road now. She strikes names off the Register so the drain can take those people's futures. Then she sells the struck cedar slats to the fire crews for a cut. She is very good at both.",
-                    "One of those plates bears Aren Reed's name. They altered his life, and now they are trying to burn the record of who he used to be.",
+                    "One of those plates bears Aren Reed's name. They cut his future away, and now they want to burn the plate with his name on it.",
                     "I co-signed the orders that made her work lawful. She can use them to block any order I issue now. The Register has never managed to file you properly, so those orders have no hold on you. You have a better chance of reaching her than I do.",
                 ],
             },
@@ -460,7 +460,7 @@ export const storyReckonings: StoryReckoning[] = [
                 speaker: "Captain Yura",
                 dialogue: [
                     "There is a man on his list whose warmth-token was confiscated over unpaid fees. He is stranded in the cold, and Kree has posted watchers to keep him off the road.",
-                    "Warmth was never supposed to have a meter. I checked those totals for twelve years and never walked home with the people whose rooms went cold.",
+                    "I checked those totals for twelve years and never walked home with the people whose rooms went cold.",
                     "I signed off Kree's totals for years. Now that I have challenged them, he refuses to recognize my authority. His watchers know my face. I need your help reaching him.",
                 ],
             },
@@ -528,7 +528,7 @@ export const storyReckonings: StoryReckoning[] = [
                 dialogue: [
                     "Those pages identify the buyers, what they paid, and which files they bought. I want people to see who has been trading their secrets.",
                     "People have picked up some of the pages. Meet me at the canal gate before courier bell. A witness can help us search privately, or we can post a public call for their return.",
-                    "Do that and I will keep the book open where a shelf-keeper cannot reach it. A buyers' ledger only works if it can be read.",
+                    "Do that and I will keep the book open where a shelf-keeper cannot reach it.",
                 ],
                 choices: [
                     { text: "Take the empty binding. Meet Nyx at the canal gate.", accept: true },
@@ -603,7 +603,7 @@ export const storyReckonings: StoryReckoning[] = [
                 speaker: "Shade Master Iro",
                 dialogue: [
                     "I keep my hands in my sleeves when I am tempted to lock something away. Today they may have to come out.",
-                    "I am the master of an archive whose most valuable shelf holds people. Each sealed file is a name sold into silence. I keep them in perfect order, and anyone with the price can retrieve one.",
+                    "I am the master of an archive whose most valuable shelf holds people. Each sealed file is a person someone paid to keep quiet. I keep them in perfect order, and anyone with the price can retrieve one.",
                     "I called them safe every time I shut the drawer. But that shelf has a price list.",
                 ],
             },

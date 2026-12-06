@@ -100,7 +100,7 @@ export function CardClashDuel({
             const version = Number(result._saveVersion);
             if (!result.character || !Number.isSafeInteger(version) || version < 1) {
                 setError(echoes || keeperRun
-                    ? "The showdown result is not confirmed yet. Retry the final action — nothing is lost."
+                    ? "The showdown result is not confirmed yet. Retry the final action. Nothing is lost."
                     : "Your Dungeon card battle result could not be confirmed. Retry the final action.");
                 return false;
             }
@@ -312,7 +312,7 @@ export function CardClashDuel({
                         ) : null}
                     </>
                 ) : won ? (
-                    <p>The record is complete. No Chronicle Points this time — the win came too fast to enter the Chronicle.</p>
+                    <p>The record is complete. No Chronicle Points this time. The win came too fast to enter the Chronicle.</p>
                 ) : null}
                 <button className="echoes-primary" onClick={resolve}>Continue</button>
             </section>
@@ -333,7 +333,7 @@ export function CardClashDuel({
                 <button className="echoes-primary" onClick={() => void resolve()} disabled={busy}>Back to the path</button>
             </section>
         ) : done ? (
-            <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }}><h2>{won ? "Seal Claimed" : hollowGateCardMatchId ? draw ? "Draw — Ambush Fades" : "Keeper Wins" : draw ? "Draw — Seal Holds" : "Seal Holds"}</h2><p>{won ? `You won the Chronicle Showdown.${sealPoints > 0 ? ` +${sealPoints} Chronicle Points.` : ""}` : hollowGateCardMatchId ? "The ambush fades after 33% max HP recoil, stopping at 1 HP." : draw ? "A draw is not enough to break the seal." : "The Chronicle Keeper won the showdown."}</p><button onClick={() => void resolve()} disabled={busy}>Continue</button></section>
+            <section className="chronicle-panel" style={{ marginBottom: 12, textAlign: "center" }}><h2>{won ? "Seal Claimed" : hollowGateCardMatchId ? draw ? "Draw: Ambush Fades" : "Keeper Wins" : draw ? "Draw: Seal Holds" : "Seal Holds"}</h2><p>{won ? `You won the Chronicle Showdown.${sealPoints > 0 ? ` +${sealPoints} Chronicle Points.` : ""}` : hollowGateCardMatchId ? "The ambush fades after 33% max HP recoil, stopping at 1 HP." : draw ? "A draw is not enough to break the seal." : "The Chronicle Keeper won the showdown."}</p><button onClick={() => void resolve()} disabled={busy}>Continue</button></section>
         ) : null}
         {duel ? <ChronicleDuelBoard key={matchId || "duel"} state={duel} onResolutionReadyChange={setResolutionReady} cardsById={cardsById} playerAvatar={ownAvatar} opponentAvatar={opponentAvatar ?? chronicleDuelistAvatar(foeName)} busy={busy} aiActing={aiActing} error={error} onExit={leaveShowdown} exitLabel="Leave encounter" onAction={(intent) => void act(intent)} /> : null}
     </main>;

@@ -114,7 +114,7 @@ function firstPactEpilogue(progress: FirstPactProgress, companions: readonly Fir
         },
         {
             kicker: "What Changed",
-            title: "The fall remains. The evidence leaves.",
+            title: "The city still falls. The evidence leaves with you.",
             copy: `You cannot prevent the Sunken Court from falling. Vey's unedited record survives with the first handlers' pact: the bonded beasts stood as witnesses, never property.${stableRecord}${enteredRecord}${humanRecord}`,
         },
         {
@@ -175,7 +175,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
             entered: ["There. The finding, the separate count, and every chosen name. Let the next auditor try to add them as cargo."],
         },
         "writ-pruning": {
-            answered: ["They withdrew. I am still washing their chalk off the old tree; victory does not clean bark.", "Vey marked every branch they meant to cut. The Arbiter can enter that finding."],
+            answered: ["They withdrew. I am still washing their chalk off the old tree.", "Vey marked every branch they meant to cut. The Arbiter can enter that finding."],
             entered: ["I pinned the finding over their four-hundred-year plan. This year's new branch grows across the signature."],
         },
         "writ-impound": {
@@ -358,7 +358,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
                 ? [
                     "The champion's gate is open. The Court has issued a finding on your companions and scheduled four sittings.",
                     "Its claim is simple: four independent wills create four risks. The Court promises to keep your four companions safe if they give up the right to refuse orders.",
-                    firstPactVow(progress.mainQuest.pactVow)?.consequence ?? "It expects one command to be easier to preserve than four living choices.",
+                    firstPactVow(progress.mainQuest.pactVow)?.consequence ?? "It thinks one order is easier to keep safe than four companions who can say no.",
                 ]
                 : trial.round === trial.of
                     ? [
@@ -400,7 +400,7 @@ function npcDialogue(npc: FirstPactNpcDefinition, progress: FirstPactProgress): 
             choices: [{ label: "I crossed the Celestial Tower threshold from another age.", beat: "meet-scribe" }],
         };
         if (progress.mainStep === "return-to-vey") return {
-            lines: ["Isu heard the bell after the rookbeasts flattened. Tam measured current toward demand that does not exist. Kaio found warm nests under an empty sky.", "Three witnesses, three districts, one morning. Read my copy and confirm I have not made it neater than what you saw."],
+            lines: ["Isu heard the bell after the rookbeasts flattened. Tam measured current toward demand that does not exist. Kaio found warm nests under an empty sky.", "That is three witnesses in three districts on one morning. Read my copy and confirm I have not made it neater than what you saw."],
             action: { kind: "main-beat", beat: "report-omens", label: "Enter all three omens unaltered" },
         };
         if (progress.mainStep === "recover-withheld-record") return {

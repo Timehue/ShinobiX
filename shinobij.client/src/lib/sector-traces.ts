@@ -77,7 +77,7 @@ export async function leaveTrailSign(playerName: string, sector: number, tile: n
         });
         const data = await res.json() as { ok?: boolean; reason?: string; error?: string; signs?: TrailSignView[] };
         if (data.ok && data.signs) return { ok: true, signs: data.signs };
-        if (data.reason === "daily-cap") return { ok: false, message: "You've posted enough signs for today — the trail needs room for others." };
+        if (data.reason === "daily-cap") return { ok: false, message: "You've posted enough signs for today. Leave room on the trail for others." };
         return { ok: false, message: data.error ?? "The sign wouldn't take." };
     } catch {
         return { ok: false, message: "Couldn't reach the trail post." };

@@ -93,9 +93,9 @@ function writeSessionBreadcrumb(value: SessionBreadcrumb | null): void {
 // against the same numbers, so the picker can never offer a team the start
 // endpoint will reject. Every format carries the same bench.
 const FORMATS: { id: ShowdownFormat; label: string; size: number; blurb: string }[] = [
-    { id: "1v1", label: "1v1 Duel", size: SHOWDOWN_FORMAT_SIZE["1v1"], blurb: "One on the field, two in reserve — the switching mind game." },
-    { id: "2v2", label: "2v2 Showdown", size: SHOWDOWN_FORMAT_SIZE["2v2"], blurb: "The flagship — synergy, focus fire, and two reserves to pivot through." },
-    { id: "3v3", label: "3v3 Rumble", size: SHOWDOWN_FORMAT_SIZE["3v3"], blurb: "Full squad warfare, with two held back." },
+    { id: "1v1", label: "1v1 Duel", size: SHOWDOWN_FORMAT_SIZE["1v1"], blurb: "One pet on the field and two in reserve, so switching matters most." },
+    { id: "2v2", label: "2v2 Showdown", size: SHOWDOWN_FORMAT_SIZE["2v2"], blurb: "Two pets on the field and two in reserve. Pairs can combo and focus one target." },
+    { id: "3v3", label: "3v3 Rumble", size: SHOWDOWN_FORMAT_SIZE["3v3"], blurb: "Three pets on the field and two in reserve." },
 ];
 
 // GameIcon is already on the entry path (MobileNav), so reusing it from this
@@ -457,8 +457,8 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
                     somewhere else. */}
                 <h1>{bout === "arena" ? "The Colosseum" : "Training Grounds"}</h1>
                 <p className="showdown-tagline">{bout === "arena"
-                    ? "The arena has your challenger. Read the elements, ride the stamina, land the perfect strike — and finish with a signature. Equipped battle items are spent when the bout begins."
-                    : "Spar as long as you like. Read the elements, ride the stamina, land the perfect strike — and finish with a signature. Nothing here is paid or capped."}</p>
+                    ? "The arena picks your opponent. Equipped battle items are used up when the bout begins."
+                    : "Spar as long as you like. Nothing here pays out, and there is no daily cap."}</p>
             </div>
 
             <div className="showdown-config">
@@ -520,45 +520,45 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
             <details className="showdown-rules">
                 <summary>How a Showdown works</summary>
                 <ul>
-                    <li><b>Elements</b> — Fire &gt; Wind &gt; Lightning &gt; Earth &gt; Water &gt; Fire.
+                    <li><b>Elements:</b> Fire &gt; Wind &gt; Lightning &gt; Earth &gt; Water &gt; Fire.
                         Attacking the element you beat deals <b>×1.5</b>; attacking the one that
                         beats you deals <b>×0.75</b>. Your own-element techniques carry a
                         <b> same-type bonus</b>; the neutral Tackle skips the wheel both
-                        ways — the safe jab into a bad matchup.</li>
-                    <li><b>Physical &amp; Special</b> — contact techniques roll Attack against
+                        ways, so it is the safe hit in a bad matchup.</li>
+                    <li><b>Physical &amp; Special:</b> contact techniques roll Attack against
                         Defense; elemental casts roll the pet's Special side, which follows its
                         role. <b>Synergy</b>: elemental techniques name a partner element, and a
                         fielded ally of it empowers the cast.</li>
-                    <li><b>Conditions</b> — a pet holds two at a time; a third pushes the oldest
+                    <li><b>Conditions:</b> a pet holds two at a time; a third pushes the oldest
                         off. Fire thaws freeze, frost smothers burn. Shields sit outside the
                         limit.</li>
-                    <li><b>Progression</b> - start with Tackle and a restrained species attack.
+                    <li><b>Progression:</b> start with Tackle and a restrained species attack.
                         Role utility unlocks at 5, advanced offense at 10, and the signature at 20.
                         Species upgrades at 30, 50 and 75 replace earlier variants.
                         Levels 76–100 continue stat growth.</li>
-                    <li><b>Stamina</b> - your role sets the visible pool, with a small bounded
+                    <li><b>Stamina:</b> your role sets the visible pool, with a small bounded
                         contribution from Guard investment. Strong attacks and sustain cost more;
                         Rest recovers stamina and heals no HP. Healing and shielding have reuse
                         windows, shown on each move.</li>
-                    <li><b>Overdraft</b> — you may cast a move you cannot afford: it still fires,
+                    <li><b>Overdraft:</b> you may cast a move you cannot afford: it still fires,
                         but the pet <b>bleeds HP</b> for the shortfall and <b>loses its next
                         action</b>.</li>
-                    <li><b>Hold</b> — the heaviest techniques and signatures need a round or two in
+                    <li><b>Hold:</b> the heaviest techniques and signatures need a round or two in
                         battle before they come online.</li>
-                    <li><b>Response window</b> - extreme direct hits are softened after offense,
+                    <li><b>Response window:</b> extreme direct hits are softened after offense,
                         defense and battle effects are applied. Guard, shields and switching offer
                         counterplay. Focus fire and lingering damage can still finish a wounded pet.</li>
-                    <li><b>Turn order</b> — switches happen first, then Guard and protection.
+                    <li><b>Turn order:</b> switches happen first, then Guard and protection.
                         Other actions use speed × move priority; haymakers and signatures swing late.</li>
-                    <li><b>Signature</b> - unlocked at level 20, with meter and battle readiness
+                    <li><b>Signature:</b> unlocked at level 20, with meter and battle readiness
                         required before casting. Dealing and taking damage build charge. Casting
                         spends the full bar. Mark, Empower or favorable weather visibly prepare a
                         stronger hit; level 75 mastery rewards that preparation. Guard and shields
                         reduce the hit further.</li>
-                    <li><b>Sealed rules</b> - your roster, level, equipment and earned moves are
+                    <li><b>Sealed rules:</b> your roster, level, equipment and earned moves are
                         fixed when you enter. Happiness affects adventure summons and training,
                         while Colosseum stats do not use it.</li>
-                    <li><b>25 rounds, then the judges</b> — most fights end well before. From
+                    <li><b>25 rounds, then the judges:</b> most fights end well before that. From
                         round 14 <b>attrition</b> bleeds both sides and healing fades; a fight
                         still standing after round 25 is judged by pets remaining, total
                         HP, total stamina, then speed.</li>
@@ -567,7 +567,7 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
             <div className="showdown-roster-block">
                 <h3>
-                    Your team — pick {size} (plus up to {SHOWDOWN_BENCH_SIZE} bench)
+                    Your team: pick {size} (plus up to {SHOWDOWN_BENCH_SIZE} bench)
                     {selected.length ? ` · ${selected.length}/${maxTeam}` : ""}
                 </h3>
                 {pets.length === 0 && (

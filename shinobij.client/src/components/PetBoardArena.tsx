@@ -954,7 +954,7 @@ function PetBoardArenaView({ result, sharedImages = {}, stars, onDone }: { resul
                         <span className="gauntlet-board-result__kicker">Formation resolved</span>
                         <div className="gauntlet-board-result__crest" aria-hidden="true">{result.result === "win" ? "✦" : result.result === "loss" ? "✕" : "◇"}</div>
                         <h2 id="gauntlet-result-title">{resultLabel}</h2>
-                        <p>{arenaFailed ? "The arena could not finish loading or rendering. Your battle result is saved—continue your run below." : result.result === "win" ? "Your squad holds the arena." : result.result === "loss" ? "The enemy line breaks through." : "Neither formation yields."}</p>
+                        <p>{arenaFailed ? "The arena could not finish loading or rendering. Your battle result is saved. Continue your run below." : result.result === "win" ? "Your squad holds the arena." : result.result === "loss" ? "The enemy line breaks through." : "Neither formation yields."}</p>
                         <button type="button" onClick={onDone}>Continue the run <span aria-hidden="true">→</span></button>
                     </div>
                 </div>

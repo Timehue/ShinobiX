@@ -253,7 +253,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(err.status).json({ ...err.details, error: err.message });
         }
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The clan treasury is busy right now — please retry.', retryable: true });
+            return res.status(503).json({ error: 'The clan treasury is busy right now. Please retry.', retryable: true });
         }
         console.error('[clan/treasury/donate]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

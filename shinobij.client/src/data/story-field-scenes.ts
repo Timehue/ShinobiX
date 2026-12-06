@@ -28,8 +28,8 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     speaker: "Mira Volt",
                     dialogue: [
                         "The trails split here. High line reaches the signal cairn before the rain gets serious. The cable span is broken, and I brought one dry coil to cross it. If we use that coil, the west mast waits until tomorrow.",
-                        "The picker road stays below the lightning shelf. Safer, except its storm rail pulled loose last week. I brought the second coil for that. Fixing it costs daylight, and we'll have to ask the flower pickers about my mother in front of the others.",
-                        "The high line is faster but exposed. The lower road needs a repair, then we'll have to ask the pickers for help. I'd rather do neither, but the rain won't wait.",
+                        "The picker road stays below the lightning shelf. Safer, except its storm rail pulled loose last week. I brought the second coil for that. The repair costs daylight, and we'll have to ask the flower pickers about my mother in front of the others.",
+                        "I'd rather do neither, but the rain won't wait.",
                     ],
                     choices: [
                         choice("sv-take-high-line", "Take the high line. Trust the cable and reach the signal cairn before the rain."),
@@ -258,7 +258,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                 requireTrait: "sf-al-followed-cart",
                 dialogue: [
                     "I still think we chose the jobs in the wrong order. I brought a second lamp this time, so apparently I learned something while disapproving.",
-                    "The plates are home. This bridge is sound. My hands remember both jobs when I touch the clamps.",
+                    "The plates are home. This bridge is sound. I think about both jobs every time I touch these clamps.",
                     "Take the far side. It only needs half a turn, and you always give it three quarters.",
                 ],
             },
@@ -460,7 +460,7 @@ export const storyFieldScenes: Record<string, StoryFieldSceneJourney> = {
                     dialogue: [
                         "The clerk's shutter closed before our paste dried. Good. They said what they would do and did it.",
                         "First holder says a buyer paid to move three pages through the old toll booth. Second says they found hers under a ferry bench and kept it because buyers were asking. Both will sign in public.",
-                        "The clerk withdrew their help. What we have instead are several people willing to say where one page rested. Keep the returns separate; strangers do not need matching stories to tell the truth.",
+                        "The clerk withdrew their help. What we have instead are several people willing to say where one page rested. Keep the returns separate.",
                     ],
                     choices: [choice("ms-night-ferry-landing-continue", "Record each holder separately, then follow their routes to the old toll booth.")],
                 }],

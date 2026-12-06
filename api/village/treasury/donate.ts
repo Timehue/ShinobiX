@@ -264,7 +264,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // fault, so it must not surface as "Internal server error." Mirrors
         // api/player/sleeper-kill.ts.
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The treasury is busy right now — please retry.', retryable: true });
+            return res.status(503).json({ error: 'The treasury is busy right now. Please retry.', retryable: true });
         }
         console.error('[village/treasury/donate]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

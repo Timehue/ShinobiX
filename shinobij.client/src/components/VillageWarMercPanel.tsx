@@ -96,7 +96,7 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
         const target = (targets[band.id ?? ""] ?? "").trim();
         const r = await deployMerc(character.name, village, band.id ?? "", target);
         const outcome = r.winner === "merc" ? "the band won" : r.winner === "player" ? `${target} cut the mercenary down` : "neither side fell";
-        gameToast(`Sector ${band.sector ?? "?"}: ${outcome} — war score ${r.attackerPoints ?? "?"} : ${r.defenderPoints ?? "?"}, ${r.mercsRemaining ?? 0} merc(s) left.`);
+        gameToast(`Sector ${band.sector ?? "?"}: ${outcome}. War score ${r.attackerPoints ?? "?"} : ${r.defenderPoints ?? "?"}, ${r.mercsRemaining ?? 0} merc(s) left.`);
     });
 
     return (
@@ -116,7 +116,7 @@ export function VillageWarMercPanel({ character, onChanged }: { character: Chara
                 <p className="hint">No Combat sector defense to hire for right now. Bands become available when an enemy attacks one of your Combat sectors.</p>
             )}
             {(data.attacking ?? []).map((a) => (
-                <p key={a.contestId} className="hint">Your village is attacking Sector {a.sector} — only {a.enemy}, the defender, can field mercenaries there.</p>
+                <p key={a.contestId} className="hint">Your village is attacking Sector {a.sector}. Only {a.enemy}, the defender, can field mercenaries there.</p>
             ))}
             {contexts.map((c) => (
                 <div key={c.key} className="vwm-merc-context">

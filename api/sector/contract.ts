@@ -131,7 +131,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (err) {
         if (isPlayerSaveVersionConflict(err)) return res.status(503).json(SAVE_VERSION_CONFLICT_REPLY);
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'Could not settle the contract — please retry.' });
+            return res.status(503).json({ error: 'Could not settle the contract. Please retry.' });
         }
         console.error('[sector/contract]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

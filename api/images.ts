@@ -187,7 +187,7 @@ export function avatarImageReject(image: string): string | null {
         return 'Avatars must be an uploaded image (data URL), not an external link.';
     }
     if (base64DecodedByteLength(image) > MAX_AVATAR_DECODED_BYTES) {
-        return 'Avatar image too large — must be under 2 MB.';
+        return 'Avatar image too large. It must be under 2 MB.';
     }
     return null;
 }

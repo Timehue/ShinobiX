@@ -419,16 +419,16 @@ function buildTowerPhaseBanner(session: TowerSession, boss: TowerActor | undefin
     if (mechanic === "summon" || session.objectiveState.bossUnlocked === false) {
         instructions.push(session.objectiveState.bossUnlocked === false
             ? `Eliminate ${addsRemaining || "the"} reinforcement${addsRemaining === 1 ? "" : "s"} to break the boss barrier.`
-            : "Reinforcements entered the arena — thin them out before they overwhelm the squad.");
+            : "Reinforcements have entered the arena. Thin them out before they overwhelm the squad.");
     }
-    if (boss.shield > 0) instructions.push(`Aegis raised (${Math.round(boss.shield)} shield) — break it before committing burst damage.`);
-    else if (boss.character.aegis) instructions.push("Aegis forms at each health phase — break each shield before committing burst damage.");
-    if (mechanic === "enrage") instructions.push("Damage increased — protect the weakest ally and finish this phase quickly.");
-    if (mechanic === "regen") instructions.push("Regeneration persists — focus attacks to outpace its end-of-round healing.");
+    if (boss.shield > 0) instructions.push(`Aegis raised (${Math.round(boss.shield)} shield): break it before committing burst damage.`);
+    else if (boss.character.aegis) instructions.push("Aegis forms at each health phase. Break each shield before committing burst damage.");
+    if (mechanic === "enrage") instructions.push("Its damage is up, so protect the weakest ally and finish this phase quickly.");
+    if (mechanic === "regen") instructions.push("It keeps regenerating. Focus your attacks to outpace its end-of-round healing.");
     if (mechanic === "bulwark") instructions.push(livingGuards > 0
-        ? `Bulwark active — defeat ${livingGuards} guard${livingGuards === 1 ? "" : "s"} to remove its damage reduction.`
-        : "Bulwark active — coordinate burst damage while its guard is exposed.");
-    if (Number(boss.character.phasePillars ?? 0) > 0) instructions.push("Arena reshaped — recheck safe routes and telegraphed tiles.");
+        ? `Bulwark is active. Defeat ${livingGuards} guard${livingGuards === 1 ? "" : "s"} to remove its damage reduction.`
+        : "Bulwark is active. Coordinate burst damage while its guard is exposed.");
+    if (Number(boss.character.phasePillars ?? 0) > 0) instructions.push("The arena has changed shape. Recheck safe routes and telegraphed tiles.");
     if (instructions.length === 0) instructions.push("Reposition and recheck hazards before committing the next action.");
 
     const spireFlavor = spireMechanic ? SPIRE_BOSS_MECHANIC_FLAVOR[spireMechanic] : undefined;
@@ -1843,7 +1843,7 @@ export function BattleTowerFight({
                         <div className="spire-intro-band" style={{ color: spireMeta.band.color }}>{spireMeta.band.label} · Floor {spireMeta.tier}</div>
                         {bossPortrait && <img className="spire-intro-portrait" src={bossPortrait} alt={spireMeta.boss.name} />}
                         <div id="tower-spire-intro-title" className="spire-intro-name" style={{ color: spireMeta.boss.accent }}>{spireMeta.boss.name}</div>
-                        <div id="tower-spire-intro-description" className="spire-intro-mech"><b>{spireMeta.boss.mechanicLabel}</b> — {spireMeta.boss.blurb}</div>
+                        <div id="tower-spire-intro-description" className="spire-intro-mech"><b>{spireMeta.boss.mechanicLabel}:</b> {spireMeta.boss.blurb}</div>
                         <button ref={introPrimaryRef} type="button" className="tower-dialog-primary" onClick={dismissIntro}>Enter battle</button>
                     </div>
                 </div>
@@ -2075,13 +2075,13 @@ export function BattleTowerFight({
                                     <TowerTerrainZone key={"ground-art-" + index} tiles={zone.tiles} width={w} height={h}
                                         kind={zone.kind === "occupant" ? "sanctuary" : zone.tags?.some(tag => tag.name === "Poison") ? "poison" : zone.tags?.some(tag => tag.name === "Recoil") ? "recoil" : "curse"}
                                         label={zone.kind === "occupant"
-                                            ? "Buff tile — " + zone.rounds + " rounds left. Anyone standing here gains it"
-                                            : zone.name + " — " + zone.rounds + " rounds left"} />
+                                            ? "Buff tile: " + zone.rounds + " rounds left. Anyone standing here gains it"
+                                            : zone.name + ": " + zone.rounds + " rounds left"} />
                                 ))}
-                                <TowerTerrainZone tiles={crimsonTiles} width={w} height={h} kind="fire" urgent label="Hazard — burns at round end" />
+                                <TowerTerrainZone tiles={crimsonTiles} width={w} height={h} kind="fire" urgent label="Hazard: burns at round end" />
                                 <TowerTerrainZone tiles={strikeTileList} width={w} height={h} kind="strike" urgent
-                                    label={(session.bossStrike?.label ?? "Boss strike") + " — erupts at round end"} />
-                                <TowerTerrainZone tiles={ringTileList} width={w} height={h} kind="collapse" urgent label="Collapsing arena — damage at round end" />
+                                    label={(session.bossStrike?.label ?? "Boss strike") + ": erupts at round end"} />
+                                <TowerTerrainZone tiles={ringTileList} width={w} height={h} kind="collapse" urgent label="Collapsing arena: damage at round end" />
 
                                 {/* Aiming stays a precise outline above the physical artwork. */}
                                 {[{ tiles: instantGroundPreviewTiles, kind: "field" }, { tiles: aoeBurstTiles, kind: "burst" }].flatMap(preview => [...preview.tiles].map(tile => {
@@ -2104,7 +2104,7 @@ export function BattleTowerFight({
                                     <span key={"geyser-" + index + "-" + tile}>
                                         <TowerTerrainZone tiles={singleTile(tile)} width={w} height={h} kind="eruption" urgent={(session.map.nextRoundHazardTiles ?? []).includes(tile)} />
                                         <TowerTerrainProp tile={tile} width={w} kind="geyser" size={54}
-                                            label={"Geyser — erupts every " + Math.max(2, Number(hazard.everyRounds ?? 3)) + " rounds for " + hazard.pct + "% max HP"} />
+                                            label={"Geyser: erupts every " + Math.max(2, Number(hazard.everyRounds ?? 3)) + " rounds for " + hazard.pct + "% max HP"} />
                                     </span>
                                 )))}
                                 {(session.map.boardObjects ?? []).flatMap((object, index) => (object.tiles ?? []).map(tile => {
@@ -2527,7 +2527,7 @@ export function BattleTowerFight({
                         {session.winner === "squad" ? (
                             <>
                                 {spireMeta.isMilestone && (
-                                    <div className="tower-result-milestone-receipt">Title unlocked — <b>{spireMeta.milestoneTitle}</b></div>
+                                    <div className="tower-result-milestone-receipt">Title unlocked: <b>{spireMeta.milestoneTitle}</b></div>
                                 )}
                                 <div className="tower-completion-reward">
                                     {/* settle.results is keyed by the canonical ownerSlug (settle.ts),
@@ -2546,7 +2546,7 @@ export function BattleTowerFight({
                             </>
                         ) : (
                             <>
-                                <p className="spire-result-sub">The {spireMeta.boss.name} holds Floor {spireMeta.tier}. Regroup and climb again — retries are free.</p>
+                                <p className="spire-result-sub">The {spireMeta.boss.name} holds Floor {spireMeta.tier}. Regroup and climb again. Retries are free.</p>
                             </>
                         )}
                         <TowerBattleDebrief session={session} score={mySettlementResult?.score} teamLabel={isTeamPvp ? "Team" : "Squad"} />

@@ -53,7 +53,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
         }}
       >
         <strong style={{ color: "#fde047", fontSize: "1rem" }}>
-          <GameArtIcon kind="scroll" size={18} /> Clan War — Quick Guide
+          <GameArtIcon kind="scroll" size={18} /> Clan War: Quick Guide
         </strong>
         <button
           type="button"
@@ -72,8 +72,8 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
       <p style={{ margin: "0 0 0.6rem" }}>
         <strong style={{ color: "var(--blue-400)" }}>Goal:</strong> drop the
         enemy clan's HP to <strong>0</strong>. Both clans start at{" "}
-        <strong>1,000 HP</strong>. All damage comes from completed challenges —
-        no open-world fighting.
+        <strong>1,000 HP</strong>. All damage comes from completed challenges,
+        not open-world fighting.
       </p>
       <p style={{ margin: "0 0 0.6rem" }}>
         <strong style={{ color: "var(--blue-400)" }}>1. Declare war.</strong>{" "}
@@ -86,7 +86,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
           2. Send a challenge.
         </strong>{" "}
         Pick a mode and click <em>Send</em>. The enemy clan sees the mode but
-        not your name — challenges are anonymous until accepted. Each player can
+        not your name. Challenges are anonymous until accepted. Each player can
         have up to <strong>2 challenges in flight</strong>. Cancel any time to
         free a slot.
       </p>
@@ -198,7 +198,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
         style={{ margin: "0 0 0.6rem", fontSize: "0.85rem", color: "#e6c477" }}
       >
         <GameArtIcon kind="mission" size={16} /> <strong>Don't ghost.</strong> Pending challenges expire after{" "}
-        <strong>1 hour</strong> if the defender does nothing — each expired
+        <strong>1 hour</strong> if the defender does nothing. Each expired
         challenge takes <strong>−5 HP</strong> off the defender's clan.
       </p>
       <p style={{ margin: "0 0 0.6rem" }}>

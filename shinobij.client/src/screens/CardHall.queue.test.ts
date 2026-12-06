@@ -60,7 +60,7 @@ test("Card Hall section navigation exposes button state rather than incomplete t
 
 test("Card Hall keeps record receipts without owning the Living Chronicle explainer", () => {
   assert.doesNotMatch(source, /className="living-chronicle-spine"/);
-  assert.doesNotMatch(source, /ONE JOURNEY · FOUR FORMS OF PROOF/);
+  assert.doesNotMatch(source, /HOW THE RECORD WORKS/);
   assert.match(source, /Living Chronicle updated/);
   assert.match(source, /View new cards/);
 });

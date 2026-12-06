@@ -243,7 +243,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Houndmaster Bel",
                 dialogue: [
                     "Nara has pushed my door open for breakfast every morning for nine years. This is the first time she hasn't come home.",
-                    "She trusts me. When we go into a fight, she chooses to stay beside me. That's how a companion bond should work.",
+                    "She trusts me. When we go into a fight, she chooses to stay beside me.",
                     "The rift is replacing that choice with hunger. If it can do that to Nara, it can do it to any companion that gets close.",
                 ],
             },
@@ -312,7 +312,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Recorder Sann",
                 dialogue: [
                     "Stormveil built its arena over this intake. At the height of a bout, the Engine pulled out the reason a fighter cared enough to bleed.",
-                    "The crowd kept the score. The fighter kept the bruises. The lower drain carried the cause away under a quartered-circle seal.",
+                    "The crowd kept the score and the fighter kept the bruises. The lower drain carried the reason away under a quartered-circle seal.",
                     "I entered each result as settled and fair. The ink is mine. The wording came from the office. Both are still on the page.",
                 ],
             },
@@ -339,7 +339,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "The drain vibrates at the same pitch as Stormveil's arena bell. The quartered circle beside it is hot through your boot.",
                     "Voices rise through the split pipe, each stating a different cause. They knot into shoulders, hands, and a head that turns toward the newest name in the chamber.",
-                    "The Engine-Echo stands on the village's stolen reasons. Every voice inside it remembers why it came to fight.",
+                    "The Engine-Echo stands on the village's stolen reasons. Each voice in it is still shouting the reason it came to fight.",
                 ],
                 choices: [
                     { text: "Descend to the Engine-Echo.", descend: true },
@@ -390,7 +390,7 @@ export const hollowRifts: HollowRift[] = [
                 speaker: "Keeper Oru",
                 dialogue: [
                     "The copied form is in %sector. It attacks anyone who approaches and resets to the opening stance after every fight.",
-                    "It has every technique the old shinobi earned and none of the judgment that once chose when to use them. That makes it dangerous, not sacred.",
+                    "It has every technique the old shinobi earned and none of the judgment about when to use them.",
                     "Break the copy. Bring me the shard carrying its Hall mark, and I will file it beside the warning instead of the legend.",
                 ],
                 choices: [
@@ -407,7 +407,7 @@ export const hollowRifts: HollowRift[] = [
                 dialogue: [
                     "No sound comes from the seam. Even your sandals land quietly after you cross it.",
                     "Banners from the era of the condemned entry hang in strips. Beneath them, a figure repeats one combat form without tiring or correcting a single foot placement.",
-                    "The Hollowed Name sees you and returns to its opening stance. The copy kept the old technique, but none of the judgment.",
+                    "The Hollowed Name sees you and returns to its opening stance.",
                 ],
                 choices: [
                     { text: "Descend to the Hollowed Name.", descend: true },

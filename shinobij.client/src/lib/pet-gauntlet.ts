@@ -182,7 +182,7 @@ export const GAUNTLET_RELICS: RelicDef[] = [
     { id: "titan_heart",    name: "Titan's Heart",    icon: "💖", blurb: "+25% squad HP for the run.",                  cost: 8, tier: "stat", stat: { hp: 0.25 } },
     { id: "razor_fang",     name: "Razor Fang",       icon: "🦷", blurb: "+18% squad Attack for the run.",              cost: 8, tier: "stat", stat: { atk: 0.18 } },
     { id: "aegis_plating",  name: "Aegis Plating",    icon: "🛡️", blurb: "+25% squad Defense for the run.",             cost: 6, tier: "stat", stat: { def: 0.25 } },
-    { id: "swift_wind",     name: "Swift Wind",       icon: "🌀", blurb: "+20% squad Speed — your pets act first.",     cost: 6, tier: "stat", stat: { spd: 0.20 } },
+    { id: "swift_wind",     name: "Swift Wind",       icon: "🌀", blurb: "+20% squad Speed, so your pets act first.",     cost: 6, tier: "stat", stat: { spd: 0.20 } },
     // ── Economy — snowball your Valor ───────────────────────────────────────────
     { id: "merchant_charm", name: "Merchant's Charm", icon: "🪙", blurb: "+3 Valor at the start of every round.",       cost: 7, tier: "economy", valorPerRound: 3 },
     { id: "lucky_coin",     name: "Lucky Coin",       icon: "🍀", blurb: "Your first reroll each round is free.",       cost: 4, tier: "economy", freeReroll: true },
@@ -321,7 +321,7 @@ export function startGauntletRun(seed: number): GauntletRun {
         boughtFateShard: false,
         boughtBoneCharm: false,
         status: "drafting",
-        log: ["The Gauntlet begins — draft your squad."],
+        log: ["The Gauntlet begins. Draft your squad."],
     };
 }
 
@@ -533,18 +533,18 @@ export function applyRoundResult(run: GauntletRun, won: boolean): GauntletRun {
         const reward = valorRewardForRound(run.round);
         const roundsCleared = run.roundsCleared + 1;
         if (run.round >= run.maxRounds) {
-            return { ...run, status: "won", valor: run.valor + reward, roundsCleared, log: [...run.log, `Round ${run.round} won — THE GAUNTLET IS CLEARED!`] };
+            return { ...run, status: "won", valor: run.valor + reward, roundsCleared, log: [...run.log, `Round ${run.round} won. THE GAUNTLET IS CLEARED!`] };
         }
         return {
             ...run, status: "drafting", round: nextRound, valor: run.valor + reward + income, roundsCleared, rerolls: 0,
             shop: rollShop(run.seed, nextRound, 0),
             relicShop: rollRelicShop(run.seed, nextRound, 0, run.relics),
-            log: [...run.log, `Round ${run.round} won! +${reward}${income ? `+${income}` : ""} Valor — draft for round ${nextRound}.`],
+            log: [...run.log, `Round ${run.round} won! +${reward}${income ? `+${income}` : ""} Valor. Draft for round ${nextRound}.`],
         };
     }
     const hearts = run.hearts - 1;
     if (hearts <= 0) {
-        return { ...run, status: "lost", hearts: 0, log: [...run.log, `Round ${run.round} lost — out of hearts. Run over.`] };
+        return { ...run, status: "lost", hearts: 0, log: [...run.log, `Round ${run.round} lost and you're out of hearts. Run over.`] };
     }
     if (run.round >= run.maxRounds) {
         return { ...run, status: "won", hearts, log: [...run.log, `Final round lost, but you survived the Gauntlet with ${hearts} ❤ left.`] };
@@ -554,6 +554,6 @@ export function applyRoundResult(run: GauntletRun, won: boolean): GauntletRun {
     // retry. Keep the current shop so the player decides how to spend it.
     return {
         ...run, status: "drafting", hearts, valor: run.valor + GAUNTLET_LOSS_VALOR,
-        log: [...run.log, `Round ${run.round} lost — ${hearts} ❤ left. +${GAUNTLET_LOSS_VALOR} Valor — regroup and retry round ${run.round}.`],
+        log: [...run.log, `Round ${run.round} lost. ${hearts} ❤ left. +${GAUNTLET_LOSS_VALOR} Valor. Regroup and retry round ${run.round}.`],
     };
 }

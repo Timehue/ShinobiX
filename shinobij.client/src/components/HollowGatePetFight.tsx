@@ -220,7 +220,7 @@ function HollowGatePetFightView({ character, fight, sharedImages, onSettled, onU
                 <div className="hollow-gate-settle-banner" role="status">
                     {phase === "settling"
                         ? "Sealing the result with the Gate…"
-                        : `${message} Press Exit to try again — your run is intact.`}
+                        : `${message} Press Exit to try again. Your run is still intact.`}
                 </div>,
                 document.body,
             )}

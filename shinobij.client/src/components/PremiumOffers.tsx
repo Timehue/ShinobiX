@@ -92,7 +92,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
                 setStatus(`${after - before} Fate Shards added. Thank you for supporting Shinobi Journey.`);
                 setAwaitingPurchase(false);
             } else if (!quiet) {
-                setStatus("No new shards yet. Payments can take a moment to clear — try again shortly.");
+                setStatus("No new shards yet. Payments can take a moment to clear. Try again shortly.");
             }
         } finally {
             setRefreshing(false);
@@ -254,7 +254,7 @@ export function PremiumOffers({ character, onVersionedCharacter }: {
             {awaitingPurchase && (
                 <p style={{ marginTop: "0.8rem", marginBottom: 0 }}>
                     <button onClick={() => void refreshBalance(false)} disabled={refreshing}>
-                        {refreshing ? "Checking…" : "I have paid — check my balance"}
+                        {refreshing ? "Checking…" : "I have paid, check my balance"}
                     </button>
                 </p>
             )}

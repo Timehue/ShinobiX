@@ -261,7 +261,7 @@ test('repeated lapses -> the AFK claim becomes available naturally', async () =>
     assert.equal(done.rejected, undefined);
     assert.equal(done.status, 'done');
     assert.equal(done.winner, 'p2');
-    assert.ok(done.log.some((line) => /forfeits — skipped 2 rounds/.test(line)));
+    assert.ok(done.log.some((line) => /forfeits \(skipped 2 rounds\)/.test(line)));
 });
 
 test('real actions refresh the silence deadline across a multi-action turn', async () => {

@@ -1865,7 +1865,7 @@ function moveInspector(move: ShowdownMoveView, fallbackElement: string, staminaN
             ...(move.reuseRounds ? [{ k: "REUSE", v: `${move.reuseRounds} rounds` }] : []),
         ],
         warn: holding
-            ? `Still charging — unleashes from round ${move.hold + 1}.`
+            ? `Still charging. Usable from round ${move.hold + 1}.`
             : deficit > 0
                 ? `Overdraft: costs ${deficit * 2} HP and skips the next round.`
                 : undefined,
@@ -1918,8 +1918,8 @@ function buildMenuRows({
             // (or the taunt holder), which in 2v2/3v3 is usually NOT the one
             // arriving. Only in 1v1 is the incoming pet guaranteed to eat it.
             description: fieldCount > 1
-                ? "Rotate a reserve in before any attack lands. Anything aimed at the pet you pull out is redirected to whoever is still standing — not necessarily the pet coming in — and the one you pull out keeps regaining stamina on the bench."
-                : "Rotate a reserve in before any attack lands, so the incoming pet eats the hit meant for the one you pull out — and the one you pull out keeps regaining stamina on the bench.",
+                ? "Rotate a reserve in before any attack lands. Anything aimed at the pet you pull out is redirected to whoever is still standing (not necessarily the pet coming in). The one you pull out keeps regaining stamina on the bench."
+                : "Rotate a reserve in before any attack lands, so the incoming pet eats the hit meant for the one you pull out. The one you pull out keeps regaining stamina on the bench.",
             warn: benchCount ? undefined : "No reserves left to send in.",
         },
     };
@@ -2914,7 +2914,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                     : event.judgeReason === "hp" ? "higher total health"
                         : event.judgeReason === "stamina" ? "higher total stamina"
                             : "the speed arrow";
-                later(() => showBanner(`JUDGES' DECISION — ${rung}`, "status", 1400 / speed), 0);
+                later(() => showBanner(`JUDGES' DECISION: ${rung}`, "status", 1400 / speed), 0);
             }
             later(() => {
                 showBanner(event.outcome === "win" ? "VICTORY!" : "DEFEAT", event.outcome === "win" ? "victory" : "defeat", 2400 / speed);
@@ -3486,7 +3486,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
             ? `Choose a reserve to send in for ${commander.name}.`
             : pendingMove
                 ? `Choose a target for ${commander.name}.`
-                : `${commander.name}'s orders. ${commander.hp} of ${commander.maxHp} health, ${commander.stamina} stamina.${commanderMustSwitch ? " It loses this action — rotate out or hold the line." : ""}`;
+                : `${commander.name}'s orders. ${commander.hp} of ${commander.maxHp} health, ${commander.stamina} stamina.${commanderMustSwitch ? " It loses this action. Rotate out or hold the line." : ""}`;
         const t = window.setTimeout(() => setAnnouncement(line), 0);
         return () => window.clearTimeout(t);
     }, [phase, commander, commanderMustSwitch, pendingMove, pickingSwitch]);
@@ -4031,7 +4031,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                             <div className="showdown-stalled-title">{spectator ? "Playback paused" : "Orders not sent"}</div>
                             <div className="showdown-stalled-body">
                                 {spectator ? <>This round could not be loaded. Retry playback when ready.</> : failedOrders.length > 0
-                                    ? <>The server refused this round. Your {failedOrders.length === 1 ? "order is" : `${failedOrders.length} orders are`} still here — send {failedOrders.length === 1 ? "it" : "them"} again.</>
+                                    ? <>The server refused this round. Your {failedOrders.length === 1 ? "order is" : `${failedOrders.length} orders are`} still here. Send {failedOrders.length === 1 ? "it" : "them"} again.</>
                                     : <>This round could not be confirmed. Retry to check and resolve the same round.</>}
                             </div>
                             {failedOrders.length > 0 && (
@@ -4149,7 +4149,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                             stops them grinding a mode that will never pay. */}
                         {settlement?.practice && (
                             <div className="showdown-result-practice">
-                                Practice match — no ryo, and no daily wins spent.
+                                Practice match: no ryo, and no daily wins spent.
                             </div>
                         )}
                         {/* Squad recap — who actually carried the fight. */}
@@ -4186,7 +4186,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 {panel === "expired" && (
                     <div className="showdown-result" role="dialog" aria-modal="true" aria-label="This Showdown expired">
                         <div className="showdown-result-title loss">This Showdown expired</div>
-                        <div className="showdown-result-reward capped">The session timed out on the server — no result was recorded.</div>
+                        <div className="showdown-result-reward capped">The session timed out on the server. No result was recorded.</div>
                         <div className="showdown-result-buttons">
                             <button type="button" className="showdown-cta" autoFocus onClick={onExit}>Back to the lobby</button>
                         </div>

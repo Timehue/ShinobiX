@@ -676,7 +676,7 @@ export function petTrainingGains(pet: Pet) {
 
 /** Human-readable preview string for "start training" UI buttons. */
 export function petTrainingPreview(pet: Pet, type: PetTrainingType, durationMs: number) {
-    if (pet.level >= pet.maxLevel) return "Maxed (Lv 100) — training no longer raises stats";
+    if (pet.level >= pet.maxLevel) return "Maxed (Lv 100). Training no longer raises stats";
     const previewPet = { ...pet, training: { type, endsAt: Date.now() + durationMs, durationMs } };
     const xp = petTrainingGains(previewPet).xp;
     return `+${xp} XP • level-ups award Growth Points`;

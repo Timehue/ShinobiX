@@ -231,7 +231,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                 (XP is retired; levels derive from training + daily growth). */}
             <div className="left-xp-section">
                 {character.level >= MAX_LEVEL ? (
-                    <div className="left-xp-label">Lv {character.level} — MAX</div>
+                    <div className="left-xp-label">Lv {character.level} (MAX)</div>
                 ) : (() => {
                     const progress = levelProgress(character);
                     return (
@@ -240,7 +240,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                                 className="left-xp-label"
                                 title={progress.heldBy
                                     ? `Level ${character.level + 1} is held until you pass the ${progress.heldBy}. Points you earn now are banked.`
-                                    : "Stat points earned toward your next level — from training, daily missions, PvE wins, and PvP wins."}
+                                    : "Stat points earned toward your next level from training, daily missions, PvE wins, and PvP wins."}
                             >
                                 Lv {character.level} &nbsp;·&nbsp; {progress.label}
                             </div>

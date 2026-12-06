@@ -32,7 +32,7 @@ export function CircuitHonours({ event, history, onHistory }: { event: CircuitEv
     return <div className="dc-honours">
         <section className="dc-ceremony">
             <picture><source media="(max-width: 700px)" srcSet={ceremonyMobile} /><img src={ceremonyArt} alt="Lantern-lit dojo with four village banners and a ceremonial medal" loading="lazy" /></picture>
-            <div><span className="dc-eyebrow">A place in the record</span><h2>{champion ? champion.name : 'Every seal tells a story.'}</h2><p>{champion ? `${champion.village} · Circuit champion` : 'Three disciplines. A lasting mark in the Circuit archive.'}</p></div>
+            <div><span className="dc-eyebrow">Circuit champion</span><h2>{champion ? champion.name : 'No champion named yet'}</h2><p>{champion ? `${champion.village} · Circuit champion` : 'Finishers who earn all three seals are kept in the Circuit archive.'}</p></div>
         </section>
         <div className="dc-board-layout">
             <section className="dc-panel"><span className="dc-eyebrow">The three-seal honour</span><h2>Circuit finishers</h2><p className="dc-muted">Earn all three seals to receive the permanent finisher distinction in this event’s record. The event host may name one finisher as champion after closing.</p>

@@ -162,7 +162,7 @@ export function evaluateAllLegacies(
         }
         if (suspicious && ev.eligible && RARITY_ORDER[ev.rarity] >= RARITY_ORDER.legendary) {
             ev.eligible = false;
-            ev.missing = ['flagged for review — high-tier paths are sealed', ...ev.missing];
+            ev.missing = ['flagged for review: high-tier paths are sealed', ...ev.missing];
         }
         out.push(ev);
     }

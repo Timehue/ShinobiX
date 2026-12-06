@@ -142,7 +142,7 @@ export function sectorPoolDepleted(view: SectorPoolView): boolean {
 }
 
 export const SECTOR_DEPLETED_MESSAGE =
-    "Picked clean — this sector gives nothing more today. It refills at midnight UTC; other sectors are still rich.";
+    "Picked clean. This sector gives nothing more today. It refills at midnight UTC; other sectors are still rich.";
 
 /** The gathering readout on the selected-sector plate. */
 export type SectorGatherLine = {

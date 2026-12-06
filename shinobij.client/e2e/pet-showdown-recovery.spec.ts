@@ -210,7 +210,7 @@ test('a lost paid Gauntlet entry reply recovers the same run even after its fee 
     await page.goto('/#/pets', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Pet Arena', exact: true }).click({ timeout: 45_000 });
     await page.getByRole('button', { name: /Pet Gauntlet/ }).click();
-    await expect(page.getByText('Practice run — entry not confirmed. This run has no rewards.', { exact: false })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('Practice run: entry not confirmed. This run has no rewards.', { exact: false })).toBeVisible({ timeout: 45_000 });
     available = true;
     await page.getByRole('button', { name: 'Retry entry (up to 1,500 ryo)', exact: true }).click();
     await expect(page.getByRole('button', { name: '↻ New run (1,500 ryo)', exact: true })).toBeVisible();

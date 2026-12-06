@@ -530,7 +530,7 @@ function applyRoundHazards(session: TowerSession): void {
                 const dmg = Math.max(1, Math.floor((a.maxHp * SUDDEN_DEATH_PCT) / 100));
                 a.hp = Math.max(0, a.hp - dmg);
             }
-            session.log.push(`⚠ The floor is collapsing — finish it! (Sudden Death, round ${session.round}/${session.roundCap})`);
+            session.log.push(`⚠ The floor is collapsing. Finish it! (Sudden Death, round ${session.round}/${session.roundCap})`);
         }
     }
 }
@@ -713,7 +713,7 @@ function dropPhasePillars(session: TowerSession, boss: TowerActor): number[] {
         session.map.blockedTiles.push(t);
         addedTiles.push(t);
     }
-    if (addedTiles.length > 0) session.log.push(`${boss.name} shatters the arena — ${addedTiles.length} stone pillar${addedTiles.length !== 1 ? 's' : ''} erupt${addedTiles.length === 1 ? 's' : ''} from the ground!`);
+    if (addedTiles.length > 0) session.log.push(`${boss.name} shatters the arena, and ${addedTiles.length} stone pillar${addedTiles.length !== 1 ? 's' : ''} erupt${addedTiles.length === 1 ? 's' : ''} from the ground!`);
     return addedTiles;
 }
 
@@ -722,7 +722,7 @@ function applyBossPhaseMechanic(session: TowerSession, boss: TowerActor): void {
     const m = String(boss.character.mechanic ?? '');
     if (m === 'enrage') {
         boss.character.enrage = Number(boss.character.enrage ?? 0) + 1;
-        session.log.push(`${boss.name} enrages — its blows hit harder!`);
+        session.log.push(`${boss.name} enrages. Its blows hit harder!`);
     } else if (m === 'summon') {
         summonAdds(session);
     }
@@ -744,7 +744,7 @@ function applyBossAegis(session: TowerSession, boss: TowerActor): number {
     if (grant <= 0) return 0;
     boss.shield += grant;
     if (grant > 0) boss.shieldExpiresAtRound = shieldExpiryForGrant(session.round);
-    session.log.push(`${boss.name} raises an aegis — a shield of ${grant} forms around it!`);
+    session.log.push(`${boss.name} raises an aegis. A shield of ${grant} forms around it!`);
     return grant;
 }
 /** Per-round heal for a 'regen' boss. In the ENDLESS SPIRE the heal is 7% of CURRENT HP (self-
@@ -835,7 +835,7 @@ function primeBossStrike(session: TowerSession): void {
         tiles, round, pct: cfg.pct, kind: cfg.kind, center,
         label: cfg.kind === 'volley' ? `${boss.name}'s barrage` : cfg.kind === 'slam' ? `${boss.name}'s seismic slam` : `${boss.name}'s nova`,
     };
-    session.log.push(`⚠ ${session.bossStrike.label} charges — the marked ground erupts at round's end!`);
+    session.log.push(`⚠ ${session.bossStrike.label} charges. The marked ground erupts at round's end!`);
 }
 /** Max hex distance from the board centre to any corner — the ring's fully-open start radius. */
 function boardRingRadius(w: number, h: number): number {
@@ -2103,7 +2103,7 @@ export function humanHasTowerAction(session: TowerSession, actor: TowerActor, mo
 }
 function rejectElementallySealed(session: TowerSession, actor: TowerActor, jutsu: JutsuLike): boolean {
     if (!isElementallySealed(session, actor, jutsu)) return false;
-    session.log.push(`${actor.name} is Elementally Sealed — cannot use ${jutsu.name ?? 'that jutsu'} (${jutsu.element}).`);
+    session.log.push(`${actor.name} is Elementally Sealed and cannot use ${jutsu.name ?? 'that jutsu'} (${jutsu.element}).`);
     return true;
 }
 // Round-aware: a Stun applied THIS round (activeRound = round+1) defers to next turn,
@@ -2401,7 +2401,7 @@ export function checkTowerWinner(session: TowerSession, floor: TowerFloor): void
     if (!squadFightersAlive(session)) {
         session.status = 'done'; session.winner = 'enemy';
         session.objectiveState.failed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'You were defeated. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'You were defeated. The trial is still open.' : session.worldBossEvent ? 'Team wiped — world boss raid ended. Your contribution can still be banked.' : 'Squad wiped — floor failed.');
+        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'You were defeated. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'You were defeated. The trial is still open.' : session.worldBossEvent ? 'Team wiped. The world boss raid ended. Your contribution can still be banked.' : 'Squad wiped — floor failed.');
         return;
     }
     if (objectiveFailed(session, floor)) {
@@ -2417,7 +2417,7 @@ export function checkTowerWinner(session: TowerSession, floor: TowerFloor): void
             : session.towerId === 'story-twin-trial' ? 'Both twins are defeated. Trial won!'
             : session.towerId === 'hunt' ? 'Hunt encounter cleared!'
             : session.towerId === 'sunscar-caravan-ambush' ? 'The road is open.'
-                : session.worldBossEvent ? 'Boss health depleted — confirm the shared world boss result.' : `Floor ${floor.id} cleared!`);
+                : session.worldBossEvent ? 'Boss health depleted. Confirm the shared world boss result.' : `Floor ${floor.id} cleared!`);
     }
 }
 
@@ -2881,7 +2881,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
             spendPoison(session, actor, ck, st, session.round);
             if (Number(jm.cooldown ?? 0) > 0) setSafeRecordValue(actor.cooldowns, action.jutsuId, Number(jm.cooldown));
             // The Tower grid labels tiles row:column ("Tile 4:7"); the log names the same tile, not the raw index.
-            session.log.push(`${actor.name} uses ${jm.name ?? 'a body flicker'} — flickers to Tile ${Math.floor(tile / session.map.width) + 1}:${(tile % session.map.width) + 1}.`);
+            session.log.push(`${actor.name} uses ${jm.name ?? 'a body flicker'} and flickers to Tile ${Math.floor(tile / session.map.width) + 1}:${(tile % session.map.width) + 1}.`);
             if (dashesOntoBuffTile) {
                 layOccupantTowerTile(session, actor, action.jutsuId, jm, tile, cost);
             } else if (String(jm.method ?? 'SINGLE').toUpperCase() === 'AOE_CIRCLE') {
@@ -3043,7 +3043,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
             const restoredStamina = Math.min(restoreSt, Math.max(0, actor.maxStamina - actor.stamina));
             actor.chakra = Math.min(actor.maxChakra, actor.chakra + restoreCk);
             actor.stamina = Math.min(actor.maxStamina, actor.stamina + restoreSt);
-            session.log.push(`${actor.name} uses ${item.name ?? 'a potion'} — restores ${restoredChakra} chakra and ${restoredStamina} stamina.`);
+            session.log.push(`${actor.name} uses ${item.name ?? 'a potion'} and restores ${restoredChakra} chakra and ${restoredStamina} stamina.`);
         } else if (item.id === 'item-attack-pill' || item.id === 'item-defense-pill' || item.id === 'item-smoke-bomb') {
             const smoke = item.id === 'item-smoke-bomb';
             // Like every other tag, the effect starts next round (matching
@@ -3067,7 +3067,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
                     addTowerStatus(fighter, status);
                 }
             }
-            session.log.push(`${actor.name} uses ${item.name ?? 'an item'} — ${smoke
+            session.log.push(`${actor.name} uses ${item.name ?? 'an item'}: ${smoke
                 ? 'next round, both sides deal 0 direct-hit damage.'
                 : item.id === 'item-attack-pill'
                     ? 'deals 15% more damage for 2 rounds, starting next round.'
@@ -3089,7 +3089,7 @@ function applyResolvedAction(session: TowerSession, floor: TowerFloor, action: T
                 addTowerStatus(actor, status);
                 affected.unshift(actor.name);
             }
-            session.log.push(`${actor.name} uses ${item.name ?? 'an item'} — smoke weakens ${affected.length ? affected.join(', ') : 'no one'}.`);
+            session.log.push(`${actor.name} uses ${item.name ?? 'an item'}. The smoke weakens ${affected.length ? affected.join(', ') : 'no one'}.`);
         } else {
             // Heal / self-buff consumable → self-cast jutsu (id 'item-' exempts the 40-AP utility rule).
             // weaponSwing: true mirrors the PvP item fix (api/pvp/move.ts) — a
@@ -3220,7 +3220,7 @@ export function endTurn(session: TowerSession, floor: TowerFloor): void {
         session.status = 'done';
         session.winner = 'enemy';
         session.objectiveState.failed = true;
-        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'Round limit reached. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'Round limit reached. The trial ended without a win.' : session.worldBossEvent ? 'Round limit reached — world boss raid ended. Bank your team contribution.' : 'Round limit reached — floor failed.');
+        pushOutcomeLog(session, floor, session.towerId === 'narrative-group' ? 'Round limit reached. The encounter ended without a win.' : session.towerId === 'story-twin-trial' ? 'Round limit reached. The trial ended without a win.' : session.worldBossEvent ? 'Round limit reached. The world boss raid ended. Bank your team contribution.' : 'Round limit reached — floor failed.');
         return;
     }
     session.round += 1;

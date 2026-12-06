@@ -173,12 +173,12 @@ export function equipCombatItem(equipment: EquipmentSlots, itemId: string): Equi
 // ── Armor quality damage reduction ───────────────────────────────────────
 
 export const armorQualityTiers: ReadonlyArray<{ quality: ArmorQuality; reduction: number; label: string }> = [
-    { quality: "Standard",   reduction: 0.01, label: "Standard — 1% damage reduction" },
-    { quality: "Reinforced", reduction: 0.03, label: "Reinforced — 3% damage reduction" },
-    { quality: "Rare",       reduction: 0.05, label: "Rare — 5% damage reduction" },
-    { quality: "Elite",      reduction: 0.06, label: "Elite — 6% damage reduction" },
-    { quality: "Legendary",  reduction: 0.07, label: "Legendary — 7% damage reduction" },
-    { quality: "Mythic",     reduction: 0.08, label: "Mythic — 8% damage reduction" },
+    { quality: "Standard",   reduction: 0.01, label: "Standard: 1% damage reduction" },
+    { quality: "Reinforced", reduction: 0.03, label: "Reinforced: 3% damage reduction" },
+    { quality: "Rare",       reduction: 0.05, label: "Rare: 5% damage reduction" },
+    { quality: "Elite",      reduction: 0.06, label: "Elite: 6% damage reduction" },
+    { quality: "Legendary",  reduction: 0.07, label: "Legendary: 7% damage reduction" },
+    { quality: "Mythic",     reduction: 0.08, label: "Mythic: 8% damage reduction" },
 ];
 
 export function armorReductionForQuality(quality?: ArmorQuality): number {

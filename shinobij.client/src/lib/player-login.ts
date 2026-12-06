@@ -80,7 +80,7 @@ export function saveLoadFailure(status: number): SaveLoadFailure {
  * point: this message replaced one that told them their save was missing.
  */
 export const SESSION_ENDED_MESSAGE =
-    "That shinobi's session has ended on this device. Sign in again — no progress is lost.";
+    "That shinobi's session has ended on this device. Sign in again. No progress is lost.";
 
 export const SAVE_UNREACHABLE_MESSAGE = "Could not load your save from the server. Try again in a moment.";
 

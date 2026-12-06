@@ -121,7 +121,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
         const generated = bloodlineTemplateJutsus(key, rank, specialElement || "Fire", bloodlineOffense);
         setJutsus(generated.map((jutsu) => normalizeCreatorDraftJutsu(jutsu, rank, bloodlineOffense)));
         const arch = bloodlineArchetypes.find((a) => a.key === key);
-        setTemplateMsg(`Loaded ${arch?.name ?? "template"} — ${generated.length} jutsu created. Rename & tweak them in the next steps.`);
+        setTemplateMsg(`Loaded ${arch?.name ?? "template"} and created ${generated.length} jutsu. Rename and adjust them in the next steps.`);
     }
     const totalPoints = bloodlinePoints(jutsus, rank);
     function setBloodlineSpecialElement(value: string) {
@@ -406,7 +406,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
             <div className="bloodline-awakening-point-total" data-over={overLimit || undefined} role="status">
                 <span><small>Bloodline load</small><strong>{currentTotalPoints} / {pointLimit} points</strong></span>
                 <i aria-hidden="true"><b style={{ width: `${pointProgress}%` }} /></i>
-                <span>{overLimit ? `Over the ${rank} limit — simplify a technique to continue.` : `${pointLimit - currentTotalPoints} points remain for this ritual grade.`}</span>
+                <span>{overLimit ? `Over the ${rank} limit. Simplify a technique to continue.` : `${pointLimit - currentTotalPoints} points remain for this ritual grade.`}</span>
             </div>
         );
     }
@@ -443,14 +443,14 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                     {jutsu.method === "AOE_CIRCLE" && <div className="summary-box bloodline-element-lock">Circle Movement: you move to a chosen tile, then deal damage to every hex surrounding your destination. Move tag is required and auto-added. If the opponent is adjacent to your landing tile, they take the hit.</div>}
                     {jutsu.method === "INSTANT_EFFECT" && <div className="summary-box bloodline-element-lock">Instant Effect: target is locked to GROUND. Click an open ground tile in battle to cast; every tile in your jutsu range becomes a 2-round zone. Decrease Damage Given, Recoil, or Poison apply immediately if the enemy is inside the range and again while they stand in it. At 40 AP you can instead make a gold buff tile on the one hex you choose with Absorb, Lifesteal, Reflect, Decrease Damage Taken, or Increase Heal. Anyone standing on it gains its effects for 2 rounds. Add Move to dash onto it. Costs +1 jutsu point.</div>}
                     {jutsu.method === "INSTANT_EFFECT" && jutsu.ap !== 40 && <small className="tag-effect-help">Buff tiles are 40 AP only. Switch to 40 AP utility to place one.</small>}
-                    {jutsu.method === "AOE_SPIRAL" && <div className="summary-box bloodline-element-lock">AOE Movement: you dash to a chosen ground tile, then erupt a spiral ground nova — a filled hex disk (radius 2) around your landing tile becomes a 2-round zone. Move tag is required and auto-added; the other slots take Decrease Damage Given, Recoil, or Poison. The effect hits the enemy immediately if they're inside the burst and again while they stand in it. Locked to 60 AP. Costs +1 jutsu point.</div>}
-                    {jutsu.method === "AOE_BURST" && <div className="summary-box bloodline-element-lock">AOE Burst: a direct area nuke — no movement, no ground tile. Target an enemy in range; they take the hit and every other enemy in the 6 hexes touching them takes the same full damage. In a 1v1 fight it just hits your target like a normal nuke; in multi-enemy fights (Battle Towers, team battles) it blasts the whole cluster. Locked to 60 AP. Costs +1 jutsu point.</div>}
+                    {jutsu.method === "AOE_SPIRAL" && <div className="summary-box bloodline-element-lock">AOE Movement: you dash to a chosen ground tile, then erupt a spiral ground nova. A filled hex disk (radius 2) around your landing tile becomes a 2-round zone. Move tag is required and auto-added; the other slots take Decrease Damage Given, Recoil, or Poison. The effect hits the enemy immediately if they're inside the burst and again while they stand in it. Locked to 60 AP. Costs +1 jutsu point.</div>}
+                    {jutsu.method === "AOE_BURST" && <div className="summary-box bloodline-element-lock">AOE Burst: a direct area nuke with no movement and no ground tile. Target an enemy in range; they take the hit and every other enemy in the 6 hexes touching them takes the same full damage. In a 1v1 fight it just hits your target like a normal nuke; in multi-enemy fights (Battle Towers, team battles) it blasts the whole cluster. Locked to 60 AP. Costs +1 jutsu point.</div>}
                     <label>AP Type</label>
                     <div className="admin-ap-toggle">
                         <button type="button" className={jutsu.ap === 40 ? "active" : ""} disabled={jutsu.method === "AOE_SPIRAL"} title={jutsu.method === "AOE_SPIRAL" ? "AOE Movement is locked to 60 AP" : undefined} onClick={() => updateJutsuAp(jutsuIndex, 40)}>40 AP utility</button>
                         <button type="button" className={jutsu.ap === 60 ? "active" : ""} title={jutsu.method === "INSTANT_EFFECT" && instantEffectFamily(jutsu.tags) === "buff-tile" ? "Buff tiles are 40 AP only. Switching removes the buff tile tags." : undefined} onClick={() => updateJutsuAp(jutsuIndex, 60)}>60 AP damage</button>
                     </div>
-                    {jutsu.method === "AOE_SPIRAL" && <small className="tag-effect-help">AOE Movement is locked to 60 AP — it cannot be a 40 AP utility jutsu.</small>}
+                    {jutsu.method === "AOE_SPIRAL" && <small className="tag-effect-help">AOE Movement is locked to 60 AP. It cannot be a 40 AP utility jutsu.</small>}
                     {jutsu.ap === 60 && jutsu.target !== "SELF" && (
                         <div className="bloodline-vfx-section">
                             <label id={`jutsu-vfx-label-${jutsu.id}`}>Combat Visual Effect</label>
@@ -511,9 +511,9 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                                 <select value={damageMode} onChange={(e) => handleDamageMode(e.target.value)}>
                                     <option value="standard">40 — Standard · Lv.1 ˜ 30.2</option>
                                     <option value="nuke" disabled={strongUsedElsewhere}>50 — Nuke · Lv.1 ˜ 40.2{strongUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
-                                    <option value="pierce" disabled={pierceUsedElsewhere}>Pierce — true damage, up to 900{pierceUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
+                                    <option value="pierce" disabled={pierceUsedElsewhere}>Pierce: true damage, up to 900{pierceUsedElsewhere ? " [already used]" : " (+1 pt)"}</option>
                                 </select>
-                                <small className="tag-effect-help">Standard 60 AP is 0 points. Nuke (+1 pt) scales with level. Pierce (+1 pt) deals unblockable true damage, scaled by your offense and mastery up to 900 — ignores shields, armor, and all damage modifiers. Only one Nuke and one Pierce allowed per bloodline.</small>
+                                <small className="tag-effect-help">Standard 60 AP is 0 points. Nuke (+1 pt) scales with level. Pierce (+1 pt) deals unblockable true damage, scaled by your offense and mastery up to 900. It ignores shields, armor, and all damage modifiers. Only one Nuke and one Pierce allowed per bloodline.</small>
                             </div>
                         );
                     })()}
@@ -583,7 +583,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                             <div className="summary-box bloodline-points-breakdown">
                                 <div className="bloodline-points-total">Jutsu Points: {jutsuPoints(jutsu, rank)}</div>
                                 {items.length === 0
-                                    ? <small className="tag-effect-help">Free — a standard 60 AP damage jutsu costs no points.</small>
+                                    ? <small className="tag-effect-help">Free. A standard 60 AP damage jutsu costs no points.</small>
                                     : <ul>{items.map((it, k) => <li key={k}><span>{it.label}</span><span>+{it.points}</span></li>)}</ul>}
                             </div>
                         );
@@ -603,7 +603,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                 <div className="bloodline-awakening-hero-copy">
                     <span className="bloodline-awakening-kicker"><i aria-hidden="true" /> Ancestral archive · {awakeningStatus}</span>
                     <h2>Bloodline Awakening</h2>
-                    <p>Shape your inherited chakra into a combat-ready legacy, then seal its techniques and equip it to your shinobi.</p>
+                    <p>Design a bloodline and its techniques, then seal it and equip it to your shinobi.</p>
                 </div>
                 <div className="bloodline-awakening-hero-stats" aria-label="Awakening summary">
                     <span><small>Ritual grade</small><strong>{rank}</strong></span>
@@ -666,7 +666,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                     <small className="tag-effect-help">How this bloodline reacts to battlefield weather. Pick one of the five elements to gain damage when the weather favors it (and lose a little when it opposes it), or <strong>None</strong> for a flavor-only element with no weather buff or debuff.</small>
                     <label>Offense Choice</label>
                     <select value={bloodlineOffense} onChange={(e) => setBloodlineOffenseChoice(e.target.value as JutsuType)}>{specialties.map((s) => <option key={s}>{s}</option>)}</select>
-                    <small className="tag-effect-help">Applies to 60 AP damage jutsu. 40 AP utility jutsu are element-only (Any) — their buffs/debuffs affect all offenses.</small>
+                    <small className="tag-effect-help">Applies to 60 AP damage jutsu. 40 AP utility jutsu are element-only (Any), so their buffs and debuffs affect all offenses.</small>
                     <div className="bloodline-template-section">
                         <label>Quick Start (optional)</label>
                         <small className="tag-effect-help">Load a balanced, in-budget jutsu set you can rename and tweak in the next steps. Uses your element &amp; offense above.</small>
@@ -707,7 +707,7 @@ export function BloodlineMaker({ initialRank, initialSpecialElement, character, 
                         {bloodlineImage && <div className="admin-event-list-preview"><img src={bloodlineImage} alt={bloodlineName} /></div>}
                         <p><strong>{bloodlineName || "Unnamed Bloodline"}</strong> · {rank}</p>
                         <p>Element: {specialElement.trim() || "Fire (default)"} · Offense: {bloodlineOffense}</p>
-                        <p>Weather: {weatherElement === "None" ? "None — no weather buff or debuff" : `acts as ${weatherElement}`}</p>
+                        <p>Weather: {weatherElement === "None" ? "None (no weather buff or debuff)" : `acts as ${weatherElement}`}</p>
                         {bloodlineLore.trim() && <p className="hint">{bloodlineLore.trim()}</p>}
                     </div>
                     <div className="bloodline-checklist">

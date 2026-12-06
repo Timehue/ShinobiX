@@ -69,7 +69,7 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
             { label: 'A woman at her door', model: 'medic', face: 'medic', says: record => speech(
                 !finished(record, 'crossing-war-1') ? 'Half these doors had a mark burned in when I was a girl. Look at them now. Somebody up the stair decides who’s a family and who isn’t.'
                     : chose(record, 'crossing-war-1', 'tallies') === 'carry' ? 'Orito came down himself and read our names out, door by door. My mother’s mark is back on the roll. I didn’t think I’d ever cry over a clerk.'
-                        : 'They say the commander’s been beaten. Our mark’s still scraped off the post. Beating a man doesn’t put a name back.') },
+                        : 'They say the commander’s been beaten. Our mark’s still scraped off the post.') },
             { label: 'An old man on the stair', model: 'pilgrim', face: 'pilgrim', says: record => speech(
                 !finished(record, 'the-unmoored') ? 'My father carried me up this stair on his back. He said we’d left the counting behind. He was wrong about that, but he meant well.'
                     : chose(record, 'the-unmoored', 'ask') === 'open' ? 'Boats from the villages, after all this time. I’d like to see where my father came from. I’m too old to be afraid of a list.'
@@ -96,7 +96,7 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
             { label: 'A fisher on the rocks', model: 'angler', face: 'angler', says: record => speech(
                 finished(record, 'tale-shoal-toll') ? 'Nobody came down for a share last night. I ate my whole catch, and I didn’t know what to do with myself.'
                     : finished(record, 'crossing-war-1') ? 'The commander’s gone quiet since somebody beat him. His men still come down for the fish.'
-                        : 'A third of this goes up the stair at dusk. They call it the garrison’s share. I call it my supper.') },
+                        : 'A third of this goes up the stair at dusk. They call it the garrison’s share. It was going to be my supper.') },
             { label: 'A net mender', model: 'pilgrim', face: 'pilgrim', says: record => speech(
                 finished(record, 'the-unmoored') ? (chose(record, 'the-unmoored', 'ask') === 'open'
                     ? 'They tell me the coast is open. I’ve mended nets here forty years. I suppose I’ll mend them for strangers now.'

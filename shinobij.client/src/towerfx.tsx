@@ -160,9 +160,9 @@ const session: TowerSession = {
         "A Spire Warden anchors the enemy formation.",
         "Rill lays Poison Mire across 7 tiles for 2 rounds.",
         "Spire Warden enters a new phase (60% HP).",
-        "Spire Warden raises an aegis — a shield of 302 forms around it!",
+        "Spire Warden raises an aegis. A shield of 302 forms around it!",
         "Roku restores 120 HP at Healing Spring.",
-        "⚠ Spire Warden's barrage charges — the marked ground erupts at round's end!",
+        "⚠ Spire Warden's barrage charges. The marked ground erupts at round's end!",
     ],
 };
 

@@ -326,7 +326,7 @@ export function Profile({
         const amount = Math.max(0, Math.floor(typed === undefined || typed === "" ? 1 : typed));
         if (amount === 0) return;
         if (amount > character.unspentStats) {
-            setStatWarning(`Not enough points — only ${character.unspentStats} remaining.`);
+            setStatWarning(`Not enough points. Only ${character.unspentStats} remaining.`);
             setTimeout(() => setStatWarning(""), 3000);
             return;
         }
@@ -345,7 +345,7 @@ export function Profile({
         const newValue = Math.min(rankCap, capStat(current + amount));
         const actualAdded = newValue - current;
         if (actualAdded < amount) {
-            setStatWarning(`Only ${actualAdded} of ${amount} point${amount !== 1 ? "s" : ""} fit — ${formatStatLabel(stat)} is now at ${rankCap}, the cap for your rank. The rest stays in your pool.`);
+            setStatWarning(`Only ${actualAdded} of ${amount} point${amount !== 1 ? "s" : ""} fit. ${formatStatLabel(stat)} is now at ${rankCap}, the cap for your rank. The rest stays in your pool.`);
             setTimeout(() => setStatWarning(""), 4000);
         } else {
             setStatWarning("");
@@ -369,18 +369,18 @@ export function Profile({
         if (!requireServerSettlement("profileStatRespec")) return;
         const RESPEC_COST = 50;
         if ((character.fateShards ?? 0) < RESPEC_COST) {
-            setStatWarning(`Respec costs ${RESPEC_COST} Fate Shards — you have ${character.fateShards ?? 0}.`);
+            setStatWarning(`Respec costs ${RESPEC_COST} Fate Shards. You have ${character.fateShards ?? 0}.`);
             setTimeout(() => setStatWarning(""), 4000);
             return;
         }
         const refund = allocatedStatPoints(safeStats);
         if (refund <= 0) {
-            setStatWarning("Nothing to respec — all stats are already at base.");
+            setStatWarning("Nothing to respec. All stats are already at base.");
             setTimeout(() => setStatWarning(""), 4000);
             return;
         }
         await runProfileMutation(async () => {
-            if (!(await gameConfirm(`Reset all 12 stats to base and refund every earned point (${refund}) into your allocatable pool for ${RESPEC_COST} Fate Shards? Nothing is lost — you re-allocate as you wish.`))) return false;
+            if (!(await gameConfirm(`Reset all 12 stats to base and refund every earned point (${refund}) into your allocatable pool for ${RESPEC_COST} Fate Shards? Nothing is lost, and you can spend the points however you like.`))) return false;
             setStatWarning("");
             return runPaidProfileAction({ type: 'respec-stats' });
         });
@@ -882,7 +882,7 @@ export function Profile({
                         <div style={{ marginBottom: 16 }}>
                             <p className="act-label">Earned Titles</p>
                             <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
-                                Earned from achievements — tap one to wear it (free).
+                                Earned from achievements. Tap one to wear it (free).
                             </p>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                                 {character.earnedTitles!.map((t) => {
@@ -911,7 +911,7 @@ export function Profile({
                         <div style={{ marginBottom: 16 }}>
                             <p className="act-label">Shinobi Journey Honors</p>
                             <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
-                                Special titles awarded by the game and verified Play rewards — tap one to wear it (free).
+                                Special titles awarded by the game and verified Play rewards. Tap one to wear it (free).
                             </p>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                                 {[...new Set(character.serverTitles)].map((title) => {
@@ -956,7 +956,7 @@ export function Profile({
                             onClick={purchaseTitle}
                             disabled={profileMutationBusy || (character.fateShards ?? 0) < TITLE_COST || !titleInput.trim()}
                         >
-                            Set title — <GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST}
+                            Set title: <GameIcon name="shard" size={14} style={PF_COST} />{TITLE_COST}
                         </button>
                         {character.customTitle && (
                             <button className="danger-button" onClick={clearTitle} disabled={profileMutationBusy}>Clear</button>
@@ -1019,9 +1019,9 @@ export function Profile({
                     <button type="button" onClick={respecStats} disabled={profileMutationBusy} title="Reset all 12 stats to base and refund your points to re-allocate (costs 50 Fate Shards)" style={{ marginLeft: 8, fontSize: "0.8rem", padding: "4px 10px" }}>Reallocate stats — 50 <GameIcon name="shard" size={12} style={{ verticalAlign: "-1px" }} /></button>
                 </div>
                 <p className="hint">
-                    Each stat caps at <strong>{rankStatCap}</strong> at your rank, so you have room for <strong>{totalStatRoom}</strong> more point{totalStatRoom !== 1 ? "s" : ""} across all twelve right now — reaching the next rank raises every cap.
+                    Each stat caps at <strong>{rankStatCap}</strong> at your rank, so you have room for <strong>{totalStatRoom}</strong> more point{totalStatRoom !== 1 ? "s" : ""} across all twelve right now. Reaching the next rank raises every cap.
                 </p>
-                <p className="hint">Spend available points below. Changed your mind? <strong>Reallocate stats</strong> resets all 12 stats to base and refunds every earned point—your training progress is not lost.</p>
+                <p className="hint">Spend available points below. Changed your mind? <strong>Reallocate stats</strong> resets all 12 stats to base and refunds every earned point. Your training progress is not lost.</p>
                 {statWarning && <p className="stat-warning">{statWarning}</p>}
 
                 <div className="stat-group-list">
@@ -1125,7 +1125,7 @@ export function Profile({
                                         type="button"
                                         className={classes}
                                         onClick={() => setSelectedAchievement(a)}
-                                        title={`${a.name} — click for details`}
+                                        title={`${a.name}: click for details`}
                                     >
                                         <div className="achievement-icon">
                                             {/* The image guard retries a failed badge; if the retry

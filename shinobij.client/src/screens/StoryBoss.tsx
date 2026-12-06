@@ -142,7 +142,7 @@ function StoryBossContent({ character, updateCharacter, setScreen, storyVillage 
         // consumable. Fire-and-forget (see spendPetSummonCost).
         void spendPetSummonCost(character.name, activeBattlePet.id);
         const brokeNote = gearBroke ? ` ${petPveGearById(pveId)?.name ?? "Its PVE gear"} has worn out and breaks.` : "";
-        const healNote = heal > 0 ? ` It steadies you — +${heal} HP.` : "";
+        const healNote = heal > 0 ? ` It steadies you: +${heal} HP.` : "";
         const consNote = consHeal > 0 ? ` ${petConsumableById(consId)?.name ?? "A consumable"} shields you for +${consHeal} HP.` : "";
         setLog(`${petDisplayName(activeBattlePet)} joins the boss fight and will act after you do.${healNote}${consNote}${brokeNote}`);
     }
@@ -163,7 +163,7 @@ function StoryBossContent({ character, updateCharacter, setScreen, storyVillage 
         const summonCrit = Math.random() < Math.min(0.45, 0.16 + summonedPet.speed / 1100);
         const summonVar = 0.9 + Math.random() * 0.2;
         const damage = Math.max(1, Math.floor(petCombatDamage(summonedPet) * petHappinessCombatMult(happiness) * petPveSummonDamageMult(summonedPet, enemyHpPct, playerHpPct) * (summonCrit ? PET_CRIT_MULT : 1) * summonVar));
-        const critNote = summonCrit ? " — CRITICAL HIT!" : "";
+        const critNote = summonCrit ? " (CRITICAL HIT!)" : "";
         if (attacksBoss) {
             const nextBossHp = Math.max(0, currentBossHp - damage);
             setBossHp(nextBossHp);

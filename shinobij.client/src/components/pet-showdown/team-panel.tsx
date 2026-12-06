@@ -23,22 +23,22 @@ const STATUS_GLYPH: Record<string, ShowdownIconName> = {
  *  unreachable (the engine renames it in 1v1). `movelock` USED to be unreachable
  *  too — the engine aliased it to `slow` — until it became a real trap. */
 const STATUS_TITLE: Record<string, string> = {
-    burn: "Burning — takes damage each round",
-    wound: "Wounded — bleeds each round and heals for less",
-    stun: "Stunned — loses its next action",
-    freeze: "Frozen — may lose its next action",
-    confuse: "Confused — may hit itself instead",
-    debuff: "Weakened — deals less damage",
-    buff: "Empowered — deals more damage",
-    shield: "Shielded — absorbs incoming damage",
-    mark: "Marked — the next hit lands harder",
-    slow: "Slowed — acts later in the round",
-    movelock: "Trapped — cannot switch out",
-    protect: "Protected — blocks direct hits this round",
-    haste: "Hastened — acts earlier in the round",
-    crush: "Crushed — defence lowered",
-    taunt: "Taunting — draws single-target attacks",
-    steadfast: "Steadfast — immune to stun and freeze",
+    burn: "Burning: takes damage each round",
+    wound: "Wounded: bleeds each round and heals for less",
+    stun: "Stunned: loses its next action",
+    freeze: "Frozen: may lose its next action",
+    confuse: "Confused: may hit itself instead",
+    debuff: "Weakened: deals less damage",
+    buff: "Empowered: deals more damage",
+    shield: "Shielded: absorbs incoming damage",
+    mark: "Marked: the next hit lands harder",
+    slow: "Slowed: acts later in the round",
+    movelock: "Trapped: cannot switch out",
+    protect: "Protected: blocks direct hits this round",
+    haste: "Hastened: acts earlier in the round",
+    crush: "Crushed: defence lowered",
+    taunt: "Taunting: draws single-target attacks",
+    steadfast: "Steadfast: immune to stun and freeze",
 };
 
 function statusTitle(s: { kind: string; rounds: number; magnitude: number }): string {
@@ -155,7 +155,7 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
                 <span className="showdown-plate-tags">
                     {threatened && !d.ko && !benched && <span className="journey-threat-tag"><ShowdownIcon name="mark" size={12} />Targeted</span>}
                     {willGuard && !d.ko && !benched && <span className="showdown-guard-tag"><ShowdownIcon name="brace" size={11} />Will guard</span>}
-                    {!d.ko && !benched && <span className={`showdown-charge-tag ${d.meter >= 100 ? "full" : ""}`} title="Signature charge — fill the meter to unlock your finisher">
+                    {!d.ko && !benched && <span className={`showdown-charge-tag ${d.meter >= 100 ? "full" : ""}`} title="Signature charge. Fill the meter to unlock your finisher.">
                         <ShowdownIcon name="signature" size={11} />{d.meter >= 100 ? "SIG FULL" : `SIG ${Math.round(d.meter)}%`}
                     </span>}
                     {d.guarding && !d.ko && <span className="showdown-guard-tag"><ShowdownIcon name="brace" size={11} />GUARD</span>}
@@ -188,11 +188,11 @@ function StatusPlate({ pet, d, side, benched, clickable, onPick, commanding, hin
                     {side === "player" && pet.gearName && <span className="showdown-kit-chip gear" title="Equipped gear">{pet.gearName}</span>}
                     {/* Present only while the charge is live — the server stops
                         publishing it once spent, so no client bookkeeping. */}
-                    {side === "player" && pet.consumableName && <span className="showdown-kit-chip consum" title="Battle item — one use">{pet.consumableName}</span>}
+                    {side === "player" && pet.consumableName && <span className="showdown-kit-chip consum" title="Battle item (one use)">{pet.consumableName}</span>}
                     {d.statuses.map((s) => (
                         <span key={s.kind} className={`showdown-status-pip fam-${KIND_FAMILY[s.kind] ?? "ctl"}`} title={statusTitle(s)} aria-label={statusTitle(s)}>
                             <ShowdownIcon name={STATUS_GLYPH[s.kind] ?? "mark"} size={12} />
-                            <span className="showdown-status-label">{(STATUS_TITLE[s.kind] ?? s.kind).split(" — ")[0]}</span>
+                            <span className="showdown-status-label">{(STATUS_TITLE[s.kind] ?? s.kind).split(":")[0]}</span>
                             <b>{s.rounds}</b>
                         </span>
                     ))}
@@ -258,7 +258,7 @@ function TeamPanel({ side, pets, display, targeting, onPickTarget, commanderId, 
             {benchHidden.length > 0 && (
                 <span
                     className="showdown-reserve-pips"
-                    title={side === "player" ? "Reserves — press Switch to send one in" : "Enemy reserves"}
+                    title={side === "player" ? "Reserves. Press Switch to send one in." : "Enemy reserves"}
                     aria-label={`${benchHidden.length} reserve${benchHidden.length > 1 ? "s" : ""} waiting`}
                 >
                     {benchHidden.map((pet) => <i key={pet.id} className={(display[pet.id]?.ko ?? pet.ko) ? "down" : ""} aria-hidden="true" />)}

@@ -454,7 +454,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
             if (prodigy === true && (data.pet?.training as { prodigy?: boolean } | undefined)?.prodigy === true) {
                 // Spent — hide the button now rather than waiting on the status re-read.
                 setProdigyStatus((s) => ({ available: false, resetsAt: s?.resetsAt ?? 0 }));
-                gameToast(`Prodigy: ${petDisplayName(selectedPet)}'s ${trainingType} training finished instantly with doubled XP — collect it now.`);
+                gameToast(`Prodigy: ${petDisplayName(selectedPet)}'s ${trainingType} training finished instantly with doubled XP. Collect it now.`);
             }
             // The server self-heals an orphaned finished session: if we'd lost
             // sight of a completed training, start-training pays out its sealed XP
@@ -810,7 +810,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
         // nothing (the Feed buttons are also disabled at max level — this guards
         // the rare race where state changed since render).
         if (selectedPet.level >= selectedPet.maxLevel) {
-            return alert(`${petDisplayName(selectedPet)} is at max level (${selectedPet.maxLevel}) — treats no longer give XP.`);
+            return alert(`${petDisplayName(selectedPet)} is at max level (${selectedPet.maxLevel}), so treats no longer give XP.`);
         }
 
         try {
@@ -1232,7 +1232,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                     <button type="button" disabled={progressBusy || inventoryCount('pet-treat') <= 0 || selectedPetHappiness >= 100} onClick={() => void runPetProgress('care-feed', { itemId: 'pet-treat' }).then(() => gameToast('Used 1 ordinary Treat for +10 happiness. No XP gained.')).catch(error => alert(error instanceof Error ? error.message : 'Care failed.'))}>Care with 1 Treat (+10 happiness, no XP)</button>
                                     {selectedPet.level >= selectedPet.maxLevel && (
                                         <p className="hint" style={{ margin: "0 0 6px", color: "#9ca3af" }}>
-                                            {petDisplayName(selectedPet)} is max level — treats no longer give XP.
+                                            {petDisplayName(selectedPet)} is max level, so treats no longer give XP.
                                         </p>
                                     )}
                                     <div className="pet-feed-grid">
@@ -1348,7 +1348,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                 // collects it instead of leaving the pet stuck.
                                                 <>
                                                     <button className="admin-button" onClick={recoverFinishedTraining} disabled={petTrainingBusy}>{petTrainingBusy ? "Checking…" : "Collect finished training"}</button>
-                                                    <p className="hint">Fully trained — training no longer raises stats. Use this if a previous session is still waiting to be collected.</p>
+                                                    <p className="hint">Fully trained. Training no longer raises stats. Use this if a previous session is still waiting to be collected.</p>
                                                 </>
                                             ) : (
                                                 <>
@@ -1360,7 +1360,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                                                 title="Pet Tamer mastery: once per day, this session finishes instantly with doubled XP.">
                                                                 {petTrainingBusy ? "Starting…" : "Train instantly · 2× XP (Prodigy, daily)"}
                                                             </button>
-                                                            <p className="hint">Prodigy doubles the XP of the duration picked above and skips the wait — a longer session pays more. Once per day (resets at midnight UTC).</p>
+                                                            <p className="hint">Prodigy doubles the XP of the duration picked above and skips the wait, so a longer session pays more. Once per day (resets at midnight UTC).</p>
                                                         </>
                                                     )}
                                                 </>

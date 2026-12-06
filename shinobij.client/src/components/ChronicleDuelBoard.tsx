@@ -1677,12 +1677,12 @@ export function ChronicleDuelBoard({
                   : requiredTributes > placements.tributeZones.length
                     ? `Level ${selected.level} needs ${requiredTributes} Tribute${requiredTributes === 1 ? "" : "s"}, and only ${placements.tributeZones.length} of your Monsters can be Tributed now.${freshDoublesWaiting ? " Shadow Doubles can be Tributed starting next turn." : ""}`
                   : requiredTributes > 0 && tributes.length < requiredTributes
-                    ? `Level ${selected.level} needs ${requiredTributes} Tribute${requiredTributes === 1 ? "" : "s"} — click your own Monsters to offer them (${tributes.length}/${requiredTributes}).`
+                    ? `Level ${selected.level} needs ${requiredTributes} Tribute${requiredTributes === 1 ? "" : "s"}. Click your own Monsters to offer them (${tributes.length}/${requiredTributes}).`
                     : summonZone === null
                       ? "Click a glowing Monster Zone to place this Monster."
                       : requiredTributes > 0
-                        ? `Tribute ready — ${selected.name} takes Monster Zone ${summonZone + 1}. Play it face-up in Attack Position or face-down in Defense Position, or click another glowing zone to place it there.`
-                        : `Monster Zone ${summonZone + 1} chosen — play it face-up in Attack Position or face-down in Defense Position.`}
+                        ? `Tribute ready. ${selected.name} takes Monster Zone ${summonZone + 1}. Play it face-up in Attack Position or face-down in Defense Position, or click another glowing zone to place it there.`
+                        : `Monster Zone ${summonZone + 1} chosen. Play it face-up in Attack Position or face-down in Defense Position.`}
               </span>
               {/* The first Tribute's zone is taken automatically; a second one
                   stays one click away. */}
@@ -1747,9 +1747,9 @@ export function ChronicleDuelBoard({
                   : summoningBlock
                     ? summoningBlock
                   : magicTargetScope === "none"
-                    ? "This Jutsu needs no target — activate it."
+                    ? "This Jutsu needs no target. Activate it."
                     : selectedMagicTargetReady
-                      ? "Target locked — activate the Jutsu."
+                      ? "Target locked. Activate the Jutsu."
                       : targetsGraveyard
                         ? "Choose a legal card in your Graveyard below."
                         : targetsOwnedMonster
@@ -1786,7 +1786,7 @@ export function ChronicleDuelBoard({
               <span className="chronicle-placement-help">
                 {destination === null
                   ? "Click a glowing Jutsu/Snare Zone to set this Snare face-down."
-                  : `Jutsu/Snare Zone ${destination + 1} chosen — set the Snare face-down.`}
+                  : `Jutsu/Snare Zone ${destination + 1} chosen. Set the Snare face-down.`}
               </span>
               <button
                 className="primary"
@@ -1872,12 +1872,12 @@ export function ChronicleDuelBoard({
             <>
               <span className="chronicle-placement-help">
                 {smartAssistPending
-                  ? "All legal strikes are complete — Smart Phase Assist is opening Main Phase 2."
+                  ? "All legal strikes are done. Smart Phase Assist is opening Main Phase 2."
                   : attacker === null
                   ? "Choose one of your Monsters that can still strike."
                   : foe.monsterZones.some(Boolean)
                     ? "Now click an enemy Monster to strike it."
-                    : "No defenders remain — strike directly."}
+                    : "No defenders remain. Strike directly."}
               </span>
               <button
                 className="primary"

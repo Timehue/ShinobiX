@@ -284,7 +284,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const me = identity.admin ? String(body?.acceptedPlayer ?? '') : ctx.name;
                 if (!me) return { status: 400 as const, body: { error: 'Missing player name.' } };
                 if (isTwoV && ch.acceptedPlayer) {
-                    return { status: 409 as const, body: { error: 'Accept queue already has a defender — use join-accept to join as the second.' } };
+                    return { status: 409 as const, body: { error: 'Accept queue already has a defender. Use join-accept to join as the second.' } };
                 }
                 const now = Date.now();
                 // For PvP modes, stamp a battleId that the clients use to
@@ -312,7 +312,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!ch) return { status: 404 as const, body: { error: 'Challenge not found.' } };
                 if (!TWO_V_TWO.has(ch.mode)) return { status: 400 as const, body: { error: 'Only 2v2 challenges have an accept queue.' } };
                 if (ch.status !== 'pending') return { status: 409 as const, body: { error: 'Challenge is not currently joinable.' } };
-                if (!ch.acceptedPlayer) return { status: 409 as const, body: { error: 'No defender has queued yet — use accept first.' } };
+                if (!ch.acceptedPlayer) return { status: 409 as const, body: { error: 'No defender has queued yet. Use accept first.' } };
                 const toClan = war.clans.find(c => c !== ch.fromClan);
                 if (!identity.admin && ctx.clan !== toClan) {
                     return { status: 403 as const, body: { error: 'Only the defending clan can join the accept queue.' } };

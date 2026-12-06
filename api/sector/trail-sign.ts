@@ -126,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
     } catch (err) {
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The trail post is busy — please retry.' });
+            return res.status(503).json({ error: 'The trail post is busy. Please retry.' });
         }
         console.error('[sector/trail-sign]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

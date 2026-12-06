@@ -186,7 +186,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 return res.status(503).json({
                     ok: false,
-                    error: 'Supply was collected from your sectors but the treasury credit could not be saved. An admin can reconcile it — please do not retry.',
+                    error: 'Supply was collected from your sectors but the treasury credit could not be saved. An admin can reconcile it. Please do not retry.',
                     unreconciled: credited,
                 });
             }

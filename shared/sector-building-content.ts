@@ -113,7 +113,7 @@ export function buildingWorkView(order: BuildingWorkOrder): BuildingWorkView | u
         const tasks=buildingFestivalTasks(building.id, order.practice),task=tasks[order.step];if(!task)return;
         return {order,target:point(building,building.id==='festival-welcome'?'Festival arrival duty':building.id==='festival-lantern-house'?'Lantern preparation':'Festival rehearsal',task.instruction),
             instruction:building.id === 'festival-steps-house'
-                ? `Mina demonstrates: ${tasks.map(beat => beat.label).join(' → ')}. Your turn, beat ${order.step + 1} of ${tasks.length}.`
+                ? `Mina shows you: ${tasks.map(beat => beat.label).join(' → ')}. Your turn, beat ${order.step + 1} of ${tasks.length}.`
                 : `Step ${order.step+1} of ${tasks.length}. ${task.instruction}`,actionLabel:task.label,readyAt:order.practice?order.stepAt:readyAt,final:order.step===tasks.length-1,
             choices:[...new Map(tasks.map(t=>[t.choice,{id:t.choice,label:t.label}])).values()]};
     }
@@ -149,13 +149,13 @@ export function buildingCompanion(character:Record<string,unknown>):string{
 export function buildingRelationship(building:SectorBuilding,progress:SectorBuildingProgress,character:Record<string,unknown>){
     const standing=buildingStanding(progress,building.id),regular=standing.trust>=5;
     const topics:Record<string,string>={
-        stormveil:'The harbor clerks distinguish a receiving stamp from proof of a safe crossing. Ask the next relay to record what it actually received.',
+        stormveil:'The harbor clerks know a receiving stamp does not prove a safe crossing. Ask the next relay to record what it actually received.',
         ashenleaf:'The shelter crews use harvested lashings with mineral fittings. A permanent repair is counted only after the keeper checks the crew handover.',
-        frostfang:'The winter keepers preserve the return roll before setting another party on the lower road. A blank entry means the report has not returned.',
+        frostfang:'The winter keepers keep the return roll safe before setting another party on the lower road. A blank entry means the report has not returned.',
         moonshadow:'A contact’s marker names the agreed handoff. Read the exterior of a seal and remember the marker before approaching the shutter.',
-        midlands:'A Chronicle field account can leave an unanswered question. The keeper will preserve that boundary alongside the collected evidence.',
+        midlands:'A Chronicle field account can leave an unanswered question. The keeper writes the open question down next to the evidence.',
         festival:'Nao receives arrivals, Fumi teaches lantern preparation, and Mina keeps the rehearsal steps. Cactus Flats holds the established Sunscar entrance.',
-        lavafront:'The ash-road watch records the sky and checked public approaches. No report can certify every stretch beyond the last observation.',
+        lavafront:'The ash-road watch records the sky and checked public approaches. Nobody can vouch for the road past the last place a watcher checked.',
     };
     const benefits=[`Daily conversation builds local trust once per UTC day. Work and careful records also build trust.`];
     if(building.services.includes('workshop')&&buildingWorkshopRecipes(building).length>2)benefits.push(regular?'The keeper’s third regional recipe is available here. Its ordinary level and material rules still apply.':'At 5 local trust, the keeper opens a third regional recipe at this counter.');

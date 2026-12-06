@@ -134,7 +134,7 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
             <h3>Ranked 2v2 ready check</h3>
             <p>Confirm you are ready. The battle starts when all four players are ready.</p>
             <ul aria-live="polite">{match.roster.map(member => <li key={member.slug}>
-                {member.displayName} — {member.ready ? "Ready" : "Waiting"}
+                {member.displayName}: {member.ready ? "Ready" : "Waiting"}
             </li>)}</ul>
             {error && <p role="alert">{error}</p>}
             <button type="button" disabled={Boolean(busy)} onClick={() => void act("ready", {
@@ -191,8 +191,8 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
                 Rating: <strong>{rating}</strong> Elo | Wins {character.ranked2v2Wins ?? 0} | Losses {character.ranked2v2Losses ?? 0}
             </p>
             <p className="hint">
-                Pair with one partner, then queue together against another pair. Your own ladder — separate from solo
-                ranked, because a duo result says nothing about solo skill. Like solo ranked, this is the Ranked
+                Pair with one partner, then queue together against another pair. Duos have their own ladder,
+                separate from solo ranked, because a duo result says nothing about solo skill. Like solo ranked, this is the Ranked
                 Format: maxed stats and identical neutral legendary gear for every fighter.
             </p>
             {error && <p className="hint" role="alert" style={{ color: "var(--red-400)" }}>{error}</p>}
@@ -238,7 +238,7 @@ export function Ranked2v2Panel({ character, sharedImages, onVersionedCharacter }
                 <div>
                     <p>
                         Duo with <strong>{other.displayName}</strong> ({other.rating} Elo)
-                        {other.accepted ? "" : " — waiting for them to accept…"}
+                        {other.accepted ? "" : " (waiting for them to accept…)"}
                     </p>
                     {state.queue.state === "queued" ? (
                         <div role="status">

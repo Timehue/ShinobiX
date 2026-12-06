@@ -328,7 +328,7 @@ export function pvpRewardSettlementNotice(
             : "Your opponent never joined, so the duel is yours. A forfeit like this pays no rewards.";
     }
     if (options.draw) return "Draw confirmed. Your battle result and any HP or item changes have been saved.";
-    if (options.spar) return "Spar complete — no progression rewards.";
+    if (options.spar) return "Spar complete. No progression rewards.";
     const base = result.base?.reward;
     // Owner ruling A9: say why a fight paid less than the full purse. A
     // full-credit fight has no note, so the usual line is unchanged.
@@ -358,7 +358,7 @@ export function pvpRewardSettlementNotice(
         result.clanWarScrollDrop?.awarded && "+1 Territory Scroll",
         result.rating?.delta && `${result.rating.delta > 0 ? "+" : ""}${result.rating.delta} Rating`,
     ].filter(Boolean);
-    if (rewards.length) return withNote(`${result.rating?.delta !== undefined && result.rating.delta < 0 ? "Result recorded" : "Rewards secured"} — ${rewards.join(" · ")}.`);
+    if (rewards.length) return withNote(`${result.rating?.delta !== undefined && result.rating.delta < 0 ? "Result recorded" : "Rewards secured"}: ${rewards.join(" · ")}.`);
     if (result.clanWarScrollDrop) return withNote(`No Territory Control Scroll this time (${result.clanWarScrollDrop.chancePercent}% chance per win).`);
     return withNote("Official result verified; no personal payout for this result.");
 }

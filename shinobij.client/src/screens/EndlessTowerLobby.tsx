@@ -114,7 +114,7 @@ export function EndlessTowerLobby({
                     disabled={actionLocked}
                     onClick={() => runOnce(onEnter)}
                 >
-                    {inProgress ? `Resume — Floor ${nextWave}` : `Enter Tower (Floor 1)${entryCost > 0 ? ` — ${entryCost.toLocaleString()} ryo` : " — free today"}`}
+                    {inProgress ? `Resume: Floor ${nextWave}` : `Enter Tower (Floor 1)${entryCost > 0 ? ` (${entryCost.toLocaleString()} ryo)` : " (free today)"}`}
                 </button>
                 {inProgress && (
                     <button

@@ -135,7 +135,7 @@ export function useBattleNavigationGuard({
             return;
         }
         if (hospitalized && screen === "hospital") {
-            alert("You're still admitted — pay the discharge fee to be released now, or wait for the free check-out timer.");
+            alert("You're still admitted. Pay the discharge fee to be released now, or wait for the free check-out timer.");
             return;
         }
         const target = returnOverride ?? previousScreen(historyRef.current, screen, fallbackScreen?.() ?? "village");

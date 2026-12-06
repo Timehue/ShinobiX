@@ -106,7 +106,7 @@ test('selected level 100 is sealed, survives reconnect and releases navigation o
     await expect(page.getByTestId('arena-notice')).toHaveText('Finish this fight before you leave.');
     await expect(page.getByTestId('arena-screen')).toHaveText('arena');
     server.release();
-    await expect(result.getByText('Practice bout — no rewards.', { exact: true })).toBeVisible();
+    await expect(result.getByText('Practice bout. No rewards.', { exact: true })).toBeVisible();
     await result.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(result).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start AI battle' })).toBeVisible();

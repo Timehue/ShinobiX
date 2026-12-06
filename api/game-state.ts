@@ -496,7 +496,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // above). Nothing was written — tell the client to retry instead of
             // reporting a hard failure.
             if (err instanceof LockContendedError) {
-                return res.status(503).json({ error: 'That village record is busy — please retry.', retryable: true });
+                return res.status(503).json({ error: 'That village record is busy. Please retry.', retryable: true });
             }
             console.error('[game-state]', safeLogValue(err));
             return res.status(500).json({ error: 'Internal server error.' });

@@ -77,7 +77,7 @@ export function PetArenaCard({ owner, pet, sharedImages = {} }: { owner: string;
                 {rm && (
                     <span
                         className="pet-role-badge"
-                        title={`${rm.label} (${subRole}) — native combat role`}
+                        title={`${rm.label} (${subRole}): native combat role`}
                         style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 8, padding: "1px 8px", borderRadius: 999, border: `1px solid ${rm.color}`, color: rm.color, fontSize: "0.72em", fontWeight: 600, whiteSpace: "nowrap", verticalAlign: "middle" }}
                     >
                         <img src={ROLE_ICON[role]} alt="" aria-hidden="true" style={{ width: 15, height: 15, objectFit: "contain" }} /> {rm.label} · {subRole}
@@ -85,7 +85,7 @@ export function PetArenaCard({ owner, pet, sharedImages = {} }: { owner: string;
                 )}
                 <p>{owner} | {pet.rarity} | Lv {pet.level}</p>
                 <p>HP {pet.hp} | ATK {pet.attack} | DEF {pet.defense} | SPD {pet.speed}</p>
-                {pet.trait && <p><strong>Trait:</strong> {pet.trait} — {petTraitDescriptions[pet.trait]}</p>}
+                {pet.trait && <p><strong>Trait:</strong> {pet.trait}. {petTraitDescriptions[pet.trait]}</p>}
                 <div className="pet-arena-jutsu-list">
                     {pet.jutsus.length ? pet.jutsus.map((jutsu) => {
                         const kindColors: Record<string, string> = { damage: "var(--red-300)", buff: "var(--green-300)", heal: "var(--green-400)", debuff: "#f97316", dot: "var(--purple-400)", move: "var(--blue-300)", barrier: "#7dd3fc", movelock: "#fbbf24" };

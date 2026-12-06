@@ -41,7 +41,7 @@ function personalChronicleRecords(character: Character): PersonalChronicleRecord
             id: "story",
             icon: "scroll",
             title: `${chapters.toLocaleString()} story chapter${chapters === 1 ? "" : "s"} completed`,
-            detail: `${village} remembers the road you took and the decisions you left behind.`,
+            detail: `${village}'s scribes wrote down the road you took and the choices you made.`,
         });
     }
 
@@ -64,7 +64,7 @@ function personalChronicleRecords(character: Character): PersonalChronicleRecord
             id: "legacy",
             icon: "fateShard",
             title: `${titleFromId(character.legacy.legacyId)} ${stage}`,
-            detail: "The Sage recognized a pattern you freely chose to repeat.",
+            detail: "The Sage noticed what you kept choosing to do.",
         });
     }
 
@@ -84,7 +84,7 @@ function personalChronicleRecords(character: Character): PersonalChronicleRecord
             id: "companions",
             icon: "petTamer",
             title: `${petWins.toLocaleString()} companion ${petWins === 1 ? "victory" : "victories"}`,
-            detail: "The arena remembers the beasts that carried your banner.",
+            detail: "Fights your companions won for you in the arena.",
         });
     }
 
@@ -106,7 +106,7 @@ function personalChronicleRecords(character: Character): PersonalChronicleRecord
             id: "missions",
             icon: "mission",
             title: `${missions.toLocaleString()} missions completed`,
-            detail: "Contracts carried from the village board into the world.",
+            detail: "Contracts you took from the village board and finished.",
         });
     }
 
@@ -166,33 +166,33 @@ export function LivingChronicle({ character }: { character: Character }) {
         <div className="story-living-chronicle">
             <section className="living-chronicle-spine" aria-labelledby={headingId}>
                 <header>
-                    <small>ONE JOURNEY · FOUR FORMS OF PROOF</small>
+                    <small>HOW THE RECORD WORKS</small>
                     <h2 id={headingId}>The Living Chronicle</h2>
                     <p>
-                        The Chronicle is the world&apos;s changing record. It preserves what you, your companions,
-                        your village, and your clan have actually done—it is not the card game itself.
+                        The Chronicle is the world&apos;s record of what you, your companions, your village and
+                        your clan have actually done. It is separate from the card game.
                     </p>
                 </header>
                 <ol>
                     <li>
                         <span aria-hidden="true">01</span>
                         <strong>Make the deed</strong>
-                        <p>Story victories and meaningful choices become part of the record.</p>
+                        <p>Your story victories and the choices you make go into the record.</p>
                     </li>
                     <li>
                         <span aria-hidden="true">02</span>
                         <strong>Carry a living witness</strong>
-                        <p>Companions can witness your road and earn records through their own victories.</p>
+                        <p>Companions travel with you and earn records of their own when they win.</p>
                     </li>
                     <li>
                         <span aria-hidden="true">03</span>
                         <strong>Preserve what happened</strong>
-                        <p>Scribes keep personal, village, and clan deeds from disappearing with the moment.</p>
+                        <p>Scribes write down what you, your village and your clan did so it isn&apos;t lost.</p>
                     </li>
                     <li>
                         <span aria-hidden="true">04</span>
                         <strong>Repeat the pattern</strong>
-                        <p>The Sage may recognize a freely repeated Legacy, never a bloodline or inherited fate.</p>
+                        <p>The Sage may grant a Legacy for things you choose to do again and again. Bloodlines and birth don&apos;t count.</p>
                     </li>
                 </ol>
             </section>

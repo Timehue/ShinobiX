@@ -110,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // let one player finalize their own claim unilaterally. Admin keeps the
             // manual override for dispute resolution.
             if (!identity.admin && (ch.mode === 'pet1v1' || ch.mode === 'pet2v2')) {
-                return { status: 409 as const, body: { error: 'Pet battles are settled by the server when both sides send their pets — there is nothing to report.' } };
+                return { status: 409 as const, body: { error: 'Pet battles are settled by the server when both sides send their pets, so there is nothing to report.' } };
             }
             // Chronicle card duels are settled by api/clan/war/tilecards.ts, whose
             // shared rules engine computes the only accepted result. A reported card

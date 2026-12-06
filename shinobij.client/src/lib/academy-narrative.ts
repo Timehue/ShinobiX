@@ -32,7 +32,7 @@ export const ACADEMY_VOWS: readonly AcademyVowDefinition[] = [
         quote: "I need to understand what the Gate saw.",
         meaning: "Follow contradictions, ask dangerous questions, and distrust easy answers.",
         shiranuiResponse: "Then investigate the Gate. Find evidence and question what people tell you, including me.",
-        companionCallback: "You wanted the truth. I can't promise it'll be kind, but you won't have to face it alone.",
+        companionCallback: "You wanted the truth. Fine. I'll be right there when you find it.",
         sparCallback: "I need to understand what the Gate saw.",
         keepsakeLine: "The open ring on your seal marks your promise to uncover the truth about the Gate.",
     },
@@ -111,7 +111,7 @@ const CEREMONIES: Record<string, AcademyCeremony> = {
         witness: "Keeper of the Branch Register",
         fieldReport: "You describe three moving rings around an old road marker. Your companion confirms that they shifted when you repeated your vow.",
         opening: "I made a clay copy of the ring pattern for the road surveyor. Take this field seal in recognition of your first assignment.",
-        villagePromise: "Ashen Leaf will record what you do. What you become is still yours to write.",
+        villagePromise: "Ashen Leaf will record what you do out there. The rest is up to you.",
     },
     "Frostfang Village": {
         rite: "Frostfang First-Return Rite",
@@ -134,7 +134,7 @@ const FALLBACK_CEREMONY: AcademyCeremony = {
     witness: "Village Field Warden",
     fieldReport: "You describe three moving rings around an old road marker. Your companion confirms that they shifted when you repeated your vow.",
     opening: "I waited at the gate until you and your companion crossed the threshold together.",
-    villagePromise: "Your village trusts you to cross its walls, make a judgment, and return with the truth.",
+    villagePromise: "Your village trusts you to go out past its walls and bring back the truth.",
 };
 
 export function academyCeremony(village: string): AcademyCeremony {

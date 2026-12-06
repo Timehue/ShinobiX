@@ -432,7 +432,7 @@
       {"id":"desk","kind":"desk","name":"Registrar","tile":[92,26]},
       {"id":"medic","kind":"refuge","name":"Tournament medic","tile":[28,26]},
       {"id":"groom","kind":"person","name":"Stable groom","tile":[25,48],"text":"Give these two a moment. They’ve just come off the road. Going to the bouts? Head east and take the second left, by the board."},
-      {"id":"gate-board","kind":"sign","name":"Arena directions","tile":[58,45],"text":"Tournament — north, through the blue banners. Queue at the ferry rope on the left. Medic to the west. Entries desk to the east."},
+      {"id":"gate-board","kind":"sign","name":"Arena directions","tile":[58,45],"text":"Tournament: north, through the blue banners. Queue at the ferry rope on the left. Medic to the west. Entries desk to the east."},
       {"id":"skiff","kind":"person","name":"Neri","tile":[96,72],"scene":"yellow-cuff","text":"There’s tea left. They took theirs up to the rail. Have a cup with me?"},
       {"id":"tea-host","kind":"person","name":"Ise","tile":[54,28],"text":"Mind the kettle. The handle gets hot. There’s a seat by the rail if you want to watch while you drink."},
       {"id":"ribbon-seller","kind":"person","name":"Toma","tile":[69,28],"text":"Hold out your wrist. There. Pull the short end when you want it off."}

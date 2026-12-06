@@ -577,7 +577,7 @@ export function buildActivitySpine(input: ActivitySpineInput): ActivitySpine {
         const requirement = { runtimeModeId: input.resume.runtimeModeId } as const;
         const blocker = serviceBlocker(input, requirement);
         now.push(item('now', {
-            id: 'resume-active-run', title: blocker ? `${input.resume.title} — recovery preserved` : input.resume.title,
+            id: 'resume-active-run', title: blocker ? `${input.resume.title} (recovery preserved)` : input.resume.title,
             why: blocker
                 ? 'The run remains recorded for recovery, but no new actions are admitted until service availability returns.'
                 : 'A resumable run is already in progress, so return to it before starting another long activity.',

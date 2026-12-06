@@ -579,7 +579,7 @@ function CardHallInner({
       </header>
       <p className="chronicle-scribe-note">
         The scribes will tell you straight: our archives kept burning. So we
-        print the history on cards now — you can't burn ten thousand pockets.
+        print the history on cards now. Try burning ten thousand pockets.
       </p>
       {progressionReceipt.length ? (
         <section
@@ -702,7 +702,7 @@ function CardHallInner({
                   </p>
                 ) : reward ? (
                   <p>
-                    Sparring the Chronicle AI pays no ryo — your record has
+                    Sparring the Chronicle AI pays no ryo, but your record has
                     been entered in the Chronicle.
                   </p>
                 ) : (
@@ -756,7 +756,7 @@ function CardHallInner({
             <div className="chronicle-panel" style={{ textAlign: "center" }}>
               <h2>{CHRONICLE_ROOM_TITLE}</h2>
               <p>
-                The founding Shinobi card format — the original card pool and its
+                The founding Shinobi card format: the original card pool and its
                 Limited Scroll, six visible turn phases and the opening-turn draw
                 rule.
               </p>

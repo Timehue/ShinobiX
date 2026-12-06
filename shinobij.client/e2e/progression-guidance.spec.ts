@@ -6,7 +6,7 @@ test('advancement requirements are visible before the hold without enabling a pa
     const runtime = await installUiAuditRuntime(page, { ...base, character: { ...base.character, level: 30, examsPassed: ['genin'] } });
     await expectUiAuditBoot(page, runtime, 'logbook');
     const exam = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Chunin Advancement Exam', exact: true }) });
-    await expect(exam.getByText('Upcoming — prepare now', { exact: true })).toBeVisible();
+    await expect(exam.getByText('Upcoming. Prepare now', { exact: true })).toBeVisible();
     await expect(exam.getByRole('button', { name: 'Opens at level 39' })).toBeDisabled();
     await expect(exam.getByRole('button', { name: 'Go clan' })).toBeVisible();
     await exam.getByRole('button', { name: 'Go clan' }).click();

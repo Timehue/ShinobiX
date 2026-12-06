@@ -45,8 +45,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "Dawn over the arena, the board in pieces, slates raining reasons",
                     speaker: "Narrator",
                     dialogue: [
-                        "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began and what those reasons meant to them.",
-                        "It is loud. Old feuds wake up mid-sentence. The Harlan brothers are shouting about a field again, and crying about it. Every word of that argument belongs to them again.",
+                        "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began.",
+                        "It is loud. Old feuds wake up mid-sentence. The Harlan brothers are shouting about a field again, and crying about it.",
                         "With the storm shield gone, the coast is exposed to the weather. The new ridge anchors protect the Low Terraces, but other districts still need shelter.",
                         "The cistern under the arena has not drawn a drop since the board came down. Hollow Gate's collection ledger marks the Stormveil quarter unpaid and this village's intake at zero.",
                     ],
@@ -72,7 +72,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "Dawn over the arena, the board in pieces",
                     speaker: "Narrator",
                     dialogue: [
-                        "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began and what those reasons meant to them.",
+                        "By morning the whole village knows the board is gone. When it broke, every reason stored in its accounts returned to the person it came from. People remember why old fights began.",
                         "Arguments break out as people remember grievances they thought were settled. Some families stay up through the night talking.",
                         "The storm shield no longer protects the coast. Crews begin reinforcing roofs before the next squall.",
                         "Under the sand the floor's seams have gone dark, and the sweepers swear the old hum has finally stopped. Hollow Gate's Stormveil account now shows an unpaid quarter and an empty intake pipe.",
@@ -217,7 +217,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The sky obeys, the quiet hour is everything he promised, and nothing in the tower needs re-rigging for your hand.",
                         "By first bell, the routing clerks have replaced Raiko's seal with yours without lifting their eyes. The ledger now lists you among those promised a share of the elders' profits.",
                         "Somewhere below, the board chalks a fresh bout between two friends, and the odds are very good. The floor has already begun drawing out their reasons.",
-                        "The cistern never went still. Only the person in the seat changed. Up the hill, Hollow Gate marks Stormveil's quarter paid on time by a new hand, as it has every season since the founders stopped giving freely and started being taken from.",
+                        "The cistern never went still. Up the hill, Hollow Gate marks Stormveil's quarter paid on time by a new hand, as it has every season since the founders stopped giving freely and started being taken from.",
                     ],
                 },
                 {
@@ -246,7 +246,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "By morning the whole village knows the vault is dark. It has returned forty years of stored refusals and doubts to the people it took them from. Many suddenly remember that they once wanted to leave, object, or choose differently.",
-                        "It is quiet, and it is not calm. People keep touching their own wrists like a healed break. Two soldiers resigned at first bell. One asked to re-enlist an hour later, and Sova entered him with a note: BY CHOICE, and underlined it.",
+                        "It is quiet. People keep touching their own wrists like a healed break. Two soldiers resigned at first bell. One asked to re-enlist an hour later, and Sova entered him with a note: BY CHOICE, and underlined it.",
                         "The hearths burn wood now. Supplies are short, and losing the Vault's heat has put families at risk. Crews begin gathering fuel for the next storm.",
                         "Far below the dark Vault, the deep pipe that fed Hollow Gate goes quiet. No bound choices remain for the Gate to take.",
                     ],
@@ -273,7 +273,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "By morning the vault is dark and every stored refusal has returned to its owner. Frostfang has also lost the unnatural heat those choices powered, so every home must rely on firewood and shared labor again.",
-                        "The Roll still forms at every bell, smaller and slower than before. Every answer is a choice now, and everyone can hear the difference. Life is harder that way, and most people say it is better.",
+                        "The Roll still forms at every bell, smaller and slower than before. Every answer is a choice now. Life is harder that way, and most people say it is better.",
                         "The first blizzard will test the new arrangements. Every spare hand is carrying firewood or checking rooms for drafts.",
                         "Below the Vault, the deep pipe called the lower draw stops pulling. The village must replace the heat it once received in exchange for people's choices.",
                     ],
@@ -341,7 +341,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The wall calls you the warden's warden. I don't. A post is a post, and nobody is coming to relieve you from yours.",
                         "You countersign every draw. I check the rooms short of heat. If someone withdraws consent or a barracks loses warmth, tell me immediately so I can get people somewhere safe.",
-                        "Mess tent's covered tonight. That is not approval. It is food, and you still need it.",
+                        "Mess tent's covered tonight. Don't read anything into it. You still have to eat.",
                     ],
                 },
             ],
@@ -399,7 +399,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "Dren's letter is in the ridge archive under his own name. I read it to Kael while you held the stair, and nobody gets to strike that out again.",
                         "The valve has a new keeper. You. I will not serve another one.",
                         "I know how to obey someone I disagree with. I don't know how to follow you after that, so I won't.",
-                        "I'm taking the north post. The far one. The Count doesn't reach it in winter. As of this morning, that's the point. If anyone comes for me out there, Jonin, they will have chosen it. You taught me to want that. I'm choosing to keep it.",
+                        "I'm taking the north post. The far one. The Count doesn't reach it in winter. As of this morning, that's the point. If anyone comes for me out there, Jonin, they will have chosen it. You taught me to want that.",
                     ],
                 },
             ],
@@ -424,9 +424,9 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The roll stone, Sova with the Count book open beneath the new keeper's entry",
                     speaker: "Elder Sova",
                     dialogue: [
-                        "Your name is entered. I ruled one line beneath it and left the next space open. The book has mistaken neatness for truth long enough.",
+                        "Your name is entered. I ruled one line beneath it and left the next space open.",
                         "The first person who asks to leave will stand at this stone. I will hand you the Roll, and you will answer them where every marked wrist can hear.",
-                        "There is one blank leaf at the back, child. I kept it through forty winters. What goes on it is your work now, not my prediction.",
+                        "There is one blank leaf at the back, child. I kept it through forty winters. What goes on it is up to you now.",
                     ],
                 },
             ],
@@ -447,8 +447,8 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "By morning the Mirror's tank is empty. It has returned four hundred years of stored confessions, names, memories, and trust to the people they came from.",
                         "The moment the tank opened, one clear line crossed the glass ahead of the flood, and the oldest voice in the Mirror spoke its release. OWNERSHIP RETURNED. CLAIMS RELEASED.",
                         "Some returned memories lead to separations and renewed feuds. Fires break out during arguments, and the watch struggles to keep people safe.",
-                        "A return queue forms at the booth with the blocked drain. Witnesses sit with each person, offer tea, and give them time to process what came back.",
-                        "The black plate now confirms every return with the same message: OWNER VERIFIED. RETURN WITNESSED. NO HOLDER REQUIRED. Giving a record back to its owner has become the booth's normal rule.",
+                        "A return queue forms at the booth with the blocked drain. Witnesses sit with each person, offer tea, and let them take their time.",
+                        "The black plate now confirms every return with the same message: OWNER VERIFIED. RETURN WITNESSED. NO HOLDER REQUIRED.",
                         "Far below the tower's foundations, the deeper pipe that fed the quartered circle for four hundred years pulls once at the empty tank, finds nothing left to hold, and goes still.",
                     ],
                 },
@@ -563,7 +563,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                         "The tank's registry reads your hand, finds no price on it, and settles into custody it cannot bill.",
                         "The buyer's escrow hangs there, unable to complete. Below the canal, Hollow Gate's collection ledger adds an extension beside Moonshadow's account.",
                         "Deep in the black glass, one ripple never quite settles. It is the copy of a single act of trust, made when a woman said her own name for free. It is the one entry the tank holds but does not own.",
-                        "When your hand first rests on the glass, the oldest voice in it speaks once, without heat. OWNER VERIFIED. HOLDER PRESENT. RELEASE INCOMPLETE. The First Reflection remembers Nerissa Vale. It records that the keeper's chair is occupied. It offers no opinion.",
+                        "When your hand first rests on the glass, the oldest voice in it speaks once, without heat. OWNER VERIFIED. HOLDER PRESENT. RELEASE INCOMPLETE. The First Reflection still holds the name Nerissa Vale. It records that the keeper's chair is occupied. It offers no opinion.",
                     ],
                 },
                 {
@@ -591,7 +591,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The tank's registry reads your hand, finds no price on it, and settles into custody it cannot bill.",
                         "The buyer's escrow hangs over the glass, unable to complete, like a bill addressed to nobody. Below the canal, Hollow Gate's collection ledger adds an extension beside Moonshadow's account.",
-                        "The market reforms by noon. Markets always do. But the booths' drains run to a tank with a keeper now, and that keeper watched a returns queue teach a village to hand things back. Every new act of trust copied by the Mirror is now a choice you must make, not an automatic claim.",
+                        "The market reforms by noon. The booths' drains still run to the tank, but the tank has a keeper now, and that keeper watched a returns queue teach a village to hand things back. From now on, you decide whether the Mirror copies each new act of trust.",
                     ],
                 },
                 {
@@ -704,7 +704,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     dialogue: [
                         "The Rootfire is small now, and clean. It burns exactly as bright as the futures people bring it, and people have been bringing carved tokens all morning, signed and given gladly, one by one.",
                         "The founders' alcove has been dusted. The iron racks stand empty, and Mori has already measured them for ordinary shelves.",
-                        "Upstairs, the village is learning the new arithmetic. The fire keeps what is given freely, and only that.",
+                        "Upstairs, the village is learning the new rule: the fire only gets what someone gives it freely.",
                         "Below the floor, the lower seam finds nothing legal left to take and goes cold. Hollow Gate's collection ledger records the missing surplus beside the first willing tally.",
                     ],
                 },
@@ -730,7 +730,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "The Rootfire is small now, and clean. The kiln yard is already cold enough for breath to show.",
-                        "The willing alcove holds eleven new tokens by nightfall. Eleven, from a village of hundreds. Freely given futures were always poor fuel. They are the only fuel left.",
+                        "The willing alcove holds eleven new tokens by nightfall. Eleven freely given futures, from a village of hundreds. It isn't much to burn, and nothing else is coming.",
                         "At dusk, the kiln clerk carries the eleven-token count from cold room to cold room. No one signs merely to improve it.",
                         "Far below the kiln, the lower draw has run dry and gone cold. Hollow Gate's collection ledger records the loss, but whoever reads that ledger is a colder season's problem.",
                     ],
@@ -759,7 +759,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The Rootfire chamber, the shears at your belt",
                     speaker: "Narrator",
                     dialogue: [
-                        "The shears balance perfectly in your hand. That is worse than if they had felt wrong. Upstairs, forty strides of cedar are already learning your grip.",
+                        "The shears balance perfectly in your hand. Upstairs, forty strides of cedar are already learning your grip.",
                         "Hoshina's chair is still warm. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
                         "The wall has already put out a fresh black flower, and it is not for you.",
                     ],
@@ -787,7 +787,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     scene: "The Rootfire chamber, the shears at your belt",
                     speaker: "Narrator",
                     dialogue: [
-                        "The shears balance perfectly in your hand. That is worse than if they had felt wrong. Upstairs, forty strides of cedar are already learning your grip.",
+                        "The shears balance perfectly in your hand. Upstairs, forty strides of cedar are already learning your grip.",
                         "Hoshina's chair is still warm. Her room of stolen futures is yours now, every shelf of it, and the little walking loom goes still when you enter.",
                         "The wall has already put out a fresh black flower, and it is not for you.",
                     ],
@@ -815,7 +815,7 @@ export const storyEpiloguesByVillage: Record<string, StoryEpilogueDef[]> = {
                     speaker: "Narrator",
                     dialogue: [
                         "The fire settles around you like a coat cut to your measure. It does not celebrate. It has done this before.",
-                        "In the morning the survey asks, very carefully, how you would like the schedules kept. The clerks have already changed the name on the approvals. The village is quiet, the way a field is quiet under snow.",
+                        "In the morning the survey asks, very carefully, how you would like the schedules kept. The clerks have already changed the name on the approvals. Nobody in the village says a word about it.",
                         "Somewhere above, the wall puts out a fresh black flower on a stranger's line and marks another future for the shears.",
                     ],
                 },

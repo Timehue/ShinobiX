@@ -1033,7 +1033,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 });
             } catch (error) {
                 console.error('[pet/battle-result] Dungeon pet settlement failed', error);
-                return res.status(503).json({ error: 'Could not record Dungeon pet result — please retry.' });
+                return res.status(503).json({ error: 'Could not record Dungeon pet result. Please retry.' });
             }
         }
 
@@ -1042,7 +1042,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // run-bound Hollow Gate settlement endpoint.
         if (hollowGatePetResult && casualBattleTokenKey) {
             if (!await writeHollowGatePetResult(hollowGatePetResult)) {
-                return res.status(503).json({ error: 'Could not seal the exact Hollow Gate pet result — please retry.' });
+                return res.status(503).json({ error: 'Could not seal the exact Hollow Gate pet result. Please retry.' });
             }
             try {
                 await retireHollowGatePetChildLease(playerName, battleToken);
@@ -1324,7 +1324,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return res.status(200).json({ ok: true, ranked: true, outcome: 'draw', reward: 0, character: finalSave?.character ?? null, _saveVersion: Number(finalSave?._saveVersion ?? 0) });
                 } catch (rankedErr) {
                     console.error('[pet/battle-result] ranked draw settlement failed', rankedErr);
-                    return res.status(503).json({ error: 'Could not finish recording the ranked draw — please retry.' });
+                    return res.status(503).json({ error: 'Could not finish recording the ranked draw. Please retry.' });
                 }
             }
             outcome = (simulatedWinner === playerName) ? 'win' : 'loss';
@@ -1457,13 +1457,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // carries its own exact-once receipt, so retry safely completes the
                 // missing portion without applying rating twice.
                  console.error('[pet/battle-result] ranked credit failed', rankedErr);
-                 return res.status(503).json({ error: 'Could not record ranked result — please retry.' });
+                 return res.status(503).json({ error: 'Could not record ranked result. Please retry.' });
              }
                 }, { failClosed: true });
             } catch (rankedProofErr) {
                 if (rankedProofErr instanceof TacticsError) return res.status(rankedProofErr.status).json({ error: rankedProofErr.message });
                 console.error('[pet/battle-result] ranked proof lock failed', rankedProofErr);
-                return res.status(503).json({ error: 'Could not verify ranked result — please retry.' });
+                return res.status(503).json({ error: 'Could not verify ranked result. Please retry.' });
             }
          }
 

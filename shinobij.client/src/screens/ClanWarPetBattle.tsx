@@ -50,7 +50,7 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
             sharedImages={sharedImages}
             config={{
                 title: "Clan War Pet Battle",
-                intro: "Send a pet to fight for your clan. The battle is resolved by the server and replays here — no result is reported from your client.",
+                intro: "Send a pet to fight for your clan. The server decides the battle and it replays here. Your client reports no result.",
                 missingText: "No clan-war pet battle selected.",
                 backLabel: "Return to Clan War",
                 onBack: back,
@@ -63,9 +63,9 @@ export function ClanWarPetBattle({ character, setScreen, sharedImages }: { chara
                 resolved: (s) => s.status === "done" && !!s.from.length && !!s.to.length,
                 watch: () => clanWarPetWatch(warId, challengeId),
                 banner: (s) => s.winner === "draw"
-                    ? stash.campaignVersion===2?"The pet battle ended in a draw — no War Points awarded.":"The pet battle ended in a draw — no clan-war damage."
+                    ? stash.campaignVersion===2?"The pet battle ended in a draw. No War Points were awarded.":"The pet battle ended in a draw. No clan-war damage."
                     : mySide && s.winner === `${mySide}-wins`
-                        ? stash.campaignVersion===2?"Your pets won — War Points were recorded for your clan!":"Your pets took the battle — the enemy clan takes damage!"
+                        ? stash.campaignVersion===2?"Your pets won. War Points were recorded for your clan!":"Your pets won the battle. The enemy clan takes damage!"
                         : mySide
                             ? "Your pets were defeated."
                             : `${s.winner === "from-wins" ? "The challenging clan" : "The defending clan"} took the battle.`,

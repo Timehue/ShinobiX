@@ -85,7 +85,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }));
         } catch (e) {
             console.error('[player/daily-login] credit failed', e);
-            return res.status(503).json({ error: 'Could not grant your daily reward — please retry.' });
+            return res.status(503).json({ error: 'Could not grant your daily reward. Please retry.' });
         }
 
         if (!committed.ok) {

@@ -87,17 +87,17 @@ export function structureUpgradeErrorMessage(
     const structureName = STRUCTURE_DEFS[opts.structure as keyof typeof STRUCTURE_DEFS]?.name ?? 'That structure';
     switch (code) {
         case 'insufficient-seals':
-            return `The treasury is short — ${amount(opts.cost)} Honor Seals needed.`;
+            return `The treasury is short: ${amount(opts.cost)} Honor Seals needed.`;
         case 'insufficient-wr':
-            return `The war pool is short — ${amount(opts.cost)} War Resources needed.`;
+            return `The war pool is short: ${amount(opts.cost)} War Resources needed.`;
         case 'insufficient-treasury-ryo':
-            return `The treasury is short — ${amount(opts.need)} ryo needed.`;
+            return `The treasury is short: ${amount(opts.need)} ryo needed.`;
         case 'insufficient-treasury-bc':
-            return `The treasury is short — ${amount(opts.need)} Bone Charms needed.`;
+            return `The treasury is short: ${amount(opts.need)} Bone Charms needed.`;
         case 'treasury-busy':
             return 'The treasury is busy. Nothing was spent; try again in a moment.';
         case 'materials-required':
-            return `The stores are short — ${amount(opts.need)} materials needed, and ${amount(opts.have)} are stocked.`;
+            return `The stores are short: ${amount(opts.need)} materials needed, and ${amount(opts.have)} are stocked.`;
         case 'max-level':
             return `${structureName} is already at its maximum level.`;
         case 'level-changed':
@@ -113,7 +113,7 @@ export function structureUpgradeErrorMessage(
         case 'not-per-war':
             return `${structureName} cannot be raised here.`;
         default:
-            return `${structureName} could not be raised right now — try again in a moment.`;
+            return `${structureName} could not be raised right now. Try again in a moment.`;
     }
 }
 

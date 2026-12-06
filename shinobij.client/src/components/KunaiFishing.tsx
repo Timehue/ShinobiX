@@ -100,10 +100,10 @@ export default function KunaiFishing({ attempt, busy, resolve, golden = false }:
         primeGameAudio(['evade', 'impact-light', 'victory-seal']); playGameSfx('evade', { gain: .8, playbackRate: 1.3, channel: 'fishing' });
     }
     const message = relaxed ? 'Watch the blade fly, the tether catch, and the fish come ashore.'
-        : state.phase === 'flight' ? 'Kunai away — lead the fish, not its shadow.'
-        : state.phase === 'resisting' || state.phase === 'outmatched' ? `${state.catchInfo!.name} needs Fishing Lv.${state.catchInfo!.requiredLevel}. You are Lv.${skillLevel} — it is breaking free!`
+        : state.phase === 'flight' ? 'Kunai away!'
+        : state.phase === 'resisting' || state.phase === 'outmatched' ? `${state.catchInfo!.name} needs Fishing Lv.${state.catchInfo!.requiredLevel}. You are Lv.${skillLevel}, so it is breaking free!`
         : state.phase === 'hauling' || state.phase === 'landed' ? 'Clean strike. Drawing the catch ashore…'
-        : state.phase === 'returning' ? 'Missed. The shoal scattered — watch where it settles.'
+        : state.phase === 'returning' ? 'Missed. The shoal scattered. Watch where it settles.'
         : state.phase === 'escaped' ? 'The shoal slipped away. Your attempt is being recorded.'
         : shoal?.some(fish => fish.level > skillLevel!) ? 'Higher-level fish end your attempt. Aim for an unlocked fish.'
         : shots.length ? 'Another opening. Aim ahead of a swimming fish.' : 'Aim ahead of a fish. Release to throw your tethered kunai.';

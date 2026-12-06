@@ -96,7 +96,7 @@ export async function applyVillageWarMissionDamage(character: Character, warMiss
             return {
                 ok: true,
                 war: adopted,
-                note: `Village war mission complete. ${enemyVillage} HP -${VILLAGE_WAR_MISSION_DAMAGE}.${wonWar ? " Your village won the war — your Legendary War Crate is on its way." : ""}`,
+                note: `Village war mission complete. ${enemyVillage} HP -${VILLAGE_WAR_MISSION_DAMAGE}.${wonWar ? " Your village won the war. Your Legendary War Crate is on its way." : ""}`,
             };
         }
         failure = String(reply.data?.error ?? "the war server did not answer");

@@ -197,7 +197,7 @@ test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns
     // opens by itself. This suite runs with reduced motion, where the boss used to
     // stand frozen on its (clipped) home tile and never engaged at all; it now
     // steps toward the player like the road wanderers do.
-    const bossFigure = page.locator('.sector-wanderer-figure[title*="Weekly Boss is bearing down"]');
+    const bossFigure = page.locator('.sector-wanderer-figure[title*="the Weekly Boss, is coming for you"]');
     await expect(bossFigure).toBeAttached({ timeout: 30_000 });
     const stand = page.getByRole('button', { name: 'Stand & fight', exact: true });
     await expect(stand, 'the boss reaches the hunter and confronts them').toBeVisible({ timeout: 30_000 });

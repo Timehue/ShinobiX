@@ -149,7 +149,7 @@ export function SectorWarGarrisonAssault({
                             {settleState === "failed" ? (
                                 <>
                                     <h2>Report Failed</h2>
-                                    <p>The assault finished, but its result couldn&apos;t be loaded. Retry — or leave: the server records a finished assault on its own, and your next assault on this sector shows it.</p>
+                                    <p>The assault finished, but its result couldn&apos;t be loaded. Retry, or leave. The server records a finished assault on its own, and your next assault on this sector shows it.</p>
                                     <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                                         <button className="start-primary-btn" onClick={retry}>Retry</button>
                                         <button onClick={backToWarMap}>Leave</button>

@@ -22,10 +22,10 @@ export interface BloodlineArchetype {
 }
 
 export const bloodlineArchetypes: BloodlineArchetype[] = [
-    { key: "glass-cannon", name: "Glass Cannon", blurb: "Maximum damage — a nuke, a piercing strike, and offense buffs." },
+    { key: "glass-cannon", name: "Glass Cannon", blurb: "Maximum damage: a nuke, a piercing strike, and offense buffs." },
     { key: "bruiser", name: "Bruiser", blurb: "Sustained damage with lifesteal, bleed, and a finisher." },
-    { key: "controller", name: "Controller", blurb: "Lock the enemy down — stun, bloodline seal, and damage debuffs." },
-    { key: "support", name: "Support", blurb: "Stay standing — shields, healing, reflects, and damage cuts." },
+    { key: "controller", name: "Controller", blurb: "Lock the enemy down: stun, bloodline seal, and damage debuffs." },
+    { key: "support", name: "Support", blurb: "Stay standing: shields, healing, reflects, and damage cuts." },
 ];
 
 type DamageMode = "standard" | "nuke" | "pierce";

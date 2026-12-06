@@ -300,7 +300,7 @@ export const COAST_BOSS_FORMS: Readonly<Record<string, BossTransformationPlan>> 
         id: 'rime-coat', formName: 'Rime Coat', aura: 'moon', speaker: 'Narrator',
         lines: [
             'Frost runs along the fox’s back until every hair stands white and hard as glass.',
-            'It turns side-on to you and waits, the way the pass itself waits.',
+            'It turns side-on to you and waits.',
         ],
         summary: 'Whitemane’s coat freezes into plates. It takes {less} less damage, but Fire techniques and Bukijutsu shatter the frost.',
     }, 'Glass Fur', ['Fire', 'Bukijutsu'], 'The frozen coat turns most attacks aside. Fire techniques and Bukijutsu hit it {weak} harder.')),

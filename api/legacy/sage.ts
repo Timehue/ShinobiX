@@ -319,7 +319,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The Sage is occupied — please retry.' });
+            return res.status(503).json({ error: 'The Sage is occupied. Please retry.' });
         }
         console.error('[legacy/sage]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

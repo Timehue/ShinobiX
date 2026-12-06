@@ -36,7 +36,7 @@ export function NamedForgeRevealModal({ kind, phase, stats, onContinue, returnFo
             <div className="nf-copy">
                 <span>{rolling ? 'Master forge · fate in motion' : 'Named gear · roll saved'}</span>
                 <h3>{rolling ? `Rolling ${itemLabel}` : `${itemLabel} Awakened`}</h3>
-                <p>{rolling ? 'Heat, chakra, and chance are converging…' : 'Your roll is revealed. Take a moment to inspect it.'}</p>
+                <p>{rolling ? 'Rolling the stats…' : 'Your roll is revealed. Take a moment to inspect it.'}</p>
             </div>
             <div className="nf-stats">
                 {rows.map((row, index) => <div className="nf-stat" key={`${row.label}-${index}`} style={{ '--i': index } as CSSProperties}>

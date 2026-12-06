@@ -193,7 +193,7 @@ export type ClanBossDef = {
 // Index-aligned with CLAN_BOSS_FLOORS in api/towers/_floor-catalog.ts (same order,
 // same mechanic, floorId = CB_FLOOR_BASE + index).
 export const CLAN_BOSSES: ClanBossDef[] = [
-    { id: 'oni-warlord', name: 'The Oni Warlord', icon: '👹', flavor: 'A horned titan that enrages as it bleeds — end it fast or be crushed.', mechanic: 'enrage', floorId: CB_FLOOR_BASE + 0, sectorId: 66 },
+    { id: 'oni-warlord', name: 'The Oni Warlord', icon: '👹', flavor: 'A horned titan that enrages as it bleeds. End it fast or be crushed.', mechanic: 'enrage', floorId: CB_FLOOR_BASE + 0, sectorId: 66 },
     { id: 'abyss-leviathan', name: 'Abyssal Leviathan', icon: '🐉', flavor: 'It calls the drowned to its side. Cut down the spawn or drown in numbers.', mechanic: 'summon', floorId: CB_FLOOR_BASE + 1, sectorId: 8 },
     { id: 'fallen-kage', name: 'The Fallen Kage', icon: '👤', flavor: 'Knits their wounds shut each round. Only overwhelming pressure wins the DPS race.', mechanic: 'regen', floorId: CB_FLOOR_BASE + 2, sectorId: 64 },
     { id: 'stone-golem', name: 'Ancient Stone Golem', icon: '🗿', flavor: 'Its guardians shield it from harm. Break the guards before the core will fall.', mechanic: 'bulwark', floorId: CB_FLOOR_BASE + 3, sectorId: 40 },

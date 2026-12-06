@@ -332,7 +332,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                 onBack={() => setScreen("centralHub")}
                 statusLabel="Known contenders"
                 statusValue={playerRoster.length}
-                subtitle="Rankings, champions, war records, and the names shaping the current era."
+                subtitle="Rankings, champions and war records for every mode."
                 title="Hall of Legends"
                 tone="gold"
             />
@@ -375,7 +375,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                             <HolRow me={me} key={`pet-${c.name}`} rank={i+1} name={c.accountName || c.name} value={c.petRankedRating ?? 1000} suffix=" Elo" village={c.village} tier />
                         ))}
                         <p className="hint" style={{ marginTop: "1rem", marginBottom: "0.2rem", opacity: 0.75 }}><GameArtIcon kind="roleDefender" size={16} /> Warfront is an offline ladder: set a defense and challenge nearby ranks. Standings persist across seasons.</p>
-                        <p className="hol-board-label" style={{ marginTop: "1rem" }}><GameArtIcon kind="roleDefender" size={18} />Beastbound Warfront Ladder — Top 10</p>
+                        <p className="hol-board-label" style={{ marginTop: "1rem" }}><GameArtIcon kind="roleDefender" size={18} />Beastbound Warfront Ladder: Top 10</p>
                         {petLadders?.tactical.length
                             ? petLadders.tactical.map((e) => <HolRow me={me} key={`plt-${e.rank}`} rank={e.rank} name={e.name} value={`${e.record.wins}W ${e.record.losses}L`} village={e.village} />)
                             : <p className="hol-empty">No squads ranked yet.</p>}
@@ -438,12 +438,12 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                 )}
                 {tab === "gauntlet" && (
                     <>
-                        <p className="hint" style={{ margin: "0 0 0.5rem" }}><GameArtIcon kind="attack" size={18} />Pet Gauntlet — this week's best runs. Each run is a randomized draft + enemy gauntlet; ranked by rounds cleared, then hearts left. Rewards pay Ryo (server-validated).</p>
-                        <p className="hol-board-label"><GameArtIcon kind="crown" size={18} />Weekly Gauntlet — Top 25{gauntletLb?.weekKey ? ` · ${gauntletLb.weekKey}` : ""}</p>
+                        <p className="hint" style={{ margin: "0 0 0.5rem" }}><GameArtIcon kind="attack" size={18} />Pet Gauntlet: this week's best runs. Each run is a random draft against a gauntlet of enemies, ranked by rounds cleared, then hearts left. Rewards pay Ryo (server-validated).</p>
+                        <p className="hol-board-label"><GameArtIcon kind="crown" size={18} />Weekly Gauntlet: Top 25{gauntletLb?.weekKey ? ` · ${gauntletLb.weekKey}` : ""}</p>
                         {!gauntletLb
                             ? <p className="hol-empty">Loading this week's board…</p>
                             : gauntletLb.rows.length === 0
-                                ? <p className="hol-empty">No runs submitted yet this week — be the first to set the pace.</p>
+                                ? <p className="hol-empty">No runs submitted yet this week.</p>
                                 : gauntletLb.rows.map((e) => (
                                     <HolRow me={me} key={`g-${e.rank}`} rank={e.rank} name={e.name} value={`${e.roundsCleared}/10 rounds`} suffix={` · ${e.heartsLeft}❤`} village={e.village} />
                                 ))}
@@ -451,7 +451,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                 )}
                 {tab === "endless" && (
                     <>
-                        <p className="hol-board-label">Endless Tower — Waves Survived</p>
+                        <p className="hol-board-label">Endless Tower: Waves Survived</p>
                         {sortedTop(c => c.totalEndlessTowerWins ?? 0).map((c, i) => (
                             <HolRow me={me} key={c.name} rank={i+1} name={c.accountName || c.name} value={c.totalEndlessTowerWins ?? 0} suffix=" waves" village={c.village} />
                         ))}
@@ -518,7 +518,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                 )}
                 {tab === "weeklyBoss" && (
                     <>
-                        <p className="hol-board-label">Weekly Boss — Top 25 Damage Dealers</p>
+                        <p className="hol-board-label">Weekly Boss: Top 25 Damage Dealers</p>
                         {!weeklyBossLoaded
                             ? <p className="hol-empty">Loading weekly boss…</p>
                             : weeklyBossError
@@ -633,7 +633,7 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                             ));
                         })()}
                         <p className="hint" style={{ marginTop: 8, fontSize: "0.78rem" }}>
-                            Profession XP keeps accruing past Rank 10 — no more rank rewards, but the leaderboard stays competitive.
+                            Profession XP keeps counting past Rank 10. There are no more rank rewards, but it still counts on the leaderboard.
                         </p>
                     </>
                 )}
@@ -658,8 +658,8 @@ function HallOfLegends({ character, setScreen, playerRoster, onVersionedCharacte
                                     <span style={{ fontSize: ".7rem", color: "#9aa3b2" }}>{new Date(e.ts).toLocaleDateString()}</span>
                                 </div>
                                 <p style={{ margin: "4px 0 0", fontSize: ".78rem", color: "var(--slate-300)" }}>{e.description}</p>
-                                {e.status === "revoked" && <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "var(--red-400)" }}>Revoked{e.correctionNote ? ` — ${e.correctionNote}` : ""}</p>}
-                                {e.status === "corrected" && e.correctionNote && <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "#e6c477" }}>Corrected — {e.correctionNote}</p>}
+                                {e.status === "revoked" && <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "var(--red-400)" }}>Revoked{e.correctionNote ? `: ${e.correctionNote}` : ""}</p>}
+                                {e.status === "corrected" && e.correctionNote && <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "#e6c477" }}>Corrected: {e.correctionNote}</p>}
                             </div>
                         ))
                 )}

@@ -59,13 +59,13 @@ const SHOP_ART = import.meta.glob<{ default: string }>("../assets/coliseum/gaunt
 const gauntletShop = SHOP_ART["../assets/coliseum/gauntlet-shop.webp"]?.default ?? null;
 // The shopkeeper's rotating greeting (deterministic per round → no flicker).
 const NPC_LINES = [
-    "Welcome, challenger! Spend your Valor wisely — the Gauntlet spares no one.",
+    "Welcome, challenger! Spend your Valor wisely. The Gauntlet spares no one.",
     "Fresh recruits and rare relics, straight off the caravan.",
     "One hero won't carry this run. Build a squad.",
-    "Relics rotate each round — give the shelf a reroll if nothing catches your eye.",
+    "Relics rotate each round. Give the shelf a reroll if nothing catches your eye.",
     "Low on hearts? A Field Medic never goes to waste.",
     "Stack your synergies and the board all but wins itself.",
-    "Survive deep enough and the Ryo flows. Now — what'll it be?",
+    "Survive deep enough and the Ryo flows. Now, what'll it be?",
 ];
 
 const ELEMENT_COLOR: Record<string, string> = {
@@ -381,11 +381,11 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                 <h3 style={{ display: "flex", alignItems: "center", gap: 7, margin: 0, font: "800 1.15rem var(--font-display)", color: "#fcd34d" }}><GameArtIcon kind="attack" size={30} /> Pet Gauntlet</h3>
                 <p className="hint" style={{ margin: "4px 0 0" }}>
                     Draft a run-only squad from a <strong style={{ color: "#c4b5fd" }}>randomized</strong> shop, chase element &amp; role synergies, and survive {run.maxRounds} escalating rounds.
-                    Drafted pets vanish when the run ends — but clearing rounds pays <strong style={{ color: "#fcd34d" }}>Ryo</strong> ({ryoSchedule.perRound.toLocaleString()} a round
+                    Drafted pets vanish when the run ends, but clearing rounds pays <strong style={{ color: "#fcd34d" }}>Ryo</strong> ({ryoSchedule.perRound.toLocaleString()} a round
                     and {ryoSchedule.clearBonus.toLocaleString()} for a full clear at your level, on your first three runs a day), and the deepest clears
                     climb the weekly <strong style={{ color: "#c4b5fd" }}>Hall of Legends</strong> board.
-                    {meta && !meta.rewardEligible && <em style={{ color: "#fca5a5" }}> · Daily Ryo cap reached — this run is for the leaderboard.</em>}
-                    {!meta && <em> · Practice run — entry not confirmed. This run has no rewards.</em>}
+                    {meta && !meta.rewardEligible && <em style={{ color: "#fca5a5" }}> · Daily Ryo cap reached. This run only counts for the leaderboard.</em>}
+                    {!meta && <em> · Practice run: entry not confirmed. This run has no rewards.</em>}
                 </p>
             </div>
 
@@ -395,7 +395,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     {Array.from({ length: Math.max(0, run.hearts) }, (_, index) => <GameArtIcon key={`life-${index}`} kind="vitality" size={18} />)}
                     {Array.from({ length: Math.max(0, GAUNTLET_START_HEARTS - run.hearts) }, (_, index) => <span key={`lost-${index}`} style={{ opacity: 0.25, filter: "grayscale(1)" }}><GameArtIcon kind="vitality" size={18} /></span>)}
                 </span>
-                <span title="Valor — the Gauntlet's run-only shop currency (not your Ryo)" style={{ color: "#fcd34d" }}>✦ {run.valor} Valor</span>
+                <span title="Valor: the Gauntlet's run-only shop currency (not your Ryo)" style={{ color: "#fcd34d" }}>✦ {run.valor} Valor</span>
                 <span style={{ color: "#93c5fd" }}>Round {Math.min(run.round, run.maxRounds)} / {run.maxRounds}</span>
                 <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
                     {!over && <button type="button" style={btn("#a855f7")} onClick={() => setShopOpen(true)}><GameArtIcon kind="shop" size={18} /> Shop</button>}
@@ -425,7 +425,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     ) : (
                         reportExpired ? <div role="alert"><p>This report has expired, and no saved reward receipt is available.</p>
                             {meta && <button type="button" onClick={() => { rememberGauntlet(null); setMeta(null); }}>Dismiss expired report</button>}
-                        </div> : !meta ? <p className="hint">Practice run complete — no rewards.</p> : reportError ? <div role="alert">
+                        </div> : !meta ? <p className="hint">Practice run complete. No rewards.</p> : reportError ? <div role="alert">
                             <p>Your Gauntlet result could not be confirmed. Your report is saved for retry.</p>
                             <button type="button" onClick={() => { reportedRef.current = false; setReportError(false); setReportAttempt(value => value + 1); }}>Retry Gauntlet result</button>
                         </div> : <p className="hint" role="status">Tallying the result…</p>
@@ -445,7 +445,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         {synergies.length > 0 ? (
                             <div style={nativePresentationStyle1}>
                                 {synergies.map((s) => (
-                                    <span key={s.def.key} title={`${s.def.flavor} — ${s.tier.note}`} style={{ display: "inline-flex", gap: 5, alignItems: "center", padding: "3px 9px", borderRadius: 999, background: `${s.def.color}22`, border: `1px solid ${s.def.color}`, color: s.def.color, fontWeight: 700, fontSize: "0.74rem" }}>
+                                    <span key={s.def.key} title={`${s.def.flavor}: ${s.tier.note}`} style={{ display: "inline-flex", gap: 5, alignItems: "center", padding: "3px 9px", borderRadius: 999, background: `${s.def.color}22`, border: `1px solid ${s.def.color}`, color: s.def.color, fontWeight: 700, fontSize: "0.74rem" }}>
                                         <GameArtIcon kind={synergyArtKind(s.def.kind, s.def.match)} size={20} />{s.def.label} ×{s.count} <span style={{ opacity: 0.85 }}>· {s.tier.note}</span>
                                     </span>
                                 ))}
@@ -454,17 +454,17 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                             <p className="hint" style={{ margin: "0 0 8px" }}>Draft pets that share an element or role to activate a synergy.</p>
                         )}
                         {run.roster.length === 0
-                            ? <p className="hint">Recruit pets from the shop below to build your squad — then click a pet and a cell to position it here.</p>
+                            ? <p className="hint">Recruit pets from the shop below to build your squad. Then click a pet and a cell to position it here.</p>
                             : (
                                 <div>
-                                    <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.74rem" }}>Click a pet, then a cell on <strong style={{ color: "#93c5fd" }}>your side</strong> (bottom), to position it — this is the board you'll fight on. Your front line meets the enemy's in the middle.</p>
+                                    <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.74rem" }}>Click a pet, then a cell on <strong style={{ color: "#93c5fd" }}>your side</strong> (bottom), to position it. This is the board you'll fight on. Your front line meets the enemy's in the middle.</p>
                                     <details style={{ margin: "0 0 8px", fontSize: "0.72rem" }}>
-                                        <summary style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: "#fcd34d", fontWeight: 700 }}><GameArtIcon kind="attack" size={18} /> How combat works — roles &amp; position</summary>
+                                        <summary style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", color: "#fcd34d", fontWeight: 700 }}><GameArtIcon kind="attack" size={18} /> How combat works: roles &amp; position</summary>
                                         <div style={{ display: "grid", gap: 3, margin: "5px 0 0", padding: "7px 10px", borderRadius: 8, background: "rgba(15,23,42,0.55)", border: "1px solid #334155", color: "#cbd5e1", lineHeight: 1.45 }}>
-                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#7dd3fc" }}><GameArtIcon kind="roleDefender" size={18} /> Defender</span> — a tank in your <strong>front row taunts</strong>: enemy melee must hit it before your squishier pets.</div>
-                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#fca5a5" }}><GameArtIcon kind="roleAssassin" size={18} /> Assassin</span> — <strong>dives the back row</strong>, hunting the enemy <span style={{ color: "#4ade80" }}>Sage</span> (healer) first.</div>
-                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#e6c477" }}><GameArtIcon kind="roleTracker" size={18} /> Tracker</span> — ranged; <strong>snipes the lowest-HP foe</strong> anywhere, and hunts enemy Sages.</div>
-                                            <div><span style={{ color: "#4ade80" }}>✚ Sage</span> — heals &amp; shields your most-wounded pet. Keep it protected — it's a target.</div>
+                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#7dd3fc" }}><GameArtIcon kind="roleDefender" size={18} /> Defender</span>: a tank in your <strong>front row taunts</strong>: enemy melee must hit it before your squishier pets.</div>
+                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#fca5a5" }}><GameArtIcon kind="roleAssassin" size={18} /> Assassin</span>: <strong>dives the back row</strong>, hunting the enemy <span style={{ color: "#4ade80" }}>Sage</span> (healer) first.</div>
+                                            <div><span style={{ display: "inline-flex", alignItems: "center", color: "#e6c477" }}><GameArtIcon kind="roleTracker" size={18} /> Tracker</span>: ranged; <strong>snipes the lowest-HP foe</strong> anywhere, and hunts enemy Sages.</div>
+                                            <div><span style={{ color: "#4ade80" }}>✚ Sage</span>: heals &amp; shields your most-wounded pet. Keep it protected, because enemies target it.</div>
                                             <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, color: "#94a3b8" }}><GameArtIcon kind="mission" size={17} /> <strong>Position:</strong> melee can't reach the back until the front falls. <span style={{ color: "#fcd34d" }}>Front row +12% damage</span>; <span style={{ color: "#7dd3fc" }}>back row takes −18% melee</span> (cover).</div>
                                         </div>
                                     </details>
@@ -520,7 +520,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                                     {synergies.length > 0 && (
                                                         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                                                             {synergies.map((s) => (
-                                                                <span key={s.def.key} title={`${s.def.label} ×${s.count} — ${s.tier.note}`} style={{ display: "inline-flex", gap: 3, alignItems: "center", padding: "1px 6px", borderRadius: 999, background: `${s.def.color}22`, border: `1px solid ${s.def.color}`, color: s.def.color, fontWeight: 700, fontSize: "0.62rem" }}><GameArtIcon kind={synergyArtKind(s.def.kind, s.def.match)} size={16} /> {s.def.label} ×{s.count}</span>
+                                                                <span key={s.def.key} title={`${s.def.label} ×${s.count}: ${s.tier.note}`} style={{ display: "inline-flex", gap: 3, alignItems: "center", padding: "1px 6px", borderRadius: 999, background: `${s.def.color}22`, border: `1px solid ${s.def.color}`, color: s.def.color, fontWeight: 700, fontSize: "0.62rem" }}><GameArtIcon kind={synergyArtKind(s.def.kind, s.def.match)} size={16} /> {s.def.label} ×{s.count}</span>
                                                             ))}
                                                         </div>
                                                     )}
@@ -549,7 +549,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                     <p className="hint" style={{ margin: 0 }}>
                         Next: {enemySquadForRound(run).map((e) => e.name).join(" + ")} ({enemySquadForRound(run)[0]?.rarity}).
                         {run.round >= GAUNTLET_SPIKE_ROUND
-                            ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#f87171" }}><GameArtIcon kind="warning" size={17} /> Elite round — enemies are far tougher from here. Optimize your squad.</strong>
+                            ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#f87171" }}><GameArtIcon kind="warning" size={17} /> Elite round. Enemies are far tougher from here, so tune your squad.</strong>
                             : run.round === GAUNTLET_SPIKE_ROUND - 1
                                 ? <strong style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#e6c477" }}><GameArtIcon kind="warning" size={17} /> The gauntlet hardens next round ({GAUNTLET_SPIKE_ROUND}). Gear up.</strong>
                                 : null}
@@ -565,10 +565,10 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                 <GameArtIcon kind="dice" size={18} /> Reroll ({rerollCost === 0 ? "free" : `${rerollCost}✦`})
                             </button>
                         </div>
-                        <p className="hint" style={{ margin: "0 0 6px" }}>Recruit a pet you already own to <strong style={{ color: "#fcd34d" }}>merge</strong> it — the copy levels up (★) with a stat boost instead of taking a roster slot.</p>
+                        <p className="hint" style={{ margin: "0 0 6px" }}>Recruit a pet you already own to <strong style={{ color: "#fcd34d" }}>merge</strong> it. The copy levels up (★) with a stat boost instead of taking a roster slot.</p>
                         <div style={nativePresentationStyle3}>
                             {run.shop.length === 0
-                                ? <p className="hint">Sold out — reroll for fresh recruits.</p>
+                                ? <p className="hint">Sold out. Reroll for new recruits.</p>
                                 : run.shop.map((offer, i) => {
                                     // Already own this pet? Recruiting MERGES into it (levels it up)
                                     // instead of adding a slot — so a full roster doesn't block it.
@@ -603,7 +603,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                                 <button type="button" onClick={() => setShopOpen(false)} aria-label="Close shop" style={{ position: "absolute", top: 8, right: 10, width: 30, height: 30, borderRadius: 8, border: "1px solid #475569", background: "rgba(15,23,42,0.85)", color: "#e2e8f0", fontWeight: 800, fontSize: "0.9rem", cursor: "pointer" }}>✕</button>
                                 <strong style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#fcd34d", font: "800 1.15rem var(--font-display)", textShadow: "0 2px 6px rgba(0,0,0,0.95)" }}><GameArtIcon kind="shop" size={26} /> The Beastmaster's Bazaar</strong>
                                 <p className="hint" style={{ margin: "4px 0 8px", fontStyle: "italic", color: "#f1e7c6", maxWidth: 460, textShadow: "0 1px 5px rgba(0,0,0,0.95)" }}>“{NPC_LINES[(run.round - 1) % NPC_LINES.length]}”</p>
-                                <span title="Valor — the run-only shop currency (not your Ryo)" style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(252,211,77,0.5)", color: "#fcd34d", fontWeight: 800 }}>✦ {run.valor} Valor</span>
+                                <span title="Valor: the run-only shop currency (not your Ryo)" style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(252,211,77,0.5)", color: "#fcd34d", fontWeight: 800 }}>✦ {run.valor} Valor</span>
                             </div>
                             {/* Scrollable shop body (transparent so the backdrop shows through) */}
                             <div style={{ padding: "6px 18px 18px", display: "grid", gap: "0.9rem", overflowY: "auto" }}>
@@ -647,7 +647,7 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
                         )}
                         <div style={nativePresentationStyle3}>
                             {run.relicShop.length === 0
-                                ? <p className="hint">No relics on offer — reroll to seek new boons.</p>
+                                ? <p className="hint">No relics on offer. Reroll for new ones.</p>
                                 : run.relicShop.map((id) => { const d = relicDef(id); const blocked = run.valor < d.cost; const art = relicArt(id); return (
                                     <div key={id} style={{ border: "1px solid #6d28d9", borderRadius: 10, background: "rgba(30,18,52,0.6)", padding: "8px 10px", width: 170 }}>
                                         <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.84rem", color: "#e9d5ff" }}>

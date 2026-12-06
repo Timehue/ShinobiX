@@ -126,7 +126,7 @@ const SCRIBE_PAGES: ScribePage[] = [
         scene: "She pulls a wrapped deck from the bottom of the satchel. It still smells of press-ink.",
         dialogue: [
             "Which brings me to you. The academies used to hand every graduate a traveler's codex: forty cards, the old teaching set. Mostly commons, a few that aren't. Argue with tradition, not with me.",
-            "Take it. Learn the game at the Card Hall, or off any road gambler brave enough to sit with you. The cards remember ugly days, but they also record who showed up to help.",
+            "Take it. Learn the game at the Card Hall, or off any road gambler brave enough to sit with you. Plenty of those cards are about ugly days. Look for the ones about who came to help.",
         ],
     },
 ];

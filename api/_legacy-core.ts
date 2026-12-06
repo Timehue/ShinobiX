@@ -155,17 +155,17 @@ export function nextTrialKind(stage: number): TrialKind | null {
 // authored surface stays maintainable. Server-authored so the panel, the
 // emissary dialog, and any future VN all speak identical canon. ──────────────
 const KIND_OPENERS: Record<TrialKind, string> = {
-    awaken: 'Choosing a path was the easy part. Now you earn it. This first trial is not about strength. It asks you to do this work again and again, where other people can see you do it.',
+    awaken: 'Choosing a path was the easy part. Now you earn it. Do this work again and again, where other people can see you do it.',
     bind: 'Plenty of shinobi try a path for a season and then drop it. The Binding asks more. Take your path out into the wider world and keep at it until people know you by it.',
-    prove: 'Many shinobi awaken a path. Some bind it. Few prove it. This trial takes steady discipline over a long stretch, not one good day.',
+    prove: 'Plenty of shinobi bind a path and never prove it. This trial takes steady work over a long stretch. One good day will not do it.',
     mythic: 'This is the last thing I will ask of you. After this trial there are no more. What remains is the story people will tell about you, so make this one count.',
 };
 const CATEGORY_CLAUSES: Record<LegacyCategory, string> = {
     ninjutsu: 'Win with your elements again, and let people see how you use them.',
-    genjutsu: 'Work quietly. The best illusions are the ones nobody notices until it is over.',
+    genjutsu: 'Work quietly. Nobody should notice your illusions until the fight is over.',
     taijutsu: 'Scrolls will not teach you this. Expect to take some hits.',
     bukijutsu: 'You already know your weapons. Show everyone else that you do.',
-    pvp: 'Find worthy opponents. Weak ones would make this easy, and easy proves nothing.',
+    pvp: 'Find worthy opponents. Beating weak ones will not count for much.',
     pve: 'The wilds and the deep places are dangerous. Go into them anyway, and come back.',
     village: 'A village runs on work people do every day. Do yours where it gets recorded.',
     support: 'Protect people again. The ones you shield may never know what it cost you. I will.',
@@ -178,8 +178,8 @@ const CATEGORY_CLAUSES: Record<LegacyCategory, string> = {
 const KIND_COMPLETIONS: Record<TrialKind, string> = {
     awaken: 'It is done. Your path is awakened. People have seen what you did, and they have started to call it by its name.',
     bind: 'The Binding holds. People no longer talk about you and your path separately. When they mention one, they mean the other.',
-    prove: 'It is proven now, not just claimed or rumored. The doubters have nothing left to argue, and your title carries real weight.',
-    mythic: 'There is nothing left to test. Your legacy stands at its summit, and the Hall of Legends has already started carving your name. Walk slowly, shinobi. Let people get a good look.',
+    prove: 'It is proven now. The doubters have nothing left to argue, and even they use your title.',
+    mythic: 'There is nothing left to test. Your legacy is complete, and the Hall of Legends has already started carving your name. Walk slowly, shinobi. Let people get a good look.',
 };
 
 /** The Sage's charge when a trial begins — shown by the panel, the emissary,

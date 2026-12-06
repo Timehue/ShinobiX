@@ -43,7 +43,7 @@ export function standingReaction(
             return { line: "“I heard what you did to that broken man. He couldn't help what he was made into.”", peace: false };
         }
         if (has(standings, "goro-spared")) {
-            return { line: "“Word travels — you spared a soul that couldn't save itself. The road is a little kinder for it.”", peace: false };
+            return { line: "“Word gets around. You spared someone who couldn't fight back, and people out here noticed.”", peace: false };
         }
         if (has(standings, "bell-raw")) {
             return { line: "“They say you bore a screaming bell across the wilds and never let it finish. ...Brave, or mad.”", peace: false };

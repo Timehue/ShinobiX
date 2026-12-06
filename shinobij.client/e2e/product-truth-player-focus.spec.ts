@@ -137,7 +137,7 @@ async function installRuntime(page: Page) {
             const baseVersion = Number(rawBaseVersion);
             if (baseVersion !== saveVersion) {
                 return json(route, {
-                    error: "Save conflict — another tab or device wrote first.",
+                    error: "Save conflict: another tab or device wrote first.",
                     currentVersion: saveVersion,
                 }, 409);
             }

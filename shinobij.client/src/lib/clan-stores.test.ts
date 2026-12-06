@@ -99,7 +99,7 @@ describe("clanStoresReadout", () => {
         assert.equal(r.held, "500 rations");
         assert.equal(r.burn, "None while at peace");
         assert.equal(r.cover, null);
-        assert.equal(r.line, "Alpha is at peace — 500 rations stand ready and nothing is drawn. A clan war burns 30 rations a day.");
+        assert.equal(r.line, "Alpha is at peace. 500 rations stand ready and nothing is drawn. A clan war burns 30 rations a day.");
     });
     it("never asserts 0 rations from a figure that was never written", () => {
         const r = clanStoresReadout({ clanName: "Alpha", provisions: undefined, activeWars: 1 });
@@ -120,7 +120,7 @@ describe("clanStoresReadout", () => {
         const r = clanStoresReadout({ clanName: "Alpha", provisions: 12, activeWars: 1, unfedWars: 1 });
         assert.ok(r);
         assert.equal(r.tone, "danger");
-        assert.equal(r.line, "Alpha went unfed today — the war costs 30 rations a day and the stores could not cover it. Cook ration packs at the Noodle Den, then donate them on the Treasury tab.");
+        assert.equal(r.line, "Alpha went unfed today. The war costs 30 rations a day and the stores could not cover it. Cook ration packs at the Noodle Den, then donate them on the Treasury tab.");
     });
     it("cannot report more unfed wars than are running", () => {
         const r = clanStoresReadout({ clanName: "Alpha", provisions: 900, activeWars: 0, unfedWars: 4 });
@@ -133,14 +133,14 @@ describe("clanStoresReadout", () => {
         assert.ok(r);
         assert.equal(r.tone, "warn");
         assert.equal(r.cover, "1 day of war");
-        assert.equal(r.line, `45 rations left against 30 rations a day — under ${CLAN_LOW_RATION_DAYS} days of war. Cook ration packs at the Noodle Den, then donate them on the Treasury tab.`);
+        assert.equal(r.line, `45 rations left against 30 rations a day, under ${CLAN_LOW_RATION_DAYS} days of war. Cook ration packs at the Noodle Den, then donate them on the Treasury tab.`);
     });
     it("reads as a calm status line when the stores are deep", () => {
         const r = clanStoresReadout({ clanName: "Alpha", provisions: 1_240, activeWars: 1 });
         assert.ok(r);
         assert.equal(r.tone, "neutral");
         assert.equal(r.cover, "41 days of war");
-        assert.equal(r.line, "1,240 rations in the clan stores against 30 rations a day — enough for 41 days of war. Rations are drawn from the stores each day.");
+        assert.equal(r.line, "1,240 rations in the clan stores against 30 rations a day, enough for 41 days of war. Rations are drawn from the stores each day.");
     });
     it("confirms today's rations were paid once the pass has fed the war", () => {
         // The FED half of the verdict. It shipped uncounted: the panel filtered
@@ -194,7 +194,7 @@ describe("ration donation gate + copy", () => {
         assert.equal(clanRationDonateBlock(donorWith(0), 0, NOW), "You are not carrying any ration packs. Cook them at the Noodle Den.");
         assert.equal(
             clanRationDonateBlock(donorWith(DAILY_RATION_DONATION_CAP), 5, NOW),
-            "Daily limit reached — 40 rations donated today. The allowance resets at midnight UTC.",
+            "Daily limit reached: 40 rations donated today. The allowance resets at midnight UTC.",
         );
         assert.equal(clanRationDonateBlock(donorWith(0), 5, NOW), null);
     });
@@ -210,8 +210,8 @@ describe("ration donation gate + copy", () => {
         );
     });
     it("confirms the credit and the new total", () => {
-        assert.equal(clanRationCreditLine("Alpha", 12, 1_240), "+12 rations to Alpha's war stores — 1,240 now held.");
-        assert.equal(clanRationCreditLine("Alpha", 1, 1), "+1 ration to Alpha's war stores — 1 now held.");
+        assert.equal(clanRationCreditLine("Alpha", 12, 1_240), "+12 rations to Alpha's war stores. 1,240 now held.");
+        assert.equal(clanRationCreditLine("Alpha", 1, 1), "+1 ration to Alpha's war stores. 1 now held.");
     });
     it("does not claim a stores credit when the server reported none", () => {
         assert.equal(clanRationCreditLine("Alpha", 3, null), "3 ration packs donated to Alpha's treasury.");

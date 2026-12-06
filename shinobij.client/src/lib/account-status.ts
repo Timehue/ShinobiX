@@ -157,5 +157,5 @@ export function useSocialLock(playerName?: string): SocialLock {
 /** The one line of copy every locked surface shows, so they stay consistent. */
 export const SOCIAL_LOCK_TITLE = "Locked for guest characters";
 export const SOCIAL_LOCK_BODY =
-    "This character has no owner yet — it lives only in this browser and cannot be signed back into from anywhere else. "
+    "This character has no owner yet. It lives only in this browser and cannot be signed back into from anywhere else. "
     + "Link a Google account or set a password to make it a real account, and the tavern and messages open up.";

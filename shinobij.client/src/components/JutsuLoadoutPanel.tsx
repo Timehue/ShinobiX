@@ -202,7 +202,7 @@ function SelectedJutsuDetails({
                 <span><small>Cooldown</small><strong>{jutsu.cooldown}</strong></span>
             </div>
             <p className="jutsu-detail-description">{jutsuDetailDescription(jutsu, mastery.level)}</p>
-            <p className="jutsu-detail-target"><strong>{targeting.short}</strong> — {targeting.detail}</p>
+            <p className="jutsu-detail-target"><strong>{targeting.short}:</strong> {targeting.detail}</p>
             <div className="jutsu-detail-effects">
                 <strong>Effects</strong>
                 <p>{describeJutsuEffects(jutsu, mastery.level, lensDiscipline)}</p>
@@ -421,7 +421,7 @@ export function JutsuLoadoutPanel({
                                 <option key={discipline} value={discipline}>{discipline}</option>
                             ))}
                         </select>
-                        <span>Auto follows equipped 60 AP jutsu, then your highest offense. Preview only — combat uses each jutsu's actual discipline.</span>
+                        <span>Auto follows equipped 60 AP jutsu, then your highest offense. This is a preview. Combat uses each jutsu's actual discipline.</span>
                     </div>
 
                     {signature && (
@@ -510,7 +510,7 @@ export function JutsuLoadoutPanel({
                         <span className="jutsu-collection-summary-icon" aria-hidden="true">◫</span>
                         <div>
                             <strong>{equippedCount} of {unlockedSlots} slots equipped</strong>
-                            <small>{loadoutFull ? "Loadout full — manage slots to make room." : "Quick equip fills the next open battle slot."}</small>
+                            <small>{loadoutFull ? "Loadout full. Free up a slot to make room." : "Quick equip fills the next open battle slot."}</small>
                         </div>
                         <button type="button" onClick={() => setWorkspaceTab("loadout")}>Manage loadout</button>
                     </div>

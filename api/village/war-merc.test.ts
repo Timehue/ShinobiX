@@ -423,7 +423,7 @@ describe('treasury ryo on a hire', { concurrency: false }, () => {
         assert.equal(out.body?.error, 'treasury-ryo');
         assert.equal(out.body?.need, 105_000);
         assert.equal(out.body?.have, 100_000);
-        assert.match(String(out.body?.message), /treasury is short — 105,000 ryo/);
+        assert.match(String(out.body?.message), /treasury is short: 105,000 ryo/);
         assert.deepEqual(await record(DEFENDER), before);
         assert.equal(await treasuryRyo(), 100_000);
     });

@@ -99,7 +99,7 @@ export function BountyBoardPanel({
             <div className="menu"><button onClick={() => void submitBounty()} disabled={!canPlaceBounty} title={!canPlaceBounty ? "Jonin rank is required to place a bounty." : undefined}>Place bounty</button></div>
 
             <p className="hint" style={{ marginTop: 10 }}>
-                Active bounties — defeat the target in a duel to claim the pool.
+                Active bounties. Defeat the target in a duel to claim the pool.
             </p>
             {bounties === null ? (
                 <p className="hint">Loading bounties…</p>

@@ -75,7 +75,7 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
         onVersionedCharacter={onVersionedCharacter} onExit={exit} /></Suspense>;
     const label = (id: string | null) => event?.entries.find(e => e.id === id)?.members.map(m => m.name).join(' + ') ?? 'Bye';
     return <section className="tournament-panel summary-box" aria-label="Tournaments">
-        <header><span className="tournament-eyebrow">THE ARENA CHAMPIONSHIP</span><h3>{event?.name ?? 'Tournaments'}</h3><p>Sign up. Face a random opponent. Fight your way through the bracket.</p></header>
+        <header><span className="tournament-eyebrow">THE ARENA CHAMPIONSHIP</span><h3>{event?.name ?? 'Tournaments'}</h3><p>Sign up, get a random opponent, and fight your way through the bracket.</p></header>
         {(error || battleError) && <p role="alert">{error || battleError} <button onClick={() => { setBattleError(''); void refresh(); }}>Refresh</button></p>}
         {!data && !error && <p>Loading tournament board…</p>}
         {data && !event && <p>No tournament is open yet. An administrator can start one from Admin → World Events → Tournaments.</p>}
@@ -97,7 +97,7 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
             </div>}
             {myMatch && <div className="tournament-entry"><strong>Your round {myMatch.round}: {label(myMatch.a)} vs {label(myMatch.b)}</strong>
                 <p>{myMatch.status === 'waiting' ? `Ready check: ${tournamentCountdown(myMatch.readyEndsAt - now)}` : `Round ends in ${tournamentCountdown(myMatch.endsAt - now)}`}</p>
-                {myMatch.status === 'waiting' && <><p>{myMatch.ready.length}/{event.mode === '2v2' ? 4 : 2} players ready. Finish other battles before readying.</p><button disabled={busy || now >= myMatch.readyEndsAt || myMatch.ready.includes(me)} onClick={() => void act({ action: 'ready', eventId: event.id, matchId: myMatch.id })}>{myMatch.ready.includes(me) ? 'Ready — waiting for opponents' : 'Ready for this round'}</button></>}
+                {myMatch.status === 'waiting' && <><p>{myMatch.ready.length}/{event.mode === '2v2' ? 4 : 2} players ready. Finish other battles before readying.</p><button disabled={busy || now >= myMatch.readyEndsAt || myMatch.ready.includes(me)} onClick={() => void act({ action: 'ready', eventId: event.id, matchId: myMatch.id })}>{myMatch.ready.includes(me) ? 'Ready, waiting for opponents' : 'Ready for this round'}</button></>}
                 {myMatch.status === 'active' && <button disabled={opening} onClick={() => void openBattle(myMatch.id)}>Enter tournament match</button>}
             </div>}
             {event.champion && <p className="tournament-winner">Champion · {label(event.champion)}</p>}

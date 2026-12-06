@@ -22,7 +22,7 @@ test("preserved overflow stays visible but cannot begin new reward lifecycles", 
     assert.match(yard, /selectedPetIsOverflow[^\n]+Sanctuary before starting an expedition/);
     assert.match(yard, /Preserved overflow/);
     assert.match(barn, /activeCarriedPetIds\(character\)/);
-    assert.match(barn, /Preserved overflow — move to carried first/);
+    assert.match(barn, /Preserved overflow: move to carried first/);
     assert.match(sanctuary, /Stored companions cannot enter PvE, Beastbound Warfront, Colosseum, training, expeditions, or breeding/);
 
     assert.match(training, /activeTrainingPetIds\(character, pets\)/);

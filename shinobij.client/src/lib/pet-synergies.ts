@@ -64,36 +64,36 @@ const RL = (match: PetRole, label: string, flavor: string, tiers: SynergyTier[])
  * at the shallow tier — the core drafting tension.
  */
 export const SYNERGY_DEFS: SynergyDef[] = [
-    EL("Fire", "Ember Pack", "🔥", "#fb923c", "Fire pets fight with fury — raw attack.", [
+    EL("Fire", "Ember Pack", "🔥", "#fb923c", "Fire pets fight with fury and hit harder.", [
         { count: 2, bonus: { attack: 0.12 }, note: "+12% attack" },
         { count: 4, bonus: { attack: 0.28 }, note: "+28% attack" },
     ]),
-    EL("Water", "Tidal Bond", "💧", "#38bdf8", "Water pets endure — they flow and outlast.", [
+    EL("Water", "Tidal Bond", "💧", "#38bdf8", "Water pets endure and outlast their foes.", [
         { count: 2, bonus: { hp: 0.14 }, note: "+14% max HP" },
         { count: 4, bonus: { hp: 0.32 }, note: "+32% max HP" },
     ]),
-    EL("Wind", "Galeforce", "🌪️", "#5eead4", "Wind pets are quick — they strike first.", [
+    EL("Wind", "Galeforce", "🌪️", "#5eead4", "Wind pets are quick and strike first.", [
         { count: 2, bonus: { speed: 0.16 }, note: "+16% speed" },
         { count: 4, bonus: { speed: 0.36 }, note: "+36% speed" },
     ]),
-    EL("Lightning", "Storm Surge", "⚡", "#facc15", "Lightning pets burst — fast, hard hits.", [
+    EL("Lightning", "Storm Surge", "⚡", "#facc15", "Lightning pets hit fast and hard.", [
         { count: 2, bonus: { attack: 0.10, speed: 0.08 }, note: "+10% attack, +8% speed" },
         { count: 4, bonus: { attack: 0.22, speed: 0.18 }, note: "+22% attack, +18% speed" },
     ]),
-    EL("Earth", "Bulwark", "⛰️", "#a3a380", "Earth pets hold the line — heavy defense.", [
+    EL("Earth", "Bulwark", "⛰️", "#a3a380", "Earth pets hold the line with heavy defense.", [
         { count: 2, bonus: { defense: 0.16 }, note: "+16% defense" },
         { count: 4, bonus: { defense: 0.36 }, note: "+36% defense" },
     ]),
-    RL("defender", "Phalanx", "Defenders anchor the squad — tougher all round.", [
+    RL("defender", "Phalanx", "Defenders make the whole squad tougher.", [
         { count: 2, bonus: { defense: 0.15, hp: 0.10 }, note: "+15% defense, +10% HP" },
     ]),
-    RL("assassin", "Ambush", "Assassins pile on — sharper killing power.", [
+    RL("assassin", "Ambush", "Assassins pile on and finish foes faster.", [
         { count: 2, bonus: { attack: 0.16 }, note: "+16% attack" },
     ]),
-    RL("sage", "Communion", "Sages sustain the squad — extra vitality.", [
+    RL("sage", "Communion", "Sages give the squad extra health.", [
         { count: 2, bonus: { hp: 0.13 }, note: "+13% max HP" },
     ]),
-    RL("tracker", "Pack Hunt", "Trackers run their quarry down — extra speed.", [
+    RL("tracker", "Pack Hunt", "Trackers run their quarry down with extra speed.", [
         { count: 2, bonus: { speed: 0.13 }, note: "+13% speed" },
     ]),
 ];

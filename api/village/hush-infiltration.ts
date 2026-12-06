@@ -276,7 +276,7 @@ async function doStart(req: VercelRequest, res: VercelResponse, identity: Identi
         const hushSlug = await pickHushDefender(targetVillage, appointees);
         const snapshot = hushSlug ? await getOrSealHushSnapshot(targetVillage, hushSlug) : null;
         if (!hushSlug || !snapshot) {
-            return { status: 409 as const, body: { error: 'No defending Anbu could be prepared — try again shortly.' } };
+            return { status: 409 as const, body: { error: 'No defending Anbu could be prepared. Try again shortly.' } };
         }
 
         const runId = `infil-${randomUUID().replace(/-/g, '')}`;
@@ -440,7 +440,7 @@ async function doReportLocked(res: VercelResponse, identity: Identity, playerNam
         if (out.error === 'no-save') return res.status(404).json({ error: 'Your save was not found.' });
         return res.status(503).json({
             ok: false,
-            error: 'The raid succeeded but the reward could not be saved. An admin can reconcile it — please do not retry.',
+            error: 'The raid succeeded but the reward could not be saved. An admin can reconcile it. Please do not retry.',
         });
     }
     const settledAt = Date.now();

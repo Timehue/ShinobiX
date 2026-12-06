@@ -36,11 +36,11 @@ function ParentPicker({ label, value, character, other, onChange, sharedImages }
 }) {
     const carriedIds = new Set(activeCarriedPetIds(character));
     return <label className="breeding-parent-picker"><span>{label}</span><select value={value} onChange={(event) => onChange(event.target.value)}><option value="">Choose a companion</option>{character.pets.map((pet) => {
-        const blocker = carriedIds.has(pet.id) ? clientPetBreedingBlocker(character, pet) : "Preserved overflow — move to carried first";
+        const blocker = carriedIds.has(pet.id) ? clientPetBreedingBlocker(character, pet) : "Preserved overflow: move to carried first";
         const mismatch = other && other.id !== pet.id && other.element !== pet.element;
         const duplicate = other?.id === pet.id;
         const reason = blocker || (duplicate ? "Already selected" : mismatch ? `Needs ${other.element}` : "");
-        return <option key={pet.id} value={pet.id} disabled={Boolean(reason)}>{petDisplayName(pet)} · {pet.element ?? "None"} · {pet.breedingUsesRemaining ?? 0} uses{reason ? ` — ${reason}` : ""}</option>;
+        return <option key={pet.id} value={pet.id} disabled={Boolean(reason)}>{petDisplayName(pet)} · {pet.element ?? "None"} · {pet.breedingUsesRemaining ?? 0} uses{reason ? ` (${reason})` : ""}</option>;
     })}</select>{value && (() => { const pet = character.pets.find((entry) => entry.id === value); return pet ? <span className={`breeding-parent-preview companion-card rarity-${pet.rarity} ${petVisualVariantClass(pet)}`}><CompanionIdentity pet={pet} sharedImages={sharedImages} compact /><small>{pet.breedingUsesRemaining}/{pet.breedingUsesMax} breeding uses</small></span> : null; })()}</label>;
 }
 

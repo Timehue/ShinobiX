@@ -2240,7 +2240,7 @@ export default function App() {
             // for stale/pre-session-creation clients. A "defense win" in the
             // local sim used to grant honor seals + kill counters from a
             // client-decided outcome; drop the challenge instead of routing.
-            alert(`${incoming.challenger?.name ?? "Someone"} tried to attack you but their client is out of date — ask them to reload.`);
+            alert(`${incoming.challenger?.name ?? "Someone"} tried to attack you but their client is out of date. Ask them to reload.`);
         }
     }, [duelChallenges, character?.name, isTraveling]);
 
@@ -2951,7 +2951,7 @@ export default function App() {
         // before the game does.
         const googleRestoreBackstop = window.setTimeout(() => {
             if (cancelled) return;
-            setGoogleNotice("Google sign-in is taking longer than expected. You can log in below — or try Google again.");
+            setGoogleNotice("Google sign-in is taking longer than expected. You can log in below or try Google again.");
             setRestoringSession(false);
         }, 20_000);
         void finishGoogleRedirect(googleRedirect, {
@@ -3772,7 +3772,7 @@ export default function App() {
         } catch (err) {
             if (!createLoad.isCurrent()) return;
             console.error("[createPlayerAccount] first save failed", err);
-            alert("Your character was created, but the first save to the server didn't go through. Keep this tab open — it will retry automatically. Don't refresh yet, or your new character could be lost.");
+            alert("Your character was created, but the first save to the server didn't go through. Keep this tab open. It will retry automatically. Don't refresh yet, or your new character could be lost.");
         }
         void pullSharedAdminContent(createLoad);
     }
@@ -4280,7 +4280,7 @@ export default function App() {
         }
         // Lock: cannot leave hospital while still admitted
         if (isHospitalNavigationBlocked(!!(authoritativeCharacter ?? character)?.hospitalized, screen, nextScreen)) {
-            alert("You're still admitted — pay the discharge fee to be released now, or wait for the free check-out timer.");
+            alert("You're still admitted. Pay the discharge fee to be released now, or wait for the free check-out timer.");
             return false;
         }
         if (isTraveling || homeVillageTravel.isBusy()) return false;
@@ -4703,7 +4703,7 @@ export default function App() {
         // a random ambush firing before the boss tile. The player still sees
         // the boss fight + the shrine-cleared modal on win.
         if (sealed?.kind === "boss" || (!sealed && (hollowGateRun?.floor ?? 1) >= hollowGateRunMaxFloor(hollowGateRun))) {
-            pushHollowGateLog(`The corridor itself tears open — ${hollowGateBossDisplayName(hollowGateRun)} steps through the seal!`);
+            pushHollowGateLog(`The corridor tears open, and ${hollowGateBossDisplayName(hollowGateRun)} steps through the seal!`);
             void startHollowGateBattle({ isBoss: true, nodeId: sealed?.nodeId ?? `floor:${hollowGateRun?.floor ?? 1}:ambush:boss-threat` });
             return;
         }
@@ -5134,7 +5134,7 @@ export default function App() {
                                 Restoring {bootAccountName || "your session"}…
                             </p>
                         </div>
-                        <p className="start-hint">Reconnecting to your save — this only takes a moment.</p>
+                        <p className="start-hint">Reconnecting to your save. This only takes a moment.</p>
                     </div>
                 )}
                 {/* Phase 1.3: while an optimistic hub paint reconciles with the
@@ -5168,7 +5168,7 @@ export default function App() {
                         onContinueAs={continueRememberedAccount}
                         googleSignup={googleSignup}
                         initialName={restoreFailed ? bootAccountName : ""}
-                        notice={googleNotice || (restoreFailed ? "Your session timed out — log back in to restore your save. No progress is lost." : "")}
+                        notice={googleNotice || (restoreFailed ? "Your session timed out. Log back in to restore your save. No progress is lost." : "")}
                         onAdmin={() => {
                             // The dedicated admin screen requires direct entry;
                             // never shuttle this credential through storage.

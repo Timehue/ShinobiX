@@ -173,7 +173,7 @@ test('intelPlateViewFor: an enemy scout report is a SENTENCE per tier, never a r
         },
     });
     assert.deepEqual(intelPlateViewFor(7, 'Moonshadow Village', 'Moonshadow Village', CAPS, spied, NOW)?.scoutedByLines, [
-        'Frostfang has infiltrated this sector — they know your garrison and your structures.',
+        'Frostfang has infiltrated this sector. They know your garrison and your structures.',
         'Sunscar has mapped this sector.',
         'Ashenleaf has scouted this sector.',
     ]);

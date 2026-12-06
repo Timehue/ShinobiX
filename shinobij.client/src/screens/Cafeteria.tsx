@@ -129,7 +129,7 @@ export function Cafeteria({
         const cookedToday = res.dailyCooked ?? rationsCookedToday(res.character);
         const cap = res.dailyCap ?? DAILY_RATION_COOK_CAP;
         gameToast(
-            `Cooked ${cooked} rations — ${cookedToday}/${cap} today. Donate them at the Town Hall.`,
+            `Cooked ${cooked} rations (${cookedToday}/${cap} today). Donate them at the Town Hall.`,
             { kind: "success" },
         );
     }
@@ -143,7 +143,7 @@ export function Cafeteria({
                 facility="cafeteria"
                 eyebrow={settlement ?? `${character.village} · Commons`} backLabel={settlement}
                 title="Noodle Den"
-                description="Hot food, fast recovery, and a place to reset before the next mission."
+                description="Buy a meal to recover between missions."
                 onBack={onBack}
                 metrics={[
                     { label: "Wallet", value: `${character.ryo.toLocaleString()} ryo` },

@@ -311,7 +311,7 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
             {tab === "clanBattles" && <ClanBattlesTab character={character} playerRoster={playerRoster} setScreen={setScreen} launchClanWarBattle={launchClanWarBattle} />}
 
             {tab === "kage" && <section className="council-section">
-                <h3 className="council-section-title"><GiCrown style={SCH_ICON} />Kage Records — All Villages</h3>
+                <h3 className="council-section-title"><GiCrown style={SCH_ICON} />Kage Records: All Villages</h3>
                 {kageLoad === "loading" && <p className="council-empty" role="status">Reading the Kage register…</p>}
                 {kageLoad === "error" && <p className="council-empty council-kage-warning" role="status">
                     The Kage register could not be reached, so this page cannot say whether your village's seat is held or open. Reopen this tab to try again.
@@ -338,7 +338,7 @@ export function ShinobiCouncilHall({ character, setScreen, playerRoster, launchC
                                         <li key={b.id}>{b.label}{b.detail ? <span className="council-claim-req-detail"> ({b.detail})</span> : null}</li>
                                     ))}
                                 </ul>
-                                <p className="council-claim-note">No ryo is staked on an empty seat — only these.</p>
+                                <p className="council-claim-note">No ryo is staked on an empty seat. You only need what's listed above.</p>
                             </div>}
                     </div>
                 </div>}

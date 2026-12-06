@@ -32,14 +32,14 @@ export type WfDoctrine = "none" | "vanguard" | "bulwark" | "zealot" | "warden-pa
 export type WfBuyPolicy = "off" | "balanced" | "offense" | "defense";
 
 export const WF_DOCTRINES: ReadonlyArray<{ id: WfDoctrine; icon: string; label: string; desc: string }> = [
-    { id: "vanguard", icon: "\u2694", label: "Vanguard", desc: "+8% attack — claim the first duel" },
-    { id: "bulwark", icon: "\ud83d\udee1", label: "Bulwark", desc: "+12% HP — hold an outnumbered causeway" },
-    { id: "zealot", icon: "\ud83d\udca8", label: "Zealot", desc: "+10% speed — reach pets and towers sooner" },
+    { id: "vanguard", icon: "\u2694", label: "Vanguard", desc: "+8% attack to win the first duel" },
+    { id: "bulwark", icon: "\ud83d\udee1", label: "Bulwark", desc: "+12% HP to hold a causeway when outnumbered" },
+    { id: "zealot", icon: "\ud83d\udca8", label: "Zealot", desc: "+10% speed to reach pets and towers sooner" },
     { id: "warden-pact", icon: "\ud83e\udd1d", label: "Warden’s Pact", desc: "summon at 85 Favor; Warden lasts longer and sieges harder" },
 ];
 
 export const WF_STANCES: ReadonlyArray<{ id: WfStance; icon: string; label: string; desc: string }> = [
-    { id: "balanced", icon: "△", label: "Triune Formation", desc: "No modifier — repair the lane that needs you." },
+    { id: "balanced", icon: "△", label: "Triune Formation", desc: "No modifier. Go wherever a lane needs help." },
     { id: "siege", icon: "🏰", label: "Siege Line", desc: "+10% tower damage, −5% pet damage." },
     { id: "jungle", icon: "◆", label: "Oathseekers", desc: "+20% Warden Favor generation." },
     { id: "headhunt", icon: "🗡", label: "Blood Hunt", desc: "+8% pet damage, −10% tower damage." },

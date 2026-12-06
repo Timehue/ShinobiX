@@ -23,7 +23,7 @@ const buildingPurpose: Readonly<Record<string, string>> = {
 
 const serviceCopy:Record<BuildingService,readonly[string,string]>={
     reception:['Public counter','Speak to the duty keeper, read the local orders and ask about the guarded interior.'],
-    tea:['Tea and rest','For 30 ryo, settle beside the kettle while the host pours. A quiet rest restores HP, chakra and stamina as a small meal would. The guest book remembers returning travelers.'],
+    tea:['Tea and rest','For 30 ryo, settle beside the kettle while the host pours. A quiet rest restores HP, chakra and stamina as a small meal would. Returning travelers find their names in the guest book.'],
     survey:['Chronicle field investigation','Examine three reachable evidence points, then record the supported account with the keeper.'],
     repair:['Public shelter repairs','Supply ore, hunting materials, fish and harvested materials, then complete three work steps. Materials are reserved until completion or cancellation.'],
     courier:['Sealed relay delivery','Carry an entrusted pouch through two named relay counters using the connected roads.'],

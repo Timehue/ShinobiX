@@ -86,7 +86,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }));
         } catch (e) {
             console.error('[bank/claim-interest] credit failed', e);
-            return reply(503, { error: 'Could not claim bank interest — please retry.', ...villageTaxEcho(villageTax) });
+            return reply(503, { error: 'Could not claim bank interest. Please retry.', ...villageTaxEcho(villageTax) });
         }
 
         // Refusals after the assessment still echo it (its day stamp moved the

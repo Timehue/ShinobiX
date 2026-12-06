@@ -41,7 +41,7 @@ describe('structure upgrade copy', () => {
             name: 'Supply Depot', reportedLevel: undefined, knownCurrentLevel: 5,
             materialsSpent: 400, remainingMaterials: 1250,
         });
-        assert.equal(withMaterials, 'Supply Depot raised to L6 — 400 materials spent (1,250 left).');
+        assert.equal(withMaterials, 'Supply Depot raised to L6. 400 materials spent (1,250 left).');
         assert.doesNotMatch(withMaterials, /\?/);
         assert.doesNotMatch(withMaterials, /material points|craft points|\bpts\b|supplies/i);
     });
@@ -78,7 +78,7 @@ describe('War Resources affordability', () => {
 describe('garrison-feed copy', () => {
     it('says who is feeding what, not "on"/"off"', () => {
         assert.equal(garrisonFeedStatusLine({ feeding: true, sector: 12 }), 'Your Kage is feeding the Sector 12 garrison.');
-        assert.equal(garrisonFeedStatusLine({ feeding: false, sector: 12 }), 'Nobody is feeding this garrison — your Kage or Anbu can.');
+        assert.equal(garrisonFeedStatusLine({ feeding: false, sector: 12 }), 'Nobody is feeding this garrison. Your Kage or Anbu can.');
         for (const feeding of [true, false]) {
             assert.doesNotMatch(garrisonFeedStatusLine({ feeding, sector: 3 }), /feed: (on|off)/i);
         }
@@ -147,7 +147,7 @@ describe('stores meaning + depot note', () => {
 
 describe('error stickiness (the poll must not eat a refusal)', () => {
     it('keeps an action error through refreshes until the next action', () => {
-        const failed = warMapErrorAfterAction('The treasury is short — 800 Honor Seals needed.');
+        const failed = warMapErrorAfterAction('The treasury is short: 800 Honor Seals needed.');
         assert.equal(failed.sticky, true);
         // Fifteen seconds later the poll succeeds — the refusal stays put.
         assert.deepEqual(warMapErrorAfterRefresh(failed, ''), failed);

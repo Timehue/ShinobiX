@@ -114,7 +114,7 @@ export function SectorShrineStandee({ shrine, tier, onOpen }: {
             className={`sector-shrine-standee shrine-tier-${tier} shrine-theme-${shrine.theme}`}
             style={{ left: `${shrine.left}%`, top: `${shrine.top}%` }}
             onClick={onOpen}
-            title={`${shrine.name} — ${tierName(tier)}. Make an offering?`}
+            title={`${shrine.name} (${tierName(tier)}). Make an offering?`}
         >
             <img src={`/landmarks/shrine-${shrine.id}.webp`} alt="" draggable={false} />
             <span className="sector-shrine-standee-name">{shrine.name.replace(/ Shrine$/, "")}</span>
@@ -322,7 +322,7 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
                         <div className="sector-traces-board">
                             <h4>This week's offerings · {shrine.weekTotal.toLocaleString()} ryo</h4>
                             {shrine.topWeek.length === 0
-                                ? <p className="sector-empty-note">No offerings yet this week — be the first.</p>
+                                ? <p className="sector-empty-note">No offerings yet this week.</p>
                                 : shrine.topWeek.map((o, i) => (
                                     <p key={o.name} className="sector-traces-board-row">
                                         <span>{i < 3 ? <GameArtIcon kind="crown" size={16} /> : "·"} {o.name}</span>
@@ -350,14 +350,14 @@ export function SectorTracesModal({ state, traces, playerName, playerRyo, sector
                                 </button>
                             </div>
                         </div>
-                        {!sectorIsCurrent && <p className="sector-empty-note">You are scouting from afar — travel here to make an offering.</p>}
+                        {!sectorIsCurrent && <p className="sector-empty-note">You are scouting from afar. Travel here to make an offering.</p>}
                         <p className="sector-traces-ryo">On hand: {playerRyo.toLocaleString()} ryo</p>
                     </>
                 ) : (
                     <>
                         <header className="sector-traces-head">
                             <div>
-                                <h3>Trail signs — Sector {traces.sector}</h3>
+                                <h3>Trail signs in Sector {traces.sector}</h3>
                                 <p className="sector-traces-sub">{traces.footfallToday > 0 ? `${traces.footfallToday} shinobi passed through today.` : "No arrivals logged today."} Signs fade after three days.</p>
                             </div>
                         </header>

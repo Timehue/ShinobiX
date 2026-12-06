@@ -14,19 +14,19 @@ const HOME_SECTION_HERO: Record<PetHomeContentTab, { kicker: string; title: stri
     collection: {
         kicker: "Companion Home · Collection",
         title: "Your Companions",
-        description: "Browse every bond you've forged and choose who joins your next journey.",
+        description: "Browse all your pets and choose which ones you carry.",
         art: homeArt,
     },
     sanctuary: {
         kicker: "Companion Home · Sanctuary",
         title: "A Place to Rest",
-        description: "Keep cherished companions safe while you shape your carried roster.",
+        description: "Store pets you aren't carrying so they stay safe.",
         art: sanctuaryArt,
     },
     breeding: {
         kicker: "Companion Home · Hatchery",
         title: "A New Generation",
-        description: "Choose two companions and begin the next chapter of their bloodline.",
+        description: "Pick two pets to breed a new one.",
         art: hatcheryArt,
     },
 };

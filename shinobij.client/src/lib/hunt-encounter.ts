@@ -80,7 +80,7 @@ export function huntOpeningFor(quality: number, beastName: string): HuntOpening 
         return {
             tier,
             kicker: "Enraged",
-            prose: `${beastName} heard you coming a long way off. It is not running — it chose this ground.`,
+            prose: `${beastName} heard you coming a long way off. It isn't running. It chose this ground.`,
             effect: `${beastName} fights with +${HUNT_ENRAGED_STAT_BONUS} to every stat.`,
         };
     }
@@ -192,7 +192,7 @@ const SIGNS: readonly HuntSign[] = [
     {
         id: "fork",
         kicker: "The trail forks",
-        prose: "Two sets of tracks leave the streambed. One is deep, dragging, and favours a side. The other is light and even — and there are several of them.",
+        prose: "Two sets of tracks leave the streambed. One is deep, dragging, and favours a side. The other is light and even, and there are several of them.",
         choices: [
             // A readable skill-check, not a coin flip: the prose states the tell
             // (deep, dragging, favouring a side = weight and a bad leg). Reading it

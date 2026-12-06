@@ -46,7 +46,7 @@ export function autoPassAfkHumans(session: TowerSession, now: number): boolean {
     while (session.status === 'active' && guard++ < session.actors.length + 4) {
         if (!isAfkHumanTurnDue(session, now)) break;
         const actor = activeActor(session)!;
-        session.log.push(`${actor.name} was away — their turn passed.`);
+        session.log.push(`${actor.name} was away, so their turn passed.`);
         endTurn(session, floor);
         runAiUntilHuman(session, floor, rng);                       // advance past AI to the next human
         session.turnStartedAt = now;                                // fresh window for the next human

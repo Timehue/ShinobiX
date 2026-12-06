@@ -59,7 +59,7 @@ function describe(invitation: TowerPartyInvitationView): string {
     const where = invitation.binding.mode === "spire"
         ? `Spire tier ${invitation.binding.ascensionTier}`
         : `floor ${invitation.binding.floor}`;
-    return `${host} invited you to a Battle Towers party — ${where}. Open Battle Towers to accept.`;
+    return `${host} invited you to a Battle Towers party (${where}). Open Battle Towers to accept.`;
 }
 
 /** In flight guard: the heartbeat beats every second and must never stack fetches. */

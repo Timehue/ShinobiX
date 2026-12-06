@@ -305,8 +305,8 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                         </div>
                         <p style={{ fontSize: "0.78rem", color: "var(--text-dim)", margin: "4px 0 8px" }}>
                             {composeMode === "pet2v2"
-                                ? `2v2 modes open a send queue — a clanmate has to join from Your Queued Challenges below before ${enemyClan} sees it.`
-                                : `${enemyClan} will see your clan but not the specific challenger until they accept. Challenges expire in 1h — ignored ones cost the defender ${5} HP.`}
+                                ? `2v2 modes open a send queue. A clanmate has to join from Your Queued Challenges below before ${enemyClan} sees it.`
+                                : `${enemyClan} will see your clan but not the specific challenger until they accept. Challenges expire in 1h, and ignored ones cost the defender ${5} HP.`}
                         </p>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                             <select value={composeMode} onChange={e => setComposeMode(e.target.value as CwChallengeMode)} style={{ padding: "0.35rem" }} disabled={busy}>
@@ -474,7 +474,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                             <div style={{ background: "#1f1606", border: "1px solid #e6c477", borderRadius: 6, padding: "0.8rem", marginBottom: "1rem" }}>
                             <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#e6c477" }}><GameArtIcon kind="attack" size={20} /> Your Active Battles ({myActive.length})</strong>
                                 <p style={{ fontSize: "0.78rem", color: "#fef3c7", margin: "4px 0 8px" }}>
-                                    When a challenge is accepted, both clients are <strong>auto-pulled</strong> into the matching battle screen — no buttons to click. The win &amp; loss handlers post the result to the server when the fight ends, the opposing client's report confirms it, and damage applies. If you navigated away, use <em>Re-launch</em> below to jump back in.
+                                    When a challenge is accepted, both clients are <strong>auto-pulled</strong> into the matching battle screen. There are no buttons to click. The win &amp; loss handlers post the result to the server when the fight ends, the opposing client's report confirms it, and damage applies. If you navigated away, use <em>Re-launch</em> below to jump back in.
                                 </p>
                                 {myActive.map(ch => {
                                     const fromSide = (ch.fromPlayer ?? "").toLowerCase() === character.name.toLowerCase()
@@ -512,8 +512,8 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                             {hasTentative && (
                                                 <div style={{ background: "#0f1a2a", border: "1px solid var(--blue-400)", borderRadius: 4, padding: "0.4rem 0.6rem", marginBottom: 6, fontSize: "0.82rem" }}>
                                                     {iAmTentative
-                                                        ? <span style={{ color: "#e6c477" }}><GameArtIcon kind="mission" size={16} /> Your tentative report (<strong>{tentativeLabel}</strong>) is awaiting opposing-side confirmation. {tentativeStale ? "Window elapsed — click any button below to auto-confirm." : `${tentativeMins}m remaining.`}</span>
-                                                        : <span style={{ color: "#a7f3d0" }}><GameArtIcon kind="mission" size={16} /> Opposing side reported <strong>{tentativeLabel}</strong>. {tentativeStale ? "Window elapsed — clicking below will auto-confirm." : `Confirm to apply damage, or dispute to record a draw. ${tentativeMins}m remaining.`}</span>}
+                                                        ? <span style={{ color: "#e6c477" }}><GameArtIcon kind="mission" size={16} /> Your tentative report (<strong>{tentativeLabel}</strong>) is awaiting opposing-side confirmation. {tentativeStale ? "Time is up. Click any button below to auto-confirm." : `${tentativeMins}m remaining.`}</span>
+                                                        : <span style={{ color: "#a7f3d0" }}><GameArtIcon kind="mission" size={16} /> Opposing side reported <strong>{tentativeLabel}</strong>. {tentativeStale ? "Time is up. Clicking below will auto-confirm." : `Confirm to apply damage, or dispute to record a draw. ${tentativeMins}m remaining.`}</span>}
                                                 </div>
                                             )}
                                             {/* No manual reporting. PvP win/loss handlers + the
@@ -572,7 +572,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     {busy ? "Declaring…" : <><GameArtIcon kind="attack" size={18} /> Declare Clan War</>}
                                 </button>
                             </div>
-                            {eligibleTargets.length === 0 && <p style={{ fontSize: "0.78rem", color: "var(--text-dim)", marginTop: 6 }}>No eligible clans right now — all known clans are already in wars or unavailable.</p>}
+                            {eligibleTargets.length === 0 && <p style={{ fontSize: "0.78rem", color: "var(--text-dim)", marginTop: 6 }}>No eligible clans right now. Every known clan is already at war or unavailable.</p>}
                         </>
                     ) : (
                         <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontStyle: "italic" }}>Only your Clan Founder / Leader / Officer can declare a clan war.</p>

@@ -104,11 +104,11 @@ export function Professions({
             </div>
 
             <p className="hint" style={{ marginTop: 0 }}>
-                At <strong>Level {PROFESSION_UNLOCK_LEVEL}</strong>, the village elder summons you to choose a profession — a
-                path that shapes how you grow. From level {PROFESSION_CHANGE_LEVEL}, changes require a {PROFESSION_CHANGE_APPROVAL_NAME} from the Grand Marketplace and reset profession rank, XP, and mastery. Read each one below.
+                At <strong>Level {PROFESSION_UNLOCK_LEVEL}</strong>, the village elder summons you to choose a profession. It
+                changes how you grow. From level {PROFESSION_CHANGE_LEVEL}, changes require a {PROFESSION_CHANGE_APPROVAL_NAME} from the Grand Marketplace and reset profession rank, XP, and mastery. Read each one below.
                 {eligible
                     ? " You're ready: the elder will call on you to choose."
-                    : ` You're Level ${character.level} — keep training to unlock the choice.`}
+                    : ` You're Level ${character.level}. Keep training to unlock the choice.`}
             </p>
 
             <div className="profession-overview-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14, marginTop: "1rem" }}>

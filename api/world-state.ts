@@ -1564,7 +1564,7 @@ async function applyVillageWarMissionToken(args: {
     }
     if (warIsPending(existing)) {
         const minsLeft = Math.max(1, Math.ceil(((existing.pendingUntil ?? 0) - now) / 60_000));
-        return { status: 409, body: { error: `War is still pending — fighting begins in ${minsLeft} min.` } };
+        return { status: 409, body: { error: `War is still pending. Fighting begins in ${minsLeft} min.` } };
     }
     const tokenKey = warMissionTokenKey(tokenId);
     const token = normalizeWarMissionToken(await kv.get<Partial<WarMissionToken>>(tokenKey));
@@ -2960,7 +2960,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                     const sieges = await activeSectorWarsForVillage(v, Date.now(), { strict: true });
                                     if (sieges.length) {
                                         await releaseVillageWarReservations(kv, reservationPlan, 'claim-conflict', mutationNow);
-                                        return { status: 409 as const, body: { error: `${v} has ${sieges.length} active sector war${sieges.length === 1 ? '' : 's'}. Sector wars and a village war cannot run at the same time — finish or call them off first.` } };
+                                        return { status: 409 as const, body: { error: `${v} has ${sieges.length} active sector war${sieges.length === 1 ? '' : 's'}. Sector wars and a village war cannot run at the same time. Finish or call them off first.` } };
                                     }
                                 }
 
@@ -3100,7 +3100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Lock contention on a fail-closed path is an ordinary, retryable
             // outcome (two writers on one war or sector), not a server fault.
             if (err instanceof LockContendedError) {
-                return res.status(503).json({ error: 'That war is busy right now — try again in a moment.' });
+                return res.status(503).json({ error: 'That war is busy right now. Try again in a moment.' });
             }
             console.error('[world-state]', err);
             return res.status(500).json({ error: 'Internal server error.' });

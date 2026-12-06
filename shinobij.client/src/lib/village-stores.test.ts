@@ -326,7 +326,7 @@ test('the Town Hall stores rows, supply log and vacant-seat path hold their shap
     assert.match(townHall, /className="town-stores-log"/);
     assert.doesNotMatch(townHall, /style=\{\{ margin: "0 0 0\.75rem", paddingLeft: "1\.1rem" \}\}/, 'the inline list style moved to a class');
     // 7b: the vacant seat names where to claim it, and gets there.
-    assert.match(townHall, /The seat stands empty — claim it at the Shinobi Council Hall\./);
+    assert.match(townHall, /The seat stands empty\. Claim it at the Shinobi Council Hall\./);
     assert.match(townHall, /onClick=\{\(\) => setScreen\("shinobiCouncil"\)\}/);
     // C3: routine success is a toast, not a modal.
     assert.match(townHall, /gameToast\(\s*credit \?/);

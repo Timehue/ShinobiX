@@ -111,11 +111,11 @@ const HAZARD_ESCALATING_TIER = 19;// Rising Inferno — a central blaze whose bi
 //    than base at the very lowest tiers — fine, those floors are trivial anyway.
 export type SpireWeeklyBlessing = { id: string; name: string; blurb: string; icon: string; modifier: TowerModifier };
 export const SPIRE_WEEKLY_BLESSINGS: readonly SpireWeeklyBlessing[] = [
-    { id: 'vigor',    name: 'Ancestral Vigor',      icon: '⏳', blurb: '+3 rounds on every floor — more time to out-think the boss.',        modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing — Ancestral Vigor (+3 rounds)' } },
-    { id: 'falter',   name: 'Faltering Foes',       icon: '🛡️', blurb: '+3 rounds; enemies deal 12% less damage this week.',                 modifier: { kind: 'dmg',      value: -0.12, label: '✨ Blessing — Faltering Foes (+3 rounds, foes −12% damage)' } },
-    { id: 'trial',    name: 'Extended Trial',       icon: '🕰️', blurb: '+3 rounds on every floor — a patient week to push deep.',           modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing — Extended Trial (+3 rounds)' } },
-    { id: 'waning',   name: 'Waning Malice',        icon: '🌙', blurb: '+3 rounds; enemies deal 8% less damage this week.',                  modifier: { kind: 'dmg',      value: -0.08, label: '✨ Blessing — Waning Malice (+3 rounds, foes −8% damage)' } },
-    { id: 'tailwind', name: "Climber's Tailwind",   icon: '🍃', blurb: '+3 rounds; enemies deal 15% less damage — a gentle climbing week.', modifier: { kind: 'dmg',      value: -0.15, label: "✨ Blessing — Climber's Tailwind (+3 rounds, foes −15% damage)" } },
+    { id: 'vigor',    name: 'Ancestral Vigor',      icon: '⏳', blurb: '+3 rounds on every floor, so you have more time to out-think the boss.',        modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing: Ancestral Vigor (+3 rounds)' } },
+    { id: 'falter',   name: 'Faltering Foes',       icon: '🛡️', blurb: '+3 rounds; enemies deal 12% less damage this week.',                 modifier: { kind: 'dmg',      value: -0.12, label: '✨ Blessing: Faltering Foes (+3 rounds, foes −12% damage)' } },
+    { id: 'trial',    name: 'Extended Trial',       icon: '🕰️', blurb: '+3 rounds on every floor. Take your time and push deep this week.',           modifier: { kind: 'roundCap', value: 3,     label: '✨ Blessing: Extended Trial (+3 rounds)' } },
+    { id: 'waning',   name: 'Waning Malice',        icon: '🌙', blurb: '+3 rounds; enemies deal 8% less damage this week.',                  modifier: { kind: 'dmg',      value: -0.08, label: '✨ Blessing: Waning Malice (+3 rounds, foes −8% damage)' } },
+    { id: 'tailwind', name: "Climber's Tailwind",   icon: '🍃', blurb: '+3 rounds; enemies deal 15% less damage this week.', modifier: { kind: 'dmg',      value: -0.15, label: "✨ Blessing: Climber's Tailwind (+3 rounds, foes −15% damage)" } },
 ];
 /** PURE. The Weekly Blessing for a reset-week index (deterministic; clock-free). */
 export function weeklySpireBlessing(weekIndex: number): SpireWeeklyBlessing {
@@ -166,24 +166,24 @@ export function resolveAscensionModifiers(
     // playtest-tunable; the engine caps the combined debuff at DEBUFF_TAKEN_CAP. The engine
     // owns hazard tile geometry — the modifier carries only its variant + percent.
     if (t >= HAZARD_ROTATING_TIER)
-        stack.push({ kind: 'hazard', variant: 'rotating', value: 4, label: 'Rolling Cinders — 4% HP on the burning column' });
+        stack.push({ kind: 'hazard', variant: 'rotating', value: 4, label: 'Rolling Cinders: 4% HP on the burning column' });
     if (t >= DEBUFF_FLAT_TIER)
-        stack.push({ kind: 'debuff', variant: 'flat', value: 10, label: 'Sundered Guard — +10% damage taken' });
+        stack.push({ kind: 'debuff', variant: 'flat', value: 10, label: 'Sundered Guard: +10% damage taken' });
     if (t >= HEALCUT_TIER)
-        stack.push({ kind: 'healcut', variant: 'flat', value: 30, label: 'Withering Aura — squad healing −30%' });
+        stack.push({ kind: 'healcut', variant: 'flat', value: 30, label: 'Withering Aura: squad healing −30%' });
     if (t >= HAZARD_PROXIMITY_TIER)
-        stack.push({ kind: 'hazard', variant: 'proximity', value: 5, label: 'Chain Lightning — 5% HP where allies cluster' });
+        stack.push({ kind: 'hazard', variant: 'proximity', value: 5, label: 'Chain Lightning: 5% HP where allies cluster' });
     if (t >= DEBUFF_POSITIONAL_TIER)
-        stack.push({ kind: 'debuff', variant: 'positional', value: 12, label: 'Exposed — +12% damage taken off-ward' });
+        stack.push({ kind: 'debuff', variant: 'positional', value: 12, label: 'Exposed: +12% damage taken off-ward' });
     // Wave 3 capstones (floors 15-20).
     if (t >= EXTRA_PHASE_TIER)
-        stack.push({ kind: 'extraPhase', value: EXTRA_PHASE_THRESHOLD, label: `Second Wind — a desperation blast at ${EXTRA_PHASE_THRESHOLD}% HP` });
+        stack.push({ kind: 'extraPhase', value: EXTRA_PHASE_THRESHOLD, label: `Second Wind: a desperation blast at ${EXTRA_PHASE_THRESHOLD}% HP` });
     if (t >= SUDDEN_DEATH_TIER)
-        stack.push({ kind: 'objective', variant: 'flat', value: SUDDEN_DEATH_WINDOW, label: 'Sudden Death — the floor collapses in the final rounds' });
+        stack.push({ kind: 'objective', variant: 'flat', value: SUDDEN_DEATH_WINDOW, label: 'Sudden Death: the floor collapses in the final rounds' });
     if (t >= DUAL_AUGMENT_TIER)
-        stack.push({ kind: 'dualAugment', value: 1, label: 'Cataclysm — hazards and vulnerability feed each other' });
+        stack.push({ kind: 'dualAugment', value: 1, label: 'Cataclysm: hazards and vulnerability feed each other' });
     if (t >= HAZARD_ESCALATING_TIER)
-        stack.push({ kind: 'hazard', variant: 'escalating', value: 3, label: 'Rising Inferno — a central blaze that grows each round' });
+        stack.push({ kind: 'hazard', variant: 'escalating', value: 3, label: 'Rising Inferno: a central blaze that grows each round' });
 
     // Weekly affix — a single extra modifier layered on every floor this week. Only the
     // Wave-1 number kinds actually bite; the rest render as a chip until their wave lands.

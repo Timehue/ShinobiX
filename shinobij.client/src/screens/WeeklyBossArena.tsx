@@ -290,7 +290,7 @@ export function WeeklyBossArena({
                 <CentralDestinationHeader
                     eyebrow="The Thousand Gates · World Threat"
                     title="Weekly Boss"
-                    subtitle="Track the realm's shared target, contribution window, attempts, and reward tiers."
+                    subtitle="Track the shared boss, the damage window, your attempts and the reward tiers."
                     icon={<GiOgre />}
                     tone="crimson"
                     statusLabel="Ritual status"
@@ -306,7 +306,7 @@ export function WeeklyBossArena({
                         <span aria-hidden="true"><GiTombstone /></span>
                         <div>
                             <p className="weekly-boss-kicker">No active incursion</p>
-                            <h2>The arena is quiet—for now.</h2>
+                            <h2>No boss is active right now.</h2>
                             <p>No boss has been summoned this week. Return when the next world threat is announced.</p>
                         </div>
                     </section>
@@ -447,7 +447,7 @@ export function WeeklyBossArena({
                 <div>· Every contributor → a 5% chance of an <strong style={{ color: "var(--gold)" }}>upgrade gear piece</strong>, a weapon or armor a little stronger than your tier</div>
                 <div style={{ marginTop: 4, color: "var(--text-dim)" }}>
                     {roaming
-                        ? "Find the boss roaming the World Map and challenge it where it stands — each fight adds your damage to the leaderboard. "
+                        ? "Find the boss roaming the World Map and challenge it where it stands. Each fight adds your damage to the leaderboard. "
                         : "Each attack launches a damage challenge against an unlimited-health boss. All damage you deal is added to the leaderboard. "}
                     <strong>3 attempts per spawn.</strong>
                 </div>

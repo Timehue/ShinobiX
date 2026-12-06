@@ -36,7 +36,7 @@ export function SectorContractCard({ status, busy, disabled = false, onClaim }: 
             {/* A night contract in daylight is not broken — it is waiting. Say so,
                 and only while it still matters (finished work claims at any hour). */}
             {contract.nightOnly && !status.acceptingWork && !status.claimed && !status.claimable && (
-                <p className="sector-contract-waiting">Daylight — work here counts again after dark.</p>
+                <p className="sector-contract-waiting">It's daylight. Work here counts again after dark.</p>
             )}
             <p className="sector-owner-line">
                 <strong>Progress</strong>
