@@ -347,7 +347,7 @@ test('pending choices stay outside the completed archive and current membership 
     await page.goto('/#/storyHall', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.story-archive')).toBeVisible();
     if (!before) {
-        await expect(page.locator('.story-archive-history-note')).toContainText('awaits the permanent Chronicle record');
+        await expect(page.locator('.story-archive-history-note')).toContainText('waiting to be saved to the permanent Chronicle record');
         await expect(page.locator('.story-archive-entry').filter({ hasText: interlude.title })).toHaveCount(0);
     }
     await page.locator('.story-archive-guidance').scrollIntoViewIfNeeded();
