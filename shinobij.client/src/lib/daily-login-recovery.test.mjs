@@ -216,7 +216,7 @@ for (const legacy of [false, true]) test(`lost daily reply → ${legacy ? 'legac
     };
     const bank = await claimBankInterest(f.name);
     assert.equal(bank.status, 200);
-    assert.equal(bank.data.claimed, 10);
+    assert.equal(bank.data.claimed, 100);
     assert.equal(bank.data._saveVersion, 12);
     assert.equal(buildSaveVersionEventDetail(bank.data, f.name, 'mutation', '/api/bank/claim-interest'), null,
         'interest cannot publish a version before its whole character is adopted');
@@ -243,7 +243,7 @@ for (const legacy of [false, true]) test(`lost daily reply → ${legacy ? 'legac
     assert.equal(f.characterRef.current.fateShards, 25);
     const stored = await kv.get(`save:${f.name}`);
     assert.equal(stored.character.fateShards, 25);
-    assert.equal(stored.character.bankRyo, 10010);
+    assert.equal(stored.character.bankRyo, 10100);
     assert.equal(stored._saveVersion, authority._saveVersion + 1);
 });
 

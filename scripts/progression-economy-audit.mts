@@ -14,7 +14,7 @@ import { economyIncomeForecasts } from './_economy-income-forecasts.js';
 import { dailyLoginRyo } from '../api/player/_daily-login.js';
 import { AI_FIGHT_HARD_CAP_PER_DAY, AI_FIGHT_SOFT_CAP_PER_DAY, AI_FIGHT_REDUCED_MULT, AI_FIGHT_PURSE_BASE, AI_FIGHT_PURSE_PER_LEVEL, MAX_AI_FIGHT_RYO } from '../api/missions/_ai-fight-reward.js';
 import { FIELD_MISSIONS, COMBAT_MISSIONS, DAILY_MISSION_LIMIT, DAILY_HUNT_LIMIT } from '../api/missions/_mission-catalog.js';
-import { BANK_INTEREST_PRINCIPAL_CAP, projectedBankInterest } from '../shared/bank-interest.js';
+import { BANK_INTEREST_MAX_PERCENT, BANK_INTEREST_PRINCIPAL_CAP, projectedBankInterest } from '../shared/bank-interest.js';
 
 const levels = [10, 30, 50, 70, 90];
 const effort = (ryo: number) => Object.fromEntries(levels.map(level => [level, Number((ryo / anchorRyoPerMinute(level)).toFixed(2))]));
@@ -46,7 +46,7 @@ const report = {
             bestCombatMissionBase: Math.max(...COMBAT_MISSIONS.filter(m => m.min <= level).map(m => m.ryo)),
             note: 'Separate activity scenarios, not additive daily totals. Hunt/mission completion, time, rank, caps and bonuses apply. Hunt rank can raise the 20-claim base cap to 25. Kill receipts must not be counted twice.' };
     }),
-    bankMaximumDaily: projectedBankInterest(BANK_INTEREST_PRINCIPAL_CAP, .5),
+    bankMaximumDaily: projectedBankInterest(BANK_INTEREST_PRINCIPAL_CAP, BANK_INTEREST_MAX_PERCENT),
     additionalIncomeScenarios: economyIncomeForecasts(),
     pricedCatalog: Object.values(ITEM_CATALOG).filter(item => Number(item.cost) > 0).map(item => ({
         id: item.id, name: item.name, rarity: item.rarity, slot: item.slot, levelReq: item.levelReq,

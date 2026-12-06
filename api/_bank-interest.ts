@@ -3,11 +3,10 @@
 // payout + eligibility math is unit-testable without storage, same pattern as
 // _map-control-reward.ts / _territory-supply.ts / _xp-engine.ts.
 //
-// The public amount projection is shared with Bank.tsx. The rate still matches
-// lib/village-upgrades.ts (pinned by _cross-build-parity.test.ts):
+// The per-level rate and amount projection are shared with the client:
 //   interestPercent   = getBankInterestPercent(character)
 //                     = villageUpgradeBonus(character,'bank')
-//                     = clamp(floor(villageUpgrades.bank), 0, 50) * 0.01
+//                     = clamp(floor(villageUpgrades.bank), 0, 50) * 0.1
 //   nextClaimAt       = (lastBankInterestAt ?? 0) + 24h
 //   canClaimInterest  = bankRyo > 0 && interestPercent > 0 && now >= nextClaimAt
 //   projectedInterest = shared projectedBankInterest(bankRyo, interestPercent)
@@ -16,40 +15,33 @@
 // closing the clock-rollback claim-repeatedly vector that the sanitizer's
 // lastBankInterestAt window check also guards.
 
-import { BANK_INTEREST_PRINCIPAL_CAP, BANK_INTEREST_WINDOW_MS, projectedBankInterest } from '../shared/bank-interest.js';
+import {
+    BANK_INTEREST_MAX_LEVEL,
+    BANK_INTEREST_PERCENT_PER_LEVEL,
+    BANK_INTEREST_PRINCIPAL_CAP,
+    BANK_INTEREST_WINDOW_MS,
+    projectedBankInterest,
+} from '../shared/bank-interest.js';
 import { economyDial } from './_economy-dials.js';
 export { BANK_INTEREST_WINDOW_MS, BANK_INTEREST_PRINCIPAL_CAP } from '../shared/bank-interest.js';
 
-// Economy dial (2026-10 rebalance, framework 8.3): the interest-earning
-// principal. Default 1,000,000 (the shared constant); kill value 10,000,000
-// restores the pre-rebalance ceiling without a deploy. Kept above 100,000 so
-// a typo cannot quietly zero a communal upgrade's payout. The Bank screen
-// previews with the shared default, so an env change is an emergency lever:
-// a lasting change also edits shared/bank-interest.ts.
+// Server operators can lower the interest-earning principal with this dial.
+// The Bank screen previews with the shared default.
 export const BANK_INTEREST_PRINCIPAL_CAP_DIAL = 'BANK_INTEREST_PRINCIPAL_CAP';
-export const BANK_INTEREST_PRINCIPAL_CAP_RANGE = { min: 100_000, max: 10_000_000 } as const;
+export const BANK_INTEREST_PRINCIPAL_CAP_RANGE = { min: 100_000, max: BANK_INTEREST_PRINCIPAL_CAP } as const;
 export function bankInterestPrincipalCap(): number {
     return economyDial(BANK_INTEREST_PRINCIPAL_CAP_DIAL, BANK_INTEREST_PRINCIPAL_CAP, BANK_INTEREST_PRINCIPAL_CAP_RANGE);
 }
 
-// villageUpgradeDefinitions: { key:'bank', perLevel: 0.01 } and
-// VILLAGE_UPGRADE_MAX_LEVEL = 50 (shinobij.client/src/lib/village-upgrades.ts).
-// De-inflation (progression redesign Phase 3): cut from 0.25 (12.5%/day max) to
-// 0.01 (0.5%/day max) so bank interest is a savings BONUS, not a passive salary
-// that dwarfs active play. MIRROR: village-upgrades.ts 'bank' perLevel (parity-pinned
-// by _cross-build-parity.test.ts). TUNABLE: 0.05 = a lighter 2.5%/day; 0.002 = 0.1%.
-const BANK_UPGRADE_PER_LEVEL = 0.01;
-const VILLAGE_UPGRADE_MAX_LEVEL = 50;
-
 type CharLike = Record<string, unknown>;
 
-/** villageUpgradeBonus(character,'bank') — clamp(floor(level),0,50) * 0.01. */
+/** Mirrors villageUpgradeBonus(character, 'bank') using the shared Bank rate. */
 export function bankInterestPercent(char: CharLike): number {
     const upgrades = (char.villageUpgrades && typeof char.villageUpgrades === 'object')
         ? (char.villageUpgrades as Record<string, unknown>)
         : {};
-    const level = Math.min(VILLAGE_UPGRADE_MAX_LEVEL, Math.max(0, Math.floor(Number(upgrades.bank ?? 0)) || 0));
-    return level * BANK_UPGRADE_PER_LEVEL;
+    const level = Math.min(BANK_INTEREST_MAX_LEVEL, Math.max(0, Math.floor(Number(upgrades.bank ?? 0)) || 0));
+    return level * BANK_INTEREST_PERCENT_PER_LEVEL;
 }
 
 export type BankInterestResult = {

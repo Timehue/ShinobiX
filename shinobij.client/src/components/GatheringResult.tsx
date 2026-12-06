@@ -43,34 +43,36 @@ export function GatheringResult({ character, receipt, relaxed = false, node, req
         : receipt.outcome === 'expired' ? 'The attempt expired before you finished.' : 'You left the node before finishing.';
     const count = receipt.count ?? 1;
     return <section className={`gather-report gather-report--${receipt.activity} gather-report--${receipt.outcome}`} aria-label={`${activity} result`}>
-        <div className="gather-report-find" role="status">
-            <div className="gather-report-art" aria-hidden="true">
-                {item ? <><img src={item.art} alt="" /><span>×{count}</span></>
-                    : <img className="gather-report-empty" src={gatheringToolArtwork(EMPTY_TOOL[receipt.activity] ?? EMPTY_TOOL.fishing)} alt="" />}
+        <div className="gather-report-details" role="region" aria-label="Attempt details" tabIndex={0}>
+            <div className="gather-report-find" role="status">
+                <div className="gather-report-art" aria-hidden="true">
+                    {item ? <><img src={item.art} alt="" /><span>×{count}</span></>
+                        : <img className="gather-report-empty" src={gatheringToolArtwork(EMPTY_TOOL[receipt.activity] ?? EMPTY_TOOL.fishing)} alt="" />}
+                </div>
+                <div className="gather-report-description">
+                    <p className="gather-report-label">{item ? mining ? 'Material recovered' : harvesting ? 'Harvest gathered' : 'Catch landed' : 'Field notes'}</p>
+                    <h3>{title}</h3>
+                    {item ? <>{item.grade !== undefined && <span className={`gather-report-grade gather-report-grade--${item.grade}`}>{RESOURCE_GRADES[item.grade]} quality</span>}
+                        {harvesting && count > 1 && <span className="gather-report-grade gather-report-grade--2">Perfect row · double harvest</span>}
+                        <p className="gather-report-stowed">Added to your inventory</p></>
+                        : <p className="gather-report-stowed">{detail}</p>}
+                    {item && caught && <p className="gather-report-stowed">{caught.name} · Fishing Lv.{caught.requiredLevel}</p>}
+                    {cuts && <p className="gather-report-stowed">{cuts.clean} clean · {cuts.rough} rough{cuts.wasted ? ` · ${cuts.wasted} wasted` : ''}{cuts.tear ? ` · ${cuts.tear} torn` : ''}</p>}
+                </div>
             </div>
-            <div className="gather-report-description">
-                <p className="gather-report-label">{item ? mining ? 'Material recovered' : harvesting ? 'Harvest gathered' : 'Catch landed' : 'Field notes'}</p>
-                <h3>{title}</h3>
-                {item ? <>{item.grade !== undefined && <span className={`gather-report-grade gather-report-grade--${item.grade}`}>{RESOURCE_GRADES[item.grade]} quality</span>}
-                    {harvesting && count > 1 && <span className="gather-report-grade gather-report-grade--2">Perfect row · double harvest</span>}
-                    <p className="gather-report-stowed">Added to your inventory</p></>
-                    : <p className="gather-report-stowed">{detail}</p>}
-                {item && caught && <p className="gather-report-stowed">{caught.name} · Fishing Lv.{caught.requiredLevel}</p>}
-                {cuts && <p className="gather-report-stowed">{cuts.clean} clean · {cuts.rough} rough{cuts.wasted ? ` · ${cuts.wasted} wasted` : ''}{cuts.tear ? ` · ${cuts.tear} torn` : ''}</p>}
+            {trace && <div className="gather-report-trace"><img src={trace.art} alt="" /><span>{harvesting ? 'Rare meadow find' : 'Rare seam find'} <strong>+1 {trace.name}</strong></span></div>}
+            <div className="gather-report-skill">
+                <div className="gather-report-skill-heading"><span>{activity} <strong>Lv. {level}</strong></span><strong>{receipt.xp > 0 ? `+${receipt.xp} XP` : '+0 XP'}</strong></div>
+                <progress aria-label={`${activity} skill progress`} value={next ? xp - floor : 1} max={next ? next - floor : 1} />
+                <div className="gather-report-skill-note"><span>{beforeLevel < level ? `Level up · ${activity} ${level}` : receipt.xp === 0 ? 'Unfinished attempts grant no XP' : 'Skill experience gained'}</span><span>{next ? `${xp - floor} / ${next - floor} XP` : 'Max level'}</span></div>
             </div>
+            {receipt.toolBroke && <p className="gather-report-tool" role="status">Your basic tool broke after its last use. Equip a replacement in Inventory.</p>}
+            <div className="gather-report-supplies">
+                <span><span className="gather-report-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i < charges ? 'available' : ''} />)}</span><strong>{charges}/3</strong> attempts left</span>
+                <span><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)}</strong> {activity.toLowerCase()} attempts left today</span>
+            </div>
+            {!repeat && <p className="gather-report-return-note">{!usableTool ? 'Equip a tool to gather here again.' : charges === 0 ? 'This node replenishes in 10 minutes.' : !skilled ? `This node now requires skill ${requiredSkill}.` : 'Your daily gathering attempts reset at 00:00 UTC.'}</p>}
         </div>
-        {trace && <div className="gather-report-trace"><img src={trace.art} alt="" /><span>{harvesting ? 'Rare meadow find' : 'Rare seam find'} <strong>+1 {trace.name}</strong></span></div>}
-        <div className="gather-report-skill">
-            <div className="gather-report-skill-heading"><span>{activity} <strong>Lv. {level}</strong></span><strong>{receipt.xp > 0 ? `+${receipt.xp} XP` : '+0 XP'}</strong></div>
-            <progress aria-label={`${activity} skill progress`} value={next ? xp - floor : 1} max={next ? next - floor : 1} />
-            <div className="gather-report-skill-note"><span>{beforeLevel < level ? `Level up · ${activity} ${level}` : receipt.xp === 0 ? 'Unfinished attempts grant no XP' : 'Skill experience gained'}</span><span>{next ? `${xp - floor} / ${next - floor} XP` : 'Max level'}</span></div>
-        </div>
-        {receipt.toolBroke && <p className="gather-report-tool" role="status">Your basic tool broke after its last use. Equip a replacement in Inventory.</p>}
-        <div className="gather-report-supplies">
-            <span><span className="gather-report-pips" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i < charges ? 'available' : ''} />)}</span><strong>{charges}/3</strong> attempts left</span>
-            <span><strong>{Math.max(0, DAILY_RESOURCE_ATTEMPT_LIMIT - today)}</strong> {activity.toLowerCase()} attempts left today</span>
-        </div>
-        {!repeat && <p className="gather-report-return-note">{!usableTool ? 'Equip a tool to gather here again.' : charges === 0 ? 'This node replenishes in 10 minutes.' : !skilled ? `This node now requires skill ${requiredSkill}.` : 'Your daily gathering attempts reset at 00:00 UTC.'}</p>}
         <div className="gather-report-actions"><button type="button" className="gather-report-back" onClick={onBack}>Back to map</button>
             {repeat && <button type="button" className="gather-report-again" disabled={busy} onClick={onAgain}>{busy ? 'Starting…' : AGAIN[receipt.activity] ?? AGAIN.fishing}<span aria-hidden="true"> ↻</span></button>}
         </div>

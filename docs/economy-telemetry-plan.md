@@ -21,10 +21,8 @@ on the same artifact:
 ## What already exists (don't rebuild)
 
 - **Sinks are in place:** the 10% **trade burn** (`api/player/_trade-core.ts`
-  `TRADE_TAX_PCT = 0.10`, returns `burned`), the **bank-interest principal cap**
-  (1M since the 2026-10 rebalance, dial `BANK_INTEREST_PRINCIPAL_CAP`, kill value
-  10M), and the **black-market** server-rolled sink. The economy *mechanics* are
-  reasonable; the gap is purely visibility + detection.
+  `TRADE_TAX_PCT = 0.10`, returns `burned`) and the **black-market** server-rolled
+  sink. Bank interest has its own payout cap. [Current bank rules](economy-rebalance-2026-10.md#5-what-changed-by-system)
 - **Audit substrate:** `api/_audit.ts` — capped, lock-serialized, newest-first
   append-only lists per domain (`content`/`reward`/`sector`/`combat`),
   size-clamped summaries, best-effort `recordAudit`/`readAudit`. An admin read

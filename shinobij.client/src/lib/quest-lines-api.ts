@@ -158,9 +158,10 @@ export async function questSiteGather(body: { action: "start" | "resolve"; reque
     }
 }
 export type CoastSector = {
-    resources?: (import('../../../shared/resource-nodes').ResourceNode & { siteId: string })[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
+    resources?: import('../../../shared/coast-resource-nodes').CoastResourceNode[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
 export type CoastWorld = {
     jobs?: readonly import("../../../shared/coast-work").CoastJob[];
+    twinWardTraining?: string;
     space: import('../../../shared/continuous-world-space').VersionedWorldSpace;
     version: string;
     atlas: { width: number; height: number; image: string };

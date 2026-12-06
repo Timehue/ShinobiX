@@ -33,7 +33,7 @@ const DAY_MS = 86_400_000;
 // The board: two expedition missions (1 and 2 expeditions) and one 4-hour one.
 const BOARD = ['tamer-short-walk', 'tamer-routine-patrol', 'tamer-long-haul'];
 // The seeded Pet Tamer is rank 2 with 100 profession XP, so every board mission
-// is eligible. A 45-minute Scout pays 225 Tamer XP, doubled as the day's first
+// is eligible with its level 80 pet. A 45-minute Scout pays 225 Tamer XP, doubled as the day's first
 // expedition; a 4-hour Ruins pays 1,200, doubled for the length and again as
 // the first. TAMER_XP_MULT then halves both (2026-10 rebalance #37): 225 and
 // 2,400. Short Walk pays 30 profession XP, Long Haul 100.
@@ -95,7 +95,7 @@ async function seedReturnedExpedition(name: string, route: 'scout' | 'ruins' = '
     const endsAt = Date.now() - 60_000;
     const startedAt = endsAt - minutes * 60_000;
     const seal = {
-        petLevel: 20, expRewardMult: 1, expMaterialMult: 1, rewardScale: 1, tamer: true,
+        petLevel: 80, expRewardMult: 1, expMaterialMult: 1, rewardScale: 1, tamer: true,
         risk: 'safe', provision: 'none', sector: 23, place: 'Moongrotto', region: 'Moonshadow Wilds', biome: 'shadow',
         choiceVersion: 1,
     };
@@ -106,7 +106,7 @@ async function seedReturnedExpedition(name: string, route: 'scout' | 'ruins' = '
             professionChosenAt: Date.now() - 3 * DAY_MS,
             ryo: 0, boneCharms: 0, auraStones: 0, fateShards: 0,
             pets: [{
-                id: 'pet-1', name: 'Kumo', rarity: 'standard', level: 20, maxLevel: 100, xp: 0,
+                id: 'pet-1', name: 'Kumo', rarity: 'standard', level: 80, maxLevel: 100, xp: 0,
                 hp: 300, attack: 60, defense: 40, speed: 35, happiness: 50, jutsus: [],
                 expedition: {
                     type: route, token: TOKEN, startedAt, endsAt, durationMs: minutes * 60_000,

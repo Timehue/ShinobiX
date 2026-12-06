@@ -1,13 +1,13 @@
 import { useState } from "react";
 import type { CoastWorld, QuestLinesList } from "../../lib/quest-lines-api";
 
-const kinds = ["Unfinished work", "Building jobs", "Fieldwork", "Fishing", "Mining", "Harvesting"] as const;
+const kinds = ["Unfinished work", "Building jobs", "Fieldwork", "Fishing", "Mining", "Harvesting", "Whitecrown training"] as const;
 type Kind = typeof kinds[number];
 
-export function CoastWorkRoutes({ world, quests, sector, busy, go }: {
-    world: CoastWorld; quests: QuestLinesList | null; sector: number; busy: boolean; go: (at: number) => void;
+export function CoastWorkRoutes({ world, quests, sector, inWhitecrown, busy, go }: {
+    world: CoastWorld; quests: QuestLinesList | null; sector: number; inWhitecrown: boolean; busy: boolean; go: (at: number) => void;
 }) {
-    const [kind, setKind] = useState<Kind>("Unfinished work");
+    const [kind, setKind] = useState<Kind>(inWhitecrown ? "Whitecrown training" : "Unfinished work");
     const stops = world.points.flatMap(({ sector: at, region }) => {
         const layout = world.sectors[at];
         if (!layout || !quests || region > quests.coast.region || quests.coast.sealed?.includes(at)) return [];
@@ -20,12 +20,15 @@ export function CoastWorkRoutes({ world, quests, sector, busy, go }: {
             });
             if (kind === "Unfinished work") activities.push(...layout.sites.flatMap(site =>
                 site.duty && quests.notebook?.[site.id]?.active ? [site.duty] : []));
+        } else if (kind === "Whitecrown training") {
+            if (region !== 4) return [];
+            activities = (layout.resources ?? []).map(node => `${node.name} · ${node.activity} skill ${node.difficulty}`);
         } else activities = (layout.resources ?? []).filter(node => node.activity === kind.toLowerCase()).map(node => node.name);
         return activities.length ? [{ at, name: layout.name, activities }] : [];
     });
     return <details className="coast-work-routes"><summary>Find work and gathering</summary>
         <label>Show <select value={kind} onChange={e => setKind(e.target.value as Kind)}>
-            {kinds.map(value => <option key={value}>{value}</option>)}
+            {kinds.filter(value => inWhitecrown || value !== "Whitecrown training").map(value => <option key={value}>{value}</option>)}
         </select></label>
         {stops.length ? <ul>{stops.map(stop => <li key={stop.at}>
             <button type="button" disabled={busy} onClick={() => go(stop.at)}>

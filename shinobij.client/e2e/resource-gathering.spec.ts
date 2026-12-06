@@ -69,6 +69,50 @@ async function noOverflow(page: Page) {
     if (await dialog.isVisible()) expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 }
 
+const phoneGatheringCases = [
+    { node: resourceNode('resource-13')!, startLabel: 'Begin mining · 1 attempt', collect: true },
+    { node: RESOURCE_NODES.find(node => node.activity === 'fishing' && node.difficulty === 1)!, startLabel: 'Ready kunai · 1 attempt', collect: false },
+    { node: HARVEST_NODES.find(node => node.difficulty === 1)!, startLabel: 'Ready kama · 1 attempt', collect: false },
+];
+
+for (const { node, startLabel, collect } of phoneGatheringCases) {
+    test(`phone ${node.activity} keeps gathering actions in reach`, async ({ page }, info) => {
+        test.skip(!info.project.use.hasTouch, 'Phone portrait and landscape layout');
+        if (info.project.name === 'mobile') await page.setViewportSize({ width: 360, height: 640 });
+        const runtime = await install(page, node.id, 0, 3200, 3200, { kama: true });
+        await page.goto(`/e2e/fixtures/resource-gathering.html?node=${node.id}`, { waitUntil: 'networkidle' });
+        await page.getByRole('button', { name: `${node.name}, ${node.activity}, 3 attempts remaining, skill ${node.difficulty}`, exact: true }).click();
+
+        const dialog = page.getByRole('dialog');
+        const start = dialog.getByRole('button', { name: startLabel, exact: true });
+        await expect(start).toBeEnabled();
+        await expectVisibleTouchTarget(start);
+        await dialog.screenshot({ path: info.outputPath('phone-gathering-start.png') });
+
+        const rules = dialog.getByText('Attempt rules', { exact: true });
+        await rules.click();
+        await expectVisibleTouchTarget(start);
+        await dialog.getByRole('radio', { name: /Watch animation/ }).check();
+        await start.click();
+        if (collect) {
+            const collectResult = dialog.getByRole('button', { name: 'Collect result', exact: true });
+            await expect(collectResult).toBeEnabled();
+            await expectVisibleTouchTarget(collectResult);
+            await collectResult.click();
+        }
+
+        const result = dialog.getByRole('region', { name: new RegExp(`^${node.activity} result$`, 'i') });
+        await expect(result).toContainText(`49 ${node.activity} attempts left today`);
+        const back = result.getByRole('button', { name: 'Back to map', exact: true });
+        await expectVisibleTouchTarget(back);
+        await dialog.screenshot({ path: info.outputPath('phone-gathering-result.png') });
+        await noOverflow(page);
+        await back.click();
+        await expect(dialog).toBeHidden();
+        expect(runtime.settlements()).toBe(1);
+    });
+}
+
 test('shared occupied nodes offer a working contest action and never offer a second harvest', async ({ page }, info) => {
     const runtime = await install(page);
     await page.addInitScript(peer => { (window as unknown as { resourcePeers: unknown[] }).resourcePeers = [peer]; },

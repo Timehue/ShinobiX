@@ -47,6 +47,17 @@
 .resource-dialog .resource-node-stats strong{color:#e1e6da}
 .resource-dialog .resource-mode{background:var(--sj-background,#0d1218);border:0;border-left:3px solid var(--sj-gold,#d1a758)}
 .resource-dialog .resource-mode legend{padding:0 6px;font-size:12px;color:#d7c7a8}
+.resource-node-rules { margin-block: 8px; }
+.resource-node-rules summary {
+  min-block-size: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  color: var(--resource-gold);
+}
+.resource-dialog :is(.resource-node-details, .resource-node-rules summary):focus-visible {
+  outline: 2px solid var(--resource-gold);
+  outline-offset: -3px;
+}
 .resource-dialog button{background:var(--sj-surface,#18212b);border-color:#716044;color:#eee4d0}
 .resource-dialog button:focus-visible{outline-color:var(--sj-gold-bright,#e6c477)}
 .resource-dialog--report{background:#dfd3ba!important;border-color:#a89776!important;max-width:540px!important;color:#39312a}
@@ -82,7 +93,79 @@
 .resource-dialog .gather-report-back{background:#24211f;color:var(--sj-gold-bright,#e6c477);border-color:#7d6745;box-shadow:0 2px 0 #171411}
 .resource-dialog .gather-report-again{background:transparent;color:#59432b;border-color:#9b8666}
 .resource-dialog--report button:focus-visible{outline-color:#795829}
+.gather-report-details:focus-visible { outline: 2px solid var(--report-accent); outline-offset: -3px; }
 @media(max-width:450px){.resource-dialog>.ui-modal-header{padding:12px 16px}.resource-dialog>.ui-modal-body{padding:16px}.resource-dialog--report>.ui-modal-body{padding:0}.gather-report{padding:20px 18px 18px}.gather-report-find{grid-template-columns:88px minmax(0,1fr);gap:15px;min-height:110px}.gather-report-art img{height:88px}.gather-report h3{font-size:21px;margin-bottom:10px}.gather-report-supplies{font-size:10px;gap:7px}.gather-report-pips{gap:2px}.gather-report-pips i{width:4px;height:8px}.gather-report-skill{margin-top:18px}.gather-report-actions{gap:8px}}
+
+@media (max-width: 650px), (max-height: 500px) {
+  .resource-dialog:is(.resource-dialog--offer, .resource-dialog--report) > .ui-modal-body,
+  .resource-dialog :is(.resource-node-intro, .gather-report) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .resource-dialog :is(.resource-node-details, .gather-report-details) {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 12px 16px;
+  }
+  .resource-dialog .resource-node-stats { margin-block: 10px; }
+  .resource-dialog .resource-node-stats span { padding: 9px 7px; }
+  .resource-dialog .resource-node-details p { margin-block: 0 9px; }
+  .resource-dialog .resource-node-controls {
+    flex: 0 0 auto;
+    max-block-size: 65dvh;
+    overflow-y: auto;
+    padding: 8px 16px 12px;
+    border-top: 1px solid var(--resource-line);
+    background: var(--sj-background, #0d1218);
+  }
+  .resource-dialog .resource-node-controls > p { margin-block: 4px; }
+  .resource-dialog .resource-node-controls > .resource-primary {
+    width: 100%;
+    min-height: 48px;
+  }
+  .resource-dialog .resource-mode {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 3px 0 0;
+    border: 0;
+  }
+  .resource-dialog .resource-mode legend { padding: 0; }
+  .resource-dialog .resource-mode label {
+    min-height: 44px;
+    gap: 7px;
+    padding: 5px 8px;
+    border: 1px solid var(--resource-line);
+    border-radius: 4px;
+    background: var(--sj-surface-low, #121820);
+    color: var(--resource-paper);
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .resource-dialog .resource-mode label:has(input:checked) { border-color: var(--resource-gold); }
+  .resource-dialog .resource-mode input {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .resource-dialog .gather-report-details { padding: 14px 18px; }
+  .resource-dialog .gather-report-actions {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 10px 18px 12px;
+    border-top: 1px solid var(--report-rule);
+  }
+}
+
 /* Four activities share the Outpost tab bar: on phones the labels shrink rather than spill. */
 @media(max-width:440px){.outpost-tabs{gap:2px;padding:6px}.outpost-tabs button{padding-inline:2px;font-size:12px;letter-spacing:0}}
 @media(max-width:360px){.outpost-tabs button{font-size:11px}}

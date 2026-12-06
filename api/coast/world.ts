@@ -9,7 +9,7 @@ import { COAST_WATCHES, type CoastWatch } from '../../shared/coast-watch.js';
 import { kv } from '../_storage.js';
 import { COAST_JOBS } from '../../shared/coast-work.js';
 import { COAST_RESOURCE_NODES } from '../../shared/coast-resource-nodes.js';
-import { QUEST_SITES } from '../../shared/quest-sites.js';
+import { QUEST_SITES, TWIN_WARD_GATHERING_LEVEL } from '../../shared/quest-sites.js';
 
 /*
  * GET /api/coast/world
@@ -57,6 +57,7 @@ function buildPayload() {
         jobs: COAST_JOBS,
         atlas: { ...COAST_WORLD.atlas, image: 'atlas/hushstone-basin-v2.webp' },
         regions: COAST_WORLD.regions,
+        twinWardTraining: `Twin Ward requires Mining, Fishing, and Harvesting at level ${TWIN_WARD_GATHERING_LEVEL}. Train in Whitecrown before crossing into Hushcrown.`,
         points: COAST_WORLD.points,
         roads: COAST_WORLD.roads,
         space: coastWalkSpace,

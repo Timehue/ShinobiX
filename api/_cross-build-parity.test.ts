@@ -211,13 +211,18 @@ describe('parity: XP engine constants + formulas (game.ts + stats.ts ⇄ api/_xp
 });
 
 describe('parity: bank interest rate + cap (village-upgrades.ts + Bank.tsx ⇄ api/_bank-interest.ts)', () => {
-    it('the per-level bank interest rate matches across build roots', () => {
-        const client = numFrom(VILLAGE_UP, /key:\s*"bank"[^}]*?perLevel:\s*([\d.]+)/, 'client bank perLevel');
-        const server = numFrom(BANK_INT, /BANK_UPGRADE_PER_LEVEL\s*=\s*([\d.]+)/, 'server BANK_UPGRADE_PER_LEVEL');
-        assert.equal(client, server, 'bank interest rate drifted between village-upgrades.ts and _bank-interest.ts');
+    it('both build roots use the shared per-level rate and the same upgrade limit', () => {
+        const clientMax = numFrom(VILLAGE_UP, /VILLAGE_UPGRADE_MAX_LEVEL\s*=\s*(\d+)/, 'client upgrade limit');
+        const bankMax = numFrom(BANK_RULES, /BANK_INTEREST_MAX_LEVEL\s*=\s*(\d+)/, 'Bank upgrade limit');
+        assert.equal(clientMax, bankMax);
+        assert.match(VILLAGE_UP, /from ['"]\.\.\/\.\.\/\.\.\/shared\/bank-interest['"]/);
+        assert.match(VILLAGE_UP, /key:\s*"bank"[^}]*?perLevel:\s*BANK_INTEREST_PERCENT_PER_LEVEL/);
+        assert.match(BANK_INT, /Math\.min\(BANK_INTEREST_MAX_LEVEL,/);
+        assert.match(BANK_INT, /return level \* BANK_INTEREST_PERCENT_PER_LEVEL/);
     });
     it('both build roots use the shared interest projection and principal cap', () => {
-        assert.equal(numFrom(BANK_RULES, /BANK_INTEREST_PRINCIPAL_CAP\s*=\s*([\d_]+)/, 'shared BANK_INTEREST_PRINCIPAL_CAP'), 1_000_000);
+        assert.equal(numFrom(BANK_RULES, /BANK_INTEREST_PRINCIPAL_CAP\s*=\s*([\d_]+)/, 'shared BANK_INTEREST_PRINCIPAL_CAP'), 20_000_000);
+        assert.equal(numFrom(BANK_RULES, /BANK_INTEREST_PAYOUT_CAP\s*=\s*([\d_]+)/, 'shared BANK_INTEREST_PAYOUT_CAP'), 1_000_000);
         assert.match(BANK_INT, /from ['"]\.\.\/shared\/bank-interest\.js['"]/);
         assert.match(BANK_SCREEN, /from ['"]\.\.\/\.\.\/\.\.\/shared\/bank-interest['"]/);
         assert.match(BANK_INT, /const interest = projectedBankInterest\(bankRyo, interestPercent, bankInterestPrincipalCap\(\)\)/);
