@@ -161,7 +161,7 @@ function listenForCatacombsInvites(): void {
     void import("./presence-socket").then(({ onCatacombs }) => onCatacombs((event, data) => {
         const kick = data as { reason?: string; by?: string } | null;
         if (event === "catacombs:kick" && kick?.reason === "invite") gameToast(`${typeof kick.by === "string" && kick.by ? kick.by : "A clanmate"} invited you to a Catacombs party. Open the Hollow Gate on the world map to accept.`, { kind: "info" });
-    }));
+    })).catch(() => {});
 }
 
 /** Test seam: the in-flight guard is module state and must be resettable. */

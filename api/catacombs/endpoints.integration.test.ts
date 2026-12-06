@@ -145,6 +145,10 @@ test('a run starts for a ready party of two, checks every step, and ends for a m
     const started = await call(start, names[0]!, { partyId: room.id, expectedVersion: room.version });
     assert.equal(started.status, 200, JSON.stringify(started.body));
     const run = started.body!.run;
+    // Mobs have their own tests (mob.integration.test.ts). Floor 1's are taken out here, because a
+    // mob whose route crosses the first tiles holds the stepping member and the step answers 'mob-fight'.
+    const stored = (await kv.get<Record<string, any>>(`catacombs-run:${run.id}`))!;
+    await kv.set(`catacombs-run:${run.id}`, { ...stored, mobs: { ...stored.mobs, specs: { ...stored.mobs.specs, 1: [] } } });
     assert.equal(run.floorDepth, CATACOMBS_FLOOR_DEPTH);
     assert.deepEqual(run.members.map((member: Record<string, unknown>) => [member.slug, member.starterWorldModel, member.playerModel, 'avatarImage' in member]), [
         [names[0], 'starter-two', undefined, false],
