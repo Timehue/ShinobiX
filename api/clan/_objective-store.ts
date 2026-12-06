@@ -330,6 +330,10 @@ export async function boostView(clan: string, now: number): Promise<ClanObjectiv
 
 export async function clanObjectiveView(playerName: string, now = Date.now()): Promise<ClanObjectiveView> {
     const { name, clan, record } = await membership(playerName);
+    // A finale whose fight is gone or over, or whose win was sealed but never
+    // recorded, is finished before the card is built (never throws).
+    const { healStaleClanFinale } = await import('./_objective-finale.js');
+    await healStaleClanFinale(clan, now);
     const [run, rival, members, scrolls, boost] = await Promise.all([
         loadClanObjectiveRun(clan, { fresh: true, now }), latestRival(clan, now), eligibleRoster(record),
         scrollsView(name, now), boostView(clan, now),

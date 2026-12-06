@@ -276,6 +276,7 @@ import { useSectorTraces } from "../lib/use-sector-traces";
 // Middle of the 12x12 sector board (row 6, col 6). Where a player lands after a
 // map jump that has no direction to preserve, and the initial standing tile.
 const SECTOR_CENTRE_TILE = 78;
+const WANDERER_GONE = "They have already moved on. Search another sector.";
 
 
 // Contract Hunter derivation lives in shared/contract-hunter.ts (the server
@@ -1394,7 +1395,7 @@ function WorldMapContent({
             setWandererDialog({ w, msg: `"Come back with ${offer?.cost ?? "more"} ryo, and we can talk."` });
         } else if (data.reason === "cooldown") {
             coolWanderer(w.id);
-            setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+            setWandererDialog({ w, msg: WANDERER_GONE });
         } else {
             setWandererDialog({ w, msg: data.error ?? "The trade falls through." });
         }
@@ -1420,7 +1421,7 @@ function WorldMapContent({
             setWandererDialog({ w, msg: `"Treatment costs ${offer?.cost ?? "more"} ryo. I cannot spend medicine on promises."` });
         } else if (data.reason === "cooldown") {
             coolWanderer(w.id);
-            setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+            setWandererDialog({ w, msg: WANDERER_GONE });
         } else {
             setWandererDialog({ w, msg: data.error ?? "The medic cannot treat you right now." });
         }
@@ -1436,7 +1437,7 @@ function WorldMapContent({
             setWandererDialog({ w, msg: `You already have a package for the courier in sector ${data.favor.targetSector}. Deliver that package first.` });
         } else if (data.reason === "cooldown") {
             coolWanderer(w.id);
-            setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+            setWandererDialog({ w, msg: WANDERER_GONE });
         } else {
             setWandererDialog({ w, msg: data.error ?? "The delivery could not be started. Check your active delivery before trying again." });
         }
@@ -1484,7 +1485,7 @@ function WorldMapContent({
             setWandererDialog({ w, msg: `"You're already following a trail. Finish it in sector ${trackerTrailNextSector(data.trail)}, or give it up, before I find you another."` });
         } else if (data.reason === "cooldown") {
             coolWanderer(w.id);
-            setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+            setWandererDialog({ w, msg: WANDERER_GONE });
         } else {
             setWandererDialog({ w, msg: data.error ?? "They study the dirt a while, then shake their head. The tracks are too old to follow." });
         }
@@ -2130,7 +2131,7 @@ function WorldMapContent({
             } else if (data.reason === "daily-cap") {
                 setWandererDialog({ w, msg: "“I've nothing left to give today, friend.”" });
             } else if (data.reason === "cooldown") {
-                setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+                setWandererDialog({ w, msg: WANDERER_GONE });
             } else if (data.reason === "invalid-wanderer") {
                 setWandererDialog({ w, msg: "The road shifts; this wanderer is no longer here." });
             } else {
@@ -2207,7 +2208,7 @@ function WorldMapContent({
                 setWandererDialog({ w, msg: "“Finish the task you already carry first.”" });
             } else if (data.reason === "cooldown") {
                 coolNaturalWanderer(w);
-                setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+                setWandererDialog({ w, msg: WANDERER_GONE });
             } else {
                 setWandererDialog({ w, msg: "They reconsider, and say nothing." });
             }
@@ -2233,7 +2234,7 @@ function WorldMapContent({
                 setWandererDialog({ w, msg: "“Not yet. The roads are still dangerous.”" });
             } else if (data.reason === "cooldown") {
                 coolNaturalWanderer(w);
-                setWandererDialog({ w, msg: "They have already moved on. Search another sector." });
+                setWandererDialog({ w, msg: WANDERER_GONE });
             } else {
                 setWandererDialog({ w, msg: "“You carry no task of mine.”" });
             }

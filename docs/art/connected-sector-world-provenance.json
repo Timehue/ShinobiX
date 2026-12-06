@@ -29397,8 +29397,8 @@
       "sector": 60,
       "name": "Ashbrook Hills",
       "file": "ashbrook-hills.webp",
-      "sha256": "eca38199c6d85a4fa5ffbc9b0b6c99871fdbacce2a58685dedf5c7a9af491e2f",
-      "revision": "Dry gravel wash along the west and southwest banks to match the sector walk mask.",
+      "sha256": "1edd265a72a5618f46a268a32bf557df2453203174f81235892c847f5fbba03e",
+      "revision": "Low shale bank and tawny meadow on the western hillside, with a continuous level road.",
       "reference": "73ad73f1b9a3786d5a87f79cc816e74160fa37ae9b5326d33318243b990f637f",
       "productionTool": "built-in-image-gen"
     }
