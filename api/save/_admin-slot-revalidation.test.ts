@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
+import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 
@@ -56,13 +56,20 @@ before(async () => {
     await kv.set(`save:${READER}`, record(READER));
     await kv.set(`save:${OTHER}`, record(OTHER));
     await kv.set('save:admin1', record('admin1', { creatorItems: [{ id: 'first', name: 'First' }] }));
+    // The handler gets Express's own request and response (so res.json adds the
+    // ETag and answers 304) without being registered as an Express route: the real
+    // server rate-limits in front of it, and this test server is only local.
     const app = express();
-    app.get('/api/save/:name', (req, res) => {
-        const query = { ...req.query, name: req.params.name };
-        Object.defineProperty(req, 'query', { value: query, configurable: true });
+    server = createServer((req, res) => {
+        Object.setPrototypeOf(req, app.request);
+        Object.setPrototypeOf(res, app.response);
+        Object.assign(req, { res, app });
+        Object.assign(res, { req, app });
+        const name = decodeURIComponent((req.url ?? '').split('?')[0].split('/').pop() ?? '');
+        Object.defineProperty(req, 'query', { value: { name }, configurable: true });
         void handler(req as never, res as never);
     });
-    server = app.listen(0, '127.0.0.1');
+    server.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
     port = (server.address() as AddressInfo).port;
 });
