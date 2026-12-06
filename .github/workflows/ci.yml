@@ -1624,6 +1624,11 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ../.ci-evidence/e2e-village-stores/defeat-recovery-mobile.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: ../.ci-evidence/e2e-village-stores/defeat-recovery-mobile-html
         run: npm run test:e2e:live --prefix shinobij.client -- first-defeat-recovery-express.spec.ts landing-style-routing.spec.ts daily-login-recovery-express.spec.ts --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --reporter=line,json,html --output=test-results/defeat-recovery-ci-mobile 2>&1 | tee .ci-evidence/e2e-village-stores/defeat-recovery-mobile.log
+      # Clan objectives: pick, donate, a leaver drops off the board, no scroll
+      # without a win. 8 accounts per project, 16 in all, so it gets its own server.
+      - name: Live Express clan objective on desktop and mobile
+        if: ${{ matrix.shard == 1 }}
+        run: npm run test:e2e:live --prefix shinobij.client -- clan-objective-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/clan-objective-ci 2>&1 | tee .ci-evidence/e2e-village-stores/clan-objective.log
       # Its own step, so its own server: registration is limited to 25 accounts
       # per IP per 15 minutes, and each recovery project has its own budget.
       - name: Live Express hospital ward and roaming Weekly Boss on desktop and mobile

@@ -12,8 +12,11 @@ import {
     clanBossPoolMax, clanBossScore, rankClanBoss, clanBossWeekId, clanBossPickId,
     clanBossDamageDealt, clanBossAttemptsLeft, clanBossMemberDamage, clanBossMemberRewards,
     newClanBossProgress, reserveAttempt, reserveAttemptForRequest, bankAssault,
-    resolveClanBossDef, type ClanBossProgress, type ClanBossWeek,
+    resolveClanBossDef, resolveClanBossForClan, isTailedBeastBossId, TAILED_BEAST_WEEK,
+    clanBossPartyFits, pinClanBeast, clanBossStrengthBonusPct, CB_BEAST_BAND_BONUS_PCT,
+    type ClanBossProgress, type ClanBossWeek,
 } from './_storage.js';
+import { TAILED_BEASTS } from '../../shared/tailed-beasts.js';
 
 const HOUR = 3_600_000;
 
@@ -103,6 +106,47 @@ describe('clanBossScore — composite, cheese-resistant', () => {
     });
 });
 
+describe('stronger beasts score a bonus', () => {
+    const beast = (tails: number) => TAILED_BEASTS.find((entry) => entry.tails === tails)!.id;
+
+    it('gives +0% for one to three tails, +10% for four to six, +20% for seven to nine', () => {
+        assert.equal(CB_BEAST_BAND_BONUS_PCT, 10);
+        assert.deepEqual(TAILED_BEASTS.map((entry) => clanBossStrengthBonusPct(entry.id)), [0, 0, 0, 10, 10, 10, 20, 20, 20]);
+    });
+
+    it('gives the named Clan Bosses, the week slot and junk no bonus', () => {
+        for (const boss of CLAN_BOSSES) assert.equal(clanBossStrengthBonusPct(boss.id), 0);
+        assert.equal(clanBossStrengthBonusPct(TAILED_BEAST_WEEK), 0);
+        assert.equal(clanBossStrengthBonusPct(undefined), 0);
+        assert.equal(clanBossStrengthBonusPct('nope'), 0);
+    });
+
+    it('scales the whole score by the bonus', () => {
+        const fight = { pool: 0, killedAt: 1, totalRounds: 90, participants: ['a', 'b', 'c'] };
+        const weak = clanBossScore(progress({ ...fight, bossId: beast(2) }));
+        assert.equal(weak, clanBossScore(progress({ ...fight, bossId: 'oni-warlord' })));
+        assert.equal(clanBossScore(progress({ ...fight, bossId: beast(5) })), Math.round(weak * 1.1));
+        assert.equal(clanBossScore(progress({ ...fight, bossId: beast(9) })), Math.round(weak * 1.2));
+    });
+
+    it('lets a nine-tail clan outrank a one-tail clan that did the same work', () => {
+        const fight = { pool: 15000, totalRounds: 60, participants: ['a', 'b'] };
+        const ranked = rankClanBoss([
+            progress({ ...fight, clanName: 'Alpha', bossId: beast(1) }),
+            progress({ ...fight, clanName: 'Zulu', bossId: beast(9) }),
+        ]);
+        assert.deepEqual(ranked.map((entry) => [entry.clanName, entry.strengthBonusPct]), [['Zulu', 20], ['Alpha', 0]]);
+    });
+
+    it('still ranks every clan that slew its beast above every clan that did not', () => {
+        const ranked = rankClanBoss([
+            progress({ clanName: 'Strong', bossId: beast(9), pool: 1, participants: ['a', 'b', 'c', 'd', 'e', 'f'] }),
+            progress({ clanName: 'Weak', bossId: beast(1), pool: 0, killedAt: 1, participants: ['a'] }),
+        ]);
+        assert.deepEqual(ranked.map((entry) => entry.clanName), ['Weak', 'Strong']);
+    });
+});
+
 describe('rankClanBoss', () => {
     it('sorts killers above non-killers, then by score', () => {
         const a = progress({ clanName: 'Alpha', pool: 0, killedAt: 1, totalRounds: 100, participants: ['x'] });
@@ -123,16 +167,69 @@ describe('clanBossWeekId / clanBossPickId', () => {
         assert.equal(clanBossWeekId(mon), clanBossWeekId(mon + 2 * 86400000));
         assert.notEqual(clanBossWeekId(mon), clanBossWeekId(mon + 8 * 86400000));
     });
-    it('boss pick is a real boss and deterministic', () => {
+    it('boss pick is a real boss or the beast slot, and deterministic', () => {
         const id = clanBossPickId('2026-W27');
-        assert.ok(CLAN_BOSSES.some(b => b.id === id));
+        assert.ok(id === TAILED_BEAST_WEEK || CLAN_BOSSES.some(b => b.id === id));
         assert.equal(id, clanBossPickId('2026-W27'));
+    });
+    it('the rotation reaches every boss and the tailed beasts', () => {
+        const seen = new Set<string>();
+        for (let year = 2026; year <= 2028; year++) for (let w = 1; w <= 52; w++) seen.add(clanBossPickId(`${year}-W${String(w).padStart(2, '0')}`));
+        assert.deepEqual([...seen].sort(), [...CLAN_BOSSES.map(b => b.id), TAILED_BEAST_WEEK].sort());
+    });
+    it('a malformed week that falls on the beast slot still resolves', () => {
+        const weekId = Array.from({ length: 60 }, (_, i) => `2027-W${String(i).padStart(2, '0')}`).find(id => clanBossPickId(id) === TAILED_BEAST_WEEK)!;
+        assert.equal(resolveClanBossDef({ weekId, bossId: 'missing-boss', spawnedAt: 1, endsAt: 2 })?.id, TAILED_BEAST_WEEK);
     });
     it('resolves the stored weekly boss before falling back to the deterministic pick', () => {
         const stored = CLAN_BOSSES.find(b => b.id !== clanBossPickId('2026-W27'))!;
         assert.equal(resolveClanBossDef({ weekId: '2026-W27', bossId: stored.id, spawnedAt: 1, endsAt: 2 })?.id, stored.id);
         assert.equal(resolveClanBossDef({ weekId: '2026-W27', bossId: 'missing-boss', spawnedAt: 1, endsAt: 2 })?.id, clanBossPickId('2026-W27'));
         assert.equal(resolveClanBossDef(null), null);
+    });
+});
+
+describe('tailed beast weeks', () => {
+    const week: ClanBossWeek = { weekId: '2027-W05', bossId: TAILED_BEAST_WEEK, spawnedAt: 1, endsAt: 2 };
+
+    it('every clan fights the beast its hall can face, in one shared Clan Boss sector', () => {
+        const small = resolveClanBossForClan(week, null, { level: 1, hallTier: 0 })!;
+        const fortress = resolveClanBossForClan(week, null, { level: 30, hallTier: 3 })!;
+        const citadel = resolveClanBossForClan(week, null, { level: 50, hallTier: 4 })!;
+        const tails = (id: string) => TAILED_BEASTS.find(b => b.id === id)!.tails;
+        assert.ok(tails(small.id) <= 3 && tails(fortress.id) >= 4 && tails(fortress.id) <= 6 && tails(citadel.id) >= 7);
+        assert.equal(citadel.floorId, 9200 + tails(citadel.id));
+        assert.equal(new Set([small, fortress, citadel].map(b => b.sectorId)).size, 1);
+        assert.ok(CLAN_BOSSES.some(b => b.sectorId === citadel.sectorId));
+        assert.equal(resolveClanBossDef(week)!.sectorId, citadel.sectorId, 'the week names the same sector');
+    });
+    it('a pinned beast holds even after the hall grows', () => {
+        const pinned = TAILED_BEASTS[0]!;
+        assert.equal(resolveClanBossForClan(week, { bossId: pinned.id }, { level: 50, hallTier: 4 })!.id, pinned.id);
+        assert.equal(isTailedBeastBossId(pinned.id), true);
+        assert.equal(isTailedBeastBossId('oni-warlord'), false);
+        assert.equal(newClanBossProgress('X', week, 4, pinned.id).bossId, pinned.id);
+    });
+    it('a party formed before the hall grew can still start against the clan\'s beast', () => {
+        const [one, two] = [TAILED_BEASTS[0]!.id, TAILED_BEASTS[5]!.id];
+        assert.equal(clanBossPartyFits(one, two), true, 'a stale beast stamp is not a reason to remake the party');
+        assert.equal(clanBossPartyFits('oni-warlord', 'oni-warlord'), true);
+        assert.equal(clanBossPartyFits('oni-warlord', two), false, 'last week\'s boss party does not fight a beast');
+        assert.equal(clanBossPartyFits(one, 'oni-warlord'), false);
+    });
+    it('the first assault pins the beast, heals a slot-only row, and never re-pins', () => {
+        const beast = TAILED_BEASTS[2]!.id;
+        const slotOnly = newClanBossProgress('X', week, 4);
+        assert.equal(slotOnly.bossId, TAILED_BEAST_WEEK, 'a row recreated by settle without its beast');
+        assert.equal(pinClanBeast(slotOnly, beast).bossId, beast, 'it must pin, not lock the clan out for the week');
+        const pinned = newClanBossProgress('X', week, 4, TAILED_BEASTS[0]!.id);
+        assert.equal(pinClanBeast(pinned, beast), pinned, 'a pinned beast is never switched');
+        const oni = newClanBossProgress('X', { ...week, bossId: 'oni-warlord' }, 4);
+        assert.equal(pinClanBeast(oni, 'oni-warlord'), oni);
+    });
+    it('outside a beast week every clan fights the week\'s boss', () => {
+        const oni: ClanBossWeek = { weekId: '2027-W05', bossId: 'oni-warlord', spawnedAt: 1, endsAt: 2 };
+        assert.equal(resolveClanBossForClan(oni, { bossId: TAILED_BEASTS[0]!.id }, { level: 50, hallTier: 4 })!.id, 'oni-warlord');
     });
 });
 

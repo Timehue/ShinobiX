@@ -26,6 +26,7 @@ import { questSite } from '../../shared/quest-sites.js';
 import { gatherNode, questSiteRefusal, saltstairCordBatch } from '../quests/_sites.js';
 import { resourceBattleActive } from './_resource-battle.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { withPlayerResourceNodes, reserveSharedResourceNode, finishSharedResourceAdmission,
     sharedResourceClaimHeld, releaseSharedResourceClaim, sharedResourceViews, sharedResourceOffer } from './_shared-resource-nodes.js';
 const resourceTxId = (name: string, id: string) => `resource-gathering:${createHash('sha256').update(`${name}:${id}`).digest('hex')}`;
@@ -250,8 +251,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const value = result.value as Record<string, unknown>;
         await rememberMinedGround(identity.name,value.receipt as ResourceReceipt|undefined,Date.now());
         const shardCredit = worldBossHollowShard as Awaited<ReturnType<typeof applyWorldBossCrystalHarvest>>;
+        // Clan objective bars: a successful gather counts once, after it
+        // committed. Never throws; the credit rides on the reply for its gold line.
+        // A replay returns the committed receipt, so it credits too (a credit lost
+        // with the first response lands now); the event id keeps it to once.
+        const gathered = action === 'resolve' && (value.receipt as ResourceReceipt | undefined)?.outcome === 'success';
+        const clanObjectiveCredit = gathered
+            ? await creditClanObjective({ player: identity.name, clan: String(result.character.clan ?? ''), activity: 'gather', eventId: `gather:${id}` })
+            : null;
         return res.status(200).json({ ok: true, ...value,
             ...(shardCredit ? { worldBossHollowShard: { ...shardCredit, crystalNodeCount: WORLD_BOSS_CRYSTAL_NODES.length } } : {}),
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
         if (journal && !refunded) await failEconomyTx(journal.id, error).catch(() => {});

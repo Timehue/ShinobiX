@@ -44,7 +44,7 @@ import { masteryBonus, masteryHasCapstone } from "../lib/profession-mastery";
 import { previewTrainingGain, trainingTiersFor } from "../lib/training-config";
 import { sharedProgressionDials } from "../lib/progression-dials";
 import { loadBoostEvent } from "../lib/boost-event-state";
-import { boostMultiplierAt } from "../../../shared/boost-event";
+import { BOOST_MAX_MULTIPLIER, boostMultiplierAt } from "../../../shared/boost-event";
 import type { Character, VersionedCharacterCommit } from "../types/character";
 import type { Jutsu, JutsuMastery, Stats, SavedBloodline, ActiveTraining, ActiveJutsuTraining } from "../types/combat";
 
@@ -110,7 +110,19 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
     // The level the earned-points ledger supports, ignoring exam holds — this is
     // what the server feeds the rookie multiplier, so the preview must use it too.
     const ledgerLevel = levelForEarned(earnedStatPoints(character));
-    const trainingEventBoost = boostMultiplierAt(loadBoostEvent(), "training", serverNow());
+    // A won Hidden Training Grounds objective multiplies in next to the event
+    // boost, capped like api/training/start.ts combineBoosts. 1 on any failure.
+    const [clanBoost, setClanBoost] = useState(1);
+    useEffect(() => {
+        if (!character.clan) return;
+        let on = true;
+        fetch("/api/clan/objective", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => {
+            const b = d?.view?.boost;
+            if (on && b?.kind === "training" && b.until > serverNow()) setClanBoost(Math.max(1, Number(b.mult) || 1));
+        }).catch(() => undefined);
+        return () => { on = false; };
+    }, [character.clan]);
+    const trainingEventBoost = Math.min(BOOST_MAX_MULTIPLIER, Math.max(1, boostMultiplierAt(loadBoostEvent(), "training", serverNow())) * clanBoost);
     // War morale scales the seal too (rallying ×1.1, Ashfall ×0.95).
     const warMorale = useVillageWarMorale(character.village);
     const showAcademyTrainingHint = normalizeOnboardingStep(character.onboardingStep) === "training" && !activeTraining;

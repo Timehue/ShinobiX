@@ -53,6 +53,9 @@ export type TowerActor = {
     itemCharges?: Record<string, number>;
     /** server-recorded consumables spent in this run, deducted from the save at settlement. */
     itemsUsed?: Record<string, number>;
+    /** Guard (PvE party fights): the adjacent teammate whose next hit this actor
+     *  takes instead. Cleared when it fires or when this actor's next turn starts. */
+    guarding?: TowerActorId;
 };
 
 export type TowerMap = {
@@ -65,6 +68,8 @@ export type TowerMap = {
     blockedTiles: number[];
     hazardTiles: number[];
     objectiveTiles: number[];
+    /** reach-tile only: the goal counts from this round on (the exit opens). Absent = from round 1. */
+    goalOpensRound?: number;
     /** positional battlefield features (pylons/wards/hazards) — read by both the engine
      *  (deterministic effects) and the client (rendering). Optional: floors without a
      *  tactical layer omit it and every engine helper treats it as empty. */

@@ -441,12 +441,17 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 <button type="button" onClick={() => setScreen("village")}>Return to your home village</button>
             </div>} />
     );
+    const workRoutes = <CoastWorkRoutes world={world} quests={quests} sector={sector} inWhitecrown={region === 4} busy={!!busy} go={at => {
+        if (at === sector) setAtlasOpen(false);
+        else void travel(at, "Travelling to " + world.sectors[at].name);
+    }} />;
     return (
         <div className={atlasOpen ? "coast-world" : "map-instance"} aria-busy={busy ? true : undefined}>
             {atlasOpen && <header className="coast-world-head"><h2>Coast map</h2>
                 <button type="button" onClick={() => setAtlasOpen(false)}>Sector</button></header>}
             {atlasOpen ? (
                 <section className="coast-atlas" aria-label="Map of the Unmapped Coast">
+                    {region === 4 && <><p>{world.twinWardTraining}</p>{workRoutes}</>}
                     {!!atlasGoals?.size && <div className="coast-atlas-goals">
                         <h3>Active quest destinations</h3>
                         <ul>{[...atlasGoals].map(([at, goals]) => goals.map(goal => <li key={at + ":" + goal.questId}>
@@ -480,10 +485,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             );
                         })}
                     </div></div>
-                    <CoastWorkRoutes world={world} quests={quests} sector={sector} busy={!!busy} go={at => {
-                        if (at === sector) setAtlasOpen(false);
-                        else void travel(at, "Travelling to " + world.sectors[at].name);
-                    }} />
+                    {region !== 4 && workRoutes}
                     {statusLine}
                 </section>
             ) : (

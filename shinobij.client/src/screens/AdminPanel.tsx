@@ -113,7 +113,7 @@ import {
     sameAdminBloodlineOwner,
 } from "../lib/admin-bloodline-owner";
 
-const VILLAGE_ELDER_ROLE_LABELS = ["War Elder", "Trade Elder", "Training Elder"];
+const VILLAGE_ELDER_ROLE_LABELS = ["War Elder", "Trade Elder", "Training Elder"], ADMIN_PW_MISSING = "❌ Admin password missing. Log out and back into admin.";
 
 const AdminCoastPanel = lazy(() => import("./admin-panel/AdminCoastPanel"));
 export function AdminPanel({
@@ -1244,7 +1244,7 @@ export function AdminPanel({
         const loaded = pmLoadedSaveRef.current;
         const initialCheck = prepareAdminPlayerSaveWrite(loaded, pmTargetNameRef.current);
         if (initialCheck.ok !== true) { setPmMsg(playerWriteIdentityMessage(initialCheck.reason)); return; }
-        if (!adminPw) { setPmMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setPmMsg(ADMIN_PW_MISSING); return; }
         // Summarize the grant and confirm before writing to the player's save.
         const giftParts: string[] = [];
         if (pmGivePetId) {
@@ -1316,7 +1316,7 @@ export function AdminPanel({
     async function pmGrantSub(active: boolean) {
         const name = pmTargetName.trim();
         if (!name) { setPmSubMsg("❌ Pick or type a player name first."); return; }
-        if (!adminPw) { setPmSubMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setPmSubMsg(ADMIN_PW_MISSING); return; }
         const days = Math.max(1, Math.min(3650, pmSubDays || 30));
         const verb = active ? `activate a ${days}-day subscription for` : `revoke the subscription of`;
         if (!(await gameConfirm(`Really ${verb} ${name}?\n\nThis grants the Shinobi Supporter perks regardless of payment.`))) return;
@@ -1438,7 +1438,7 @@ export function AdminPanel({
         }
         const checked = prepareAdminPlayerSaveWrite(loaded, pmEditNameRef.current, updatedSnap);
         if (checked.ok !== true) { setPmEditMsg(`❌ ${playerWriteIdentityMessage(checked.reason)}`); return; }
-        if (!adminPw) { setPmEditMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setPmEditMsg(ADMIN_PW_MISSING); return; }
         const mutation = beginPmMutation(checked.write.ownerKey);
         if (!mutation) { setPmEditMsg("❌ A player save is already in progress."); return; }
         setPmEditMsg("Saving…");
@@ -1488,7 +1488,7 @@ export function AdminPanel({
         const targetLabel = pmTargetNameRef.current.trim();
         const ownerKey = canonicalAdminPlayerKey(targetLabel);
         if (!ownerKey) return;
-        if (!adminPw) { setPmMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setPmMsg(ADMIN_PW_MISSING); return; }
         const mutation = beginPmMutation(ownerKey);
         if (!mutation) { setPmMsg("A player save is already in progress."); return; }
         try {
@@ -1543,7 +1543,7 @@ export function AdminPanel({
         const targetLabel = pmTargetNameRef.current.trim();
         const ownerKey = canonicalAdminPlayerKey(targetLabel);
         if (!ownerKey) return;
-        if (!adminPw) { setPmMsg("❌ Admin password missing. Log out and back into admin."); return; }
+        if (!adminPw) { setPmMsg(ADMIN_PW_MISSING); return; }
         const mutation = beginPmMutation(ownerKey);
         if (!mutation) { setPmMsg("A player save is already in progress."); return; }
         try {
@@ -5372,7 +5372,7 @@ export function AdminPanel({
                                                         <div key={slot} style={{ display: "flex", alignItems: "center", gap: 4, background: "#1e293b", border: "1px solid #334155", borderRadius: 4, padding: "2px 6px", fontSize: "0.75rem" }}>
                                                             <span style={adminMutedText}>{slot}:</span>
                                                             <span>{itemName(itemId)}</span>
-                                                            <button onClick={() => unequipSlot(slot)} style={adminDangerBadge}>✕</button>
+                                                            {/* The clan scroll is server-owned. */ slot !== "scroll" && <button onClick={() => unequipSlot(slot)} style={adminDangerBadge}>✕</button>}
                                                         </div>
                                                     ))}
                                                 </div>

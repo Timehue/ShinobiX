@@ -394,6 +394,8 @@ function observeSaveVersion(response: Response, accountName: string | null, inpu
         const contentType = response.headers.get('content-type') ?? '';
         if (!contentType.toLowerCase().includes('application/json')) return response;
         void response.clone().json().then(async (data: unknown) => {
+            // Any activity that filled the player's clan objective says so here.
+            showClanObjectiveCredit(data);
             const path = requestPath(input);
             const detail = await validatedSaveVersionEventDetail(data, accountName,
                 path === "/api/save" || path.startsWith("/api/save/") ? "full-save" : "mutation", input);
@@ -498,6 +500,7 @@ export function setActivePlayer(name: string | null, password?: string | null): 
 }
 
 import { getFingerprintSync, primeFingerprint } from './fingerprint';
+import { showClanObjectiveCredit } from './lib/clan-objective-toast';
 
 /** Helper to attach the browser fingerprint header if one has been computed. */
 function attachFingerprint(headers: Headers): void {

@@ -1,0 +1,9 @@
+Asset: Mirewing (mirewing-heron), base-form world-map walk.
+Canvas: 2160 x 720 px, lossy WebP with alpha.
+Frames: four equal 540 x 720 px cells, one horizontal row, left to right. Frame 1 is the standing pose.
+Facing: left, forward three-quarter.
+Foot anchor: (270, 712) px in each frame, measured from the top left.
+Reference: mirewing-heron-idle.webp (base sprite painting).
+
+Prompt:
+Paint exactly four left-facing forward three-quarter walking poses in ONE row on a wide transparent sprite strip. This is the original three-tailed marsh heron Mirewing from the attached reference. Re-stage it vertically for a narrow world-map marker. Place the sternum and both leg sockets over the HORIZONTAL CENTER of each equal 3:4 cell. The beak reaches to the left edge while the fan reaches to the right edge by the same amount. Pose its three long ornamental tails up in a compact, upright fan over the bird's back: highest tip above the head, next high at upper right, lowest at midright. The fan must never pull the feet over to the left side of the frame. Keep each teal-marked feather broad and fully distinct with air between tips; exactly three tails on each of the four birds. Silver streaked S-neck, navy wet folded wings, glowing teal eye, black dagger bill, two long wader legs, long splayed toes. Draw the normal base form. Individual animation drawings, slow deliberate stalking gait: 1 upright planted ready stance; 2 near leg planted and far leg lifted with toes folded; 3 far leg plants ahead and near leg trails behind; 4 near foot lifted and passes planted far leg. Counter-move the head delicately, three tails follow each step. Same camera, same body size, grounded toe tips on same baseline, all drawings fully visible with transparent space between. Painted fantasy game art, strong shapes at small size. No ground, shadows, fog, water, backdrop, labels, dividers or extra markings.

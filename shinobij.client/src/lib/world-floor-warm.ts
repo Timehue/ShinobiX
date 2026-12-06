@@ -12,7 +12,8 @@ const liveLandscapes: Record<number, string | undefined> = {
 };
 export function liveLandscapeSource(sector: number) {
     const name = liveLandscapes[sector];
-    return name ? '/sector-map/world-terrain/' + name + '.webp' : undefined;
+    if (!name) return undefined;
+    return '/sector-map/world-terrain/' + name + (sector === 60 ? '.webp?v=1edd265a' : '.webp');
 }
 
 /** The ground material that fills the land between floors, by biome. */

@@ -1,0 +1,11 @@
+Asset: The Fallen Kage world-map walk.
+Canvas: 2160 x 720 px, lossy WebP with alpha.
+Frames: 4 equal 540 x 720 px cells in one horizontal row, left to right. Frame 1 doubles as idle.
+Facing: left, forward three-quarter view.
+Anchor: (270, 712) px in each cell, measured from the top left to the ground line.
+Battle reference: tower-caster-idle.webp
+
+Prompt:
+The Fallen Kage. Canonical battle caster in the reference. Retain the masked dark face, luminous violet eyes, pointed crown-like helmet, segmented near-black amethyst armor, sharp layered shoulders, long torn violet robe streamers and armored boots. Empty hands in all four drawings; omit the energy sword. Keep any violet magic to painted highlights on his armor or hands. Measured sinister walk. Pose 1 quietly poised with feet slightly staggered, pose 2 forward weight transfer and far boot passing, pose 3 far boot planted ahead with near heel trailing, pose 4 near boot passing the planted far boot. Counter-swing hands with the step, keep torso upright and shoulders still, robe layers and dark strands drag behind each change of weight.
+
+Paint a production world-map walk sprite strip for Shinobi Journey. Exactly four complete, separately painted poses of the same boss in ONE horizontal row on a wide transparent canvas. Four evenly spaced equal slots, one complete figure in each, full body inside its own slot with a little clear space all around. First pose doubles as the standing sprite. Face screen LEFT in forward three-quarter view in every pose; preserve the reference's silhouette, proportions, face, palette and painted material detail. Same camera, lighting, body scale and bottom-center ground contact in each slot. Readable at 64 px wide. Make a slow in-place loop with distinct limb or coil articulation, frame four leading to frame one. Transparent outside the figure, including between limbs. No ground plane, shadow, aura outside the silhouette, scenery, text, labels, dividers, borders or extra figures.

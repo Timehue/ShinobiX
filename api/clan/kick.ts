@@ -9,6 +9,8 @@ import { loadClanContext } from './war/_storage.js';
 import { clanLeadershipRole } from './_leadership.js';
 import { resolveClanKick, clanSlugBare } from './_kick-core.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
+import { equipmentWithoutClanScroll } from './_clan-scroll-uses.js';
+import { clanStandingReleasePatch } from './_member-release.js';
 
 /*
  * /api/clan/kick — POST only
@@ -101,6 +103,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 nextChar.clan = null;
                 nextChar.clanUpgradeLevels = null;
                 nextChar.clanDoctrine = null;
+                nextChar.clanBeastBoost = null;
+                // The clan's scrolls stay with the clan, so the Scroll slot empties too.
+                const equipment = equipmentWithoutClanScroll(character);
+                if (equipment) nextChar.equipment = equipment;
                 nextChar.clanFounder = false;
                 nextChar.guardQueued = false;
                 return { ok: true, value: undefined, character: nextChar };
@@ -108,6 +114,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             await kv.set(clanSaveKey, {
                 ...clanRec,
+                // A kicked member stops holding the clan blade and their Beast Host turns.
+                ...clanStandingReleasePatch(clanRec, targetName),
                 members: decision.nextMembers,
                 roleOverrides: decision.nextRoleOverrides,
                 joinRequests: decision.nextJoinRequests,

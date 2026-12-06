@@ -10,6 +10,7 @@ import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
 import { getFloor } from '../towers/_floor-catalog.js';
 import { sealTowerFighter, sealTowerItemCharges } from '../towers/_seal.js';
+import { applyClanJutsuToParty, clanScrollUsesOf, wornClanScroll, type ClanJutsuFighter } from '../clan/_clan-jutsu.js';
 import { readSession } from '../towers/_tower-store.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import type { SquadMemberInput } from '../towers/_encounter.js';
@@ -21,7 +22,7 @@ import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
 import {
     CB_MAX_PARTY, clanBossAttemptsLeft,
     clanBossProgressKey, clanBossWeekId, clanSlug, loadClanBossProgress, loadClanBossWeek,
-    newClanBossProgress, reserveAttemptForRequest, resolveClanBossDef, saveClanBossProgress,
+    newClanBossProgress, reserveAttemptForRequest, resolveClanBossForClan, saveClanBossProgress, isTailedBeastBossId, clanBossPartyFits, pinClanBeast,
 } from './_storage.js';
 import { captureServerProductEvent } from '../_product-analytics.js';
 import { findTowerBattleStartConflict, towerBattleActiveErrorBody } from '../_tower-battle-guard.js';
@@ -138,12 +139,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const week = await loadClanBossWeek(weekId);
         if (!week || week.endsAt <= now) return res.status(400).json({ error: 'No clan boss is active right now.' });
 
-        const boss = resolveClanBossDef(week);
+        // Clan record → roster (member count for the pool; ally membership check)
+        // and, in a beast week, the hall that picks the clan's beast.
+        const [clanRec, knownProgress] = await Promise.all([
+            kv.get<{ members?: Array<{ name?: unknown }>; level?: unknown; hallTier?: unknown }>(`save:clan-${clanSlug(clanName)}`),
+            loadClanBossProgress(weekId, clanName),
+        ]);
+        const boss = resolveClanBossForClan(week, knownProgress, clanRec);
         const floor = boss ? getFloor(boss.floorId) : undefined;
         if (!boss || !floor) return res.status(500).json({ error: 'Clan boss floor missing.' });
-
-        // Clan record → roster (member count for the pool; ally membership check).
-        const clanRec = await kv.get<{ members?: Array<{ name?: unknown }> }>(`save:clan-${clanSlug(clanName)}`);
         const members = Array.isArray(clanRec?.members) ? clanRec!.members! : [];
         const memberCount = members.length || 1;
         const memberSlugs = members.map(m => safeName(String(m?.name ?? ''))).filter(Boolean);
@@ -160,7 +164,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity.admin && await findTowerBattleStartConflict(partySlugs)) {
             return res.status(409).json(towerBattleActiveErrorBody());
         }
-        if (loadedParty && (loadedParty.clanName !== clanName || loadedParty.leaderSlug !== hostName || loadedParty.weekId !== weekId || loadedParty.bossId !== boss.id)) {
+        if (loadedParty && (loadedParty.clanName !== clanName || loadedParty.leaderSlug !== hostName || loadedParty.weekId !== weekId || !clanBossPartyFits(loadedParty.bossId, boss.id))) {
             return res.status(409).json({ error: 'That party no longer matches this Clan Boss operation.' });
         }
 
@@ -183,19 +187,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // refused inside the reservation lock, on a NEW request only, so a replay
         // of an already-reserved assault still resolves (hollow-gate/start's rule).
         const admitted: string[] = [];
+        const clanFighters: ClanJutsuFighter[] = [];
         for (let i = 0; i < partySlugs.length; i++) {
             const slug = partySlugs[i]!;
             const rec = await augmentSaveWithForgedDefs(slug === hostName ? hostRec : recordsBySlug.get(slug) ?? null);
             const char = rec?.character as Record<string, unknown> | undefined;
             if (!char) { if (slug === hostName) return res.status(400).json({ error: 'Your save was not found.' }); continue; }
             if (!identity.admin && isIncapacitated(char)) admitted.push(slug);
+            const sealed = sealTowerFighter(char, rec!, slug === hostName ? hostLoadout : {}, admin);
+            clanFighters.push({ clan: char.clan, character: sealed, scroll: wornClanScroll(char), uses: clanScrollUsesOf(char) });
             squad.push({
                 // Contiguous ids even when an ally save is skipped above.
                 id: `sq-${squad.length}`, name: String(char.name ?? slug), ownerSlug: slug, ai: false,
-                character: sealTowerFighter(char, rec!, slug === hostName ? hostLoadout : {}, admin),
+                character: sealed,
                 itemCharges: sealTowerItemCharges(char),
             });
         }
+        await applyClanJutsuToParty(clanFighters, now);
         if (squad.length === 0) return res.status(400).json({ error: 'No valid party members.' });
         const sealedPartySlugs = squad.map(s => s.ownerSlug);
 
@@ -220,8 +228,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const proposedSeed = randomInt(1, 0x7fffffff);
         const fingerprint = createHash('sha256').update(JSON.stringify({ hostName, party: sealedPartySlugs, hostLoadout })).digest('hex');
         const reserved = await withKvLock(progressKey, async () => {
-            const progress = (await loadClanBossProgress(weekId, clanName)) ?? newClanBossProgress(clanName, week, memberCount);
+            const progress = pinClanBeast((await loadClanBossProgress(weekId, clanName)) ?? newClanBossProgress(clanName, week, memberCount, boss.id), boss.id);
             const prior = (progress.startRequests ?? []).find((entry) => entry.host === hostName && entry.requestId === requestId);
+            // A beast week pins the clan's beast with its first assault; a
+            // request that read another beast just before that is refused.
+            if (!prior && isTailedBeastBossId(boss.id) && progress.bossId !== boss.id) return { ok: false as const, conflict: true as const, error: 'Your clan\'s boss changed. Refresh and try again. No attempt was used.' };
             if (prior) {
                 const replay = reserveAttemptForRequest(progress, {
                     requestId, host: hostName, runId: proposedRunId, party: sealedPartySlugs,

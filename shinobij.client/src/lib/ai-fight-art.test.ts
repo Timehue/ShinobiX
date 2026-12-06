@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { storyRoadEvents } from "../data/story-road-events";
 import { hollowRifts } from "../data/hollow-rifts";
+import { TAILED_BEASTS, tailedBeastArt } from "../../../shared/tailed-beasts";
 import {
     canonicalBeastPortraitId,
     resolveDungeonWardenPortrait,
@@ -185,4 +186,15 @@ test("story battle launchers leave portraits to the sealed boss identity", () =>
         const source = readFileSync(join(clientRoot, "src", relative), "utf8");
         assert.doesNotMatch(source, /bossPortrait:\s*sharedImages/, relative + " must not dress the boss in chapter-opening art");
     }
+});
+
+test("every tailed beast fights in its own painted portrait and body", () => {
+    const battlefield = readFileSync(join(clientRoot, "src", "lib", "battlefield-actor-art.ts"), "utf8");
+    assert.match(battlefield, /\[`beast-\$\{id\}`, tailedBeastArtFor\(id\)\.sprite\]/);
+    for (const beast of TAILED_BEASTS) {
+        const portrait = resolveTowerEnemyPortrait(`beast-${beast.id}`, {});
+        assert.equal(portrait, tailedBeastArt(beast).portrait, beast.id);
+        for (const file of Object.values(tailedBeastArt(beast))) assert.ok(existsSync(join(clientRoot, "public", file)), file);
+    }
+    assert.equal(resolveTowerEnemyPortrait("beast-not-a-beast", {}), null);
 });

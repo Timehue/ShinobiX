@@ -6,6 +6,7 @@ import { cors, safeName, clanBareSlug, clanRecordKey } from '../../_utils.js';
 import { authedPlayerOrAdmin } from '../../_auth.js';
 import { enforceRateLimitKv } from '../../_ratelimit.js';
 import { withKvLock } from '../../_lock.js';
+import { clanRecordBuildingLevel } from '../../../shared/beast-seal.js';
 import { collectTerritorySupply } from '../../_territory-supply.js';
 import { collectCoastClaimSupply, liveCoastClaimOf } from '../../coast/_land.js';
 import { completeEconomyTx, failEconomyTx, makeEconomyTxId, markEconomyTx, reserveEconomyTx } from '../../_economy-tx.js';
@@ -68,10 +69,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const clanRec = await kv.get<Record<string, unknown>>(clanSaveKey);
         if (!clanRec) return res.status(404).json({ error: 'Clan not found.' });
+        // Ownership records store the clan's own name. The body's spelling only
+        // has to slug-match (membership above), so `"storm petals"` used to pass
+        // the gate and then match no sector, collecting 0.
+        const clanName = typeof clanRec.name === 'string' && clanRec.name.trim() ? clanRec.name.trim() : clan;
 
         // Treasury Vault clan-upgrade: +0.2% War Supply collected per level
         // (capped +10% at level 50). KEEP IN SYNC with lib/clan-upgrades.ts.
-        const treasuryLevel = Math.max(0, Math.min(50, Math.floor(Number((clanRec.upgrades as Record<string, number> | undefined)?.treasury ?? 0))));
+        // A sealed tailed beast raises each built level by its tails (shared/beast-seal.ts).
+        const treasuryLevel = clanRecordBuildingLevel(clanRec, 'treasury', Date.now());
         const collectionBonusPct = treasuryLevel * 0.2;
 
         // Membership: the caller's character must belong to this clan (admin exempt).
@@ -91,10 +97,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const territories = territoryKeys.length
             ? ((await kv.mget<Record<string, unknown>[]>(...territoryKeys)).filter(Boolean) as Record<string, unknown>[])
             : [];
-        const owned = territories.filter((t) => String(t.ownerClan ?? '') === clan);
+        const owned = territories.filter((t) => String(t.ownerClan ?? '') === clanName);
         // The sector the clan holds on the coast. Clans hold land there only now, so this is where
         // War Supply comes from; the home sectors above are whatever is left to pay out before release.
-        const coastClaim = await liveCoastClaimOf(clan);
+        const coastClaim = await liveCoastClaimOf(clanName);
         if (owned.length > 0 || coastClaim) {
             txId = makeEconomyTxId('clan-territory-collect-supply');
             await reserveEconomyTx({
@@ -119,7 +125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const key = `${TERRITORY_KEY_PREFIX}${sector}`;
             await withKvLock(key, async () => {
                 const fresh = await kv.get<Record<string, unknown>>(key);
-                if (!fresh || String(fresh.ownerClan ?? '') !== clan) return; // ownership changed under us
+                if (!fresh || String(fresh.ownerClan ?? '') !== clanName) return; // ownership changed under us
                 const { collected, nextLastSupplyAt } = collectTerritorySupply(fresh, now);
                 if (collected <= 0) return;
                 total += collected;
@@ -136,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         // The coast sector: paid out and marked under the coast's own lock, debit first, like the sectors above.
-        if (coastClaim) total += (await collectCoastClaimSupply(clan, now)).collected;
+        if (coastClaim) total += (await collectCoastClaimSupply(clanName, now)).collected;
 
         // Apply the Treasury Vault collection bonus to the raw collected total.
         const credited = total > 0 ? Math.floor(total * (1 + collectionBonusPct / 100)) : 0;

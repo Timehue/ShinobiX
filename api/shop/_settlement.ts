@@ -13,6 +13,7 @@ import { effectiveItemLevelReq, meetsItemLevelReq } from '../../shared/item-leve
 import { withGearTierUnlock } from '../_gear-drops.js';
 import { wildBindingSeal } from '../../shared/wild-binding.js';
 import { petSupplyHoldCap } from '../_pet-sim/pet-config.js';
+import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 import { PROFESSION_CHANGE_APPROVAL_ID, professionChangeUnlockError } from '../../shared/profession-change.js';
 import { VILLAGE_TRANSFER_SCROLL_ID, VILLAGE_TRANSFER_COST, villageTransferUnlockError } from '../../shared/village-transfer.js';
 import { cardPackCost, cardPackDefinition, splitSurplusCardCopies, type CardDuplicateConversion, type CardDuplicateRefund } from '../card-clash/_pack.js';
@@ -59,9 +60,7 @@ export function shopDiscountPercent(character: Record<string, unknown>, currency
     const village = character.villageUpgrades && typeof character.villageUpgrades === 'object'
         ? character.villageUpgrades as Record<string, unknown>
         : {};
-    const clan = character.clanUpgradeLevels && typeof character.clanUpgradeLevels === 'object'
-        ? character.clanUpgradeLevels as Record<string, unknown>
-        : {};
+    const clan = memberClanBuildingLevels(character, Date.now());
     return boundedLevel(village.shop, 50) * 0.25
         + (character.elderFocus === 'trade' ? 5 : 0)
         + boundedLevel(clan.blacksmith, 50) * 0.2

@@ -489,6 +489,10 @@
           {
             "type": "p",
             "text": "Use a shield before the heavy hit arrives. Movement is useful when it changes who can reach you or moves you out of a dangerous zone. Keep these options available alongside your damage jutsu."
+          },
+          {
+            "type": "p",
+            "text": "In PvE party fights you can help teammates directly. Guard (hotkey G) costs 30 AP: stand next to a teammate, and you take the next single-target hit aimed at them before your next turn. A Heal or Shield jutsu that targets yourself can instead target a teammate within 3 tiles. None of this works in PvP."
           }
         ]
       },
@@ -958,7 +962,10 @@
       "clan boss",
       "territory",
       "kage",
-      "cinderhold"
+      "cinderhold",
+      "clan objective",
+      "scroll",
+      "tailed beast"
     ],
     "quickTake": [
       "Clan War has 24 hours of preparation followed by 72 hours of scoring. Village War has one hour of preparation followed by five days.",
@@ -1166,6 +1173,70 @@
           {
             "type": "p",
             "text": "Contribution includes damage, healing, shielding, cleanses, objectives, and survival. Weekly rewards use recorded contribution, so support work matters. Active contributors also have a 5% chance of a gear piece from each assault. If saving the result fails, use Retry before leaving the operation."
+          }
+        ]
+      },
+      {
+        "id": "clan-objectives",
+        "heading": "Clan objectives",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "The clan objective sits on the Clan Hall overview. The leader picks one objective from the board. Some objectives stay locked until the hall reaches a higher tier or another condition is met. Every member can read the board, and a locked objective says what it needs."
+          },
+          {
+            "type": "p",
+            "text": "Each objective has three bars. You fill them by playing: hunts, missions, battles, caravans, gathering, exploring, crafting and donating materials all count toward the bars that name them. Each member can add only a share of each bar, so the whole clan has to take part. When all three bars are full, the finale opens."
+          },
+          {
+            "type": "p",
+            "text": "The finale is one fight. Mark yourself ready, and up to four clanmates fight together. A member who fights alone gets one AI ally. If the party loses, the bars stay full, so you can try again."
+          },
+          {
+            "type": "p",
+            "text": "A won objective pays every member by contribution. Your score is your bar points plus a bonus for fighting in the finale. Field tier starts at 10 points, Veteran at 40 and Elite at 80. Field pays 1,500 ryo, Veteran 2,500 and Elite 4,000, and higher tiers pay more Clan Points. The bigger objectives also pay Fate Shards: one for Field, two for Veteran and three for Elite. The clan gains 1,000 clan XP."
+          },
+          {
+            "type": "h",
+            "text": "The Scroll slot"
+          },
+          {
+            "type": "p",
+            "text": "Your inventory has a Scroll slot that holds one clan scroll. Click it to step through the scrolls your clan holds, or to empty it. A scroll is not an item, so it cannot be traded or sold."
+          },
+          {
+            "type": "p",
+            "text": "Recover a Forbidden Scroll gives every member the Forbidden Scroll. While you wear it, its jutsu, Binding Circle, joins your PvE party fights. It hits harder for each clanmate fighting beside you."
+          },
+          {
+            "type": "p",
+            "text": "The Summoning Contract objective gives every member the Summoning Contract. While you wear it, you can call one of four spirits once per PvE party fight: Templeshell, Inkstorm, Skyriver or Lanternqueen. The spirit fights beside you for 4 rounds and takes the place of your pet."
+          },
+          {
+            "type": "p",
+            "text": "Each clan win gives you 5 uses of that scroll. A Binding Circle cast or a spirit call spends one use. A scroll ends when its uses run out or after 4 weeks, and a new win refills it. Clan scrolls never work in PvP."
+          },
+          {
+            "type": "h",
+            "text": "The blade and the tailed beasts"
+          },
+          {
+            "type": "p",
+            "text": "Forge a Legendary Blade gives the clan a blade. The leader names it and picks its picture. Each later win passes it to the top contributor, who wields it for 7 days. The holder must be level 90."
+          },
+          {
+            "type": "p",
+            "text": "Seal a Tailed Beast binds that week's beast to the clan for 4 weeks. Every built clan building counts one level higher for each of the beast's tails. Each week one top contributor becomes the Beast Host and wears the Beast Cloak, which raises damage dealt and lowers damage taken in PvE party fights."
+          },
+          {
+            "type": "p",
+            "text": "Tailed beasts also take a week in the Clan Boss rotation. Your hall tier decides how many tails your clan faces. Stronger beasts raise the clan's whole score: +10% for four to six tails and +20% for seven to nine."
+          },
+          {
+            "type": "callout",
+            "tone": "tip",
+            "label": "Before you play",
+            "text": "Check the objective card before you play. It shows which activities fill each bar and how much of your share is left."
           }
         ]
       }

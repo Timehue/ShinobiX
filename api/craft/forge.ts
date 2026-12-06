@@ -10,6 +10,7 @@ import { mutatePlayerSave } from '../save/_mutate-player-save.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { applyForge, countOwned, type CraftKind } from './_forge.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 
 const requestId = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{8,96}$/.test(v) ? v : '';
 const whole = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
@@ -71,6 +72,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 void recordEconomyTxn({ txnId: `craft:${playerName}:${id}:boneCharms`, player: playerName, currency: 'boneCharms', delta: moved.boneCharms, source: 'craft.currency', balanceAfter: whole(result.character.boneCharms) });
             }
         }
-        return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion });
+        // Clan objective bars: a committed craft counts once, by its request id.
+        // A replay is a craft that committed earlier (its id is in
+        // redeemedCrafts), so it credits too: a credit lost with the first
+        // response lands now, and the event id keeps it to once.
+        const clanObjectiveCredit = result.value.replayed || moved
+            ? await creditClanObjective({ player: playerName, clan: String(result.character.clan ?? ''), activity: 'craft', eventId: `craft:${id}` })
+            : null;
+        return res.status(200).json({ ok: true, ...result.value, character: result.character, _saveVersion: result._saveVersion,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}) });
     } catch (error) { console.error('[craft/forge]', safeLogValue(error)); return res.status(500).json({ error: 'Internal server error.' }); }
 }

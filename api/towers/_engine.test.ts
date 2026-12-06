@@ -787,6 +787,24 @@ describe('Battle Towers engine (P1.A2)', () => {
         assert.equal(s.winner, 'squad');
     });
 
+    it('a sealed reach-tile exit (goalOpensRound) only counts once it opens', () => {
+        const actors = [
+            makeActor('sq-1', 'squad', 0, { character: WEAK }),
+            makeActor('en-1', 'enemy', 63, { character: WEAK, hp: 1_000_000, maxHp: 1_000_000 }),
+        ];
+        const s = makeSession(actors, { objectiveKind: 'reach-tile' });
+        s.map.goalOpensRound = 4;
+        const floor = makeFloor('reach-tile', { goalTile: 0 });
+        startRound(s);
+        checkTowerWinner(s, floor);
+        assert.equal(s.winner ?? null, null, 'round 1: the exit is still sealed');
+        s.round = 4;
+        startRound(s);
+        assert.ok(s.log.includes('The exit opens. Reach it!'));
+        checkTowerWinner(s, floor);
+        assert.equal(s.winner, 'squad');
+    });
+
     it('applyPartyScaling is idempotent (L1 regression — no double-scaling)', () => {
         const s = makeSession(frontline(), { partySize: 2 });
         const floor = makeFloor('defeat-all');

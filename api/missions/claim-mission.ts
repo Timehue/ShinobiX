@@ -24,6 +24,9 @@ import {
     utcDateKey,
 } from './_progress.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
+import { clanBoostMultiplier, combineBoosts } from '../clan/_clan-boost.js';
+import { huntPoints } from '../../shared/clan-objectives.js';
 import { recordBetaMetric, type BetaMetricEvent } from '../_beta-metrics.js';
 import {
     acknowledgeLegacyCombatRun,
@@ -1273,8 +1276,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             let statPointsGranted = 0;
             let statBudget: DailyStatBudgetView | undefined;
             if (baseStatPoints > 0 && (boostStatPoints || combatToken)) {
+                // A won Clan Festival boosts this clan's growth; event × clan is
+                // capped at the event maximum, and the daily budget still caps it.
+                const growthBoost = boostStatPoints ? combineBoosts(growthEventBoost, await clanBoostMultiplier(char.clan, 'growth')) : 1;
                 const requested = boostStatPoints
-                    ? Math.max(0, Math.round(baseStatPoints * combinedStatBoost(bonusPct + huntRankBonusPct) * growthEventBoost))
+                    ? Math.max(0, Math.round(baseStatPoints * combinedStatBoost(bonusPct + huntRankBonusPct) * growthBoost))
                     : baseStatPoints;
                 const reserved = await reserveDailyStatPoints(kv, {
                     playerName,
@@ -1494,6 +1500,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // failure here must never fail the (already-applied) claim.
         let finalSaveVersion = outcome.applied ? outcome.saveVersion : 0;
         let finalCharacter: Record<string, unknown> | null = null;
+        let clanObjectiveCredit: ClanObjectiveCredit | null = null;
         if (outcome.applied && outcome.combatRunId && outcome.combat) {
             const rewardFingerprint = outcome.combatSettlementFingerprint;
             if (!rewardFingerprint) throw new Error('combat-mission-post-effect-fingerprint-missing');
@@ -1516,6 +1523,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     token,
                     settlement,
                 });
+            }
+        }
+        // Clan objective bars (api/clan/_objective-credit.ts). Never throws;
+        // the credit rides on the reply for the reward screen's gold line.
+        // A replay is a claim that committed earlier, so it credits too: a
+        // credit lost with the first response lands now. The event id is the
+        // combat run when there is one (a replay carries no missionReceipt),
+        // so the first claim and its replay share it and pay once.
+        if (outcome.applied) {
+            const objectiveEvent = outcome.combatRunId
+                ? `mission-combat:${outcome.combatRunId}`
+                : `mission:${outcome.missionReceipt ?? `${todayKey}:${missionType}:${missionId}`}`;
+            if (outcome.completion === 'hunt') {
+                clanObjectiveCredit = await creditClanObjective({ player: playerName, activity: 'hunt', points: huntPoints(huntMissionById(missionId)?.levelReq), eventId: objectiveEvent });
+            } else if (outcome.completion === 'daily' || outcome.completion === 'total') {
+                clanObjectiveCredit = await creditClanObjective({ player: playerName, activity: 'mission', eventId: objectiveEvent });
             }
         }
         if (outcome.applied && !outcome.replayed) {
@@ -1585,7 +1608,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // recovery. Always refresh the display-only current-day budget;
             // the sealed reward itself stays unchanged.
             const combatBudget = outcome.combat ? await dailyStatBudgetReply(kv, playerName) : {};
-            return res.status(200).json({ ok: true, ...body, ...combatBudget, character: finalCharacter, _saveVersion: finalSaveVersion });
+            return res.status(200).json({ ok: true, ...body, ...combatBudget, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: finalCharacter, _saveVersion: finalSaveVersion });
         }
         // Aggregate-only beta signal for hostile/replayed and failed reward
         // attempts. No player identifier or request body is recorded.

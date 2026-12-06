@@ -2,6 +2,7 @@ import { normalizePetGrowth } from './_growth.js';
 import { PET_EXPEDITION_TYPES, petExpeditionBasePetXp, type PetExpeditionType } from '../../shared/pet-expedition-contract.js';
 import { grantPetHappiness } from './_happiness.js';
 import { clampHappiness } from '../../shared/pet-happiness.js';
+import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 
 const JUTSU_POWER_CAP: Record<string, number> = { standard: 320, rare: 360, legendary: 405, mythic: 450 };
 
@@ -16,7 +17,7 @@ export function petTrainingUpgradeBonusPct(character: Record<string, unknown>): 
     const level = (raw: unknown) => Number.isFinite(Number(raw))
         ? Math.min(50, Math.max(0, Math.floor(Number(raw)))) : 0;
     const village = (character.villageUpgrades as Record<string, unknown> | undefined) ?? {};
-    const clan = (character.clanUpgradeLevels as Record<string, unknown> | undefined) ?? {};
+    const clan = memberClanBuildingLevels(character, Date.now());
     const inClan = typeof character.clan === 'string' && character.clan.trim() !== '';
     return level(village.petYard) * 0.25 + (inClan ? level(clan.petDen) * 0.3 : 0);
 }

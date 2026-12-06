@@ -246,13 +246,17 @@ export function repairDailyMissionsForEligibility(opts: {
     const used = new Set(opts.state.missions.map((m) => m.templateId));
     const replacements: DailyMissionReplacement[] = [];
 
-    const missions = opts.state.missions.map((mission) => {
-        if (mission.completedAt || mission.claimed) return mission;
-        const check = canPlayerReceiveMission(opts.character, dailyMissionEligibilityInput(mission));
-        if (check.ok) return mission;
+    const missions = opts.state.missions.flatMap((mission) => {
+        if (mission.completedAt || mission.claimed) return [mission];
+        const template = dailyMissionEligibilityInput(mission);
+        const check = canPlayerReceiveMission(opts.character, template);
+        if (check.ok) return [mission];
+
+        const expeditionLocked = template.eligibility?.requiredExpeditionRoute && check.requiredSystem === 'expedition';
+        if (expeditionLocked && mission.progress > 0) return [mission];
 
         const replacement = candidateTemplates.find((template) => !used.has(template.templateId));
-        if (!replacement) return mission;
+        if (!replacement) return expeditionLocked ? [] : [mission];
         used.delete(mission.templateId);
         used.add(replacement.templateId);
         replacements.push({
@@ -261,8 +265,15 @@ export function repairDailyMissionsForEligibility(opts: {
             replacementTemplateId: replacement.templateId,
             reason: check.reason ?? 'not-yet-unlocked',
         });
-        return fromTemplate(replacement, opts.today);
+        return [fromTemplate(replacement, opts.today)];
     });
+
+    // A Tamer can unlock expeditions after the board has already issued only training jobs.
+    if (opts.state.profession === 'petTamer') {
+        const openSlots = Math.max(0, opts.slotCount - missions.length);
+        const newMissions = candidateTemplates.filter(template => !used.has(template.templateId)).slice(0, openSlots);
+        missions.push(...newMissions.map(template => fromTemplate(template, opts.today)));
+    }
 
     return {
         state: {
@@ -327,8 +338,10 @@ async function loadOrIssueDailyMissionsUnderLock(
     if (existing && existing.date === today && existing.profession === profession) {
         if (!char) return existing;
         const repaired = repairDailyMissionsForEligibility({ state: existing, playerName, today, slotCount, character: char });
-        if (repaired.replacements.length > 0) {
+        if (repaired.replacements.length > 0 || repaired.state.missions.length !== existing.missions.length) {
             await kv.set(dailyKey(playerName), repaired.state, dailyWriteOptions(repaired.state));
+        }
+        if (repaired.replacements.length > 0) {
             console.warn('[missions/daily] replaced ineligible stored missions', {
                 playerName,
                 replacements: repaired.replacements,

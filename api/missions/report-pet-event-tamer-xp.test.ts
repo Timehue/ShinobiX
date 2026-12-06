@@ -116,12 +116,18 @@ async function seedReturnedExpedition(name: string, profession = 'petTamer'): Pr
     await kv.set(`pet-exp-token:${name}:${TOKEN}`, {
         playerName: name, petId: 'pet-1', expType: 'scout', durationMinutes: 45, mintedAt: startedAt, endsAt, ...SEAL,
     }, { ex: 3600 });
-    // Today's board holds no mission, so the expedition completes none and its
-    // own Tamer XP is the only profession XP in play.
+    // Today's assignments are complete, so the expedition earns only its base Tamer XP.
+    const date = new Date().toISOString().slice(0, 10);
+    const { getMissionPool } = await import('./_pool.js');
+    const missions = getMissionPool('petTamer')
+        .filter(template => ['tamer-short-walk', 'tamer-routine-patrol', 'tamer-coach'].includes(template.templateId))
+        .map(template => ({
+            ...template, id: `${template.templateId}:${date}`, progress: template.target, completedAt: Date.now(), claimed: true,
+        }));
     await kv.set(`missions:daily:${name}`, {
-        date: new Date().toISOString().slice(0, 10),
+        date,
         profession: 'petTamer',
-        missions: [],
+        missions,
     }, { ex: 3600 });
 }
 

@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { test } from './helpers/reconnecting-request';
 import { openWorld, seedWorldActor } from './helpers/world-actor';
 import { uiAuditSave } from '../e2e/helpers/ui-audit-runtime';
+import { expectVisibleTouchTarget } from '../e2e/helpers/visible-target';
 import { isWorldPositionRead } from '../e2e/helpers/world-move-read';
 import { takeCoastTrail } from './helpers/coast-walk';
 import { coastWalkSpace, sectorPositionModel } from '../../api/_coast-walk-space';
@@ -18,12 +19,15 @@ import type { WorldPosition } from '../../shared/world-position';
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 const model = sectorPositionModel(101);
 const charter = { v: 1, active: {}, done: { 'shuttered-boat': { at: 1, marks: 1, opensRegion: 1, unlocks: ['boat'] } } };
-const unlockedCoast = { ...charter, done: { ...charter.done,
+const unlockedWhitecrown = { ...charter, done: { ...charter.done,
     'crossing-war-1': { at: 3, marks: 2, opensRegion: 2, unlocks: ['contest-land'] },
     'crossing-war-2': { at: 4, marks: 2, opensRegion: 3 },
-    'crossing-war-3': { at: 5, marks: 3, opensRegion: 4 },
+    'crossing-war-3': { at: 5, marks: 3, opensRegion: 4 } } };
+const unlockedCoast = { ...unlockedWhitecrown, done: { ...unlockedWhitecrown.done,
     'crossing-war-4': { at: 12, marks: 3, opensRegion: 5 },
     'crossing-war-5': { at: 14, marks: 4, unlocks: ['last-garrison'] } } };
+const veteranStoryEvents = [...uiAuditSave().triggeredEvents as string[],
+    'story-interlude-ashen-leaf-village-88', 'story-interlude-ashen-leaf-village-92'];
 
 function watchMovement(page: Page) {
     const recent: { ok: boolean; reason?: string; sequence?: number; sector?: number; worldPosition?: WorldPosition }[] = [];
@@ -152,8 +156,7 @@ async function actor(request: APIRequestContext, context: BrowserContext, positi
         if (response.ok() && response.url().endsWith('/players/' + receipt.assetId + '/' + receipt.version + '.json')) equippedManifestLoaded = true;
     });
     const seeded = await seedWorldActor(request, context, position, model.location(position), { questLines: veteran ? unlockedCoast : charter,
-        ...(veteran ? { triggeredEvents: [...uiAuditSave().triggeredEvents as string[],
-            'story-interlude-ashen-leaf-village-88', 'story-interlude-ashen-leaf-village-92'] } : {}),
+        ...(veteran ? { triggeredEvents: veteranStoryEvents } : {}),
         character: { level: veteran ? 100 : 85, starterWorldModel: 'starter-two', ...(receipt ? { playerModel: { assetId: receipt.assetId, version: receipt.version } } : {}) } });
     return { ...seeded, equippedManifestLoaded: () => equippedManifestLoaded };
 }
@@ -638,12 +641,34 @@ test.describe('coastal work on arrival', () => {
         await expect(shoal).toBeVisible({ timeout: 90_000 });
         await expect(shoal.getByText(/Equip a fishing kunai|Ready kunai/i).first()).toBeVisible();
     });
-    test('work the spar lashings and return to the same stand with one harvest spent', async ({ page, request, context }) => {
+    test('mine ordinary iron at Glasswake Shelf without a quest', async ({ page, request, context }, info) => {
+        const seam = resourceNode('coast-resource-glasswake-iron')!;
+        const position = model.fallback(seam.sector, seam.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, equipment: { pickaxe: 'tool-basic-pickaxe' },
+                gatheringToolUses: { 'tool-basic-pickaxe': 0 } },
+        });
+        await openWorld(page);
+        await page.getByRole('button', { name: seam.name, exact: true }).press('Enter');
+        const job = page.getByRole('dialog', { name: seam.name });
+        const start = job.getByRole('button', { name: /Begin mining/ });
+        await expect(start).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(start);
+        await page.screenshot({ path: info.outputPath('glasswake-mining.png') });
+        await job.getByRole('radio', { name: /Watch animation/ }).check();
+        await start.click();
+        const collect = job.getByRole('button', { name: 'Collect result' });
+        await expect(collect).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(collect);
+        await collect.click();
+        await expect(job.getByRole('region', { name: 'Mining result' })).toContainText('49 mining attempts left today');
+    });
+    test('work the spar lashings and return to the same stand with one harvest spent', async ({ page, request, context }, info) => {
         const stand = resourceNode('coast-resource-pitchwood-lashings')!;
         const position = model.fallback(stand.sector, stand.approach)!;
         await seedWorldActor(request, context, position, model.location(position), {
-            questLines: unlockedCoast, triggeredEvents: [...uiAuditSave().triggeredEvents as string[],
-                'story-interlude-ashen-leaf-village-88', 'story-interlude-ashen-leaf-village-92'],
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
             character: { level: 100, equipment: { kama: 'tool-basic-harvest-kama' },
                 gatheringToolUses: { 'tool-basic-harvest-kama': 0 } },
         });
@@ -651,15 +676,70 @@ test.describe('coastal work on arrival', () => {
         const marker = page.getByRole('button', { name: stand.name, exact: true });
         await marker.press('Enter');
         const job = page.getByRole('dialog', { name: stand.name });
+        const start = job.getByRole('button', { name: /Ready kama/ });
+        await expect(start).toBeEnabled();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(start);
         await job.getByRole('radio', { name: /Watch animation/ }).check();
-        await job.getByRole('button', { name: /Ready kama/ }).click();
+        await start.click();
         const result = job.getByRole('region', { name: 'Harvesting result' });
         await expect(result).toContainText('49 harvesting attempts left today');
-        await result.getByRole('button', { name: 'Back to map' }).click();
+        const back = result.getByRole('button', { name: 'Back to map' });
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(back);
+        await back.click();
         await page.reload();
         await openWorld(page);
         await marker.press('Enter');
         await expect(job).toContainText('49 harvesting attempts left today');
+    });
+    test('prepare for Twin Ward in Whitecrown before Hushcrown opens', async ({ page, request, context }, info) => {
+        const brambles = resourceNode('coast-resource-rime-gate-fibre')!;
+        const position = model.fallback(brambles.sector, brambles.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedWhitecrown, triggeredEvents: veteranStoryEvents,
+            character: { level: 90, equipment: { kama: 'tool-basic-harvest-kama' },
+                gatheringToolUses: { 'tool-basic-harvest-kama': 0 } },
+        });
+        await openWorld(page);
+        await page.getByRole('button', { name: 'Coast map', exact: true }).click();
+        await expect(page.getByRole('button', { name: /Bellroot Verge, not open/ })).toBeDisabled();
+        await expect(page.getByText(/Twin Ward requires Mining, Fishing, and Harvesting at level 7/)).toBeVisible();
+        await page.getByText('Find work and gathering', { exact: true }).click();
+        const routes = page.locator('.coast-work-routes');
+        await expect(routes.getByRole('combobox')).toHaveValue('Whitecrown training');
+        for (const skill of ['mining', 'fishing', 'harvesting']) {
+            await expect(routes.getByText(new RegExp(`${skill} skill 1$`))).toBeVisible();
+            await expect(routes.getByText(new RegExp(`${skill} skill 4$`)).first()).toBeVisible();
+        }
+        const route = routes.getByRole('button', { name: 'Here · The Rime Gate (138)' });
+        await route.scrollIntoViewIfNeeded();
+        if (info.project.use.hasTouch) await expectVisibleTouchTarget(route);
+        await route.click();
+        await page.getByRole('button', { name: brambles.name, exact: true }).press('Enter');
+        const job = page.getByRole('dialog', { name: brambles.name });
+        await job.getByRole('radio', { name: /Watch animation/ }).check();
+        await job.getByRole('button', { name: /Ready kama/ }).click();
+        await expect(job.getByRole('region', { name: 'Harvesting result' })).toContainText('49 harvesting attempts left today');
+    });
+    test('find and harvest alpine herbs at a standalone Whitecrown marker', async ({ page, request, context }) => {
+        const herbs = resourceNode('coast-resource-listening-saddle-herbs')!;
+        const position = model.fallback(herbs.sector, herbs.approach)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: unlockedCoast, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, equipment: { kama: 'tool-basic-harvest-kama' },
+                gatheringToolUses: { 'tool-basic-harvest-kama': 0 }, resourceGathering: { harvestingXp: 450 } },
+        });
+        await openWorld(page);
+        await page.getByRole('button', { name: 'Coast map', exact: true }).click();
+        await page.getByText('Find work and gathering', { exact: true }).click();
+        const routes = page.locator('.coast-work-routes');
+        await routes.getByRole('combobox').selectOption('Harvesting');
+        await expect(routes).toContainText(herbs.name);
+        await routes.getByRole('button', { name: /^Here/ }).click();
+        await page.getByRole('button', { name: herbs.name, exact: true }).press('Enter');
+        const job = page.getByRole('dialog', { name: herbs.name });
+        await job.getByRole('radio', { name: /Watch animation/ }).check();
+        await job.getByRole('button', { name: /Ready kama/ }).click();
+        await expect(job.getByRole('region', { name: 'Harvesting result' })).toContainText('49 harvesting attempts left today');
     });
     test('an unequipped visitor mends a net and finds it mended after reloading', async ({ page, request, context }) => {
         await actor(request, context, model.fallback(104, 128)!);

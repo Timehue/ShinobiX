@@ -15,6 +15,7 @@ import {
     type TowerPvpStoreDeps,
 } from './_pvp-store.js';
 import { publishTowerPvpKick } from './_pvp-realtime.js';
+import { creditTowerPvpObjectives } from './_pvp-objective-credit.js';
 
 function isTerminalMatch(match: StoredTowerPvpMatch): boolean {
     return match.status === 'done' || match.status === 'cancelled';
@@ -69,7 +70,7 @@ export async function towerPvpState(
 export async function settleTowerPvpMatch(
     matchId: string,
     slug: string,
-    deps: TowerPvpStoreDeps = {},
+    deps: TowerPvpStoreDeps & { creditObjectives?: (match: StoredTowerPvpMatch) => Promise<unknown> } = {},
     /**
      * Surface that owns this settlement. The open queue's acknowledgement is
      * terminal, but a clan-war 2v2 must ALSO apply its ChallengeResult — so the
@@ -111,5 +112,12 @@ export async function settleTowerPvpMatch(
     }, deps);
     if (terminal) await releaseTerminalTowerPvpLeases(terminal, deps).catch(() => undefined);
     if (result.ok) publishTowerPvpKick(result.response.match, 'settled');
+    // Clan objective bars, after the acknowledgement committed: every roster
+    // member's win or loss, once per match (the event id is the match). Every
+    // settle surface comes through here: Team Arena, ranked and clan-war 2v2,
+    // tournaments. The credit reads the real store, so a caller that injects
+    // its own store (tests) opts in by passing `creditObjectives`.
+    const creditObjectives = deps.creditObjectives ?? (deps.kv ? null : creditTowerPvpObjectives);
+    if (result.ok && creditObjectives) await creditObjectives(result.response.match).catch(() => undefined);
     return result;
 }

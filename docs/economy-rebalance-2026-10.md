@@ -167,8 +167,15 @@ ruling 2026-10-23, `shared/pet-gauntlet-economy.ts`). From L70 it pays its old s
 the round pay, the clear bonus and the paid-entry fee shrink in proportion, so an L10 full
 clear pays 800 and a paid entry costs 300. The run seals its schedule at start.
 
-**Bank, trade, shop.** The bank principal cap is 1M (was 10M), so passive interest tops
-out at 5,000 a day. The top five hunt-material NPC prices were cut x0.8 (Ember Scale 144,
+**Bank, trade, shop.** The October pass capped the interest-bearing bank balance at 1 million ryo.
+On 2026-12-05, the owner raised the daily interest cap to 1 million ryo. At a level-50 Bank's
+5% rate, the full payout requires 20 million banked ryo. The rate rises by 0.1 percentage
+point per Bank level. At level 50, 100,000 banked ryo earns 5,000 and 500,000 earns
+25,000. Claims refresh every 24 hours.
+The daily economy alarm checks bank interest against its own cap and applies the existing ryo
+threshold to other sources. [Bank interest rules](../shared/bank-interest.ts) · [Economy alarms](../api/_economy.ts)
+
+The top five hunt-material NPC prices were cut x0.8 (Ember Scale 144,
 Shadow Pelt 176). The release audit still found L70+ hunts paying about 1.7 x A through
 material sales, so the owner cut the top three again (2026-10-23): Ancient Beast Core and
 Titan Bone sell for 200 (were 360) and Legendary Material for 240 (was 480). The lower
@@ -348,7 +355,7 @@ service when a variable changes.
 | `ENDLESS_FS_LIFETIME_FIRST` / `ENDLESS_BC_FIRST_RUN_OF_DAY` | on / on | switches | `api/endless/_run.ts` |
 | `WB_REWARD_REF_HP` / `WB_PLAYER_CAP` / `WB_MVP_CAP` | 100,000 / 60,000 / 90,000 | 10,000-1,000,000 / 1,000-1,000,000 / 1,000-1,000,000 | `api/weekly-boss.ts` |
 | `SPIRE_PURSE_SCALE` / `SIDE_MODE_PURSE_SCALE` | 1 / 1 | 0-2 | `api/_activity-purse.ts` |
-| `BANK_INTEREST_PRINCIPAL_CAP` | 1,000,000 | 100,000-10,000,000 | `api/_bank-interest.ts` |
+| `BANK_INTEREST_PRINCIPAL_CAP` | 20,000,000 | 100,000-20,000,000 | `api/_bank-interest.ts` |
 | `EXPEDITION_RYO_SCALE` | 0.2 | 0-1; kill value 1 | `api/missions/expedition-start.ts` (default in `shared/pet-expedition-contract.ts`) |
 | `TAMER_RYO_MULT` / `TAMER_XP_MULT` | 0.4 (pre-v2 expeditions only) / 0.5 | 0-1 | `api/missions/report-pet-event.ts` |
 | `HEALER_HEAL_XP_MULT` | 2 | 1-2 | `api/player/_healer-heal-xp.ts` |

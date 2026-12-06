@@ -959,6 +959,15 @@
     text-shadow: 0 1px 2px #000;
 }
 
+/* A clan spirit arrives in its own painted plate (on black, screen-blended), in place of
+   the Beast Seal card, ring and pillar (components/PetSummonEntrance). Only the tower fight
+   passes a plate, so these rules live here rather than on the startup sheet. */
+.pet-summon-entrance.has-plate::before,.pet-summon-entrance.has-plate::after{content:none}
+.pet-summon-entrance>.pet-summon-plate{position:absolute;left:-40%;bottom:-15%;width:180%;height:180%;object-fit:contain;pointer-events:none;z-index:1;animation:pet-summon-plate 1400ms ease-out both}
+@keyframes pet-summon-plate{0%{opacity:0;transform:scale(.55)}30%,62%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.pet-summon-plate{display:none}}
+/* A teammate someone is guarding: a small shield at the portrait's top left. */
+.tower-guarded-badge{position:absolute;left:-4px;top:-4px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #67e8f9;border-radius:50%;background:#0b1424;color:#a5f3fc;font-size:11px;box-shadow:0 0 6px #67e8f980;pointer-events:none}
 .tower-unknown-combatant-badge {
     position: absolute;
     right: -7px;

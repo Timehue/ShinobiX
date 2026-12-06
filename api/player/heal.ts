@@ -14,6 +14,7 @@ import { getDurableSettlement } from '../_durable-settlement.js';
 import { parseSettlementRequestId } from '../_settlement-receipts.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { healerBaseHealXp } from './_healer-heal-xp.js';
+import { memberClanBuildingLevels } from '../../shared/beast-seal.js';
 import {
     CrossHealSettlementError,
     crossHealTransaction,
@@ -60,7 +61,7 @@ function hospitalDiscountPct(char: Record<string, unknown>): number {
     const upgrades = (char.villageUpgrades ?? {}) as Record<string, unknown>;
     const hospLvl = Math.min(VILLAGE_HOSPITAL_MAX_LEVEL, Math.max(0, Math.floor(Number(upgrades.hospital ?? 0))));
     const villagePct = hospLvl * VILLAGE_HOSPITAL_PCT_PER_LEVEL;
-    const clanLevels = (char.clanUpgradeLevels ?? {}) as Record<string, unknown>;
+    const clanLevels = memberClanBuildingLevels(char, Date.now());
     const medLvl = Math.max(0, Math.floor(Number(clanLevels.medicalWing ?? 0)));
     const clanPct = Math.min(CLAN_MEDICAL_WING_MAX_PCT, CLAN_MEDICAL_WING_PCT_PER_LEVEL * medLvl);
     const doctrinePct = char.clanDoctrine === 'medics' ? DOCTRINE_HOSPITAL_DISCOUNT_PCT : 0;

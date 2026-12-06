@@ -7,6 +7,7 @@ import { villageOutskirtsSectorNumber } from "../data/sectors";
 import { cwListWars } from "./clan-war-api";
 import { fetchClanData } from "./clan-api";
 import { scoutIntelTier } from "./clan-upgrades";
+import { clanRecordBuildingLevel } from "../../../shared/beast-seal";
 
 export function useWorldMapScouts(clanName: string | undefined, playerRoster: PlayerRecord[]) {
     // ── Scout Network (clan upgrade) ──────────────────────────────────────
@@ -20,11 +21,12 @@ export function useWorldMapScouts(clanName: string | undefined, playerRoster: Pl
         if (!clan) { setScoutInfo({ tier: 0, enemyClans: [] }); return; }
         void (async () => {
             const [clanRec, wars] = await Promise.all([
-                fetchClanData(clan) as Promise<{ upgrades?: Record<string, number> } | null>,
+                fetchClanData(clan) as Promise<{ upgrades?: Record<string, number>; beastSeal?: unknown } | null>,
                 cwListWars(),
             ]);
             if (cancelled) return;
-            const tier = scoutIntelTier(clanRec?.upgrades?.scoutNetwork ?? 0);
+            // A sealed beast lifts the Scout Network in wars too.
+            const tier = scoutIntelTier(clanRecordBuildingLevel(clanRec, "scoutNetwork", Date.now()));
             const mine = clan.toLowerCase();
             const enemyClans = wars
                 .filter((w) => !w.endedAt && w.clans.some((c) => c.toLowerCase() === mine))

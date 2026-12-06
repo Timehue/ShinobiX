@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
 import { safeName, cors } from '../_utils.js';
+import { creditClanObjective } from '../clan/_objective-credit.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { mutatePlayerSave } from '../save/_mutate-player-save.js';
@@ -691,10 +692,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             retryable: true,
                         });
                     }
+                    // Clan objective bars: the replay heals a credit the first report lost.
+                    const replayCredit = expeditionReceipt
+                        ? await creditClanObjective({ player: playerName, activity: 'petExpedition', eventId: `pet-expedition:${expeditionReceipt}` })
+                        : null;
                     // Re-read: a re-report pays the profession XP its row owes into the save.
                     const settled = await kv.get<Record<string, unknown>>(saveKey);
                     return res.status(200).json({
                         ok: true,
+                        ...(replayCredit ? { clanObjectiveCredit: replayCredit } : {}),
                         petTamer: isTamer,
                         replayed: true,
                         expeditionXp: Number(replay.tamerXp ?? 0),
@@ -771,6 +777,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 });
             }
         }
+        // Clan objective bars: one point per expedition that came home and paid
+        // (the daily expedition cap returned above). The receipt dedupes a replay.
+        const clanObjectiveCredit = isExpeditionEvent && expeditionReceipt
+            ? await creditClanObjective({ player: playerName, activity: 'petExpedition', eventId: `pet-expedition:${expeditionReceipt}` })
+            : null;
 
         // Re-read for the final post-grant state.
         const finalRecord = await kv.get<Record<string, unknown>>(saveKey);
@@ -803,6 +814,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             },
             missionXpAwarded,
             missionsCompleted,
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
             ...(isTamer ? {
                 professionXp: Number(finalChar?.professionXp ?? 0),
                 professionRank: Number(finalChar?.professionRank ?? 1),

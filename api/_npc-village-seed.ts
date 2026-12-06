@@ -38,6 +38,7 @@ import { npcDuelRecordKey, type NpcDuelRecord } from './_npc-duel.js';
 import { npcKitForLevel } from './_npc-kit.js';
 import { REGISTRY_KEY, buildPublicPlayerIndexEntry } from './player/_public-index.js';
 import { clanRecordKey } from './_utils.js';
+import { hallTierIndex } from '../shared/clan-hall-tier.js';
 import { NPC_CLANS, isNpcClanRecord, npcClanOfMember, type NpcClan } from '../shared/npc-clans.js';
 import { publishNpcAvatar, publishNpcAvatars } from './_npc-avatars.js';
 import { readKvProjection } from './_storage-projection.js';
@@ -360,6 +361,8 @@ export function buildNpcClanRecord(clan: NpcClan, prior: SaveRecord | null, char
         joinRequests: [],
         treasury: { ...EMPTY_CLAN_TREASURY, items: [] },
         upgrades: {},
+        // The earned hall (ruling D1): kept when stored, else the level's tier.
+        hallTier: typeof prior?.hallTier === 'number' && Number.isInteger(prior.hallTier) ? prior.hallTier : hallTierIndex(prior?.level ?? 1),
     };
 }
 

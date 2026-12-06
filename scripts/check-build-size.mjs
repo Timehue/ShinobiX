@@ -1149,7 +1149,13 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // reads 384,939 B, 14,563 B less; this gate keeps about 14 KB of that as headroom.
 // lib/ai-fight-host-runtime.test.ts names the imports that would put those modules
 // back, and why the host's sign-in probe must not wait for the runtime.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000;
+// 2026-12-05 CLAN OBJECTIVES (#198): owner-approved 1 KiB raise ("Raise 1 KiB"). The
+// clan branch adds about 0.5 KB gzip to startup: the objective reward toast that
+// authFetch reads from every reply, its toast style, and the sealed-beast building
+// boost in the clan bonus reads. With main merged, CI read 399,112 B. After moving the
+// Beast Cloak line and the spirit plate CSS out of startup, a local build reads
+// 398,439 B (CI reads about 580 B more), so this leaves about 1 KB. Revert to drop it.
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
@@ -1672,6 +1678,79 @@ const ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES = FIRST_SESSION_JS_CSS_FAIL_BYTES + 1
 // every pure-literal lazy table is already packed and dead CSS was used up earlier.
 // Allow 16 KiB. The startup gzip gate is unchanged. Revert this line to drop it.
 const HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES = ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES + 16 * 1024;
+// 2026-12-01 CLAN OBJECTIVES (docs/clan-objectives-plan.md, Phase 1): the objective card on
+// the Clan Hall Overview (three bars, donations, contributor board, finale lobby and fight).
+// With the production settings it adds 8,555 B (9,985,736 B against 9,981,547 B) after a
+// 4.3 KB trim: the server sends the display text so the card imports no catalog, and its
+// CSS uses short class names. All of it loads with the Clan Hall; the startup graph does
+// not change. The owner approved "Raise cap ~8 KiB" (CLAN_OBJECTIVES). Revert to drop it.
+// Merged with main (Building Activities, Keeper's Path, Tempest Crown, First Session), the
+// clan steps stack on FIRST_SESSION, the last step main landed first from the same base.
+// Merged again with Elemental Dungeons and Hollow Gate depth (#201), they stack on
+// HOLLOW_GATE_DEPTH, main's last step, since each was measured without the other.
+const CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES = HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES + 8 * 1024;
+// 2026-12-02 CLAN OBJECTIVES Phases 2-3: the Legendary Blade panel, Guard and ally
+// heal/shield in the tower command bar, the clan jutsu and the inventory Scroll slot
+// (components/ClanScrollSlot.tsx). With the production settings they came to about 3.5 KB
+// over after trims: dead CSS (the warfront roster role rules, an achievement style, a
+// tower pan rule) and the inventory slot's inline image and count styles moved to CSS.
+// Nothing reaches the startup graph. The owner said "trim if you can, raise if you have
+// to" (CLAN_PHASE_3). Revert to drop it.
+// Phase 4 (Seal a Tailed Beast) added the sealed-beast line on the objective card, the
+// boosted level on the Upgrades tab and the boost helpers (shared/beast-seal.ts): about
+// 1.6 KB, 1.2 KB past the step. The remaining dead-CSS candidates were all false
+// positives (`:not(.is-x)` and `is-${x}` rules), so the step grew 4 KiB → 6 KiB.
+const CLAN_PHASE_3_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES + 6 * 1024;
+// 2026-12-02 CLAN BOSS ON THE MAP + TAILED BEASTS (Phase 4): the Clan Boss stands and
+// patrols its operation sector for clan members (components/SectorClanBossStandee,
+// ClanBossMapOverlay, clanBossPatrol in lib/world-boss-patrol), and the nine beasts'
+// portraits, battle bodies, lobby portraits and walk sheets resolve on the client. With
+// the production settings that read 10,000,056 B, 4,173 B over, after a 2.9 KB trim: the
+// client imports a nine-id art module (shared/tailed-beast-art.ts) instead of the beast
+// catalog and its lore, and the standee's idle-sprite fallback and its two CSS rules went
+// once every boss had a walk sheet. Nothing reaches the startup graph. The owner said
+// "trim if you can, raise if you have to" (CLAN_BEAST_MAP). Revert to drop it.
+const CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES = CLAN_PHASE_3_JS_CSS_FAIL_BYTES + 5 * 1024;
+// 2026-12-03 CLAN SPIRITS (the Summoning Contract objective): the four spirit cards in the
+// tower jutsu bar, the spirit summon in the fight, the painted arrival plate in
+// PetSummonEntrance, and the Scroll slot holding either clan scroll with its uses left
+// (5 per clan win). With the production settings that read 10,004,904 B, 3,901 B over,
+// after a 1 KB trim: the client imports the
+// spirits' names and blurbs only (CLAN_SPIRIT_INFO) and the combat kits tree-shake away.
+// Nothing reaches the startup graph. The owner said "trim if you can, raise if you have
+// to" (CLAN_SPIRITS). Revert to drop it.
+const CLAN_SPIRITS_JS_CSS_FAIL_BYTES = CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES + 4608;
+// 2026-12-03 CLAN OBJECTIVE FIXES (the audit pass): the won-run picker, lock reasons, the
+// boost/scroll/trophy line on the objective card, donation and finale toasts, uses badges
+// and the 0-uses note in the fight, the Scroll slot's loading and no-clan states, and the
+// Training preview reading the clan's training boost. With the production settings that
+// read 10,007,331 B, 1,720 B over, after the card's local view type was folded into the
+// shared one. Nothing reaches the startup graph. Same owner rule (CLAN_SPIRITS). Revert to drop it.
+const CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES = CLAN_SPIRITS_JS_CSS_FAIL_BYTES + 2048;
+// 2026-12-04 CLAN OBJECTIVE TIE-IN: the member's own reward line on a won objective,
+// the Beast Cloak note in the tower fight, and the admin clan-objective view and
+// repairs in the operations section. Locally that read 10,008,667 B, 1,008 B over,
+// after the admin tools were cut from about 2.2 KB to 1 KB. Nothing reaches the startup
+// graph. Same owner rule (CLAN_SPIRITS). Revert to drop it.
+const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES + 2048;
+// 2026-12-04 CLAN + MAIN MERGE: with main's Building Activities, Keeper's Path and Tempest
+// Crown merged in, the combined tree read 10,029,584 B, 3,493 B over the stacked steps
+// (each branch's steps were measured against its own base, and the shared chunks the
+// two now both reach grew). The dead-CSS candidates were already spent in the earlier
+// clan passes. CI's production build (PR #198, run 47458833640) then read 10,032,079 B,
+// 2,495 B more than that local build and 1,892 B over a 4 KiB step, so the step is
+// 7 KiB, about 1.2 KB of margin over the CI reading. Same owner rule (CLAN_SPIRITS).
+// Merged again with main's First Session step (#199), which the clan chain now stacks on,
+// the local build read 10,034,832 B (about 10,037,330 B on CI). Stacking on First Session
+// carried its full 8 KiB, more than the merge needed, so this step came DOWN from 7 KiB to
+// 4.5 KiB, leaving about 1.5 KB over the expected CI reading.
+// Merged a third time with Elemental Dungeons and Hollow Gate depth (#201), the clan chain
+// stacks on HOLLOW_GATE_DEPTH and the local build read 10,063,142 B, 2,373 B under a
+// 4.5 KiB step: less than CI's usual ~2.5 KB extra. A 6 KiB step then failed on CI
+// (run 47555110263), which read 10,068,323 B, 5.1 KB above the local build and 1,272 B
+// over. The step is 9 KiB, about 1.8 KB of margin over that CI reading. Same owner rule
+// (CLAN_SPIRITS). Revert to drop it.
+const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 9 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1683,6 +1762,8 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     HALL_LADDER_JS_CSS_FAIL_BYTES, AUDIT_2026_11_29_JS_CSS_FAIL_BYTES, ROSTER_DELTA_JS_CSS_FAIL_BYTES, BUILDING_ACTIVITIES_JS_CSS_FAIL_BYTES,
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, FIRST_SESSION_JS_CSS_FAIL_BYTES,
     ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

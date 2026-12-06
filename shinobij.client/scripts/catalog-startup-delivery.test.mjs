@@ -31,6 +31,9 @@ test('compact map delivery preserves roads, standing tiles, gathering sites and 
         ['../../shared/sector-geo.ts', ['SECTOR_PLACES']],
         ['../../shared/sector-links.ts', ['SECTOR_POINTS', 'SECTOR_ROAD_PAIRS']],
         ['../../shared/sector-life-standing.ts', ['LIFE_STANDING_CODES']],
+        ['../../shared/gear-step-names.ts', ['GEAR_STEP_NAMES']],
+        ['../../shared/gear-step-art-ready.ts', ['GEAR_STEP_ART_READY']],
+        ['../src/data/starter-pets.ts', ['STARTER_PETS']],
         ['../../shared/resource-node-terrain.ts', ['RESOURCE_MEADOW_TILES', 'RESOURCE_ROCK_TILES']],
         ['../src/lib/gathering-vn.ts', ['FIND_SCENES']],
     ]) {
@@ -63,6 +66,14 @@ test('packed fieldwork catalogs preserve outpost guidance, professions and NPC c
         const packed = await moduleFrom(packStaticCatalogLiteral(source, name), file);
         assert.deepEqual(packed[name], original[name], path);
     }
+});
+
+test('companion descriptions follow the same template after release packing', async () => {
+    const file = fileURLToPath(new URL('../src/data/pet-pool.ts', import.meta.url));
+    const source = readFileSync(file, 'utf8');
+    const { rawPetPool } = await moduleFrom(source, file);
+    const packed = progressionCatalogDelivery(undefined, rawPetPool).transform(source, file).code;
+    assert.deepEqual((await moduleFrom(packed, file)).rawPetPool, rawPetPool);
 });
 
 test('on-demand catalog delivery retains lessons, rumors, portrait and model URLs, and row order', async () => {

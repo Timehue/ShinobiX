@@ -2,6 +2,7 @@ import { kv } from './_storage.js';
 import { withTelemetryLock } from './_telemetry-lock.js';
 import { withoutKvLeaseContext } from './_kv-lock-context.js';
 import { runBackgroundWork } from './_background-work.js';
+import { BANK_INTEREST_PAYOUT_CAP } from '../shared/bank-interest.js';
 import { isNpcAccount } from '../shared/npc-village-roster.js';
 import { BLACK_MARKET_COST } from './festival/_black-market.js';
 import { BLACK_MARKET_DIAL_DAYS, BLACK_MARKET_DIAL_LOOP_THRESHOLD, blackMarketLoopProduct } from './_black-market-loop.js';
@@ -289,7 +290,7 @@ export async function readPlayerEconomyDays(dates: string[], opts: { kv?: EconKv
     return out;
 }
 
-/** Framework 8.4 exploit alarm: twice the hardcore model's ryo day, or the FS ceiling. */
+/** Daily alarm threshold for ryo from sources other than bank interest. */
 export const ECON_EXPLOIT_RYO_PER_DAY = 250_000;
 export const ECON_EXPLOIT_FS_PER_DAY = 52;
 /** Sources whose ryo is the PvP purse (framework 8.2 revert criterion). */
@@ -354,10 +355,12 @@ export function summarizePlayerEconomy(days: Record<string, Record<string, EconP
         for (const [player, row] of Object.entries(players)) {
             windowPlayers.add(player);
             const ryo = faucetCreated(row, 'ryo');
+            const bankInterest = Number(row.ryo?.['bank.interest']?.c) || 0;
             const fs = faucetCreated(row, 'fateShards');
             const pvp = faucetCreated(row, 'ryo', ECON_PVP_PURSE_SOURCE_PREFIX);
             if (pvp > 0) purse.push(pvp);
-            if (ryo > ECON_EXPLOIT_RYO_PER_DAY || fs > ECON_EXPLOIT_FS_PER_DAY) alarms.push({ player, ryo, fateShards: fs });
+            if (ryo - bankInterest > ECON_EXPLOIT_RYO_PER_DAY || bankInterest > BANK_INTEREST_PAYOUT_CAP
+                || fs > ECON_EXPLOIT_FS_PER_DAY) alarms.push({ player, ryo, fateShards: fs });
             fsByPlayer.set(player, (fsByPlayer.get(player) ?? 0) + fs);
             for (const bySource of Object.values(row)) {
                 for (const [source, count] of Object.entries(bySource ?? {})) {

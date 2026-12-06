@@ -9,6 +9,7 @@ import { SaveDebitRefusal } from '../../_save-debit-saga.js';
 import { declareClanWarCampaign } from './_campaign-declare.js';
 import { isNpcAccount } from '../../../shared/npc-village-roster.js';
 import { isNpcClanRecord } from '../../../shared/npc-clans.js';
+import { clanRecordBuildingLevel } from '../../../shared/beast-seal.js';
 import {
     CLAN_WAR_HP_MAX,
     clanInActiveWar,
@@ -46,8 +47,8 @@ import {
 // War Room clan-upgrade bonus to the starting war-HP pool, +2 HP per level.
 // KEEP IN SYNC with shinobij.client/src/lib/clan-upgrades.ts (WAR_ROOM_HP_PER_LEVEL).
 const WAR_ROOM_HP_PER_LEVEL = 2;
-function warRoomBonusHp(rec: { upgrades?: Record<string, number> } | null | undefined): number {
-    const lvl = Number(rec?.upgrades?.warRoom ?? 0);
+function warRoomBonusHp(rec: { upgrades?: Record<string, number>; beastSeal?: unknown } | null | undefined): number {
+    const lvl = clanRecordBuildingLevel(rec, 'warRoom', Date.now());
     return Number.isFinite(lvl) && lvl > 0 ? Math.floor(lvl) * WAR_ROOM_HP_PER_LEVEL : 0;
 }
 // Warmonger Doctrine adds a flat clan-war HP bonus to the starting pool.

@@ -437,16 +437,14 @@ export async function partyEnvelope(player: PartyViewerContext, now = Date.now()
     const inviteIds = (await kv.get<string[]>(partyInviteKey(player.slug))) ?? [];
     const invitations = (await loadPartyList(inviteIds)).filter((party) => isOpenStatus(party.status) && party.clanName === player.clanName && party.invitedSlugs.includes(player.slug));
     const clanRegistry = await kv.hgetall<Record<string, { createdAt?: number }>>(partyClanRegistryKey(player.clanName)).catch(() => null);
-    let candidateIds = Object.entries(clanRegistry ?? {})
+    // The clan registry is the only list read here. A whole-keyspace scan used to
+    // run whenever it was empty, which is the normal state of a clan with no open
+    // lobby, so every idle poll walked every party key. Parties expire after
+    // CLAN_BOSS_PARTY_TTL, and sweepClanBossPartyRegistry re-registers a live
+    // party whose registry write was missed.
+    const candidateIds = Object.entries(clanRegistry ?? {})
         .sort((a, b) => Number(a[1]?.createdAt ?? 0) - Number(b[1]?.createdAt ?? 0) || a[0].localeCompare(b[0]))
         .map(([id]) => id);
-    // Rolling-deploy bridge: parties created before the registry shipped are
-    // discovered once through the legacy scan. Any subsequent save/heartbeat
-    // registers them, so this path naturally disappears as live lobbies move.
-    if (candidateIds.length === 0) {
-        const keys = await kv.keys('clan-boss:party:cbp-*').catch(() => [] as string[]);
-        candidateIds = keys.map((key) => key.slice('clan-boss:party:'.length));
-    }
     const publicParties = (await loadPartyList(candidateIds))
         .filter((party) => party.clanName === player.clanName && party.visibility === 'public' && isOpenStatus(party.status) && party.members.length < CLAN_BOSS_PARTY_MAX)
         .sort((a, b) => a.createdAt - b.createdAt)

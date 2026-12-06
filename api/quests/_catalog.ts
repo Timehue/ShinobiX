@@ -79,7 +79,7 @@ export const QUEST_LINES: Readonly<Record<string, QuestLine>> = {
         title: 'The Shuttered Boat', marks: 1, giver: 'wandering-sage',
         gate: { level: 75 },
         stages: [
-            { key: 'find', kind: 'enter', buildingId: BOATWRIGHT_HOUSE, text: 'Find the boatwright at the Western Piers duty house.' },
+            { key: 'find', kind: 'enter', buildingId: BOATWRIGHT_HOUSE, text: 'Find the boatwright at the Western Piers duty house. For the whole job, plan on 10 Binding Fiber, 8 Iron Sand and 2 Stormglass Shards. Mining the Stormglass yourself requires Mining skill 4 and a pickaxe.' },
             { key: 'cord', kind: 'deliver', buildingId: BOATWRIGHT_HOUSE, itemId: 'gather-binding-fiber', count: 8, text: 'Bring the boatwright 8 Binding Fiber for the rigging.' },
             { key: 'fittings', kind: 'deliver', buildingId: BOATWRIGHT_HOUSE, itemId: 'gather-iron-sand', count: 8, text: 'Bring the boatwright 8 Iron Sand for the fittings.' },
             { key: 'shadow', kind: 'reach', place: { sector: 5 }, text: 'Shadow the chart runner to Reedmarsh Boardwalk.' },

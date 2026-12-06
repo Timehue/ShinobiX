@@ -158,9 +158,10 @@ export async function questSiteGather(body: { action: "start" | "resolve"; reque
     }
 }
 export type CoastSector = {
-    resources?: (import('../../../shared/resource-nodes').ResourceNode & { siteId: string })[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
+    resources?: import('../../../shared/coast-resource-nodes').CoastResourceNode[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
 export type CoastWorld = {
     jobs?: readonly import("../../../shared/coast-work").CoastJob[];
+    twinWardTraining?: string;
     space: import('../../../shared/continuous-world-space').VersionedWorldSpace;
     version: string;
     atlas: { width: number; height: number; image: string };
@@ -176,6 +177,10 @@ export function loadCoastWorld(): Promise<CoastWorld | null> {
     coastWorld ??= fetch("/api/coast/world", { cache: "no-cache", signal: AbortSignal.timeout(15_000) })
         .then(async response => (response.ok ? await response.json() as CoastWorld : null))
         .catch(() => null)
-        .then(world => { if (world?.space) return world; coastWorld = null; return null; });
+        .then(world => {
+            if (!world?.space?.chunks) { coastWorld = null; return null; }
+            const chunks = world.space.chunks.map(chunk => ({ ...chunk, name: world.sectors?.[chunk.sector]?.name }));
+            return { ...world, space: { ...world.space, chunks } };
+        });
     return coastWorld;
 }

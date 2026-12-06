@@ -7,7 +7,7 @@ import { riftPlacement, strongholdPlacement } from "../data/sector-structure-pla
 import { SectorShrineStandee, SectorTraceMarkers } from "./SectorTraces";
 import { SectorWanderer } from "./SectorWanderer";
 import { SectorWeeklyBossActor } from "./SectorWeeklyBossActor";
-import { SectorWorldBossStandee, type WorldSectorWorldBossMarker } from "./SectorWorldBossStandee";
+import { SectorWorldBossStandee, type WorldSectorWorldBossMarker } from "./SectorWorldBossStandee"; import { SectorClanBossStandee, type WorldSectorClanBossMarker } from "./SectorClanBossStandee";
 import { SectorStoryFieldMarker, type SectorStoryFieldMarkerProps } from "./SectorStoryFieldMarker";
 import { SectorGroundLandmarks } from "./SectorGroundLandmarks";
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
@@ -46,7 +46,7 @@ export type WorldSectorOverlayLayerProps = Readonly<{
     traceSigns: TrailSignView[];
     shrine: WorldSectorShrineMarker | null;
     boss: WorldSectorBossMarker | null;
-    worldBoss: WorldSectorWorldBossMarker | null;
+    worldBoss: WorldSectorWorldBossMarker | null; clanBoss?: WorldSectorClanBossMarker | null;
     fieldStory?: SectorStoryFieldMarkerProps | null;
     onEngageWanderer: (wanderer: Wanderer) => boolean | void;
     onOpenTrace: (signId: string) => void;
@@ -71,7 +71,7 @@ export function WorldSectorOverlayLayer({
     traceSigns,
     shrine,
     boss,
-    worldBoss,
+    worldBoss, clanBoss,
     fieldStory,
     onEngageWanderer,
     onOpenTrace,
@@ -154,7 +154,7 @@ export function WorldSectorOverlayLayer({
                 />
             )}
 
-            {worldBoss && <SectorWorldBossStandee sector={sector} {...worldBoss} />}
+            {worldBoss && <SectorWorldBossStandee sector={sector} {...worldBoss} />}{clanBoss && <SectorClanBossStandee sector={sector} {...clanBoss} />}
         </>
     );
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { kv } from '../_storage.js';
+import { readKvProjection } from '../_storage-projection.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
@@ -162,10 +163,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (!identity.admin) {
                 try { voided = await hasRecentIpOrFpOverlap(playerName, studentName); } catch { /* fail open */ }
             }
+            // Same-clan is an assign-time gate, but a pairing used to outlive the
+            // clan: either side could leave, or the clan dissolve, and the sensei
+            // kept earning. New milestones need the two still to share a clan;
+            // anything admitted while they did still finishes.
+            const [senseiHome, studentHome] = await readKvProjection(kv,
+                [`save:${playerName}`, `save:${studentName}`], { clan: ['character', 'clan'] });
+            const homeOf = (row: Record<string, unknown> | null) => clanSlugBare(String(row?.clan ?? ''));
+            // A missing save is the settlement's own refusal (404), not this one.
+            const sameClan = !senseiHome || !studentHome
+                || (!!homeOf(senseiHome) && homeOf(senseiHome) === homeOf(studentHome));
 
-            const result = await claimMentorMilestones({ senseiSlug: playerName, studentSlug: studentName, admitNew: !voided, now });
+            const result = await claimMentorMilestones({ senseiSlug: playerName, studentSlug: studentName, admitNew: !voided && sameClan, now });
             if (result.kind === 'none') return res.status(200).json({ ok: true, claimed: 0 });
-            if (result.kind === 'voided') return res.status(403).json({ error: 'Mentor reward voided: you and the student share a connection.' });
+            if (result.kind === 'voided') {
+                return res.status(403).json({ error: voided
+                    ? 'Mentor reward voided: you and the student share a connection.'
+                    : 'You and your student are no longer in the same clan. Release the pairing to take a new student.' });
+            }
             if (result.kind === 'refused') return res.status(result.httpStatus).json({ error: result.error, ...(result.httpStatus === 503 ? { retryable: true } : {}) });
             if (result.kind === 'pending') {
                 // Something is owed and admitted but not finished. Not a success,

@@ -77,6 +77,8 @@ export type LapsedTowerDeps = {
     settle?: (session: AiFightSession, playerName: string) => Promise<{ ok: boolean; applied?: boolean; error?: string }>;
     releaseLeases?: (runId: string, members: readonly string[]) => Promise<void>;
     closeParty?: (partyId: string, runId: string) => Promise<unknown>;
+    /** Settles a lapsed clan objective finale's run (defaults to settleLapsedClanFinale). */
+    settleClanFinale?: (session: TowerSession) => Promise<void>;
 };
 
 export type LapsedTowerResult =
@@ -215,5 +217,19 @@ async function terminalizeTowerRun(
         console.warn('[towers/lapse] cleanup deferred', runId, (err as Error)?.message);
         return { ok: false, status: 503, error: 'Tower outcome recovery is pending.' };
     }
+    // A lapsed clan objective finale settles its objective run (a lapse is a
+    // loss, so the run goes back to filling), so the clan is never held by it.
+    await (deps.settleClanFinale ?? settleLapsedClanFinale)(session);
     return { ok: true, session, transitioned: outcome.transitioned, settled };
+}
+
+/** The clan objective lapse hook. Loaded lazily; never throws. */
+export async function settleLapsedClanFinale(session: TowerSession): Promise<void> {
+    if (!session.runId.startsWith('cobjf-')) return;
+    try {
+        const { settleClanFinaleForTowerRun } = await import('../clan/_objective-finale.js');
+        await settleClanFinaleForTowerRun(session.runId, towerBattleLeaseMembers(session));
+    } catch (err) {
+        console.warn('[towers/lapse] clan finale not settled', session.runId, (err as Error)?.message);
+    }
 }

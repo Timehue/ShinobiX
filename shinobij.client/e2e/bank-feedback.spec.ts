@@ -296,20 +296,33 @@ test('Bank distinguishes server rejection from uncertain responses without repor
     expect(requests).toBe(5);
 });
 
+for (const { bankRyo, bankLevel, payout } of [
+    { bankRyo: 500_000, bankLevel: 20, payout: '10,000' },
+    { bankRyo: 500_000, bankLevel: 50, payout: '25,000' },
+    { bankRyo: 25_000_000, bankLevel: 50, payout: '1,000,000' },
+]) test(`Bank previews daily interest for ${bankRyo} ryo at level ${bankLevel}`, async ({ page }) => {
+    const { runtime } = await bankFixture(page, { bankRyo, villageUpgrades: { bank: bankLevel } });
+    await expectUiAuditBoot(page, runtime, 'bank');
+    await expect(page.locator('.bank-interest-callout')).toContainText(`Projected payout · ${payout} ryo`);
+    await expect(page.locator('.bank-screen')).toContainText('up to 5% daily, paid on up to 20,000,000 banked ryo');
+    await expect(page.locator('.bank-screen')).toContainText('Collect up to 1,000,000 ryo every 24 hours.');
+    await expect(page.getByRole('button', { name: 'Collect interest', exact: true })).toBeEnabled();
+});
+
 for (const snapshot of [true, false]) test(`Bank announces confirmed interest without a blocking acknowledgement (${snapshot ? 'snapshot' : 'legacy receipt'})`, async ({ page }) => {
     const { save, runtime } = await bankFixture(page);
     await page.route('**/api/bank/claim-interest', route => {
-        const character = { ...save.character, bankRyo: 20100, lastBankInterestAt: Date.now() };
+        const character = { ...save.character, bankRyo: 21000, lastBankInterestAt: Date.now() };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(character, version);
-        return route.fulfill({ json: { ok: true, eligible: true, claimed: 100, bankRyo: 20100,
+        return route.fulfill({ json: { ok: true, eligible: true, claimed: 1000, bankRyo: 21000,
             lastBankInterestAt: character.lastBankInterestAt, nextClaimAt: character.lastBankInterestAt + 86400000,
             _saveVersion: version, ...(snapshot ? { character } : {}) } });
     });
     await expectUiAuditBoot(page, runtime, 'bank');
     await page.getByRole('button', { name: 'Collect interest', exact: true }).click();
-    await expect(page.locator('.bank-balance-rail')).toContainText('20,100');
-    await expect(page.locator('.game-toast-stack')).toContainText(/interest.*100.*ryo/i);
+    await expect(page.locator('.bank-balance-rail')).toContainText('21,000');
+    await expect(page.locator('.game-toast-stack')).toContainText(/interest.*1,000.*ryo/i);
     await expect(page.getByRole('alertdialog', { name: 'Notice', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Collect interest', exact: true })).toBeDisabled();
     await capture(page, 'bank-interest-success');
@@ -320,21 +333,21 @@ test('a delayed interest receipt cannot overwrite a newer deposit after leaving 
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
     let credited = false;
-    const interestCharacter = { ...save.character, bankRyo: 20100, lastBankInterestAt: Date.now() };
+    const interestCharacter = { ...save.character, bankRyo: 21000, lastBankInterestAt: Date.now() };
     await page.route('**/api/bank/claim-interest', async route => {
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(interestCharacter, version); credited = true;
         await held;
-        await route.fulfill({ json: { ok: true, eligible: true, claimed: 100, bankRyo: 20100,
+        await route.fulfill({ json: { ok: true, eligible: true, claimed: 1000, bankRyo: 21000,
             character: interestCharacter, lastBankInterestAt: interestCharacter.lastBankInterestAt,
             nextClaimAt: interestCharacter.lastBankInterestAt + 86400000, _saveVersion: version } });
     });
     await page.route('**/api/bank/transfer', route => {
-        const next = { ...interestCharacter, ryo: 9500, bankRyo: 20600 };
+        const next = { ...interestCharacter, ryo: 9500, bankRyo: 21500 };
         const version = runtime.currentVersion() + 1;
         runtime.commitServerCharacter(next, version);
         return route.fulfill({ json: { ok: true, action: 'deposit', amount: 500, ryo: 9500,
-            bankRyo: 20600, character: next, _saveVersion: version } });
+            bankRyo: 21500, character: next, _saveVersion: version } });
     });
     await expectUiAuditBoot(page, runtime, 'bank');
     await page.getByRole('button', { name: 'Collect interest', exact: true }).click();
@@ -343,12 +356,12 @@ test('a delayed interest receipt cannot overwrite a newer deposit after leaving 
     await page.getByRole('button', { name: 'Enter Bank', exact: true }).click();
     await page.locator('#bank-transfer-amount').fill('500');
     await page.getByRole('button', { name: 'Deposit to vault', exact: true }).click();
-    await expect(page.locator('.bank-balance-rail')).toContainText('20,600');
+    await expect(page.locator('.bank-balance-rail')).toContainText('21,500');
     release();
-    await expect(page.locator('.game-toast-stack')).toContainText(/interest.*100.*ryo/i);
-    await expect(page.locator('.bank-balance-rail')).toContainText('20,600');
+    await expect(page.locator('.game-toast-stack')).toContainText(/interest.*1,000.*ryo/i);
+    await expect(page.locator('.bank-balance-rail')).toContainText('21,500');
     await reloadBank(page);
-    await expect(page.locator('.bank-balance-rail')).toContainText('20,600');
+    await expect(page.locator('.bank-balance-rail')).toContainText('21,500');
 });
 
 test('Bank keeps wire confirmation and retries an uncertain intent with the same nonce', async ({ page }) => {

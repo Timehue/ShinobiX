@@ -402,21 +402,6 @@
     line-height: 1;
 }
 
-.celestial-endless-btn {
-    background: linear-gradient(160deg, #1a0a2e, #2d1657) !important;
-    border-color: rgba(139, 92, 246, 0.55) !important;
-}
-
-    @media (hover: hover) {
-        .celestial-endless-btn:hover {
-            border-color: #a78bfa !important;
-        }
-    }
-
-    .celestial-endless-btn strong {
-        color: #c4b5fd !important;
-    }
-
 .archives-panel {
     background: linear-gradient(160deg, #0d1321 0%, var(--slate-900) 60%, #1a0a2e 100%);
     border: 1px solid rgba(148, 163, 184, 0.25);

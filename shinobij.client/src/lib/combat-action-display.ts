@@ -45,7 +45,7 @@ export const COMBAT_REJECTION_CODES = [
     "invalid-target", "match-not-found", "member-busy", "move-token-conflict", "no-ammo", "no-chakra",
     "no-companion", "no-item", "no-jutsu", "no-space", "no-stamina", "no-target", "no-weapon",
     "not-a-member", "not-adjacent", "not-your-turn", "objective-locked", "occupied", "on-cooldown",
-    "out-of-ammo", "out-of-item", "out-of-range", "rejected", "retreat-sealed", "session-done",
+    "out-of-ammo", "out-of-item", "out-of-range", "rejected", "retreat-sealed", "scroll-spent", "session-done",
     "session-not-active", "stale-version", "turn-expired", "unknown-action",
 ] as const;
 export type CombatRejectionCode = typeof COMBAT_REJECTION_CODES[number];
@@ -91,6 +91,7 @@ const COMBAT_REJECTION_COPY = {
     "out-of-range": "That target is out of range.",
     rejected: "That action was not accepted. Choose another highlighted target.",
     "retreat-sealed": "You cannot flee from this encounter.",
+    "scroll-spent": "Your clan scroll has no uses left.",
     "session-done": "This battle has already ended.",
     "session-not-active": "This match is not active.",
     "stale-version": "The battlefield changed before that command landed. Review it and try again.",

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "../_vercel.js";
 import { kv } from "../_storage.js";
 import { recordCircuitVerifiedVictory } from '../dojo-circuit/_store.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
 import { cors, safeName } from "../_utils.js";
 import { syncCardDuelPresence } from "./_presence.js";
 import { authedPlayerOrAdmin } from "../_auth.js";
@@ -73,6 +74,8 @@ type FreePlaySession = {
   legacyCredit?: FreePlayLegacyCredit;
   /** Chronicle Point outbox (api/card-clash/_card-cp.ts), keyed like the Legacy credit. */
   cpCredit?: CardCpCredit;
+  /** The winner's clan objective credit, held until their next reply shows it once. */
+  objectiveCredit?: ClanObjectiveCredit;
   status: "awaiting-opponent" | "active" | "done";
   createdAt: number;
   updatedAt: number;
@@ -113,6 +116,17 @@ async function persistTerminalAndRepair(
   if (session.legacyCredit && session.legacyCredit.status !== 'skipped' && session.participation) {
     await recordCircuitVerifiedVictory(session.legacyCredit.winnerName, 'cards', session.participation.startedAt, session.updatedAt);
   }
+  // Clan objective bars: the winner of a duel Legacy counts (not a timeout or
+  // forfeit). Credited when that decision is first made, not on every terminal
+  // poll; the match id dedupes it all the same. The loser's request can end the
+  // match, so the credit waits on the session for the winner's next reply.
+  if ((creditPrepared || terminalStateChanged) && session.legacyCredit && session.legacyCredit.status !== 'skipped' && session.legacyCredit.winnerName) {
+    const credit = await creditClanObjective({ player: session.legacyCredit.winnerName, activity: 'cardClashWin', eventId: `card-pvp:${session.matchId}` });
+    if (credit) {
+      session.objectiveCredit = credit;
+      await saveSession(session);
+    }
+  }
   return points.committed;
 }
 
@@ -124,8 +138,17 @@ async function pointsReply(
   committed?: CardCpCommitted,
 ): Promise<Record<string, unknown>> {
   const reply = await cardCpReply(session.cpCredit, viewer, { committed, deliver: !admin });
-  if (reply.changed) await saveSession(session);
-  return reply.body;
+  let changed = reply.changed;
+  let body = reply.body;
+  // The winner's clan objective line, shown once (the gold +N toast).
+  const credit = session.objectiveCredit;
+  if (credit && safeName(viewer) === safeName(session.legacyCredit?.winnerName ?? '')) {
+    body = { ...body, clanObjectiveCredit: credit };
+    delete session.objectiveCredit;
+    changed = true;
+  }
+  if (changed) await saveSession(session);
+  return body;
 }
 
 function autoAdvance(session: FreePlaySession, now: number): boolean {

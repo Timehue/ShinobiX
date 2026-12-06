@@ -54,7 +54,7 @@ test("mode-only chat and pet controls stay owned by their battle screens", () =>
     );
     assert.match(
         tacticalPve,
-        /<CombatCommandBar[\s\S]*?aria-pressed=\{mode === "summon"\}[\s\S]*?toggleMode\("summon"\)[\s\S]*?<span>Summon<\/span>[\s\S]*?<\/CombatCommandBar>/,
+        /<CombatCommandBar[\s\S]*?aria-pressed=\{mode === "summon"(?: && !selSpiritId)?\}[\s\S]*?toggleMode\("summon"\)[\s\S]*?<span>Summon<\/span>[\s\S]*?<\/CombatCommandBar>/,
         "tactical PvE must arm the server-owned pet summon when a companion is sealed",
     );
     assert.match(solo, /<span>Summon<\/span>/, "authoritative PvE must label the summon consistently");

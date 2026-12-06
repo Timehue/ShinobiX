@@ -1,4 +1,4 @@
-import { BANK_INTEREST_PRINCIPAL_CAP } from "../../../shared/bank-interest";
+import { BANK_INTEREST_MAX_PERCENT, BANK_INTEREST_PAYOUT_CAP, BANK_INTEREST_PERCENT_PER_LEVEL, BANK_INTEREST_PRINCIPAL_CAP } from "../../../shared/bank-interest";
 import { previewCredit, TRADE_CURRENCIES, TRADE_CURRENCY_LABELS, TRADE_TAX_PCT, type TradeCurrency } from "../lib/player-trade";
 import { FacilityHero } from "../components/FacilityHero";
 import { GameIcon, ShinobiCurrencyIcon } from "../components/icons/GameIcon";
@@ -93,7 +93,10 @@ export function Bank({ onBack, ...props }: BankControllerProps & { onBack: () =>
                         <button onClick={claimInterest} aria-describedby={interestError ? "bank-interest-error" : undefined} disabled={bankBusy || !canClaimInterest || projectedInterest <= 0}>Collect interest</button>
                     </div>
                     {interestError && <p id="bank-interest-error" className="facility-inline-warning" role="alert">{interestError}</p>}
-                    <p className="facility-fine-print">Town Hall upgrades add +0.01% interest per level, up to 0.5% daily, paid on up to {BANK_INTEREST_PRINCIPAL_CAP.toLocaleString()} banked ryo. Claims refresh every 24 hours.</p>
+                    <p className="facility-fine-print">
+                        Town Hall upgrades add {BANK_INTEREST_PERCENT_PER_LEVEL} percentage points per Bank level, up to {BANK_INTEREST_MAX_PERCENT}% daily, paid on up to {BANK_INTEREST_PRINCIPAL_CAP.toLocaleString()} banked ryo.
+                        {" "}Collect up to {BANK_INTEREST_PAYOUT_CAP.toLocaleString()} ryo every 24 hours.
+                    </p>
                 </section>
 
                 <section className="facility-panel bank-wire-panel">

@@ -8,7 +8,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimit } from '../_ratelimit.js';
 import { withKvLock } from '../_lock.js';
 import { kv } from '../_storage.js';
-import { clanBossWeekId, loadClanBossWeek, resolveClanBossDef, loadClanBossProgress, clanBossAttemptsLeft } from './_storage.js';
+import { clanBossWeekId, clanSlug, loadClanBossWeek, resolveClanBossForClan, loadClanBossProgress, clanBossAttemptsLeft } from './_storage.js';
 import { clanBossPartiesEnabled } from '../_release-flags.js';
 import {
     activePartyForPlayer,
@@ -104,7 +104,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const now = Date.now();
             const weekId = clanBossWeekId(now);
             const week = await loadClanBossWeek(weekId);
-            const boss = resolveClanBossDef(week);
+            // The party is for the clan's own boss: its beast in a beast week.
+            const [pinned, clanRecord] = week ? await Promise.all([
+                loadClanBossProgress(weekId, player.clanName),
+                kv.get<{ level?: unknown; hallTier?: unknown }>(`save:clan-${clanSlug(player.clanName)}`),
+            ]) : [null, null];
+            const boss = resolveClanBossForClan(week, pinned, clanRecord);
             if (!week || week.endsAt <= now || !boss) return res.status(409).json({ error: 'No Clan Boss operation is active.', errorCode: 'operation-inactive' });
             const exhausted = await exhaustedMembers(weekId, player.clanName, [player.slug]);
             if (exhausted.length) return res.status(409).json(exhaustedReply(exhausted));

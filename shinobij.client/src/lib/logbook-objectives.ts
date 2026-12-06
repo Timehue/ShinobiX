@@ -22,6 +22,9 @@ import { getCharacterElements } from "./elements";
 import { normalizeOnboardingStep } from "./onboarding-step";
 import { PROFESSION_CHANGE_APPROVAL_COST } from "../../../shared/profession-change";
 
+const STAT_POINTS_DETAIL = "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.";
+const JUTSU_MASTERY_DETAIL = "Complete and claim lessons for the same jutsu in the Jutsu Training Hall";
+
 export interface ObjectiveRequirement {
     label: string;
     progress: number;
@@ -174,7 +177,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                 { label: "Win your first AI battle", progress: totalAiKills, target: 1, detail: "Complete the E-Rank Drill or another Arena or hunt fight", goScreen: "battleArena", goLabel: "Go Arena" },
                 { label: "Gain 5 permanent stat points", progress: statsTrained, target: 5, detail: "Combat growth and assigned points count. Unspent points do not; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
                 { label: "Complete your first mission", progress: totalMissionsCompleted, target: 1, detail: "Claim the Academy Trial or a rookie mission reward", goScreen: "missions", goLabel: "Go to Mission Hall" },
-                { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: "Complete and claim lessons for the same jutsu in the Jutsu Training Hall", goScreen: "jutsuTraining", goLabel: "Train jutsu" },
+                { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: JUTSU_MASTERY_DETAIL, goScreen: "jutsuTraining", goLabel: "Train jutsu" },
             ],
         });
     }
@@ -189,7 +192,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             { label: "Reach level 3", progress: character.level, target: 3, detail: "Train stats and run your dailies — every point levels you", goScreen: "training", goLabel: "Go train" },
             { label: "Win 3 AI battles", progress: totalAiKills, target: 3, detail: "AI victories count when the fight is settled; mission rewards are claimed separately", goScreen: "missions", goLabel: "Go combat" },
             { label: "Complete 3 missions", progress: totalMissionsCompleted, target: 3, detail: "Return to Mission Hall to claim rewards", goScreen: "missions", goLabel: "Go missions" },
-            { label: "Gain 18 permanent stat points", progress: statsTrained, target: 18, detail: "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
+            { label: "Gain 18 permanent stat points", progress: statsTrained, target: 18, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
             { label: "Equip 4 jutsu", progress: equippedJutsuCount, target: 4, detail: "Keep a full starter loadout", goScreen: "jutsuTraining", goLabel: "Go jutsu" },
         ];
         if ((character.pets ?? []).length > 0 || character.activePetId) {
@@ -226,7 +229,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                     { label: "Use Explore 5 times on the World Map", progress: totalTilesExplored, target: 5, detail: "Explore safely and return for rewards", goScreen: "worldMap", goLabel: "Open World Map" },
                     { label: "Complete 5 missions", progress: totalMissionsCompleted, target: 5, detail: "Combat and field claims both count", goScreen: "missions", goLabel: "Go missions" },
                     { label: "Win 5 AI battles", progress: totalAiKills, target: 5, detail: "Use Basic Attack, jutsu, then Wait when AP is low", goScreen: "missions", goLabel: "Go combat" },
-                    { label: "Gain 60 permanent stat points", progress: statsTrained, target: 60, detail: "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
+                    { label: "Gain 60 permanent stat points", progress: statsTrained, target: 60, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
                 ],
             };
             objectives.push(fieldTraining);
@@ -250,10 +253,10 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                         { label: "Reach level 15", progress: character.level, target: 15, detail: "Level 15 changes your rank to Genin; level 20 is the first exam hold", goScreen: "training", goLabel: "Earn points" },
                         { label: "Complete 10 missions", progress: totalMissionsCompleted, target: 10, detail: "Claim rewards back at Mission Hall", goScreen: "missions", goLabel: "Go missions" },
                         { label: "Win 10 AI battles", progress: totalAiKills, target: 10, detail: "Rookie combat missions are safe practice", goScreen: "missions", goLabel: "Go combat" },
-                        { label: "Gain 120 permanent stat points", progress: statsTrained, target: 120, detail: "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
+                        { label: "Gain 120 permanent stat points", progress: statsTrained, target: 120, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
                         { label: "Use Explore 10 times on the World Map", progress: totalTilesExplored, target: 10, detail: "Learn the field route before harder work", goScreen: "worldMap", goLabel: "Open World Map" },
                         { label: "Keep 4 jutsu equipped", progress: equippedJutsuCount, target: 4, detail: "A complete loadout matters more than one trick", goScreen: "jutsuTraining", goLabel: "Go jutsu" },
-                        { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: "Complete and claim lessons for the same jutsu in the Jutsu Training Hall", goScreen: "jutsuTraining", goLabel: "Train jutsu" },
+                        { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: JUTSU_MASTERY_DETAIL, goScreen: "jutsuTraining", goLabel: "Train jutsu" },
                     ],
                 });
             }
@@ -272,11 +275,11 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             requirements: [
                 { label: "Reach the Genin advancement gate (Level 20)", progress: character.level, target: 20, detail: "The level hold lifts once you pass", goScreen: "training", goLabel: "Earn points" },
                 { label: "Awaken your first element", progress: ownedElements.length, target: 1, detail: ownedElements[0] ?? "No element awakened", goScreen: "centralHub", goLabel: "Awakening Stone" },
-                { label: "Gain 400 permanent stat points", progress: statsTrained, target: 400, detail: "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
+                { label: "Gain 400 permanent stat points", progress: statsTrained, target: 400, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
                 { label: "Complete 20 missions", progress: totalMissionsCompleted, target: 20, goScreen: "missions", goLabel: "Go missions" },
                 { label: "Win 20 AI battles", progress: totalAiKills, target: 20, goScreen: "missions", goLabel: "Go combat" },
                 { label: "Use Explore 50 times", progress: totalTilesExplored, target: 50, goScreen: "worldMap", goLabel: "Open World Map" },
-                { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: "Complete and claim lessons for the same jutsu in the Jutsu Training Hall", goScreen: "jutsuTraining", goLabel: "Train jutsu" },
+                { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: JUTSU_MASTERY_DETAIL, goScreen: "jutsuTraining", goLabel: "Train jutsu" },
             ],
         });
     }
