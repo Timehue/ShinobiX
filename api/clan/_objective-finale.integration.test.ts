@@ -193,6 +193,99 @@ test('a failed member save holds the run until a retry pays everyone exactly onc
     assert.equal(clan.notices.filter((n: Json) => String(n.id).startsWith('clan-objective:')).length, 1);
 });
 
+/*
+ * The settle saves a finished finale in two writes: the lobby's sealed result
+ * first, the objective run's status second. These tests fail the second write
+ * and prove the ordinary paths finish the job from the sealed result.
+ */
+async function withRunRowWritesFailing<T>(work: () => Promise<T>): Promise<T> {
+    const store_ = kv as unknown as Record<string, (...args: any[]) => Promise<any>>;
+    const originals = { compareSet: store_.compareSet, compareSetMany: store_.compareSetMany, set: store_.set };
+    // The quoted form matches the run row only, never its lock or the lobby key.
+    const runKey = JSON.stringify(store.clanObjectiveKey('Azure'));
+    for (const method of Object.keys(originals) as Array<keyof typeof originals>) {
+        const original = originals[method]!;
+        store_[method] = async (...args: any[]) => {
+            if (JSON.stringify(args[0] ?? '').includes(runKey)) throw new Error('injected run row failure');
+            return original.apply(kv, args);
+        };
+    }
+    try { return await work(); } finally { Object.assign(store_, originals); }
+}
+/** A finished finale whose result reached the lobby but not the objective run. */
+async function strandFinale(winner: 'squad' | 'enemy') {
+    await seed();
+    const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
+    await finish(started.runId, winner);
+    await withRunRowWritesFailing(async () => {
+        await assert.rejects(finale.settleClanObjectiveFinale('akira', started.runId, NOW + 10), /injected run row failure/);
+    });
+    const lobby = (await kv.get<Json>(finale.clanObjectiveFinaleKey('Azure')))!;
+    assert.equal(lobby.last.won, winner === 'squad', 'the result is sealed on the lobby');
+    assert.equal(lobby.active, undefined, 'the fight is no longer the active one');
+    assert.equal((await kv.get<Json>(store.clanObjectiveKey('Azure')))!.status, 'finale', 'the run never heard the result');
+    for (const name of MEMBERS) assert.equal((await kv.get<Json>(`save:${name}`))!.character.ryo, 1000, `${name} is not paid yet`);
+    return started;
+}
+async function assertWinPaidOnce() {
+    assert.equal((await kv.get<Json>(store.clanObjectiveKey('Azure')))!.status, 'won');
+    for (const name of ['akira', 'rei']) {
+        const character = (await kv.get<Json>(`save:${name}`))!.character;
+        assert.equal(character.ryo, 5000, `${name}: 1,000 + 4,000 Elite ryo, once`);
+        assert.equal(character.clanPoints, 120, `${name}: Clan Points once`);
+    }
+    assert.equal((await kv.get<Json>('save:mei'))!.character.ryo, 1000, 'below the Field floor pays nothing');
+    const clan = (await kv.get<Json>('save:clan-azure'))!;
+    assert.equal(clan.clanObjectiveSettlements.length, 1, 'the clan payoff once');
+    assert.equal(clan.notices.filter((n: Json) => String(n.id).startsWith('clan-objective:')).length, 1, 'one clan notice');
+    assert.equal(await boost.clanBoostMultiplier('Azure', 'growth', NOW + 3_600_000), 1.5);
+}
+
+test('a won finale whose run write failed is paid by the next objective read, once', async () => {
+    const started = await strandFinale('squad');
+    const view = await store.clanObjectiveView('rei', NOW + 20);
+    assert.equal(view.run?.status, 'won');
+    await assertWinPaidOnce();
+
+    // Reading again and a late retry of the settle pay nothing more.
+    await store.clanObjectiveView('akira', NOW + 30);
+    const again = await finale.settleClanObjectiveFinale('rei', started.runId, NOW + 40);
+    assert.equal(again.replayed, true);
+    assert.equal(again.won, true);
+    await assertWinPaidOnce();
+});
+
+test('a won finale whose run write failed is paid by the lapse hook, once', async () => {
+    const started = await strandFinale('squad');
+    assert.equal(await finale.settleClanFinaleForTowerRun(started.runId, ['akira'], NOW + 20), true);
+    await assertWinPaidOnce();
+    await finale.settleClanFinaleForTowerRun(started.runId, ['akira'], NOW + 30);
+    await store.clanObjectiveView('akira', NOW + 40);
+    await assertWinPaidOnce();
+});
+
+test('a stranded win is paid even after the run went back to filling, and no second finale starts over it', async () => {
+    await strandFinale('squad');
+    const key = store.clanObjectiveKey('Azure');
+    await kv.set(key, { ...(await kv.get<Json>(key))!, status: 'filling' });
+    store.evictClanObjectiveCache();
+    await assert.rejects(finale.startClanObjectiveFinale('rei', {}, NOW + 20), /no objective waiting/);
+    assert.equal((await kv.get<Json>(finale.clanObjectiveFinaleKey('Azure')))!.active, undefined, 'no new fight was started');
+    await assertWinPaidOnce();
+});
+
+test('a lost finale whose run write failed is reopened and pays nothing', async () => {
+    await strandFinale('enemy');
+    const view = await store.clanObjectiveView('rei', NOW + 20);
+    assert.equal(view.run?.status, 'filling');
+    assert.equal(view.run?.finaleOpen, true, 'the bars stay full for another try');
+    for (const name of MEMBERS) assert.equal((await kv.get<Json>(`save:${name}`))!.character.ryo, 1000);
+    assert.equal((await kv.get<Json>('save:clan-azure'))!.clanObjectiveSettlements, undefined);
+    // The clan can fight again.
+    const next = await finale.startClanObjectiveFinale('akira', {}, NOW + 30);
+    assert.equal(next.replayed, false);
+});
+
 test('a member who left before the finale forfeits the personal reward', async () => {
     await seed();
     const started = await finale.startClanObjectiveFinale('akira', {}, NOW);
