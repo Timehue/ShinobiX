@@ -17,11 +17,15 @@ export function bossChallengeCatalogKit(specialty: string) {
 
 /** Used only by newly sealed cooperative boss adapters. It grants a legal
  * cooldown rotation and shared level resource pools. Bosses spend their legal
- * level stat budget; adds, HP, armor and authored source levels stay unchanged. */
-export function sealTeamBossChallengeKit(actor: TowerActor, boss: boolean, index = 0, masteryEnabled = true): void {
+ * level stat budget; adds, HP, armor and authored source levels stay unchanged.
+ *
+ * `minLevel` is the level below which an actor keeps its authored kit. The
+ * Catacombs lowers it for a boss it has re-levelled into a lower bracket, so
+ * the same boss fights with the same kit in every bracket. */
+export function sealTeamBossChallengeKit(actor: TowerActor, boss: boolean, index = 0, masteryEnabled = true, minLevel = 61): void {
     if (actor.character.bossChallengeKit === 'cooperative-v1') return;
     const level = Math.max(1, Math.min(100, Math.floor(Number(actor.character.level) || 1)));
-    if (level < 61) return;
+    if (level < minLevel) return;
     const specialty = String(actor.character.specialty ?? 'Ninjutsu');
     const original = Array.isArray(actor.character.jutsu) ? actor.character.jutsu as AiOpponentJutsu[] : [];
     // Authored repeatable signatures get a visible recovery window. Catalog

@@ -152,7 +152,7 @@ test('without a clan objective nothing is credited and donations are refused', a
     await assert.rejects(store.donateToClanObjective('akira', { itemId: 'gather-field-herb', count: 2, requestId: 'objective-donate-none-0001' }, NOW), /no objective/);
     const view = await store.clanObjectiveView('akira', NOW);
     assert.equal(view.run, null);
-    assert.deepEqual(view.board.map((b) => b.id), ['festival', 'training-grounds', 'claim-new-ground', 'avenge-the-clan', 'forge-blade', 'forbidden-scroll', 'seal-beast', 'summoning-contract']);
+    assert.deepEqual(view.board.map((b) => b.id), ['festival', 'training-grounds', 'claim-new-ground', 'avenge-the-clan', 'forge-blade', 'forbidden-scroll', 'seal-beast', 'summoning-contract', 'clear-catacombs']);
 });
 
 test('hall tiers: unstamped clans read their level, stamping freezes it, Claim New Ground opens only for the next tier', async () => {

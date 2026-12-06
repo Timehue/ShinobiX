@@ -1751,6 +1751,26 @@ const CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL
 // over. The step is 9 KiB, about 1.8 KB of margin over that CI reading. Same owner rule
 // (CLAN_SPIRITS). Revert to drop it.
 const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES + 9 * 1024;
+// 2026-12-03 CATACOMBS (step C-1 of docs/clan-objectives-plan.md): the party dungeon's
+// ready room and run screen. With the production settings the branch read 10,015,793 B,
+// 19,910 B over, while main had 102 B left. The lazy Catacombs chunk is 16.1 KB of JS and
+// 2.0 KB of CSS; the socket listener, the gate menu entry and the room-art theme add about
+// 1.8 KB. Under 1 KB could be cut from the new code without removing labels or controls.
+// The owner was shown the figure and approved "a 20 KiB JS/CSS step". All of the screen
+// loads only when it is opened; the startup gate is unchanged. Revert this line to drop it.
+// 2026-12-04 CATACOMBS bosses, roaming mobs and the run summary (C-2): the owner was asked and
+// answered "Yes, raise 12 KiB" for this gate and the asset gate. That is the second term.
+// The branch then read 10,029,664 B, still 1,013 B over. The owner was asked whether to raise
+// both gates by 2 KiB more and answered "Yes raise the cap". That is the third term.
+// 2026-12-04 CATACOMBS floor routes (owner: "Build 3 to 4 routes"): the code that opens the
+// walled-up doorways is 724 B and left the branch 715 B over. The owner was shown the figure
+// and answered "Raise 1 KiB". That is the fourth term. The asset gate needed no change.
+// 2026-12-04 CATACOMBS Hollow Shard shop, chests and the Shrine Keeper (C-4): the branch read
+// 10,035,518 B, 3,795 B over. The owner was offered 4,500 B, a trim, or 10,000 B and answered
+// "Raise by 10,000 B". That is the fifth term.
+// Merged with main 2026-12-05 (Tempest Crown through the clan chain): the same five
+// owner-approved terms now stack on CLAN_MAIN_MERGE, the last step main landed.
+const CATACOMBS_JS_CSS_FAIL_BYTES = CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES + 20 * 1024 + 12 * 1024 + 2 * 1024 + 1024 + 10_000;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1763,7 +1783,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, FIRST_SESSION_JS_CSS_FAIL_BYTES,
     ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
-    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES, CATACOMBS_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

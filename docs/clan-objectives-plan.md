@@ -607,8 +607,21 @@ Before C-3 ships, a numbers table goes to the owner for approval:
   boss, credit every fighter with eventId `catacombs:<runId>:boss:<floor>` and
   return the requester's `clanObjectiveCredit`. It lands once both branches
   are in one tree.
-- A **Clear the Catacombs** objective, whose finale is the deepest guardian.
-  Waits on the same merge: its finale reuses the Catacombs boss fight.
+  **Catacombs side built (2026-12-05):** `settleCatacombsBossFight`
+  (`api/catacombs/_boss-fight.ts`) credits each fighter of a won boss with
+  eventId `catacombs:<runId>:boss:<bossKey>`. What the kills added is kept on
+  the member's run row (`clanCredit`) and shown as one line on the run summary
+  (owner ruling: "Run summary", no toast during the run).
+- A **Clear the Catacombs** objective (`clear-catacombs`, built 2026-12-05).
+  Hall tier 1. Bars: explore; Catacombs bosses, Hollow Gate dives and Relic
+  Dungeon clears; crafts and donations. The second bar counts dives and
+  dungeons too, so a clan whose members are under level 50 can still finish.
+  Finale: The Deepest Guardian, an ordinary finale floor (9108), not a sealed
+  Catacombs boss fight. Payoff (owner ruling 2026-12-05: "Third daily run, 7
+  days"): every member may enter 3 times a day for 7 days
+  (`api/catacombs/_clan-pass.ts`, row `catacombs-pass:<clanSlug>`). A run still
+  pays at most 150 shards; the weekly cap of a member paid by a run under the
+  pass is 3,150, not 2,100. It pays no Fate Shards.
 - ~~Bonus points when all three members are clanmates.~~ Dropped: a Catacombs
   party can only be formed from one clan, so every party would get it.
 

@@ -43,6 +43,7 @@ import { normalizeSector, normalizeTile, slimPresenceCharacter, capTravelingUnti
 import { queuePresenceUpdate, registerPresenceClient, setPresenceBroadcastIo } from './presence-broadcast.js';
 import { setOnSweep } from './game-loop.js';
 import { wireChatRooms } from './chat-rooms.js';
+import { wireCatacombsRoom } from './catacombs-room.js';
 import { setRealtimeDisconnector, setRealtimeEmitter } from './notify.js';
 import { requestRosterRebuild, setRosterHintBroadcast } from './roster-hint.js';
 import { warmSeamGrids } from './world-seam-rooms.js';
@@ -431,6 +432,8 @@ function wireRealtime(io: IOServer): void {
         // Tavern + clan chat hints (chat-rooms.ts): join on request, after the
         // same membership check the chat's GET applies.
         wireChatRooms(socket);
+        // The Catacombs party room: members see each other's steps.
+        wireCatacombsRoom(socket);
 
         // Tile movement has a dedicated tiny delta path. This avoids rebuilding
         // and broadcasting the whole sector roster for every click/WASD step.

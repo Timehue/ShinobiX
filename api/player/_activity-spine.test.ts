@@ -388,4 +388,24 @@ describe('server activity spine', () => {
         assert.equal(spine.horizons['this-week'][0]?.eligibility, 'eligible');
         assert.equal(spine.horizons['long-term'][0]?.runtimeModeId, 'pet-ladder-showdown');
     });
+
+    it('offers the Catacombs as a daily card only to members who can enter and have a run', () => {
+        const card = (over: Partial<ActivitySpineInput>) => buildActivitySpine({ ...input, level: 60, catacombs: { runsLeft: 2, runsPerDay: 2, activeRun: false, closed: false }, ...over })
+            .horizons.today.find((activity) => activity.id === 'daily-catacombs');
+        const open = card({})!;
+        assert.deepEqual([open.screen, open.cta, open.progress, open.eligibility], ['catacombs', 'Open the Catacombs', '2 of 2 runs left today', 'eligible']);
+        assert.equal(card({ catacombs: { runsLeft: 1, runsPerDay: 3, activeRun: false, closed: false } })!.progress, '1 of 3 runs left today');
+        // A run under way is offered even with no runs left.
+        const back = card({ catacombs: { runsLeft: 0, runsPerDay: 2, activeRun: true, closed: false } })!;
+        assert.deepEqual([back.title, back.cta], ['Return to your Catacombs run', 'Return to the Run']);
+        // Nobody else is shown the card.
+        assert.equal(card({ level: 49 }), undefined, 'under level 50');
+        assert.equal(card({ clanName: '' }), undefined, 'no clan');
+        assert.equal(card({ catacombs: { runsLeft: 0, runsPerDay: 2, activeRun: false, closed: false } }), undefined, 'no runs left');
+        assert.equal(card({ catacombs: { runsLeft: 2, runsPerDay: 2, activeRun: false, closed: true } }), undefined, 'the mode is closed');
+        assert.equal(card({ catacombs: null }), undefined);
+        assert.equal(card({ capabilities: capabilitiesWith({ gameplayMutations: { state: 'temporarily-unavailable', reason: 'temporarily-disabled' } }) }), undefined, 'actions are paused');
+        // The card is extra: the three everyday cards are still there.
+        assert.equal(buildActivitySpine({ ...input, level: 60, catacombs: { runsLeft: 2, runsPerDay: 2, activeRun: false, closed: false } }).horizons.today.length, 4);
+    });
 });

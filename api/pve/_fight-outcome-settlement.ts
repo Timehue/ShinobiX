@@ -381,6 +381,13 @@ export async function settlePveFightOutcome(
         return { ok: false, status: 409, error: 'That fight has not reached a terminal result yet.' };
     }
     const outcome = resolveAiFightOutcome(session);
+    // A Catacombs boss fight is the RUN's to settle (api/catacombs/_boss-fight.ts).
+    // Its fighters carry their HP inside the run and a loss is a knockout there
+    // (owner ruling C7: no hospital), so neither a client report nor the Tower
+    // lapse reconciler writes this fight's HP or an admission to the save.
+    if (!isSoloPveSession(session) && session.catacombs) {
+        return { ok: true, outcome, applied: false, replayed: false, deferredToSettlement: true };
+    }
     if (outcome === 'unknown') {
         // A finished fight whose winner cannot be derived is precisely the
         // "unresolved combat session" the daily report alerts on. That counter

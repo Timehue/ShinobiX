@@ -57,6 +57,7 @@ export const FINALE_FLOORS: Readonly<Record<ClanObjectiveId, number>> = {
     // clan's hall (finaleFloorId), so a bigger hall seals a bigger beast.
     'seal-beast': TAILED_BEAST_FLOOR_BASE,
     'summoning-contract': CLAN_OBJECTIVE_FLOOR_BASE + 6,
+    'clear-catacombs': CLAN_OBJECTIVE_FLOOR_BASE + 7,
 };
 
 /** The beast a Seal a Tailed Beast finale fights: this week's, for the clan's hall. */

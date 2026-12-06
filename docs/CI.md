@@ -243,7 +243,7 @@ Chromium without changing any command, project, assertion, or retry setting.
 Shard 1 runs economy/Academy/routes, the clan objective, and desktop recovery; shard 2 runs mobile
 recovery, connected village outskirts/raids, and fieldwork/crafting/binding;
 shard 3 runs MMO, authored missions, PvP, Exchange/sector war, presence/tavern,
-and Hollow Gate. The stable aggregate
+Hollow Gate, and the Catacombs. The stable aggregate
 requires every shard to succeed, and each shard retains uniquely named evidence. Each step
 starts its own real server from the release artifact with a fresh in-memory
 store, so each step gets its own budget under the real registration limit of 25
@@ -265,6 +265,8 @@ accounts per IP per 15 minutes. The steps are:
 - Two-client sector presence and tavern push (realtime). The desktop project
   drives a desktop client, and each spec opens its own phone client.
 - The Hollow Gate "Send pet" duel (desktop and mobile).
+- The Catacombs party run: two clanmates form a party, start, walk a tile and
+  leave unpaid (desktop and mobile).
 
 Realtime steps turn on the server's Socket.IO transport, which the other steps
 leave off. The ceiling went from 30 to 35 minutes on 2026-10-10, after fifteen

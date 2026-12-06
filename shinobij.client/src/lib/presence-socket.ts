@@ -254,6 +254,8 @@ export function connectRealtime(initialFrame: PresenceFrame): void {
         const push = parseChatPush(data);
         if (push) chatPushHandlers.forEach((handler) => handler(push));
     });
+    // The Catacombs: a teammate's step, and hints to refetch the party or the run.
+    for (const event of CATACOMBS_EVENTS) socket.on(event, (data: unknown) => catacombsHandlers.forEach((handler) => handler(event, data)));
     // The public roster has a new revision; the rows are refetched (lib/roster-rev-hint.ts).
     socket.on(ROSTER_REV_EVENT, (data: unknown) => {
         const rev = readRosterRevHint(data);
@@ -329,6 +331,14 @@ export function requestRealtime(event: string, payload: unknown): Promise<unknow
     return new Promise((resolve, reject) => {
         socket!.timeout(1500).emit(event, payload, (error: Error | null, result: unknown) => error ? reject(error) : resolve(result));
     });
+}
+
+const CATACOMBS_EVENTS = ['catacombs:step', 'catacombs:kick'] as const;
+type CatacombsHandler = (event: typeof CATACOMBS_EVENTS[number], data: unknown) => void;
+const catacombsHandlers = new Set<CatacombsHandler>();
+export function onCatacombs(fn: CatacombsHandler): () => void {
+    catacombsHandlers.add(fn);
+    return () => { catacombsHandlers.delete(fn); };
 }
 
 export function onSector(fn: SectorHandler): () => void {

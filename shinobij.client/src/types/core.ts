@@ -73,6 +73,7 @@ export type Screen =
     | "pvpBattle"
     | "hollowGateShrine"
     | "hollowGateTiles"
+    | "catacombs"
     | "endlessTower"
     | "battleTowers"
     | "echoesOfWar"

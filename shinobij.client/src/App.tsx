@@ -219,7 +219,7 @@ import { usePvpSessionController } from "./lib/use-pvp-session-controller";
 import type { OwnSaveReadAnchor, OwnSaveReadResult } from "./lib/own-save-read"; const loadOwnSaveRead = () => import("./lib/own-save-read");
 import { playerRankedAuthorityFromChallenge } from "./lib/player-ranked-authority";
 const CentralHub = lazyWithRetry(() => import("./screens/CentralHub").then(m => ({ default: m.CentralHub })), "centralHub");
-const BattleTowers = lazyWithRetry(() => import("./screens/BattleTowers").then(m => ({ default: m.BattleTowers })), "battleTowers");
+const BattleTowers = lazyWithRetry(() => import("./screens/BattleTowers").then(m => ({ default: m.BattleTowers })), "battleTowers"); const CatacombsScreen = lazyWithRetry(() => import("./features/catacombs/CatacombsScreen").then(m => ({ default: m.CatacombsScreen })), "catacombs");
 const SunscarFestival = lazyWithRetry(() => import("./screens/SunscarFestival").then(m => ({ default: m.SunscarFestival })), "sunscarFestival");
 const ExchangeReturnPrompt = lazyWithRetry(() => import("./components/ExchangeReturnPrompt").then(m => ({ default: m.ExchangeReturnPrompt })));
 import { clearExchangeReturnContext } from "./lib/exchange-return";
@@ -1923,7 +1923,7 @@ export default function App() {
                         return [...merged, ...incoming];
                     });
                 }
-                void import('./lib/tower-party-invite-toast').then(({ noteTowerPartyInvites }) => noteTowerPartyInvites(data.towerPartyInvites, char.name, { isCurrent: heartbeatIsCurrent })).catch(() => {});
+                void import('./lib/tower-party-invite-toast').then(({ noteTowerPartyInvites }) => noteTowerPartyInvites(data.towerPartyInvites, char.name, { isCurrent: heartbeatIsCurrent, openCatacombs: () => setScreen("catacombs") })).catch(() => {});
                 if (data.pendingAttacker && !isTraveling) {
                     // Heartbeat says someone is attacking us, but we haven't received the
                     // DuelChallenge with the server battleId yet (it arrives a beat
@@ -2593,12 +2593,12 @@ export default function App() {
                         // ranked and tournament fights belong in Arena District.
                         const arena2v2 = isMpvpLeaseMode(bootLock.meta?.mode);
                         if (runId && runId.length <= 128) {
-                            if (arena2v2) setTowerPvpMatchId(runId); else setTowerFightRunId(runId);
+                            if (arena2v2) setTowerPvpMatchId(runId); else if (!runId.startsWith("catab-")) setTowerFightRunId(runId);
                         }
                         const recoveryScreen = towerBattleRecoveryScreen(normalized.name, bootLock.meta?.mode);
                         // An optimistic hub preview may have opened a story before the server lease arrived.
                         if (recoveryScreen === 'arenaDistrict') setActiveTriggeredEvent(null);
-                        setScreen(recoveryScreen);
+                        setScreen(recoveryScreen); if (runId.startsWith("catab-")) setScreen("catacombs");
                         return;
                     }
                     if (recovery === "resolved") {
@@ -5702,6 +5702,7 @@ export default function App() {
                 {!activeTriggeredEvent && screen === "battleTowers" && character && (
                     <BattleTowers character={character} creatorItems={creatorItems} savedBloodlines={savedBloodlines} updateCharacter={setCharacter} onVersionedCharacter={commitVersionedCharacter} sharedImages={sharedImages} onExit={goBack} onWorldBossExit={() => returnToWorldBossHollowBeast(character.name, () => setScreen("weeklyBoss"))} onRecordBattle={recordBattle} onOpenEndless={() => navigate("endlessTower")} />
                 )}
+                {!activeTriggeredEvent && screen === "catacombs" && character && <CatacombsScreen character={character} sharedImages={sharedImages} creatorCards={creatorCards} onVersionedCharacter={commitVersionedCharacter} onExit={goBack} />}
                 {!activeTriggeredEvent && screen === "weeklyBoss" && character && (
                     <WorldBossesHub character={character} currentSector={currentSector}
                         creatorItems={creatorItems} savedBloodlines={savedBloodlines}

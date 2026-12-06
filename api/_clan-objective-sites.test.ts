@@ -101,6 +101,8 @@ test('co-op and solo fights credit the battle bars where they settle', () => {
         ['api/card-clash/ai-move.ts', /activity: "cardClashWin", eventId: `card-ai:\$\{session\.matchId\}`/],
         ['api/card-clash/match.ts', /activity: 'cardClashWin', eventId: `card-pvp:\$\{session\.matchId\}`/],
         ['api/missions/report-pet-event.ts', /activity: 'petExpedition', eventId: `pet-expedition:\$\{expeditionReceipt\}`/],
+        // Each fighter of a won Catacombs boss, keyed on the boss (a floor holds two).
+        ['api/catacombs/_boss-fight.ts', /if \(!won\) continue;\s+const credit = await creditClanObjective\(\{ player: name, activity: 'catacombsBoss', eventId: `catacombs:\$\{run\.id\}:boss:\$\{key\}`/],
     ];
     for (const [file, pattern] of sites) assert.match(src(file), pattern, file);
     // The expedition replay heals a lost credit as well as the first report.

@@ -187,6 +187,7 @@ function runtimeSprite(id: string): string | null {
     // Each Relic Dungeon boss (dungeon-<element>-boss-<tier>) is the Warden re-forged in its nature.
     const relicBoss = /^dungeon-(fire|water|wind|earth|lightning)-boss-/.exec(id);
     if (relicBoss) return `/combat-actors/relic/${relicBoss[1]}-warden-idle.webp`;
+    if (id.startsWith("catacombs-")) return `/underground/${id}-idle.webp`;
     if (id.startsWith("dungeon-warden-")) return towerArmoredBossSprite;
     if (id.startsWith("world-bounty-") || id.startsWith("world-ambush-")) return towerHeavySprite;
     // The rift-touched creature keeps its slot id, not a human roster role.

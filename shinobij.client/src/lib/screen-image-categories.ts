@@ -37,7 +37,7 @@ export function imageCategoriesForScreen(screen: Screen): readonly ScreenImageCa
         case "userHub": case "townHall": case "tavern": return ["avatar"];
         case "pvpBattle": case "clanWar2v2": return ["avatar", "jutsu", "item"];
         case "weeklyBoss": return ["ai", "jutsu", "item"];
-        case "battleTowers": case "clan": return ["avatar", "jutsu", "item"];
+        case "battleTowers": case "catacombs": case "clan": return ["avatar", "jutsu", "item"];
         default: return NONE;
     }
 }

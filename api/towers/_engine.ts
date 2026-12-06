@@ -10,6 +10,7 @@ import { clanBossOutcomeLog } from '../../shared/clan-boss-operation.js';
 import { pveSpecialistDamagePercent } from '../../shared/relics.js';
 import { HUNT_AI_POLICY, huntOpeningIsPreparation, pickHuntAiAction } from './_hunt-ai.js';
 import { primeTowerSignature, resolveTowerSignature, recordTowerKnockouts, cancelInvalidTowerSignature } from './_combat-tactics.js';
+import { primeCatacombsSignature, resolveCatacombsSignature } from './_catacombs-signature.js';
 import { advanceTowerBossForms, towerBossFormAttackMult, towerBossFormRoundEnd, towerBossFormRoundStart, towerBossFormTakenMult } from './_boss-forms.js';
 import { prepareWorldBossEffectOrigins, stampWorldBossEffectOrigins, stampWorldBossZoneStatuses, worldBossActorOwner, worldBossEffectOwner, snapshotWorldBossContribution, recordWorldBossContribution, recordWorldBossSupplementalDamage, recordWorldBossPoisonDamage, recordWorldBossStatusDamage } from '../world-boss-event/_contribution.js';
 import { TOWER_DISRUPT_AP, towerSignaturePattern } from '../../shared/tower-progression.js';
@@ -886,6 +887,7 @@ function bossStrikeCenter(session: TowerSession, boss: TowerActor, kind: string)
  *  tiles NOW (round start), so the telegraph the squad sees is exactly what detonates at round end
  *  even if the boss moves. No-op when the boss is dead / has no strike / is off-cadence. */
 function primeBossStrike(session: TowerSession): void {
+    primeCatacombsSignature(session);
     if (primeTowerSignature(session)) return;
     const id = session.phaseState.bossId;
     const boss = id ? getActor(session, id) : undefined;
@@ -984,6 +986,7 @@ function pushAwayFrom(session: TowerSession, actor: TowerActor, centerTile: numb
 function applyBossStrikeAndRing(session: TowerSession): void {
     const plates: TowerVfxEvent[] = [];
     resolveTowerSignature(session);
+    resolveCatacombsSignature(session);
     const strike = session.bossStrike;
     const eventBossDamageScale = session.worldBossEvent
         ? Number(session.worldBossEvent.bossDamageDealtMultiplier ?? 1)

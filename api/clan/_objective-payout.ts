@@ -25,6 +25,7 @@ import { clanBossWeekId } from '../clan-boss/_storage.js';
 import { tailedBeast, tailedBeastForClan } from '../../shared/tailed-beasts.js';
 import { beastBoostOf, sealBeast } from '../../shared/beast-seal.js';
 import { evictBeastSealCache } from './_beast-cloak.js';
+import { grantCatacombsPass } from '../catacombs/_clan-pass.js';
 
 /*
  * Pay a won clan objective (docs/clan-objectives-plan.md, owner ruling D2).
@@ -204,5 +205,9 @@ async function payClanPayoff(clan: string, runId: string, objectiveId: keyof typ
     // The boost row is keyed by run, so writing it again on a retry is harmless.
     if (def.payoff.kind === 'clan-boost') {
         await grantClanBoost(clan, { runId, target: def.payoff.target, multiplier: def.payoff.multiplier, until: now + def.payoff.hours * 3_600_000 }, granted);
+    }
+    // The Catacombs pass is keyed by run in the same way.
+    if (def.payoff.kind === 'catacombs-pass') {
+        await grantCatacombsPass(clan, { runId, until: now + def.payoff.days * 86_400_000 }, granted);
     }
 }

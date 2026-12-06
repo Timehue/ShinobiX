@@ -1233,10 +1233,28 @@
             "text": "Tailed beasts also take a week in the Clan Boss rotation. Your hall tier decides how many tails your clan faces. Stronger beasts raise the clan's whole score: +10% for four to six tails and +20% for seven to nine."
           },
           {
+            "type": "p",
+            "text": "Clear the Catacombs opens once your hall is a Fortified Dojo. Winning it lets every member enter the Catacombs 3 times a day, not 2, for 7 days."
+          },
+          {
             "type": "callout",
             "tone": "tip",
             "label": "Before you play",
             "text": "Check the objective card before you play. It shows which activities fill each bar and how much of your share is left."
+          }
+        ]
+      },
+      {
+        "id": "catacombs",
+        "heading": "Run the Catacombs with clanmates",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "From level 50, two or three clanmates can enter the Catacombs from the Hollow Gate, twice a day. A run lasts 30 minutes. Bosses and mobs give points, and a knockout costs a quarter of yours. Stay to the end, or kill every boss to end it early, and you are paid one Hollow Shard per 10 points, up to 150 a run. Leave early and you are paid nothing. Chests give points to whoever opens them first, and each floor's Shrine Keeper heals each of you once. Spend the shards in the Shard shop at the Catacombs entrance. Each boss you help kill also adds 12 points to your clan's objective, and the run summary shows what you added."
+          },
+          {
+            "type": "p",
+            "text": "Form a party in the ready room and enter once everyone is ready. Each of the five floors holds two bosses, so a party can split up. Stand on a boss's tile to call the fight: teammates on that floor have 20 seconds to join, or you can fight alone. Mobs walk the floors and chase anyone who enters their room. Lose any fight and you wake at that floor's stairs a minute later."
           }
         ]
       }

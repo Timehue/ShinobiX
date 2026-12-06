@@ -1,0 +1,281 @@
+{
+  "set": "The Catacombs: rooms, passages, stairs, nine bosses, the ready-room painting, the Bell Wraith, the Shrine Keeper and the burial chest",
+  "paintedBy": "Codex (image generation), from docs/catacombs-art-brief.md, docs/catacombs-boss-art-brief.md and docs/catacombs-mob-art-brief.md",
+  "delivered": "2026-12-04",
+  "ownerApproval": "2026-12-04: asked whether to wire the bosses or the bosses and rooms, the owner answered \"shouldnt you do bosses androoms?\"",
+  "totalBytes": 5739392,
+  "files": [
+    {
+      "file": "shinobij.client/public/underground/catacombs-ash-palm-shinobi-idle.webp",
+      "bytes": 64752,
+      "sha256": "094df67d9203dcc7717c31a0895f31077e28a07cf53ce7857cd1c14355193819"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-ash-palm-shinobi.webp",
+      "bytes": 33060,
+      "sha256": "b13396d6f847496a52d548de38c5a13e6f71065a2db5b8bb95340127ef111c72"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-bell-wraith-idle.webp",
+      "bytes": 58294,
+      "sha256": "ee75ab8532c53ae4c97d2a932a978522f1fcda8187f8c909bf2b670f443c17ca"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-bell-wraith.webp",
+      "bytes": 33870,
+      "sha256": "80178f3e0d884ad35ce35aa64beccb93a0790e21f2a465ef1c85059105bfd3ce"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-hall-v1-sealed.webp",
+      "bytes": 266826,
+      "sha256": "131c88c4bc9f3e715018669e53339efa1add415ffbccdb9d9423afce18bc66f5"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-hall-v1.webp",
+      "bytes": 267924,
+      "sha256": "895e68d245e9cdd45f981f0371cd73f3de7f6c0104732738e61a6dde3b2f5744"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-passage-v1.webp",
+      "bytes": 11404,
+      "sha256": "8f1558157f8c934b4267c8de70ebc7addcb1518a2710bea1c827cc0d36426864"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-room-a-v1-sealed.webp",
+      "bytes": 186540,
+      "sha256": "b1aeaaaa2e1e40ead02b038d02c095baecae26348023c8460a0e23918e002be8"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-room-a-v1.webp",
+      "bytes": 185616,
+      "sha256": "428fc0254899ad56dec21e0dfd38fd090b12cb162f2893cc2446aab1c73dac5b"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-room-b-v1-sealed.webp",
+      "bytes": 186974,
+      "sha256": "53acc1b7d2e55e5e6ef634cd674c8eeb53e18c39ef1164e61ecc4b6d8f5c7fef"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-room-b-v1.webp",
+      "bytes": 186754,
+      "sha256": "159e1e04e9d2b072565143161c6003b351ffbb19571e7bcf98dd4f22deab06d9"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-small-v1-sealed.webp",
+      "bytes": 122180,
+      "sha256": "05b4788109b3da76ae5fb349e4ccb9167d252c54f5176f78ea8b25e13925dbcb"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-charnel-small-v1.webp",
+      "bytes": 119982,
+      "sha256": "9a3f1969895dace4f8e9d9d393f959b7a6b247b8906b45b5db3dbf1d803520e0"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-hall-v1-sealed.webp",
+      "bytes": 265940,
+      "sha256": "9f5ee5a5a310bfb13378f79b0f4c74ba7d6620853d56e8400c437bcfb00d649b"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-hall-v1.webp",
+      "bytes": 266964,
+      "sha256": "7e6fea7098e4b268af9ccf5428e2bc1800c7ddeed6a8fcfe5674be04da30421c"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-passage-v1.webp",
+      "bytes": 11054,
+      "sha256": "63f01d8bdcdff3150027beccc44de1feb71a62ec0d0b5161e16f0720f0351e7e"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-room-a-v1-sealed.webp",
+      "bytes": 184102,
+      "sha256": "7c73444edbebf407b576a986984061080a41d5e2f7d665fce330cf221171293f"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-room-a-v1.webp",
+      "bytes": 185326,
+      "sha256": "44088dc30d4a1c099c3196cfaf428be86dcc5bec317b93bc868edb11f2eda159"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-room-b-v1-sealed.webp",
+      "bytes": 184854,
+      "sha256": "f0009284afd09eb6d429620d10a25d802ba1c573f45fe4a9956b91807c92616f"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-room-b-v1.webp",
+      "bytes": 185528,
+      "sha256": "80bc746105192e5946699534c7bace73d76aa617ee41d228378c98bb44ddeb63"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-small-v1-sealed.webp",
+      "bytes": 122362,
+      "sha256": "e1312f015cd61d166abf8cd79a667531de533710aad7af09800f55420cb0f224"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-deep-small-v1.webp",
+      "bytes": 122144,
+      "sha256": "d9d46cf744ccbf8a8f7049ee7c86fa34ad4c84a0e1d52898cb210e8dcda29354"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-doorless-king-idle.webp",
+      "bytes": 78408,
+      "sha256": "76c05db6d8023d11132a50a4abd937b86ef39cb9ac36e668539ffbe7b662ab57"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-doorless-king.webp",
+      "bytes": 32560,
+      "sha256": "c9ebb8cfaa0b13620fb69ceeaddc1dd7bd61f900ab03f23b1c04d76414f6e463"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-first-interred-idle.webp",
+      "bytes": 79470,
+      "sha256": "a915fe0ba2d000a1a86da41f50deec4cb470973b85dabcaedfa8edff572599a4"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-first-interred.webp",
+      "bytes": 34914,
+      "sha256": "8a9a49e1e475c4ba1bd947564d618a9cd11d8b65b17c780172af4a7a2a81a9cb"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-hall-v1-sealed.webp",
+      "bytes": 258718,
+      "sha256": "fbd9aa26bb041d5142367fc4b9ec0b2af18861d52dc020a1cfd9e8eb2ffd458a"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-hall-v1.webp",
+      "bytes": 261454,
+      "sha256": "d04cf3c0592bb4e31a131a88bcbaa12b5d268e9a88de35038dbb42d3c7a210c9"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-passage-v1.webp",
+      "bytes": 11028,
+      "sha256": "8707a2258d29214600500c7941352fb496554757d562d8da307ca7312e42e3ff"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-room-a-v1-sealed.webp",
+      "bytes": 183326,
+      "sha256": "ac5f25b2fd95216dac101d505109c19e478351e2fd7562d003aacb7a094b221c"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-room-a-v1.webp",
+      "bytes": 184540,
+      "sha256": "76f8071fe0181b4fcb498c74a05066c4189447dec6dce11749f1631def6387b7"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-room-b-v1-sealed.webp",
+      "bytes": 184662,
+      "sha256": "ab05cbb19542e1b92b472af0a3613b79a332e6ca7566728fbd49e3526616b406"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-room-b-v1.webp",
+      "bytes": 185218,
+      "sha256": "ad3add8df9df6610c0f3ee3b249db9e41a843327a42ed607337e3a23336c1753"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-small-v1-sealed.webp",
+      "bytes": 122342,
+      "sha256": "b0adc904f3197b41b1b26e8ab0379b31ba8927f8ec5b64a349e27404d7192a43"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gallery-small-v1.webp",
+      "bytes": 121798,
+      "sha256": "a89af01bee2e8f0b0a7485855e0eab041e7a589d7197d2945dc66d44f83247bc"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gravedigger-idle.webp",
+      "bytes": 78062,
+      "sha256": "9ea990c44665f9187bd750d86c01241cd08ea3ff2fd863c04fd35125ce24c3d6"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-gravedigger.webp",
+      "bytes": 34580,
+      "sha256": "804bbf537c855b5225be1aa0927456a96120afa71f154d36a5af043c32634835"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-hollow-choir-idle.webp",
+      "bytes": 77700,
+      "sha256": "876a90a1e432d3c0bcbc04a16145b17482208b9d324bee794432c4140842ac7f"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-hollow-choir.webp",
+      "bytes": 34768,
+      "sha256": "36399849e1a9dc89b62000fb7d94c8f537c0f190700c7915a140704deab1ac89"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-lamp-eater-idle.webp",
+      "bytes": 66078,
+      "sha256": "72982ac783e2933261447c312029d9e9afc02408778db473d26cbcc74f1bb854"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-lamp-eater.webp",
+      "bytes": 32212,
+      "sha256": "4c72908020680a8c841ca3833d2a1fc37eddad98d97d20ee58af9425feeae5c9"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-ossuary-warden-idle.webp",
+      "bytes": 54054,
+      "sha256": "ee06654518ac3238d1a4cd5f31027162c1429f99a1a9e1dd6be796c0bbe0830a"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-ossuary-warden.webp",
+      "bytes": 32350,
+      "sha256": "0bb056104ba851467be71b4c8aeb7745122ce57684b2bd85b69c5642758b88be"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-pale-regent-idle.webp",
+      "bytes": 56958,
+      "sha256": "a8da5b2033abb18e97281c2a202d140be6606384bcfb29b251ac04f9f197bf9d"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-pale-regent.webp",
+      "bytes": 32384,
+      "sha256": "ce9b23484088eef3d51ee80e0724d57c882fad1699c06815225435126826987a"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-prop-chest-open-v1.webp",
+      "bytes": 12014,
+      "sha256": "b0d64c913c1409b10af6ad00822e819bbc2b4a63e7852d3f8f6d19c53122ef30"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-prop-chest-v1.webp",
+      "bytes": 12274,
+      "sha256": "c51cc7f965323026ea18bf6d7ee2d9b42a6709420fe8a5e403d403ec84fb95a9"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-prop-descend-v1.webp",
+      "bytes": 10876,
+      "sha256": "2604b98c3f08b600f2eac4ed2740bcd28d59353c7338d5c3124128d3627de528"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-prop-exit-v1.webp",
+      "bytes": 10894,
+      "sha256": "f9a41dcb60e07c218a9032709fefbe433baab60be07889b04552aa58bcd3e3f0"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-prop-keeper-v1.webp",
+      "bytes": 13324,
+      "sha256": "dc87888e632d9a6950d185e39400cff62dc5edd53f89509e3313a7e8c89b35d5"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-shackled-abbot-idle.webp",
+      "bytes": 74356,
+      "sha256": "41a96923e685cedfd38885c206df4985a39215481495f5aa5b31f1e41b99c9e2"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-shackled-abbot.webp",
+      "bytes": 33970,
+      "sha256": "fa4cc62362433b15de1a7d9f0ff25d6a5789ae7e432c7ff9445974f1cffe25e7"
+    },
+    {
+      "file": "shinobij.client/public/underground/catacombs-title-v1.webp",
+      "bytes": 81650,
+      "sha256": "08580c6dc7c5291e5c503f6a719d4720ff8e857b16329ee9bdd1795e04bbe441"
+    }
+  ],
+  "deliveredBytes": 5737238,
+  "notes": [
+    "The asset gate credits the 5,611,820 B Codex delivered on 2026-12-04 plus the 125,418 B of the second delivery that night (the Bell Wraith sprite and portrait, the Shrine Keeper prop, the burial chest closed and open; owner: \"build what you think we need on those for sure a new fighting sprite for bone gambler or bell wraith\").",
+    "catacombs-title-v1.webp was re-encoded here (WebP quality 89, 45.4 dB against the delivered file) to 81,650 B, 2,204 B smaller, so the screen code fits under the same ceiling.",
+    "The two stair props were renamed from stair-down / stair-up to descend / exit, the tile kinds, so the screen builds the path from the tile.",
+    "2026-12-05: the two chest props were repainted (a wood and bronze treasure chest on a sandstone plinth) after the owner said the first should \"look like a treasure chest that made for the room not just thrown there\". They are 6,312 B heavier than the first pair; no ceiling was raised for them."
+  ]
+}

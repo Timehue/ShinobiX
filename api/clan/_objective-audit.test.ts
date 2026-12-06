@@ -192,10 +192,11 @@ describe('4-5. member release', () => {
         await kv.set('clan-objective-finale:azure', { objectiveRunId: 'x', ready: {} });
         await kv.set('clan-boost:azure', { growth: { runId: 'r', target: 'growth', multiplier: 1.5, until: NOW + DAY } });
         await kv.set('clan-rival:azure', { clan: 'Ember', at: NOW, reason: 'war' });
+        await kv.set('catacombs-pass:azure', { runId: 'r', until: NOW + 7 * DAY });
         const { dissolveClanUnderLock } = await import('./_dissolve.js');
         await dissolveClanUnderLock('save:clan-azure', await kv.get('save:clan-azure'), 'akira');
         // A clan refounded under the name must not open with a grudge it never earned.
-        for (const key of ['clan-objective:azure', 'clan-objective-finale:azure', 'clan-boost:azure', 'clan-rival:azure']) assert.equal(await kv.get(key), null, key);
+        for (const key of ['clan-objective:azure', 'clan-objective-finale:azure', 'clan-boost:azure', 'clan-rival:azure', 'catacombs-pass:azure']) assert.equal(await kv.get(key), null, key);
         const rei = await char('rei');
         assert.equal(rei.equipment.scroll, null);
         assert.equal(rei.equipment.hand, 'x');

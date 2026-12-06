@@ -178,6 +178,10 @@ const EXEMPT: Record<string, string> = {
     'api/towers/_encounter.ts': 'defines buildTowerEncounter',
     'api/clan-boss/_start-publication.ts': 'publishes an already reserved Clan Boss attempt; assault-start.ts gates new members under the progress lock, while paid recovery must remain usable in hospital',
     'api/towers/_battle-lease.ts': 'defines claimTowerBattleLeases',
+    'api/catacombs/_bosses.ts': 'defines buildCatacombsBossEncounter',
+    'api/catacombs/_mobs.ts': 'defines buildCatacombsMobEncounter',
+    'api/catacombs/_boss-fight.ts': 'a fight inside a Catacombs run; api/catacombs/start.ts refuses a hospitalized member, and a run never hospitalizes',
+    'api/catacombs/_mob-fight.ts': 'a fight inside a Catacombs run; api/catacombs/start.ts refuses a hospitalized member, and a run never hospitalizes',
     // Matchmade PvP that fights on a FRESH pool, like ranked. Admission is gated
     // where a player asks to join; the match itself is formed from those joins.
     'api/pvp/_ranked-2v2.ts': 'ranked 2v2 match former; the queue (api/pvp/ranked-queue.ts) refuses an admitted player',

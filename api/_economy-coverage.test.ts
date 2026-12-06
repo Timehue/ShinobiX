@@ -116,6 +116,10 @@ const INSTRUMENTED: { file: string; sources: string[] }[] = [
     { file: 'api/sector/wanderer-ambush.ts', sources: ['wanderer.ambush'] },
     { file: 'api/sector/wanderer-gift.ts', sources: ['wanderer.gift'] },
     { file: 'api/world/open-chest.ts', sources: ['world.chest'] },
+    // The Catacombs: the Hollow Shards a run pays, and the shop that takes them
+    // back (with the card pack's duplicate conversion as its own tag).
+    { file: 'api/catacombs/_payout.ts', sources: ['catacombs.run'] },
+    { file: 'api/catacombs/_shop.ts', sources: ['catacombs.shop', 'catacombs.shop.duplicate'] },
 ];
 
 describe('economy telemetry coverage', () => {

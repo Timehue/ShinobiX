@@ -125,6 +125,14 @@ export type TowerPartyDeps = {
     id?: () => string;
     inviteCode?: () => string;
     seed?: () => number;
+    /** Largest room this caller allows. The Tower's own rooms hold TOWER_PARTY_MAX. */
+    maxMembers?: number;
+    /**
+     * What became of a launched run, for a room whose run is not a Tower
+     * session (the Catacombs keeps its rooms in its own keys through `kv` and
+     * `lock`). Without it the room is a Tower room and its session row is read.
+     */
+    runState?: (runId: string) => Promise<'live' | 'settled' | 'missing'>;
 };
 
 export const towerPartyKey = (partyId: string) => `tower-party:${partyId}`;
@@ -308,6 +316,17 @@ export async function repairStaleTowerPartyLifecycle(
             errorCode = shouldClose ? 'party-expired' : undefined;
         } else if (!party.launch) {
             shouldClose = true;
+        } else if (deps.runState) {
+            // A thrown read leaves the room as it is, as below.
+            const state = await deps.runState(party.launch.runId);
+            if (state === 'settled') {
+                shouldClose = true;
+                launchState = 'completed';
+                errorCode = undefined;
+            } else if (state === 'missing' && (party.status === 'active'
+                || now - party.launch.preparedAt >= TOWER_PARTY_LAUNCH_GRACE_MS)) {
+                shouldClose = true;
+            }
         } else {
             // A storage read failure throws and leaves every lease/index intact.
             // Only an authoritative null is evidence that the run is missing.
@@ -369,7 +388,7 @@ export async function repairStaleTowerPartyLifecycle(
         await Promise.all(cleanup.members.map(member => clearPlayerIndexWith(kv, member, cleanup.party.id).catch(() => undefined)));
         await clearCodeIndexWith(kv, cleanup.party.inviteCode, cleanup.party.id).catch(() => undefined);
         await Promise.all(cleanup.invitees.map(slug => reconcileInvitationIndex(cleanup.party.id, slug, deps).catch(() => undefined)));
-        if (cleanup.runId) {
+        if (cleanup.runId && !deps.runState) {
             await releaseTowerBattleLeases(cleanup.runId, cleanup.members, { kv, lock }).catch(() => undefined);
         }
     }
@@ -539,7 +558,7 @@ export async function joinTowerParty(input: {
                     if (input.requireTargetedInvite && !party.invitedSlugs.includes(actor)) {
                         return { ok: false, status: 403, code: 'invite-required', error: 'That invitation is no longer available.', party };
                     }
-                    if (party.members.length >= TOWER_PARTY_MAX) return { ok: false, status: 409, code: 'party-full', error: 'The Tower party is full.', party };
+                    if (party.members.length >= (deps.maxMembers ?? TOWER_PARTY_MAX)) return { ok: false, status: 409, code: 'party-full', error: 'The Tower party is full.', party };
                     const members = [
                         ...party.members.map(resetMemberReadiness),
                         { slug: actor, displayName: String(input.displayName || actor).slice(0, 40), joinedAt: now, ready: false, ai: false },
@@ -785,7 +804,7 @@ export async function inviteTowerPartyMember(input: {
         mutate: (party) => {
         if (party.hostSlug !== actor) return { ok: false, status: 403, code: 'host-required', error: 'Only the party host can invite players.', party };
         if (party.status !== 'forming') return { ok: false, status: 409, code: 'party-locked', error: 'That Tower party has already launched.', party };
-        if (party.members.length >= TOWER_PARTY_MAX) return { ok: false, status: 409, code: 'party-full', error: 'The Tower party is full.', party };
+        if (party.members.length >= (deps.maxMembers ?? TOWER_PARTY_MAX)) return { ok: false, status: 409, code: 'party-full', error: 'The Tower party is full.', party };
         if (towerPartyHumanMembers(party).some(member => member.slug === target) || party.invitedSlugs.includes(target)) return { ok: true, party, replayed: true };
         return { ok: true, replayed: false, party: { ...party, invitedSlugs: [...party.invitedSlugs, target].slice(-INVITE_CAP) } };
     } }, deps);
@@ -907,7 +926,7 @@ export async function prepareTowerPartyLaunch(input: {
                 && (spireNeedsFour
                     ? liveMemberCount === TOWER_PARTY_MAX
                     : liveMemberCount >= 1 && liveMemberCount <= TOWER_PARTY_MAX)
-            : party.members.length >= TOWER_PARTY_MIN && party.members.length <= TOWER_PARTY_MAX;
+            : party.members.length >= TOWER_PARTY_MIN && party.members.length <= (deps.maxMembers ?? TOWER_PARTY_MAX);
         if (!validSize) {
             return {
                 ok: false,
@@ -1002,6 +1021,11 @@ export async function reopenTowerPartyLaunch(
             version: party.version + 1,
         }, now);
     }, { failClosed: true });
+}
+
+/** Free one member of a launched room for their next party. The room and its run carry on. */
+export async function releaseTowerPartyMember(partyId: string, slug: string, deps: TowerPartyDeps = {}): Promise<void> {
+    await clearPlayerIndexWith(deps.kv ?? realKv, safeName(slug), partyId);
 }
 
 /**

@@ -157,7 +157,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 await refreshClanBossBattleMarkers(runId, towerBattleLeaseMembers(session));
             }
 
-            const ownsTowerLease = !!session.worldCrisis80 || !!session.caravanAmbush || !!session.worldBossEvent || isPublicTowerRun(session) || isSpireRun(session);
+            const ownsTowerLease = !!session.worldCrisis80 || !!session.caravanAmbush || !!session.worldBossEvent || !!session.catacombs || isPublicTowerRun(session) || isSpireRun(session);
             if (ownsTowerLease && session.rewardSettlementState === 'settled') {
                 await releaseTowerBattleLeases(runId, towerBattleLeaseMembers(session));
             } else if (ownsTowerLease) {

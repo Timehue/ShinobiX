@@ -79,6 +79,8 @@ export function RankUpCelebration({ character }: { character: Character }) {
     const lite = isLowEndMobile();
     const rankFlavor = band.rank === "Genin"
         ? "You graduated from the Academy. The village now trusts you with real shinobi work."
+        // Jonin is level 50, the level the Catacombs open at (CATACOMBS_MIN_LEVEL).
+        : band.rank === "Jonin" ? "You can now enter the Catacombs at the Hollow Gate with your clan."
         : null;
 
     return createPortal(

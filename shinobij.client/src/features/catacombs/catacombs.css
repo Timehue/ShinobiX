@@ -1,0 +1,42 @@
+/* The Catacombs: the ready room and the run HUD. The floor itself uses the Hollow Gate's .hg-* rules. */
+.catacombs { max-width: 1180px; margin: 0 auto; }
+.catacombs-lobby { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; padding: 14px; }
+.catacombs-hud, .catacombs-run > .catacombs-note { margin: 8px 12px 0; }
+.catacombs-art { width: 100%; height: auto; border-radius: 8px; }
+.catacombs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.catacombs-head h2 { margin: 0; }
+.catacombs-lead { margin: 0; color: var(--text-dim); }
+.catacombs-facts, .catacombs-members, .catacombs-party { list-style: none; margin: 0; padding: 0; }
+.catacombs-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.catacombs-members { display: grid; gap: 6px; }
+.catacombs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--slate-600); border-radius: 8px; }
+.catacombs-shelf { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; }
+.catacombs-shelf-art { flex: none; width: 44px; height: 44px; object-fit: contain; border-radius: 6px; }
+.catacombs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.catacombs-lobby button, .catacombs-hud button { min-height: 44px; }
+.catacombs-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.catacombs-inline input { flex: 1 1 140px; min-height: 44px; min-width: 0; }
+.catacombs-code b { letter-spacing: .12em; font-size: 18px; user-select: all; }
+.catacombs-code, .catacombs-note, .catacombs-muted { margin: 0; }
+.catacombs-muted { color: var(--text-dim); font-size: 13px; }
+.catacombs-ready { color: #86efac; font-size: 13px; }
+.catacombs-note { padding: 8px 10px; border-radius: 8px; border: 1px solid #e6c47766; color: #fef3c7; font-size: 14px; }
+.catacombs-run:not([hidden]) { display: grid; gap: 10px; }
+.catacombs-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.catacombs-hud-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.catacombs-timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; }
+.catacombs-timer.is-low { color: #fca5a5; }
+.catacombs-party { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-dim); }
+.catacombs-party b { color: inherit; }
+.catacombs-party .is-left { opacity: .55; }
+/* The floor's boss: its fight sprite, two tiles tall, standing just behind its tile so a member on the tile is at its feet. */
+/* The Keeper kneels at the back left of his tile (the tiles behind and beside are always open floor),
+   so a member who steps up to him stands beside him and not on top of him. */
+.hg-painted-prop.catacombs-prop { inset: -32% auto auto -22%; width: 80%; height: 80%; }
+/* The chest is painted on its own plinth. It is drawn a third of a tile back (the tile behind is always
+   open floor), so a member on the tile stands on the plinth's front edge and not inside the chest. */
+.hg-painted-prop.catacombs-prop.is-chest { inset: -40% -5% 30% -5%; width: 110%; height: 110%; }
+.hg-painted-prop.catacombs-boss { inset: auto auto 55% -50%; width: 200%; height: 200%; z-index: 5; }
+@media (max-width: 700px) {
+    .catacombs-run .hg-viewport { height: max(240px, calc(100dvh - 300px)); }
+}
