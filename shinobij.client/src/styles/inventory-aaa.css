@@ -260,10 +260,19 @@
     line-height: 1.35;
 }
 
-/* The harvest kama takes the centre of the tool row, under the feet. */
-.inventory-page .slot-kama {
+/* The harvest kama takes the centre of the tool row, under the feet. It keeps
+   its centring on hover too: the shared slot hover lift replaces `transform`,
+   which threw it half a slot to the right. */
+.inventory-page .slot-kama,
+.inventory-page .slot-kama:hover,
+.inventory-page .slot-kama.slot-filter-active {
     left: 50%;
-    transform: translateX(-50%);
+    transform: translateX(-50%) !important;
+}
+
+/* Equip slots light up on hover but never move, like the centre column. */
+.inventory-page .character-equip-slot:not(.slot-head, .slot-chest, .slot-waist, .slot-legs, .slot-feet, .slot-kama):hover {
+    transform: none !important;
 }
 
 /* A basic gathering tool's remaining uses, along the slot's bottom edge. */
