@@ -1155,7 +1155,13 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // boost in the clan bonus reads. With main merged, CI read 399,112 B. After moving the
 // Beast Cloak line and the spirit plate CSS out of startup, a local build reads
 // 398,439 B (CI reads about 580 B more), so this leaves about 1 KB. Revert to drop it.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024;
+// 2026-12-05 CATACOMBS (#209): owner-approved 1 KiB raise ("Trim what u can then raise").
+// The Catacombs adds about 0.5 KB gzip to startup: the screen's route and run recovery in
+// App, the two socket events, the chest reveal's art options and the boss art paths. Main
+// read 399,769 B in CI with 255 B left; the branch read 400,265 to 400,326 B. No safe
+// trim was found in that code (a smaller socket hook would save about 20 B), and a scan
+// for unused startup CSS found none. This leaves about 0.7 KB. Revert to drop it.
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
@@ -1757,7 +1763,8 @@ const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTE
 // 2.0 KB of CSS; the socket listener, the gate menu entry and the room-art theme add about
 // 1.8 KB. Under 1 KB could be cut from the new code without removing labels or controls.
 // The owner was shown the figure and approved "a 20 KiB JS/CSS step". All of the screen
-// loads only when it is opened; the startup gate is unchanged. Revert this line to drop it.
+// loads only when it is opened. (The startup gzip gate took its own 1 KiB step for the entry
+// code on 2026-12-05; see INITIAL_GRAPH_GZIP_FAIL_BYTES.) Revert this line to drop it.
 // 2026-12-04 CATACOMBS bosses, roaming mobs and the run summary (C-2): the owner was asked and
 // answered "Yes, raise 12 KiB" for this gate and the asset gate. That is the second term.
 // The branch then read 10,029,664 B, still 1,013 B over. The owner was asked whether to raise
