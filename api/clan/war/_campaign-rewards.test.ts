@@ -57,6 +57,24 @@ test('leadership surrender settles earned matches and victory rewards once befor
     assert.ok(await kv.get('clan-war:cooldown:azure-vs-ember'));
 });
 
+test('a fully settled ended war is reconciled without writing, and a lost cooldown is still restored',async t=>{
+    const {war,challenge,now}=await fixture('pet1v1');
+    await kv.set(`clan-war:${war.id}`,apply(war,challenge,'from-wins',now).war);
+    const clan=(await kv.get<Record<string,unknown>>('save:clan-ember'))!;
+    await kv.set('save:clan-ember',{...clan,founderName:'b-0'});
+    const {manageClanWarCampaign}=await import('./_campaign-management.js');
+    await manageClanWarCampaign(war.id,'b-0','surrender',now+1);
+    await reconcile(war.id,now+2);
+    const writes=(['set','compareSet','compareSetMany','del'] as const).map(name=>t.mock.method(kv,name as 'set'));
+    const count=()=>writes.reduce((sum,spy)=>sum+spy.mock.callCount(),0);
+    await reconcile(war.id,now+3);await reconcile(war.id,now+4);
+    assert.equal(count(),0);
+    t.mock.restoreAll();
+    await kv.del('clan-war:cooldown:azure-vs-ember');
+    await reconcile(war.id,now+5);
+    assert.equal(await kv.get('clan-war:cooldown:azure-vs-ember'),(await kv.get<ClanWar>(`clan-war:${war.id}`))!.endedAt);
+});
+
 test('all battle families use the same exactly-once campaign credit and mark it on the war',async()=>{
     for(const mode of ['pet1v1','tilecards','pvp1v1'] as const){
         const {war,challenge,now}=await fixture(mode);const result=apply(war,challenge,'from-wins',now);

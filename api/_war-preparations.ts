@@ -27,8 +27,9 @@ export function sectorPreparationContext(war: SectorWarSession, village: string,
         enemy: war.attackerVillage === village ? war.defenderVillage : war.attackerVillage,
         startsAt: war.startedAt, endsAt: war.endsAt, sector: war.sector };
 }
-export async function listWarPreparationContexts(village: string, now = Date.now()): Promise<WarPreparationContext[]> {
-    const [keys, sectors] = await Promise.all([kv.keys('world:war:*'), listActiveSectorWars(now)]);
+/** `activeSectors` lets a caller that already listed the sector wars skip a second scan. */
+export async function listWarPreparationContexts(village: string, now = Date.now(), activeSectors?: readonly SectorWarSession[]): Promise<WarPreparationContext[]> {
+    const [keys, sectors] = await Promise.all([kv.keys('world:war:*'), activeSectors ?? listActiveSectorWars(now)]);
     const wars = keys.length ? await kv.mget<CampaignWarRow[]>(...keys) : [];
     return [...wars.flatMap(w => { const c = w ? campaignPreparationContext(w, village, now) : null; return c ? [c] : []; }),
         ...sectors.flatMap(w => { const c = sectorPreparationContext(w, village, now); return c ? [c] : []; })];

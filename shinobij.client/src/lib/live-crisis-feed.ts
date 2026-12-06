@@ -5,7 +5,8 @@
 // change unmounts and remounts it. When it owned its own poll, each navigation
 // fired both crisis requests again on top of the 15s cadence. The poll now lives
 // here and survives that brief unmount/mount: a remounted herald receives the
-// latest frame at once and the 15s rhythm is unchanged. When no herald has been
+// latest frame at once and the rhythm is unchanged. Reads happen every 15s while
+// a crisis is active or not yet known, and about once a minute otherwise. When no herald has been
 // mounted for STOP_GRACE_MS (e.g. a story event is open), the poll stops and
 // forgets its frame, and the next subscriber starts it with an immediate fetch —
 // exactly as before. The fetchers time out (lib/world-crisis.ts), so one hung
@@ -18,6 +19,9 @@ import { fetchWorldCrisis80 } from "./world-crisis-80";
 
 export const LIVE_CRISIS_POLL_MS = 15_000;
 export const LIVE_CRISIS_STOP_GRACE_MS = 2_000;
+// With neither crisis active the herald announces nothing urgent, so read about
+// once a minute: three 15s ticks (at most 49.5s with jitter) skip, the 4th reads.
+export const LIVE_CRISIS_IDLE_MS = 50_000;
 
 export type LiveCrisisFrame = {
     crisis: WorldCrisisProjection | null;
@@ -39,11 +43,17 @@ export function createLiveCrisisFeed(deps: LiveCrisisFeedDeps) {
     let latest: LiveCrisisFrame = { crisis: null, reckoning: null };
     let stopPoll: (() => void) | null = null;
     let stopTimer: unknown = null;
+    let lastReadAt = 0;
 
     const refresh = async () => {
+        const { crisis: a, reckoning: b } = latest;
+        // An unread side (null) is not known to be idle, so it keeps the 15s rhythm.
+        if (a && b && a.status !== "active" && b.status !== "active" && Date.now() - lastReadAt < LIVE_CRISIS_IDLE_MS) return;
+        lastReadAt = Date.now();
         const [crisis, reckoning] = await Promise.all([deps.fetchCrisis(), deps.fetchReckoning()]);
         // A failed read keeps the last good frame, as the herald always did.
         latest = { crisis: crisis ?? latest.crisis, reckoning: reckoning ?? latest.reckoning };
+        if (!crisis || !reckoning) lastReadAt = 0;
         for (const listener of listeners) listener(latest);
     };
 
@@ -66,6 +76,7 @@ export function createLiveCrisisFeed(deps: LiveCrisisFeedDeps) {
                 // A restart must not replay a frame that may be long over (an
                 // ended crisis) if its first read fails.
                 latest = { crisis: null, reckoning: null };
+                lastReadAt = 0;
             }, LIVE_CRISIS_STOP_GRACE_MS);
         };
     };

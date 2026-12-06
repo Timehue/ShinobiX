@@ -96,3 +96,17 @@ test('the party GET answers from the projection without reading the full save', 
         kv.get = originalGet as typeof kv.get;
     }
 });
+
+test('the party envelope loads listed parties in one batch, not one read per party', async (t) => {
+    const player = (slug: string) => ({ slug, displayName: slug, clanName: 'Batch Clan', saveVersion: 1, character: {} });
+    const ids: string[] = [];
+    for (const [index, slug] of ['batchone', 'batchtwo'].entries()) {
+        const record = party.createPartyRecord({ player: player(slug), weekId: 'w', bossId: 'b', sectorId: 1, visibility: 'public', now: 1_000 + index });
+        await party.saveParty(record);
+        ids.push(record.id);
+    }
+    const gets = t.mock.method(kv, 'get');
+    const envelope = await party.partyEnvelope({ slug: 'batchviewer', clanName: 'Batch Clan' }, 2_000);
+    assert.deepEqual(envelope.publicParties.map((entry) => entry.id), ids);
+    assert.ok(!gets.mock.calls.some((call) => String(call.arguments[0]).startsWith('clan-boss:party:cbp-')));
+});

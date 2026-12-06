@@ -69,6 +69,9 @@ describe("guest social lock — client wiring", () => {
         assert.match(pvp, /const battleChatLocked = guestChatLocked \|\| guestChatLockLoading;/);
         assert.match(pvp, /if \(battleChatLocked\) return;/);
         assert.match(pvp, /disabled=\{battleChatLocked\}/);
+        const form = source("../components/PvpBattleChatForm.tsx");
+        assert.match(form, /disabled=\{disabled\}/);
+        assert.match(form, /disabled=\{disabled \|\| sending \|\| !value\.trim\(\)\}/);
         // The row itself is NOT swapped for a panel: the combat layout matrix
         // measures this DOM, so the lock must not restructure it.
         assert.doesNotMatch(pvp, /<GuestSocialLock/);

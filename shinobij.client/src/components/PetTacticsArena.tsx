@@ -65,9 +65,16 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
     const presentedRef = useRef(0);
     const alive = useRef(true);
     const [offset, setOffset] = useState(0);
+    const applied = useRef({ key: '', offset: 0 });
     const ingest = useCallback((next: TacticsView | null) => {
         if (!alive.current || !next) return;
         if (live.current?.roomId === next.roomId && live.current.revision > next.revision) return;
+        // An unchanged poll must not re-render the 3D battle. The clock offset
+        // is still corrected once it drifts from the one on screen.
+        const receivedAt = Date.now();
+        const latest = { key: JSON.stringify({ ...next, serverNow: 0 }), offset: next.serverNow - receivedAt };
+        if (live.current && latest.key === applied.current.key && Math.abs(latest.offset - applied.current.offset) < 300) return;
+        applied.current = latest;
         if (live.current?.roomId !== next.roomId) {
             rounds.current.clear(); acked.current.clear(); initialRef.current = null;
             setInitial(null); setTerminalPresented(false);
@@ -75,8 +82,7 @@ export function PetTacticsArena({ playerName, character, sharedImages = {}, onEx
         }
         // The clock only advances when the shown second changes (below), so a
         // new deadline/offset must arrive with a fresh clock in the same render.
-        const receivedAt = Date.now();
-        live.current = next; setOffset(next.serverNow - receivedAt); setClock(receivedAt);
+        live.current = next; setOffset(latest.offset); setClock(receivedAt);
         for (const turn of next.transcript) rounds.current.set(turn.round, turn);
         if (!initialRef.current && next.opponent && ['planning', 'playback', 'finished'].includes(next.phase)) {
             // A Coliseum room's deadline is on the server clock and is handed to

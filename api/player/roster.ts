@@ -12,7 +12,7 @@ import { cachedFor, invalidateProcCache } from '../_proc-cache.js';
 import { noteRosterBuilt, setRosterRebuild } from '../_realtime/roster-hint.js';
 import { earnedStatPoints } from '../_xp-engine.js';
 import { activeCarriedPets } from '../_entitlements.js';
-import { readKvProjection } from '../_storage-projection.js';
+import { createSaveProjectionMemo } from './_roster-save-reads.js';
 import { publicAchievementRecord } from '../achievements/_public.js';
 import { sectorSleepers } from './_sector-sleepers.js';
 import { isWildSector } from '../../shared/sector-geo.js';
@@ -20,6 +20,17 @@ import { rosterReply, rosterRevision } from './_roster-delta.js';
 
 const FULL_ROSTER_CACHE_KEY = 'player:roster:full';
 const FULL_ROSTER_CACHE_TTL_MS = 60_000;
+
+// Keep all character fields for the existing settlement/public projection.
+// Creator catalogs and other top-level save data never enter this read model,
+// and it is never written as a save. Only changed saves are re-read.
+const readRosterSaves = createSaveProjectionMemo({
+    character: ['character'], currentSector: ['currentSector'],
+    currentBiome: ['currentBiome'], pendingTravel: ['pendingTravel'],
+    worldGeoV: ['worldGeoV'], _saveAt: ['_saveAt'], _regenAt: ['_regenAt'],
+    // Only for the equipped bloodline's public name and lore.
+    savedBloodlines: ['savedBloodlines'],
+});
 
 // Fields stripped from EVERY character before the roster goes out the door.
 // Previously this endpoint returned `save.character` verbatim, leaking ryo,
@@ -249,16 +260,7 @@ async function loadFullRoster(): Promise<RosterPlayer[]> {
         const travelLeaseKeys = registryKeys.map(travelLeaseKey);
         const [saves, battleLocks, rawTravelLeases] = saveKeys.length > 0
             ? await Promise.all([
-                // Keep all character fields for the existing settlement/public
-                // projection. Creator catalogs and other top-level save data
-                // never enter this read model, and it is never written as a save.
-                readKvProjection(kv, saveKeys, {
-                    character: ['character'], currentSector: ['currentSector'],
-                    currentBiome: ['currentBiome'], pendingTravel: ['pendingTravel'],
-                    worldGeoV: ['worldGeoV'], _saveAt: ['_saveAt'], _regenAt: ['_regenAt'],
-                    // Only for the equipped bloodline's public name and lore.
-                    savedBloodlines: ['savedBloodlines'],
-                }),
+                readRosterSaves(kv, saveKeys),
                 battleLockFlagsForPlayers(registryKeys),
                 kv.mget<unknown[]>(...travelLeaseKeys),
             ])

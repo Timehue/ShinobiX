@@ -18,7 +18,7 @@ export function LiveServiceNotice({ screen, onNavigate }: { screen: Screen; onNa
     const [reckoning, setReckoning] = useState<WorldCrisis80Projection | null>(null);
     const [dismissedRun, setDismissedRun] = useState("");
     // Shared poll (lib/live-crisis-feed.ts): this component remounts on every
-    // screen change, and the feed keeps the 15s poll running across that.
+    // screen change, and the feed keeps its one poll running across that.
     useEffect(() => subscribeLiveCrisisFeed((frame) => {
         if (frame.crisis) setCrisis(frame.crisis);
         if (frame.reckoning) setReckoning(frame.reckoning);

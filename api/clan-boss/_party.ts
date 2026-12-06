@@ -291,8 +291,10 @@ export function removePartyMember(party: StoredParty, slug: string, now: number)
     };
 }
 
+const PARTY_ID = /^cbp-[a-f0-9]{32}$/i;
+
 export async function loadParty(id: string): Promise<StoredParty | null> {
-    if (!/^cbp-[a-f0-9]{32}$/i.test(id)) return null;
+    if (!PARTY_ID.test(id)) return null;
     return kv.get<StoredParty>(partyKey(id));
 }
 
@@ -424,7 +426,9 @@ export async function removePartyInvitation(slug: string, partyId: string): Prom
 }
 
 async function loadPartyList(ids: string[]): Promise<StoredParty[]> {
-    const parties = await Promise.all([...new Set(ids)].slice(0, 200).map((id) => loadParty(id)));
+    const keys = [...new Set(ids)].slice(0, 200).filter((id) => PARTY_ID.test(id)).map(partyKey);
+    // One batched read: the party GET is polled every few seconds.
+    const parties = keys.length ? await kv.mget<StoredParty[]>(...keys) : [];
     return parties.filter((party): party is StoredParty => !!party);
 }
 

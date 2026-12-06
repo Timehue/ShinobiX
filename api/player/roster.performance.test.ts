@@ -123,3 +123,42 @@ test('roster pets show looks only (owner ruling 2026-11-29)', async () => {
     assert.equal(publicBloodline(undefined, 'a'), undefined);
     assert.deepEqual(publicBloodline([{ id: 'a', name: 'A', lore: 'x'.repeat(900) }], 'a'), { name: 'A', lore: 'x'.repeat(600) });
 });
+
+test('a remembered save slice is never altered and still settles on every build', async t => {
+    const { kv } = await import('../_storage.js');
+    const { __clearProcCache } = await import('../_proc-cache.js');
+    const { WORLD_GEO_VERSION } = await import('../../shared/sector-geo.js');
+    const handler = (await import('./roster.js')).default as unknown as (req: never, res: never) => Promise<unknown>;
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const freeze = <T>(value: T): T => {
+        if (value && typeof value === 'object') Object.values(value).forEach(freeze);
+        return Object.freeze(value);
+    };
+    const stored = freeze({
+        character: { name: 'Frozen Ninja', level: 20, village: 'Stormveil Village', hp: 5, maxHp: 1000, chakra: 4, maxChakra: 100,
+            stamina: 3, maxStamina: 100, stats: {}, inventory: [], pets: [], examsPassed: ['genin'], unlockedAchievements: [] },
+        worldGeoV: WORLD_GEO_VERSION, currentSector: 39, _saveAt: now, _regenAt: now - 10_000,
+    });
+    await kv.hset('player:registry', { frozenninja: { name: 'Frozen Ninja', level: 20, lastSeen: now } });
+    const asked: (string | null)[] = [];
+    kv.mgetProjectedIfChanged = async (keys, known) => keys.map((key, i) => {
+        if (key !== 'save:frozenninja') return null;
+        asked.push(known[i]);
+        return known[i] === 'v1' ? { version: 'v1' } : { version: 'v1', value: stored };
+    });
+    t.after(() => { delete kv.mgetProjectedIfChanged; __clearProcCache(); });
+    const build = async () => {
+        let body: { players: Array<Record<string, any>> } | undefined;
+        const res = { setHeader() {}, status() { return this; }, json(value: typeof body) { body = value; }, end() {} };
+        __clearProcCache();
+        await handler({ method: 'GET', query: {}, headers: {} } as never, res as never);
+        return body!.players.find(player => player.name === 'Frozen Ninja' || player.character?.name === 'Frozen Ninja');
+    };
+    const first = await build();
+    now += 20_000;
+    const second = await build();
+    assert.deepEqual(asked, [null, 'v1']);
+    assert.ok(first && second, 'the player stays listed when the slice is reused');
+    assert.ok(second.character.hp > first.character.hp, 'regeneration is worked out again on the reused slice');
+});

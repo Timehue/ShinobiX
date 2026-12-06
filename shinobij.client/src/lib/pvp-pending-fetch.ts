@@ -79,10 +79,14 @@ export async function fetchPendingPvpRecoveryWithRetry(
     const wait = options.wait ?? abortableDelay;
     const requestTimeoutMs = Math.max(10, Math.min(15_000, Math.floor(options.requestTimeoutMs ?? 8_000)));
     let lastError: unknown = null;
+    // A clean "nothing pending" needs fewer follow-ups than a failure: after one,
+    // every other probe is skipped (the waits still run, so the window is the same).
+    let cleanEmpty = false;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
         if (options.signal?.aborted || !isCurrent()) throw new DOMException("Aborted", "AbortError");
         if (attempt > 0) await wait(350 * attempt, options.signal);
         if (options.signal?.aborted || !isCurrent()) throw new DOMException("Aborted", "AbortError");
+        if (cleanEmpty && attempt % 2 === 1 && attempt < attempts - 1) continue;
         try {
             const requestTimeout = AbortSignal.timeout(requestTimeoutMs);
             const requestSignal = options.signal
@@ -92,9 +96,11 @@ export async function fetchPendingPvpRecoveryWithRetry(
             if (options.signal?.aborted || !isCurrent()) throw new DOMException("Aborted", "AbortError");
             if (pending) return pending;
             lastError = null;
+            cleanEmpty = true;
         } catch (error) {
             if (options.signal?.aborted || !isCurrent()) throw new DOMException("Aborted", "AbortError");
             lastError = error;
+            cleanEmpty = false;
         }
     }
     if (lastError) throw lastError;

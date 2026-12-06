@@ -86,6 +86,16 @@ export async function isVillageKageSeated(village: string): Promise<boolean> {
     }
 }
 
+/** isVillageKageSeated for several villages in one read, for display. Same fail-safe. */
+export async function villageKageSeats(villages: readonly string[]): Promise<boolean[]> {
+    try {
+        const rows = await kv.mget<Array<{ seatedKage?: string } | null>>(...villages.map(kageKey));
+        return villages.map((_, i) => !!String(rows[i]?.seatedKage ?? '').trim());
+    } catch {
+        return villages.map(() => false);
+    }
+}
+
 /** Village tax is ON by default; `DISABLE_VILLAGE_TAX=1` is the kill switch.
  *  Safe to ship on: every village starts holding its full 8 home sectors, which
  *  is the 0% tier. The occupation tax begins only when it holds a ninth sector,
