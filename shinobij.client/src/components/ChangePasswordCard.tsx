@@ -79,7 +79,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                 setMsg({
                     kind: "ok",
                     text: data.recoveryCode
-                        ? "Password set. Save the recovery code below — it is your only way back in."
+                        ? "Password set. Save the recovery code below. It is your only way back in."
                         : "Password changed.",
                 });
                 setCurrent(""); setNext(""); setConfirm("");
@@ -87,7 +87,7 @@ export function ChangePasswordCard({ playerName }: { playerName: string }) {
                 setMsg({ kind: "err", text: data.error || "Could not change password." });
             }
         } catch {
-            setMsg({ kind: "err", text: "Network error — please retry." });
+            setMsg({ kind: "err", text: "Network error. Please retry." });
         } finally {
             setBusy(false);
         }

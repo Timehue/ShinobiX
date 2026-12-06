@@ -86,7 +86,7 @@ export function NextGoalPin({
             type="button"
             onClick={dismiss}
             aria-label="Hide this goal"
-            title="Hide — returns on your next goal"
+            title="Hide until your next goal"
             className={compactButton ? "next-goal-pin-compact__close" : undefined}
             style={{
                 alignSelf: "flex-start",

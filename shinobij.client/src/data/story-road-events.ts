@@ -144,8 +144,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "A fresh print appeared while I ate lunch. There was no one there. I only saw the mud sink.",
             "I don't think these prints show where he is. They show all the places he's afraid we'll search.",
             "The boot record came back from a Frostfang quartermaster. Those boots were issued to Dess Havel, and he was marked absent at roll call, twice.",
-            "His fear is leaving tracks even when his body isn't there.",
-            "I've never seen anything like it."),
+            "I've never seen tracks like these."),
         pg("Your Road", "Third sector, sun going down", "Oren Slate",
             "Frostfang hunters cross the border tomorrow. They'll follow the prints, and the prints go everywhere he isn't.",
             "That's lucky for Havel, but it won't stay lucky. Fear this strong draws worse things than hunters.",
@@ -395,7 +394,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "The third rung flexes on the way back up."),
         pg("Sold as Seen", "Winch platform, lamps guttering", "Corvo Latch",
             "So the anchor rumor was wrong. I sold it as a rumor. I know that won't satisfy the crew.",
-            "A verified route outsells a rumor the way a deed outsells a promise. Down there is the find of my working life.",
+            "A verified route sells for far more than a rumor does. Down there is the find of my working life.",
             "Dray's crew won't climb out. Nobody leaves a hole with money at the bottom of it.",
             "So. Name your position, and I'll draft the paper it needs."),
     ], [

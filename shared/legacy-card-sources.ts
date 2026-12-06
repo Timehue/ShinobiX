@@ -81,7 +81,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "mythic",
         "category": "pve",
         "title": "World Awakener",
-        "flavor": "Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Rival villages agree on the name, which is rare enough.",
+        "flavor": "Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Even rival villages agree on the name.",
         "badge": "world-awakener"
     },
     {
@@ -163,7 +163,7 @@ export const CHRONICLE_LEGACY_SOURCES = [
         "rarity": "legendary",
         "category": "bukijutsu",
         "title": "Blade Saint",
-        "flavor": "Armorers who watched the bouts noted the same clean draw under ten different pressures. Practice made it reliable, not decorative.",
+        "flavor": "Armorers who watched the bouts noted the same clean draw under ten different pressures. Practice made it reliable.",
         "badge": "blade-saint"
     },
     {

@@ -91,7 +91,7 @@ const TERRAIN_LEGEND: readonly { key: string; label: string; effect: string }[] 
     { key: "snow", label: "Snow", effect: "Bukijutsu · Water pets" },
     { key: "volcano", label: "Volcano", effect: "Ninjutsu · Fire pets" },
     { key: "shadow", label: "Shadow", effect: "Genjutsu · Lightning pets" },
-    { key: "central", label: "Central", effect: "Neutral — no edge" },
+    { key: "central", label: "Central", effect: "Neutral (no edge)" },
 ];
 
 export function VillageWarMap({ character, onBack, setScreen }: { character: Character; onBack: () => void; setScreen: (s: Screen) => void }) {
@@ -293,22 +293,22 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                 </button>
                 {showInfo && (
                     <div className="vwm-info-body">
-                        <p>Villages fight over the world map, <b>one sector at a time</b>. The seated <b>Kage</b> declares war on an enemy-held sector and sets how it's fought — then the whole village has <b>72 hours</b> to win it.</p>
+                        <p>Villages fight over the world map, <b>one sector at a time</b>. The seated <b>Kage</b> declares war on an enemy-held sector and sets how it's fought. Then the whole village has <b>72 hours</b> to win it.</p>
                         <div className="vwm-info-grid">
-                            <div><b><GameArtIcon kind="attack" size={17} /> Three ways to fight</b><span>Combat (a shinobi duel), Pet (a beast duel), or Card (a Chronicle Showdown). Every fight is server-decided — no faking a win.</span></div>
-                            <div><b><GameArtIcon kind="crown" size={17} /> Most points in 72h wins</b><span>Every win scores kill points for your side and the tally counts up. Highest score when the clock runs out takes the sector — <b>a tie means the defender holds</b>. Rank is the score: felling a Kage is worth far more than a villager.</span></div>
+                            <div><b><GameArtIcon kind="attack" size={17} /> Three ways to fight</b><span>Combat (a shinobi duel), Pet (a beast duel), or Card (a Chronicle Showdown). The server decides every fight, so nobody can fake a win.</span></div>
+                            <div><b><GameArtIcon kind="crown" size={17} /> Most points in 72h wins</b><span>Every win scores kill points for your side and the tally counts up. Highest score when the clock runs out takes the sector, and <b>a tie means the defender holds</b>. Rank is the score: felling a Kage is worth far more than a villager.</span></div>
                             <div><b><GameArtIcon kind="biomeForest" size={17} /> Terrain edge</b><span>A sector's rules belong to the village that holds it: its Kage picks the win-condition, and its Kage (3 sectors) and Elders (1 each) pick the terrain. Matching terrain gives the defender a 10% bonus in Combat or Pet fights. Both are locked in when a war is declared. Central is neutral.</span></div>
                             <div><b><GameArtIcon kind="vanguard" size={17} /> Mercenaries</b><span>When an enemy attacks a Combat sector, the defending Kage or Elders can hire up to three mercenary bands with War Resources. Each band supports that sector defense. Mercenaries do not score five-day Village War campaign points.</span></div>
                             <div><b><GameArtIcon kind="clanHall" size={17} /> Structures</b><span>Watchtower, Barracks, and War Academy upgrades use War Resources and last for one war. Supply Depot and Treasury Vault upgrades are permanent and use treasury Honor Seals.</span></div>
-                            <div><b><GiBowlOfRice aria-hidden="true" /> Fed or Unfed</b><span>Every war eats <b>{WAR_RATIONS_PER_DAY} rations a day</b> from the Town Hall Provisions. A war marked <b>Unfed</b> is one a side could not cover — its Academy bonus on garrison support is halved. Paying <b>{GARRISON_RATIONS_PER_DAY} more rations a day</b> feeds that sector's garrison fight as well. The attacker's feed raises what its garrison assaults can bank from {GARRISON_POINTS_CAP} points to {GARRISON_POINTS_CAP_FED}; the defender's lowers it to {GARRISON_POINTS_CAP_DEFENDED}. When both sides feed, they cancel out.</span></div>
-                            <div><b><GameArtIcon kind="crown" size={17} /> Kage only</b><span>Only your village's seated Kage can declare wars, set rules, and spend the war chest — Elders may also hire mercenaries. Anyone can fight in a sector that's already contested.</span></div>
+                            <div><b><GiBowlOfRice aria-hidden="true" /> Fed or Unfed</b><span>Every war eats <b>{WAR_RATIONS_PER_DAY} rations a day</b> from the Town Hall Provisions. A war marked <b>Unfed</b> is one a side could not cover. Its Academy bonus on garrison support is halved. Paying <b>{GARRISON_RATIONS_PER_DAY} more rations a day</b> feeds that sector's garrison fight as well. The attacker's feed raises what its garrison assaults can bank from {GARRISON_POINTS_CAP} points to {GARRISON_POINTS_CAP_FED}; the defender's lowers it to {GARRISON_POINTS_CAP_DEFENDED}. When both sides feed, they cancel out.</span></div>
+                            <div><b><GameArtIcon kind="crown" size={17} /> Kage only</b><span>Only your village's seated Kage can declare wars, set rules, and spend the war chest. Elders may also hire mercenaries. Anyone can fight in a sector that's already contested.</span></div>
                         </div>
                     </div>
                 )}
             </div>
 
             <div className="card vwm-terrain-legend">
-                <h4><img src={WAR_CREST} alt="" style={{ height: 18, width: 18, verticalAlign: "middle", marginRight: 6, borderRadius: 4 }} />Terrain — home-ground edge</h4>
+                <h4><img src={WAR_CREST} alt="" style={{ height: 18, width: 18, verticalAlign: "middle", marginRight: 6, borderRadius: 4 }} />Terrain: home-ground edge</h4>
                 <div className="vwm-terrain-grid">
                     {TERRAIN_LEGEND.map((t) => (
                         <div key={t.key} className="vwm-terrain-cell">
@@ -317,7 +317,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                         </div>
                     ))}
                 </div>
-                <p className="hint">The Kage sets each sector's terrain. When it matches the fight, the <b>defender</b> gets <b>+10%</b> — Combat boosts a jutsu type, Pet boosts an element. <b>Central</b> is neutral; <b>Card</b> is always fought on random neutral locations.</p>
+                <p className="hint">The Kage sets each sector's terrain. When it matches the fight, the <b>defender</b> gets <b>+10%</b>. Combat boosts a jutsu type and Pet boosts an element. <b>Central</b> is neutral; <b>Card</b> is always fought on random neutral locations.</p>
             </div>
 
             {loading && <p className="hint">Loading the war map…</p>}
@@ -333,7 +333,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                 <>
                     {myView && (
                         <div className="card vwm-resources" style={{ borderColor: villageAccent(myVillage) }}>
-                            <h3 style={{ color: villageAccent(myVillage) }}>{myVillage} — War Resources</h3>
+                            <h3 style={{ color: villageAccent(myVillage) }}>{myVillage}: War Resources</h3>
                             <div className="vwm-stats">
                                 <span>WR Pool <b>{myView.warResources}</b>/{myView.warResourcesCap}{myView.dormant && <em className="vwm-dormant"> · dormant</em>}</span>
                                 <span>Treasury Seals <b>{myView.treasurySeals}</b></span>
@@ -372,7 +372,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                                             remainingMaterials: r.remainingMaterialPoints,
                                                         }));
                                                     })}
-                                                    title={perWar ? "Fortify for THIS war — costs War Resources from the pool, resets to 0 when the war ends" : materialsNeed > 0 ? `Permanent upgrade — costs treasury Honor Seals plus ${materialsNeed.toLocaleString()} materials from the stores` : "Permanent upgrade — costs treasury Honor Seals"}
+                                                    title={perWar ? "Fortify for THIS war. Costs War Resources from the pool and resets to 0 when the war ends" : materialsNeed > 0 ? `Permanent upgrade. Costs treasury Honor Seals plus ${materialsNeed.toLocaleString()} materials from the stores` : "Permanent upgrade. Costs treasury Honor Seals"}
                                                 >
                                                     {STRUCTURE_IMAGES[s.key] && <img src={STRUCTURE_IMAGES[s.key]} alt="" style={{ height: 18, width: 18, verticalAlign: "middle", marginRight: 4 }} />}{raising ? `Raising ${s.name}…` : <>{s.name} <b>L{level}</b> {perWar ? "· WR" : "⬆"}{materialsNeed > 0 && <small className="vwm-materials-need"> · {materialsNeed.toLocaleString()} materials</small>}</>}
                                                 </button>
@@ -409,7 +409,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                             <div className="vwm-sector-meta">{WINCON_IMAGES[sec.winCondition] && <img src={WINCON_IMAGES[sec.winCondition]} alt="" style={{ height: 16, width: 16, verticalAlign: "middle", marginRight: 3, borderRadius: 3 }} />}{sec.winCondition} · {TERRAIN_IMAGES[sec.terrain] && <img src={TERRAIN_IMAGES[sec.terrain]} alt="" style={{ height: 16, width: 16, verticalAlign: "middle", margin: "0 3px", borderRadius: 3 }} />}{sec.terrain}</div>
                                             {protectedCore && <small className="hint"><GameArtIcon kind="guard" size={15} /> Protected gate · home village may reclaim</small>}
                                             {contest && (
-                                                <div className="vwm-control" title={`${contest.attackerVillage} attacking — most points when the clock runs out takes the sector (tie: defender holds)`}>
+                                                <div className="vwm-control" title={`${contest.attackerVillage} attacking. Most points when the clock runs out takes the sector (tie: defender holds)`}>
                                                     <div className="vwm-bar"><span style={{ width: `${pct}%`, background: villageAccent(contest.attackerVillage) }} /></div>
                                                     <small><GameArtIcon kind="attack" size={14} /> {contest.attackerPoints} : {contest.defenderPoints} <GameArtIcon kind="roleDefender" size={14} /> · {hoursLeft}h left</small>
                                                     <small className={`vwm-fed-chip${view.contestUnfed ? " is-unfed" : ""}`}><GiBowlOfRice aria-hidden="true" /> {view.contestUnfed ? "Unfed" : "Fed"}</small>
@@ -427,7 +427,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                                             onClick={() => act(`feed-${sec.sector}`, async () => {
                                                                 const r = await setGarrisonFeed(character.name, contest.id, !myFeed.on);
                                                                 gameToast(r.garrisonFed
-                                                                    ? `${r.village ?? myVillage} is feeding the Sector ${sec.sector} garrison — ${GARRISON_RATIONS_PER_DAY} rations a day.`
+                                                                    ? `${r.village ?? myVillage} is feeding the Sector ${sec.sector} garrison (${GARRISON_RATIONS_PER_DAY} rations a day).`
                                                                     : `Sector ${sec.sector} garrison is no longer being fed by ${myVillage}.`);
                                                             })}
                                                         >
@@ -487,7 +487,7 @@ export function VillageWarMap({ character, onBack, setScreen }: { character: Cha
                                                 <button
                                                     className="vwm-declare"
                                                     disabled={!!busy}
-                                                    title="No defender has fought here for hours — assault the sector's Anbu garrison instead. A real Solo PvE fight against the defending village's sealed Anbu; worth less than beating a real defender."
+                                                    title="No defender has fought here for hours. Assault the sector's Anbu garrison instead. A real Solo PvE fight against the defending village's sealed Anbu; worth less than beating a real defender."
                                                     onClick={() => launchGarrisonAssault(sec.sector)}
                                                 >
                                                     <GameArtIcon kind="guard" size={17} /> Assault garrison

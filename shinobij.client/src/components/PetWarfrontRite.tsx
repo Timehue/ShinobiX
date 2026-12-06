@@ -836,7 +836,7 @@ function ReformPanel({ clash, band, enemyBand, formation, deployment, sharedImag
                         {preparationError ? <p className="wfr-problem" role="alert">This formation could not be prepared. Hold the line you just fought to continue the match, or change it and lock again.</p> : null}
                         <output className="wfr-formation-diff" aria-live="polite">
                             <span>Changes vs previous formation</span>
-                            {changes.length ? changes.map((entry) => <strong key={entry.pet.id}>{entry.pet.name}: {entry.from} → {entry.to}</strong>) : <strong>No changes — holding the line</strong>}
+                            {changes.length ? changes.map((entry) => <strong key={entry.pet.id}>{entry.pet.name}: {entry.from} → {entry.to}</strong>) : <strong>No changes. Holding the line.</strong>}
                         </output>
                         <div className="wfr-deploy-actions">
                             {/* Holding needs no new simulation, so it is the

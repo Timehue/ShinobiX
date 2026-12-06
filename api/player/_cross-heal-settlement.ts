@@ -154,7 +154,7 @@ export async function settleCrossPlayerHeal(options: {
                         error: 'Not enough chakra.',
                         chakraCost: options.core.chakraCost,
                     }, { kv }).catch(() => undefined);
-                    throw new CrossHealSettlementError(400, `Not enough chakra — healing costs ${options.core.chakraCost} chakra.`, {
+                    throw new CrossHealSettlementError(400, `Not enough chakra. Healing costs ${options.core.chakraCost} chakra.`, {
                         chakraCost: options.core.chakraCost,
                     });
                 }

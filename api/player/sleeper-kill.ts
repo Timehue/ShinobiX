@@ -190,7 +190,7 @@ export async function decideSleeperKo(
     }
     const reBlock = sleeperTargetBlock(tChar, lockedCamp.sector, now);
     if (reBlock) return reBlock;
-    if (onlineStore.get(targetSlug)) return { status: 409, error: 'Target came online — use a normal attack.' };
+    if (onlineStore.get(targetSlug)) return { status: 409, error: 'Target came online. Use a normal attack.' };
     // A roster recovery may have exposed the destination before its save
     // committed. Never KO that camp while an unsettled arrival could later
     // relocate the hospitalized player back into the field. Read only here:
@@ -305,7 +305,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Sleepers are OFFLINE by definition. A live (fresh-presence) player must
         // be fought through the normal interactive PvP attack flow.
         if (onlineStore.get(targetName)) {
-            return res.status(409).json({ error: 'Target is online — use a normal attack.' });
+            return res.status(409).json({ error: 'Target is online. Use a normal attack.' });
         }
 
         const camp = await getSleeperCamp(targetSlug);
@@ -542,7 +542,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     } catch (err) {
         // failClosed lock contention surfaces here — signal "transient, retry".
         if (err instanceof LockContendedError || err instanceof PvpCreditSlotPendingError) {
-            return res.status(503).json({ error: 'Could not record the KO — please retry.' });
+            return res.status(503).json({ error: 'Could not record the KO. Please retry.' });
         }
         console.error('[sleeper-kill]', err);
         return res.status(500).json({ error: 'Internal server error.' });

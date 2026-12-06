@@ -3501,11 +3501,11 @@ function snap(t: number, fighters: Fighter[], projectiles: Projectile[], debugTr
                 elementalSetup: (() => {
                     const target = f.targetId ? fighters.find((g) => g.id === f.targetId) : null;
                     const el = String(f.element ?? "None").toLowerCase();
-                    if (el === "fire") return target?.statuses.burnLeft ? "Burn active — force movement / finish" : "Looking to apply Burn pressure";
-                    if (el === "water") return target && (target.statuses.slowLeft || target.statuses.stunLeft) ? "Control active — punish or sustain" : "Looking for slow / redirection setup";
-                    if (el === "lightning") return target?.statuses.marked ? "Mark armed — burst will consume it" : "Looking for mark / interrupt window";
+                    if (el === "fire") return target?.statuses.burnLeft ? "Burn active: force movement or finish" : "Looking to apply Burn pressure";
+                    if (el === "water") return target && (target.statuses.slowLeft || target.statuses.stunLeft) ? "Control active: punish or sustain" : "Looking for slow / redirection setup";
+                    if (el === "lightning") return target?.statuses.marked ? "Mark armed: a burst will consume it" : "Looking for mark / interrupt window";
                     if (el === "earth") return f.statuses.shieldHp > 0 || f.statuses.wallPenaltyLeft > 0 ? "Fortified zone active" : "Looking to establish barrier space";
-                    if (el === "wind") return target && (target.statuses.rootLeft || target.statuses.slowLeft) ? "Spacing control active — extend pressure" : "Looking to displace and change angle";
+                    if (el === "wind") return target && (target.statuses.rootLeft || target.statuses.slowLeft) ? "Spacing control active: extend pressure" : "Looking to displace and change angle";
                     return "No elemental setup active";
                 })(),
             } } : {}),
@@ -3604,7 +3604,7 @@ function updateWarfrontRelics(
                 scroll.carrierId = null;
                 scroll.x = carrier.x; scroll.y = carrier.y; scroll.state = "dropped";
                 gates.forEach((gate) => { gate.active = false; gate.state = "inactive"; });
-                events.push({ t, type: "relic_drop", side: carrier.team, actorId: carrier.id, targetId: scroll.id, move: "Substitution tag — scroll dropped" });
+                events.push({ t, type: "relic_drop", side: carrier.team, actorId: carrier.id, targetId: scroll.id, move: "Substitution tag: scroll dropped" });
                 events.push({ t, type: "relic_return", side: carrier.team === "player" ? "enemy" : "player", actorId: interceptorId, targetId: scroll.id, move: "Scroll intercepted" });
             } else {
                 scroll.x = carrier.x; scroll.y = carrier.y;

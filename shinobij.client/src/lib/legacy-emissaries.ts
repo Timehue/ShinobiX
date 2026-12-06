@@ -67,7 +67,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         lore: [
             "People call genjutsu cruel. I think it can be mercy, but anyone who says that too quickly should not be trusted with it.",
             "A canal blade took my left cheek. The porcelain repair fogs in cold weather and makes children stare. I stare back.",
-            "Two reports used the same traveler's name this morning. One called them cautious, one reckless. I trust the mismatch more than either verdict.",
+            "Two reports used the same traveler's name this morning. One called them cautious, one reckless. I trust that they disagree more than I trust either one.",
         ],
         trialLine: "Read each trial objective before you start. When you return, I want to hear how you did the work.",
         quests: [
@@ -80,7 +80,7 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         tellTint: "#f59e0b",
         greeting: "Each bead on this string marks a fight I won without a weapon.",
         lore: [
-            "I broke my hands twice learning this. The third time, the stone broke first. Nobody sings about the first two times.",
+            "I broke my hands twice learning this. The third time, the stone broke first.",
             "The east-post road wore through three pairs of sandals. My training partner rode a cart and called it footwork. We still argue.",
             "A young man once asked me to bless his fists. I blessed his neighbors instead. He understood, eventually.",
         ],
@@ -155,8 +155,8 @@ export const EMISSARY_DEFS: readonly EmissaryDef[] = [
         tellTint: "#7be0a3",
         greeting: "This map is blank because the north flood moved the road again. Give me a minute.",
         lore: [
-            "I drew the finest map of the north road. Then a flood moved the river and three merchants blamed my ink. I stopped promising permanence.",
-            "Every beast I ever followed knew a road no cartographer did. So I stopped following cartographers.",
+            "I drew the finest map of the north road. Then a flood moved the river and three merchants blamed my ink. Now every map I sell comes with a warning.",
+            "Every beast I ever followed knew a road no mapmaker did. So I stopped following mapmakers.",
             "I watched a beast take three straight at the coliseum, then walk its tamer home like the tamer was the pet. The scribes gave it a card. It had earned one.",
         ],
         trialLine: "Follow the objectives in your trial record. Tell me what you find along the way; my maps could use the corrections.",

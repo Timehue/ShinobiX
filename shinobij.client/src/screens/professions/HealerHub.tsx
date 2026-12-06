@@ -16,7 +16,7 @@ export function HealerHub({ character: committedCharacter, updateCharacter, setS
     const character = useLiveVitals(committedCharacter); // "Chakra available" follows idle regen as it ticks
     const healerRank = character.professionRank ?? 1;
     return <div className="profession-hub profession-hub-healer ph-hub">
-        <ProfessionHero image={healerBg} title="Healer" tagline="Mend what war breaks." chapter="The sanctuary / Healing arts" description="Be the reason your village lives to fight another day." village={character.village} onBack={onBack} />
+        <ProfessionHero image={healerBg} title="Healer" tagline="Heal the wounded." chapter="The sanctuary / Healing arts" description="Heal hurt villagers for profession XP and get them back on their feet." village={character.village} onBack={onBack} />
         <div className="ph-body">
             <ProfessionRankBar character={character} headquarters />
             <section className="ph-panel" aria-label="Healer field briefing">

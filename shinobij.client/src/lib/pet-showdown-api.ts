@@ -73,7 +73,7 @@ export async function startShowdown(
     // the value sent alongside is only ever the schema's default.
     const tier: ShowdownTier = sparring ? "scrapper" : opposition;
     const r = await post({ action: "start", playerName, format, tier, petIds, sparring });
-    if (!r) return { error: "Network error — could not reach the Showdown." };
+    if (!r) return { error: "Network error: couldn't reach the Showdown." };
     const data = await r.json().catch(() => null) as { state?: ShowdownStateView; error?: string } | null;
     if (!r.ok || !data?.state) return { error: data?.error ?? "The Showdown gate is closed right now." };
     return { state: data.state };
@@ -85,7 +85,7 @@ export async function startWandererShowdown(
     wanderer: { id: string; sector: number },
 ): Promise<{ state: ShowdownStateView; petIds: string[]; character: unknown; saveVersion: number } | { error: string }> {
     const r = await post({ action: "wanderer", playerName, wanderer });
-    if (!r) return { error: "Network error — could not reach the Colosseum." };
+    if (!r) return { error: "Network error: couldn't reach the Colosseum." };
     const data = await r.json().catch(() => null) as {
         state?: ShowdownStateView; petIds?: unknown; character?: unknown; _saveVersion?: unknown; error?: string;
     } | null;
@@ -178,7 +178,7 @@ export async function startArenaBout(
     petIds: string[],
 ): Promise<{ state: ShowdownStateView; dailyPetWins?: number; dailyCap?: number; character?: unknown; saveVersion?: number } | { error: string; capped?: boolean }> {
     const r = await post({ action: "arena", playerName, format, petIds });
-    if (!r) return { error: "Network error — could not reach the arena." };
+    if (!r) return { error: "Network error: couldn't reach the arena." };
     const data = await r.json().catch(() => null) as
         { state?: ShowdownStateView; error?: string; capped?: boolean; dailyPetWins?: number; dailyCap?: number; character?: unknown; _saveVersion?: number } | null;
     if (!r.ok || !data?.state) {

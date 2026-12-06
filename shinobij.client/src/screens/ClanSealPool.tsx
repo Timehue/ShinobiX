@@ -115,7 +115,7 @@ export function ClanSealPool({
                 setMsg(`Success: Donated ${data.donated} Seals`);
                 void fetchPool();
             }
-        } catch { setMsg('Error: Donation unconfirmed — refresh before retrying.'); }
+        } catch { setMsg('Error: Donation unconfirmed. Refresh before retrying.'); }
         finally { busyRef.current = false; setBusy(""); }
     }
 
@@ -132,7 +132,7 @@ export function ClanSealPool({
                 setRecipient("");
                 void fetchPool();
             }
-        } catch { setMsg('Error: Distribution unconfirmed — refresh before retrying.'); }
+        } catch { setMsg('Error: Distribution unconfirmed. Refresh before retrying.'); }
         finally { busyRef.current = false; setBusy(""); }
     }
 

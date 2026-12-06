@@ -2108,7 +2108,7 @@ export function MissionArenaFight({
                             <h2>{won ? "Victory!" : session.winner === "draw" ? "Draw" : aiFightLeftLabel(session.terminalReason, (myActor?.hp ?? 0) <= 0) ?? "Defeat"}</h2>
                             <p>
                                 {!won
-                                    ? "The mission failed. No reward was earned — you can try again from the Mission Hall."
+                                    ? "The mission failed and paid no reward. You can try again from the Mission Hall."
                                     : settleState === "settled"
                                         ? `${missionName ?? "Mission"} cleared. Return to the Mission Hall to claim your reward.`
                                         : settleState === "failed"

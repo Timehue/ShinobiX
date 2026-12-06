@@ -30,7 +30,7 @@ test("every cookable material carries a signpost naming its recipe and yield", (
         assert.equal(sign.actionLabel, "Cook at the Noodle Den");
         // Bark, Ember Ore and Ember Scale all burn as fuel (shared/cooking-recipes.ts FUEL_IDS).
         const purpose = (FUEL_IDS as readonly string[]).includes(id) ? 'Fuel for' : 'Cooks into';
-        assert.match(sign.line, new RegExp(`^${purpose} ${recipe.name} at the Noodle Den — `, "u"));
+        assert.match(sign.line, new RegExp(`^${purpose} ${recipe.name} at the Noodle Den: `, "u"));
         assert.ok(sign.line.includes(`${recipe.rations} rations`), sign.line);
         // Cooking is not free (Field 30 ryo, Campaign 80) — the signpost must
         // say so, or it reads as a costless conversion.
@@ -43,7 +43,7 @@ test("every cookable material carries a signpost naming its recipe and yield", (
 test("the Beast Meat signpost reads as a sentence a hunter can act on", () => {
     assert.deepEqual(storesItemSignpost("hunt-beast-meat"), {
         itemId: "hunt-beast-meat",
-        line: "Cooks into Field Rations at the Noodle Den — 5 rations, 30 ryo a batch.",
+        line: "Cooks into Field Rations at the Noodle Den: 5 rations, 30 ryo a batch.",
         actionLabel: "Cook at the Noodle Den",
         screen: "cafeteria",
     });
@@ -59,7 +59,7 @@ test("a cooked ration pack points at the Town Hall, not back at the kitchen", ()
     assert.ok(sign);
     assert.equal(sign.screen, "townHall");
     assert.equal(sign.actionLabel, "Donate at the Town Hall");
-    assert.equal(sign.line, "Donate these at the Town Hall — every pack becomes one ration in your village's stores.");
+    assert.equal(sign.line, "Donate these at the Town Hall. Every pack becomes one ration in your village's stores.");
 });
 
 test("items with no place in the stores loop stay silent", () => {
@@ -184,15 +184,15 @@ test("Scouted names the reveal and the next tier's declare saving", () => {
 
 test("Mapped states the saving in WR and points at Infiltrated", () => {
     assert.deepEqual(intelPayoffLines("mapped", THRESHOLDS), [
-        "Mapped — your Kage's war declare here costs at most 175 WR instead of 250 WR, 75 WR saved.",
+        "Mapped: your Kage's war declare here costs at most 175 WR instead of 250 WR, 75 WR saved.",
         "At 500 intel it is Infiltrated, and the declare costs at most 125 WR.",
     ]);
 });
 
 test("Infiltrated states the full saving and says intel goes cold", () => {
     assert.deepEqual(intelPayoffLines("infiltrated", THRESHOLDS), [
-        "Infiltrated — your Kage's war declare here costs at most 125 WR instead of 250 WR, 125 WR saved.",
-        `There is no higher tier — but intel goes cold ${INTEL_TTL_DAYS} days after your village's last find here, so keep working this sector to hold it.`,
+        "Infiltrated: your Kage's war declare here costs at most 125 WR instead of 250 WR, 125 WR saved.",
+        `There is no higher tier, but intel goes cold ${INTEL_TTL_DAYS} days after your village's last find here, so keep working this sector to hold it.`,
     ]);
 });
 

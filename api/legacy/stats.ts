@@ -110,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
     } catch (err) {
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'Legacy records are synchronizing — please retry.' });
+            return res.status(503).json({ error: 'Legacy records are still syncing. Please retry.' });
         }
         console.error('[legacy/stats]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

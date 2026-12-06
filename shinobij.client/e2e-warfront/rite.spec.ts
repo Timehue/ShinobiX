@@ -420,7 +420,7 @@ test("Escape resets a draft but never seals or advances it", async ({ page }, te
     await page.keyboard.press("Escape");
 
     await expect(panel).toBeVisible();
-    await expect(panel.locator(".wfr-formation-diff")).toContainText("No changes — holding the line");
+    await expect(panel.locator(".wfr-formation-diff")).toContainText("No changes. Holding the line.");
     await expect(page.locator(".wfr-hud .wfr-duel-no")).toHaveText("BEASTBOUND · CLASH 1");
     await panel.getByRole("button", { name: "Lock & rematch" }).click();
     await expect(panel).toBeHidden({ timeout: 30_000 });
@@ -608,7 +608,7 @@ test("the exact Galaxy S25+ QHD report re-forms every pet and only Lock starts c
     expect((compactGate.board?.width ?? 0) * (compactGate.board?.height ?? 0)).toBeGreaterThan((compactGate.picker?.width ?? 0) * (compactGate.picker?.height ?? 0));
 
     await touchTap(page, panel.getByRole("button", { name: "Reset changes" }));
-    await expect(panel.locator(".wfr-formation-diff")).toContainText("No changes — holding the line");
+    await expect(panel.locator(".wfr-formation-diff")).toContainText("No changes. Holding the line.");
     await expect(page.locator(".wfr-hud .wfr-duel-no")).toHaveText("BEASTBOUND · CLASH 1");
     await touchTap(page, picker.first());
     await touchTap(page, panel.locator('[data-wfr-legal-drop="true"]').first());

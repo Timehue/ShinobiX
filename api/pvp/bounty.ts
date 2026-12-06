@@ -460,7 +460,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (err instanceof LockContendedError) {
             // The fail-closed lock aborts before its own write. A claim that got
             // as far as reserving the head is resumed by the retry.
-            return res.status(503).json({ error: 'The bounty board is busy — please retry.', retryable: true });
+            return res.status(503).json({ error: 'The bounty board is busy. Please retry.', retryable: true });
         }
         console.error('[pvp/bounty]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

@@ -272,5 +272,5 @@ it('the real upgrade endpoint allows the seated Kage, rejects a member, and char
     })();
     assert.equal(short.statusCode, 402);
     assert.equal(short.body.error, 'insufficient-treasury-bc');
-    assert.equal(short.body.message, 'The treasury is short — 40 Bone Charms needed.');
+    assert.equal(short.body.message, 'The treasury is short: 40 Bone Charms needed.');
 });

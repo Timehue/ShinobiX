@@ -33,7 +33,7 @@ export const defaultPetEncounterVn: CreatorEvent = {
             speaker: "Narrator",
             dialogue: [
                 "Narrator: Mud cakes one flank. A thorn is caught above its foreleg.",
-                "Narrator: Its eyes follow your hands, not your face. It knows what shinobi carry.",
+                "Narrator: Its eyes stay on your hands the whole time.",
                 "Narrator: You crouch and set your weapon on the ground. It takes one careful step closer.",
             ],
             choices: [],
@@ -43,9 +43,9 @@ export const defaultPetEncounterVn: CreatorEvent = {
             scene: "You hold out an empty hand and let the animal decide the distance.",
             speaker: "Narrator",
             dialogue: [
-                "Narrator: Wild companions do not care about academy rank. They care whether you rush them.",
+                "Narrator: Rush a wild animal and it's gone.",
                 "Narrator: The animal lowers its nose toward your open hand, then stops beyond reach.",
-                "Narrator: Keep your hand still. It may close the last step or return to the brush. Let it choose the distance.",
+                "Narrator: Keep your hand still. It may close the last step or return to the brush.",
             ],
             choices: [],
         },

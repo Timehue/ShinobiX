@@ -57,7 +57,7 @@ export function structureUpgradeNotice(opts: {
     const spent = Math.max(0, Math.floor(Number(opts.materialsSpent) || 0));
     if (spent <= 0) return `${opts.name} raised to L${level}.`;
     const left = Math.max(0, Math.floor(Number(opts.remainingMaterials) || 0));
-    return `${opts.name} raised to L${level} — ${spent.toLocaleString()} materials spent (${left.toLocaleString()} left).`;
+    return `${opts.name} raised to L${level}. ${spent.toLocaleString()} materials spent (${left.toLocaleString()} left).`;
 }
 
 // ── 3c: affordability, matching the "Need {cost} seals" pattern ─────────────
@@ -112,7 +112,7 @@ export function declareEstimateNote(intelLabel: string): string {
 export function garrisonFeedStatusLine(opts: { feeding: boolean; sector: number }): string {
     return opts.feeding
         ? `Your Kage is feeding the Sector ${opts.sector} garrison.`
-        : "Nobody is feeding this garrison — your Kage or Anbu can.";
+        : "Nobody is feeding this garrison. Your Kage or Anbu can.";
 }
 
 /** What a covered feed does for `side`, in points (one sentence). */
@@ -151,7 +151,7 @@ export function sectorWarConcedeConfirmText(sector: number, defender: string): s
 
 /** The always-visible Provisions one-liner under the resources stat row (C2). */
 export function provisionsMeaningLine(garrisonRationsPerDay: number): string {
-    return `Provisions feed your sieges — ${WAR_RATIONS_PER_DAY} rations a day per war, ${garrisonRationsPerDay} for a fed garrison. Cook at the Noodle Den, donate at the Town Hall.`;
+    return `Provisions feed your sieges: ${WAR_RATIONS_PER_DAY} rations a day per war, ${garrisonRationsPerDay} for a fed garrison. Cook at the Noodle Den, donate at the Town Hall.`;
 }
 
 /** 3l: the Supply Depot's daily conversion allowance, or "" when there is none. */

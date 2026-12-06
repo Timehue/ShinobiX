@@ -1416,7 +1416,7 @@ function checkWinner(s: PvpSession): PvpSession {
         const comparison = p1Health.effective * p2Health.maxHp - p2Health.effective * p1Health.maxHp;
         if (comparison > 0) { winner = 'p1'; lines.push(`Time limit! ${p1.name} wins by remaining HP plus shield relative to maximum HP!`); }
         else if (comparison < 0) { winner = 'p2'; lines.push(`Time limit! ${p2.name} wins by remaining HP plus shield relative to maximum HP!`); }
-        else { winner = 'draw'; lines.push('Time limit! Equal remaining HP plus shield relative to maximum HP — draw!'); }
+        else { winner = 'draw'; lines.push('Time limit! Equal remaining HP plus shield relative to maximum HP. It is a draw!'); }
     }
     return { ...s, p1, p2, status, winner, log: lines.length ? [...s.log, ...lines] : s.log };
 }
@@ -1539,7 +1539,7 @@ function endTurn(session: PvpSession): PvpSession {
         // Append to s.log directly: `lines` was already merged into s.log above
         // (via checkWinner) before this point, so a late lines.push() here was
         // silently dropped — the stun message never reached the combat log.
-        const stunMsg = `${nextFighter.name} is stunned — starts turn with ${baseAp} AP.`;
+        const stunMsg = `${nextFighter.name} is stunned and starts the turn with ${baseAp} AP.`;
         s = next === 'p1'
             ? { ...s, p1: unstunned, log: [...s.log, stunMsg] }
             : { ...s, p2: unstunned, log: [...s.log, stunMsg] };
@@ -1573,9 +1573,9 @@ export function applyPvpServerAutoWait(session: PvpSession): PvpSession {
     const prevCount = session.consecAutoWait?.[role] ?? 0;
     const nextCount = isIdleAutoSkip ? prevCount + 1 : 0;
     const consecAutoWait = { ...(session.consecAutoWait ?? {}), [role]: nextCount };
-    const lines = [`${me.name} ran out of time — turn passes.`];
+    const lines = [`${me.name} ran out of time. The turn passes.`];
     if (isIdleAutoSkip && nextCount >= 2) {
-        lines.push(`⚠ ${me.name} has skipped 2 rounds in a row — opponent may claim a forfeit win.`);
+        lines.push(`⚠ ${me.name} has skipped 2 rounds in a row. The opponent may claim a forfeit win.`);
     }
     return endTurn({ ...session, log: [...session.log, ...lines], consecAutoWait });
 }
@@ -1729,7 +1729,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // Still contended after the retry budget — surface a retry hint so
             // the client re-submits (keeping the player's pending selection),
             // instead of returning the unchanged session as if it applied.
-            return res.status(200).json(withRejected(session, 'The battle is busy applying another action — please try again.'));
+            return res.status(200).json(withRejected(session, 'The battle is busy applying another action. Please try again.'));
         }
 
         async function finish(payload: PvpSession) {
@@ -2194,7 +2194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const consecAutoWait = { ...(session.consecAutoWait ?? {}), [role]: nextCount };
                 lines.push(`${me.name} ends their turn.`);
                 if (isIdleAutoSkip && nextCount >= 2) {
-                    lines.push(`⚠ ${me.name} has skipped 2 rounds in a row — opponent may claim a forfeit win.`);
+                    lines.push(`⚠ ${me.name} has skipped 2 rounds in a row. The opponent may claim a forfeit win.`);
                 }
                 result = endTurn({ ...session, log: [...session.log, ...lines], consecAutoWait });
                 break;
@@ -2227,11 +2227,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const timedOut = elapsed >= AFK_FALLBACK_MS;
                 if (oppSkipCount < 2 && !timedOut) {
                     const remaining = Math.max(0, Math.ceil((AFK_FALLBACK_MS - elapsed) / 1000));
-                    const claimMsg = `${me.name}'s AFK claim rejected — opponent has skipped ${oppSkipCount}/2 rounds (or ${remaining}s of inactivity remain).`;
+                    const claimMsg = `${me.name}'s AFK claim rejected: the opponent has skipped ${oppSkipCount}/2 rounds (or ${remaining}s of inactivity remain).`;
                     return finish(withRejected({ ...session, log: [...session.log, claimMsg] }, claimMsg));
                 }
                 const reason = oppSkipCount >= 2 ? `skipped 2 rounds` : `inactive for ${Math.floor(elapsed / 1000)}s`;
-                lines.push(`${opp.name} forfeits — ${reason}. ${me.name} wins by default.`);
+                lines.push(`${opp.name} forfeits (${reason}). ${me.name} wins by default.`);
                 result = {
                     ...session,
                     status: 'done',
@@ -2243,17 +2243,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             case 'move': {
-                if (tile === undefined || !canAct(30)) return finish(withRejected(session, 'Move blocked — out of AP/actions this turn, or no tile selected.'));
-                if (!hexNeighbors(me.pos).includes(tile) || tile === opp.pos || tileBlocked(tile, session.round, me, opp)) return finish(withRejected(session, 'Move blocked — choose an adjacent open tile.'));
+                if (tile === undefined || !canAct(30)) return finish(withRejected(session, 'Move blocked: out of AP/actions this turn, or no tile selected.'));
+                if (!hexNeighbors(me.pos).includes(tile) || tile === opp.pos || tileBlocked(tile, session.round, me, opp)) return finish(withRejected(session, 'Move blocked: choose an adjacent open tile.'));
                 lines.push(`${me.name} moves.`);
                 result = commit({ ...me, pos: tile }, null, 30);
                 break;
             }
 
             case 'basicAttack': {
-                if (!canAct(40)) return finish(withRejected(session, 'Basic attack blocked — out of AP or actions this turn.'));
+                if (!canAct(40)) return finish(withRejected(session, 'Basic attack blocked: out of AP or actions this turn.'));
                 if (distance(me.pos, opp.pos) > 1) {
-                    return finish(await rejectWithLog(`${me.name}: too far for basic attack — move closer.`));
+                    return finish(await rejectWithLog(`${me.name}: too far for basic attack. Move closer.`));
                 }
                 if (me.stamina < 10) {
                     return finish(await rejectWithLog(`${me.name}: not enough stamina.`));
@@ -2278,7 +2278,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             case 'basicHeal': {
-                if (!canAct(60) || (myCooldowns.basicHeal ?? 0) > 0 || me.chakra < 10) return finish(withRejected(session, 'Basic Heal isn\'t ready — out of AP/chakra, or on cooldown.'));
+                if (!canAct(60) || (myCooldowns.basicHeal ?? 0) > 0 || me.chakra < 10) return finish(withRejected(session, 'Basic Heal isn\'t ready: out of AP/chakra, or on cooldown.'));
                 const healAmt = Math.min(Math.max(0, me.maxHp - me.hp), Math.max(1, Math.floor(me.maxHp * 0.1)));
                 const healFx: HitFxEvent[] = [{ who: 'self', amount: healAmt, kind: 'heal' }];
                 lines.push(`${me.name} uses Basic Heal, restoring ${healAmt} HP.`);
@@ -2295,7 +2295,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             case 'clear': {
-                if (!canAct(60) || (myCooldowns.clear ?? 0) > 0) return finish(withRejected(session, 'Clear isn\'t ready — out of AP/actions, or on cooldown.'));
+                if (!canAct(60) || (myCooldowns.clear ?? 0) > 0) return finish(withRejected(session, 'Clear isn\'t ready: out of AP/actions, or on cooldown.'));
                 if (distance(me.pos, opp.pos) > BASIC_CLEAR_RANGE) return finish(withRejected(session, `Clear is out of range (R${BASIC_CLEAR_RANGE}).`));
                 if (hasStatus(opp, 'Clear Prevent', session.round)) {
                     lines.push(`${opp.name}'s Clear Prevent blocks the clear.`);
@@ -2310,7 +2310,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             case 'cleanse': {
-                if (!canAct(60) || (myCooldowns.cleanse ?? 0) > 0) return finish(withRejected(session, 'Cleanse isn\'t ready — out of AP/actions, or on cooldown.'));
+                if (!canAct(60) || (myCooldowns.cleanse ?? 0) > 0) return finish(withRejected(session, 'Cleanse isn\'t ready: out of AP/actions, or on cooldown.'));
                 if (hasStatus(me, 'Cleanse Prevent', session.round)) {
                     lines.push(`${me.name}'s Cleanse Prevent blocks the cleanse.`);
                     result = commit(null, null, 60, { cleanse: 10 }, undefined, undefined, [vfxEvent('self', 'seal', 'caster', 'minor')]);
@@ -2372,7 +2372,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         case 'on-cooldown':
                             return finish(withRejected(session, `${jutsu.name} is on cooldown (${myCooldowns[jutsuId]} turn(s) left).`));
                         case 'elementally-sealed':
-                            return finish(await rejectWithLog(`${me.name} is Elementally Sealed — cannot use ${jutsu.name} (${jutsu.element}).`));
+                            return finish(await rejectWithLog(`${me.name} is Elementally Sealed and cannot use ${jutsu.name} (${jutsu.element}).`));
                         case 'no-chakra':
                             return finish(await rejectWithLog(`${me.name}: not enough chakra for ${jutsu.name} (need ${jutsu.chakraCost ?? 0}).`));
                         case 'no-stamina':
@@ -2382,9 +2382,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         case 'out-of-range':
                             return finish(await rejectWithLog(`${jutsu.name} is out of range (need ≤${Math.max(0, Number(jutsu.range) || 0)}, distance ${Math.round(distance(me.pos, opp.pos))}).`));
                         case 'invalid-move-target':
-                            return finish(await rejectWithLog(`${me.name}: ${jutsu.name} — destination out of range or occupied.`));
+                            return finish(await rejectWithLog(`${me.name}: the ${jutsu.name} destination is out of range or occupied.`));
                         case 'invalid-ground-target':
-                            return finish(await rejectWithLog(`${me.name}: ${jutsu.name} — target tile out of range or occupied.`));
+                            return finish(await rejectWithLog(`${me.name}: the ${jutsu.name} target tile is out of range or occupied.`));
                         case 'ground-effect-needs-supported-tag':
                             return finish(await rejectWithLog(`${me.name}: ${jutsu.name} needs Decrease Damage Given, Recoil, or Poison for its ground effect, or a buff tile tag at 40 AP.`));
                         case 'self-ground-effect-40-ap-only':
@@ -2950,7 +2950,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             case 'flee': {
-                if (!canAct(100)) return finish(withRejected(session, 'Cannot flee — out of AP or actions this turn.'));
+                if (!canAct(100)) return finish(withRejected(session, 'Cannot flee: out of AP or actions this turn.'));
                 const hpCost = Math.max(1, Math.floor(me.maxHp * 0.1));
                 // Crypto-random 50% (1-in-2) — consistent with the session coin-flip;
                 // V8's Math.random is seeded/predictable and shouldn't gate an outcome.

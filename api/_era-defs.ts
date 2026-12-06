@@ -87,8 +87,8 @@ export const ERA_DEFS: readonly EraDef[] = [
         lore: 'The Warden keeps a rescue team at the intake. Every returning diver brings a correction to the map.',
         chronicle: [
             'Surveyors mapping beneath Central found stonework older than any village and a sealed intake that warmed under chakra.',
-            'The first dive teams came back changed; the second came back rich; the third did not come back, and the Warden appeared soon after.',
-            'Divers learned the Gate\'s one rule: the deeper floors do not forgive greed. Extraction became a discipline of its own.',
+            'The first dive teams came back changed. The second came back rich. The third never came back, and the Warden appeared soon after.',
+            'Divers learned the Gate\'s one rule: get out before you get greedy. Knowing when to climb out became a skill of its own.',
         ],
         banner: '/legacy/eras/era-2-hollow-gate-opens.webp',
         initialStatus: 'unlocked', unlockedAt: 1771113600000, milestones: [], // 2026-02-15
@@ -98,7 +98,7 @@ export const ERA_DEFS: readonly EraDef[] = [
     {
         id: 'village-dominion', number: 3, name: 'Era III: Village Dominion',
         description: 'The four villages carried their rivalries onto the war map: sectors, sieges, and banners taken.',
-        lore: 'Peace was never the plan. Balance was.',
+        lore: 'Nobody in the war rooms planned for peace. They planned for an even fight.',
         chronicle: [
             'The old border treaties dissolved the day the war maps were unfurled in every town hall.',
             'Sectors changed hands by shinobi assault, companion challenge, and Chronicle Showdown. Commanders complained about the last one right up until it won them territory.',
@@ -107,7 +107,7 @@ export const ERA_DEFS: readonly EraDef[] = [
         banner: '/legacy/eras/era-3-village-dominion.webp',
         initialStatus: 'unlocked', unlockedAt: 1775001600000, milestones: [], // 2026-04-01
         unlockTitle: 'ERA III: VILLAGE DOMINION',
-        unlockMessage: 'The war maps unfurled. Every sector now remembers who held it, and who took it.',
+        unlockMessage: 'The war maps unfurled. Every sector\'s record now shows who held it and who took it.',
     },
     {
         id: 'world-boss-awakening', number: 4, name: 'Era IV: World Boss Awakening',
@@ -151,7 +151,7 @@ export const ERA_DEFS: readonly EraDef[] = [
             title: 'Herald of the Mythic Age',
         },
         unlockTitle: 'ERA V: MYTHIC LEGACIES',
-        unlockMessage: '{player} has awakened the first mythic legacy, and the world crossed its threshold with them. The First Mythic Survey is now open in the Hall. Every shinobi can leave an account of this age.',
+        unlockMessage: '{player} has awakened the first mythic legacy. The First Mythic Survey is now open in the Hall. Every shinobi can leave an account of this age.',
     },
 ];
 

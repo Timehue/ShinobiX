@@ -50,7 +50,7 @@ describe("pvp-reward-claim", () => {
         assert.equal(result.status, "confirmed");
         if (result.status !== "confirmed") return;
         assert.equal(pvpRewardSettlementNotice(result, { draw: false, spar: false, role: "win" }),
-            "Rewards secured — +1,012 Ryo · +6 Combat Growth · +3 Aura Dust. Fight 3 with this opponent today: 50% pay.");
+            "Rewards secured: +1,012 Ryo · +6 Combat Growth · +3 Aura Dust. Fight 3 with this opponent today: 50% pay.");
         const full = await postPvpRewardClaim(async () => response(200, {
             ok: true, alreadyClaimed: false, completionPending: true, rewardAuthorized: true,
             base: { reward: { ryo: 2025, combatGrowth: 6, auraDust: 6, credit: { ...credit, pairOrdinal: 1, pairWeight: 1 } } },
@@ -116,7 +116,7 @@ describe("pvp-reward-claim", () => {
         if (result.status !== "confirmed") return;
         assert.equal(
             pvpRewardSettlementNotice(result, { draw: false, spar: false }),
-            "Result recorded — +1,620 Ryo · -12 Rating.",
+            "Result recorded: +1,620 Ryo · -12 Rating.",
         );
     });
 
@@ -180,7 +180,7 @@ describe("pvp-reward-claim", () => {
         if (result.status !== "confirmed") return;
         assert.equal(
             pvpRewardSettlementNotice(result, { draw: false, spar: false }),
-            "Rewards secured — +625 Ryo · +4 Combat Growth · +30 Vanguard XP · +50 Clan War Points · +6 Aura Dust · +1 Fate Shards · +2 Honor Seals · +1 Territory Scroll · +16 Rating.",
+            "Rewards secured: +625 Ryo · +4 Combat Growth · +30 Vanguard XP · +50 Clan War Points · +6 Aura Dust · +1 Fate Shards · +2 Honor Seals · +1 Territory Scroll · +16 Rating.",
         );
         assert.deepEqual(pvpRewardImpactLines(result), ["Sector 44: 250 territory damage recorded"]);
     });
@@ -195,7 +195,7 @@ describe("pvp-reward-claim", () => {
             rating: { field: "rankedRating", value: 988, delta: -12 },
         };
         assert.equal(pvpRewardSettlementNotice(result, { draw: false, spar: false }),
-            "Result recorded — -12 Rating.");
+            "Result recorded: -12 Rating.");
     });
 
     it("shows the ranked purse, why a fresh account got none, and today's stat-point budget", async () => {
@@ -210,7 +210,7 @@ describe("pvp-reward-claim", () => {
         }), { playerName: "rin", battleId: "ranked-win", outcome: "win" });
         if (win.status !== "confirmed") return assert.fail("confirmed");
         assert.equal(pvpRewardSettlementNotice(win, { draw: false, spar: false, role: "win" }),
-            "Rewards secured — +4,050 Ryo · +16 Rating. PvP stat points today: 24 / 50.");
+            "Rewards secured: +4,050 Ryo · +16 Rating. PvP stat points today: 24 / 50.");
         assert.match(pvpRewardSettlementNotice(win, { draw: false, spar: false, role: "win", noShow: true }), /pays no rewards/,
             "a forfeit says why it paid nothing");
         assert.match(pvpRewardSettlementNotice(win, { draw: false, spar: false, role: "loss", noShow: true }), /did not join in time/);
@@ -224,7 +224,7 @@ describe("pvp-reward-claim", () => {
         }), { playerName: "rin", battleId: "ranked-alt", outcome: "win" });
         if (alt.status !== "confirmed") return assert.fail("confirmed");
         assert.match(pvpRewardSettlementNotice(alt, { draw: false, spar: false, role: "win" }),
-            /^Rewards secured — \+8 Rating\. No ranked purse: an account under 72 hours old and below level 20 was in this match\.$/);
+            /^Rewards secured: \+8 Rating\. No ranked purse: an account under 72 hours old and below level 20 was in this match\.$/);
         // The server's ranked credit view words repeat-opponent and loss reductions like casual PvP.
         const credit = { credited: true, kind: "ko", short: false, pairOrdinal: 3, pairWeight: 0.5, sideMult: 1 };
         const repeat = await postPvpRewardClaim(async () => response(200, {
@@ -234,7 +234,7 @@ describe("pvp-reward-claim", () => {
         }), { playerName: "rin", battleId: "ranked-repeat", outcome: "win" });
         if (repeat.status !== "confirmed") return assert.fail("confirmed");
         assert.equal(pvpRewardSettlementNotice(repeat, { draw: false, spar: false, role: "win" }),
-            "Rewards secured — +2,025 Ryo · +8 Rating. Fight 3 with this opponent today: 50% pay.");
+            "Rewards secured: +2,025 Ryo · +8 Rating. Fight 3 with this opponent today: 50% pay.");
         const blocked = await postPvpRewardClaim(async () => response(200, {
             ok: true, alreadyClaimed: false, completionPending: false, rewardAuthorized: true,
             rating: { field: "rankedRating", value: 992, delta: -8 },

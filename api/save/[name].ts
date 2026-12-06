@@ -1132,7 +1132,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             return; // 429 already written
                         }
                         return reply(409, {
-                            error: 'Save conflict — another tab or device wrote first.',
+                            error: 'Save conflict: another tab or device wrote first.',
                             currentVersion: storedVersion,
                         });
                     }
@@ -1463,7 +1463,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (!committed) {
                         const current = await kv.get<Record<string, unknown>>(key).catch(() => null);
                         return reply(409, {
-                            error: 'Save conflict — another tab or device wrote first.',
+                            error: 'Save conflict: another tab or device wrote first.',
                             currentVersion: Number(current?._saveVersion ?? 0),
                         });
                     }

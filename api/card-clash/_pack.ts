@@ -164,7 +164,7 @@ export function applyCardPackOpen(
     const balance = Math.max(0, Math.floor(Number(character[def.currency]) || 0));
     const cost = cardPackCost(character, type);
     const currencyLabel = def.currency === 'chroniclePoints'
-        ? 'Chronicle Points — win card duels, Echoes of War, or Dungeon and Rift card battles to earn more'
+        ? 'Chronicle Points. Win card duels, Echoes of War, or Dungeon and Rift card battles to earn more'
         : def.currency === 'fateShards' ? 'Fate Shards' : 'ryo';
     if (balance < cost) return { ok: false, status: 409, error: `Not enough ${currencyLabel}.` };
     const pool = Object.entries(BUILTIN_CLASH)

@@ -181,7 +181,7 @@ export const FIRST_PACT_VOWS = [
         choice: "They may leave me. Their place beside me stays open.",
         anchors: ["exit"] as const,
         consequence: "The Court argues that letting a companion leave puts the other three at risk. It wants you to promise obedience on their behalf.",
-        returnCopy: "One companion pauses at the threshold, looks back, and then crosses after you. The road remained open, and the choice remained theirs.",
+        returnCopy: "One companion pauses at the threshold, looks back, and then crosses after you. Nobody called it back.",
     },
     {
         id: "shared-reason",

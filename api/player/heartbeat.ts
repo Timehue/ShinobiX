@@ -484,7 +484,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // failClosed lock contention is transient — say so, so the client keeps
         // beating instead of surfacing a hard "Internal server error."
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The server is busy — retrying shortly.', retryable: true });
+            return res.status(503).json({ error: 'The server is busy. Retrying shortly.', retryable: true });
         }
         console.error('[heartbeat]', err);
         return res.status(500).json({ error: 'Internal server error.' });

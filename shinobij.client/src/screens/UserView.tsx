@@ -368,7 +368,7 @@ export function UserView({
                                             type="button"
                                             className={classes}
                                             onClick={() => setSelectedAchievement(a)}
-                                            title={`${a.name} — click for details`}
+                                            title={`${a.name}: click for details`}
                                         >
                                             <div className="achievement-icon">
                                                 {/* The image guard retries a failed badge; if the retry

@@ -213,7 +213,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
             // them into the unspent pool. Say so: early-game sessions routinely
             // out-earn the Academy cap, and silence reads as "my points vanished".
             const overflow = Math.max(0, Math.floor(Number(data.overflow) || 0));
-            const pooled = overflow > 0 ? ` +${overflow} to your unspent pool (${formatStatName(activeTraining.stat)} is at its rank cap of ${cap}) — spend it on any stat.` : "";
+            const pooled = overflow > 0 ? ` +${overflow} to your unspent pool (${formatStatName(activeTraining.stat)} is at its rank cap of ${cap}). Spend it on any stat.` : "";
             setTrainingNotice(`${activeTraining.label} complete. ${applied > 0 ? `+${applied} ${formatStatName(activeTraining.stat)}.` : `${formatStatName(activeTraining.stat)} is already at your rank cap (${cap}).`}${pooled}`);
         } catch {
             alert(AMBIGUOUS_ACTION_MESSAGE);
@@ -581,7 +581,7 @@ function JutsuSealPanel({
                 {stockpilePct > 0 && <span style={{ marginLeft: 8, color: "#f97316" }}> · Stockpile −{stockpilePct}% speed-ups</span>}
             </span>
             <p className="hint" style={{ margin: "6px 0 8px", fontSize: "0.8rem" }}>
-                Past level 30, jutsu lessons are paid in Honor Seals (or ryo) up to level 40 — the same
+                Past level 30, jutsu lessons are paid in Honor Seals (or ryo) up to level 40. They are the same
                 30-minute lessons, started from the curriculum card above. Seals can also shave
                 time off an active lesson. Levels 40+ still require PvP.
             </p>
@@ -592,7 +592,7 @@ function JutsuSealPanel({
                         : sealLesson
                             ? `Next Seal lesson: Lv ${fromLevel} → ${fromLevel + 1} for ${sealLesson.cost} Seals.`
                             : fromLevel < SEAL_LESSON_MIN_LEVEL
-                                ? `Selected jutsu is Lv ${fromLevel} — train it to Lv 30 with ryo first.`
+                                ? `Selected jutsu is Lv ${fromLevel}. Train it to Lv 30 with ryo first.`
                                 : fromLevel >= 40
                                     ? "Selected jutsu is past the Seal lessons (Lv 40). PvP from here."
                                     : "Your rank caps this jutsu here. Rank up to keep training it."}
@@ -912,7 +912,7 @@ export function JutsuTrainingHall({
         if (!requireServerSettlement("timedJutsuTrainingQueue")) return;
         if (!activeJutsuTraining?.next) return;
         const queued = activeJutsuTraining.next;
-        if (!(await gameConfirm(`Remove the queued ${queued.label} training? You'll get all ${lessonPrice(queued)} back — it hasn't started.`))) return;
+        if (!(await gameConfirm(`Remove the queued ${queued.label} training? You'll get all ${lessonPrice(queued)} back, since it hasn't started.`))) return;
         if (!activeJutsuTraining.serverToken) return rejectJutsuAction('invalid-or-legacy-jutsu-training');
         if (!beginJutsuAction("cancel-queue")) return;
         try {
@@ -988,7 +988,7 @@ export function JutsuTrainingHall({
     const moraleMessage = moraleName === "rallying"
         ? `Rallying comeback: your village trains jutsu ${moralePercent}% faster until ${new Date(warMorale.until).toLocaleDateString()}.`
         : moraleName === "triumphant"
-            ? `Victorious: your village carries the pride of its last war until ${new Date(warMorale.until).toLocaleDateString()}.`
+            ? `Victorious: your village won its last war and stays proud of it until ${new Date(warMorale.until).toLocaleDateString()}.`
             : `Village morale changes jutsu training speed by ${moralePercent}% until ${new Date(warMorale.until).toLocaleDateString()}.`;
     const activeTrainingPanel = activeJutsuTraining ? (
         <section className={`jutsu-session-card${activeRemaining <= 0 ? " is-ready" : ""}`} aria-labelledby="active-jutsu-title">
@@ -1014,9 +1014,9 @@ export function JutsuTrainingHall({
                 {activeRemaining > 0
                     ? "Your lesson is saved. You can leave this screen and return when it finishes."
                     : queued
-                        ? "Complete — the queued lesson is being promoted."
+                        ? "Complete. Starting the queued lesson."
                         : activeJutsuTraining.autoClaim
-                            ? "Complete — claiming your new level."
+                            ? "Complete. Claiming your new level."
                             : "Lesson complete. Claim the level when ready."}
             </p>
             <div className="jutsu-action-row">
@@ -1117,7 +1117,7 @@ export function JutsuTrainingHall({
                                 <div>
                                     <span>{selectedJutsu.type} · {selectedJutsu.element}{bloodlineLabel(selectedJutsu) && <em className="jutsu-plan-bloodline"> · {bloodlineLabel(selectedJutsu)}</em>}</span>
                                     <strong>{selectedAtCap ? `Level ${selectedMastery.level}` : `Level ${selectedMastery.level} → ${selectedMastery.level + 1}`}</strong>
-                                    <small>{selectedRankCapped ? "Your rank caps this jutsu — rank up to keep training" : selectedAtCap ? "Battle-earned mastery from here" : selectedSealLesson ? "Honor Seal lesson · one mastery level" : "One complete mastery level"}</small>
+                                    <small>{selectedRankCapped ? "Your rank caps this jutsu. Rank up to keep training" : selectedAtCap ? "Battle-earned mastery from here" : selectedSealLesson ? "Honor Seal lesson · one mastery level" : "One complete mastery level"}</small>
                                 </div>
                             </div>
                             {!selectedAtCap && (

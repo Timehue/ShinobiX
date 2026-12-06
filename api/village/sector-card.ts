@@ -776,7 +776,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // the same table lock every two seconds — so it answers "busy" like
         // sector-war.ts and sector-pet.ts do, not a 500 that reads as an outage.
         if (error instanceof LockContendedError) {
-            return res.status(503).json({ error: 'That card duel is busy right now — try again in a moment.' });
+            return res.status(503).json({ error: 'That card duel is busy right now. Try again in a moment.' });
         }
         console.error('[village/sector-card]', error);
         return res.status(500).json({ error: 'Internal server error.' });

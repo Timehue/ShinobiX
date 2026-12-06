@@ -265,11 +265,11 @@ export function DailyBriefingModal({
                                             }}
                                         >
                                             <span className="db-war-tag db-war-clan">{pct}%</span>
-                                            <span className="db-war-vs">The world pushes toward the next age</span>
+                                            <span className="db-war-vs">Progress toward the next age</span>
                                             <span className="db-war-note">
                                                 {nextUp
-                                                    ? `${nextUp.label}: ${nextUp.current.toLocaleString()} / ${nextUp.required.toLocaleString()} — the world needs you`
-                                                    : "Milestones complete — the final trigger awaits"}
+                                                    ? `${nextUp.label}: ${nextUp.current.toLocaleString()} / ${nextUp.required.toLocaleString()}`
+                                                    : "All milestones are complete. Waiting for the final trigger."}
                                             </span>
                                         </button>
                                     </section>
@@ -312,7 +312,7 @@ export function DailyBriefingModal({
                                         “{rumor.text}”
                                     </p>
                                     <p style={{ margin: "5px 0 0", fontSize: ".72rem", color: "#6b7280" }}>
-                                        The paths are watching. Reach level 50, and one may open to you.
+                                        Reach level 50 and one of these paths may open to you.
                                     </p>
                                 </section>
                             )}
@@ -336,7 +336,7 @@ export function DailyBriefingModal({
                                         {otherWars > 0 && <p className="db-empty">{otherWars} more active conflict{otherWars === 1 ? "" : "s"} in the world.</p>}
                                     </>
                                 ) : (
-                                    <p className="db-empty">The world is at peace — for now.</p>
+                                    <p className="db-empty">No wars are being fought right now.</p>
                                 )}
                             </section>
                 </div>

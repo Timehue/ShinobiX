@@ -121,7 +121,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 title: "Governing law and disputes",
                 content: <>
                     <p>These Terms, and any dispute arising from them or from your use of Shinobi Journey, are governed by the laws of the State of Wisconsin, USA, without regard to its conflict-of-laws rules. You and the operator agree that the state and federal courts located in Wisconsin are the venue for any dispute, unless a mandatory law that applies to you provides otherwise.</p>
-                    <p>Nothing here removes protections you cannot legally waive. If you are a consumer, you keep the mandatory consumer rights — and any right to bring a claim in the courts of your own country or state — that the law of your home jurisdiction guarantees.</p>
+                    <p>Nothing here removes protections you cannot legally waive. If you are a consumer, you keep the mandatory consumer rights (and any right to bring a claim in the courts of your own country or state) that the law of your home jurisdiction guarantees.</p>
                 </>,
             },
             {
@@ -145,7 +145,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 content: <>
                     <p>Shinobi Journey processes account identifiers, salted password hashes, session records, character saves, progression, inventory, currencies, combat results, rankings, clan and social activity, preferences, and support or moderation records.</p>
                     <p><strong>Sign-in method.</strong> There are three ways to create an account, and they collect different things. A shinobi name and password collects no email address. Guest play collects no email address and no password. Signing in with Google shares your email address and a permanent Google account identifier with us; both are stored on your account, the identifier so the same Google account returns you to the same character and the email so you can tell which Google account you linked. We request nothing else from Google, neither value is shown to other players, and both are deleted when the account is deleted. You can add a password to a Google account at any time from Settings, and you are never required to use Google to play.</p>
-                    <p><strong>IP addresses and device signals.</strong> Every request to the service is processed with the IP address it came from, and the game additionally derives a device fingerprint in your browser from characteristics such as screen size, time zone, language, and graphics rendering. Both are recorded against your account name and retained. Depending on where you live, an IP address and a device fingerprint may themselves be personal information — we treat them that way. They are collected on every account type, including guest play, and there is no way to use the service without them.</p>
+                    <p><strong>IP addresses and device signals.</strong> Every request to the service is processed with the IP address it came from, and the game additionally derives a device fingerprint in your browser from characteristics such as screen size, time zone, language, and graphics rendering. Both are recorded against your account name and retained. Depending on where you live, an IP address and a device fingerprint may themselves be personal information, and we treat them that way. They are collected on every account type, including guest play, and there is no way to use the service without them.</p>
                     <p>The service may also process request and performance diagnostics, error details, and security events. If you use social or creative features, submitted messages, titles, names, images, uploads, and optional image-generation prompts are also processed.</p>
                     <p>Shinobi Journey is intended for players aged 13 and older and is not directed to children under 13. We do not knowingly collect personal information from children under 13. If you believe a child under 13 has created an account, contact staff through the official community link and we will remove the account and its personal information.</p>
                 </>,
@@ -171,7 +171,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                     <p>When you use Make Model, OpenAI screens an image from your saved portrait, and Modal runs the portrait and sprite processing. OpenAI may also process portrait and model images to produce or review the result. The game stores working files privately. Finished sprite files are published through our asset service, and other players can see your world model when you equip it. You can play with a default character without using Make Model.</p>
                     <p>If you choose to sign in with Google, that sign-in happens on Google's own pages and is governed by Google's privacy policy. We receive only your email address and a Google account identifier, and we send Google nothing about your character or play. Choosing another sign-in method means no data is exchanged with Google at all.</p>
                     <p>These providers process information for their service roles. Shinobi Journey does not sell personal information and does not share it for behavioral advertising.</p>
-                    <p>Payments are handled by <strong>Tebex</strong>, who act as the merchant of record for the store. Card and billing details are entered on Tebex's own checkout and go to Tebex and their payment processors — they are never sent to, seen by, or stored by Shinobi Journey.</p>
+                    <p>Payments are handled by <strong>Tebex</strong>, who act as the merchant of record for the store. Card and billing details are entered on Tebex's own checkout and go to Tebex and their payment processors. They are never sent to, seen by, or stored by Shinobi Journey.</p>
                 </>,
             },
             {
@@ -180,9 +180,9 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 content: (
                     <>
                         <p>Buying Fate Shards or a Shinobi Supporter subscription sends you to a checkout hosted by Tebex, the merchant of record. You enter your payment details there, not here. Shinobi Journey never receives your card number, and no payment instrument is stored on your account.</p>
-                        <p><strong>What is sent to Tebex.</strong> When you start a purchase the game creates a basket identified by your player name, so the items can be credited to the right character. That name is set by the server from your signed-in session — you are never asked to type it at checkout, which is what stops a purchase landing on someone else's account. Tebex separately collects whatever their checkout requires to take the payment and meet their tax obligations, under their own privacy policy.</p>
+                        <p><strong>What is sent to Tebex.</strong> When you start a purchase the game creates a basket identified by your player name, so the items can be credited to the right character. That name is set by the server from your signed-in session. You are never asked to type it at checkout, which is what stops a purchase landing on someone else's account. Tebex separately collects whatever their checkout requires to take the payment and meet their tax obligations, under their own privacy policy.</p>
                         <p><strong>What is kept here.</strong> A completed purchase records the provider's transaction reference on your account, so the same payment can never be credited twice. A subscription additionally stores its recurring-payment reference, which is what lets the subscription be cancelled if the account is deleted. Neither is shown to other players.</p>
-                        <p><strong>Deleting your account cancels the subscription.</strong> Account deletion asks Tebex to end any active recurring payment before the account records are removed, so a deleted account does not keep being billed. If that request cannot be completed at the time, the reference is kept for staff to cancel manually — the alternative would be losing the only record of which subscription to stop.</p>
+                        <p><strong>Deleting your account cancels the subscription.</strong> Account deletion asks Tebex to end any active recurring payment before the account records are removed, so a deleted account does not keep being billed. If that request cannot be completed at the time, the reference is kept for staff to cancel manually. The alternative would be losing the only record of which subscription to stop.</p>
                         <p>Refunds, chargebacks, and billing questions are covered in <a href="/purchases-and-refunds">Virtual Items, Purchases, and Refunds</a>.</p>
                     </>
                 ),
@@ -192,7 +192,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 title: "Browser storage, retention, and deletion",
                 content: <>
                     <p>The game uses browser storage for sign-in, preferences, cached game state, and interrupted-session recovery. Details appear in the <a href="/cookies">Cookie and Local Storage Notice</a>.</p>
-                    <p><strong>Guest characters are deleted automatically.</strong> A guest character has no password and no linked account, so it exists only in the browser that made it. If it goes fourteen days without being played, it and its save are deleted permanently and the name is released. Linking a Google account to it stops that clock immediately and makes it an ordinary account. Clearing your browser storage before you link one loses a guest character with no way to recover it — we hold nothing that could identify you as its owner.</p>
+                    <p><strong>Guest characters are deleted automatically.</strong> A guest character has no password and no linked account, so it exists only in the browser that made it. If it goes fourteen days without being played, it and its save are deleted permanently and the name is released. Linking a Google account to it stops that clock immediately and makes it an ordinary account. Clearing your browser storage before you link one loses a guest character with no way to recover it: we hold nothing that could identify you as its owner.</p>
                     <p><strong>How long records are kept.</strong> Your account and save are kept until you delete them. IP and device records are kept for 7 days after last use, and moderation links to them for 90 days. Sector and battle chat lasts about an hour. Village, clan and direct chats keep their latest 30, 50 and 200 messages, and are removed after 30 days without a new one. Save backups are kept for 90 days, and encrypted off-site backups for 14. Logs keep their latest 5,000 entries, and reports stay until staff close them. Some shared records, such as clan history, leaderboards and chat others saw, may be anonymized rather than removed.</p>
                 </>,
             },
@@ -261,7 +261,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 title: "What is sold",
                 content: (
                     <>
-                        <p>The Premium Shop sells <strong>Fate Shards</strong>, a virtual currency spent in game, and <strong>Shinobi Supporter</strong>, a monthly subscription. Prices are shown before you pay, and the exact amount in your own currency — including any tax — is confirmed by the checkout before the payment is taken.</p>
+                        <p>The Premium Shop sells <strong>Fate Shards</strong>, a virtual currency spent in game, and <strong>Shinobi Supporter</strong>, a monthly subscription. Prices are shown before you pay, and the exact amount in your own currency, including any tax, is confirmed by the checkout before the payment is taken.</p>
                         <p>Fate Shards can also be earned by playing, more slowly than they can be bought. Some items are sold only for Fate Shards, including the strongest armour and weapons, pet PvP gear and evolution stones.</p>
                         <p>Shinobi Supporter adds one regular jutsu slot (15 instead of 14, also in PvP), an extra pet and bloodline slot, bloodline switching from your Profile, and a custom avatar.</p>
                         <p>Where Make Model is available, an active Shinobi Supporter subscription includes one world model creation per calendar month in UTC from a supported portrait. Confirming a request uses the slot. A system failure returns it, and a cancellation keeps it used. The supported portraits and availability of Make Model may vary.</p>
@@ -276,7 +276,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
             {
                 id: "delivery",
                 title: "Delivery",
-                content: <p>Purchases are credited automatically to the account you were signed in as when you started checkout, usually within a few seconds of the payment clearing. There is no code to redeem and no account name to type — the account is identified from your session, so a purchase cannot be delivered to the wrong player by mistyping. If a purchase has not appeared after a few minutes, return to the Premium Shop and use the balance check there before buying again.</p>,
+                content: <p>Purchases are credited automatically to the account you were signed in as when you started checkout, usually within a few seconds of the payment clearing. There is no code to redeem and no account name to type. The account is identified from your session, so a purchase cannot be delivered to the wrong player by mistyping. If a purchase has not appeared after a few minutes, return to the Premium Shop and use the balance check there before buying again.</p>,
             },
             {
                 id: "virtual-property",
@@ -298,7 +298,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 title: "Refunds",
                 content: (
                     <>
-                        <p>No blanket “no refunds” rule is stated here. Because Tebex is the merchant of record, refund requests go to Tebex under their process, and are handled together with the terms shown at purchase and whatever your local law requires — including any statutory right to cancel a digital purchase, which these terms do not override.</p>
+                        <p>No blanket “no refunds” rule is stated here. Because Tebex is the merchant of record, refund requests go to Tebex under their process, and are handled together with the terms shown at purchase and whatever your local law requires, including any statutory right to cancel a digital purchase, which these terms do not override.</p>
                         <p>If a payment succeeded but the items never arrived, that is a delivery failure rather than a refund question: contact staff with your player name and the approximate time, and the purchase can be credited from the payment record.</p>
                         <p>Fraud, chargebacks, reversed payments, and delivery disputes may lead to a temporary restriction while records are reviewed. Shards already spent are not clawed back automatically.</p>
                     </>
@@ -323,7 +323,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
                 content: (
                     <>
                         <p>Shinobi Supporter renews monthly until cancelled. You can cancel at any time through Tebex, using the receipt they email you; cancelling stops future renewals and the benefits continue until the end of the period you have already paid for.</p>
-                        <p><strong>Deleting your account cancels the subscription.</strong> Account deletion asks Tebex to end the recurring payment before your records are removed, so a deleted account is not left being billed. If that request fails at the time, the reference is kept so staff can cancel it manually — tell staff if you are ever charged after deleting.</p>
+                        <p><strong>Deleting your account cancels the subscription.</strong> Account deletion asks Tebex to end the recurring payment before your records are removed, so a deleted account is not left being billed. If that request fails at the time, the reference is kept so staff can cancel it manually. Tell staff if you are ever charged after deleting.</p>
                     </>
                 ),
             },
@@ -359,7 +359,7 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
             {
                 id: "consent",
                 title: "Notice, not a consent gate",
-                content: <p>New visitors see a short notice that the game stores data on the device for sign-in and gameplay, with a link to this page. Because that storage is strictly necessary, the notice is informational and there is nothing here to opt out of — the game uses no advertising or third-party tracking cookies. If optional analytics or advertising storage is ever introduced, it must be gated behind consent before loading where consent is required, and this notice must be updated.</p>,
+                content: <p>New visitors see a short notice that the game stores data on the device for sign-in and gameplay, with a link to this page. Because that storage is strictly necessary, the notice is informational and there is nothing here to opt out of: the game uses no advertising or third-party tracking cookies. If optional analytics or advertising storage is ever introduced, it must be gated behind consent before loading where consent is required, and this notice must be updated.</p>,
             },
         ],
     },
@@ -505,14 +505,14 @@ const documents: Record<LegalPageSlug, LegalDocument> = {
             {
                 id: "children",
                 title: "Children and families",
-                content: <p>Shinobi Journey is intended for players aged 13 and older and is not directed to children under 13 — see the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>. We aim to collect as little as the game needs: there is no advertising and no third-party tracking, product analytics are aggregate-only, and an email address is never required — it is collected only if you choose to sign in with Google. Playing does require processing your IP address and a browser-derived device fingerprint, which we use for security and abuse investigation and which may count as personal information where you live; the <a href="/privacy">Privacy Policy</a> sets out what is kept and why. We do not knowingly collect personal information from children under 13.</p>,
+                content: <p>Shinobi Journey is intended for players aged 13 and older and is not directed to children under 13 (see the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>). We aim to collect as little as the game needs: there is no advertising and no third-party tracking, product analytics are aggregate-only, and an email address is never required. It is collected only if you choose to sign in with Google. Playing does require processing your IP address and a browser-derived device fingerprint, which we use for security and abuse investigation and which may count as personal information where you live; the <a href="/privacy">Privacy Policy</a> sets out what is kept and why. We do not knowingly collect personal information from children under 13.</p>,
             },
             {
                 id: "third-party-notices",
                 title: "Third-party software and fonts",
                 content: <>
                     <p>Shinobi Journey includes open-source components. Their licences are honoured and their notices are preserved.</p>
-                    <p><strong>Roboto</strong> — Copyright 2011 Google Inc., used under the Apache License 2.0. It renders the label on the "Sign in with Google" button, whose branding guidelines call for that typeface. The font is served from this site rather than from Google's font service, so displaying it sends nothing to a third party. The full licence ships with the game at <a href="/fonts/roboto-LICENSE.txt">/fonts/roboto-LICENSE.txt</a>.</p>
+                    <p><strong>Roboto</strong>: Copyright 2011 Google Inc., used under the Apache License 2.0. It renders the label on the "Sign in with Google" button, whose branding guidelines call for that typeface. The font is served from this site rather than from Google's font service, so displaying it sends nothing to a third party. The full licence ships with the game at <a href="/fonts/roboto-LICENSE.txt">/fonts/roboto-LICENSE.txt</a>.</p>
                     <p>Every bundled font and library (Inter, Marcellus, fflate, h264bsd), its copyright and its licence: <a href="/licenses/THIRD-PARTY-NOTICES.txt">third-party notices</a>.</p>
                     <p>The Google "G" mark on that button is a trademark of Google LLC, reproduced under Google's Sign in with Google branding guidelines. Shinobi Journey is not affiliated with, endorsed by, or sponsored by Google.</p>
                 </>,

@@ -278,7 +278,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Unknown action.' });
     } catch (err) {
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {
-            return res.status(503).json({ error: 'Could not update the quest — please retry.' });
+            return res.status(503).json({ error: 'Could not update the quest. Please retry.' });
         }
         console.error('[sector/wanderer-quest]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

@@ -2530,7 +2530,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 if (!identity.admin && useCurrentVitals === true && (isBelowAttackableFloor(p1Level) || isBelowAttackableFloor(p2Level))) {
                     return res.status(403).json({
-                        error: `Shinobi below level ${ATTACKABLE_MIN_LEVEL} are under newcomer protection — they can't take part in sector raids yet.`,
+                        error: `Shinobi below level ${ATTACKABLE_MIN_LEVEL} are under newcomer protection and can't take part in sector raids yet.`,
                     });
                 }
             }
@@ -3125,7 +3125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 ap: { p1: 100, p2: 100 },
                 actionsThisTurn: 0,
                 cooldowns: { p1: {}, p2: {} },
-                log: [`⚔️ ${p1Name} vs ${p2Name} — Battle begins! 🪙 ${firstActorName} wins the coin flip and goes first.`],
+                log: [`⚔️ ${p1Name} vs ${p2Name}. Battle begins! 🪙 ${firstActorName} wins the coin flip and goes first.`],
                 status: 'active',
                 winner: null,
                 // The same decision makePvpFighter just used to hydrate both

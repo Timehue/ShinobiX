@@ -95,7 +95,7 @@ export const BattleActionDetails = memo(function BattleActionDetails({
                 <p className="bad-terminal">
                     {entry.winner === "draw" || entry.winner == null
                         ? "This action ended the battle in a draw."
-                        : `This action ended the battle — ${entry.winner === myRole ? selfName : oppName} won.`}
+                        : `This action ended the battle. ${entry.winner === myRole ? selfName : oppName} won.`}
                 </p>
             )}
 

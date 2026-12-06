@@ -31,7 +31,7 @@ export function VanguardHub({ character, onVersionedCharacter, setScreen, onBack
     const cappedSeals = Math.min(dailyCap, sealsToday);
 
     return <div className="profession-hub profession-hub-vanguard ph-hub">
-        <ProfessionHero image={vanguardBg} title="Vanguard" tagline="Lead the charge." chapter="The frontline / Vanguard command" description="Win your battles. Earn your honor. Hold the line." village={character.village} onBack={onBack} />
+        <ProfessionHero image={vanguardBg} title="Vanguard" tagline="Fight on the front line." chapter="The frontline / Vanguard command" description="Beat real players to earn Honor Seals, and raid enemy villages." village={character.village} onBack={onBack} />
         <div className="ph-body">
             <ProfessionRankBar character={character} headquarters />
             <section className="ph-panel ph-honor" aria-label="Honor Seal economy">
@@ -53,7 +53,7 @@ export function VanguardHub({ character, onVersionedCharacter, setScreen, onBack
                 </div>
             </section>
             <section className="ph-panel" aria-label="Honor Seals earned per win by profession rank">
-                <ProfessionSectionHeading eyebrow="Rank rewards" title="The price of victory" detail="Base Seals per win" />
+                <ProfessionSectionHeading eyebrow="Rank rewards" title="Honor Seals by rank" detail="Base Seals per win" />
                 <ol className="profession-rank-ladder ph-rank-ladder">{Array.from({ length: PROFESSION_MAX_RANK }, (_, i) => i + 1).map(r => <li key={r} className={r === rank ? "is-current" : r < rank ? "is-earned" : ""} aria-current={r === rank ? "step" : undefined}><span>Rank {r}</span><strong>{VANGUARD_SEALS_PER_KILL[r]}</strong><small>{r === rank ? "Current" : r < rank ? "Reached" : "Seals"}</small></li>)}</ol>
             </section>
             <DailyProfessionMissions character={character} headquarters />

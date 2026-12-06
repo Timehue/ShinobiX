@@ -49,14 +49,14 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
     {
         id: "healer",
         name: "Healer",
-        tagline: "Mend what war breaks.",
+        tagline: "Heal the wounded.",
         icon: "✚",
         accent: "#22d3ee",
         summary:
             "A support shinobi who keeps the village standing. Heal wounded and knocked-out allies for profession XP worth twice the share of HP you restore.",
         perks: [
             "Heal hospitalized allies in your village for XP",
-            "Per-target heal cooldown shrinks as you rank up — plus instant, free self-discharge from the hospital",
+            "Per-target heal cooldown shrinks as you rank up, and you can discharge yourself from the hospital instantly for free",
             "+50% XP for Raid-Assist heals (allies fresh from a fight)",
             "Rank 10: see & heal injured villagers anywhere in the world",
         ],
@@ -68,7 +68,7 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
     {
         id: "vanguard",
         name: "Vanguard",
-        tagline: "Lead the charge.",
+        tagline: "Fight on the front line.",
         icon: "⚔",
         accent: "#f97316",
         summary:
@@ -87,7 +87,7 @@ export const PROFESSION_INFO: ProfessionInfo[] = [
     {
         id: "petTamer",
         name: "Pet Tamer",
-        tagline: "Walk with beasts.",
+        tagline: "Fight beside your pets.",
         icon: "🐾",
         accent: "#84cc16",
         summary:

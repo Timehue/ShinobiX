@@ -176,7 +176,7 @@ export function BattleLogHistoryPanel({
             <div className="profile-page-header">
                 <div>
                     <h2>Battle Logs</h2>
-                    <p>Your recent fights — open one to re-read the full combat record.</p>
+                    <p>Your recent fights. Open one to read its full combat log.</p>
                 </div>
             </div>
 

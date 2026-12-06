@@ -73,7 +73,7 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
                 return;
             }
             if (r.status === 429) {
-                setError("Too many attempts — wait a few minutes and try again.");
+                setError("Too many attempts. Wait a few minutes and try again.");
                 return;
             }
             // Echo the server verbatim. Anything cleverer risks distinguishing
@@ -81,7 +81,7 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
             // the single message on that side.
             setError(data.error || "Could not recover this account.");
         } catch {
-            setError("Network error — please retry.");
+            setError("Network error. Please retry.");
         } finally {
             setBusy(false);
         }
@@ -94,14 +94,14 @@ export function AccountRecoveryForm({ initialName = "", onRecovered, onCancel, h
                 {replacement ? (
                     <>
                         <p className="start-hint">
-                            Your password is set. Here is your <strong>new</strong> recovery code — the
+                            Your password is set. Here is your <strong>new</strong> recovery code. The
                             one you just used is spent. Write this one down.
                         </p>
                         <output className="recovery-code-value">{replacement}</output>
                     </>
                 ) : (
                     <p className="start-hint">
-                        Your password is set. Generate a new recovery code from Settings — the one
+                        Your password is set. Generate a new recovery code from Settings. The one
                         you just used is spent.
                     </p>
                 )}

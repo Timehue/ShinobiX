@@ -50,7 +50,7 @@ test('live bracket readies a player and renders desktop and mobile without page 
     });
     await page.goto('/tournament-qa.html');
     await page.getByRole('button', { name: 'Ready for this round' }).click();
-    await expect(page.getByRole('button', { name: 'Ready — waiting for opponents' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Ready, waiting for opponents' })).toBeDisabled();
     await page.screenshot({ path: 'test-results/tournament-bracket-desktop.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: 'test-results/tournament-bracket-mobile.png', fullPage: true });

@@ -1229,7 +1229,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Lock contention/outage (failClosed) — receipts NOT placed, so
                 // the client can safely retry. 503 signals "transient, retry".
                 console.error('[pvp/claim-rewards] server credit failed', creditErr);
-                return res.status(503).json({ error: 'Could not record battle result — please retry.' });
+                return res.status(503).json({ error: 'Could not record battle result. Please retry.' });
             }
         }
 
@@ -1305,7 +1305,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // callers retain the historical casual fail-open behavior.
             if (completionVersion) {
                 console.error('[pvp/claim-rewards] completion reservation failed', reserveErr);
-                return res.status(503).json({ error: 'Could not reserve battle settlement — please retry.' });
+                return res.status(503).json({ error: 'Could not reserve battle settlement. Please retry.' });
             }
             console.error('[pvp/claim-rewards] reserve failed (legacy fail-open)', reserveErr);
             const finalSave = await kv.get<Record<string, unknown>>(`save:${playerName}`).catch(() => null);

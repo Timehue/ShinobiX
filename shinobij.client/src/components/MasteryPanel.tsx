@@ -17,12 +17,12 @@ import {
 // One-line "what is this path" blurbs for the read-about-it flavor.
 const PATH_BLURBS: Record<string, string> = {
     triage: "Heal faster and treat the whole ward at once.",
-    restoration: "Heal harder and cheaper — full-restore patients.",
+    restoration: "Bigger, cheaper heals that fully restore patients.",
     outreach: "Extend your care across the village, any sector.",
     reaver: "Wring more Honor Seals out of every win.",
-    quartermaster: "Spend Seals further — cheaper training & speedups.",
+    quartermaster: "Make Seals go further with cheaper training and speedups.",
     warden: "Stamina, AI hunting, and Seal-fueled grit.",
-    expeditioner: "Bigger expedition hauls — plus two more daily starts at the capstone.",
+    expeditioner: "Bigger expedition hauls, plus two more daily starts at the capstone.",
     "beast-handler": "A tougher, deadlier pet in PvE.",
     trainer: "Train pets faster and smarter.",
 };
@@ -73,13 +73,13 @@ export function MasteryPanel({ character, onVersionedCharacter, headquarters = f
         <section className="mastery-panel profession-mastery-panel" aria-labelledby="profession-mastery-heading" style={{ marginTop: 14 }}>
             {headquarters && <span className="ph-eyebrow">Beyond the tenth rank</span>}
             <div className="profession-mastery-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-                <h3 id="profession-mastery-heading" style={{ margin: 0 }}>{headquarters ? "Profession mastery" : `⭐ Mastery — Level ${level}/${MASTERY_MAX_LEVEL}`}</h3>
+                <h3 id="profession-mastery-heading" style={{ margin: 0 }}>{headquarters ? "Profession mastery" : `⭐ Mastery Level ${level}/${MASTERY_MAX_LEVEL}`}</h3>
                 <span style={{ color: available > 0 ? "var(--gold)" : "var(--text-dim)", fontWeight: 700 }}>
                     {available} point{available === 1 ? "" : "s"} to spend
                 </span>
             </div>
             <p className="hint" style={{ marginTop: 4 }}>
-                Earn profession XP past rank 10 to gain mastery points. Specialize down one path — you can't max them all. PvE &amp; utility only.
+                Earn profession XP past rank 10 to gain mastery points. You can't max every path, so pick one to specialize in. PvE &amp; utility only.
             </p>
             {level === 0 && spent === 0 && (
                 <p className="hint" style={{ color: "var(--text-dim)" }}>Reach rank 10 and keep earning profession XP to unlock your first mastery point.</p>

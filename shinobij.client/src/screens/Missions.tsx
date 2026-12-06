@@ -452,7 +452,7 @@ export function Missions({
                 const exploresLeft = Math.max(0, mission.exploreCount - exploreCount);
                 const raidsLeft = Math.max(0, raidReq - raidCount);
                 return alert(
-                    `The Mission Hall only logged ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""} for this contract, so it can't be paid yet. Your board has been corrected — explore Sector ${mission.targetSector} ${exploresLeft} more time(s)${raidsLeft > 0 ? ` and raid one of the other three villages ${raidsLeft} more time(s)` : ""} to finish it.`,
+                    `The Mission Hall only logged ${exploreCount}/${mission.exploreCount} sweeps${raidReq > 0 ? ` and ${raidCount}/${raidReq} village raids` : ""} for this contract, so it can't be paid yet. Your board has been corrected. Explore Sector ${mission.targetSector} ${exploresLeft} more time(s)${raidsLeft > 0 ? ` and raid one of the other three villages ${raidsLeft} more time(s)` : ""} to finish it.`,
                 );
             }
             return alert(claimReasonMessage(result.reason, result));
@@ -622,7 +622,7 @@ export function Missions({
                 <GrowthRewardGuide />
                 {pendingCombatClaims > 0 && (
                     <p className="mh-claim-banner" role="status">
-                        {pendingCombatClaims === 1 ? "1 mission is" : `${pendingCombatClaims} missions are`} cleared and waiting — tap the highlighted card{pendingCombatClaims === 1 ? "" : "s"} below to collect the reward.
+                        {pendingCombatClaims === 1 ? "1 mission is" : `${pendingCombatClaims} missions are`} cleared and waiting. Tap the highlighted card{pendingCombatClaims === 1 ? "" : "s"} below to collect the reward.
                     </p>
                 )}
                 <div className="mh-combat-grid">
@@ -808,7 +808,7 @@ export function Missions({
             {activeMissionTab === "wandering" && (
             <section className="mh-section">
                 <h3 className="mh-section-title">World Quests</h3>
-                <p className="hint">Quests you pick up out in the world. Wanderers and rift-seers <strong>roam the sectors</strong> — find a <strong>Wandering Sage</strong> (<GameArtIcon kind="scroll" size={14} />) on the World Map to continue or claim, or travel to a <strong>marked sector</strong> to enter a Hollow Gate rift. Epic boss stages start from the Sage's journal.</p>
+                <p className="hint">Quests you pick up out in the world. Wanderers and rift-seers <strong>roam the sectors</strong>. Find a <strong>Wandering Sage</strong> (<GameArtIcon kind="scroll" size={14} />) on the World Map to continue or claim, or travel to a <strong>marked sector</strong> to enter a Hollow Gate rift. Epic boss stages start from the Sage's journal.</p>
                 {!hasWanderingQuest && !activeRift && <p className="hint">You haven't taken any world quests yet. Look for a wanderer or a rift-seer out in the sectors and accept one.</p>}
                 {/* Quest lines: the long one-time quests that open the crossing (level 75 or higher). */}
                 {character.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><QuestLinesPanel playerName={character.name} mode="journal" sector={null} onVersionedCharacter={onVersionedCharacter} character={character} sharedImages={sharedImages} /></Suspense>}
@@ -842,7 +842,7 @@ export function Missions({
                             <div className="mh-fetch-progress-wrap">
                                 <div className="mh-fetch-progress-label">
                                     {isChoice
-                                        ? <span>A choice awaits — decide at a Wandering Sage.</span>
+                                        ? <span>You have a choice to make. Make it at a Wandering Sage.</span>
                                         : <span>{Math.min(got, wanderEpicStage.count)} / {wanderEpicStage.count} {metricLabel(metric)}</span>}
                                 </div>
                                 {!isChoice && <div className="mission-progress"><span style={{ width: `${pct}%` }} /></div>}
@@ -874,8 +874,8 @@ export function Missions({
                                 // Any quest-giving wanderer can settle the claim —
                                 // don't send the player hunting one specific NPC.
                                 const em = emissaryByQuestId(wanderBounty.id);
-                                const who = em ? `${em.name} — or any wandering sage —` : "any Wandering Sage";
-                                return done ? `Done — return to ${who} to claim your reward.` : `Return to ${who} once complete to claim.`;
+                                const who = em ? `${em.name} (or any wandering sage)` : "any Wandering Sage";
+                                return done ? `Done. Return to ${who} to claim your reward.` : `Return to ${who} once complete to claim.`;
                             })()}</span>
                         </div>
                     );

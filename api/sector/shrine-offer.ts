@@ -106,7 +106,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     if (actor.inBattle) return { ok: false, status: 409, error: 'You cannot make an offering mid-battle.' };
                 }
                 const ryo = Math.floor(Number(character.ryo ?? 0)) || 0;
-                if (ryo < amount) return { ok: false, status: 400, error: `Not enough ryo — you have ${ryo.toLocaleString()}.` };
+                if (ryo < amount) return { ok: false, status: 400, error: `Not enough ryo. You have ${ryo.toLocaleString()}.` };
                 return {
                     ok: true,
                     character: { ...character, ryo: ryo - amount },
@@ -132,7 +132,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(err.status).json({ ...err.details, error: err.message });
         }
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'The shrine is busy — please retry.', retryable: true });
+            return res.status(503).json({ error: 'The shrine is busy. Please retry.', retryable: true });
         }
         console.error('[sector/shrine-offer]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

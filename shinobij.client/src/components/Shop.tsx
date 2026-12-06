@@ -344,7 +344,7 @@ function ShopBase({
 
                                         {levelLocked
                                             ? <small style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#ef4444", fontWeight: "bold" }}><GameArtIcon kind="key" size={13} /> Lv.{effectiveItemLevelReq(item)} Required</small>
-                                            : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost})` : ""}{owned ? " — Owned" : ""}</small>
+                                            : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost})` : ""}{owned ? " (Owned)" : ""}</small>
                                         }
 
                                         {shopHoldCap(item) != null && (

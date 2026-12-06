@@ -549,7 +549,7 @@ export function CentralHub({
     // The confirm repeats the odds (shared/awakening-roll.ts) before the debit.
     async function awakeningPaidRoll(pick?: string) {
         if (character.fateShards < ONE_COST) {
-            setAwakeningMsg(`Error: Not enough Fate Shards — you need ${ONE_COST} to reroll your element.`);
+            setAwakeningMsg(`Error: Not enough Fate Shards. You need ${ONE_COST} to reroll your element.`);
             return;
         }
         if (awakeningRequestRef.current || ritualBusy) return;
@@ -575,7 +575,7 @@ export function CentralHub({
             return;
         }
         if (character.fateShards < BOTH_COST) {
-            setAwakeningMsg(`Error: Not enough Fate Shards — you need ${BOTH_COST} to reroll both elements.`);
+            setAwakeningMsg(`Error: Not enough Fate Shards. You need ${BOTH_COST} to reroll both elements.`);
             return;
         }
         if (awakeningRequestRef.current || ritualBusy) return;
@@ -590,7 +590,7 @@ export function CentralHub({
         if (awakeningRequestRef.current || ritualBusy) return;
         if (!resumeOnly && (character[materialKey] ?? 0) < cost) {
             const label = materialKey === "boneCharms" ? "Bone Charms" : materialKey === "auraStones" ? "Aura Stones" : "Mythic Seals";
-            setAwakeningMsg(`Error: Not enough ${label} — you need ${cost}.`);
+            setAwakeningMsg(`Error: Not enough ${label}. You need ${cost}.`);
             return;
         }
         awakeningRequestRef.current = true;
@@ -732,7 +732,7 @@ export function CentralHub({
             id: "city",
             eyebrow: "Navigate the capital",
             title: "City Districts",
-            description: "Competition, governance, trade, and contracts—the essential services of Central.",
+            description: "Arenas, the war council, the market and hunting contracts.",
             tone: "azure",
             options: [
                 {
@@ -772,9 +772,9 @@ export function CentralHub({
         },
         {
             id: "legacy",
-            eyebrow: "Shape your legend",
+            eyebrow: "Records and crafting",
             title: "Legacy & Craft",
-            description: "Study the world, awaken your nature, and turn hard-won materials into power.",
+            description: "Leaderboards, bloodline records, element awakening and crafting.",
             tone: "gold",
             options: [
                 {
@@ -783,7 +783,7 @@ export function CentralHub({
                     badge: "Leaderboards",
                     art: hallOfLegendsArt,
                     artPosition: "center 16%",
-                    text: "See the shinobi, clans, pets, streaks, and villages defining the current era.",
+                    text: "See the top shinobi, clans, pets, streaks and villages.",
                     action: () => setScreen("hallOfLegends"),
                 },
                 {
@@ -823,9 +823,9 @@ export function CentralHub({
         },
         {
             id: "frontier",
-            eyebrow: "Push beyond the gates",
+            eyebrow: "Harder challenges",
             title: "Trials & Expeditions",
-            description: "High-stakes destinations for companions, relic hunters, and veteran shinobi.",
+            description: "Pet battles, relic dungeons, world bosses and the Celestial Tower.",
             tone: "crimson",
             options: [
                 {
@@ -963,7 +963,7 @@ export function CentralHub({
                         <div className="central-war-copy">
                             {isPending ? (
                                 <>
-                                    <strong><GameArtIcon kind="warning" size={17} /> {character.village} vs {enemy} — War starts in {minsToWar} min</strong>
+                                    <strong><GameArtIcon kind="warning" size={17} /> {character.village} vs {enemy}: war starts in {minsToWar} min</strong>
                                     <div className="central-war-summary">
                                         Pre-war window. Rally your village, queue guards, gather pre-fight buffs. No HP can drop until the timer expires.
                                     </div>
@@ -1152,11 +1152,11 @@ export function CentralHub({
                     <Modal open={showArchives} onClose={() => setShowArchives(false)} bare ariaLabel="Ancient Archives" size="lg" className="central-dialog-shell central-dialog-shell--wide">
                         <div className="archives-panel">
                             <div className="archives-header">
-                                <h2><GiBookshelf style={HDR_ICON} />Ancient Archives — Bloodline Codex</h2>
+                                <h2><GiBookshelf style={HDR_ICON} />Ancient Archives: Bloodline Codex</h2>
                                 <button className="danger-button" onClick={() => setShowArchives(false)}>× Close</button>
                             </div>
                             <p className="archives-subtitle">
-                                {allBloodlines.length} bloodline{allBloodlines.length !== 1 ? "s" : ""} recorded — {starterSavedBloodlines.length} ancient, {allBloodlines.length - starterSavedBloodlines.length} custom
+                                {allBloodlines.length} bloodline{allBloodlines.length !== 1 ? "s" : ""} recorded: {starterSavedBloodlines.length} ancient, {allBloodlines.length - starterSavedBloodlines.length} custom
                             </p>
                             <div className="archives-grid">
                                 {allBloodlines.map((bl) => (
@@ -1431,14 +1431,14 @@ export function CentralHub({
                     // boosts the summoned pet in PvE and wears out after 20 summons.
                     ...petPveGear.map((gear) => ({
                         name: gear.name,
-                        desc: `Pet gear · 1× ${gear.name} (equip on a pet, PVE slot) — ${gear.desc}. Breaks after ${PET_PVE_DURABILITY} summons.`,
+                        desc: `Pet gear · 1× ${gear.name} (equip on a pet, PVE slot). ${gear.desc}. Breaks after ${PET_PVE_DURABILITY} summons.`,
                         itemId: gear.id,
                         per: 1,
                     })),
                     // Battle consumables — reactive single-use items (epic-tier craft).
                     ...petConsumables.map((cons) => ({
                         name: cons.name,
-                        desc: `Pet item · 1× ${cons.name} (equip on a pet, Consumable slot) — ${cons.desc} in pet battles. Single use.`,
+                        desc: `Pet item · 1× ${cons.name} (equip on a pet, Consumable slot). ${cons.desc} in pet battles. Single use.`,
                         itemId: cons.id,
                         per: 1,
                     })),
@@ -1563,14 +1563,14 @@ export function CentralHub({
                                                 {craftBusy
                                                     ? "Forging…"
                                                     : canCraftWithKeys
-                                                    ? `Forge — ${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys`
+                                                    ? `Forge (${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Dungeon Keys)`
                                                     : `Need ${HOLLOW_GATE_KEY_DUNGEON_KEY_COST} Keys (have ${dungeonKeyCount})`}
                                             </button>
                                             <button onClick={() => void craftHollowGateKeyWithFateShards()} disabled={!canCraftWithShards || craftBusy}>
                                                 {craftBusy
                                                     ? "Forging…"
                                                     : canCraftWithShards
-                                                    ? `Forge — ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards`
+                                                    ? `Forge (${HOLLOW_GATE_KEY_FATE_SHARD_COST} Fate Shards)`
                                                     : `Need ${HOLLOW_GATE_KEY_FATE_SHARD_COST} Shards (have ${fateShardCount})`}
                                             </button>
                                         </div>
@@ -1604,7 +1604,7 @@ export function CentralHub({
                                             {craftBusy
                                                 ? "Forging…"
                                                 : canForge
-                                                ? `Forge — ${FRAGMENTS_PER_RELIC} Fragments`
+                                                ? `Forge (${FRAGMENTS_PER_RELIC} Fragments)`
                                                 : `Need ${FRAGMENTS_PER_RELIC} Fragments (have ${fragmentCount})`}
                                         </button>
                                     </div>
@@ -1650,7 +1650,7 @@ export function CentralHub({
                                             {elementalCoreBusy
                                                 ? "Forging…"
                                                 : canForge
-                                                ? `Forge — ${ELEMENTAL_SHARDS_PER_CORE} Shards`
+                                                ? `Forge (${ELEMENTAL_SHARDS_PER_CORE} Shards)`
                                                 : `Need ${ELEMENTAL_SHARDS_PER_CORE} Shards (have ${shardCount})`}
                                         </button>
                                     </div>
@@ -1793,7 +1793,7 @@ export function CentralHub({
                             {crafterTab === "armor" && <>{materialsPanel}
                             <div className="cf-grid">
                                 {craftableArmor.length === 0 ? (
-                                    <p className="hint">No armor recipes available yet — add craftable armor items via the admin item creator.</p>
+                                    <p className="hint">No armor recipes yet. An admin can add craftable armor in the item creator.</p>
                                 ) : (
                                     craftableArmor.map((item) => {
                                         const ryo = craftRyoForRarity(item.rarity);
@@ -1840,7 +1840,7 @@ export function CentralHub({
                                     <div className="nw-forge">
                                         <div className="nw-head">
                                             <span className="nw-title"><GiBreastplate style={HDR_ICON} />Named Armor</span>
-                                            <small>Forge a one-of-a-kind armor piece — the finest armor in the world, above mythic. Each roll costs {NW_COST} Fate Shards plus apex materials, and every roll is yours to keep.</small>
+                                            <small>Forge a one-of-a-kind armor piece, a tier above mythic. Each roll costs {NW_COST} Fate Shards plus apex materials, and every roll is yours to keep.</small>
                                         </div>
 
                                         {/* Currency display — same pool as named weapons */}
@@ -1854,7 +1854,7 @@ export function CentralHub({
                                             </div>
                                             {namedForgeLocked && (
                                                 <div className="nw-total" style={{ color: "#ef4444", fontWeight: "bold" }}>
-                                                    <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} — you are Level {character.level}
+                                                    <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} (you are Level {character.level})
                                                 </div>
                                             )}
                                         </div>
@@ -1975,7 +1975,7 @@ export function CentralHub({
 
                                         {namedArmorRoll && !namedForgeAnimation && (
                                             <div className="nw-result nf-enter">
-                                                <div className="nw-label">Your last roll — kept in your inventory</div>
+                                                <div className="nw-label">Your last roll (kept in your inventory)</div>
                                                 <div className="nw-stats">
                                                     <div className="nw-stat"><span>Slot</span><strong>{NAMED_ARMOR_SLOTS.find(s => s.value === namedArmorRoll.slot)?.label}</strong></div>
                                                     {namedArmorRoll.slot !== "hand" && <div className="nw-stat"><span>Damage Reduction</span><strong>{Math.round(armorReductionForQuality(namedArmorRoll.armorQuality) * 100)}% ({namedArmorRoll.armorQuality})</strong></div>}
@@ -2005,7 +2005,7 @@ export function CentralHub({
                                     <div className="nw-forge">
                                         <div className="nw-head">
                                             <span className="nw-title"><GiCrossedSwords style={HDR_ICON} />Named Weapon</span>
-                                            <small>Forge a one-of-a-kind hand weapon — the finest weapon in the world, above mythic. Each roll costs {NW_COST} Fate Shards plus apex materials, and every roll is yours to keep.</small>
+                                            <small>Forge a one-of-a-kind hand weapon, a tier above mythic. Each roll costs {NW_COST} Fate Shards plus apex materials, and every roll is yours to keep.</small>
                                         </div>
 
                                         {/* Currency display */}
@@ -2019,7 +2019,7 @@ export function CentralHub({
                                             </div>
                                             {namedForgeLocked && (
                                                 <div className="nw-total" style={{ color: "#ef4444", fontWeight: "bold" }}>
-                                                    <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} — you are Level {character.level}
+                                                    <GameArtIcon kind="key" size={15} /> Unlocks at Level {NAMED_ITEM_LEVEL_REQ} (you are Level {character.level})
                                                 </div>
                                             )}
                                         </div>
@@ -2137,7 +2137,7 @@ export function CentralHub({
 
                                         {namedWeaponRoll && !namedForgeAnimation && (
                                             <div className="nw-result nf-enter">
-                                                <div className="nw-label">Your last roll — kept in your inventory</div>
+                                                <div className="nw-label">Your last roll (kept in your inventory)</div>
                                                 <div className="nw-stats">
                                                     <div className="nw-stat"><span>Damage EP</span><strong>{namedWeaponRoll.ep}</strong></div>
                                                     <div className="nw-stat"><span>AP Cost</span><strong>40</strong></div>

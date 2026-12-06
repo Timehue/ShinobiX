@@ -140,7 +140,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const now = Date.now();
             const remainingMs = Number(activeJutsuTraining.endsAt) - now;
             if (remainingMs <= 0) {
-                return refuse(char, { status: 400, body: { error: 'Your training is already complete — collect it instead.' } });
+                return refuse(char, { status: 400, body: { error: 'Your training is already complete. Collect it instead.' } });
             }
             const remainingMinutes = Math.ceil(remainingMs / 60_000);
             const blocksLeft = Math.ceil(remainingMinutes / MINUTES_PER_SEAL);
@@ -151,7 +151,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return refuse(char, { status: 403, body: { error: 'The free weekly speedup needs the Logistician mastery capstone.' } });
                 }
                 if (remainingMs < LOGISTICIAN_MIN_REMAINING_MS) {
-                    return refuse(char, { status: 400, body: { error: 'This lesson is nearly done — save your free weekly speedup for a longer one.' } });
+                    return refuse(char, { status: 400, body: { error: 'This lesson is nearly done. Save your free weekly speedup for a longer one.' } });
                 }
                 // Claim with a unique token, recorded BEFORE the write: if the write
                 // lands but its reply is lost (throws), the catch below can still
@@ -209,7 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return refuse(char, {
                     status: 400,
                     body: {
-                        error: `Only ${remainingMinutes} minute(s) of training left — buy fewer Seals.`,
+                        error: `Only ${remainingMinutes} minute(s) of training left. Buy fewer Seals.`,
                         remainingMinutes,
                         maxSeals: blocksLeft,
                     },

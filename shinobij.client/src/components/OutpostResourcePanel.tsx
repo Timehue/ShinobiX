@@ -27,21 +27,21 @@ const FISH_ART = '/items/gather-river-fish.svg';
 const PANEL = {
     mining: {
         label: 'Mining', art: '/scenes/story/cinematic/storywide/frostfang-old-quarry-camp-v1.webp', eyebrow: 'Mineral reconnaissance', tool: 'tool-basic-pickaxe',
-        subtitle: 'Read the fractures. Uncover the ore. Forge what comes next.', status: 'Basic site success', tone: 'gold',
+        subtitle: 'Break ore out of the rock seams and take it to the forge.', status: 'Basic site success', tone: 'gold',
         method: 'Veinbreaking · Read the seam', brief: 'Read the rock, place chakra seals, and release a controlled fracture. Reach each mineral pocket once; crossing fractures crush the ore.',
         appraisal: 'Ore appraisal', sites: 'Known mineral seams', tier: 'seams', directory: 'Mineral seam directory', travel: 'work the seam', yield: 'minerals',
         footArt: '/items/gather-ember-ore-v1.webp', footKicker: 'From seam to steel', footTitle: 'Supply the forge', footButton: 'Visit the Crafter in Central',
     },
     fishing: {
         label: 'Fishing', art: '/scenes/story/cinematic/storywide/moonshadow-canal-shrine-door-v1.webp', eyebrow: 'Waterside reconnaissance', tool: 'tool-basic-fishing-pole',
-        subtitle: 'Find stillness in the current. Bring the river’s bounty home.', status: 'Animation success', tone: 'azure',
+        subtitle: 'Catch river fish and bring them home for rations.', status: 'Animation success', tone: 'azure',
         method: 'Read the water', brief: 'Lead a swimming fish and release your tethered kunai. Three throws per attempt; misses scatter the shoal. Read each fish’s Fishing level: locked fish break free and end the attempt.',
         appraisal: 'Catch appraisal', sites: 'Known fishing waters', tier: 'waters', directory: 'Fishing water directory', travel: 'throw your kunai', yield: 'fish',
         footArt: FISH_ART, footKicker: 'From river to ration', footTitle: 'Provision your next journey', footButton: 'Visit the Cafeteria',
     },
     harvesting: {
         label: 'Harvesting', art: '/assets/harvesting/kama-meadow.webp', eyebrow: 'Wild meadows', tool: 'tool-basic-harvest-kama',
-        subtitle: 'Read the wind. Cut at the band. Leave the roots to grow again.', status: 'Basic site success', tone: 'gold',
+        subtitle: 'Cut wild stalks with your kama and leave the roots to grow back.', status: 'Basic site success', tone: 'gold',
         method: 'Kama reaping · Read the wind', brief: 'Five stalks sway in the meadow wind. You have three kama strokes: cut each stalk at its gold band in the calm between gusts. One stroke can take several stalks. Cut too low and you tear the roots.',
         appraisal: 'Harvest appraisal', sites: 'Wild meadows', tier: 'meadows', directory: 'Wild meadow directory', travel: '', yield: '',
         footArt: '/items/gather-heartwood-bark-v1.webp', footKicker: 'From meadow to workshop', footTitle: 'Supply the village', footButton: 'Visit the Crafter in Central',

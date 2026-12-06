@@ -81,7 +81,7 @@ const RECIPE_FOOD_NAME: Partial<Record<CookRecipeId, string>> = {
 /** Food, seasoning, cooking fuel and ryo, followed by the ration yield. */
 export function cookRecipeLine(recipe: CookRecipe): string {
     const days = RATION_DAYS_IN_WORDS[recipe.rations] ?? String(recipe.rations);
-    return `${recipe.materialCount ? `${recipe.materialCount} ` : ''}${cookMaterialChoiceName(recipe)}, ${recipe.herbs} Field Herb${recipe.herbs === 1 ? '' : 's'}, ${recipe.fuel} Heartwood Bark for fuel (or Ember Ore / Ember Scale) and ${recipe.ryo} ryo — ${days} days of ${RECIPE_FOOD_NAME[recipe.id] ?? "rations"}.`;
+    return `${recipe.materialCount ? `${recipe.materialCount} ` : ''}${cookMaterialChoiceName(recipe)}, ${recipe.herbs} Field Herb${recipe.herbs === 1 ? '' : 's'}, ${recipe.fuel} Heartwood Bark for fuel (or Ember Ore / Ember Scale) and ${recipe.ryo} ryo for ${days} days of ${RECIPE_FOOD_NAME[recipe.id] ?? "rations"}.`;
 }
 
 type OwnedShape = { inventory?: string[]; itemStacks?: { itemId: string; count: number }[] };

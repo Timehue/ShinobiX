@@ -202,7 +202,7 @@ test('a pet replay outage offers a retry and preserves the recorded result', asy
     await expect(page.getByRole('alert')).toContainText('Temporary replay outage');
     await page.getByRole('button', { name: 'Retry loading replay' }).click();
     await expect(page.getByText('This battle cannot be replayed, but its result is recorded above.')).toBeVisible();
-    await expect(page.getByText('Your pets took the battle — the enemy clan takes damage!')).toBeVisible();
+    await expect(page.getByText('Your pets won the battle. The enemy clan takes damage!')).toBeVisible();
     expect(watches).toBe(2);
 });
 

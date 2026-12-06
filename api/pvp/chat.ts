@@ -108,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // while the 2-hour chat key lives on) is NOT an error — it
                 // legitimately resolves to 'spectator'.
                 console.error('[pvp/chat] session lookup failed', err);
-                return res.status(503).json({ error: 'Could not verify battle role — please retry.' });
+                return res.status(503).json({ error: 'Could not verify battle role. Please retry.' });
             }
             if (session) {
                 const p1Norm = safeName(String(session.p1?.name ?? ''));

@@ -258,7 +258,7 @@ test("Story Hall surfaces a durable report conflict instead of silently blocking
 });
 
 test("Living Chronicle owns the moved progression spine and shared-world records", () => {
-    assert.match(livingChronicleSource, /ONE JOURNEY · FOUR FORMS OF PROOF/);
+    assert.match(livingChronicleSource, /HOW THE RECORD WORKS/);
     assert.match(livingChronicleSource, /YOUR DEEDS/);
     assert.match(livingChronicleSource, /VILLAGE RECORD/);
     assert.match(livingChronicleSource, /CLAN RECORD/);

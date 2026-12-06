@@ -291,7 +291,7 @@ function Hospital({ town, character: committedCharacter, updateCharacter, setScr
                 eyebrow={`${town ? character.clan : character.village} · Medical Quarter`}
                 title={town ? "Clan Town Hospital" : "Village Hospital"}
                 backLabel={town ? "Return to clan town" : undefined}
-                description="A quiet ward for recovery, triage, and the village healer corps."
+                description="Injured shinobi recover here, and village Healers treat them."
                 onBack={() => setScreen("village")}
                 metrics={[
                     { label: "Current HP", value: `${character.hp.toLocaleString()} / ${character.maxHp.toLocaleString()}`, tone: hpPercent >= 75 ? "good" : "warning" },

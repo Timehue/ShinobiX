@@ -492,8 +492,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // telling them nothing.
                     const inMin = (from: number) => Math.max(1, Math.ceil((GARRISON_UNLOCK_IDLE_MS - (now - from)) / 60_000));
                     const error = sectorWarGarrisonIdle(contest, now)
-                        ? `The garrison is still re-forming — you can fight it again in ${inMin(lastGarrisonBattleAt(contest))} min.`
-                        : `The defence is still contesting this sector — the garrison can be fought in ${inMin(Math.max(contest.lastLiveBattleAt ?? 0, contest.startedAt))} min if no defender answers.`;
+                        ? `The garrison is still re-forming. You can fight it again in ${inMin(lastGarrisonBattleAt(contest))} min.`
+                        : `The defence is still contesting this sector. The garrison can be fought in ${inMin(Math.max(contest.lastLiveBattleAt ?? 0, contest.startedAt))} min if no defender answers.`;
                     return { status: 409 as const, body: { error } };
                 }
                 const pet = await sealPlayerPet(me, String(body?.petId ?? ''));
@@ -625,7 +625,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(503).json({ error: 'Battle reward eligibility is temporarily unavailable. Try again in a moment.' });
         }
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'That pet duel is busy right now — try again in a moment.' });
+            return res.status(503).json({ error: 'That pet duel is busy right now. Try again in a moment.' });
         }
         console.error('[village/sector-pet]', err);
         return res.status(500).json({ error: 'Internal server error.' });

@@ -206,7 +206,7 @@ async function doEngage(req: VercelRequest, res: VercelResponse, identity: Ident
     // A player a merc just fought is off-limits for 15 min — clean message before
     // we try to spend one (deploy* also re-checks this atomically).
     if (await isMercTargetOnCooldown(playerName, now)) {
-        return res.status(429).json({ error: 'You just fought off a mercenary — they keep their distance for a few minutes.' });
+        return res.status(429).json({ error: 'You just fought off a mercenary. They keep their distance for a few minutes.' });
     }
 
     // Re-derive the bands actually roaming this sector for the caller and match the

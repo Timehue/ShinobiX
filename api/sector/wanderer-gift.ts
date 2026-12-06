@@ -189,7 +189,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(out.status).json(out.body);
     } catch (err) {
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {
-            return res.status(503).json({ error: 'Could not grant the gift — please retry.' });
+            return res.status(503).json({ error: 'Could not grant the gift. Please retry.' });
         }
         console.error('[sector/wanderer-gift]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });

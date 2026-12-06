@@ -101,7 +101,7 @@ describe("explore pre-flight against a depleted sector", () => {
     });
 
     it("names the refill and points somewhere else to go", () => {
-        assert.match(SECTOR_DEPLETED_MESSAGE, /^Picked clean — /u);
+        assert.match(SECTOR_DEPLETED_MESSAGE, /^Picked clean\. /u);
         assert.match(SECTOR_DEPLETED_MESSAGE, /midnight UTC/u);
         assert.match(SECTOR_DEPLETED_MESSAGE, /other sectors are still rich/u);
     });

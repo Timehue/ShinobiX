@@ -151,7 +151,7 @@ export function canDeclareChallenge(input: DeclareInput): DeclareResult {
     if (!personal.ok) return personal;
     if (challengerRyo < KAGE_DECLARE_RYO_COST) return { ok: false, reason: `Challenging costs ${KAGE_DECLARE_RYO_COST.toLocaleString()} ryo.` };
     if (state.challenge) return { ok: false, reason: 'There is already an active Kage challenge in this village.' };
-    if (state.postDefenseGraceUntil && now < state.postDefenseGraceUntil) return { ok: false, reason: 'The Kage just took (or defended) the seat — challenges are on a brief cooldown.' };
+    if (state.postDefenseGraceUntil && now < state.postDefenseGraceUntil) return { ok: false, reason: 'The Kage just took (or defended) the seat, so challenges are on a brief cooldown.' };
     const cd = state.challengerCooldowns?.[lower(challengerName)] ?? 0;
     if (cd && now < cd) return { ok: false, reason: 'You are on cooldown from a recent Kage challenge.' };
     return { ok: true };
@@ -275,7 +275,7 @@ export function resolveDuelDecision(opts: {
     const { challenge } = opts;
     if (!challenge) return { kind: 'reject', status: 409, error: 'There is no active challenge to settle.' };
     if (challenge.status !== 'accepted') {
-        return { kind: 'reject', status: 409, error: 'The Kage has not accepted this challenge — it settles via the forfeit clock, not an unrelated duel.' };
+        return { kind: 'reject', status: 409, error: 'The Kage has not accepted this challenge. It settles on the forfeit clock, not through an unrelated duel.' };
     }
     if (opts.expectChallengeId && challenge.challengeId !== opts.expectChallengeId) {
         return { kind: 'reject', status: 409, error: 'That duel belongs to a superseded challenge.' };

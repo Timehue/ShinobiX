@@ -31,7 +31,7 @@ export function SaveErrorBanner({ visible }: { visible: SaveBlockedState }) {
         >
             <img src="/ui/icon-96/warning.webp" alt="" aria-hidden="true" width={16} height={16} decoding="async" style={{ width: 16, height: 16, objectFit: "contain", verticalAlign: "middle", marginRight: 6 }} />{visible === SAVE_REFRESH_REQUIRED
                 ? `Couldn't save your progress. ${SAVE_REFRESH_REQUIRED_MESSAGE}`
-                : <>Couldn't save your progress — recent changes are only in this tab. Check your connection and keep playing; saving retries automatically. Do <strong>not</strong> refresh or close the tab until this clears, or those changes are lost.</>}
+                : <>Couldn't save your progress. Recent changes are only in this tab. Check your connection and keep playing; saving retries automatically. Do <strong>not</strong> refresh or close the tab until this clears, or those changes are lost.</>}
         </div>
     );
 }

@@ -98,7 +98,7 @@ test("a revealed sector with no owner village says so instead of dropping the ro
             structuresLabel: null,
         },
     });
-    assert.match(html, /No owner village — no structures to reveal\./);
+    assert.match(html, /No village owns this sector, so there are no structures to reveal\./);
     assert.doesNotMatch(html, /sector-intel-alert/, "a quiet garrison is not an alarm");
     assert.match(html, /is-traveling">Scouted · 140 pts</);
 });

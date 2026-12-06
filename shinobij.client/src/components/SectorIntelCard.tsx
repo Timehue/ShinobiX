@@ -33,7 +33,7 @@ export function SectorIntelCard({ intel }: { intel: SectorIntelPlateView }) {
                             <p className="sector-owner-line"><strong>Pool</strong><span>{intel.reveal.poolLine}</span></p>
                             {intel.reveal.structuresLabel
                                 ? <p className="sector-guard-list"><strong>Structures</strong><span>{intel.reveal.structuresLabel}</span></p>
-                                : <p className="sector-empty-note">No owner village — no structures to reveal.</p>}
+                                : <p className="sector-empty-note">No village owns this sector, so there are no structures to reveal.</p>}
                             {intel.expiryLabel && <p className="sector-intel-expiry">{intel.expiryLabel}</p>}
                             {intel.payoffLines.length > 0 && (
                                 <div className="sector-intel-payoff">

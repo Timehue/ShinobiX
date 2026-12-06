@@ -76,7 +76,7 @@ describe('sector-war declaration faults', () => {
 
     it('keeps the ordinary retryable 503s as they were — they are not faults', () => {
         const bodies = inlineErrorBodies(source);
-        assert.ok(bodies.includes('That sector is busy right now — try again in a moment.'));
-        assert.ok(bodies.includes('Sector-war funding is settling — try again.'));
+        assert.ok(bodies.includes('That sector is busy right now. Try again in a moment.'));
+        assert.ok(bodies.includes('Sector-war funding is still settling. Try again.'));
     });
 });

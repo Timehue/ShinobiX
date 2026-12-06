@@ -40,7 +40,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
             <h2 id="presentation-heading">Story presentation</h2>
             <label htmlFor="settings-reader">Visual novel reader</label>
             <select id="settings-reader" data-gamepad-horizontal-select="true" value={reader} onChange={e => { const mode = e.target.value as ReaderMode; setReader(mode); setReaderMode(mode); }}>
-                <option value="cinematic">Cinematic (recommended)</option><option value="classic">Classic — simple reader</option>
+                <option value="cinematic">Cinematic (recommended)</option><option value="classic">Classic (simple reader)</option>
             </select>
             <p className="settings-controller-hint" aria-hidden="true">Controller: D-pad up/down moves between settings; left/right changes choices or volume; A activates a toggle.</p>
             <p className="hint">Cinematic brings scenes to life. Classic uses a compact layout. Your story progress and choices stay the same.</p>
@@ -79,7 +79,7 @@ export function Settings({ character, onVersionedCharacter, onDelete }: {
                 </select>
             </>}
             {modelsLive && <label className="settings-check"><input type="checkbox" checked={!worldArt}
-                onChange={event => saveWorldAvatar2d(event.target.checked)} />2D/3D avatar — use lightweight standing figures</label>}
+                onChange={event => saveWorldAvatar2d(event.target.checked)} />2D/3D avatar: use lightweight standing figures</label>}
         </section>
         <IphoneInstallGuide />
         <CombatHotkeySettings key={character.name} player={character.name} />

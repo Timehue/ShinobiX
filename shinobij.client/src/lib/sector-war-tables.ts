@@ -138,7 +138,7 @@ export function sectorPetWaiting(session: SectorPetView, me: string): { headline
 
 export function sectorPetBanner(session: SectorPetView, me: string): string {
     const side = petSideOf(session, me);
-    const verdict = session.winner === "draw" ? "The pet duel ended in a draw — the sector holds."
+    const verdict = session.winner === "draw" ? "The pet duel ended in a draw, so the sector holds."
         : side && session.winner === side ? "Your pet won the sector duel!"
             : side ? "Your pet was defeated."
                 : `${session.winner === "p1" ? session.attackerVillage : session.defenderVillage} took the duel.`;

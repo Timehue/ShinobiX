@@ -364,7 +364,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 return res.status(400).json({ error: `Target is not hospitalized. World-wide healing unlocks at Rank ${HEALER_WORLDWIDE_RANK}.` });
             }
             if (!targetInjured) {
-                return res.status(400).json({ error: 'Target is at full HP — nothing to heal.' });
+                return res.status(400).json({ error: 'Target is at full HP. There is nothing to heal.' });
             }
         }
 

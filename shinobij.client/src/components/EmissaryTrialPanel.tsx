@@ -132,7 +132,7 @@ export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter 
             {trial ? (
                 <>
                     <p style={{ fontSize: ".78rem", fontWeight: 700, margin: "0 0 6px", color: "var(--slate-200)" }}>
-                        {KIND_NAMES[trial.kind] ?? "Legacy Trial"} — attempt {trial.attempt}
+                        {KIND_NAMES[trial.kind] ?? "Legacy Trial"}, attempt {trial.attempt}
                     </p>
                     {trial.objectives.map(o => (
                         <div key={o.stat} style={{ fontSize: ".73rem", color: o.done ? "var(--green-300)" : "var(--slate-300)", marginBottom: 8 }}>

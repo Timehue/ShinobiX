@@ -157,7 +157,7 @@ function elementMatchup(el?: string): { strong?: JutsuElement; weak?: JutsuEleme
 // the matchup at a glance instead of memorising the chakra wheel.
 function MatchupHint({ element }: { element?: string }) {
     if (!element || element === "None") {
-        return <p className="pet-matchup-hint neutral">◇ Neutral element — no elemental edge or weakness.</p>;
+        return <p className="pet-matchup-hint neutral">◇ Neutral element: no elemental edge or weakness.</p>;
     }
     const { strong, weak } = elementMatchup(element);
     return (
@@ -186,12 +186,12 @@ function BattlePlan({ pets, size }: { pets: Pet[]; size: number }) {
     }
     const avg = pets.length ? Math.round(levelSum / pets.length) : 0;
     const balanced = pets.length > 0 && counts.defender > 0 && counts.sage > 0 && counts.tracker > 0 && counts.assassin > 0;
-    const hint = !pets.length ? "Pick your squad below — your role coverage shows up here."
-        : counts.defender === 0 ? "No Defender — add one to hold the front line and soak hits."
-        : counts.sage === 0 ? "No Sage — without a healer your squad has no sustain."
-        : counts.tracker === 0 ? "No Tracker — you have no ranged pressure to chip from afar."
-        : counts.assassin === 0 ? "No Assassin — add burst to finish low targets."
-        : "Balanced squad — all four roles covered. Strong all-round comp!";
+    const hint = !pets.length ? "Pick your squad below to see its role coverage here."
+        : counts.defender === 0 ? "No Defender. Add one to hold the front line and soak hits."
+        : counts.sage === 0 ? "No Sage. Without a healer your squad can't recover."
+        : counts.tracker === 0 ? "No Tracker. You have no ranged attacker."
+        : counts.assassin === 0 ? "No Assassin. Add burst damage to finish low targets."
+        : "Balanced squad. All four roles are covered.";
     return (
         <div className="pet-pick-panel pet-battle-plan">
             <h4 className="bp-title"><GameArtIcon kind="mission" size={18} /> Battle Plan</h4>
@@ -216,7 +216,7 @@ function BattlePlan({ pets, size }: { pets: Pet[]; size: number }) {
             </div>
             <div className="bp-tips">
                 <div><GameArtIcon kind="crown" size={16} /> All eight pets fight at once, four a side. Win two clashes to take the Rite.</div>
-                <div><GameArtIcon kind="roleSage" size={16} /> Pets auto-fight by role — defenders tank, sages heal, trackers poke, assassins dive.</div>
+                <div><GameArtIcon kind="roleSage" size={16} /> Pets fight on their own by role: defenders tank, sages heal, trackers shoot from range and assassins dive in.</div>
                 <div>♜ The opening clash reveals all four of their positions. Use that read when you re-form.</div>
             </div>
         </div>
@@ -1493,7 +1493,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
         if (!battleSeal) {
             showBattleSetupIssue(
                 battleScope,
-                "This duel could not be loaded from the arena. Nothing was fought and no result is at risk — retry when the connection is stable.",
+                "This duel could not be loaded from the arena. Nothing was fought and no result is at risk. Retry when the connection is stable.",
                 () => { void startBattle(opponent); },
             );
             return;
@@ -1504,7 +1504,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
             // stops being true, rather than showing a fight nobody resolved.
             showBattleSetupIssue(
                 battleScope,
-                "This duel came back without its fight. Nothing was settled — retry when the connection is stable.",
+                "This duel came back without its fight. Nothing was settled. Retry when the connection is stable.",
                 () => { void startBattle(opponent); },
             );
             return;
@@ -1541,7 +1541,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 if (!playerScopeIsActive(battleScope)) return false;
                 const applied = applyPetBattleSettlement(data, battleScope, myPets.map((pet) => pet.id));
                 if (applied && data.capped) {
-                    setBattleLog(["Daily Pet Colosseum reward cap reached — further wins today earn no ryo and add no win credit."]);
+                    setBattleLog(["Daily Pet Colosseum reward cap reached. More wins today earn no ryo and add no win credit."]);
                 }
                 return applied;
             },
@@ -1906,7 +1906,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                 <div className="pet-arena-section-title">
                     <span>Official circuits</span>
                     <h2 id="pet-arena-circuits-title">Choose a fight contract</h2>
-                    <p>Face a player, chase the daily purse, or drill for free—all three use the full command combat system.</p>
+                    <p>Fight a player, play for the daily purse, or practice for free. All three use the same command combat.</p>
                 </div>
                 <div className="pet-arena-destination-grid">
                     {!isHollowGate ? (
@@ -2005,7 +2005,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                 <div className="pet-arena-tips">
                                     <div><GameArtIcon kind="attack" size={17} /> Sparring is unrated and uses the companions you carry.</div>
                                     <div><GameArtIcon kind="petTamer" size={17} /> Build a four-pet squad with two active and two reserves.</div>
-                                    <div><GameArtIcon kind="roleDefender" size={17} /> Roles &amp; element edge decide close fights — check the matchup hint.</div>
+                                    <div><GameArtIcon kind="roleDefender" size={17} /> Roles and element edge decide close fights. Check the matchup hint.</div>
                                     <div><GameArtIcon kind="arena" size={17} /> Want a fight right now? The Colosseum matches you against the arena.</div>
                                 </div>
                                 {petChallengeMsg && <p className="hint" style={{ color: petChallengeMsg.startsWith("Success:") ? "var(--green-400)" : "var(--red-400)", marginTop: 6 }}>{petChallengeMsg}</p>}
@@ -2119,7 +2119,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                     return (
                                         <button key={pet.id} type="button"
                                             className={`pet-pick companion-card companion-card--select rarity-${pet.rarity}${sel ? " selected" : ""} ${petVisualVariantClass(pet)}`}
-                                            title={rm ? `${petDisplayName(pet)} — ${rm.label} (${subRole})` : petDisplayName(pet)}
+                                            title={rm ? `${petDisplayName(pet)}: ${rm.label} (${subRole})` : petDisplayName(pet)}
                                             aria-pressed={sel}
                                             disabled={atMax || locked}
                                             style={atMax ? { opacity: 0.45 } : undefined}
@@ -2143,7 +2143,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                             return (
                                 <div style={{ display: "grid", gap: "0.6rem" }}>
                                         <strong><GameArtIcon kind="attack" size={18} /> {pendingArenaResponse.fromName} challenged you to a 4v4!</strong>
-                                    <p className="hint" style={{ margin: 0 }}>Pick up to {size} pets, then accept — the match begins after a short countdown.</p>
+                                    <p className="hint" style={{ margin: 0 }}>Pick up to {size} pets, then accept. The match begins after a short countdown.</p>
                                     {available.length < size
                                         ? <p className="hint" style={{ color: "var(--gold-2)" }}>You need {size} available pets to accept this {size}v{size} challenge. You currently have {available.length}.</p>
                                         : <div className="pet-pick-panel">{pickGrid(respondPicks, setRespondPicks, size)}</div>}
@@ -2186,7 +2186,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                                 <div><span>VICTORY</span><strong>Best of three</strong><small>Win two clashes to win the match. Each clash is decided by pets still standing, then remaining HP.</small></div>
                                             </div>
                                             <p><span>♜ RE-FORM</span>Between clashes, you may move any pet to any open deployment cell.</p>
-                                            <p><span>◐ ELEMENTS</span>Type advantage matters, but the band is yours to build — bring whatever you think wins.</p>
+                                            <p><span>◐ ELEMENTS</span>Type advantage matters, but you can bring any pets you like.</p>
                                         </div>
 
                                         {/* The Rite's only pre-match decision here is WHO IS IN THE BAND;
@@ -2209,7 +2209,7 @@ export function PetArena({ character, updateCharacter, allServerPlayers, setScre
                                         </div>
 
                                         <div>
-                                            <p style={{ margin: 0, fontWeight: 600, fontSize: "0.85rem" }}>Your team ({tacticalPicks.length}/{tacticalSize}) — choose pets to add or remove</p>
+                                            <p style={{ margin: 0, fontWeight: 600, fontSize: "0.85rem" }}>Your team ({tacticalPicks.length}/{tacticalSize}): choose pets to add or remove</p>
                                             <div style={{ marginTop: 6 }}>
                                                 {available.length < tacticalSize
                                                     ? <p className="hint" style={{ color: "var(--gold-2)", margin: 0 }}>This 4v4 mode requires {tacticalSize} available pets. You currently have {available.length}; breeding and expedition assignments do not count until cleared.</p>

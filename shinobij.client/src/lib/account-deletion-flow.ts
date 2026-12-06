@@ -25,7 +25,7 @@ export async function requestAccountDeletion(
     // the credential path for a destructive action.
     const accountStatus = await refreshAccountStatus();
     if (!accountStatus || accountStatus.name !== accountKey(accountName)) {
-        alertPlayer("Couldn't verify this account's sign-in method. Nothing was deleted — check your connection and try again.");
+        alertPlayer("Couldn't verify this account's sign-in method. Nothing was deleted. Check your connection and try again.");
         return false;
     }
 

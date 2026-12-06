@@ -189,7 +189,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
     const showEarlyChapters = academyPathOpen && !hasGeninExamPassed && character.level < 20;
     if (showEarlyChapters) {
         const firstStepsRequirements: ObjectiveRequirement[] = [
-            { label: "Reach level 3", progress: character.level, target: 3, detail: "Train stats and run your dailies — every point levels you", goScreen: "training", goLabel: "Go train" },
+            { label: "Reach level 3", progress: character.level, target: 3, detail: "Train stats and run your dailies. Every point counts toward your level", goScreen: "training", goLabel: "Go train" },
             { label: "Win 3 AI battles", progress: totalAiKills, target: 3, detail: "AI victories count when the fight is settled; mission rewards are claimed separately", goScreen: "missions", goLabel: "Go combat" },
             { label: "Complete 3 missions", progress: totalMissionsCompleted, target: 3, detail: "Return to Mission Hall to claim rewards", goScreen: "missions", goLabel: "Go missions" },
             { label: "Gain 18 permanent stat points", progress: statsTrained, target: 18, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
@@ -299,7 +299,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                 { label: "Use Explore 100 times", progress: character.totalTilesExplored ?? 0, target: 100, goScreen: "worldMap", goLabel: "Open World Map" },
                 // Solo-clearable on a low-population server: founding your own clan
                 // satisfies this just as well as joining one — no invite needed (L-2).
-                { label: "Join or found a clan", progress: character.clan ? 1 : 0, target: 1, detail: character.clan ?? "Join one, or create your own at the Clan Hall — no invite needed", goScreen: "clan", goLabel: "Go clan" },
+                { label: "Join or found a clan", progress: character.clan ? 1 : 0, target: 1, detail: character.clan ?? "Join one, or create your own at the Clan Hall. No invite needed", goScreen: "clan", goLabel: "Go clan" },
                 { label: "Defeat Exam Proctor", progress: defeatedAiIds.includes("builtin-ai-exam-proctor") ? 1 : 0, target: 1, detail: examProctorExists ? "Level 25 arena AI" : "Exam Proctor missing", aiId: "builtin-ai-exam-proctor" },
             ],
         });

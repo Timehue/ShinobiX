@@ -101,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             sectors = await heldSectorsForVillage(village);
         } catch (e) {
             console.error('[village/claim-map-control] territory scan failed', safeLogValue(e));
-            return res.status(503).json({ error: 'Could not read territory — retry.' });
+            return res.status(503).json({ error: 'Could not read territory. Please retry.' });
         }
 
         if (sectors <= 0) {
@@ -180,7 +180,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             result = out;
         } catch (e) {
             console.error('[village/claim-map-control] credit failed', e);
-            return res.status(503).json({ error: 'Could not credit your map control reward — please retry.', ...villageTaxEcho(villageTax) });
+            return res.status(503).json({ error: 'Could not credit your map control reward. Please retry.', ...villageTaxEcho(villageTax) });
         }
 
         if (!result.alreadyClaimed) {

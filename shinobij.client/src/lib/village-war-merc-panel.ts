@@ -60,10 +60,10 @@ export function mercTreasuryRuleLine(ryoPerWr: number | undefined): string {
 
 /** The toast after a hire, naming both pools it spent. */
 export function mercHiredToast(tierName: string, warTitle: string, r: Pick<MercHireResult, "cost" | "treasuryRyo" | "replayed">): string {
-    if (r.replayed) return `That ${tierName} band was already hired — nothing more was spent.`;
+    if (r.replayed) return `That ${tierName} band was already hired. Nothing more was spent.`;
     const wr = Math.max(0, Number(r.cost) || 0).toLocaleString();
     const ryo = Math.max(0, Number(r.treasuryRyo) || 0);
-    return `${tierName} band hired for ${warTitle} — ${wr} WR${ryo > 0 ? ` and ${ryo.toLocaleString()} treasury ryo` : ""}.`;
+    return `${tierName} band hired for ${warTitle} for ${wr} WR${ryo > 0 ? ` and ${ryo.toLocaleString()} treasury ryo` : ""}.`;
 }
 
 export interface MercBandGroup {

@@ -98,7 +98,7 @@ export function firstPactCompanionCourtLines(
         ],
         "shared-reason": [
             `${first} watches you when Orin reads your reason aloud. ${second} watches the opposing gate instead.`,
-            `${third} stays near you while ${fourth} turns toward the opposing gate. The same reason did not make them wait alike.`,
+            `${third} stays near you while ${fourth} turns toward the opposing gate. Orin writes down both places.`,
         ],
         "kept-future": [
             `${first} and ${second} chose opposite sides of the starting line. Neither yielded the place first.`,
@@ -184,7 +184,7 @@ export function firstPactAftermathScene(
                 "One rejected muzzle hangs from a peg below Isu's bell rope. Its inventory tag is blank. Isu has tied the relief warden's refusal note through the buckle so the next detail must remove both.",
                 vowMoment(
                     `${first} backs toward the open street when the leather swings. ${second} stays beside Isu. She takes the muzzle down and leaves both ways clear.`,
-                    `${first} watches Isu's hands. ${second} watches the bell above them. They stay for the same work without fixing on the same danger.`,
+                    `${first} watches Isu's hands. ${second} watches the bell above them.`,
                     `${first} stops before the peg; ${second} passes under it. Isu moves the muzzle aside for the one who would not.`,
                     `${first} stops when the muzzle swings. Isu takes it down before she reaches for the rope.`,
                     "Isu takes down the muzzle and checks the relief note is still tied through its buckle.",
@@ -216,7 +216,7 @@ export function firstPactAftermathScene(
                 "Kaio lays the old pruning diagram on the path. A living branch crosses its straight ink border and holds three warm nests above the paper.",
                 vowMoment(
                     `${first} follows the shade beyond the path and comes back. ${second} waits under the branch. Kaio keeps the garden gate open.`,
-                    `${first} watches the nests while ${second} watches Kaio unfold the plan. They keep the same vigil from different sides.`,
+                    `${first} watches the nests while ${second} watches Kaio unfold the plan.`,
                     `${first} waits beneath the branch. ${second} chooses the far side of the path. Kaio marks both places outside the old line.`,
                     `${first} waits beneath the living branch. Kaio shifts the old diagram out of the drip from the nests.`,
                     "Kaio moves the old diagram out from under the nests and weighs its corners with four clean stones.",
@@ -232,7 +232,7 @@ export function firstPactAftermathScene(
                 "Pell has wedged both kennel gates open. Returned name boards hang at animal height; the impound tags lie face down in a wash basin.",
                 vowMoment(
                     `${first} takes the alley to the street, pauses, and comes back by the cedar. ${second} never leaves the yard. Pell closes neither gate.`,
-                    `${first} follows Pell toward the name boards while ${second} waits by the frightened animals. The work holds both of them.`,
+                    `${first} follows Pell toward the name boards while ${second} waits by the frightened animals.`,
                     `${first} takes the near alley. ${second} chooses the longer way around; Pell waits until they meet at the cedar.`,
                     `${first} tests the near alley while Pell sets the next returned name board at animal height.`,
                     "Pell sets the returned name boards in a dry row and leaves both alleys clear.",
@@ -248,7 +248,7 @@ export function firstPactAftermathScene(
                 "The assessor's transfer order has been folded under one short table leg. Above it, Sena has fixed the winner board to the cedar rail with every beast's chosen name still visible.",
                 vowMoment(
                     `${first} slips through the unlatched yard gate and returns when ready. ${second} stays at the rail. Sena counts neither choice against them.`,
-                    `${first} stays by the winner board while ${second} goes to the water pan. The same victory gives them different work.`,
+                    `${first} stays by the winner board while ${second} goes to the water pan.`,
                     `${first} stops at the rail. ${second} goes straight to the water pan. Sena leaves both names in the order they arrived.`,
                     `${first} chooses the cedar rail over the open stall. Sena leaves both spaces ready and checks a split hinge.`,
                     "Sena tests each stall latch, then leaves the yard gate open while she works.",

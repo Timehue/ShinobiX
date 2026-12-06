@@ -120,7 +120,7 @@ export async function strikeDownSleeper(opts: {
             r.seals ? `+${r.seals} Honor Seals` : "",
         ].filter(Boolean).join(", ") : "";
         alert(`You struck down ${r?.target ?? opponent.name}! They've been sent to the hospital.`
-            + (gains ? `\n${gains}` : (r && !r.rewardEligible ? "\n(No rewards — same household/device.)" : "")));
+            + (gains ? `\n${gains}` : (r && !r.rewardEligible ? "\n(No rewards: same household or device.)" : "")));
     } catch {
         alert("Could not reach the server. Try again.");
     }

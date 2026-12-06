@@ -134,7 +134,7 @@ export function ReportControl({
                 {status === "done" ? (
                     <div style={{ textAlign: "center" }}>
                         <p style={{ margin: "4px 0 16px", color: "#cdd5e3", lineHeight: 1.5 }}>
-                            Thanks — our moderation team will review this. Thank you for helping keep the community safe.
+                            Thanks, our moderation team will review this.
                         </p>
                         <button type="button" style={primaryBtn} onClick={close}>Close</button>
                     </div>

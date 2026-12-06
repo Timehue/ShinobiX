@@ -63,7 +63,7 @@ export function storesItemSignpost(itemId: string): StoresItemSignpost | null {
     if (id === RATION_ITEM_ID) {
         return {
             itemId: id,
-            line: "Donate these at the Town Hall — every pack becomes one ration in your village's stores.",
+            line: "Donate these at the Town Hall. Every pack becomes one ration in your village's stores.",
             actionLabel: "Donate at the Town Hall",
             screen: "townHall",
         };
@@ -72,7 +72,7 @@ export function storesItemSignpost(itemId: string): StoresItemSignpost | null {
     if (!recipe) return null;
     return {
         itemId: id,
-        line: `${isFuel(id) ? "Fuel for" : "Cooks into"} ${recipe.name} at the Noodle Den — ${recipe.rations} rations, ${recipe.ryo} ryo a batch.`,
+        line: `${isFuel(id) ? "Fuel for" : "Cooks into"} ${recipe.name} at the Noodle Den: ${recipe.rations} rations, ${recipe.ryo} ryo a batch.`,
         actionLabel: "Cook at the Noodle Den",
         screen: "cafeteria",
     };
@@ -153,8 +153,8 @@ export function villageSupplyCall(input: VillageSupplyCallInput): VillageSupplyC
         tone: "low",
         headline: `${village} is running short of rations.`,
         body: provisions > 0
-            ? `${provisions.toLocaleString()} rations left, and a siege eats ${WAR_RATIONS_PER_DAY} a day — ${GARRISON_RATIONS_PER_DAY} more for a fed garrison. Cook ration packs at the Noodle Den, then donate them at the Town Hall.`
-            : `The stores stand empty, and a siege eats ${WAR_RATIONS_PER_DAY} rations a day — ${GARRISON_RATIONS_PER_DAY} more for a fed garrison. Cook ration packs at the Noodle Den, then donate them at the Town Hall.`,
+            ? `${provisions.toLocaleString()} rations left, and a siege eats ${WAR_RATIONS_PER_DAY} a day, plus ${GARRISON_RATIONS_PER_DAY} more for a fed garrison. Cook ration packs at the Noodle Den, then donate them at the Town Hall.`
+            : `The stores stand empty, and a siege eats ${WAR_RATIONS_PER_DAY} rations a day, plus ${GARRISON_RATIONS_PER_DAY} more for a fed garrison. Cook ration packs at the Noodle Den, then donate them at the Town Hall.`,
         actionLabel: "Cook rations at the Noodle Den",
         screen: "cafeteria",
     };
@@ -193,14 +193,14 @@ export function intelPayoffLines(tier: IntelTier, thresholds: IntelThresholds): 
     }
     if (tier === "mapped") {
         return [
-            `Mapped — your Kage's war declare here costs at most ${wr(mappedCost)} instead of ${wr(full)}, ${wr(full - mappedCost)} saved.`,
+            `Mapped: your Kage's war declare here costs at most ${wr(mappedCost)} instead of ${wr(full)}, ${wr(full - mappedCost)} saved.`,
             `At ${pts(thresholds.infiltrated)} intel it is Infiltrated, and the declare costs at most ${wr(infiltratedCost)}.`,
         ];
     }
     if (tier === "infiltrated") {
         return [
-            `Infiltrated — your Kage's war declare here costs at most ${wr(infiltratedCost)} instead of ${wr(full)}, ${wr(full - infiltratedCost)} saved.`,
-            `There is no higher tier — but intel goes cold ${INTEL_TTL_DAYS} days after your village's last find here, so keep working this sector to hold it.`,
+            `Infiltrated: your Kage's war declare here costs at most ${wr(infiltratedCost)} instead of ${wr(full)}, ${wr(full - infiltratedCost)} saved.`,
+            `There is no higher tier, but intel goes cold ${INTEL_TTL_DAYS} days after your village's last find here, so keep working this sector to hold it.`,
         ];
     }
     return [];
@@ -221,7 +221,7 @@ export function intelPayoffLines(tier: IntelTier, thresholds: IntelThresholds): 
  *  a player mistakes it for a receipt. */
 export function storesLedgerScopeLine(village: string): string {
     const name = String(village ?? "").trim() || "your village";
-    return `What the village spends out of the stores — a donation is never logged here, it lands in the Provisions and Materials rows above. An unfed war costs your side its fortifications, and provisions are how ${name} keeps a siege standing.`;
+    return `What the village spends out of the stores (a donation is never logged here; it lands in the Provisions and Materials rows above). An unfed war costs your side its fortifications, and provisions are how ${name} keeps a siege standing.`;
 }
 
 /**
@@ -235,7 +235,7 @@ export function storesLedgerEmptyLine(input: { provisions: number; materialPoint
     const held: string[] = [];
     if (rations > 0) held.push(`${rations.toLocaleString()} rations`);
     if (materials > 0) held.push(`${materials.toLocaleString()} materials`);
-    const scope = "Nothing spent yet. This log records what the village draws OUT of the stores — spoilage, siege rations, garrison feed, depot conversions and structure builds.";
+    const scope = "Nothing spent yet. This log records what the village draws OUT of the stores: spoilage, siege rations, garrison feed, depot conversions and structure builds.";
     return held.length
         ? `${scope} What has been donated is already counted above: ${held.join(" and ")} standing ready for the Kage.`
         : `${scope} Donations are not entries here; they show in the Provisions and Materials rows above.`;

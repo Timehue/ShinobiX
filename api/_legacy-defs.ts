@@ -189,7 +189,7 @@ const MYTHIC: LegacyDef[] = [
         // 'mythic' — the rarity stays hidden. Still a mythic-RARITY path.
         id: 'world-awakener', name: 'Legacy of the World Awakener', rarity: 'mythic', category: 'pve',
         title: 'World Awakener',
-        flavor: 'Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Rival villages agree on the name, which is rare enough.',
+        flavor: 'Great-beast hunt reports from eight seasons place this shinobi near the decisive strike. Even rival villages agree on the name.',
         reqs: [{"anyOf":[{"stat":"weeklyBossTop10","atLeast":8},{"stat":"clanBossOperations","atLeast":48},{"stat":"worldBossOperations","atLeast":48}],"weight":3},{"stat":"bossContribution","atLeast":1200000},{"anyOf":[{"stat":"eventCompletions","atLeast":15},{"stat":"professionActions","atLeast":120}]},{"stat":"pvpWins","atLeast":150},{"anyOf":[{"stat":"firstClears","atLeast":1},{"stat":"riftQuests","atLeast":30}]},{"stat":"warContribution","atLeast":100000}],
     },
     {
@@ -248,7 +248,7 @@ const LEGENDARY: LegacyDef[] = [
     },
     {
         id: 'blade-saint', name: 'Legacy of the Blade Saint', rarity: 'legendary', category: 'bukijutsu',
-        title: 'Blade Saint', flavor: 'Armorers who watched the bouts noted the same clean draw under ten different pressures. Practice made it reliable, not decorative.',
+        title: 'Blade Saint', flavor: 'Armorers who watched the bouts noted the same clean draw under ten different pressures. Practice made it reliable.',
         reqs: [{"stat":"bukijutsuKills","atLeast":700,"weight":2},{"stat":"bukijutsuDamage","atLeast":500000},{"anyOf":[{"stat":"sameRankWins","atLeast":50},{"stat":"craftsCompleted","atLeast":40}]}],
     },
     {

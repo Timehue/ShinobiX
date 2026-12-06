@@ -219,7 +219,7 @@ export function CentralAwakeningCinematic({
                 </span>
                 <h2 id="ca-title">{resolvedElements.length === 1 ? `${natureLabel} Release` : "Elemental Convergence"}</h2>
                 <div className="ca-rule" aria-hidden="true"><span /></div>
-                <p>{playerName ? `${playerName}'s new nature resonates.` : "A new nature resonates."}</p>
+                <p>{playerName ? `${playerName}'s chakra has a new nature.` : "Your chakra has a new nature."}</p>
                 <strong id="central-awakening-result">{natureLabel}</strong>
             </div>
 

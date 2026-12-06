@@ -64,7 +64,7 @@ export const MASTERY_TREES: Record<Profession, MasteryPath[]> = {
         { id: "restoration", name: "Restoration", nodes: [
             node("restoration", "heal-xp", "Diligent Care", "+6% heal XP per rank (faster Healer progression).", "healXpPct", 6),
             node("restoration", "heal-discharge", "Conservation", "-6% chakra cost of your heals per rank.", "healChakraCostPct", 6),
-            capstone("restoration", "full-recovery", "Full Recovery", "Removes the per-target heal cooldown — heal anyone, anytime."),
+            capstone("restoration", "full-recovery", "Full Recovery", "Removes the per-target heal cooldown, so you can heal anyone at any time."),
         ] },
         { id: "outreach", name: "Outreach", nodes: [
             node("outreach", "heal-support", "Wandering Medic", "+6% heal XP while supporting the village per rank.", "healXpPct", 6),

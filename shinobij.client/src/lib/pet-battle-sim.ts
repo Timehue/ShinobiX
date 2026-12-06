@@ -760,7 +760,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
     const faster = player.pet.speed >= enemy.pet.speed ? player : enemy;
     const logs: string[] = [
         `${player.pet.name} enters against ${enemy.owner}'s ${enemy.pet.name}.`,
-        `${faster.pet.name} is quicker on its feet — speed will decide who strikes first.`,
+        `${faster.pet.name} is quicker on its feet. Speed decides who strikes first.`,
     ];
     const frames: PetArenaFrame[] = [];
     let playerCombo = 0;
@@ -799,7 +799,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
     }
 
     // Pre-fight face-off frame
-    pushFrame(0, `${player.pet.name} vs ${enemy.pet.name} — FIGHT!`, "system", undefined, undefined, undefined, undefined, undefined, true);
+    pushFrame(0, `${player.pet.name} vs ${enemy.pet.name}. FIGHT!`, "system", undefined, undefined, undefined, undefined, undefined, true);
     pushFrame(0, logs[0], "system");
 
     function tick(fighter: PetBattleFighter): PetBattleFighter {
@@ -926,14 +926,14 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         // Stun: full skip, no choice. Decremented by tick() at round start
         // so a stun applied last round is still active this turn.
         if (actor.stunRounds > 0) {
-            const msg = `Round ${round}: ${actor.pet.name} is stunned — turn skipped.`;
+            const msg = `Round ${round}: ${actor.pet.name} is stunned. Turn skipped.`;
             logs.push(msg);
             pushFrame(round, msg, actorSide, "movelock");
             return [actor, target];
         }
         // Freeze: 50% chance to skip each round.
         if (actor.freezeRounds > 0 && rng() < 0.5) {
-            const msg = `Round ${round}: ${actor.pet.name} is frozen solid — turn skipped.`;
+            const msg = `Round ${round}: ${actor.pet.name} is frozen solid. Turn skipped.`;
             logs.push(msg);
             pushFrame(round, msg, actorSide, "movelock");
             return [actor, target];
@@ -1003,7 +1003,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             const evadeBonus = (target2.evadeRounds > 0 ? 0.25 : 0) + (target2.hasteRounds > 0 ? 0.12 : 0) - (target2.slowRounds > 0 ? 0.1 : 0);
             if (rng() < petEvadeChance(actor2, target2) + evadeBonus) {
                 if (actorSide === "player") playerCombo = 0; else enemyCombo = 0;
-                const msg = `Round ${round}: ${target2.pet.name} blurs out of reach — evades ${actor2.pet.name}'s attack!`;
+                const msg = `Round ${round}: ${target2.pet.name} blurs out of reach and evades ${actor2.pet.name}'s attack!`;
                 logs.push(msg);
                 pushFrame(round, msg, targetSide, kind, undefined, undefined, { actor: targetSide as "player" | "enemy", trait: "petEvade" });
                 return [actor2, target2];
@@ -1113,7 +1113,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             const sigMove: PetArenaFrame["signatureMove"] = (jutsuName && jutsuName === petSignatureJutsu(actor2.pet))
                 ? { name: jutsuName, petName: actor2.pet.name, side: actorSide as "player" | "enemy", flagship: actor2.pet.rarity === "mythic" }
                 : undefined;
-            const msg = `Round ${round}: ${actor2.pet.name}${jutsuName ? ` uses ${jutsuName}` : " basic attacks"} for ${damage} damage${crit ? " — CRITICAL HIT!" : ""}${elementNote ? ` ${elementNote}` : ""}${coverNote}${procNote}.`;
+            const msg = `Round ${round}: ${actor2.pet.name}${jutsuName ? ` uses ${jutsuName}` : " basic attacks"} for ${damage} damage${crit ? " (CRITICAL HIT!)" : ""}${elementNote ? ` ${elementNote}` : ""}${coverNote}${procNote}.`;
             logs.push(msg);
             if (actorSide === "player") { player = procActor; enemy = procTarget; } else { enemy = procActor; player = procTarget; }
             pushFrame(round, msg, actorSide, kind, damage, crit, traitFlash, currentCombo >= 3 ? currentCombo : undefined, undefined, undefined, sigMove);
@@ -1170,10 +1170,10 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         // attacking this turn. Each marks defensiveCd so it stays occasional.
         if (chosen === "guard" || chosen === "evade" || chosen === "focus" || chosen === "brace") {
             const setup: Record<string, Partial<PetBattleFighter> & { msg: string; kind: PetArenaFrame["actionKind"] }> = {
-                guard: { guardRounds: 1, msg: `${actor.pet.name} raises its guard — incoming damage cut.`,          kind: "barrier" },
+                guard: { guardRounds: 1, msg: `${actor.pet.name} raises its guard to cut incoming damage.`,          kind: "barrier" },
                 evade: { evadeRounds: 1, msg: `${actor.pet.name} reads the foe, ready to slip the next blow.`,        kind: "buff" },
-                focus: { focusReady: true, msg: `${actor.pet.name} focuses — its next strike will hit harder.`,       kind: "buff" },
-                brace: { braceRounds: 1, msg: `${actor.pet.name} braces — shrugging off knockback and crits.`,         kind: "absorb" },
+                focus: { focusReady: true, msg: `${actor.pet.name} focuses, and its next strike will hit harder.`,       kind: "buff" },
+                brace: { braceRounds: 1, msg: `${actor.pet.name} braces against knockback and crits.`,         kind: "absorb" },
             };
             const s = setup[chosen];
             const acted = { ...actor, ...s, defensiveCd: 3 } as PetBattleFighter;
@@ -1216,7 +1216,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 const woundCut = nextActor.woundRounds > 0 ? 0.5 : 1;
                 const healAmt = Math.max(1, Math.floor(jutsu.power * 0.6 * woundCut));
                 const healed  = { ...nextActor, hp: Math.min(nextActor.pet.hp, nextActor.hp + healAmt) };
-                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name}, restoring ${healAmt} HP${woundCut < 1 ? " (halved — wounded)" : ""}.`;
+                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name}, restoring ${healAmt} HP${woundCut < 1 ? " (halved by the wound)" : ""}.`;
                 logs.push(msg);
                 if (actorSide === "player") player = healed; else enemy = healed;
                 pushFrame(round, msg, actorSide, "heal");
@@ -1236,7 +1236,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             if (jutsu.kind === "movelock") {
                 const lockRounds = 2;
                 const locked = { ...target, moveLocked: target.moveLocked + lockRounds };
-                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name} — ${target.pet.name} is movement-locked for ${lockRounds} rounds!`;
+                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name}, and ${target.pet.name} is movement-locked for ${lockRounds} rounds!`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = locked; } else { enemy = nextActor; player = locked; }
                 pushFrame(round, msg, actorSide, "movelock");
@@ -1250,7 +1250,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 const defCut   = Math.max(1, Math.floor((jutsu.power / 5) * battlebornCut));
                 const weakened = { ...target, attackBuff: target.attackBuff - atkCut, defenseBuff: target.defenseBuff - defCut };
                 const battlebornNote = target.pet.trait === "Battleborn" ? " (Battleborn shrugs off half the debuff.)" : "";
-                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name} — ${target.pet.name} loses ${atkCut} ATK and ${defCut} DEF.${battlebornNote}`;
+                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name}, and ${target.pet.name} loses ${atkCut} ATK and ${defCut} DEF.${battlebornNote}`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = weakened; } else { enemy = nextActor; player = weakened; }
                 pushFrame(round, msg, actorSide, "debuff");
@@ -1285,7 +1285,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 const rounds  = 3;
                 const pct     = 0.35;
                 const absorbed = { ...nextActor, absorbRounds: rounds, absorbPercent: pct };
-                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name} — entering absorb stance for ${rounds} rounds (35% damage reduction)!`;
+                const msg = `Round ${round}: ${actor.pet.name} uses ${jutsu.name}, entering an absorb stance for ${rounds} rounds (35% damage reduction)!`;
                 logs.push(msg);
                 if (actorSide === "player") player = absorbed; else enemy = absorbed;
                 pushFrame(round, msg, actorSide, "absorb");
@@ -1298,7 +1298,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 const effectiveBurn = target.pet.trait === "Guardian" ? Math.max(1, Math.floor(burnDmg * 0.5)) : burnDmg;
                 const burnRoundsToApply = Math.max(1, jutsu.rounds ?? 3);
                 const burned = applyStatus(target, "burn", burnRoundsToApply, effectiveBurn);
-                const msg = `Round ${round}: ${actor.pet.name} burns ${target.pet.name} for ${effectiveBurn}/round (${burnRoundsToApply} rounds) — −2 ATK!${target.pet.trait === "Guardian" ? " (Guardian shrugs off half the burn.)" : ""}`;
+                const msg = `Round ${round}: ${actor.pet.name} burns ${target.pet.name} for ${effectiveBurn}/round (${burnRoundsToApply} rounds) and cuts 2 ATK!${target.pet.trait === "Guardian" ? " (Guardian shrugs off half the burn.)" : ""}`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = burned; } else { enemy = nextActor; player = burned; }
                 pushFrame(round, msg, actorSide, "dot");
@@ -1317,7 +1317,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 }
                 const freezeRoundsToApply = Math.max(1, jutsu.rounds ?? 2);
                 const frozen = applyStatus(target, "freeze", freezeRoundsToApply);
-                const msg = `Round ${round}: ${actor.pet.name} freezes ${target.pet.name} — 50% chance to skip turn for ${freezeRoundsToApply} round${freezeRoundsToApply === 1 ? "" : "s"}!`;
+                const msg = `Round ${round}: ${actor.pet.name} freezes ${target.pet.name}: 50% chance to skip a turn for ${freezeRoundsToApply} round${freezeRoundsToApply === 1 ? "" : "s"}!`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = frozen; } else { enemy = nextActor; player = frozen; }
                 pushFrame(round, msg, actorSide, "movelock");
@@ -1336,7 +1336,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 }
                 const confuseRoundsToApply = Math.max(1, jutsu.rounds ?? 2);
                 const confused = applyStatus(target, "confuse", confuseRoundsToApply);
-                const msg = `Round ${round}: ${actor.pet.name} confuses ${target.pet.name} — 50% chance to self-hit for ${confuseRoundsToApply} round${confuseRoundsToApply === 1 ? "" : "s"}!`;
+                const msg = `Round ${round}: ${actor.pet.name} confuses ${target.pet.name}: 50% chance to self-hit for ${confuseRoundsToApply} round${confuseRoundsToApply === 1 ? "" : "s"}!`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = confused; } else { enemy = nextActor; player = confused; }
                 pushFrame(round, msg, actorSide, "debuff");
@@ -1355,7 +1355,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                     return [nextActor, target];
                 }
                 const stunned = applyStatus(target, "stun", reduced);
-                const msg = `Round ${round}: ${actor.pet.name} stuns ${target.pet.name} — skips next ${reduced} turn(s)!`;
+                const msg = `Round ${round}: ${actor.pet.name} stuns ${target.pet.name}, who skips the next ${reduced} turn(s)!`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = stunned; } else { enemy = nextActor; player = stunned; }
                 pushFrame(round, msg, actorSide, "movelock");
@@ -1389,7 +1389,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                     attackBuff: damagedTarget.attackBuff - atkCut,
                     defenseBuff: damagedTarget.defenseBuff - defCut,
                 };
-                const msg = `Round ${round}: ${actor.pet.name} crushes ${target.pet.name} — strips ${atkCut} ATK / ${defCut} DEF.${battlebornNote}`;
+                const msg = `Round ${round}: ${actor.pet.name} crushes ${target.pet.name} and strips ${atkCut} ATK / ${defCut} DEF.${battlebornNote}`;
                 logs.push(msg);
                 if (actorSide === "player") { player = returnedActor; enemy = crushed; } else { enemy = returnedActor; player = crushed; }
                 pushFrame(round, msg, actorSide, "debuff");
@@ -1402,7 +1402,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
                 const wDmg = target.pet.trait === "Guardian" ? Math.max(1, Math.floor(baseW * 0.5)) : baseW;
                 const wRounds = Math.max(2, jutsu.rounds ?? 3);
                 const wounded = { ...target, woundRounds: Math.max(target.woundRounds, wRounds), woundDamage: Math.max(target.woundDamage, wDmg) };
-                const msg = `Round ${round}: ${actor.pet.name} wounds ${target.pet.name} — ${wDmg}/round and halved healing (${wRounds} rounds).`;
+                const msg = `Round ${round}: ${actor.pet.name} wounds ${target.pet.name}: ${wDmg}/round and halved healing (${wRounds} rounds).`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = wounded; } else { enemy = nextActor; player = wounded; }
                 pushFrame(round, msg, actorSide, "dot");
@@ -1411,7 +1411,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             if (jutsu.kind === "mark") {
                 const mRounds = Math.max(2, jutsu.rounds ?? 2);
                 const marked = { ...target, markedRounds: Math.max(target.markedRounds, mRounds) };
-                const msg = `Round ${round}: ${actor.pet.name} marks ${target.pet.name} — its next heavy hit bites deeper.`;
+                const msg = `Round ${round}: ${actor.pet.name} marks ${target.pet.name}, so the next heavy hit on it bites deeper.`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = marked; } else { enemy = nextActor; player = marked; }
                 pushFrame(round, msg, actorSide, "debuff");
@@ -1420,7 +1420,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             if (jutsu.kind === "slow") {
                 const sRounds = Math.max(1, jutsu.rounds ?? 2);
                 const slowed = { ...target, slowRounds: Math.max(target.slowRounds, sRounds) };
-                const msg = `Round ${round}: ${actor.pet.name} slows ${target.pet.name} — sluggish footing (${sRounds} rounds).`;
+                const msg = `Round ${round}: ${actor.pet.name} slows ${target.pet.name} for ${sRounds} rounds.`;
                 logs.push(msg);
                 if (actorSide === "player") { player = nextActor; enemy = slowed; } else { enemy = nextActor; player = slowed; }
                 pushFrame(round, msg, actorSide, "movelock");
@@ -1429,7 +1429,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             if (jutsu.kind === "haste") {
                 const hRounds = Math.max(1, jutsu.rounds ?? 2);
                 const hasted = { ...nextActor, hasteRounds: Math.max(nextActor.hasteRounds, hRounds) };
-                const msg = `Round ${round}: ${actor.pet.name} surges with haste — quicker and harder to pin (${hRounds} rounds).`;
+                const msg = `Round ${round}: ${actor.pet.name} surges with haste and is quicker and harder to pin for ${hRounds} rounds.`;
                 logs.push(msg);
                 if (actorSide === "player") player = hasted; else enemy = hasted;
                 pushFrame(round, msg, actorSide, "buff");
@@ -1551,7 +1551,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         if (player.dotRounds > 0) {
             const dotDmg = player.dotDamage;
             player = { ...player, hp: Math.max(0, player.hp - dotDmg), dotRounds: player.dotRounds - 1 };
-            const dotMsg = `Round ${round}: ${player.pet.name} writhes in poison — ${dotDmg} damage.`;
+            const dotMsg = `Round ${round}: ${player.pet.name} writhes in poison for ${dotDmg} damage.`;
             logs.push(dotMsg);
             pushFrame(round, dotMsg, "player", "dot", dotDmg);
             if (player.hp <= 0) break;
@@ -1559,7 +1559,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         if (enemy.dotRounds > 0) {
             const dotDmg = enemy.dotDamage;
             enemy = { ...enemy, hp: Math.max(0, enemy.hp - dotDmg), dotRounds: enemy.dotRounds - 1 };
-            const dotMsg = `Round ${round}: ${enemy.pet.name} writhes in poison — ${dotDmg} damage.`;
+            const dotMsg = `Round ${round}: ${enemy.pet.name} writhes in poison for ${dotDmg} damage.`;
             logs.push(dotMsg);
             pushFrame(round, dotMsg, "enemy", "dot", dotDmg);
             if (enemy.hp <= 0) break;
@@ -1608,8 +1608,8 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         // is the core payoff for investing in Speed: more turns = more pressure.
         const playerFlurry = rng() < petFlurryChance(player.pet.speed, enemy.pet.speed, player.pet.trait === "Swift");
         const enemyFlurry  = rng() < petFlurryChance(enemy.pet.speed, player.pet.speed, enemy.pet.trait === "Swift");
-        if (playerFlurry) { logs.push(`Round ${round}: ${player.pet.name} blurs into a flurry — bonus action!`); }
-        if (enemyFlurry)  { logs.push(`Round ${round}: ${enemy.pet.name} blurs into a flurry — bonus action!`); }
+        if (playerFlurry) { logs.push(`Round ${round}: ${player.pet.name} blurs into a flurry and gets a bonus action!`); }
+        if (enemyFlurry)  { logs.push(`Round ${round}: ${enemy.pet.name} blurs into a flurry and gets a bonus action!`); }
 
         if (playerFirst) {
             [player, enemy] = act(player, enemy, round);
@@ -1651,11 +1651,11 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
         const hgWard = (f: PetBattleFighter) => Math.max(2, Math.floor(Math.max(1, f.pet.hp || 0) * 0.08));
         if (player.hp > 0 && highGroundTiles.has(player.pos) && player.shieldHp < hgWard(player)) {
             player = { ...player, shieldHp: hgWard(player) };
-            logs.push(`Round ${round}: ${player.pet.name} holds the high ground — warded (${player.shieldHp}).`);
+            logs.push(`Round ${round}: ${player.pet.name} holds the high ground and gains a ward (${player.shieldHp}).`);
         }
         if (enemy.hp > 0 && highGroundTiles.has(enemy.pos) && enemy.shieldHp < hgWard(enemy)) {
             enemy = { ...enemy, shieldHp: hgWard(enemy) };
-            logs.push(`Round ${round}: ${enemy.pet.name} holds the high ground — warded (${enemy.shieldHp}).`);
+            logs.push(`Round ${round}: ${enemy.pet.name} holds the high ground and gains a ward (${enemy.shieldHp}).`);
         }
         // Power pickups — the nearest pet within reach (≤1 tile) of a shrine
         // claims a one-time attack surge + a small restore, then it's consumed.
@@ -1664,8 +1664,8 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
             const dp = player.hp > 0 ? tileDistance(player.pos, tile) : Infinity;
             const de = enemy.hp > 0 ? tileDistance(enemy.pos, tile) : Infinity;
             if (Math.min(dp, de) > 1) continue;
-            if (dp <= de) { player = claimSurge(player); logs.push(`Round ${round}: ${player.pet.name} claims a power shrine — empowered!`); }
-            else { enemy = claimSurge(enemy); logs.push(`Round ${round}: ${enemy.pet.name} claims a power shrine — empowered!`); }
+            if (dp <= de) { player = claimSurge(player); logs.push(`Round ${round}: ${player.pet.name} claims a power shrine and is empowered!`); }
+            else { enemy = claimSurge(enemy); logs.push(`Round ${round}: ${enemy.pet.name} claims a power shrine and is empowered!`); }
             pickups.delete(tile);
         }
         // Bush concealment — a pet ending the round in tall grass refreshes its
@@ -1703,7 +1703,7 @@ export function runPetArenaBattle(playerPetIn: Pet, opponentPetIn: Pet, opponent
     const finalMessage =
         result === "win" ? `${player.pet.name} wins the Pet Colosseum match.` :
         result === "loss" ? `${enemy.pet.name} wins the Pet Colosseum match.` :
-        `Draw — neither pet could finish the fight.`;
+        `Draw. Neither pet could finish the fight.`;
     logs.push(finalMessage);
     pushFrame(21, finalMessage, "system", "result");
     return { result, player, enemy, logs, frames, obstacles: [...obstacles], tiles: arenaTiles.tiles };
@@ -1900,8 +1900,8 @@ export function runPetArenaParty(
     if (livePlayer.length === 0 && liveEnemy.length === 0) {
         return { result: "draw", matches: [{ playerPet: null, opponentPet: null, result: "draw", playerHpRemaining: 0, enemyHpRemaining: 0, logs: ["Both sides forfeited."], frames: [], obstacles: [] }], playerWins: 0, opponentWins: 0, draws: 1, summaryLogs: ["Both sides forfeited."] };
     }
-    if (livePlayer.length === 0) return { result: "loss", matches: [{ playerPet: null, opponentPet: liveEnemy[0] ?? null, result: "forfeit-player", playerHpRemaining: 0, enemyHpRemaining: liveEnemy[0]?.hp ?? 0, logs: ["You fielded no pets — auto-loss."], frames: [], obstacles: [] }], playerWins: 0, opponentWins: liveEnemy.length, draws: 0, summaryLogs: ["You fielded no pets — auto-loss."] };
-    if (liveEnemy.length === 0) return { result: "win", matches: livePlayer.map(p => ({ playerPet: p, opponentPet: null, result: "forfeit-opponent" as const, playerHpRemaining: p.hp, enemyHpRemaining: 0, logs: [`${p.name} wins by forfeit.`], frames: [], obstacles: [] })), playerWins: liveEnemy.length === 0 ? livePlayer.length : 0, opponentWins: 0, draws: 0, summaryLogs: ["Opponent fielded no pets — auto-win."] };
+    if (livePlayer.length === 0) return { result: "loss", matches: [{ playerPet: null, opponentPet: liveEnemy[0] ?? null, result: "forfeit-player", playerHpRemaining: 0, enemyHpRemaining: liveEnemy[0]?.hp ?? 0, logs: ["You fielded no pets, so you lose."], frames: [], obstacles: [] }], playerWins: 0, opponentWins: liveEnemy.length, draws: 0, summaryLogs: ["You fielded no pets, so you lose."] };
+    if (liveEnemy.length === 0) return { result: "win", matches: livePlayer.map(p => ({ playerPet: p, opponentPet: null, result: "forfeit-opponent" as const, playerHpRemaining: p.hp, enemyHpRemaining: 0, logs: [`${p.name} wins by forfeit.`], frames: [], obstacles: [] })), playerWins: liveEnemy.length === 0 ? livePlayer.length : 0, opponentWins: 0, draws: 0, summaryLogs: ["Your opponent fielded no pets, so you win."] };
 
     // ── Init RNG, obstacles, fighters ─────────────────────────────
     const rng = seededPetBattleRandom(seed);
@@ -2020,8 +2020,8 @@ export function runPetArenaParty(
 
     // Pre-fight face-off frame. isPrefight=true so PetArenaBattlefield renders
     // the pet-prefight-overlay + 5s countdown in 2v2 PvP, matching the 1v1 path.
-    logs.push("2v2 party battle begins — all 4 pets on the field!");
-    pushPartyFrame(0, "2v2 — FIGHT!", "system", /*actionKind*/ undefined, /*damage*/ undefined, /*crit*/ undefined, /*traitFlash*/ undefined, /*combo*/ undefined, /*isKO*/ undefined, /*targetSlot*/ undefined, /*signatureMove*/ undefined, /*isPrefight*/ true);
+    logs.push("2v2 party battle begins with all 4 pets on the field!");
+    pushPartyFrame(0, "2v2. FIGHT!", "system", /*actionKind*/ undefined, /*damage*/ undefined, /*crit*/ undefined, /*traitFlash*/ undefined, /*combo*/ undefined, /*isKO*/ undefined, /*targetSlot*/ undefined, /*signatureMove*/ undefined, /*isPrefight*/ true);
 
     // ── Target selection ──────────────────────────────────────────
     // For damage / status: prefer lowest-HP opposing pet, weighted by
@@ -2172,13 +2172,13 @@ export function runPetArenaParty(
 
         // Pre-action status checks (stun / freeze / confuse).
         if (actor.stunRounds > 0) {
-            const msg = `Round ${round}: ${actor.pet.name} is stunned — turn skipped.`;
+            const msg = `Round ${round}: ${actor.pet.name} is stunned. Turn skipped.`;
             logs.push(msg);
             pushPartyFrame(round, msg, actorSlot, "movelock");
             return;
         }
         if (actor.freezeRounds > 0 && rng() < 0.5) {
-            const msg = `Round ${round}: ${actor.pet.name} is frozen solid — turn skipped.`;
+            const msg = `Round ${round}: ${actor.pet.name} is frozen solid. Turn skipped.`;
             logs.push(msg);
             pushPartyFrame(round, msg, actorSlot, "movelock");
             return;
@@ -2259,7 +2259,7 @@ export function runPetArenaParty(
             // Innate speed evasion — a faster defender slips the blow entirely.
             // Bush concealment (evadeRounds) adds +25%, matching the 1v1 engine.
             if (rng() < petEvadeChance(actor, damageTarget) + (damageTarget.evadeRounds > 0 ? 0.25 : 0)) {
-                const emsg = `Round ${round}: ${damageTarget.pet.name} blurs out of reach — evades ${actor.pet.name}'s attack!`;
+                const emsg = `Round ${round}: ${damageTarget.pet.name} blurs out of reach and evades ${actor.pet.name}'s attack!`;
                 logs.push(emsg);
                 pushPartyFrame(round, emsg, damageTargetSlot, "basic", undefined, false, { actor: isPlayerSlot(damageTargetSlot) ? "player" : "enemy", trait: "petEvade" }, undefined, false, damageTargetSlot);
                 return;
@@ -2305,7 +2305,7 @@ export function runPetArenaParty(
             const consFlashKey = post.flash ?? pre.flash;
             const basicFlash: PetArenaFrame["traitFlash"] = consFlashKey ? { actor: isPlayerSlot(damageTargetSlot) ? "player" : "enemy", trait: consFlashKey } : undefined;
             const elementNote = elementMult > 1 ? " Super effective!" : elementMult < 1 ? " Resisted." : "";
-            const msg = `Round ${round}: ${actor.pet.name} basic-attacks ${damageTarget.pet.name} for ${dmg} damage${crit ? " — CRITICAL HIT!" : ""}.${elementNote}${procNote}`;
+            const msg = `Round ${round}: ${actor.pet.name} basic-attacks ${damageTarget.pet.name} for ${dmg} damage${crit ? " (CRITICAL HIT!)" : ""}.${elementNote}${procNote}`;
             logs.push(msg);
             pushPartyFrame(round, msg, actorSlot, "basic", dmg, crit, basicFlash, undefined, fighters[damageTargetSlot]!.hp <= 0, damageTargetSlot);
             return;
@@ -2351,7 +2351,7 @@ export function runPetArenaParty(
             // Bush concealment (evadeRounds) adds +25%, matching the 1v1 evadeBonus.
             const evadeMod = (target.evadeRounds > 0 ? 0.25 : 0) + (target.hasteRounds > 0 ? 0.12 : 0) - (target.slowRounds > 0 ? 0.1 : 0);
             if (rng() < petEvadeChance(actor, target) + evadeMod) {
-                const msg = `Round ${round}: ${target.pet.name} blurs out of reach — evades ${actor.pet.name}'s ${jutsuName}!`;
+                const msg = `Round ${round}: ${target.pet.name} blurs out of reach and evades ${actor.pet.name}'s ${jutsuName}!`;
                 logs.push(msg);
                 pushPartyFrame(round, msg, targetSlot!, kind, undefined, undefined, { actor: isPlayerSlot(targetSlot!) ? "player" : "enemy", trait: "petEvade" }, undefined, undefined, targetSlot!);
                 return;
@@ -2388,7 +2388,7 @@ export function runPetArenaParty(
             }
             const elementNote = elementMult > 1 ? " Super effective!" : elementMult < 1 ? " Resisted." : "";
             const consNote = `${mitigateMult < 1 ? ` ${target.pet.name} blunts the blow!` : ""}${post.note}`;
-            const msg = `Round ${round}: ${actor.pet.name} uses ${jutsuName} on ${target.pet.name} for ${damage} damage${crit ? " — CRITICAL HIT!" : ""}.${elementNote}${consNote}`;
+            const msg = `Round ${round}: ${actor.pet.name} uses ${jutsuName} on ${target.pet.name} for ${damage} damage${crit ? " (CRITICAL HIT!)" : ""}.${elementNote}${consNote}`;
             logs.push(msg);
             const consFlashKey = post.flash ?? (mitigateMult < 1 ? "consumBlock" : undefined);
             const traitFlash: PetArenaFrame["traitFlash"] =
@@ -2577,7 +2577,7 @@ export function runPetArenaParty(
             case "mark": {
                 const mRounds = Math.max(2, chosen.rounds ?? 2);
                 fighters[targetSlot] = { ...target, markedRounds: Math.max(target.markedRounds, mRounds) };
-                const msg = `Round ${round}: ${actor.pet.name} marks ${target.pet.name} — its next heavy hit bites deeper.`;
+                const msg = `Round ${round}: ${actor.pet.name} marks ${target.pet.name}, so the next heavy hit on it bites deeper.`;
                 logs.push(msg);
                 pushPartyFrame(round, msg, actorSlot, "debuff", undefined, undefined, undefined, undefined, undefined, targetSlot);
                 return;
@@ -2655,7 +2655,7 @@ export function runPetArenaParty(
             const f = fighters[s]!;
             if (f.dotRounds > 0) {
                 fighters[s] = { ...f, hp: Math.max(0, f.hp - f.dotDamage), dotRounds: f.dotRounds - 1 };
-                pushPartyFrame(round, `${f.pet.name} writhes in poison — ${f.dotDamage} damage.`, s, "dot", f.dotDamage);
+                pushPartyFrame(round, `${f.pet.name} writhes in poison for ${f.dotDamage} damage.`, s, "dot", f.dotDamage);
             }
             const g = fighters[s]!;
             if (g.burnRounds > 0 && g.burnDamage > 0) {
@@ -2699,7 +2699,7 @@ export function runPetArenaParty(
                 const oppSpeeds = livingOpposing(slot).map((o) => fighters[o]!.pet.speed);
                 const avgOpp = oppSpeeds.reduce((sum, v) => sum + v, 0) / Math.max(1, oppSpeeds.length);
                 if (rng() < petFlurryChance(fighters[slot]!.pet.speed, avgOpp, fighters[slot]!.pet.trait === "Swift")) {
-                    logs.push(`Round ${round}: ${fighters[slot]!.pet.name} blurs into a flurry — bonus action!`);
+                    logs.push(`Round ${round}: ${fighters[slot]!.pet.name} blurs into a flurry and gets a bonus action!`);
                     act(slot, round, lastTargetBySide[sideKey]);
                     if (lastOpposingAttacked) lastTargetBySide[sideKey] = lastOpposingAttacked;
                 }
@@ -2727,7 +2727,7 @@ export function runPetArenaParty(
             const ward = Math.max(2, Math.floor(Math.max(1, f.pet.hp || 0) * 0.08));
             if (f.shieldHp < ward) {
                 fighters[s] = { ...f, shieldHp: ward };
-                logs.push(`Round ${round}: ${f.pet.name} holds the high ground — warded (${ward}).`);
+                logs.push(`Round ${round}: ${f.pet.name} holds the high ground and gains a ward (${ward}).`);
             }
         }
 
@@ -2745,7 +2745,7 @@ export function runPetArenaParty(
             const f = fighters[bestSlot]!;
             const mhp = Math.max(1, f.pet.hp || 0);
             fighters[bestSlot] = { ...f, attackBuff: f.attackBuff + Math.max(3, Math.floor((f.pet.attack || 0) * 0.2)), hp: Math.min(mhp, f.hp + Math.floor(mhp * 0.1)) };
-            logs.push(`Round ${round}: ${f.pet.name} claims a power shrine — empowered!`);
+            logs.push(`Round ${round}: ${f.pet.name} claims a power shrine and is empowered!`);
             pickups.delete(tile);
         }
 
@@ -2757,7 +2757,7 @@ export function runPetArenaParty(
         }
 
         // Round summary frame
-        const summary = `Round ${round} — You: ${playerLiving()} alive | Opponent: ${enemyLiving()} alive`;
+        const summary = `Round ${round}. You: ${playerLiving()} alive | Opponent: ${enemyLiving()} alive`;
         logs.push(summary);
         pushPartyFrame(round, summary, "system", undefined);
     }

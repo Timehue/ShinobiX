@@ -206,7 +206,7 @@ export function HealerInjuredList({
             {headquarters && Object.entries(healMsg).filter(([name]) => healed.has(name)).map(([name, message]) => <p className="ph-heal-receipt" role="status" key={name}><GameArtIcon kind="healer" size={16} /> {message.replace(/^(Success|Error):\s*/, "")}</p>)}
             {hospitalizedPlayers.length > 0 && (
                 <section className="healer-patient-list" aria-labelledby="healer-admitted-heading" style={{ marginTop: "1.5rem" }}>
-                    <h4 id="healer-admitted-heading" style={{ marginBottom: "0.5rem" }}>{headquarters ? "Admitted allies" : <><GameArtIcon kind="healer" size={20} /> Admitted Players</>}{isHealer ? ` — ${character.village}` : ""}</h4>
+                    <h4 id="healer-admitted-heading" style={{ marginBottom: "0.5rem" }}>{headquarters ? "Admitted allies" : <><GameArtIcon kind="healer" size={20} /> Admitted Players</>}{isHealer ? ` in ${character.village}` : ""}</h4>
                     {hospitalizedPlayers.map(p => (
                         <div key={p.name} className="summary-box healer-patient-row" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
                             <div style={{ flex: 1 }}>
@@ -237,7 +237,7 @@ export function HealerInjuredList({
             {hasWorldwideVision && (
                 <section className="healer-patient-list" aria-labelledby="healer-worldwide-heading" style={{ marginTop: "1.5rem" }}>
                     <h4 id="healer-worldwide-heading" style={{ marginBottom: "0.5rem", color: "#22d3ee" }}>
-                        {headquarters ? "Worldwide care · Rank 10" : <><GameArtIcon kind="missionHall" size={20} /> Injured Villagers — World-Wide (Rank 10)</>}
+                        {headquarters ? "Worldwide care · Rank 10" : <><GameArtIcon kind="missionHall" size={20} /> Injured Villagers Worldwide (Rank 10)</>}
                     </h4>
                     <p className="hint" style={{ marginTop: 0 }}>
                         Same-village shinobi anywhere in the world with HP below max. Sorted lowest HP first.

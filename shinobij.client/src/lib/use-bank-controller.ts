@@ -233,7 +233,7 @@ export function useBankController({ character, onVersionedCharacter }: BankContr
                         ? `Interest is ready again at ${new Date(serverNextClaimAt).toLocaleString()}.`
                         : data.reason === "too-small"
                             ? "Your vault balance is too small to earn interest yet."
-                            : "Bank interest isn't available yet — try again later.");
+                            : "Bank interest isn't available yet. Try again later.");
         }
         gameToast(`Bank interest claimed: +${data.claimed.toLocaleString()} ryo.`);
     }

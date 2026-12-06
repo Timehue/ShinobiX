@@ -186,7 +186,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Something is owed and admitted but not finished. Not a success,
                 // and not a reason to give up: this or the server will finish it.
                 return res.status(503).json({
-                    error: 'Your mentor reward is still being delivered. It will finish automatically — you can also retry in a moment.',
+                    error: 'Your mentor reward is still being delivered. It will finish on its own, or you can retry in a moment.',
                     retryable: true,
                     settlementId: result.settlement.id,
                     pending: result.settlement.milestones,

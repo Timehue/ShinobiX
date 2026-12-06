@@ -312,7 +312,7 @@ async function doHire(req: VercelRequest, res: VercelResponse, identity: Identit
             error: 'treasury-ryo',
             need: out.need,
             have: out.have,
-            message: `The village treasury is short — ${out.need.toLocaleString('en-US')} ryo needed for this band.`,
+            message: `The village treasury is short: ${out.need.toLocaleString('en-US')} ryo needed for this band.`,
         });
     }
     // A treasury row changed between the read and the commit: nothing moved,

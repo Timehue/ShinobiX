@@ -98,7 +98,7 @@ function StoryJourneyContent({ character, onReturnToVillage, onResumeStory, shar
                 <p className="story-archive-history-note">{reportConflicts} {reportConflicts === 1 ? "choice differs" : "choices differ"} from the permanent Chronicle record. Conflicts remain flagged; other deliveries continue.</p>
             ) : null}
             {pendingReports > 0 ? <p className="story-archive-history-note" role="status">
-                {pendingReports} {pendingReports === 1 ? 'choice awaits' : 'choices await'} the permanent Chronicle record. Retrying automatically; these scenes are not yet archived.
+                {pendingReports} {pendingReports === 1 ? 'choice is' : 'choices are'} waiting to be saved to the permanent Chronicle record. Retrying automatically; these scenes are not yet archived.
             </p> : null}
             {guidance.actionLabel && onReturnToVillage ? (
                 <button type="button" onClick={guidance.state === "ready" && onResumeStory ? onResumeStory : onReturnToVillage}>

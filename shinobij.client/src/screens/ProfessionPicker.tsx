@@ -28,7 +28,7 @@ const PROFESSIONS: ProfessionInfo[] = [
     {
         id: "petTamer",
         name: "Pet Tamer",
-        tagline: "Walk with beasts.",
+        tagline: "Fight beside your pets.",
         bullets: [
             "Pets +5–20% stronger in PvE",
             "Faster pet training",
@@ -39,7 +39,7 @@ const PROFESSIONS: ProfessionInfo[] = [
     {
         id: "healer",
         name: "Healer",
-        tagline: "Mend what war breaks.",
+        tagline: "Heal the wounded.",
         bullets: [
             "Heal allies for XP (2× the % HP restored)",
             "Faster per-target heal cooldown with rank · instant free self-discharge",
@@ -50,7 +50,7 @@ const PROFESSIONS: ProfessionInfo[] = [
     {
         id: "vanguard",
         name: "Vanguard",
-        tagline: "Lead the charge.",
+        tagline: "Fight on the front line.",
         bullets: [
             "Earn Honor Seals from PvP kills",
             "Raid enemy villages",
@@ -78,9 +78,9 @@ const PROFESSION_ART: Record<Profession, string> = {
 
 const INTRO_LINES = [
     "The village elder eyes you carefully.",
-    "\"You have grown stronger. Your skills have caught my attention — and the attention of the village. The time has come to choose your path.\"",
-    "\"Three paths are open to a shinobi of your standing. The Pet Tamer walks with beasts and bends them to their will. The Healer mends what war breaks. The Vanguard leads the charge against our enemies.\"",
-    "\"Choose wisely. Your choice will shape who you become.\"",
+    "\"You've grown stronger. I've noticed, and so has the village. It's time you picked a profession.\"",
+    "\"There are three open to you. A Pet Tamer trains beasts and fights beside them. A Healer patches up the wounded. A Vanguard leads our attacks on the enemy.\"",
+    "\"Think it over before you pick.\"",
 ];
 
 // Ember drift field behind the choice — fixed, hand-tuned values so the motes

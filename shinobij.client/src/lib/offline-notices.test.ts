@@ -218,7 +218,7 @@ test('kage-seat-lost states the absence, the tenure, and the way back', () => {
 test('kage-challenge-refunded notice names the village and the refund', () => {
     assert.equal(
         offlineNoticeMessage({ kind: 'kage-challenge-refunded', by: 'inactivity', village: 'Moonshadow Village', sector: 0, at: 1, amount: 250000 }),
-        'Your Kage challenge in Moonshadow Village was cancelled — the Kage went absent. Your stake was refunded.',
+        'Your Kage challenge in Moonshadow Village was cancelled because the Kage went absent. Your stake was refunded.',
     );
 });
 

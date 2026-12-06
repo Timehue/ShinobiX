@@ -391,7 +391,7 @@ export function warBattleDeclineMessage(reason: WarBattleDecline): string {
         case 'missing-battle-id':
             return 'War damage must reference the battle that produced it.';
         case 'battle-not-found':
-            return 'That battle session was not found or has expired — the damage was not applied.';
+            return 'That battle session was not found or has expired. The damage was not applied.';
         case 'battle-unfinished':
             return 'That battle has not finished yet.';
         case 'battle-unsanctioned':

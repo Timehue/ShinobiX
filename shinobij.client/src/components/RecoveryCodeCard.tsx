@@ -121,12 +121,12 @@ export function RecoveryCodeCard({ playerName }: { playerName: string }) {
                         : "Enter your current password to generate a code.",
                 });
             } else if (r.status === 429) {
-                setMsg({ kind: "err", text: "Too many attempts — wait a few minutes and try again." });
+                setMsg({ kind: "err", text: "Too many attempts. Wait a few minutes and try again." });
             } else {
                 setMsg({ kind: "err", text: data.error || "Could not generate a recovery code." });
             }
         } catch {
-            setMsg({ kind: "err", text: "Network error — please retry." });
+            setMsg({ kind: "err", text: "Network error. Please retry." });
         } finally {
             setBusy(false);
         }

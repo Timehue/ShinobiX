@@ -157,7 +157,7 @@ const RUMORS: Record<string, string[][]> = {
         ["The smith says your blades come back barely needing work. Wear in all the right places, she says. She doesn't say that about anyone else.",
          "A weapons dealer tried to buy your practice sword right off the rack. Wouldn't say who it was for. Offered real money, too."],
         ["The whetstone seller sets one aside on your training days. Says it's coincidence. It has your name on the wrapper, so you tell me.",
-         "An old duelist watched you draw once and walked out mid-drink. Paid for three rounds on his way out. Nobody knows what that means, but it means something."],
+         "An old duelist watched you draw once and walked out mid-drink. Paid for three rounds on his way out. Nobody knows what that means."],
         ["A woman came through carrying more swords than sense, asking about local blade-work. The smith said your name before she'd finished the question.",
          "The armory guard swears one of the sealed racks rattled the night of your last match. He asked to switch to day shift. They let him."],
         ["That sword-carrier came back. Stood outside the smithy listening to your blade getting worked. Didn't say a word. Then she left.",
@@ -166,7 +166,7 @@ const RUMORS: Record<string, string[][]> = {
          "The sword-carrier told the smith her blades have been restless since your last match. She sounded happy about it. The smith wasn't."],
     ],
     pvp: [
-        ["The arena bookies opened a line on you. Small money for now. The smart money always shows up early. That's what makes it smart.",
+        ["The arena bookies opened a line on you. Small money for now. I put a little on it myself. Don't tell anyone.",
          "Somebody asked around about who trained you. Got three names, all different, all wrong. I checked."],
         ["Challengers ask who else is on the card before they'll sign against you now. The clerk thinks it's hilarious. The challengers don't.",
          "The odds board shortens your line before you even post. I asked the bookie why. He said it saves everybody time."],
@@ -174,7 +174,7 @@ const RUMORS: Record<string, string[][]> = {
          "The arena medic says your opponents all ask the same thing when they wake up: when's the rematch. Then they remember the fight and go quiet."],
         ["That ledger man bought your whole fight record off the clerk. Paid in old coin. Tipped like a man closing an account.",
          "Nobody local will bet against you anymore. Out-of-towners still do. Once."],
-        ["The old man with the staff watched your last bout from the cheap seats. The bookie let him in free. Even bookies hedge their bets.",
+        ["The old man with the staff watched your last bout from the cheap seats. The bookie let him in free. That bookie charges his own mother.",
          "The ledger man told the clerk his employer settles up at fifty. Fifty what? He wouldn't say. He looked pleased about it, though."],
     ],
     pve: [
@@ -193,7 +193,7 @@ const RUMORS: Record<string, string[][]> = {
         ["Your name keeps showing up on duty rosters nobody remembers writing. The clerk just shrugs and stamps them now.",
          "One of the elders asked the gate guard how often you take the wall shift. Then asked why not more often. Poor guard."],
         ["Council fire ran late twice this month. Both times people walked out saying your name, and they weren't complaining. That's new for the council.",
-         "The gate guards nod at you the way they nod at the wall. From a gate guard, there is no higher compliment."],
+         "The gate guards nod at you the way they nod at the wall. I'm pretty sure that's a compliment."],
         ["The lantern-warden marks doors on her rounds. The boy who lights the street lamps says yours is the first she marks every night. He asked her why once. She didn't answer.",
          "The oldest elder set an extra chair at the long table and won't say who it's for. It faces your street. Everyone noticed."],
         ["The lantern-warden asked the elders for your service record and they just handed it over. No questions. Elders always have questions.",
@@ -231,7 +231,7 @@ const RUMORS: Record<string, string[][]> = {
         ["The neighbors keep count of the strays that follow you home. Three last week. One of them, nobody could even name the breed.",
          "The colosseum sand crew says the other beasts line up at the fence when yours fights. They don't pace or growl. They just watch."],
         ["That old wanderer with the blank map watched your beast fight, then said something to it on the way out. Just to the beast. It's been smug ever since.",
-         "A pack came down from the hills and stopped at the tree line by your camp. The trapper says that's not hunting. That's an escort."],
+         "A pack came down from the hills and stopped at the tree line by your camp. The trapper says they were walking you home."],
         ["The blank-map man asked the kennel master which beast around here chose its person instead of the other way around. He walked out with your pet's name.",
          "The colosseum's oldest handler says the beasts fight cleaner when yours is watching. Like they're auditioning. His word, not mine."],
         ["The old man with the staff stood at the colosseum fence for all three of your beast's fights. Your beast watched him right back. Neither one blinked.",
@@ -270,7 +270,7 @@ const RUMORS: Record<string, string[][]> = {
          "The oldest man in the village says he's seen this once before. I asked what happened to that one. He just pointed at the mountain shrine."],
         ["Taverns two villages over argue about you like you're already a story. Nobody argues that hard about a person who's still around.",
          "The shrine keeper's been dusting the old altar nobody uses. Wants it presentable, she says. Won't say for what. It faces the road."],
-        ["A courier saw the old man's page himself. Every name crossed out except one. Yours. Folk are saying the Fiftieth Rank isn't a milestone for you anymore. It's an appointment.",
+        ["A courier saw the old man's page himself. Every name crossed out except one. Yours. Folk are saying he'll be waiting for you at the Fiftieth Rank.",
          "The Sage is asking for you by name now. Not a description. Your name. The barkeep's advice: reach the Fiftieth Rank before he knocks, or be embarrassed."],
     ],
 };
@@ -278,7 +278,7 @@ const RUMORS: Record<string, string[][]> = {
 // Generic arc for a player with no dominant category yet (score < 0.25) — same
 // milestone shape, so leveling never yields a dead "no rumors" beat.
 const FALLBACK: string[][] = [
-    ["People remember your name on the first try now. The barkeep says that's rarer than it sounds in this line of work.",
+    ["People remember your name on the first try now. The barkeep finally stopped calling you 'the new one'.",
      "Somebody asked what your specialty is and the whole table started arguing. Still going, far as I know. Nobody could pick one."],
     ["A quiet traveler asked about you at the gate. He didn't ask your rank. He asked what you're like. The guard's still chewing on that one.",
      "Word about you keeps reaching towns a day before you do. The couriers swear nobody's paying them for it."],
@@ -302,7 +302,7 @@ const FALLBACK: string[][] = [
 export const TAVERN_GOSSIP: readonly string[] = [
     "The barkeep leans in: “Wandering Sage came through, three villages over. Didn't drink. Watched the door all night and paid for a bed he never slept in.”",
     "Guy at the next table swears the Hall of Legends carved a new name last week. Nobody caught which one, and the stonemason's boy suddenly won't talk about work.",
-    "“Legends aren't born,” the old regular says into her cup. “They're noticed. Usually by an old man with a staff, usually before they've noticed themselves.”",
+    "“Half the legends I knew had no idea they were one,” the old regular says into her cup. “Some old man with a staff saw it in them first.”",
     "A courier drops off a rumor with the ale: somebody bound their legacy last night, two provinces over. Won't say who. He did buy a round on it, though.",
     "“My advice?” the barkeep says, not waiting to be asked. “Listen before you answer. You can send the Sage away, but he comes back. The names he offers may change with what you do before then.”",
     "Two mercenaries are arguing over which legacy path is the strongest. Neither has one. Half the tavern has joined in anyway.",
@@ -316,7 +316,7 @@ export const TAVERN_GOSSIP: readonly string[] = [
     "Someone read a Hall notice out loud: another path sealed forever to one shinobi. The whole room raised a glass. The card dealer went and opened a fresh pack.",
     "“The good ones don't chase it,” the old regular says. “They just do the work, and one day the Sage is standing in the road pretending it's a coincidence.”",
     "A traveler says the roads are crowded this season: sages, emissaries, and scribes with inked fingers. “All three asked for the same field reports,” he says, and orders another.",
-    "“Careful who you bleed beside,” the barkeep warns a genin. “Witnesses remember the choices you repeat. The Chronicle scribes remember their witnesses.”",
+    "“Careful who you bleed beside,” the barkeep warns a genin. “People talk about what you keep doing, and the Chronicle scribes buy drinks for people who talk.”",
     "A drunk insists he almost earned a mythic legacy once. The barkeep has heard it twice tonight. The drunk's own hound looks embarrassed for him.",
 ];
 export const TAVERN_GOSSIP_COUNT = TAVERN_GOSSIP.length;

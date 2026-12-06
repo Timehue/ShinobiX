@@ -124,7 +124,7 @@ export function SectorOwnershipOverlay({ sectorPoints, counterScalePins = false 
                         key={sector}
                         className={"vw-sector-claim" + (isContested ? " contested" : "") + (lite ? " lite" : "")}
                         style={{ left: `${p.x}%`, top: `${p.y}%`, "--vw-accent": villageAccent(village) } as CSSProperties}
-                        title={`${village} territory — Sector ${sector}${contested.has(sector) ? " (under siege)" : ""}`}
+                        title={`${village} territory, Sector ${sector}${contested.has(sector) ? " (under siege)" : ""}`}
                     >
                         <span className="vw-claim-ring" />
                         <img className="vw-banner" src={banner} alt="" draggable={false} />

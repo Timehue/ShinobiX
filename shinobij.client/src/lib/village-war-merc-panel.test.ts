@@ -78,9 +78,9 @@ describe('the treasury share of a hire (2026-10 rebalance)', () => {
 
     it('names both pools a hire spent', () => {
         assert.equal(mercHiredToast('Reaver', 'Defending Sector 23 vs Moonshadow Village', { cost: 110, treasuryRyo: 27_500 }),
-            'Reaver band hired for Defending Sector 23 vs Moonshadow Village — 110 WR and 27,500 treasury ryo.');
-        assert.equal(mercHiredToast('Rōnin', 'X', { cost: 0, treasuryRyo: 0 }), 'Rōnin band hired for X — 0 WR.');
-        assert.match(mercHiredToast('Rōnin', 'X', { replayed: true }), /already hired — nothing more was spent/);
+            'Reaver band hired for Defending Sector 23 vs Moonshadow Village for 110 WR and 27,500 treasury ryo.');
+        assert.equal(mercHiredToast('Rōnin', 'X', { cost: 0, treasuryRyo: 0 }), 'Rōnin band hired for X for 0 WR.');
+        assert.match(mercHiredToast('Rōnin', 'X', { replayed: true }), /already hired\. Nothing more was spent/);
     });
 
     it('treats a treasury balance the server did not send as unknown, never as 0', () => {

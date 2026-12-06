@@ -343,7 +343,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let spireBossId: string | undefined;
         if (mode === 'spire') {
             if (!identity.admin && !authoritativeParty && spireTier > hostAscensionUnlocked + 1) {
-                return res.status(403).json({ error: `Spire floor ${spireTier} is locked — clear floor ${hostAscensionUnlocked + 1} first.`, errorCode: 'member-ineligible' });
+                return res.status(403).json({ error: `Spire floor ${spireTier} is locked. Clear floor ${hostAscensionUnlocked + 1} first.`, errorCode: 'member-ineligible' });
             }
             // Legacy testing access retains its existing environment switch. A
             // real ready-room launch is independently forced to four below.
@@ -638,7 +638,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     });
                     if (!reserved.ok) {
                         const error = reserved.code === 'insufficient-ryo'
-                            ? `Entry costs ${reserved.required.toLocaleString()} ryo — not enough ryo.`
+                            ? `Not enough ryo. Entry costs ${reserved.required.toLocaleString()} ryo.`
                             : 'The Tower entry receipt is invalid.';
                         return { ok: false as const, status: 409, error, errorCode: reserved.code };
                     }
@@ -669,7 +669,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 });
                 if (!reserved.ok) {
                     const error = reserved.code === 'insufficient-ryo'
-                        ? `Entry costs ${reserved.required.toLocaleString()} ryo — not enough ryo.`
+                        ? `Not enough ryo. Entry costs ${reserved.required.toLocaleString()} ryo.`
                         : 'The Tower entry receipt is invalid.';
                     return { ok: false as const, status: 409, error, errorCode: reserved.code };
                 }

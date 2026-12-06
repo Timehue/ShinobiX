@@ -209,8 +209,8 @@ export function claimReasonMessage(reason: string, result?: Extract<ClaimMission
         case "incomplete-progress-receipt": return "Finish this mission's required field progress first.";
         // Both are recoverable: HunterBoard rolls tracking back to required-1 when
         // these fire, so the trail relights and the beast can be re-fought.
-        case "missing-hunt-kill-receipt": return "The server never recorded this kill. The trail is hot again — hunt the beast once more to re-earn the contract.";
-        case "missing-server-evidence": return "Some of this hunt's tracking wasn't recorded by the server. The trail is hot again — track and kill the beast once more.";
+        case "missing-hunt-kill-receipt": return "The server never recorded this kill. The trail is hot again. Hunt the beast once more to re-earn the contract.";
+        case "missing-server-evidence": return "Some of this hunt's tracking wasn't recorded by the server. The trail is hot again. Track and kill the beast once more.";
         case "level": return "You don't meet the level requirement.";
         case "level-too-low": return result?.requiredLevel ? `Unlocks at Level ${result.requiredLevel}.` : "You don't meet this mission's level requirement.";
         case "rank-too-low": return "You don't meet this mission's rank requirement.";

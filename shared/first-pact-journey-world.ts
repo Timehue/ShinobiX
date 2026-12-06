@@ -426,7 +426,7 @@ export function entersWalkingExit(area: JourneyArea, site: JourneySite, from: Ti
 }
 export function siteLockText(site: JourneySite, j: JourneyProgress) {
     if(site.style==='grove-keeper')return 'The keeper rests a hand on the latch. “This is where the animals come to rest. Come see me when you’ve beaten the Avatar in the final bout.”';
-    if(site.style==='packet-berth')return 'The landing board says “Lowbank — Chain Coast.” Someone has chalked a line through the sailing time. The pilot is still holding ships at Salt Quay.';
+    if(site.style==='packet-berth')return 'The landing board says “Lowbank to Chain Coast.” Someone has chalked a line through the sailing time. The pilot is still holding ships at Salt Quay.';
     if(site.style==='cellar-hatch')return WICK_HOLLOW_COPY.hatch;
     if(site.style==='cellar-stairs')return WICK_HOLLOW_COPY.stairs;
     if(site.requiresScene&&!j.scenes.includes(site.requiresScene))return 'That spot is empty.';

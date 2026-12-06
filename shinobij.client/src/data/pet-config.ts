@@ -87,13 +87,13 @@ export const petExpeditionStories: Record<PetExpeditionType, string[]> = {
         "mapped every guard post along the eastern ridge, leaving claw marks only you'd recognize",
         "tracked a faint chakra trail deep into the wetlands and found an abandoned supply cache",
         "ran the outer wall circuit four times, timing every patrol rotation to the second",
-        "spotted a rival clan scout and shadowed them all the way back to their camp — undetected",
+        "spotted a rival clan scout and shadowed them all the way back to their camp without being seen",
         "intercepted a courier pigeon mid-flight and returned with the message still sealed",
         "scouted the canyon pass at night, memorizing every shadow and hidden alcove",
     ],
     forage: [
-        "wrestled a river boar for its catch, won decisively, and came home smelling like adventure",
-        "found a hidden spring deep in the crimson forest, guarded by territorial serpents — still collected",
+        "wrestled a river boar for its catch, won decisively, and came home smelling of river mud",
+        "found a hidden spring deep in the crimson forest, guarded by territorial serpents, and gathered from it anyway",
         "spent the afternoon beneath a waterfall dodging falling rocks and rival scavengers",
         "unearthed old battle-marked coins half-buried beneath a gnarled root near the northern ridge",
         "dug through three collapsed burrows before finding a cache of strange glowing herbs",
@@ -103,11 +103,11 @@ export const petExpeditionStories: Record<PetExpeditionType, string[]> = {
     ruins: [
         "descended into a crumbling shrine and emerged carrying relics no map has ever marked",
         "triggered an ancient ward trap, survived the blast, and looted whatever was sealed behind it",
-        "navigated collapsed stone corridors by instinct alone — and found something waiting at the end",
+        "navigated collapsed stone corridors by instinct alone and found something waiting at the end",
         "spent hours reading sealing scripts carved into walls most shinobi are too afraid to approach",
         "slipped through a flooded lower chamber and resurfaced holding something that hummed faintly",
         "found a sealed door, opened it somehow, and returned with a look that says 'don't ask'",
-        "explored a forgotten battlefield beneath the ruins — the bones were old; the chakra was not",
+        "explored a forgotten battlefield beneath the ruins, where the bones were old but the chakra was fresh",
     ],
 };
 

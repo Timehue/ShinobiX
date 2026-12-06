@@ -103,7 +103,7 @@ export function WorldSectorCommandPanel({
                             <p className="sector-guard-list"><strong>Guards</strong><span>{territory.guards.length ? territory.guards.join(", ") : "None"}</span></p>
                         </>
                     ) : (
-                        <p className="sector-territory-idle-note">Unclaimed — no clan holds this sector, so nothing here is contested.</p>
+                        <p className="sector-territory-idle-note">Unclaimed. No clan holds this sector, so nothing here is contested.</p>
                     )}
                     {territory.war && <WorldSectorVillageWarCard war={territory.war} present={present} admissionOpen={villageWarAdmissionOpen} onRaid={onRaidEnemyVillage} />}
                     {territory.enemyControlled && (

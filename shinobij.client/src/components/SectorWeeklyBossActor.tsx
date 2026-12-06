@@ -224,7 +224,7 @@ export function SectorWeeklyBossActor({
                 ref={figRef}
                 role="button"
                 tabIndex={-1}
-                title={`${name} — the Weekly Boss is bearing down on you`}
+                title={`${name}, the Weekly Boss, is coming for you`}
                 onClick={() => onEngageRef.current()}
                 style={{ filter: "drop-shadow(0 0 10px rgba(236,91,56,.85))", ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
             >

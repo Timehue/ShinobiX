@@ -178,7 +178,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                 setError(typeof e.error === "string" ? e.error : "Could not send message.");
             }
         } catch {
-            setError("Network error — please retry.");
+            setError("Network error. Please retry.");
         } finally {
             setBusy(false);
         }
@@ -267,7 +267,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                                 ? <p className="hint" role="status">This conversation could not be loaded. It will try again in a moment.</p>
                                 : <LoadingState>Opening the conversation…</LoadingState>
                         ) : thread.length === 0 ? (
-                            <EmptyState icon={<GiChatBubble size={28} style={{ color: "var(--sj-text-muted)" }} />}>No messages yet — say hello.</EmptyState>
+                            <EmptyState icon={<GiChatBubble size={28} style={{ color: "var(--sj-text-muted)" }} />}>No messages yet. Say hello.</EmptyState>
                         ) : thread.map((m, i) => {
                             const mine = m.from.toLowerCase() === me;
                             return (

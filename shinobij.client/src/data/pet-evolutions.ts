@@ -91,13 +91,13 @@ const LINE_COPY: Record<string, LineCopy> = {
         rareName: "Bolt Fang",
         legendaryName: "Raijin Hound",
         rareDesc: "The pup crackles with a current it has finally learned to wield.",
-        legendaryDesc: "A thunder-god's hound — each bite lands a clap of lightning.",
+        legendaryDesc: "A thunder-god's hound. Each bite lands a clap of lightning.",
     },
     "starter-earth": {
         rareName: "Granite Tortoise",
         legendaryName: "Mountain Genbu",
         rareDesc: "The little tortoise now carries a shell of solid granite.",
-        legendaryDesc: "The black tortoise of legend — a walking mountain that cannot be moved.",
+        legendaryDesc: "The black tortoise of legend, a walking mountain that cannot be moved.",
     },
 };
 

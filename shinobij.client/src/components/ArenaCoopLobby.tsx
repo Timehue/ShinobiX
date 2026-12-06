@@ -160,7 +160,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                     <div style={{ display: "grid", gap: "0.7rem" }}>
                         {/* Shareable code */}
                         <div style={{ ...PANEL, textAlign: "center" }}>
-                            <div style={{ color: "var(--text-dim)", fontSize: "0.75rem" }}>Lobby code — share with friends</div>
+                            <div style={{ color: "var(--text-dim)", fontSize: "0.75rem" }}>Lobby code (share it with friends)</div>
                             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "0.5rem", marginTop: "0.2rem" }}>
                                 <span style={{ fontSize: "1.8rem", fontWeight: 800, letterSpacing: "0.25em" }}>{lobby.code}</span>
                                 <button onClick={() => navigator.clipboard?.writeText(lobby.code)} title="Copy code" style={{ background: "var(--slate-700)" }}>Copy</button>
@@ -178,7 +178,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                                         <div key={s.slot} style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem", padding: "0.15rem 0" }}>
                                             <span style={{ width: 8, height: 8, borderRadius: "50%", background: s.name ? (s.ready ? "var(--success)" : "#d1a758") : "var(--slate-600)", flexShrink: 0 }} />
                                             <span style={{ color: s.name ? "var(--slate-200)" : "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                                {s.name ? `${s.name}${s.isYou ? " (you)" : ""}` : "Open — AI"}
+                                                {s.name ? `${s.name}${s.isYou ? " (you)" : ""}` : "Open (AI)"}
                                             </span>
                                             {s.name && <span style={{ marginLeft: "auto", color: s.ready ? "var(--success)" : "var(--text-dim)", fontSize: "0.75rem" }}>{s.ready ? "ready" : "picking…"}</span>}
                                         </div>

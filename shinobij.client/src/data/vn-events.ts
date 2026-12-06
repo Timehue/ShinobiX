@@ -40,7 +40,7 @@ export const awakeningLv2VnEvent: CreatorEvent = {
                 "Narrator: The pull comes from Central. Every time you turn away, the feeling tightens along your palm.",
                 "Village Elder: This is a recorded summons. Stop a moment and open your hand. The Awakening Stone at Central Hub is calling you.",
                 "Village Elder: Visit the Awakening Stone at Central Hub to reveal your first chakra element: Water, Wind, Earth, Lightning, or Fire.",
-                "Village Elder: It does not choose your future. It gives you a place to begin training.",
+                "Village Elder: It's only a starting point for your training.",
                 "Village Elder: Your first element awakening is free at level 2. You can awaken a second element for free at level 20.",
                 "Village Elder: Open Central Hub and visit the Awakening Stone when you are ready.",
                 "Narrator: The seal marks Central on your route sheet. You have your next destination.",
@@ -126,7 +126,7 @@ export const hiddenDungeonVnEvent: CreatorEvent = {
             scene: "Stone cards grind across a square altar. Five slots wait for your deck.",
             speaker: "Dungeon Warden",
             dialogue: [
-                "Dungeon Warden: A shinobi who only knows how to strike is easy to bury.",
+                "Dungeon Warden: Put your fists away. This seal is won with cards.",
                 "Dungeon Warden: Bring a full, legal Chronicle deck. Win the Shinobi Chronicle Showdown at this table to open the second seal. Come back with your cards if you haven't brought them.",
             ],
             leftName: "Player",

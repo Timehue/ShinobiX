@@ -67,8 +67,8 @@ export function ProgressionPanel({ character }: { character: Character }) {
                         <div className="prog-bar-track"><div className="prog-bar-fill" style={{ width: `${progress.percent}%` }} /></div>
                         <div className="prog-sub">
                             {progress.heldBy
-                                ? <>Level {level + 1} is held until you pass the <strong>{progress.heldBy}</strong> — the points you earn now are banked and apply the moment you pass.</>
-                                : <>{progress.remaining.toLocaleString()} stat points to Level {level + 1} — earn them through training, daily missions, PvE wins, and PvP wins.</>}
+                                ? <>Level {level + 1} is held until you pass the <strong>{progress.heldBy}</strong>. Points you earn now are banked and apply as soon as you pass.</>
+                                : <>{progress.remaining.toLocaleString()} stat points to Level {level + 1}. Earn them through training, daily missions, PvE wins, and PvP wins.</>}
                         </div>
                     </>
                 )}
@@ -92,8 +92,8 @@ export function ProgressionPanel({ character }: { character: Character }) {
                 </div>
                 <div className="prog-sub">
                     {maxed
-                        ? "Fully grown — every stat can reach the cap."
-                        : `Every point you earn counts toward your level — Level ${level + 1} unlocks at ${nextThreshold.toLocaleString()} total.`}
+                        ? "Fully grown. Every stat can reach the cap."
+                        : `Every point you earn counts toward your level. Level ${level + 1} unlocks at ${nextThreshold.toLocaleString()} total.`}
                 </div>
             </div>
 
@@ -111,7 +111,7 @@ export function ProgressionPanel({ character }: { character: Character }) {
                 <div className="prog-sub">
                     {next
                         ? <>Reach <strong>{next.rank}</strong> at Level {next.minLevel} to raise the cap to <strong>{next.statCap.toLocaleString()}</strong> (+{(next.statCap - cap).toLocaleString()}).</>
-                        : <>You're at the top rank — your full stats apply in combat.</>}
+                        : <>You're at the top rank, so your full stats apply in combat.</>}
                 </div>
             </div>
 

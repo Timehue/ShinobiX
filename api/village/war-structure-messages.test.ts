@@ -25,12 +25,12 @@ const CODES = ['insufficient-seals', 'insufficient-wr', 'materials-required', 'm
 
 describe('structureUpgradeErrorMessage', () => {
     it('humanises every refusal the handler can return', () => {
-        assert.equal(structureUpgradeErrorMessage('insufficient-seals', { cost: 800 }), 'The treasury is short — 800 Honor Seals needed.');
-        assert.equal(structureUpgradeErrorMessage('insufficient-wr', { cost: 250 }), 'The war pool is short — 250 War Resources needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-seals', { cost: 800 }), 'The treasury is short: 800 Honor Seals needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-wr', { cost: 250 }), 'The war pool is short: 250 War Resources needed.');
         assert.equal(structureUpgradeErrorMessage('max-level', { structure: 'watchtower' }), 'Watchtower is already at its maximum level.');
         assert.equal(
             structureUpgradeErrorMessage('materials-required', { need: 400, have: 399 }),
-            'The stores are short — 400 materials needed, and 399 are stocked.',
+            'The stores are short: 400 materials needed, and 399 are stocked.',
         );
     });
 
@@ -56,14 +56,14 @@ describe('structureUpgradeErrorMessage', () => {
     });
 
     it('floors junk amounts to a readable zero rather than "NaN"', () => {
-        assert.equal(structureUpgradeErrorMessage('insufficient-seals', {}), 'The treasury is short — 0 Honor Seals needed.');
-        assert.equal(structureUpgradeErrorMessage('insufficient-wr', { cost: -12 }), 'The war pool is short — 0 War Resources needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-seals', {}), 'The treasury is short: 0 Honor Seals needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-wr', { cost: -12 }), 'The war pool is short: 0 War Resources needed.');
         assert.doesNotMatch(structureUpgradeErrorMessage('materials-required', { need: Number.NaN, have: undefined }), /NaN|undefined/);
     });
 
     it('names the treasury shortfall of a war preparation', () => {
-        assert.equal(structureUpgradeErrorMessage('insufficient-treasury-ryo', { need: 30_000, have: 100 }), 'The treasury is short — 30,000 ryo needed.');
-        assert.equal(structureUpgradeErrorMessage('insufficient-treasury-bc', { need: 60, have: 1 }), 'The treasury is short — 60 Bone Charms needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-treasury-ryo', { need: 30_000, have: 100 }), 'The treasury is short: 30,000 ryo needed.');
+        assert.equal(structureUpgradeErrorMessage('insufficient-treasury-bc', { need: 60, have: 1 }), 'The treasury is short: 60 Bone Charms needed.');
         assert.equal(structureUpgradeErrorMessage('treasury-busy', {}), 'The treasury is busy. Nothing was spent; try again in a moment.');
     });
 

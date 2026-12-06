@@ -833,7 +833,7 @@ function storyLoreFor(source: ChronicleStorySource): string {
   if (source.levelReq >= 25)
     return `Pressed from field reports out of ${source.village}. No two witnesses agreed, so the scribes printed the worst version.`;
   if (source.levelReq <= 4)
-    return `Every legend starts as somebody's first real fight. ${source.village} remembers this one.`;
+    return `Every legend starts as somebody's first real fight. ${source.village} still talks about this one.`;
   return `One of ${source.village}'s harder lessons, taken down by a scribe who watched from a prudent rooftop.`;
 }
 
@@ -999,7 +999,7 @@ const SUMMONING_CALLS: readonly {
     callId: "chronicle-call-of-the-rimetide",
     callName: "Call of the Rimetide",
     callLore:
-      "A scroll inked in seawater and frost. When it opens, the deep remembers its old promise.",
+      "A scroll inked in seawater and frost. When it opens, something huge rises under the ice.",
     callImage: CHRONICLE_PAINTED_ART["chronicle-call-of-the-rimetide"],
   },
   {

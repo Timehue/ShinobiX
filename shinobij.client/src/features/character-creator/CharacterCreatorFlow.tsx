@@ -195,13 +195,13 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         </p>
                         {signupMode === "google" && (
                             <p className="cc-signup-note">
-                                Your Google account protects this save — there is no password to choose or forget.
+                                Your Google account protects this save. There is no password to choose or forget.
                             </p>
                         )}
                         {signupMode === "guest" && (
                             <p className="cc-signup-note">
                                 You are playing as a guest, so this character lives in this browser. Set a password
-                                or link a Google account from Settings at any point to keep it for good — otherwise
+                                or link a Google account from Settings at any point to keep it for good. Otherwise
                                 it is released after two weeks without playing.
                             </p>
                         )}

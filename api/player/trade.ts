@@ -50,8 +50,8 @@ import { NPC_TARGET_REFUSAL, isNpcTarget } from '../_npc-guard.js';
  *     `ALLOW_NONCELESS_TRANSFERS=1` re-admits legacy bodies without a deploy.
  */
 
-const PENDING_TRANSFER_ERROR = 'A previous attempt of this transfer is still settling. It was NOT sent twice — refresh your balance before retrying.';
-const NEEDS_ADMIN_ERROR = 'This transfer needs an admin to finish it. It was NOT sent twice — do not resend.';
+const PENDING_TRANSFER_ERROR = 'A previous attempt of this transfer is still settling. It was NOT sent twice. Refresh your balance before retrying.';
+const NEEDS_ADMIN_ERROR = 'This transfer needs an admin to finish it. It was NOT sent twice. Do not resend.';
 /**
  * A pending nonce younger than this may belong to an attempt that still holds
  * the budget gate and both save locks. Its retry is answered "still settling"

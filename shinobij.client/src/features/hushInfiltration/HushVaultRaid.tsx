@@ -363,7 +363,7 @@ function HushVaultRaidLegacy({
                 <p style={{ opacity: 0.85 }}>
                     {won
                         ? `You slipped past ${fight?.targetVillage ?? targetVillage}'s defenses and cracked the war vault in Sector ${fight?.sector ?? sector}.`
-                        : `${fight?.hushName ?? "The defending Anbu"} repelled your raid on Sector ${fight?.sector ?? sector}. No spoils — the vault stands.`}
+                        : `${fight?.hushName ?? "The defending Anbu"} repelled your raid on Sector ${fight?.sector ?? sector}. You take no spoils.`}
                 </p>
                 {fresh && (
                     <div style={{ display: "grid", gap: 8, margin: "1rem auto", maxWidth: 380, textAlign: "left" }}>
@@ -380,7 +380,7 @@ function HushVaultRaidLegacy({
                             </div>
                         )}
                         {fresh.supplyCaches === 0 && fresh.wrCaches === 0 && (
-                            <div style={{ opacity: 0.8, fontSize: 13 }}>The vault's reserves were already bled dry today — its daily loss limit is spent.</div>
+                            <div style={{ opacity: 0.8, fontSize: 13 }}>The vault has already lost all it can today. Its daily loss limit is spent.</div>
                         )}
                         <div style={{ fontSize: 14 }}>+{fresh.ryo.toLocaleString()} ryo</div>
                     </div>

@@ -43,7 +43,7 @@ export function ClanChat({ playerName, clan }: { playerName: string; clan: strin
             <p className="hint" style={{ marginTop: 0 }}>Talk with your clanmates. The last {CLAN_CHAT_KEEP} messages are kept.</p>
             <div className="clan-chat-log" ref={logRef}>
                 {messages.length === 0
-                    ? <p className="hint">No messages yet — say hello to your clan.</p>
+                    ? <p className="hint">No messages yet. Say hello to your clan.</p>
                     : messages.map(m => (
                         <div key={m.id} className={`clan-chat-msg${m.name === playerName ? " self" : ""}`}>
                             <span className="clan-chat-name">{displayPlayerName(m.name)}</span>

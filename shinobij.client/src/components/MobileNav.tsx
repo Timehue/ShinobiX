@@ -181,7 +181,7 @@ export const MobileNav = memo(function MobileNav({
                             <div
                                 className="mobile-xp-bar-track"
                                 title={levelBar.heldBy
-                                    ? `Held for the ${levelBar.heldBy} — ${levelBar.label}`
+                                    ? `Held for the ${levelBar.heldBy}: ${levelBar.label}`
                                     : `${levelBar.label} toward Level ${character.level + 1}`}
                             >
                                 <div className="mobile-xp-bar-fill" style={{ width: `${levelBar.percent}%` }} />

@@ -88,7 +88,7 @@ export function NindoEditor({ value, onSave }: { value: NindoValue; onSave: (v: 
             </summary>
             <div className="profile-title-manager-body">
             <p className="hint" style={{ marginTop: 0 }}>
-                Your shinobi creed — shown on your profile to everyone who views it. Safe BBCode only:
+                Your shinobi creed, shown on your profile to everyone who views it. Safe BBCode only:
                 {" "}<code>[b] [i] [u] [color=gold] [size=22] [center] [quote] [url]</code>. Scripts and raw HTML
                 are stripped; links must be <code>https://</code> URLs. Images from other websites are not shown,
                 because they would let that site see who views your profile.
@@ -161,7 +161,7 @@ export function NindoEditor({ value, onSave }: { value: NindoValue; onSave: (v: 
                     className="nindo-body"
                     style={hasBg ? { ...previewBg, padding: "14px 16px", borderRadius: 8, border: "1px solid rgba(230, 196, 119, .22)" } : undefined}
                 >
-                    {draft.trim() ? renderNindo(draft) : <span className="hint">Nothing yet — your creed will appear here.</span>}
+                    {draft.trim() ? renderNindo(draft) : <span className="hint">Nothing yet. Your creed will appear here.</span>}
                 </div>
             </div>
             </div>

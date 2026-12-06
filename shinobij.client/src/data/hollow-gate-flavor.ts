@@ -72,7 +72,7 @@ export const hollowGateFlavorPool: Record<HollowGateTileKind, string[]> = {
         "The seal on this threshold has frayed. Step through and the Hollow Gate releases you onto the surface road.",
     ],
     locked: [
-        "A sealed door, bound by chakra chains. Without a Shrine Key it will not yield.",
+        "Chakra chains bind this door shut. It won't open without a Shrine Key.",
     ],
     npc: [
         "A hooded Shrine Keeper trims a brazier wick with a kunai and looks up when your boots scrape stone.",

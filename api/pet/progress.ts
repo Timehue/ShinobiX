@@ -175,7 +175,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             // session went instead of only "already used".
                             const pending = (pet.training as Record<string, unknown> | undefined)?.prodigy === true;
                             return { ok: false as const, status: 409, error: pending
-                                ? 'Prodigy is already used today — this companion\'s instant session is ready to collect.'
+                                ? 'Prodigy is already used today. This companion\'s instant session is ready to collect.'
                                 : 'Prodigy is already used today. It returns at midnight UTC.' };
                         }
                         nextPet ={ ...workingPet, training: { type: focus, startedAt: now, endsAt: now, durationMs, sealedXp: sealedXp * 2, prodigy: true } };
@@ -237,7 +237,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return {
                         ok: false as const,
                         status: 409,
-                        error: `${String(pet.nickname ?? '').trim() || String(pet.name ?? '').trim() || 'This companion'} has had all the attention it can take today — free petting gives up to +${PET_HAPPINESS_DAILY_PET_BUDGET}% a day and refills at the daily reset. Treats and bond training still raise its happiness.`,
+                        error: `${String(pet.nickname ?? '').trim() || String(pet.name ?? '').trim() || 'This companion'} has had all the attention it can take today. Free petting gives up to +${PET_HAPPINESS_DAILY_PET_BUDGET}% a day and refills at the daily reset. Treats and bond training still raise its happiness.`,
                     };
                 }
                 nextPet = petted;

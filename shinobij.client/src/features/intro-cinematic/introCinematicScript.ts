@@ -78,8 +78,8 @@ export const VILLAGE_LORE_LINES: Record<string, [string, string]> = {
 };
 
 const FALLBACK_LORE_LINES: [string, string] = [
-    "Your village waits beyond the veil, a home of hard roads and harder lessons.",
-    "Earn its people's trust, and they will stand with you against what is coming.",
+    "Your village is just beyond the veil. Its people will expect a lot from you.",
+    "Earn their trust, and they will stand with you against what is coming.",
 ];
 
 // ── Beats 5-6: post-gift thanks → lore → farewell ────────────────────────────
@@ -112,7 +112,7 @@ export const COMPANION_VILLAGE_FLAVOR: Record<string, string> = {
 
 export function buildCompanionIntroLines(village: string, petName: string, vow: AcademyVow = "unbound"): CinematicLine[] {
     const flavor = COMPANION_VILLAGE_FLAVOR[village]
-        ?? "I can already tell there's more to this place than meets the eye.";
+        ?? "I don't know this place yet. Let's have a look around.";
     return [
         { speaker: "fox", label: petName, text: `So this is ${village}. ${flavor}` },
         { speaker: "fox", label: petName, text: academyVowDefinition(vow).companionCallback },

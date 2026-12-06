@@ -1375,7 +1375,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return res.status(409).json({ error: 'This Hollow Gate encounter is bound to a different pet battle proof.' });
                 }
                 if (!await mintHollowGatePetReceipt(playerName, session.sessionId, hgBinding, session.outcome)) {
-                    return res.status(503).json({ error: 'Could not seal the exact Hollow Gate pet result — please retry.' });
+                    return res.status(503).json({ error: 'Could not seal the exact Hollow Gate pet result. Please retry.' });
                 }
                 settlement = { ...settlement, hollowGate: { runId: hgBinding.runId, petReceipt: session.sessionId } };
             }
@@ -1430,7 +1430,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // A lost commit race wrote nothing and the finished session replays its
         // settle exactly, so it gets the same retryable 503 the client auto-retries.
         if (err instanceof LockContendedError || isPlayerSaveVersionConflict(err)) {
-            return res.status(503).json({ error: 'Showdown is busy — please retry.' });
+            return res.status(503).json({ error: 'Showdown is busy. Please retry.' });
         }
         console.error('[pet/showdown]', err);
         return res.status(500).json({ error: 'Internal server error.' });

@@ -150,7 +150,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                 setReplyingTo(reply);
             }
         } catch {
-            alert("Network error — message not sent.");
+            alert("Network error. Your message was not sent.");
             setInput((typed) => typed || text);
             setReplyingTo(reply);
         }
@@ -163,7 +163,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                 facility="tavern"
                 eyebrow={`${character.village} · Lantern Row`}
                 title={`${character.village} Tavern`}
-                description="The village common room—trade stories, share warnings, and answer familiar voices."
+                description="The village common room, where people trade stories, pass on warnings and catch up with friends."
                 onBack={onBack}
                 compact
                 metrics={[
@@ -251,7 +251,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                                         presence copies are client-claimed). */}
                                     {(m.legacyStage ?? 0) >= 2 && (
                                         <span
-                                            title={`Legacy — Stage ${STAGE_ROMAN[m.legacyStage!] ?? m.legacyStage}`}
+                                            title={`Legacy Stage ${STAGE_ROMAN[m.legacyStage!] ?? m.legacyStage}`}
                                             style={{ fontSize: ".72rem", fontWeight: 800, color: "#c084fc" }}
                                         ><GiLaurelCrown aria-hidden="true" />{STAGE_ROMAN[m.legacyStage!] ?? m.legacyStage}</span>
                                     )}

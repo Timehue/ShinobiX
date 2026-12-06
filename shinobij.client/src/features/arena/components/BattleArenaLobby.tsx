@@ -67,7 +67,7 @@ export function BattleArenaLobby({
             <BackToVillageButton onClick={onBack} />
             <h2><GiCrossedSwords style={ARENA_ICON} />Battle Arena</h2>
             <GrowthRewardGuide />
-            <p>Your hub for casual sparring — combat, pets, and cards — plus the bounty board.</p>
+            <p>Casual sparring for combat, pets and cards, plus the bounty board.</p>
 
             <div className="clan-tabs expanded-tabs" style={{ marginBottom: 12 }}>
                 <button className={activeTab === "spar" ? "active" : ""} onClick={() => onTabChange("spar")}><GiBoxingGlove style={ARENA_ICON} />Spar &amp; challenges</button>
@@ -146,7 +146,7 @@ export function BattleArenaLobby({
 
                     <section className="summary-box">
                         <h3><GiPawPrint style={ARENA_ICON} />Pet Spar</h3>
-                        <p className="hint">Head to the Casual Pet Colosseum for a friendly pet duel against AI or a challenged player — no ladder rating on the line.</p>
+                        <p className="hint">Head to the Casual Pet Colosseum for a friendly pet duel against AI or a challenged player. Your ladder rating is not affected.</p>
                         <button
                             disabled={availablePetCount < 1}
                             title={availablePetCount < 1 ? "You need one pet that is not on an expedition" : undefined}

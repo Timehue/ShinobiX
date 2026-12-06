@@ -158,7 +158,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
             if (tier >= 3) return "90-minute shrine intel · enemy positions, level & name";
             if (tier === 2) return "60-minute shrine location and mode · enemy positions & level";
             if (tier === 1) return "60-minute shrine location · enemy positions";
-            return "Locked — reach level 1";
+            return "Locked until level 1";
         },
     },
 ];

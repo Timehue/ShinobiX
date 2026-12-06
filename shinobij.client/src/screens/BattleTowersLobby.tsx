@@ -337,7 +337,7 @@ export function BattleTowersLobby({
         // SUCCESSFUL start, so a failed entry never costs ryo.
         const requiredEntryFee = cleared.has(selected) ? 0 : entryFee;
         if (requiredEntryFee > 0 && (character.ryo ?? 0) < requiredEntryFee) {
-            setError(`Entry costs ${requiredEntryFee.toLocaleString()} ryo after your ${BATTLE_FREE_FLOORS} free floors today — not enough ryo.`);
+            setError(`Entry costs ${requiredEntryFee.toLocaleString()} ryo after your ${BATTLE_FREE_FLOORS} free floors today, and you don't have enough ryo.`);
             return;
         }
         setStarting(true);
@@ -401,7 +401,7 @@ export function BattleTowersLobby({
                         cursor: "pointer", color: "#dbeafe", background: "linear-gradient(180deg,#1e3a8a,#172554)",
                         border: "1px solid var(--blue-400)", boxShadow: "0 0 18px rgba(96,165,250,0.45)",
                     }}>
-                    You've been called to a squad run — Floor {pendingRun.session.floor} · Join now
+                    You've been called to a squad run: Floor {pendingRun.session.floor} · Join now
                 </button>
             )}
             {runRecoveryPending && !pendingRun && (
@@ -703,7 +703,7 @@ function SpireLadder({
             <div className="spire-progress" title={`${spireUnlocked} of ${SPIRE_MAX_TIER} floors conquered`}>
                 <div className="spire-progress-fill" style={{ width: `${progressPct}%` }} />
                 {[5, 10, 15, 20].map(m => (
-                    <span key={m} className={`spire-progress-tick${spireUnlocked >= m ? " lit" : ""}`} style={{ left: `${(m / SPIRE_MAX_TIER) * 100}%` }} title={`Milestone — Floor ${m}`} />
+                    <span key={m} className={`spire-progress-tick${spireUnlocked >= m ? " lit" : ""}`} style={{ left: `${(m / SPIRE_MAX_TIER) * 100}%` }} title={`Milestone: Floor ${m}`} />
                 ))}
             </div>
 
@@ -733,7 +733,7 @@ function SpireLadder({
                         <span className="spire-tag" style={{ borderColor: accent, color: accent }}>{sel.boss.mechanicLabel}</span>
                         <span className="spire-tag"><GameArtIcon kind="attack" size={16} /> {towerTargetModeLabel(sel.boss.targetMode)}</span>
                         <span className="spire-tag"><GameArtIcon kind="warning" size={16} /> {towerStrikeLabel(sel.boss.strike, sel.boss.mechanic)}</span>
-                        {sel.isMilestone && <span className="spire-tag milestone"><GameArtIcon kind="crown" size={16} /> Milestone — {sel.milestoneTitle}</span>}
+                        {sel.isMilestone && <span className="spire-tag milestone"><GameArtIcon kind="crown" size={16} /> Milestone: {sel.milestoneTitle}</span>}
                         <span className="spire-tag reward"><GameArtIcon kind="fateShard" size={16} /> Weekly best · +{SPIRE_SHARDS_PER_TIER} Fate Shards</span>
                         <span className="spire-tag reward"><GameArtIcon kind="ryo" size={16} /> Every clear · ryo purse by time in the fight</span>
                     </div>
@@ -788,7 +788,7 @@ function SpireLadder({
                         <button key={f.tier} className={`spire-rung ${state}${f.tier === spireTier ? " selected" : ""}`}
                             onClick={() => { if (!rungLocked) setSpireTier(f.tier); }} disabled={rungLocked}
                             style={{ ["--boss-accent" as string]: f.boss.accent, ["--band" as string]: f.band.color }}
-                            title={`Floor ${f.tier} — ${f.boss.name}${f.isMilestone ? ` (★ ${f.milestoneTitle})` : ""}`}>
+                            title={`Floor ${f.tier}: ${f.boss.name}${f.isMilestone ? ` (★ ${f.milestoneTitle})` : ""}`}>
                             <span className="spire-rung-num">{f.tier}</span>
                             <span className="spire-rung-portrait">
                                 {rungLocked

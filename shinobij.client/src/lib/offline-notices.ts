@@ -108,7 +108,7 @@ export function offlineNoticeBody(n: OfflineNotice): string {
         return `${village} marched hungry: the siege of Sector ${n.sector} went unfed. Cook rations at the Noodle Den and donate them at the Town Hall.`;
     }
     if (n.kind === 'kage-challenge-refunded') {
-        return `Your Kage challenge in ${n.village ?? 'your village'} was cancelled — the Kage went absent. Your stake was refunded.`;
+        return `Your Kage challenge in ${n.village ?? 'your village'} was cancelled because the Kage went absent. Your stake was refunded.`;
     }
     if (n.kind === 'kage-seat-lost') {
         const council = n.village ? `the ${n.village} council` : 'the village council';

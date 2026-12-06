@@ -246,7 +246,7 @@ export function LoginGate({
                                 play reads it as the game breaking; the same
                                 rule, known up front, reads as a fair trade. */}
                             <p className="hint gate-guest-note">
-                                Jump straight in — the tavern and messages stay closed until you add
+                                Jump straight in. The tavern and messages stay closed until you add
                                 a Google account or a password, which you can do any time from Settings.
                             </p>
                         </>)}

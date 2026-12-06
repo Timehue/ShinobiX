@@ -200,11 +200,11 @@ function declineMessage(e: SectorWarDeclineReason, cost?: number): string {
         case 'not-war-sector': return 'That sector is not a war sector.';
         case 'protected-core': return 'Village gates cannot be conquered; only their home village may fight to reclaim one.';
         case 'not-enemy-held': return 'That sector is not currently held by an enemy village.';
-        case 'mutual-exclusion-attacker': return 'Your village is in a village war — finish it before running sector wars.';
+        case 'mutual-exclusion-attacker': return 'Your village is in a village war. Finish it before running sector wars.';
         case 'mutual-exclusion-defender': return 'The defending village is in a village war and cannot be sector-warred.';
         case 'already-contested': return 'That sector already has an active sector war.';
-        case 'siege-limit': return `Your village is already attacking ${MAX_ACTIVE_ATTACK_SIEGES} sectors — finish or call one off before opening another front.`;
-        case 'siege-cooldown': return 'Your last siege on that sector just failed — the defenders are dug in. Try again tomorrow.';
+        case 'siege-limit': return `Your village is already attacking ${MAX_ACTIVE_ATTACK_SIEGES} sectors. Finish or call one off before opening another front.`;
+        case 'siege-cooldown': return 'Your last siege on that sector just failed, and the defenders are dug in. Try again tomorrow.';
         case 'win-condition-unavailable': return 'That sector’s win-condition is not available yet.';
         case 'insufficient-wr': return `Declaring this sector war costs ${cost ?? 0} War Resources.`;
         default: return 'Cannot declare a sector war on that sector.';
@@ -249,7 +249,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // server was broken and gave them nothing to act on. Matches the
         // convention in api/admin/legacy.ts.
         if (err instanceof LockContendedError) {
-            return res.status(503).json({ error: 'That sector is busy right now — try again in a moment.' });
+            return res.status(503).json({ error: 'That sector is busy right now. Try again in a moment.' });
         }
         console.error('[village/sector-war]', safeLogValue(err));
         return res.status(500).json({ error: 'Internal server error.' });
@@ -532,7 +532,7 @@ async function sendSectorFundingOutcome(
         return res.status(400).json({ error: `Declaring this sector war costs ${outcome.cost} War Resources.` });
     }
     if (outcome.status !== 'active') {
-        return res.status(503).json({ error: 'Sector-war funding is settling — try again.' });
+        return res.status(503).json({ error: 'Sector-war funding is still settling. Try again.' });
     }
     if (outcome.chargedNow) {
         logWarEvent('contest-declared', {
@@ -662,7 +662,7 @@ async function doDeclare(req: VercelRequest, res: VercelResponse, identity: Iden
     await settleDueSectorWars();
 
     const defender = await getSectorOwnerVillage(sector);
-    if (!defender) return res.status(409).json({ error: 'That sector has no current owner — it must be seeded first.' });
+    if (!defender) return res.status(409).json({ error: 'That sector has no current owner. It must be seeded first.' });
     // With Cinderhold switched off (or no session tokens, so no NPC can act)
     // its shinobi are gone from the world, so no new war may be opened with it
     // on either side.
@@ -678,7 +678,7 @@ async function doDeclare(req: VercelRequest, res: VercelResponse, identity: Iden
         .filter(candidate => candidate.sector === sector && candidate.attackerVillage === village);
     if (pendingFunding.length > 1) {
         return declarationFault(res, 'multiple-funding-rows',
-            'Another declaration on this sector is still being settled — nothing was spent. Try again in a few minutes, and tell an administrator if it keeps happening.',
+            'Another declaration on this sector is still being settled. Nothing was spent. Try again in a few minutes, and tell an administrator if it keeps happening.',
             { sector, village, rows: pendingFunding.length });
     }
     const pendingSession = pendingFunding[0];
@@ -792,7 +792,7 @@ async function doDeclare(req: VercelRequest, res: VercelResponse, identity: Iden
     const generation = priorGeneration + 1;
     if (!Number.isSafeInteger(generation) || generation <= 0) {
         return declarationFault(res, 'generation-exhausted',
-            'This sector has been declared on too many times to record another war — an administrator has to reset it.',
+            'This sector has been declared on too many times to record another war. An administrator has to reset it.',
             { sector, village, contestId, priorGeneration });
     }
     const now = Date.now();
@@ -1060,7 +1060,7 @@ async function doGarrisonStart(req: VercelRequest, res: VercelResponse, identity
             const lastLive = Math.max(contest.lastLiveBattleAt ?? 0, contest.startedAt);
             const mins = Math.max(1, Math.ceil((GARRISON_UNLOCK_IDLE_MS - (now - lastLive)) / 60_000));
             return { status: 409 as const, body: {
-                error: `The defence is still contesting this sector — the garrison can be assaulted in ${mins} min if no defender fights.`,
+                error: `The defence is still contesting this sector. The garrison can be assaulted in ${mins} min if no defender fights.`,
             } };
         }
 
@@ -1093,7 +1093,7 @@ async function doGarrisonStart(req: VercelRequest, res: VercelResponse, identity
         if (!fielded.ok) {
             return { status: 409 as const, body: { error: fielded.reason === 'no-defender'
                 ? NO_GARRISON_DEFENDER_ERROR
-                : 'No defending Anbu could be prepared — try again shortly.' } };
+                : 'No defending Anbu could be prepared. Try again shortly.' } };
         }
         const snapshot = fielded.fielded;
 
@@ -1339,7 +1339,7 @@ async function doGarrisonFeed(req: VercelRequest, res: VercelResponse, identity:
         // uses), so a retry or a double-click posts the line ONCE a day instead
         // of once per request — a Date.now() suffix could never dedupe.
         void postVillageHerald(village, 'Garrison fed',
-            `${village} is feeding the Sector ${out.sector} garrison — ${GARRISON_RATIONS_PER_DAY} rations a day from the Town Hall stores.`,
+            `${village} is feeding the Sector ${out.sector} garrison with ${GARRISON_RATIONS_PER_DAY} rations a day from the Town Hall stores.`,
             { receiptId: `garrison-feed:${out.id}:${village.toLowerCase().replace(/[^a-z0-9]/g, '')}:${today}` });
     }
     return res.status(200).json({ ok: true, village, garrisonFed: on, contest: projectSectorWarForClient(out, village) });

@@ -93,7 +93,7 @@ export function RankUpCelebration({ character }: { character: Character }) {
                 <h2 className="rankup-rank">{band.rank}</h2>
                 <p className="rankup-cap">
                     {uncapped
-                        ? "Your full stats now apply in combat — no rank cap."
+                        ? "Your full stats now apply in combat. There is no rank cap."
                         : <>Combat stat cap raised to <strong>{band.statCap.toLocaleString()}</strong></>}
                 </p>
                 {rankFlavor && <p className="rankup-flavor">{rankFlavor}</p>}
