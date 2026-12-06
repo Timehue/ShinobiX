@@ -272,18 +272,31 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
 
     // ── The timer: the server's clock decides; the browser only counts down.
     const [left, setLeft] = useState(() => run.endsAt - run.now);
+    // How far the server's clock is ahead of this browser's. Every reply is a little old by the time it
+    // lands, so each one can only read low: the highest reading is the nearest. Restarting the count from
+    // every reply (as this did) made the timer jump back up and skip seconds whenever one arrived.
+    const clockAhead = useRef<number | null>(null);
+    const endsAt = useRef(run.endsAt);
     useEffect(() => {
-        // Each read of the run restates how long is left; this browser's own clock only measures from then.
-        const deadline = performance.now() + (run.endsAt - run.now);
+        const reading = run.now - performance.now();
+        // A reading far below the kept one means this browser's clock stood still (a sleeping tab): start over.
+        const kept = clockAhead.current;
+        clockAhead.current = kept === null || kept - reading > 3000 ? reading : Math.max(kept, reading);
+        endsAt.current = run.endsAt;
+    }, [run.endsAt, run.now]);
+    useEffect(() => {
+        let asked = 0;
         const tick = () => {
-            const remaining = deadline - performance.now();
-            setLeft(remaining);
-            if (remaining <= 0) void reload().catch(quiet);
+            if (clockAhead.current === null) return;
+            const remaining = endsAt.current - (performance.now() + clockAhead.current);
+            // Whole seconds, so the screen is drawn again once a second and no second is shown twice or missed.
+            setLeft(Math.ceil(remaining / 1000) * 1000);
+            if (remaining <= 0 && performance.now() - asked >= 1000) { asked = performance.now(); void reload().catch(quiet); }
         };
         tick();
-        const timer = window.setInterval(tick, 1000);
+        const timer = window.setInterval(tick, 250);
         return () => window.clearInterval(timer);
-    }, [run.endsAt, run.now, reload]);
+    }, [reload]);
 
     // ── The party room: teammates' steps, and hints to read the run again.
     useEffect(() => {
@@ -443,9 +456,9 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     }, [mobAct, me]);
     const oops = (error: unknown) => setNote(failure(error));
     const mobTry = () => { void openMobFight().catch(oops); };
-    // A mob that has just caught this member starts its fight by itself, once. A combat mob waits while
-    // a teammate is on the floor, so they can join; either of them starts it from the HUD.
-    const mobMine = mob?.by === mySlug && (mob.kind !== "combat" || matesHere.length === 0);
+    // A mob that has just caught this member starts its fight by itself, once. The server has already
+    // pulled in every teammate standing in the same room (owner ruling 2026-12-06), so nothing waits.
+    const mobMine = mob?.by === mySlug;
     const mobSeen = useRef("");
     useEffect(() => {
         if (!mobId || !mobMine || mobSeen.current === mobId) return;

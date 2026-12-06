@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { CATACOMBS_FLOOR_DEPTH, catacombsBoard, catacombsFloors, catacombsStairArrival } from '../../shared/catacombs';
 import { catacombsBossTiles } from '../../shared/catacombs-boss';
+import { CHRONICLE_FIXED_FALLBACK_DECK, createMatch, projectMatchForViewer } from '../../shared/chronicle-duel';
 
 const SEED = 'catacombs-e2e-seed';
 const RUN_ID = `tower-${'a'.repeat(32)}`;
@@ -16,7 +17,7 @@ const BOSS_NAME = 'The Ossuary Warden';
 type MockCall = { by: string; closesAt: number; joined: string[]; fightRunId: string | null };
 
 /** The server side of the Catacombs, in the page: a party of two and one run. */
-async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; call?: MockCall; mobAt?: number; hp?: number; closed?: boolean; party?: boolean } = {}) {
+async function mockCatacombs(page: Page, options: { level?: number; runsToday?: number; started?: boolean; clan?: string; at?: number; call?: MockCall; mobAt?: number; mobCard?: boolean; hp?: number; closed?: boolean; party?: boolean } = {}) {
     const level = options.level ?? 85;
     const floor1 = floors['1'];
     const tile = options.at ?? floor1.downs[0];
@@ -98,6 +99,8 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         const body = route.request().postDataJSON();
         const mob = state.mob!;
         if (body.action === 'meet') { state.meets.push(body.mobId); mob.by = ME; return route.fulfill({ json: { ok: true, mobId: 'm1-1', run: run() } }); }
+        // A card mob: the fight is a card duel, which the game's own duel screen draws.
+        if (body.action === 'fight' && options.mobCard) return route.fulfill({ json: { ok: true, fight: { kind: 'card', id: 'catacombs-card-1', name: 'Grave Robber' }, run: run() } });
         if (body.action === 'fight' && (mob.fights += 1) === 1) return route.fulfill({ status: 409, json: { error: 'Finish your other battle first.', errorCode: 'member-busy' } });
         mob.by = null; mob.dead = true;
         await route.fulfill({ json: { ok: true, run: run() } });
@@ -276,6 +279,28 @@ test('a roaming mob catches a member beside it, holds them, and is gone once bea
     await expect(runView.getByTestId('catacombs-points')).toHaveText('Points 3');
     await expect(runView.locator('.hg-wanderer.is-hostile')).toHaveCount(0);
     await expect(runView.getByTestId('catacombs-stairs')).toBeVisible();
+});
+
+test('a card mob fight fills the window, like a duel in the Card Hall', async ({ page }) => {
+    const floor1 = floors['1'];
+    const start = floor1.downs[0];
+    const beside = [start + 1, start - 1, start + floor1.width, start - floor1.width].find(tile => floor1.walkable[tile] === '1')!;
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    await mockCatacombs(page, { started: true, mobAt: beside, mobCard: true });
+    // The duel the server holds for this mob, as the duel screen reads it.
+    const duelState = createMatch('AuditNinja', CHRONICLE_FIXED_FALLBACK_DECK, 'Grave Robber', CHRONICLE_FIXED_FALLBACK_DECK, () => 0);
+    await page.route('**/api/card-clash/**', route => route.fulfill({ json: { ok: true, matchId: 'catacombs-card-1',
+        session: { ...projectMatchForViewer(duelState, 'p1'), matchId: 'catacombs-card-1', aiDifficulty: 'medium' } } }));
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const duel = page.locator('.catacombs .chronicle-shell--duel-active');
+    await expect(duel).toBeVisible();
+    // The Catacombs page is a centered 1180px column. The duel must not sit inside it.
+    const box = await duel.evaluate(el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), width: Math.round(r.width), view: document.documentElement.clientWidth }; });
+    // (Some shells keep a few pixels of edge around the stage, as they do around the Card Hall's duel.)
+    expect(box.x).toBeLessThanOrEqual(8);
+    expect(box.view - box.width).toBeLessThanOrEqual(16);
+    if (process.env.CATACOMBS_CARD_SHOT) { await page.setViewportSize({ width: 1688, height: 1300 }); await page.waitForTimeout(1500); await page.screenshot({ path: process.env.CATACOMBS_CARD_SHOT }); }
 });
 
 test('a run that ends shows each member\'s points and what this member was paid', async ({ page }, testInfo) => {

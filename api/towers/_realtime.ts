@@ -9,7 +9,9 @@ export function publishTowerSessionKick(
     session: TowerSession,
     reason: 'started' | 'action' | 'afk' | 'settled',
 ): void {
-    if (!isPublicTowerRun(session) && !isSpireRun(session)) return;
+    // A Catacombs boss or mob fight is a party fight too. Left out of this, a teammate's screen only
+    // learned whose turn it was from the slow fallback read, up to 20 seconds late.
+    if (!isPublicTowerRun(session) && !isSpireRun(session) && !session.catacombs) return;
     kickTowerPlayers(towerBattleLeaseMembers(session), {
         channel: 'session',
         reason,

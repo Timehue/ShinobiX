@@ -72,14 +72,20 @@ async function place(runId: string, slug: string, tile: number, width: number) {
 }
 /** Stand the member where a floor-1 mob of this kind is walking and let it catch them. */
 async function meet(runId: string, slug: string, kind: string, skip: string[] = []) {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
         const stored = (await runs.loadCatacombsRun(runId))!;
-        const spec = stored.mobs!.specs['1']!.find((candidate) => candidate.kind === kind && !skip.includes(candidate.id) && !stored.mobs!.state[candidate.id])!;
-        assert.ok(spec, `floor 1 holds a free ${kind} mob`);
-        await place(runId, slug, shared.catacombsMobTile(spec, Date.now() - stored.startedAt), stored.floors['1']!.width);
-        const reply = await call(mob, slug, { runId, action: 'meet', mobId: spec.id });
-        assert.equal(reply.status, 200, JSON.stringify(reply.body));
-        if (reply.body!.mobId === spec.id) return { spec, run: reply.body!.run as Record<string, any> };
+        const floor = stored.floors['1']!;
+        const free = stored.mobs!.specs['1']!.filter((candidate) => candidate.kind === kind && !skip.includes(candidate.id) && !stored.mobs!.state[candidate.id]);
+        assert.ok(free.length, `floor 1 holds a free ${kind} mob`);
+        // The way in is safe ground: a mob walking over it catches nobody, so wait for it to walk on.
+        const spec = free.find((candidate) => shared.catacombsMobTile(candidate, Date.now() - stored.startedAt) !== floor.spawn.y * floor.width + floor.spawn.x);
+        if (spec) {
+            await place(runId, slug, shared.catacombsMobTile(spec, Date.now() - stored.startedAt), floor.width);
+            const reply = await call(mob, slug, { runId, action: 'meet', mobId: spec.id });
+            assert.equal(reply.status, 200, JSON.stringify(reply.body));
+            if (reply.body!.mobId === spec.id) return { spec, run: reply.body!.run as Record<string, any> };
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
     }
     return assert.fail('the mob never caught the member');
 }
@@ -338,9 +344,13 @@ test('a teammate in the same room joins a combat mob fight, and both are paid fo
     const stored = (await runs.loadCatacombsRun(run.id))!;
     const floor = stored.floors['1']!;
     const rooms = shared.catacombsRoomIds(stored.seed, 1, stored.floorDepth);
+    // The teammate starts on another floor, so the mob does not pull them in when it catches the first member.
+    const mateKey = runs.catacombsMemberKey(run.id, names[1]!);
+    await kv.set(mateKey, { ...(await kv.get<Record<string, unknown>>(mateKey))!, floor: 2 });
     const { spec } = await meet(run.id, names[0]!, 'combat');
-    // Stand the mob in the room its road starts in.
-    const tile = spec.path[0]!;
+    // Stand the mob inside a room: a tile of its road that is in one, or any room tile when its road
+    // runs through corridors only. (In a corridor nobody shares a room with it, which failed this test on CI.)
+    const tile = spec.path.find((at) => rooms[at]! >= 0) ?? rooms.findIndex((room, index) => room >= 0 && floor.walkable[index] === '1');
     await runs.editCatacombsRun(run.id, (current) => ({ run: { ...current, mobs: { ...current.mobs!, state: { ...current.mobs!.state,
         [spec.id]: { ...current.mobs!.state[spec.id]!, tile } } } }, value: null }));
     const elsewhere = rooms.findIndex((room, index) => room >= 0 && room !== rooms[tile] && floor.walkable[index] === '1');
@@ -367,6 +377,40 @@ test('a teammate in the same room joins a combat mob fight, and both are paid fo
         const row = (await runs.loadCatacombsMember(run.id, name))!;
         assert.deepEqual([row.mobId, row.mobKills, row.points], [undefined, 1, 3], name);
     }
+});
+
+test('a combat mob that catches a member pulls in the teammates standing in the same room, and no one else', async () => {
+    const names = ['mob-p1', 'mob-p2', 'mob-p3'];
+    for (const name of names) await seed(name);
+    const run = await startedRun(names);
+    const stored = (await runs.loadCatacombsRun(run.id))!;
+    const floor = stored.floors['1']!;
+    const rooms = shared.catacombsRoomIds(stored.seed, 1, stored.floorDepth);
+    let caught: { id: string } | null = null;
+    for (let attempt = 0; attempt < 40 && !caught; attempt += 1) {
+        const at = Date.now() - stored.startedAt;
+        // A combat mob that is inside a room right now.
+        const spec = stored.mobs!.specs['1']!.find((candidate) => candidate.kind === 'combat' && rooms[shared.catacombsMobTile(candidate, at)]! >= 0);
+        if (!spec) { await new Promise((resolve) => setTimeout(resolve, 150)); continue; }
+        const tile = shared.catacombsMobTile(spec, at);
+        const near = rooms.findIndex((room, index) => room === rooms[tile] && index !== tile && floor.walkable[index] === '1');
+        const far = rooms.findIndex((room, index) => room >= 0 && room !== rooms[tile] && floor.walkable[index] === '1');
+        await place(run.id, names[1]!, near, floor.width);
+        await place(run.id, names[2]!, far, floor.width);
+        await place(run.id, names[0]!, tile, floor.width);
+        const reply = await call(mob, names[0]!, { runId: run.id, action: 'meet', mobId: spec.id });
+        assert.equal(reply.status, 200, JSON.stringify(reply.body));
+        if (reply.body!.mobId === spec.id) caught = spec;
+    }
+    assert.ok(caught, 'a combat mob caught the member inside a room');
+    const state = (await runs.loadCatacombsRun(run.id))!.mobs!.state[caught.id]!;
+    assert.deepEqual(state.joined, [names[0], names[1]], 'the teammate in the room is in the fight; the one elsewhere is not');
+    assert.equal((await runs.loadCatacombsMember(run.id, names[1]!))!.mobId, caught.id, 'the pulled teammate is held');
+    assert.equal((await runs.loadCatacombsMember(run.id, names[2]!))!.mobId, undefined);
+
+    const fight = (await call(mob, names[0]!, { runId: run.id, action: 'fight' })).body!.fight;
+    const session = (await tower.readSession(fight.id))!;
+    assert.deepEqual(session.actors.filter((actor) => actor.side === 'squad' && !actor.ai).map((actor) => actor.ownerSlug), [names[0], names[1]]);
 });
 
 test('a mob that shares a member\'s room chases them, and catches them when it arrives', async () => {

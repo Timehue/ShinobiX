@@ -6,7 +6,7 @@
  * the member cannot walk until the fight is settled. The fight is one of three
  * engines the game already has, and the server decides each of them:
  *
- *   combat  one to three opponents on the Tower engine (_mobs.ts); teammates in the room may join. Health carries, as with bosses.
+ *   combat  one to three opponents on the Tower engine (_mobs.ts); teammates in the room are pulled in. Health carries, as with bosses.
  *   card    a Chronicle duel against the AI, settled outside the card economy.
  *   pet     a Showdown, two companions leading and two on the bench, as ranked plays.
  *
@@ -182,7 +182,21 @@ export async function engageCatacombsMob(run: CatacombsRun, slug: string, mobId:
     if (!done?.mobId) return done ?? nothing;
     const met = done.mobId;
     const held = await editCatacombsMember(run.id, slug, (row) => row.leftAt || catacombsMemberHeld(row, clock()) ? null : { ...row, mobId: met }, deps);
-    if (held?.mobId === met) return done;
+    if (held?.mobId === met) {
+        // Owner ruling 2026-12-06: a combat mob that catches a member pulls in every teammate standing in
+        // the same room. Each goes through the same checks as a member who asks to join.
+        if (catacombsMobSpec(run, met)?.kind === 'combat') {
+            for (const mate of run.members) {
+                if (mate.slug === slug) continue;
+                // The way in is safe ground for a teammate too: nobody standing there is pulled into a fight.
+                const row = await kv.get<CatacombsMemberRow>(catacombsMemberKey(run.id, mate.slug));
+                const at = row && run.floors[String(row.floor)];
+                if (!row || !at || catacombsAtEntrance(row.floor, at, row.x, row.y)) continue;
+                await joinCatacombsMobFight(run, mate.slug, met, deps).catch(() => undefined);
+            }
+        }
+        return done;
+    }
     // The member could not be held after all: the mob walks on.
     await editCatacombsRun(run.id, (current) => current.mobs?.state[met]?.by === slug && !current.mobs.state[met]!.fight
         ? { run: withState(current, met, null), value: null } : { run: null, value: null }, deps);
@@ -203,6 +217,9 @@ export async function joinCatacombsMobFight(run: CatacombsRun, slug: string, mob
     const spec = catacombsMobSpec(run, mobId);
     const floor = run.floors[String(member.floor)];
     if (!spec || !floor || spec.floor !== member.floor || spec.kind !== 'combat') return refuse(409, 'no-mob', 'There is no fight to join here.');
+    // A member waiting in a boss call is spoken for, as they are for a mob that walks into them.
+    const called = Object.entries(run.bosses ?? {}).some(([name, boss]) => catacombsBossFloorOf(name, boss) === member.floor && catacombsCallHolds(boss.call, slug, clock()));
+    if (called) return refuse(409, 'member-busy', 'You are waiting on a boss call.');
     const here = member.y * floor.width + member.x;
     const rooms = roomsOf(run, member.floor);
     const joined = await editCatacombsRun<CatacombsBossResult<{ mobId: string }>>(run.id, (current) => {

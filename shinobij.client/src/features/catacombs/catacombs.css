@@ -1,5 +1,7 @@
 /* The Catacombs: the ready room and the run HUD. The floor itself uses the Hollow Gate's .hg-* rules. */
 .catacombs { max-width: 1180px; margin: 0 auto; }
+/* A card fight takes the whole window, as it does in the Card Hall, so the page column steps aside for it. */
+.catacombs:has(.chronicle-shell--duel-active) { max-width: none; margin: 0; }
 .catacombs-lobby { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; padding: 14px; }
 .catacombs-hud, .catacombs-run > .catacombs-note { margin: 8px 12px 0; }
 .catacombs-art { width: 100%; height: auto; border-radius: 8px; }
