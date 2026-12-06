@@ -27,6 +27,7 @@ import {
 } from "../../lib/catacombs-api";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
 import { setScreenFightActive } from "../../lib/screen-guards";
+import { setCatacombsRunHealth } from "../../lib/catacombs-run-health";
 import { visiblePoll } from "../../lib/poll";
 import { emitRealtime, onCatacombs, onStatus, requestRealtime } from "../../lib/presence-socket";
 import { fetchClanData } from "../../lib/clan-api";
@@ -426,6 +427,9 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     // A member a mob has caught, or who is in a fight, loses the chest's reveal for good: the points are theirs already.
     if (opened && (fighting || mobId)) setOpened(null);
     useEffect(() => { setScreenFightActive("catacombs", fighting); return () => setScreenFightActive("catacombs", false); }, [fighting]);
+    // A member who has not fought yet enters their first fight at full health.
+    const runHealth = run.you ? Math.min(run.you.hp ?? character.maxHp, character.maxHp) : null;
+    useEffect(() => { setCatacombsRunHealth(runHealth); return () => setCatacombsRunHealth(null); }, [runHealth]);
     const mobAct = useCallback((action: "meet" | "join" | "fight" | "settle", id?: string) =>
         postCatacombsMob(me, run.id, action, id).then((reply) => { setRun(() => reply.run); return reply; }), [me, run.id, setRun]);
     const meetMob = useCallback((id: string) => { void mobAct("meet", id).catch(quiet); }, [mobAct]);
@@ -532,7 +536,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                     <b>The Catacombs</b>
                     <span data-testid="catacombs-floor">Floor {position.floor} of {run.floorDepth}</span>
                     <span className={left < 5 * 60_000 ? "catacombs-timer is-low" : "catacombs-timer"} role="timer" aria-label="Time left" data-testid="catacombs-timer">{clock(left)}</span>
-                    {run.you?.hp != null && <span data-testid="catacombs-hp">Health {run.you.hp.toLocaleString()}</span>}
+                    {runHealth != null && <span data-testid="catacombs-hp">Health {runHealth.toLocaleString()} / {character.maxHp.toLocaleString()}</span>}
                     <span data-testid="catacombs-points">Points {(run.you?.points ?? 0).toLocaleString()}</span>
                 </div>
                 <ul className="catacombs-party" aria-label="Party">

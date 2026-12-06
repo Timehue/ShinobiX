@@ -26,6 +26,7 @@ import { requireEnemyTemplate, type EnemyJutsu, type EnemyTemplate } from '../to
 import type { TowerSession } from '../towers/_tower-session.js';
 import type { CatacombsSignature } from '../towers/_catacombs-signature.js';
 import { CATACOMBS_BOSSES_PER_FLOOR } from '../../shared/catacombs-boss.js';
+import { COMBAT_MAX_ROUNDS as MAX_ROUNDS } from '../../shared/combat-limits.js';
 
 /** Reserved ids, beside the Clan Boss (9001+) and the world boss (9800). Never in the public catalog. */
 export const CATACOMBS_BOSS_FLOOR_BASE = 9_600;
@@ -245,7 +246,11 @@ export const CATACOMBS_BOSS_BLOODLINE_MULT = 1.15;
 export const CATACOMBS_BOSS_BRACKET_DAMAGE: Readonly<Record<number, number>> = { 50: 2.1, 60: 2.1, 70: 2.1, 80: 2.2, 90: 2.6, 100: 3 };
 export const catacombsBracketDamage = (bracket: number): number => CATACOMBS_BOSS_BRACKET_DAMAGE[bracket] ?? CATACOMBS_BOSS_BRACKET_DAMAGE[50]!;
 /** D6: no shared turn timer. The fight ends at this round, as a loss. */
-export const CATACOMBS_BOSS_ROUND_CAP = 20;
+/**
+ * Owner ruling 2026-12-06 ("lift the boss 20 round limit"): a boss fight has no round limit of its
+ * own. It runs to the length every fight in the game is allowed, which the engine enforces.
+ */
+export const CATACOMBS_BOSS_ROUND_CAP = MAX_ROUNDS;
 
 /**
  * Owner ruling 2026-12-04: bosses "scale in bracket tiers". First "1-20, 21-40,
@@ -355,7 +360,7 @@ export function catacombsBossFloor(boss: CatacombsBoss, floor: number, guards: n
         briefing: {
             situation: boss.situation,
             tactics: ['Health you lose here stays lost for the rest of the run.', 'A fighter who falls is knocked out of the run for a minute.'],
-            warnings: [boss.signatureWarning, `Bloodline, ${boss.bloodline.name}: ${boss.bloodline.about} Its techniques strike an area, so do not stand together.`, boss.warning, `The fight is lost at the end of round ${CATACOMBS_BOSS_ROUND_CAP}.`],
+            warnings: [boss.signatureWarning, `Bloodline, ${boss.bloodline.name}: ${boss.bloodline.about} Its techniques strike an area, so do not stand together.`, boss.warning],
         },
     };
 }
@@ -417,7 +422,6 @@ export function buildCatacombsBossEncounter(input: {
     boss.character.name = input.boss.name;
     boss.character.bloodlineName = input.boss.bloodline.name;
     boss.character.bloodlineMult = CATACOMBS_BOSS_BLOODLINE_MULT;
-    session.roundCap = CATACOMBS_BOSS_ROUND_CAP;
     for (const actor of session.actors) {
         if (actor.side !== 'squad' || actor.ai || !actor.ownerSlug) continue;
         const carried = input.entryHp[actor.ownerSlug];

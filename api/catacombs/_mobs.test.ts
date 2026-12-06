@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { builtinAiProfile } from '../_ai-profile-catalog.js';
-import { isPublicFloor } from '../towers/_floor-catalog.js';
+import { isPublicFloor, towerArenaMap } from '../towers/_floor-catalog.js';
 import { settlePveFightOutcome } from '../pve/_fight-outcome-settlement.js';
 import { CATACOMBS_FLOOR_DEPTH, catacombsBoard, catacombsFloor } from '../../shared/catacombs.js';
 import { CATACOMBS_BOSSES_PER_FLOOR, catacombsBossTiles } from '../../shared/catacombs-boss.js';
+import { COMBAT_MAX_ROUNDS as MAX_ROUNDS } from '../../shared/combat-limits.js';
 import {
     CATACOMBS_MOB_CHASE_STEP_MS, CATACOMBS_MOB_LOOKS, CATACOMBS_MOB_STEP_MS, CATACOMBS_MOBS_PER_FLOOR, catacombsBossPoints, catacombsChaseTile,
     catacombsMobPoints, catacombsMobs, catacombsMobTile, catacombsRoomIds, catacombsTilesTouch,
@@ -91,7 +92,11 @@ test('a mob fight is one fighter against one enemy of the rolled level, sealed a
         assert.equal(enemies[0]!.character.name ?? enemies[0]!.name, CATACOMBS_MOB_LOOKS[look]!.name);
         assert.equal(enemies[0]!.character.level, 57);
         assert.deepEqual(session.catacombs, { runId: `tower-${'a'.repeat(32)}`, floor: 2, mobId: 'm2-1' });
-        assert.equal(session.roundCap, CATACOMBS_MOB_ROUND_CAP);
+        // No round limit of its own: the fight runs to the engine's length.
+        assert.equal(session.roundCap, undefined);
+        assert.equal(CATACOMBS_MOB_ROUND_CAP, MAX_ROUNDS);
+        // The arena of the early Battle Tower floors, so the battlefield is drawn at the same size.
+        assert.deepEqual({ width: session.map.width, height: session.map.height }, towerArenaMap('compact'));
         assert.equal(session.actors.find((actor) => actor.ownerSlug === 'fighter')!.hp, 4_321, 'health carries in');
     }
     assert.ok(encounter('robber', 65).actors.find((actor) => actor.side === 'enemy')!.maxHp > encounter('robber', 55).actors.find((actor) => actor.side === 'enemy')!.maxHp);

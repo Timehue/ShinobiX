@@ -223,7 +223,7 @@ test('a member on the boss tile calls the party, and a lost fight knocks them ou
     // The call closes, the browser asks for the fight by itself, and the mocked fight is lost.
     const knockout = runView.getByTestId('catacombs-knockout');
     await expect(knockout).toHaveText(/^You are knocked out\. You wake in (1:00|0:5\d)\.$/, { timeout: 15_000 });
-    await expect(runView.getByTestId('catacombs-hp')).toHaveText('Health 5,000');
+    await expect(runView.getByTestId('catacombs-hp')).toHaveText(/^Health 5,000 \/ [\d,]+$/);
     const floor1 = floors['1'];
     await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label',
         new RegExp(`row ${floor1.spawn.y + 1}, column ${floor1.spawn.x + 1}$`));

@@ -17,19 +17,24 @@ import { pveAiItemCharges } from '../combat-core/ai-items.js';
 import { initializeTowerTactics } from '../towers/_combat-tactics.js';
 import { buildTowerEncounter, type SquadMemberInput } from '../towers/_encounter.js';
 import type { EnemyTemplate } from '../towers/_enemy-templates.js';
-import type { TowerFloor } from '../towers/_floor-catalog.js';
+import { towerArenaMap, type TowerFloor } from '../towers/_floor-catalog.js';
 import type { TowerSession } from '../towers/_tower-session.js';
 import { CATACOMBS_MOB_LOOKS } from '../../shared/catacombs-mobs.js';
+import { COMBAT_MAX_ROUNDS as MAX_ROUNDS } from '../../shared/combat-limits.js';
 import { CATACOMBS_TOWER_ID } from './_bosses.js';
 
 /** Reserved beside the Catacombs bosses (9600+). Never in the public catalog. */
 export const CATACOMBS_MOB_FLOOR_ID = 9_650;
 /** Owner ruling: the mob's level is the player's, give or take up to this many. */
 export const CATACOMBS_MOB_LEVEL_SPREAD = 5;
-/** DRAFT, not owner-approved: a mob's health and stats as shares of the level curve, and its round limit. */
+/** DRAFT, not owner-approved: a mob's health and stats as shares of the level curve. */
 export const CATACOMBS_MOB_HP_SHARE = 0.7;
 export const CATACOMBS_MOB_STAT_SHARE = 0.8;
-export const CATACOMBS_MOB_ROUND_CAP = 12;
+/**
+ * Owner ruling 2026-12-06: a mob fight has no round limit of its own (it had 12). It runs to the
+ * length every fight in the game is allowed, which the engine enforces.
+ */
+export const CATACOMBS_MOB_ROUND_CAP = MAX_ROUNDS;
 
 /** The existing AI kit each combat look fights with. */
 export const CATACOMBS_MOB_KITS: Record<string, { profile: string; role: string; targetMode: 'lowest-hp' | 'squishiest' | 'support' }> = {
@@ -97,7 +102,9 @@ export function buildCatacombsMobEncounter(input: {
         biome: 'shadow',
         objective: 'defeat-all',
         roundBudget: CATACOMBS_MOB_ROUND_CAP,
-        map: { width: 14, height: 10 },
+        // Owner ruling 2026-12-06: the fight should look like a Battle Tower fight. The early Tower floors
+        // use this arena; the wider one drew the fighters small.
+        map: towerArenaMap('compact'),
         fieldRule: { kind: 'none' },
         enemies: [{ aiId, count: Math.max(1, Math.min(3, Math.floor(input.count ?? 1))) }],
         terrainPillars: 4,
@@ -110,7 +117,7 @@ export function buildCatacombsMobEncounter(input: {
         briefing: {
             situation: `${look.name} (level ${profile.level}) has caught you.`,
             tactics: ['Health you lose here stays lost for the rest of the run.'],
-            warnings: ['Lose, and you are knocked out to this floor\'s stairs for a minute.', `The fight is lost at the end of round ${CATACOMBS_MOB_ROUND_CAP}.`],
+            warnings: ['Lose, and you are knocked out to this floor\'s stairs for a minute.'],
         },
     } as TowerFloor;
     const session = buildTowerEncounter({
@@ -131,7 +138,6 @@ export function buildCatacombsMobEncounter(input: {
         }
     }
     sealPveDifficultyBand(session, { mode: 'TOWER', scaleHp: false, scaleStats: false });
-    session.roundCap = CATACOMBS_MOB_ROUND_CAP;
     session.catacombs = { runId: input.catacombsRunId, floor: input.floor, mobId: input.mobId };
     return session;
 }

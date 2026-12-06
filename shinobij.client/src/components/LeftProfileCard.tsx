@@ -32,6 +32,7 @@ import { formatCompact, formatExact } from "../lib/format-number";
 import { levelProgress } from "../lib/character-progress";
 import { useOwnAvatar } from "../lib/own-avatar";
 import { useLiveVitals } from "../lib/idle-vitals-store";
+import { useCatacombsRunHealth } from "../lib/catacombs-run-health";
 import type { Character } from "../types/character";
 import type { DailyLoginCommitFactory } from "../lib/daily-login-api";
 import type { Biome, Screen } from "../types/core";
@@ -134,6 +135,8 @@ export const ProfileCardBody = memo(function ProfileCardBody({
     useSharedNow(); // sync to global timer so mobile timers match desktop
     // Idle regen ticks reach the vitals rows here, without re-rendering App (lib/idle-vitals-store).
     const character = useLiveVitals(committedCharacter);
+    // In a Catacombs run the card shows the health the run carries, as the run's own readout does.
+    const shownHp = useCatacombsRunHealth() ?? character.hp;
     // Falls back to the name-keyed shared image when the character field hasn't
     // hydrated yet, so the rail never shows initials to a player who has a
     // portrait everyone else can see (lib/own-avatar.ts).
@@ -168,7 +171,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                     <RankBadge rating={character.rankedRating ?? 1000} showRating size="xs" />
                 </div>
             )}
-            <div className="left-profile-stat" title={`HP ${formatExact(character.hp)}/${formatExact(character.maxHp)}`}>HP {character.hp}/{character.maxHp}</div>
+            <div className="left-profile-stat" title={`HP ${formatExact(shownHp)}/${formatExact(character.maxHp)}`}>HP {shownHp}/{character.maxHp}</div>
             <div className="left-profile-stat">Chakra {character.chakra}/{character.maxChakra}</div>
             <div className="left-profile-stat">Stamina {character.stamina}/{character.maxStamina}</div>
             <div className="left-profile-stat">Sector {currentSector}</div>

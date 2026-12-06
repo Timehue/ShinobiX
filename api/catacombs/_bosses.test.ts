@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getFloor, isPublicFloor } from '../towers/_floor-catalog.js';
 import { settlePveFightOutcome } from '../pve/_fight-outcome-settlement.js';
 import { CATACOMBS_FLOOR_DEPTH } from '../../shared/catacombs.js';
+import { COMBAT_MAX_ROUNDS as MAX_ROUNDS } from '../../shared/combat-limits.js';
 import {
     CATACOMBS_BOSSES,
     CATACOMBS_BOSS_FLOOR_BASE,
@@ -103,7 +104,9 @@ test('the fight is sealed as a Catacombs fight and seats fighters at the health 
     const vault = catacombsBossesForFloor('seed', 5, CATACOMBS_FLOOR_DEPTH)[0]!;
     assert.deepEqual(session.catacombs, { runId: `tower-${'a'.repeat(32)}`, floor: 5, bossId: vault.id, bracket: session.catacombs!.bracket, signature: vault.signature });
     assert.equal(session.encounterFloor!.briefing!.warnings![0], vault.signatureWarning, 'the briefing leads with the signature move');
-    assert.equal(session.roundCap, CATACOMBS_BOSS_ROUND_CAP);
+    // No round limit of its own: the fight runs to the engine's length.
+    assert.equal(session.roundCap, undefined);
+    assert.equal(CATACOMBS_BOSS_ROUND_CAP, MAX_ROUNDS);
     assert.ok(session.encounterFloor, 'the floor travels with the session');
     const hp = (slug: string) => session.actors.find((actor) => actor.ownerSlug === slug)!.hp;
     assert.equal(hp('fighter-0'), 3_210);
