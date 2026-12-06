@@ -14,7 +14,7 @@
 import { ROSTER_REV_EVENT } from '../../shared/roster-hint.js';
 
 export const REBUILD_DEBOUNCE_MS = 3_000;
-/** A rebuild reads every save, so early ones are at most twice a minute. */
+/** A rebuild still visits every account, so early ones are at most twice a minute. */
 export const MIN_REBUILD_GAP_MS = 30_000;
 
 type Broadcast = (event: string, payload: unknown) => void;

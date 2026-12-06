@@ -98,7 +98,6 @@
 }
 
 /* Keep the view controls compact and aligned with the battlefield. */
-.tower-field-tools { display: contents; }
 #combat.tower-tactical-combat .tower-header-cancel[hidden] { display: none !important; }
 
 @media (min-width: 980px) {
@@ -106,18 +105,6 @@
     #combat.tower-tactical-combat .tower-header-cancel { width: 44px; min-width: 44px; padding: 0; }
     #combat.tower-tactical-combat .tower-header-cancel > span { display: none; }
     #combat.tower-tactical-combat .tower-header-cancel::after { content: "×"; font-size: 20px; }
-    .tower-field-tools {
-        display: flex;
-        flex: 0 0 auto;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 6px;
-    }
-    .tower-field-tools .tower-board-toolbar {
-        align-self: flex-start; margin-left: auto; border: 0; padding: 0;
-        background: transparent; box-shadow: none; backdrop-filter: none;
-    }
     .tower-turn-queue { gap: 4px; min-height: 28px; margin-bottom: 6px; }
     .tower-turn-queue li { min-height: 28px; padding: 3px 8px; border-radius: 5px; font-size: .68rem; }
 }
@@ -338,56 +325,8 @@
     .tower-target-footprint polygon { stroke: Highlight; }
 }
 
-.tower-board-toolbar {
-    position: relative;
-    z-index: 24;
-    flex: 0 0 auto;
-    align-self: flex-end;
-    max-width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0;
-    margin: 0;
-    padding: 2px;
-    border: 1px solid rgba(196, 162, 90, 0.34);
-    border-radius: 9px;
-    background: rgba(3, 8, 16, 0.9);
-    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.38);
-    backdrop-filter: blur(8px);
-}
-
 .tower-board-help {
     display: none;
-}
-
-.tower-board-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: auto;
-}
-
-.tower-board-controls button {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 4px 8px;
-    border-color: var(--slate-600);
-    color: var(--slate-200);
-    font-size: 0.76rem;
-}
-
-.tower-board-controls input[type="range"] {
-    width: 92px;
-    min-height: 44px;
-}
-
-.tower-board-controls output {
-    min-width: 42px;
-    color: #bae6fd;
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
 }
 
 .tower-board-area {
@@ -642,11 +581,6 @@
 }
 .tower-fight-turn-pill[data-own-turn="true"] { border-color: #527c68; background: #142c24; color: #b8d8c8; }
 .tower-fight-turn-pill[data-side="enemy"] { border-color: #825453; background: #2a1c20; color: #e0b8b4; }
-.tower-header-stat { color: #d6dbe2; font-size: .7rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.tower-header-stat small { color: #93a1b3; font-size: .58rem; font-weight: 700; letter-spacing: .03em; }
-.tower-header-stat[title="Health"] { color: #d4a4a7; }
-.tower-header-stat[title="Chakra"] { color: #a4c8d6; }
-.tower-header-stat[title="Stamina"] { color: #bbc99c; }
 .tower-fight-turn-pill > [role="timer"] {
     /* Reserve the two-digit countdown, including its separator and unit. A
        changing digit must not rewrap the header and resize the battlefield. */
@@ -816,37 +750,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    #combat.tower-tactical-combat .tower-board-controls {
-        gap: 3px;
-        height: 36px;
-    }
-
-    #combat.tower-tactical-combat .tower-board-controls button {
-        width: 36px;
-        min-width: 36px;
-        height: 36px;
-        min-height: 36px;
-        padding: 2px;
-    }
-
-    #combat.tower-tactical-combat .tower-board-controls button:last-child {
-        width: auto;
-        min-width: 68px;
-        padding-inline: 7px;
-    }
-
-    #combat.tower-tactical-combat .tower-board-controls input[type="range"] {
-        width: 80px;
-        height: 36px;
-        min-height: 36px;
-        box-sizing: border-box;
-        padding: 0;
-    }
-
-    #combat.tower-tactical-combat .tower-board-controls output {
-        min-width: 34px;
     }
 
 }
@@ -1460,11 +1363,6 @@
         min-height: clamp(300px, 52dvh, 520px) !important;
     }
 
-    .tower-board-controls button {
-        min-width: 44px;
-        min-height: 44px;
-    }
-
     .tower-fight-statusbar > button { min-height: 44px; }
 
     html body > .combat-instance.screen-battleTowerFight .tower-action-dock .basic-action-bar button {
@@ -1646,8 +1544,7 @@
 }
 
 @media (max-width: 979px) and (max-height: 500px) {
-    .tower-turn-queue,
-    .tower-board-toolbar {
+    .tower-turn-queue {
         display: none;
     }
 
@@ -1711,16 +1608,12 @@
     }
 
     .tower-board-help { display: none; }
-    .tower-board-toolbar { justify-content: flex-end; }
     .tower-action-forecast {
         width: calc(100% - 16px);
         padding: 6px 7px;
     }
     .tower-action-forecast-heading > b { max-width: 48%; }
     .tower-action-forecast p { font-size: 0.58rem; }
-    .tower-board-controls { width: 100%; justify-content: flex-end; }
-    .tower-board-controls input[type="range"] { flex: 1 1 80px; min-width: 70px; }
-    .tower-board-controls button:last-child { min-width: 78px; }
     .tower-fight-turn-pill { flex: 1 1 180px; }
     .tower-mechanic-strip {
         flex-wrap: nowrap;
@@ -1782,20 +1675,12 @@
     }
     #combat.tower-tactical-combat .tower-header-resource-rail span[title="Health"] { display: inline-flex; }
     #combat.tower-tactical-combat .tower-fight-header.has-cancel .tower-header-resource-rail { grid-column: 1 / 3; }
-    #combat.tower-tactical-combat .tower-fight-header.has-cancel .tower-header-stat[title="Health"] { display: none; }
     #combat.tower-tactical-combat .tower-round-readout { grid-column: 1; grid-row: 3; text-align: left; font-size: .68rem; }
     #combat.tower-tactical-combat .tower-fight-turn-pill { grid-column: 2; grid-row: 3; padding: 2px 6px; font-size: .64rem; line-height: 1.2; }
 }
 
 /* The smallest portrait tier reserves enough room for the board and one full
    technique target without reintroducing the desktop roster rails. */
-@media (max-width: 360px) {
-    /* +/- retain the same zoom range without pushing Grid off the left edge. */
-    .tower-board-controls input[type="range"] { display: none; }
-    .tower-board-controls { gap: 3px; }
-    .tower-board-controls output { min-width: 34px; }
-}
-
 @media (max-width: 360px) and (max-height: 600px) {
     .tower-fight-grid > aside {
         display: none !important;
@@ -1904,12 +1789,6 @@
 }
 
 /* Make room for mobile effect inspection without pushing controls off-screen. */
-@media (max-width: 640px) {
-    #combat.tower-tactical-combat .tower-board-controls { gap: 3px; }
-    #combat.tower-tactical-combat .tower-board-controls input[type="range"] { display: none; }
-    #combat.tower-tactical-combat .tower-board-controls button:last-child { min-width: 60px; padding-inline: 4px; }
-    #combat.tower-tactical-combat .tower-board-controls output { min-width: 32px; }
-}
 /* Tower combat feedback stays tied to actors and current mechanics. */
 .tower-disrupt-control { position: absolute; z-index: 27; left: 8px; bottom: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid #c8b476; border-radius: 6px; background: #102331; color: #f3df9f; font-weight: 750; }
 .tower-disrupt-control small { display: block; color: #a5b8cc; font-size: .65rem; }

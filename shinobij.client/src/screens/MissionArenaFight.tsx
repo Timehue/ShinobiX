@@ -124,6 +124,7 @@ import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
 import { EncounterDifficultyBadge } from '../components/EncounterDifficultyBadge';
 import { captureSoloBattleDebug, downloadSoloBattleDebug } from '../lib/solo-battle-debug';
 import type { HollowGateHoundKind } from "../../../shared/hollow-gate-contract";
+import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 
 // ─── Solo Arena Fight (missions + story bosses) ───────────────────────────────
 // Renders any server-authoritative solo 1v1 session using
@@ -1319,7 +1320,7 @@ export function MissionArenaFight({
         }
         return map;
     }, [savedBloodlines, creatorJutsus, character]);
-    const jutsuArt = (j: JutsuLike) => jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`] || "";
+    const jutsuArt = (j: JutsuLike) => jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`] || legacyJutsuArt(String(j.id ?? ""));
     // Same story as jutsu: the sealed pvpItems carry combat fields, not art, so
     // weapon/consumable thumbnails resolve from the player's own item catalog by id.
     const itemArtById = useMemo(() => {

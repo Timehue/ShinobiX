@@ -23,8 +23,8 @@ const gltfJson = JSON.stringify({ asset: { version: "2.0" }, scene: 0, scenes: [
 let nextUrl = 0;
 
 function installCapableCanvas(t: TestContext) {
-    // Main skips Showdown warmup on devices without WebGL2. These deadline
-    // cases exercise the capable-device path, not the separate 2D fallback.
+    // Preloading is skipped on devices without WebGL2. These cases exercise
+    // the capable-device path, not the separate 2D fallback.
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     Object.defineProperty(globalThis, "document", {
         configurable: true,
@@ -49,6 +49,7 @@ function installCapableCanvas(t: TestContext) {
 }
 
 function delayedModels(t: TestContext) {
+    installCapableCanvas(t);
     const urls: string[] = [];
     const pending = new Map<string, { finish: () => Promise<GLTF>; fail: (error: Error) => void }>();
     const load = t.mock.method(GLTFLoader.prototype, "load", function (this: Loader, url, onLoad, _onProgress, onError) {
@@ -189,7 +190,6 @@ test("all selected model URLs must finish before a multi-pet warmup resolves", a
 });
 
 test("a stalled model keeps the eight-second fallback and can finish in the shared cache afterward", async t => {
-    installCapableCanvas(t);
     const fixture = delayedModels(t);
     const url = fixture.url(petCombatModel(pet)!.url);
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -212,7 +212,6 @@ test("a stalled model keeps the eight-second fallback and can finish in the shar
 });
 
 test("a rejected model still lets Showdown enter and retires its deadline", async t => {
-    installCapableCanvas(t);
     const fixture = delayedModels(t);
     const url = fixture.url(petCombatModel(pet)!.url);
     t.mock.timers.enable({ apis: ["setTimeout"] });

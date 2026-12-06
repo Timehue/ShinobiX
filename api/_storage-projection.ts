@@ -3,6 +3,9 @@ import type { KvLike } from './_storage.js';
 /** Output field -> JSON path. Only server-owned read models choose these paths. */
 export type KvProjection = Readonly<Record<string, readonly string[]>>;
 
+/** null = no live row. `value` is absent when the row still has the version the caller named. */
+export type KvVersionedRow = { version: string; value?: Record<string, unknown> | null } | null;
+
 export function projectKvValue(value: unknown, projection: KvProjection): Record<string, unknown> | null {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const fields: Array<[string, unknown]> = [];

@@ -358,6 +358,26 @@ describe("pending PvP browser recovery", () => {
         assert.equal(calls, 3);
     });
 
+    it("thins the probes after clean empty answers but keeps the same window", async () => {
+        const run = async (statuses: number[]) => {
+            let calls = 0;
+            const waits: number[] = [];
+            const fetchFn = (async () => {
+                const status = statuses[Math.min(calls++, statuses.length - 1)];
+                return new Response(null, { status });
+            }) as typeof fetch;
+            const outcome = await fetchPendingPvpRecoveryWithRetry(fetchFn, "Alice", {
+                wait: async (ms) => { waits.push(ms); },
+            }).then((value) => value, () => "rejected" as const);
+            return { calls, waits, outcome };
+        };
+        assert.deepEqual(await run([204]), { calls: 3, waits: [350, 700, 1050, 1400], outcome: null });
+        assert.equal((await run([503])).calls, 5);
+        assert.equal((await run([503])).outcome, "rejected");
+        // A failure after a clean answer returns to the full cadence.
+        assert.equal((await run([204, 503])).calls, 4);
+    });
+
     it("times out one hung boot lookup and continues with a fresh attempt", async () => {
         const sealed = session({ battleId: "pvp-after-hang" });
         let calls = 0;

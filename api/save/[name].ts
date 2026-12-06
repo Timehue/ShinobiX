@@ -682,7 +682,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // cache-bypass signal, so a broad edge cache rule could otherwise serve a
     // stale save (training set on one device missing on another) — or worse,
     // serve one player's save to another keyed only on the URL. no-store on
-    // every response (GET reads, POST/DELETE writes) closes that off.
+    // every response (GET reads, POST/DELETE writes) closes that off. The one
+    // exception is the shared-content view of an admin slot (set below).
     res.setHeader('Cache-Control', 'no-store');
 
     const name = safeName(String(req.query.name ?? ''));
@@ -814,6 +815,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // root fields, which every client needs to hydrate custom jutsu /
             // items / events / cards. See SHARED_ADMIN_CONTENT_FIELDS.
             payload = buildPublicSaveDTO(data, { combat: combatOnly, sharedContent: isAdminContentSlot(name) });
+            // The shared-content view of an admin slot is the same for every
+            // non-owner. Let the browser keep it but revalidate on every read:
+            // auth still runs, and Express answers 304 when the ETag matches.
+            if (isAdminContentSlot(name)) res.setHeader('Cache-Control', 'private, no-cache');
         }
         // F03: the owner's restore pull resumes on the tile the player last
         // stood on, not the road they arrived by. `currentTile` is server-owned

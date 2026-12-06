@@ -109,6 +109,7 @@ import arenaFloorVolcano from "../assets/towers/battlefield/volcano-v1.webp";
 import arenaFloorCentral from "../assets/towers/battlefield/central-v1.webp";
 import { starterItemArtworkFor } from "../data/starter-items";
 import arenaFloorShadow from "../assets/towers/battlefield/shadow-v1.webp";
+import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 // ─── Battle Tower Fight (fullscreen pop-out combat shell) ─────────────────────
 // Renders the server-authoritative tower:<runId> session as a top-down hex
 // battlefield with illustrated biome floors and terrain clipped to the same
@@ -1613,7 +1614,7 @@ export function BattleTowerFight({
         : null;
     // Painted card art — same source as the main combat UI (jutsu.image, else the shared
     // image cache keyed by `jutsu:<id>` / `item:<id>`).
-    const jutsuArt = (j: JutsuLike) => (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`] || "";
+    const jutsuArt = (j: JutsuLike) => (typeof (j as { image?: string }).image === "string" && (j as { image?: string }).image) || sharedImages?.[`jutsu:${j.id}`] || legacyJutsuArt(String(j.id ?? ""));
     const itemArt = (it: ItemLike) => (typeof it.image === "string" && it.image)
         || sharedImages?.[`item:${it.id}`]
         || starterItemArtworkFor(it.id ?? "");

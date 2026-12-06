@@ -4,9 +4,9 @@ import { createLiveCrisisFeed, LIVE_CRISIS_STOP_GRACE_MS, type LiveCrisisFrame }
 import type { WorldCrisisProjection } from '../../../shared/world-crisis';
 import type { WorldCrisis80Projection } from '../../../shared/world-crisis-80';
 
-function harness() {
-    const crisis = { runId: 'a', status: 'active' } as unknown as WorldCrisisProjection;
-    const reckoning = { runId: 'b', status: 'armed' } as unknown as WorldCrisis80Projection;
+function harness(crisisStatus = 'active', reckoningStatus = 'armed') {
+    const crisis = { runId: 'a', status: crisisStatus } as unknown as WorldCrisisProjection;
+    const reckoning = { runId: 'b', status: reckoningStatus } as unknown as WorldCrisis80Projection;
     const env = {
         fetches: 0,
         pollsStarted: 0,
@@ -92,6 +92,69 @@ test('a restart whose first read fails shows nothing rather than the frame from 
     await flush();
     // The old frame may describe a crisis that has since ended.
     assert.deepEqual(frames, [{ crisis: null, reckoning: null }]);
+});
+
+test('with neither crisis active, ticks read about once a minute', async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    const { env, subscribe, flush } = harness('armed', 'resolved');
+    subscribe(() => undefined);
+    await flush();
+    for (const at of [15_000, 30_000, 49_000]) {
+        now = 1_000_000 + at;
+        await env.refresh!();
+    }
+    assert.equal(env.fetches, 1);
+    now = 1_000_000 + 54_000;
+    await env.refresh!();
+    assert.equal(env.fetches, 2);
+});
+
+test('an active crisis on either side keeps the 15s rhythm', async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    for (const statuses of [['active', 'armed'], ['armed', 'active']]) {
+        const { env, subscribe, flush } = harness(statuses[0], statuses[1]);
+        subscribe(() => undefined);
+        await flush();
+        now += 15_000;
+        await env.refresh!();
+        assert.equal(env.fetches, 2, statuses.join('/'));
+    }
+});
+
+test('an unread frame is not treated as idle', async () => {
+    const { env, subscribe, flush } = harness('armed', 'armed');
+    env.failNext = true;
+    subscribe(() => undefined);
+    await flush();
+    await env.refresh!();
+    assert.equal(env.fetches, 2);
+});
+
+test('a failed idle read is retried on the next tick', async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    const { env, subscribe, flush } = harness('armed', 'armed');
+    subscribe(() => undefined);
+    await flush();
+    env.failNext = true;
+    now += 54_000;
+    await env.refresh!();
+    now += 15_000;
+    await env.refresh!();
+    assert.equal(env.fetches, 3);
+});
+
+test('an idle poll that stopped reads immediately when it restarts', async () => {
+    const { env, subscribe, flush, runTimers } = harness('armed', 'armed');
+    const stop = subscribe(() => undefined);
+    await flush();
+    stop();
+    runTimers();
+    subscribe(() => undefined);
+    await flush();
+    assert.equal(env.fetches, 2);
 });
 
 test('the crisis reads time out and can skip the shared edge copy', async (t) => {

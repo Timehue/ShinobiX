@@ -135,7 +135,9 @@ export async function reconcileClanWarCampaign(warId: string, now = Date.now()):
     for (const match of Object.values(war.campaign.matches)) if (match.status === 'completed' && match.scoreEligible && !match.rewardsSettledAt) await awardCampaignMatch(war,match);
     if (war.endedAt) {
         const remaining = Math.min(CLAN_WAR_REMATCH_COOLDOWN_SEC,Math.max(0,Math.ceil((war.endedAt+CLAN_WAR_REMATCH_COOLDOWN_SEC*1000-now)/1000)));
-        if (remaining&&war.campaign.closeReason!=='service') await kv.set(clanWarCooldownKey(...war.clans),war.endedAt,{ex:remaining});
+        // Clan members poll this: stamp only a missing or different cooldown.
+        const cooldownKey = clanWarCooldownKey(...war.clans);
+        if (remaining&&war.campaign.closeReason!=='service'&&await kv.get(cooldownKey)!==war.endedAt) await kv.set(cooldownKey,war.endedAt,{ex:remaining});
         await releaseEndedClanWarReservations(war);
         // Frozen: the war's end settlement waits for Cinderhold (an ending a player clan chose, a surrender, included).
         if (!frozen) await awardCampaignEnd(war);

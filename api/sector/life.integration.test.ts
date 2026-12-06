@@ -28,6 +28,17 @@ beforeEach(async()=>{ clock=120*LIFE_WINDOW_MS+60_000; await kv.del(lifeStorageK
 after(()=>mock.restoreAll());
 function anglerFixture(where:number){for(let bucket=80;bucket<300;bucket++){const now=bucket*WANDERER_BUCKET_MS+10*WORLD_HOUR_MS,work=currentWorkingAngler(where,now);if(work)return {now,work};}throw Error('No natural angler');}
 
+test('the roadside GET reads only the scene fields of a save, not the whole record',async t=>{
+    const name=actor();await kv.set(`save:${name}`,{_saveVersion:1,character:{name,village:'Leaf',ryo:5}});
+    const projected:Record<string,unknown>[]=[],gets=t.mock.method(kv,'get');
+    const {projectKvValue}=await import('../_storage-projection.js');
+    kv.mgetProjected=async(keys,projection)=>{projected.push(projection);return (await kv.mget(...keys)).map(value=>projectKvValue(value,projection));};
+    t.after(()=>{delete kv.mgetProjected;});
+    const result=await request(name,{sector},true,'GET');
+    assert.equal(result.status,200);
+    assert.deepEqual(projected.map(entry=>Object.keys(entry)),[['name','village','wandererCooldowns','wandererMoves']]);
+    assert(!gets.mock.calls.some(call=>call.arguments[0]===`save:${name}`));
+});
 test('the real endpoint shares an actual Chronicle match, ignores forged turns, and leaves saves and errands untouched',async()=>{
     const {chronicleStopKey}=await import('./_life-chronicle.js'),{stopChronicleGame}=await import('./_life-chronicle-game.js');
     const {chronicleStopPlan}=await import('../../shared/sector-chronicle-stop.js');

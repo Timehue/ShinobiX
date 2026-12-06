@@ -17,6 +17,11 @@ function freshWarmup() {
     return (nodeRequire(filename) as typeof import("./pet-model-preload")).warmShowdownModels;
 }
 
+function freshModule() {
+    freshWarmup();
+    return nodeRequire("./pet-model-preload.ts") as typeof import("./pet-model-preload");
+}
+
 function installCanvasProbe(t: TestContext, supported: boolean) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
     let probes = 0;
@@ -60,6 +65,19 @@ test("without WebGL2 the warm-up fetches no model and probes the device once per
     await warmShowdownModels(state);
     await warmShowdownModels(state);
     assert.deepEqual(requested, []);
+    assert.equal(probes(), 1);
+});
+
+test("without WebGL2 the lobby preload on pet selection fetches no model either", async t => {
+    const probes = installCanvasProbe(t, false);
+    const { preloadPetColiseumModels } = freshModule();
+    const loader = t.mock.method(GLTFLoader.prototype, "load", () => {});
+    const atlas = t.mock.method(THREE.FileLoader.prototype, "loadAsync", async () => new ArrayBuffer(0));
+    const pets = [{ id: "starter-fire", name: "Ember Wolf", rarity: "Standard", element: "Fire" }] as unknown as Parameters<typeof preloadPetColiseumModels>[0];
+    await preloadPetColiseumModels(pets);
+    await preloadPetColiseumModels(pets);
+    assert.equal(loader.mock.callCount(), 0);
+    assert.equal(atlas.mock.callCount(), 0);
     assert.equal(probes(), 1);
 });
 

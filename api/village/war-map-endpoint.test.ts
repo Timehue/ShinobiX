@@ -156,6 +156,18 @@ describe('GET /api/village/war-map', { concurrency: false }, () => {
         assert.equal(own.restricted, undefined);
     });
 
+    it('reads the village rows in batches and lists the sector wars once', async (t) => {
+        await seedSave('frostrunner', VIEWER);
+        await kv.set('village:kage:frostfangvillage', { seatedKage: 'frostrunner' });
+        const keys = t.mock.method(kv, 'keys');
+        const single = t.mock.method(kv, 'get');
+        const out = await get('frostrunner');
+        assert.equal(out.statusCode, 200);
+        assert.equal(keys.mock.calls.filter((call) => String(call.arguments[0]).startsWith('shared:sector-war:')).length, 1);
+        assert.deepEqual(single.mock.calls.map((call) => String(call.arguments[0]))
+            .filter((key) => key.startsWith('shared:village-war:') || key.startsWith('village:kage:')), []);
+    });
+
     it('shows the held count the daily pass pays: war sectors only, suspended ones excluded', async () => {
         // Every central, special or wilderness row stamped with a village used to
         // count, and the screen showed suspended sectors the faucet did not pay.

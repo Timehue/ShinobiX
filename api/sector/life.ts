@@ -24,18 +24,34 @@ import {DOCK_SHIPMENT_SCENARIO} from '../../shared/sector-dock-shipment.js';
 import { mutatePlayerSave, type PlayerSaveRecord } from '../save/_mutate-player-save.js';
 import { lifeStepRyo } from '../../shared/sector-life-rewards.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { readKvProjection } from '../_storage-projection.js';
+
+/** Every character field scene() reads; `name` only proves a character exists. */
+const SCENE_CHARACTER_FIELDS = {
+    name: ['character', 'name'], village: ['character', 'village'],
+    wandererCooldowns: ['character', 'wandererCooldowns'], wandererMoves: ['character', 'wandererMoves'],
+} as const;
+
+async function sceneCharacter(player: string): Promise<Record<string, unknown> | undefined> {
+    const key = `save:${player}`;
+    const [row] = await readKvProjection(kv, [key], SCENE_CHARACTER_FIELDS);
+    if (!row) return undefined;
+    if (Object.keys(row).length) return row;
+    // No projected field: only the full record says whether a character exists.
+    return (await kv.get<{ character?: Record<string, unknown> }>(key))?.character;
+}
 
 async function scene(sector: number, state: LifeEventState, player: string) {
     let territory: SectorWeatherOverride | null = null;
     try { territory=await kv.get<SectorWeatherOverride>(`world:territory:${sector}`); } catch { /* The shared schedule remains available, as in combat weather sealing. */ }
     const now=Date.now();
     const shrine=shrineForSector(sector);
-    const [save,scars,offerings,harvest]=await Promise.all([kv.get<{character?:Record<string,unknown>}>(`save:${player}`),readSectorScars(sector,now),shrine?kv.get(shrineKey(shrine.id)):null,readHarvestGround(sector,now)]);
+    const [character,scars,offerings,harvest]=await Promise.all([sceneCharacter(player),readSectorScars(sector,now),shrine?kv.get(shrineKey(shrine.id)):null,readHarvestGround(sector,now)]);
     const environment=lifeEnvironment(sector,state,now,territory,offerings);
-    const sceneView=await refreshChronicleStop(lifeSceneView(sector,parseLifeState(state,now),now,environment.weather,save?.character?.village,scars[0],environment.memory,scars,player),now,environment.weather);
+    const sceneView=await refreshChronicleStop(lifeSceneView(sector,parseLifeState(state,now),now,environment.weather,character?.village,scars[0],environment.memory,scars,player),now,environment.weather);
     const groundTrail=[...(sceneView.groundTrail??[]),...harvest];
     const view={...sceneView,groundTrail,service:await refreshAnglerWork(sector,now,environment.weather),wildlife:wildlifeDiscovery(sector,now,environment.weather,sceneView.campTile,groundTrail,sceneView.actors.flatMap(actor=>[actor.restTile,actor.workTile]))};
-    if(view.kind==='tracks'&&view.step===1&&view.tracker&&save?.character&&(currentWandererCooldownUntil(save.character,view.tracker.id,now)||!resolveNaturalWanderer(view.tracker.id,now,save.character,sector)))return {...view,waiting:true,action:'Tracker unavailable',description:'You have already dealt with this tracker. Another traveler may take this lead.'};
+    if(view.kind==='tracks'&&view.step===1&&view.tracker&&character&&(currentWandererCooldownUntil(character,view.tracker.id,now)||!resolveNaturalWanderer(view.tracker.id,now,character,sector)))return {...view,waiting:true,action:'Tracker unavailable',description:'You have already dealt with this tracker. Another traveler may take this lead.'};
     return view;
 }
 

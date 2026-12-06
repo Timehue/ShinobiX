@@ -1376,6 +1376,35 @@ describe('kv.compareSetMany on a real Postgres', () => {
         assert.deepEqual(await storage.kv.mgetProjected!(['pgit:proj:full'], {}), [{}], 'an empty projection of an object is {}');
     });
 
+    pgTest('mgetProjectedIfChanged re-reads only rows whose version moved', async () => {
+        const projection = { character: ['character'], currentSector: ['currentSector'] };
+        const keys = ['pgit:ver:full', 'pgit:ver:array', 'pgit:ver:missing', 'pgit:ver:expired'];
+        await seed('pgit:ver:full', { character: { name: 'A' }, currentSector: 7, blob: 'x'.repeat(300_000) });
+        await seed('pgit:ver:array', [1, 2]);
+        await seed('pgit:ver:expired', { character: { name: 'C' } }, 'past');
+        const read = (versions: (string | null)[]) => storage.kv.mgetProjectedIfChanged!(keys, versions, projection);
+
+        const first = await read(keys.map(() => null));
+        assert.deepEqual(first.map(entry => entry && entry.value),
+            await storage.kv.mgetProjected!(keys, projection).then(values => [values[0], values[1], null, null]));
+        assert.equal(first[2], null);
+        assert.equal(first[3], null);
+
+        const held = first.map(entry => entry?.version ?? null);
+        const second = await read(held);
+        assert.deepEqual(second.slice(0, 2), [{ version: held[0] }, { version: held[1] }], 'unchanged rows carry no value');
+
+        // A hand edit that leaves updated_at alone must still be seen.
+        await admin.query(`UPDATE public.kv_store SET value = jsonb_set(value, '{currentSector}', '9') WHERE key = 'pgit:ver:full'`);
+        const third = await read(held);
+        assert.notEqual(third[0]!.version, held[0]);
+        assert.deepEqual(third[0]!.value, { character: { name: 'A' }, currentSector: 9 });
+
+        await storage.kv.set('pgit:ver:full', { currentSector: 3 });
+        const fourth = await read([third[0]!.version, held[1], null, null]);
+        assert.deepEqual(fourth[0]!.value, { currentSector: 3 });
+    });
+
     pgTest('player list projections preserve database results while reducing received bytes', async () => {
         const { benchmarkListSaveReads } = await import('../scripts/storage-read-benchmark.js');
         const metrics = await benchmarkListSaveReads(storage.kv, seed);

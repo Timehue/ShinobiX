@@ -6,7 +6,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { normalizeVillageWarRecord, villageWarKey, villageWarSlug } from '../_war-state.js';
 import { SECTOR_WAR_VILLAGES } from '../_war-map-sectors.js';
 import { loadHeldSectors } from '../_war-held-sectors.js';
-import { isVillageKageSeated } from '../_war-tax-apply.js';
+import { villageKageSeats } from '../_war-tax-apply.js';
 import { publicVillageWarMapView, villageWarMapView, type VillageWarMapPublicView, type VillageWarMapView } from '../_war-map-view.js';
 import { listActiveSectorWars } from '../_sector-war-store.js';
 import { projectSectorWarForClient } from '../_sector-war.js';
@@ -60,7 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // is listed under its holder, with the holder's settings (owner ruling
         // 2026-10-08).
         const [warRaws, stateRaws, contests, { counts: heldCount, lists: heldLists }, kageSeats, resolvedViewerVillage] = await Promise.all([
-            Promise.all(SECTOR_WAR_VILLAGES.map((v) => kv.get<Record<string, unknown>>(villageWarKey(v)))),
+            kv.mget<Array<Record<string, unknown> | null>>(...SECTOR_WAR_VILLAGES.map((v) => villageWarKey(v))),
             // Only each village's treasury is read below, so fetch that projection
             // rather than the whole village-state rows (logs, orders, upgrades).
             readKvProjection(kv, SECTOR_WAR_VILLAGES.map((v) => `${VILLAGE_STATE_PREFIX}${villageWarSlug(v)}`), { treasury: ['treasury'] }),
@@ -68,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             loadHeldSectors(),
             // The seat drives the tax rate (no Kage → 0%), so it has to be read here
             // too or the displayed rate would diverge from the charged one.
-            Promise.all(SECTOR_WAR_VILLAGES.map((v) => isVillageKageSeated(v))),
+            villageKageSeats(SECTOR_WAR_VILLAGES),
             // The viewer's village decides which village's internals this
             // response carries, and the contest projection's compatibility
             // `garrisonFed*` mirror (their OWN per-village feed entry only).
@@ -90,7 +90,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const villages = await Promise.all(SECTOR_WAR_VILLAGES.map(async (v, i) => {
             const record = normalizeVillageWarRecord(v, warRaws[i] ?? undefined);
             const own = identity.admin || v === viewerVillage;
-            const contexts = own ? await listWarPreparationContexts(v) : [];
+            const contexts = own ? await listWarPreparationContexts(v, undefined, contests) : [];
             record.warPreparations = (record.warPreparations ?? []).filter(p => contexts.some(c => c.instance === p.instance));
             const treasury = (stateRaws[i]?.treasury ?? {}) as Record<string, unknown>;
             const treasurySeals = Number(treasury.honorSeals) || 0;

@@ -291,3 +291,16 @@ test("combat cards use consistent art crops and separated overlay metadata", () 
         "method/target and resource badges must occupy separate overlay rows",
     );
 });
+
+test("the chat draft lives in its own always-mounted form", () => {
+    assert.doesNotMatch(source, /battleChatInput/, "typing must not set state on the battle screen");
+    // Outside the `battleChatVisible &&` block, so collapsing keeps the draft.
+    assert.match(source, /<\/>\s*\)\}\s*<PvpBattleChatForm visible=\{battleChatVisible\}/);
+    const form = readFileSync(new URL("../components/PvpBattleChatForm.tsx", import.meta.url), "utf8");
+    assert.match(form, /useState\(""\);\s*if \(!visible\) return null;/);
+    assert.match(form, /<form className="battle-chat-input-row"/);
+});
+
+test("collapsed battle chat does not poll", () => {
+    assert.match(source, /if \(!battleId \|\| !battleChatVisible\) return;[\s\S]{0,700}?\/api\/pvp\/chat[\s\S]{0,700}?\}, \[battleId, battleChatVisible\]\);/);
+});

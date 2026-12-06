@@ -29,7 +29,7 @@
 // and acts as a free first-level cache that absorbs repeated reads
 // (world-state, images, etc.) without touching Postgres at all.
 
-import type { KvProjection } from './_storage-projection.js';
+import type { KvProjection, KvVersionedRow } from './_storage-projection.js';
 import { signalKeyWritten } from './_kv-write-signal.js';
 import { assertKvLockContext, currentKvLockContext, LockOwnershipLostError, poisonKvLockContext } from './_kv-lock-context.js';
 import { countGameMetric } from './_game-metrics.js';
@@ -739,6 +739,17 @@ function expiresAt(ex: number): string {
 
 // ─── pg implementations ───────────────────────────────────────────────────────
 
+/** jsonb expression over `v` for a projection. Appends its parameters to `params`. */
+function projectionExpression(projection: KvProjection, params: unknown[]): string {
+    const fragments = Object.entries(projection).map(([field, path]) => {
+        params.push(field, path);
+        const fieldParam = `$${params.length - 1}::text`;
+        const pathParam = `$${params.length}::text[]`;
+        return `CASE WHEN v #> ${pathParam} IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(${fieldParam}, v #> ${pathParam}) END`;
+    });
+    return fragments.length ? fragments.join(' || ') : "'{}'::jsonb";
+}
+
 const pgKv = {
     async get<T = unknown>(key: string): Promise<T | null> {
         const hit = _cacheRead<T>(key);
@@ -985,13 +996,7 @@ const pgKv = {
     async mgetProjected(keys: string[], projection: KvProjection): Promise<Array<Record<string, unknown> | null>> {
         if (!keys.length) return [];
         const params: unknown[] = [keys];
-        const fragments = Object.entries(projection).map(([field, path]) => {
-            params.push(field, path);
-            const fieldParam = `$${params.length - 1}::text`;
-            const pathParam = `$${params.length}::text[]`;
-            return `CASE WHEN v #> ${pathParam} IS NULL THEN '{}'::jsonb ELSE jsonb_build_object(${fieldParam}, v #> ${pathParam}) END`;
-        });
-        const expression = fragments.length ? fragments.join(' || ') : "'{}'::jsonb";
+        const expression = projectionExpression(projection, params);
         // Read the current row directly. A projection must never seed the cache
         // consumed by get/mget or become authority for a subsequent save write.
         //
@@ -1014,6 +1019,41 @@ const pgKv = {
         );
         const byKey = new Map(rows.map(row => [row.key, row.value]));
         return keys.map(key => byKey.get(key) ?? null);
+    },
+
+    /**
+     * mgetProjected, but a row whose version the caller already holds is not
+     * read again: it comes back as `{ version }` alone. The version pairs `xmin`
+     * (changes on every row update, hand edits included) with `updated_at`.
+     * Version and value come from one statement, so one snapshot.
+     */
+    async mgetProjectedIfChanged(keys: string[], knownVersions: (string | null)[], projection: KvProjection): Promise<KvVersionedRow[]> {
+        if (!keys.length) return [];
+        const params: unknown[] = [keys, knownVersions];
+        const expression = projectionExpression(projection, params);
+        const { rows } = await getPgReadDb().query<{ key: string; version: string; changed: boolean; value: Record<string, unknown> | null }>(
+            `SELECT key, version, changed,
+                    CASE WHEN changed AND jsonb_typeof(v) = 'object' THEN ${expression} ELSE NULL END AS value
+             FROM (
+                 SELECT key, version, changed, CASE WHEN changed THEN value || '{}'::jsonb END AS v
+                 FROM (
+                     SELECT s.key, s.value,
+                            s.xmin::text || '/' || s.updated_at::text AS version,
+                            (s.xmin::text || '/' || s.updated_at::text) IS DISTINCT FROM want.version AS changed
+                     FROM unnest($1::text[], $2::text[]) AS want(key, version)
+                     JOIN public.kv_store s ON s.key = want.key
+                     WHERE s.key = ANY($1::text[]) AND (s.expires_at IS NULL OR s.expires_at > now())
+                 ) AS versioned
+                 OFFSET 0
+             ) AS detoasted`,
+            params,
+        );
+        const byKey = new Map(rows.map(row => [row.key, row]));
+        return keys.map(key => {
+            const row = byKey.get(key);
+            if (!row) return null;
+            return row.changed ? { version: row.version, value: row.value } : { version: row.version };
+        });
     },
 
     async hgetall<T = Record<string, unknown>>(key: string): Promise<T | null> {
@@ -1444,6 +1484,7 @@ export interface KvLike {
     mget<T extends unknown[] = unknown[]>(...keys: string[]): Promise<(T[number] | null)[]>;
     /** Optional database-side projection for read-only views, never save authority. */
     mgetProjected?(keys: string[], projection: KvProjection): Promise<Array<Record<string, unknown> | null>>;
+    mgetProjectedIfChanged?(keys: string[], knownVersions: (string | null)[], projection: KvProjection): Promise<KvVersionedRow[]>;
     hgetall<T = Record<string, unknown>>(key: string): Promise<T | null>;
     /**
      * KEYS-ONLY read of an object-valued key (hash field names, or the keys of

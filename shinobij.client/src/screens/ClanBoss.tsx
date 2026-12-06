@@ -105,7 +105,9 @@ export function ClanBoss({ character, clanmates, hostLoadout, sharedImages, onRe
     }, [clanBossAvailable, load]);
     useEffect(() => {
         if (!clanBossAvailable || !partiesUsable) return;
-        const poll = () => fetchClanBossParty(character.name).then((next) => { if (next) setPartyState(next); });
+        // Clocks and heartbeat stamps move on every reply and are never shown.
+        const shown = (reply: ClanBossPartyEnvelope | null) => JSON.stringify(reply, (key, value) => /^(serverNow|lastSeenAt|updatedAt)$/.test(key) ? undefined : value);
+        const poll = () => fetchClanBossParty(character.name).then((next) => { if (next) setPartyState((current) => shown(current) === shown(next) ? current : next); });
         return visiblePoll(poll, 4_000);
     }, [character.name, clanBossAvailable, partiesUsable]);
 

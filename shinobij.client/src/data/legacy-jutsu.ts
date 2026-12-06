@@ -50,6 +50,7 @@
 import type { Rank } from "../types/core";
 import type { Jutsu } from "../types/combat";
 import { normalizeJutsu } from "../lib/jutsu";
+import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 
 export type LegacyJutsuDef = {
     /** The legacy this signature belongs to (api/_legacy-defs.ts id). */
@@ -181,7 +182,7 @@ const ROWS: RawRow[] = [
 // normalizing, the same trailing-map pattern the bloodline data uses.
 export const LEGACY_JUTSU_DEFS: LegacyJutsuDef[] = ROWS.map(({ legacyId, rank, j }) => {
     const jutsu: Jutsu = { ...normalizeJutsu(j), ...(rank ? { bloodlineRank: rank } : {}) };
-    jutsu.image = `/legacy/jutsu/${jutsu.id.replace(/^legacy-/, "")}.webp`;
+    jutsu.image = legacyJutsuArt(jutsu.id);
     return { legacyId, jutsu };
 });
 

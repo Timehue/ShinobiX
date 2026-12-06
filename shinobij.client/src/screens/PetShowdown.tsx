@@ -209,7 +209,8 @@ export function PetShowdown({ character, updateCharacter, setScreen, sharedImage
 
     // Warm the GLB + atlas caches while the player is still picking.
     useEffect(() => {
-        if (selectedPets.length) preloadPetColiseumModels(selectedPets);
+        // A failed warm-up only means the battle loads the model itself.
+        if (selectedPets.length) void preloadPetColiseumModels(selectedPets).catch(() => undefined);
     }, [selectedPets]);
 
     // Lifted-signal lifecycle: fullscreen while the battle overlay is mounted;

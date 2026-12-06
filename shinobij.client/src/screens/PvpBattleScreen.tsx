@@ -24,6 +24,7 @@ import type { Character, BattleHistoryEntry } from "../types/character";
 import type { GameItem, Jutsu, SavedBloodline } from "../types/combat";
 import { JUTSU_MAX_LEVEL } from "../constants/game";
 import { CombatRoundTimer } from "../components/CombatRoundTimer";
+import { PvpBattleChatForm } from "../components/PvpBattleChatForm";
 import { PVP_PREFIGHT_COUNTDOWN_SECONDS, pvpTurnDeadlineAt } from "../../../shared/pvp-turn";
 import { serverNow } from "../lib/server-clock";
 import { CombatSideHud } from "../components/CombatSideHud";
@@ -118,6 +119,7 @@ import { fetchBountyReceipt, type BountyReceipt } from "../lib/pvp-bounty";
 import { PvpBattleResultPanel, type PvpBattleOutcome } from "../components/PvpBattleResultPanel";
 import { canCancelUnstartedPvpDuel, isCancelledUnstartedPvpDuel, isPvpNoShowForfeit } from "../../../shared/pvp-cancellation";
 import { BASIC_CLEAR_RANGE } from "../../../shared/combat-basic-actions";
+import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
 
 // Avatar travel animation. A fighter's marker steps through each hex on the line
 // between its old and new cell (PATH_STEP_MS apart) and CSS-glides each hop, so
@@ -1549,7 +1551,6 @@ export function PvpBattleScreen({
     /* ── Battle chat state ── */
     type BattleChatMsg = { author: string; text: string; ts: number; role: "fighter" | "spectator" };
     const [battleChatMessages, setBattleChatMessages] = useState<BattleChatMsg[]>([]);
-    const [battleChatInput, setBattleChatInput] = useState("");
     const [battleChatSending, setBattleChatSending] = useState(false);
     const [battleChatError, setBattleChatError] = useState("");
     // Battle chat is free text shown to an opponent and every spectator, so it
@@ -1580,9 +1581,9 @@ export function PvpBattleScreen({
         return () => desktopChat.removeEventListener("change", syncChatToLayout);
     }, []);
 
-    /* Poll battle chat every 3s (paused when tab hidden) */
+    /* Poll battle chat every 3s while it is open (paused when tab hidden) */
     useEffect(() => {
-        if (!battleId) return;
+        if (!battleId || !battleChatVisible) return;
         let active = true;
         const poll = () => {
             if (document.visibilityState === "hidden") return;
@@ -1597,15 +1598,15 @@ export function PvpBattleScreen({
         // interval so every client in the battle does not poll on the same tick.
         const stop = visiblePoll(poll, 3000);
         return () => { active = false; stop(); };
-    }, [battleId]);
+    }, [battleId, battleChatVisible]);
 
     /* Auto-scroll chat */
     useEffect(() => {
         if (battleChatRef.current) battleChatRef.current.scrollTop = battleChatRef.current.scrollHeight;
     }, [battleChatMessages, battleChatVisible]);
 
-    async function sendBattleChat() {
-        const text = battleChatInput.trim();
+    async function sendBattleChat(draft: string) {
+        const text = draft.trim();
         if (battleChatLocked) return;
         if (!text || !battleId || battleChatSending) return;
         const isCurrent = continuationFenceRef.current.capture();
@@ -1624,9 +1625,9 @@ export function PvpBattleScreen({
                 throw new Error(typeof error === "string" ? error : "Message could not be sent. Try again.");
             }
             if (!isCurrent() || !isAccountSessionCurrent()) return;
-            // Show only the server-confirmed feed. Preserve a newer draft typed in flight.
+            // Show only the server-confirmed feed; true lets the form clear its draft.
             setBattleChatMessages(data);
-            setBattleChatInput(draft => draft.trim() === text ? "" : draft);
+            return true;
         } catch (error) {
             if (isCurrent() && isAccountSessionCurrent())
                 setBattleChatError(error instanceof Error && error.name !== "TimeoutError" ? error.message : "Message could not be sent. Try again.");
@@ -1852,7 +1853,7 @@ export function PvpBattleScreen({
             return {
                 ...jutsu,
                 ...(raw.bloodlineRank ? { bloodlineRank: raw.bloodlineRank } : {}),
-                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || "",
+                image: localJutsuArtById[jutsu.id] || jutsu.image || sharedImages['jutsu:' + jutsu.id] || legacyJutsuArt(jutsu.id),
             };
         })
         : equippedJutsu;
@@ -3008,21 +3009,9 @@ export function PvpBattleScreen({
                                 ))}
                             </div>
                             {battleChatError && <p role="status" className="battle-chat-error">{battleChatError}</p>}
-                            <form className="battle-chat-input-row" onSubmit={e => { e.preventDefault(); void sendBattleChat(); }}>
-                                <input
-                                    type="text"
-                                    value={battleChatInput}
-                                    onChange={e => setBattleChatInput(e.target.value)}
-                                    placeholder={battleChatLocked
-                                        ? "Link a Google account to chat"
-                                        : amSpectator ? "Chat as spectator…" : "Type a message…"}
-                                    maxLength={200}
-                                    disabled={battleChatLocked}
-                                />
-                                <button type="submit" disabled={battleChatLocked || battleChatSending || !battleChatInput.trim()}>{battleChatSending ? "Sending…" : "Send"}</button>
-                            </form>
                         </>
                     )}
+                    <PvpBattleChatForm visible={battleChatVisible} disabled={battleChatLocked} sending={battleChatSending} spectator={amSpectator} onSend={sendBattleChat} />
                 </div>
 
                 <CombatSideHud
