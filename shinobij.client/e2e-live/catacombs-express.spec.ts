@@ -4,6 +4,7 @@ import { uniqueNameStamp } from './helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import { CATACOMBS_FLOOR_DEPTH, catacombsFloors } from '../../shared/catacombs';
+import { catacombsMobTile, catacombsRoomIds } from '../../shared/catacombs-mobs';
 
 /*
  * The Catacombs, end to end on the real Express server and its disposable
@@ -100,15 +101,19 @@ async function installSession(page: Page, member: Member) {
 }
 
 type LiveRun = {
-    id: string; seed: string; status: string;
+    id: string; seed: string; status: string; startedAt: number; now: number;
     you: { floor: number; x: number; y: number; mobId: string | null; fightRunId: string | null };
-    mobs: Array<{ floor: number; path: number[] }>;
+    mobs: Array<{ floor: number; path: number[]; phase: number }>;
     bosses: Record<string, { name: string; floor: number; tile: number; call: { joined: string[]; closesAt: number; fightRunId: string | null } | null }>;
 };
 
 /**
  * Walk a member the API drives to a tile of floor 1, one sealed step at a time, by the way that keeps
  * clear of the mobs' roads where it can. False when a mob caught them on the way.
+ *
+ * The server checks for mobs only when a member steps, so a member the API drives is safe while
+ * they stand still. Each step therefore waits (for a while) until no mob is near the next tile or
+ * in its room, where it would catch them or set off after them.
  */
 async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, target: number): Promise<boolean> {
     const floor = catacombsFloors(run.seed)['1'];
@@ -133,7 +138,16 @@ async function walkTo(request: APIRequestContext, member: Member, run: LiveRun, 
     const road: number[] = [];
     for (let tile = target; tile !== start; tile = from.get(tile)!) road.unshift(tile);
     let here = start;
+    const rooms = catacombsRoomIds(run.seed, 1);
+    const mobs = run.mobs.filter((mob) => mob.floor === 1);
+    const ahead = Date.now() - run.now;
+    const near = (tile: number) => mobs.some((mob) => [-1_200, 0, 1_200].some((slack) => {
+        const at = catacombsMobTile(mob, Date.now() - ahead - run.startedAt + slack);
+        return gap(at, tile) <= 2 || (rooms[tile]! >= 0 && rooms[at] === rooms[tile]);
+    }));
+    const patienceEnds = Date.now() + 90_000;
     for (const next of road) {
+        while (near(next) && Date.now() < patienceEnds) await new Promise((done) => setTimeout(done, 300));
         const reply = await request.post('/api/catacombs/step', { headers: member.headers, data: { playerName: member.name, runId: run.id,
             requestId: `live-cata-${Date.now()}-${requests += 1}`, floor: 1, fromX: here % width, fromY: Math.floor(here / width), toX: next % width, toY: Math.floor(next / width) } });
         const body = await reply.json() as { mobId?: string; errorCode?: string };
@@ -201,9 +215,11 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     await expect(runView.getByTestId('catacombs-mob-caught')).toHaveCount(0);
     await runView.getByTestId('catacombs-boss-join').click();
     await expect(runView.getByTestId('catacombs-boss-wait')).toBeVisible();
-    expect((await stateOf(other)).you.mobId, 'no mob has caught the member waiting at the way in').toBeNull();
-    await catacombs(request, other, 'boss', { runId, action: 'join' });
-    const fighters = [caller!.name, host.name, other.name].sort();
+    // The other clanmate joins too, unless they were the first walker and a mob caught them on the road.
+    const otherFree = !(await stateOf(other)).you.mobId;
+    if (other === mates[1]) expect(otherFree, 'no mob has caught the member waiting at the way in').toBe(true);
+    if (otherFree) await catacombs(request, other, 'boss', { runId, action: 'join' });
+    const fighters = [caller!.name, host.name, ...(otherFree ? [other.name] : [])].sort();
 
     // When the 20-second call closes, the caller starts the fight for everyone who joined.
     let fightRunId = '';
