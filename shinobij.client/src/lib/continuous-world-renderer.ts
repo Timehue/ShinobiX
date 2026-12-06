@@ -1,7 +1,7 @@
 import { type ContinuousWorldSpace, type WorldChunk, type WorldPoint } from '../../../shared/continuous-world-space';
 import type { WorldNavigation } from '../../../shared/continuous-world-navigation';
 import { isWalkableTile, sectorWalkMask } from '../../../shared/sector-walk-mask';
-import { sectorBiomeOf, sectorName } from '../../../shared/sector-geo';
+import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
 import { sectorLifePainting,sectorLifePaintingRevision,sectorGroundMarks,sectorGroundRevision } from './sector-life-art';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
@@ -10,12 +10,11 @@ import { drawSectorRestorations,sectorRestorationRevision } from './sector-resto
 import {recordDisplayedSectorFloor,forgetDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
 import { takeWarmImage, worldFloorSource, worldTerrainName, liveLandscapeSource } from './world-floor-warm';
 import { approachPaintings } from './world-approach-paintings';
-import { ashbrookCrossing, paintLiveLandscape } from './sector-ground-repaint';
+import { paintLiveLandscape } from './sector-ground-repaint';
 import { pavedDepth, sharedApproaches } from './world-road-mouths';
 import { blendWorldFloor, FLOOR_SKIRT } from './world-floor-blend';
 import { paintTrail, surveyTrail, trailEntrance, trailRow, trailPattern, type TrailEntrance } from './world-trail-paint';
 import { terrainRim, rimFoot } from './world-terrain-rim';
-import { paintTrailSign, trailSigns } from './world-trail-signs';
 import { forestGround, visitForestRim } from './world-tree-rim';
 
 const vergeRow = (terrain: string) => terrain === 'snow' ? 2 : ['cinder', 'schist'].includes(terrain) ? 3 : forestGround(terrain) ? 0 : 1;
@@ -90,11 +89,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         && crossing.y >= chunk.y - 2 && crossing.y <= chunk.y + 14)));
     const approaches = sharedApproaches(space, terrain, coast);
     const approachArt = approachPaintings(space.roads);
-    const signRim = terrainRim(terrain, space.chunks, !!coast);
-    const signs = trailSigns(space.roads, (x, y) => terrain.kind(x, y) === 0 || !!signRim(Math.floor(x), Math.floor(y)),
-        sector => chunks.get(sector)?.name ?? sectorName(sector));
     const finishedFloors = new Set<number>();
-    let ashbrookDeck: HTMLCanvasElement | undefined;
     // The painted world never moves, only the camera does. It is rastered once into
     // fixed world tiles, so a walking frame copies a few tiles instead of repainting
     // every layer: that repaint was most of a phone's frame while walking.
@@ -376,13 +371,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const { chunk, art } of floors) ctx.drawImage(art.scene, chunk.x, chunk.y, 12, 12);
-        for (const { chunk } of floors) if (chunk.sector === 60 && !coast) {
-            const slope = material(liveLandscapeSource(60)!), deck = material('/coast-map/trail-bridge.webp');
-            if (usable(slope) && usable(deck)) {
-                ashbrookDeck ??= ashbrookCrossing(slope, deck);
-                ctx.drawImage(ashbrookDeck, chunk.x - .46, chunk.y + 3.83, 2.02, 2.83);
-            }
-        }
         const rimAt = terrainRim(terrain, visible, !!coast);
         const borderCell = (x: number, y: number) => visible.some(c => x >= c.x && x < c.x + 12 && y >= c.y && y < c.y + 12
             && (x === c.x || x === c.x + 11 || y === c.y || y === c.y + 11));
@@ -443,11 +431,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             if (!wall.horizontal) ctx.rotate(Math.PI / 2);
             ctx.drawImage(atlas, 2 * cell, (vergeRow(biome) + .40) * cell, cell, .30 * cell, -.53, -.11, 1.06, .22);
             ctx.restore();
-        }
-        for (const sign of signs) {
-            if (sign.x < left - 2 || sign.x > right + 2 || sign.y < top - 1 || sign.y > bottom + 1) continue;
-            const art = material('/landmarks/trail-sign.webp');
-            if (usable(art)) paintTrailSign(ctx, sign, art);
         }
     }
     /** Rasters one fixed world tile at the current scale. Tiles meet exactly: each is the whole picture, shifted by whole pixels. */
