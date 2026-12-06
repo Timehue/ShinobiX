@@ -20,7 +20,7 @@ import { useHollowGateWalk } from "../hollowGate/use-hollow-gate-walk";
 import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergroundTileSize } from "../../lib/underground-sector-camera";
 import { cryptPassageArt, cryptRoomArt } from "../../lib/hollow-gate-presentation";
 import { CATACOMBS_ART_THEME, catacombsFloorRun, catacombsKnown, catacombsSight } from "../../lib/catacombs-floor";
-import { catacombsMarkVisited } from "../../../../shared/catacombs";
+import { catacombsAtEntrance, catacombsMarkVisited } from "../../../../shared/catacombs";
 import {
     CatacombsError, fetchCatacombsParty, fetchCatacombsRun, leaveCatacombsRun, postCatacombsBoss, postCatacombsMob, postCatacombsParty, postCatacombsStep,
     startCatacombsRun, type CatacombsEnvelope, type CatacombsMobFight as MobFight, type CatacombsPosition, type CatacombsRunView,
@@ -390,6 +390,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const mob = mobId ? run.mobs?.find((entry) => entry.id === mobId) : undefined;
     const mobName = (mob && CATACOMBS_MOB_LOOKS[mob.look]?.name) || "The mob";
     const held = !!fightId || knockLeft > 0 || !!mobId;
+    const atEntrance = catacombsAtEntrance(position.floor, { spawn: { x: floorRun.playerX, y: floorRun.playerY } }, position.x, position.y);
     const [fight, setFight] = useState<{ runId: string; session: TowerSession; mob?: string } | null>(null);
     const [mobFight, setMobFight] = useState<MobFight | null>(null);
     const [dismissed, setDismissed] = useState("");
@@ -608,7 +609,7 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                             equipped={isPlayerModel(mate.playerModel) ? mate.playerModel : undefined} sprintStyle={sprintStyle} />
                     ))}
                     <CatacombsMobs run={run} floor={position.floor} width={width} walkable={walkable} tilePx={tilePx} at={position.y * width + position.x} visible={visible}
-                        artBase={modelArtBase} free={!held && !joined} onMeet={meetMob} />
+                        artBase={modelArtBase} free={!held && !joined && !atEntrance} onMeet={meetMob} />
                     <HollowGateAvatar tileX={position.x} tileY={position.y} tilePx={tilePx} name={me} self
                         artBase={playerGaits ? modelArtBase : null} modelKind={starterModel(character.avatarImage || "", character.starterWorldModel)}
                         equipped={isPlayerModel(character.playerModel) ? character.playerModel : undefined} sprintStyle={sprintStyle} />

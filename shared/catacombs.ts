@@ -37,6 +37,13 @@ export const catacombsRoom = (runId: string) => `catacombs:${runId}`;
 export type CatacombsKick = { reason: "party" | "started" | "ended" | "boss" | "invite"; partyId?: string; runId?: string; by?: string };
 export type CatacombsStep ={ runId: string; slug: string; floor: number; x: number; y: number };
 
+/**
+ * The way in is safe ground (owner ruling 2026-12-06): a member standing on the tile where the run
+ * starts cannot be caught or chased by a roaming mob, so a party can gather there.
+ */
+export const catacombsAtEntrance = (floorNumber: number, floor: Pick<CatacombsFloor, "spawn">, x: number, y: number) =>
+    floorNumber === 1 && x === floor.spawn.x && y === floor.spawn.y;
+
 export type CatacombsFloor = {
     floor: number;
     width: number;

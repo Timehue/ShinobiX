@@ -48,6 +48,7 @@ import {
     type CatacombsMobKind,
     type CatacombsMobSpec,
 } from '../../shared/catacombs-mobs.js';
+import { catacombsAtEntrance } from '../../shared/catacombs.js';
 import { catacombsCallHolds, catacombsKnockedOut, sealFighters, type CatacombsBossFailure, type CatacombsBossResult } from './_boss-fight.js';
 import { closeCatacombsFightSession } from './_fight-close.js';
 import { CATACOMBS_MOB_LEVEL_SPREAD, buildCatacombsMobEncounter, catacombsMobLevel } from './_mobs.js';
@@ -121,6 +122,8 @@ export async function engageCatacombsMob(run: CatacombsRun, slug: string, mobId:
     const called = Object.entries(run.bosses ?? {}).some(([name, boss]) => catacombsBossFloorOf(name, boss) === member.floor && catacombsCallHolds(boss.call, slug, clock()));
     if (!floor || !run.mobs || called) return nothing;
     const here = member.y * floor.width + member.x;
+    // The way in is safe ground: no mob catches or chases a member standing there, and one already after them turns back.
+    const safe = catacombsAtEntrance(member.floor, floor, member.x, member.y);
     const rooms = roomsOf(run, member.floor);
     type Plan = { catch?: number; chase?: number; back?: number };
     /** What this mob does: catch the member on a tile, set off after them from a tile, or give a chase up. */
@@ -131,12 +134,14 @@ export async function engageCatacombsMob(run: CatacombsRun, slug: string, mobId:
             // On its way home it still catches a member it walks into, and chases one it sees.
             const tile = catacombsReturnTile(mob, floor.walkable, floor.width, state.back, run.startedAt, now);
             if (tile === null) return roadPlan(mob, now);
+            if (safe) return null;
             if (catacombsTilesTouch(here, tile, floor.width)) return { catch: tile };
             return sameRoom(rooms, tile, here) ? { chase: tile } : null;
         }
         if (chase && chase.slug !== slug) return catacombsMobChasing(state, now) ? null : roadPlan(mob, now);
         if (chase) {
             const tile = catacombsChaseTile(floor.walkable, floor.width, chase.tile, here, now - chase.at);
+            if (safe) return { back: tile };
             const reach = Math.abs(tile % floor.width - here % floor.width) + Math.abs(Math.floor(tile / floor.width) - Math.floor(here / floor.width));
             if (reach <= (mobId ? 2 : 1)) return { catch: tile };
             if (catacombsMobChasing(state, now)) return null;
@@ -146,6 +151,7 @@ export async function engageCatacombsMob(run: CatacombsRun, slug: string, mobId:
         return roadPlan(mob, now);
     };
     const roadPlan = (mob: CatacombsMobSpec, now: number): Plan | null => {
+        if (safe) return null;
         const elapsed = now - run.startedAt;
         const times = mobId ? [elapsed, elapsed - CATACOMBS_MOB_STEP_MS, elapsed + CATACOMBS_MOB_STEP_MS] : [elapsed];
         const touch = times.map((time) => catacombsMobTile(mob, time)).find((at) => catacombsTilesTouch(here, at, floor.width));

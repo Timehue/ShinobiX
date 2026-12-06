@@ -286,6 +286,51 @@ test('a step that ends beside a walking mob is caught by it', async () => {
     assert.equal((await runs.loadCatacombsRun(run.id))!.mobs!.state[caught!]!.by, names[0]);
 });
 
+test('a member standing at the way in cannot be caught or chased, and a mob already after them turns back', async () => {
+    const names = ['mob-s1', 'mob-s2'];
+    for (const name of names) await seed(name);
+    const run = await startedRun(names);
+    const stored = (await runs.loadCatacombsRun(run.id))!;
+    const floor = stored.floors['1']!;
+    const entrance = floor.spawn.y * floor.width + floor.spawn.x;
+    const beside = [entrance - floor.width, entrance + floor.width, entrance - 1, entrance + 1].find((tile) => floor.walkable[tile] === '1')!;
+    const [first, second] = stored.mobs!.specs['1']!;
+    assert.ok(first && second && beside !== undefined, 'floor 1 holds two mobs and an open tile beside the way in');
+    const chasing = async (mobId: string, slug: string, tile: number) => kv.set(runs.catacombsRunKey(run.id), {
+        ...(await runs.loadCatacombsRun(run.id))!, mobs: { specs: stored.mobs!.specs, state: { [mobId]: { chase: { slug, tile, at: Date.now() - 500 } } } } });
+
+    // The members start on the way in. A mob that reached the tile beside one would catch anywhere else; here it turns back.
+    assert.deepEqual({ x: (await runs.loadCatacombsMember(run.id, names[0]!))!.x, y: (await runs.loadCatacombsMember(run.id, names[0]!))!.y }, floor.spawn);
+    await chasing(first.id, names[0]!, beside);
+    const met = await call(mob, names[0]!, { runId: run.id, action: 'meet', mobId: first.id });
+    assert.equal(met.status, 200, JSON.stringify(met.body));
+    assert.equal(met.body!.mobId, null);
+    assert.equal((await runs.loadCatacombsMember(run.id, names[0]!))!.mobId, undefined);
+    let state = (await runs.loadCatacombsRun(run.id))!.mobs!.state[first.id]!;
+    assert.equal(state.by, undefined);
+    assert.equal(state.chase, undefined, 'the chase is over');
+    assert.ok(state.back, 'the mob walks back to its road');
+
+    // The check a step makes finds nothing either, whatever the mobs are doing.
+    await kv.set(runs.catacombsRunKey(run.id), { ...(await runs.loadCatacombsRun(run.id))!, mobs: { specs: stored.mobs!.specs, state: {} } });
+    assert.deepEqual(await fights.engageCatacombsMob((await runs.loadCatacombsRun(run.id))!, names[0]!, null), { mobId: null, changed: false });
+    // A step that ends on the way in, with a mob right behind, is not caught.
+    await place(run.id, names[0]!, beside, floor.width);
+    await chasing(first.id, names[0]!, entrance);
+    const home = await call(step, names[0]!, { runId: run.id, floor: 1, fromX: beside % floor.width, fromY: Math.floor(beside / floor.width), toX: floor.spawn.x, toY: floor.spawn.y });
+    assert.equal(home.status, 200, JSON.stringify(home.body));
+    assert.equal(home.body!.mobId, undefined);
+    assert.equal((await runs.loadCatacombsMember(run.id, names[0]!))!.mobId, undefined);
+
+    // One tile off the way in, the same mob catches them.
+    await place(run.id, names[1]!, beside, floor.width);
+    await chasing(second.id, names[1]!, entrance);
+    const caught = await call(mob, names[1]!, { runId: run.id, action: 'meet', mobId: second.id });
+    assert.equal(caught.body!.mobId, second.id);
+    state = (await runs.loadCatacombsRun(run.id))!.mobs!.state[second.id]!;
+    assert.equal(state.by, names[1]);
+});
+
 test('a teammate in the same room joins a combat mob fight, and both are paid for the win', async () => {
     const names = ['mob-f1', 'mob-f2'];
     for (const name of names) await seed(name);
