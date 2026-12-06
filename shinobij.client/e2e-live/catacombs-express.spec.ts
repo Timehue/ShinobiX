@@ -196,12 +196,20 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     const runId = (await stateOf(caller!)).id;
 
     // The browser member joins from where they stand; the third joins through the API if a mob has not caught them.
-    await expect(runView.getByRole('status').filter({ hasText: 'calling the party' })).toBeVisible({ timeout: 15_000 });
-    await runView.getByTestId('catacombs-boss-join').click();
-    await expect(runView.getByTestId('catacombs-boss-wait')).toBeVisible();
+    // A roaming mob can catch the browser member too while they stand at the way in (about one run in five).
+    // A caught member cannot answer a call, so the page shows that notice and the fight starts without them.
+    const caught = runView.getByTestId('catacombs-mob-caught');
+    await expect(runView.getByRole('status').filter({ hasText: 'calling the party' }).or(caught)).toBeVisible({ timeout: 15_000 });
+    let hostIn = !(await caught.isVisible());
+    if (hostIn) hostIn = await runView.getByTestId('catacombs-boss-join').click({ timeout: 5_000 }).then(() => true, () => false);
+    if (hostIn) await expect(runView.getByTestId('catacombs-boss-wait')).toBeVisible();
+    else {
+        await expect(caught).toBeVisible();
+        expect((await stateOf(host)).you.mobId, 'the server holds the browser member for the mob').toBeTruthy();
+    }
     const otherFree = !(await stateOf(other)).you.mobId;
     if (otherFree) await catacombs(request, other, 'boss', { runId, action: 'join' });
-    const fighters = [caller!.name, host.name, ...(otherFree ? [other.name] : [])].sort();
+    const fighters = [caller!.name, ...(hostIn ? [host.name] : []), ...(otherFree ? [other.name] : [])].sort();
 
     // When the 20-second call closes, the caller starts the fight for everyone who joined.
     let fightRunId = '';
@@ -213,10 +221,12 @@ test('three clanmates answer one call and the boss fight opens for all of them',
     }, { timeout: 40_000, intervals: [2_000] }).toBe('started');
 
     // The real fight screen opens in the browser, and the server's session seats every fighter against one boss.
-    await expect(page.getByLabel('Tactical battlefield')).toBeVisible({ timeout: 45_000 });
-    await page.screenshot({ path: info.outputPath('catacombs-boss-fight.png'), animations: 'disabled' });
-    if (process.env.CATACOMBS_SHOTS) await page.screenshot({ path: `../.ci-evidence/catacombs/live-${info.project.name}-boss-fight.png`, animations: 'disabled' });
-    const { session } = await (await request.get(`/api/towers/state?runId=${fightRunId}&playerName=${host.name}`, { headers: host.headers })).json() as
+    if (hostIn) {
+        await expect(page.getByLabel('Tactical battlefield')).toBeVisible({ timeout: 45_000 });
+        await page.screenshot({ path: info.outputPath('catacombs-boss-fight.png'), animations: 'disabled' });
+        if (process.env.CATACOMBS_SHOTS) await page.screenshot({ path: `../.ci-evidence/catacombs/live-${info.project.name}-boss-fight.png`, animations: 'disabled' });
+    }
+    const { session } = await (await request.get(`/api/towers/state?runId=${fightRunId}&playerName=${caller!.name}`, { headers: caller!.headers })).json() as
         { session: { status: string; actors: Array<{ ownerSlug: string | null }> } };
     expect(session.status).toBe('active');
     expect(session.actors.map((actor) => actor.ownerSlug).filter(Boolean).sort()).toEqual(fighters);
