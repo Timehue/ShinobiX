@@ -161,6 +161,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const layout: CoastSector | undefined = world?.sectors[sector];
     const site = layout?.sites.find(entry => entry.id === siteId) ?? null;
+    const entryQuest = site?.requiresQuest ? quests?.lines.find(line => line.id === site.requiresQuest) : undefined;
+    const entryLocked = !!site?.requiresQuest && entryQuest?.state !== "done";
     const questSite = site ? quests?.sites.find(entry => entry.id === site.id) : undefined;
     const refillAt = questSite?.remaining === 0 ? questSite.refillAt : 0;
     useEffect(() => {
@@ -526,7 +528,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             <p>{site.description}</p>
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
-                            {!!site.floors?.length && <button type="button" onClick={() => setView("room")}>{roomLabel(site)}</button>}
+                            {entryLocked && <p>{entryQuest ? `Complete ${entryQuest.title} to enter.` : "The breach opens after the first Crossing War quest."}</p>}
+                            {!!site.floors?.length && <button type="button" disabled={entryLocked} onClick={() => setView("room")}>{roomLabel(site)}</button>}
                             {isPlot(site.id) && clanPanel}
                             {site.id === "saltstair-plot-108" && <button type="button" onClick={() => setView("plans")}>View building plans</button>}
                             {site.gather && (questSite ? (

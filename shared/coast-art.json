@@ -1,5 +1,5 @@
 {
- "floorBytes": 11592406,
+ "floorBytes": 11583202,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -76,8 +76,34 @@
    "sha256": "917ee67840a1b33f029cf207585aff4ef83a099e8d2dde2f548bd106035286c2"
   },
   "107": {
-   "bytes": 246686,
-   "sha256": "3c75ab38b8cc5a3269141ffd9072c951605da5e2ce0a9b178fc66254fb1c7c4e"
+   "bytes": 243674,
+   "sha256": "5f87e3082ffd2934a176a70427dfa8ab665ca7f3aab23737ece77d7a7265d9c9",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s107-gate-v1.webp",
+     "left": 0.3984375,
+     "top": 0.54296875,
+     "width": 0.2041015625,
+     "feet": 0.7470703125
+    }
+   ],
+   "groundSamples": [
+    8,
+    26,
+    28,
+    35,
+    50,
+    52,
+    59,
+    74,
+    75,
+    104,
+    105,
+    110,
+    115,
+    129,
+    136
+   ]
   },
   "108": {
    "bytes": 238600,
@@ -247,8 +273,32 @@
    "sha256": "aa129d0d970045bf2f7327d4840b91ea094e0559651dcbbdf97e99281b5f62e4"
   },
   "121": {
-   "bytes": 241780,
-   "sha256": "17c5a527e434266f069c84f799f8a5b797c319b0b5be73036659835a9be04d47"
+   "bytes": 225276,
+   "sha256": "43a3a078d4a91968f6fc49e32d5005f96950f0a416bca6d2df12731b84c37d16",
+   "foreground": [
+    {
+     "image": "/coast-map/briarwood-deep/landmarks/s121-gate-v1.webp",
+     "left": 0.48828125,
+     "top": 0.5576171875,
+     "width": 0.189453125,
+     "feet": 0.7470703125
+    }
+   ],
+   "groundSamples": [
+    3,
+    6,
+    9,
+    44,
+    49,
+    69,
+    76,
+    85,
+    93,
+    112,
+    115,
+    122,
+    143
+   ]
   },
   "122": {
    "bytes": 223102,
@@ -287,8 +337,34 @@
    "sha256": "8890b3b56f820227f67b28d1f11e9cbaf201e5b302cb5f3b3d8865ba26f29295"
   },
   "131": {
-   "bytes": 235286,
-   "sha256": "958c593d3bcdfdaefa39bc72c8e6f6bab89faeb162b941c6215fa62e30b4d848"
+   "bytes": 239852,
+   "sha256": "5ac6c9c31e138b8a4cb20f258c43ffb8b9c1dec5047f83cecab5c1aaddcc16f3",
+   "foreground": [
+    {
+     "image": "/coast-map/whitecrown-passes/landmarks/s131-gate-v1.webp",
+     "left": 0.650390625,
+     "top": 0.1328125,
+     "width": 0.1982421875,
+     "feet": 0.3310546875
+    }
+   ],
+   "groundSamples": [
+    11,
+    17,
+    18,
+    26,
+    55,
+    62,
+    69,
+    76,
+    79,
+    86,
+    105,
+    113,
+    115,
+    117,
+    120
+   ]
   },
   "132": {
    "bytes": 228518,
@@ -351,8 +427,34 @@
    "sha256": "a9aa7f31fb802ffe40f2c44782cfa878140ebe67d9d9328f449bf25c608d798a"
   },
   "147": {
-   "bytes": 238228,
-   "sha256": "24472f3c1ff177c97474851f902966c0121e18706f48ea8fdfb9b226f7dff264"
+   "bytes": 243974,
+   "sha256": "3de0cab6ed124874b9dd1506e05ce98c877347a6a5aef64223f5ec844e139351",
+   "foreground": [
+    {
+     "image": "/coast-map/hushcrown-heights/landmarks/s147-gate-v1.webp",
+     "left": 0.318359375,
+     "top": 0.55078125,
+     "width": 0.1962890625,
+     "feet": 0.7470703125
+    }
+   ],
+   "groundSamples": [
+    5,
+    13,
+    31,
+    34,
+    46,
+    60,
+    65,
+    68,
+    80,
+    85,
+    95,
+    112,
+    116,
+    122,
+    141
+   ]
   },
   "148": {
    "bytes": 194188,
@@ -367,7 +469,7 @@
    "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
   }
  },
- "siteBytes": 22973850,
+ "siteBytes": 26872984,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -557,6 +659,18 @@
    "bytes": 249432,
    "sha256": "cdcc25d2c2e197a8cb04f2f8edf69b8caf442aa3a507a2e68d98e6bc2e77fe36"
   },
+  "briarwood-deep/interiors/s121-gate-act-1-v1.webp": {
+   "bytes": 247898,
+   "sha256": "18f3b663fcfb8351485cc0c2364529746cb6b605b019f9eb0a313dff9f80149a"
+  },
+  "briarwood-deep/interiors/s121-gate-act-2-v1.webp": {
+   "bytes": 248904,
+   "sha256": "e74fd931e253ed3b7efc5c870052d979c8acd00e18b915afc6f15582920575d7"
+  },
+  "briarwood-deep/interiors/s121-gate-act-3-v1.webp": {
+   "bytes": 247720,
+   "sha256": "e307e26908ca295e92847c5524ad1320d290d892259f6d7ab00d03bf53a481df"
+  },
   "briarwood-deep/interiors/shrine-v1.webp": {
    "bytes": 239304,
    "sha256": "d8c6b8a2dfbff3428f7ca9346fcea1f5d90fb1730c1746e14505b35b3dc1f1ae"
@@ -568,6 +682,10 @@
   "briarwood-deep/interiors/ward2-v1.webp": {
    "bytes": 239464,
    "sha256": "c9238fe323ded4e2ac1a423c2e1a5d7284656ac3e4b851317163139b038da736"
+  },
+  "briarwood-deep/landmarks/s121-gate-v1.webp": {
+   "bytes": 120112,
+   "sha256": "9012ff5a19e0852a5d78f265bb9597431f22bd8b4fe29864708de776770408b0"
   },
   "briarwood-deep/landmarks/s121-site-v1.webp": {
    "bytes": 122096,
@@ -612,6 +730,10 @@
   "briarwood-deep/scenes/s121-entry-v1.webp": {
    "bytes": 124832,
    "sha256": "9635f4a13a53ca860fd5a0a8ad438ff0db33f6ca6c9665a718cd20a9c99a0065"
+  },
+  "briarwood-deep/scenes/s121-gate-v1.webp": {
+   "bytes": 125912,
+   "sha256": "2c7190801a7805cb8c0c50d4f095696d9b7ea33a4473497afd33323b71b743ba"
   },
   "briarwood-deep/scenes/s122-entry-v1.webp": {
    "bytes": 117316,
@@ -669,6 +791,18 @@
    "bytes": 239258,
    "sha256": "d891df6a2d8e1f881475d01d5eb7475f7e706f3e489657736481fe18784dbadd"
   },
+  "hushcrown-heights/interiors/s147-gate-act-1-v1.webp": {
+   "bytes": 242434,
+   "sha256": "9c40f889bfc07bb460e2f8ccda8ae8a2fa397a07396384f3c4fcd839dc874e60"
+  },
+  "hushcrown-heights/interiors/s147-gate-act-2-v1.webp": {
+   "bytes": 249864,
+   "sha256": "a18afd08d5d16d3fdf5a74ab2a57384e9c79abe1dad12076c02a6fe186808517"
+  },
+  "hushcrown-heights/interiors/s147-gate-act-3-v1.webp": {
+   "bytes": 245756,
+   "sha256": "3fda1a32cc5068e15d9bc4eedabb6f65577f9f59e6f734db373ee8358d634703"
+  },
   "hushcrown-heights/interiors/watch1-v1.webp": {
    "bytes": 242386,
    "sha256": "78a1bc75044ba9ff73dcbac44be7b34982d2199828cb209e0babb2b74e9f281e"
@@ -700,6 +834,10 @@
   "hushcrown-heights/landmarks/s146-site-v1.webp": {
    "bytes": 111690,
    "sha256": "45038ea06233e1c0445d854bb4fd994d1d2d5576a945d3e6ebc0b266c1ad5898"
+  },
+  "hushcrown-heights/landmarks/s147-gate-v1.webp": {
+   "bytes": 112458,
+   "sha256": "fa6146c467053f508172996ce3a44b659570c50dfc227ca7a9a96d436d29bc33"
   },
   "hushcrown-heights/landmarks/s147-site-v1.webp": {
    "bytes": 65724,
@@ -744,6 +882,10 @@
   "hushcrown-heights/scenes/s147-entry-v1.webp": {
    "bytes": 125408,
    "sha256": "a5a1ca1ccf549a001d5c55c169df0147d8a5c9c2bcc2c65f6594df398dcaa93d"
+  },
+  "hushcrown-heights/scenes/s147-gate-v1.webp": {
+   "bytes": 121172,
+   "sha256": "29008c40b5fd10dedc864d672397bf5fbd283f398827019084301c1d56ba6260"
   },
   "hushcrown-heights/scenes/s148-entry-v1.webp": {
    "bytes": 121722,
@@ -865,6 +1007,18 @@
    "bytes": 236218,
    "sha256": "406b27258f1b476a675921cc74664e1f7dd87b1daea5aac559e8dbfef4ed8b03"
   },
+  "saltstair-landing/interiors/s107-gate-act-1-v1.webp": {
+   "bytes": 249152,
+   "sha256": "09489abc861ec39997a86a952de50c85780563d3d1a02ffd3b7db9fd8ab2ed65"
+  },
+  "saltstair-landing/interiors/s107-gate-act-2-v1.webp": {
+   "bytes": 246324,
+   "sha256": "3fca92e0b8bad2325cc39b1cfdaa9932d22e1ff0192c4ae0dbae74d4ea845763"
+  },
+  "saltstair-landing/interiors/s107-gate-act-3-v1.webp": {
+   "bytes": 247784,
+   "sha256": "843810a8eab865f05d2e485c500f6266f7649e2262f5d85856f4a054237688e9"
+  },
   "saltstair-landing/interiors/s109-hideout-v1.webp": {
    "bytes": 235870,
    "sha256": "c04937c11557c57c6de46818308142718f10bf1e83d3c74390335408a0cc58db"
@@ -904,6 +1058,10 @@
   "saltstair-landing/landmarks/s106-site-v1.webp": {
    "bytes": 123696,
    "sha256": "6eb6704bcb273ec90824ce7ba108692d5a1b4de2facccfa11cdcf3dea3696b5b"
+  },
+  "saltstair-landing/landmarks/s107-gate-v1.webp": {
+   "bytes": 108384,
+   "sha256": "ba3451d32971fadef0d5f00c4434e68ef858af4768aa38b22155b9949c7522e9"
   },
   "saltstair-landing/landmarks/s107-site-v1.webp": {
    "bytes": 111572,
@@ -965,6 +1123,10 @@
    "bytes": 113014,
    "sha256": "96ffb278b2906d5565fe735afb252875afbc58cc5740761b4942c6558fb22307"
   },
+  "saltstair-landing/scenes/s107-gate-v1.webp": {
+   "bytes": 125184,
+   "sha256": "bc64eff2ea2aaf2dbea2595195a00c9eb4218cdeceab14286e554760b64698c7"
+  },
   "saltstair-landing/scenes/s108-entry-v1.webp": {
    "bytes": 127716,
    "sha256": "b92129d70f5b49ed6aef6e69af5530c313635b2f800a8db632647eb57de0f12b"
@@ -1004,6 +1166,22 @@
   "whitecrown-passes/interiors/record2-v1.webp": {
    "bytes": 245156,
    "sha256": "65fcf6ce1cbbc9c65d640ae9e8c35ed01b3a5fe89094b9b371d242a4a0bc1005"
+  },
+  "whitecrown-passes/interiors/s131-gate-act-1-v1.webp": {
+   "bytes": 248354,
+   "sha256": "03f6f4547a588c4bce7b15960c5b8d70d12cd54f173c572f1e532e891e68b51e"
+  },
+  "whitecrown-passes/interiors/s131-gate-act-2-v1.webp": {
+   "bytes": 248516,
+   "sha256": "05502cb8bff93cfb97948f70fc6ee8da31a5b071cf7d668a56b2d8530a200916"
+  },
+  "whitecrown-passes/interiors/s131-gate-act-3-v1.webp": {
+   "bytes": 248432,
+   "sha256": "de547e2cbff55d6acf883b04e68dcc2f1137e4827f0288f3c7eff98ef7cc3fff"
+  },
+  "whitecrown-passes/landmarks/s131-gate-v1.webp": {
+   "bytes": 90138,
+   "sha256": "55948d278161852eae566ddca28825a064acffe3a15bd9569253dd710ca9d282"
   },
   "whitecrown-passes/landmarks/s131-site-v1.webp": {
    "bytes": 105886,
@@ -1048,6 +1226,10 @@
   "whitecrown-passes/scenes/s131-entry-v1.webp": {
    "bytes": 122598,
    "sha256": "daf3cec3478d20dc5de4e96c9ee5065d72d4815212600dcd0c2e700e23dc09f3"
+  },
+  "whitecrown-passes/scenes/s131-gate-v1.webp": {
+   "bytes": 124636,
+   "sha256": "5b2a3d9566c4e58c6abcb588fc8b1cceac439588457f0a57492d6afc9fcf9e0a"
   },
   "whitecrown-passes/scenes/s132-entry-v1.webp": {
    "bytes": 126064,

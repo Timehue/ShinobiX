@@ -44,6 +44,7 @@ function buildPayload() {
             resources: COAST_RESOURCE_NODES.filter(node => node.sector === sector),
             sites: Object.values(layout.sites).map(site => ({
                 id: site.id, name: site.name, role: site.role, verb: site.verb, description: site.description,
+                ...(site.requiresQuest ? { requiresQuest: site.requiresQuest } : {}),
                 approach: site.approach, returnTile: site.returnTile, footprint: site.footprint,
                 ...(site.floors.length ? { floors: site.floors, duty: roomDuties[site.id]?.title, workshop: roomDuties[site.id] } : {}),
                 // The slip is where the boat home is boarded.

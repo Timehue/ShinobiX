@@ -40,6 +40,7 @@ export interface CoastSite {
     id: string;
     name: string;
     role: string;
+    requiresQuest?: string;
     verb: string;
     description: string;
     /** The outdoor tile the player stands on to use the site. */

@@ -117,6 +117,7 @@ export function questRefusal(reply: QuestActionReply): string {
 export type CoastExit = { id: string; direction: "north" | "south" | "east" | "west"; tile: number; destinationSector: number; destinationTile: number };
 export type CoastSite = {
     id: string; name: string; role: string; verb: string; description: string;
+    requiresQuest?: string;
     approach: number; returnTile?: number; floors?: CoastFloor[]; footprint: number[]; sprite?: string; scene?: string;
     duty?: string;
     workshop?: import("../../../shared/coast-room-duties").RoomDuty;

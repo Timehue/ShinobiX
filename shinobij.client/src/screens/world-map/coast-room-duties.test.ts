@@ -4,9 +4,10 @@ import { COAST_WORLD } from '../../../../shared/coast-world';
 import { pathInMask } from '../../../../shared/sector-walk-mask';
 import { roomDuties } from '../../../../shared/coast-room-duties';
 
-const sites = Object.values(COAST_WORLD.layouts).flatMap(layout => Object.values(layout.sites)).filter(site => site.floors.length);
+const sites = Object.values(COAST_WORLD.layouts).flatMap(layout => Object.values(layout.sites)).filter(site =>
+    site.floors.length && !['Expedition gate', 'Freight checkpoint', 'Faction hideout'].includes(site.role));
 
-test('every painted coast interior has three distinct requests at reachable stations', () => {
+test('every coast workshop has three distinct requests at reachable stations', () => {
     assert.deepEqual(Object.keys(roomDuties).sort(), sites.map(site => site.id).sort());
     for (const site of sites) {
         const duty = roomDuties[site.id]!;
