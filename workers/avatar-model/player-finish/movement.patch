@@ -61,7 +61,7 @@
      def capture_arm(canvas,part,src,dst,width,hand_angle):
          index=next(i for i in [0,1] if parts['arm'+str(i)] is part)
 +        # A new player model's arms hang closer and reach a little further (player_finish).
-+        dst=player_finish.fitted_chain(part,dst)
++        dst=player_finish.hung_chain(part,dst)
          layer,depth,details=arm_layer(canvas.size,part,src,dst,width,hand_angle,pose,sides[index],theta)
          held=parts.get('_heldProp')
          if held and held[0]==sides[index]:

@@ -7,6 +7,9 @@ Lessons from the painted NPC roster, made automatic for every new player model:
   Kesshi). A hanging arm is drawn closer to the body, the hand furthest; a bent, running
   arm keeps its pump. The shoulder socket never moves sideways, and only the splay beyond
   a visible gap to the painted torso or coat is closed, so no arm is drawn into the body.
+  The template's rest pose still kinked the elbow (upper arm out, forearm back in) and held
+  the hand at the belt in the side views, so a hanging arm is then re-hung to figure-drawing
+  angles (hung_chain): nearly straight, the forearm a little out, a soft bend from the side.
 * Arms reach a little further. Every player arm is painted into the template's sleeve
   cutout, which ends with the hand at the waist. The roster's fix was 8.5-9.5% longer
   arms (Akari, Mira Volt, Kite Harrow); a broad lengthening looked "alien". The shoulder
@@ -22,6 +25,7 @@ A stocky (chibi) build keeps its own short arms and is left as it was. Models pu
 before this change keep their art: nothing here touches a delivered package.
 """
 import math
+import sys
 
 import cv2
 import numpy as np
@@ -91,6 +95,15 @@ def fit_arms(renderer, name, template):
             arm['_edgesAtRest'] = _edges(arm)
             # Painted sleeve half-width at the elbow and the wrist, in rig units.
             arm['_armHalfWidth'] = (_half_width(arm, joints[1, 1]), _half_width(arm, joints[2, 1]))
+    # The re-hang needs each arm's rest angles; measure them before the first real render.
+    plain = getattr(renderer, 'render', None)
+    if plain is None:
+        return
+    def render(*args, **kwargs):
+        if not _REST['measuring']:
+            measure_rest(renderer, name, plain)
+        return plain(*args, **kwargs)
+    renderer.render = render
 
 
 def _gap(part, point, index, half_width, below):
@@ -138,6 +151,84 @@ def fitted_chain(part, chain):
     chain[:, 0] += inward * shift
     chain[:, 1] += length * np.array(HANG_DROP) * relaxed
     return chain
+
+
+# A relaxed arm, from figure-drawing references (owner, 2026-12-06: "the arms still look weird"; the
+# template's rest pose splays the upper arm ~30 degrees and kinks the elbow back in, and in the side
+# views holds the hand up at the belt). Degrees from straight down, for an arm hanging at rest:
+# front/back views: the upper arm 8 out, the forearm 18 out (the elbow's 5-15 degree carrying angle
+# opens the gap at the forearm and hand); side views: the upper arm 3 back, the forearm 10 forward
+# (a soft bend). Three-quarter views blend both by the view angle. Each pose keeps its own swing:
+# the rest pose's error is added to every pose, weighted by how straight down the arm hangs.
+HANG_UPPER = (8., 3.)
+HANG_FORE = (18., -10.)
+
+
+def _angles(chain):
+    delta = np.diff(chain, axis=0)
+    return [math.degrees(math.atan2(d[0], d[1])) for d in delta], np.linalg.norm(delta, axis=1), delta
+
+
+def _hang_target(view, index):
+    across, along = abs(math.cos(view * math.pi / 4)), math.sin(view * math.pi / 4)
+    side = 1 if along > 1e-6 else -1 if along < -1e-6 else 0
+    out = -1 if index == 0 else 1
+    return [across * out * HANG_UPPER[0] - abs(along) * side * HANG_UPPER[1],
+            across * out * HANG_FORE[0] - abs(along) * side * HANG_FORE[1]]
+
+
+_REST = {'measuring': False}
+
+
+def _camera():
+    """The camera tilt in use: the rest angles are measured, and applied, per tilt (some passes
+    render under projection_trial.using, which sets these, and some do not)."""
+    upper = sys.modules.get('hand_frame_arm_retarget')
+    if upper is None:
+        return None
+    return (float(upper.GROUND_PROJECTION), float(upper.BODY_PROJECTION))
+
+
+def measure_rest(renderer, name, plain):
+    """Record each arm's rest-pose angles in every view (one rest render per view) at the
+    current camera tilt, once per tilt."""
+    done = renderer.__dict__.setdefault('_restMeasured', set())
+    if _camera() in done:
+        return
+    done.add(_camera())
+    _REST['measuring'] = True
+    try:
+        for view in range(len(renderer.cast[name])):
+            try:
+                plain(name, view, renderer.rest)
+            except Exception:  # a view that cannot draw its rest pose here re-hangs from its own angles
+                pass
+    finally:
+        _REST['measuring'] = False
+
+
+def hung_chain(part, chain):
+    """fitted_chain, then a hanging arm re-hung to the reference angles above."""
+    chain = fitted_chain(part, chain)
+    mark = part.get('_playerArm') if isinstance(part, dict) else None
+    if mark is None:
+        return chain
+    angles, lengths, delta = _angles(chain)
+    if lengths.sum() <= 0:
+        return chain
+    relaxed = float(np.clip(delta[:, 1].sum() / lengths.sum(), 0, 1))
+    rests = part.setdefault('_restHang', {})
+    if _REST['measuring']:
+        rests[_camera()] = (angles, relaxed)
+        return chain
+    target = _hang_target(*mark)
+    rest, rest_relaxed = rests.get(_camera(), (angles, relaxed))
+    weight = min(1., relaxed / max(rest_relaxed, .5))
+    new = [chain[0]]
+    for now, was, want, length in zip(angles, rest, target, lengths):
+        a = math.radians(now + weight * (want - was))
+        new.append(new[-1] + length * np.array([math.sin(a), math.cos(a)]))
+    return np.array(new)
 
 
 # The browser refuses a decoded pose page over 32 MiB (browser_motion.ATLAS_BYTES and the client's
