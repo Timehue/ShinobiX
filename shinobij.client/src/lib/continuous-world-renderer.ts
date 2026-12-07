@@ -238,7 +238,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 context.globalCompositeOperation = 'destination-in';
                 context.drawImage(fringe, 0, fringe.naturalWidth, maskSize, maskSize, 0, 0, size, size);
             } else if (!villageIds.has(sector)) {
-                result.skirt = blendWorldFloor(scene, layout, sector);
+                result.skirt = blendWorldFloor(scene, layout, sector, chunk.groundSamples);
             }
             if (ready) finishedFloors.add(sector); else finishedFloors.delete(sector);
             paintings.set(sector, result);

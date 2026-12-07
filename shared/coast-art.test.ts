@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import art from './coast-art.json';
+import type { CoastForegroundCrop } from './coast-world-rules';
 import settlementArt from './coast-settlement-art.json';
 import trailArt from './coast-trail-art.json';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
@@ -20,7 +21,8 @@ import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ART_DIR = join(ROOT, 'shinobij.client', 'public', 'coast-map');
 type Entry = { bytes: number; sha256: string };
-const manifest = art as { floorBytes: number; floors: Record<string, Entry>; siteBytes: number; files: Record<string, Entry> };
+type FloorEntry = Entry & { foreground?: CoastForegroundCrop[]; groundSamples?: number[] };
+const manifest = art as { floorBytes: number; floors: Record<string, FloorEntry>; siteBytes: number; files: Record<string, Entry> };
 
 /** Every file under the art folder, as forward-slash paths relative to it. */
 function filesOnDisk(dir = ART_DIR): string[] {
@@ -39,6 +41,20 @@ function assertMatches(path: string, entry: Entry): number {
 
 test('every open coast sector has exactly one admitted floor painting', () => {
     assert.deepEqual(Object.keys(manifest.floors).map(Number).sort((a, b) => a - b), [...OPEN_COAST_SECTOR_IDS]);
+});
+
+test('authored terrain samples use open ground clear of walk-behind paintings', () => {
+    for (const [id, floor] of Object.entries(manifest.floors)) {
+        for (const tile of floor.groundSamples ?? []) {
+            const x = tile % 12, y = Math.floor(tile / 12);
+            assert.equal(COAST_WORLD.layouts[id].mask[y]?.[x], '.', `sector ${id}, tile ${tile}`);
+            for (const crop of floor.foreground ?? []) {
+                assert.ok((x + 1) / 12 <= crop.left || x / 12 >= crop.left + crop.width
+                    || (y + 1) / 12 <= crop.top || y / 12 >= crop.top + crop.width,
+                `sector ${id} would repeat ${crop.image} in its terrain border at tile ${tile}`);
+            }
+        }
+    }
 });
 
 test('the art folder holds exactly the admitted files, and nothing else', () => {

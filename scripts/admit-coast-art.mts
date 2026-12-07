@@ -32,7 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
+import { coastLayout, OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
 import { coastRegionOf } from '../shared/world-maps.ts';
 import type { CoastForegroundCrop } from '../shared/coast-world-rules.ts';
 import settlementArt from '../shared/coast-settlement-art.json' with { type: 'json' };
@@ -80,7 +80,7 @@ export function coastArtRef(value: string): string {
 }
 
 // Floors: one per open sector.
-type FloorEntry = Entry & { foreground?: CoastForegroundCrop[] };
+type FloorEntry = Entry & { foreground?: CoastForegroundCrop[]; groundSamples?: number[] };
 const priorFloors: Record<string, FloorEntry> = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')).floors : {};
 const floors: Record<string, FloorEntry> = {};
 for (const sector of OPEN_COAST_SECTOR_IDS) {
@@ -89,6 +89,7 @@ for (const sector of OPEN_COAST_SECTOR_IDS) {
     if (!entry) continue;
     const foreground = priorFloors[sector]?.foreground;
     floors[String(sector)] = foreground ? { ...entry, foreground } : entry;
+    if (priorFloors[sector]?.groundSamples) floors[sector].groundSamples = priorFloors[sector].groundSamples;
     pending.push({ from, to: join(PUBLIC_DIR, `s${sector}.webp`) });
 }
 
@@ -109,6 +110,17 @@ for (const folder of REGION_FOLDERS) {
     if (!existsSync(layoutFile)) continue;
     const layouts = JSON.parse(readFileSync(layoutFile, 'utf8')).layouts as Record<string, any>;
     for (const layout of Object.values(layouts)) {
+        // Older deliveries have no crop field. Keep their admitted crops unless a delivery replaces them.
+        if (layout.foreground !== undefined) {
+            if (!floors[layout.sector] || !Array.isArray(layout.foreground)) {
+                problems.push(`sector ${layout.sector}: invalid foreground list`);
+            } else if (layout.foreground.length) {
+                floors[layout.sector].foreground = layout.foreground;
+            } else {
+                delete floors[layout.sector].foreground;
+            }
+        }
+        if (layout.groundSamples !== undefined && floors[layout.sector]) floors[layout.sector].groundSamples = layout.groundSamples;
         if (layout.floor?.startsWith('floors/')) {
             const ref = posix.join(folder, layout.floor.replace(/-candidate\.webp$/, '.webp'));
             await admit(ref, join(SOURCE, folder, layout.floor), FLOOR);
@@ -144,11 +156,16 @@ for (const state of states) {
 }
 
 for (const [sector, floor] of Object.entries(floors)) {
+    const samples = floor.groundSamples;
+    if (samples !== undefined && (!Array.isArray(samples) || !samples.length
+        || samples.some(tile => !Number.isInteger(tile) || coastLayout(Number(sector))?.mask[Math.floor(tile / 12)]?.[tile % 12] !== '.'))) {
+        problems.push(`sector ${sector}: edge samples must be open ground tiles`);
+    }
     for (const crop of floor.foreground ?? []) {
-        if (!crop.image.startsWith('/coast-map/') || !files[crop.image.slice('/coast-map/'.length)]
+        if (typeof crop?.image !== 'string' || !crop.image.startsWith('/coast-map/') || !files[crop.image.slice('/coast-map/'.length)]
             || ![crop.left, crop.top, crop.width, crop.feet].every(n => Number.isFinite(n) && n >= 0 && n <= 1)
-            || crop.width <= 0 || crop.left + crop.width > 1 || crop.feet <= crop.top) {
-            problems.push(`sector ${sector}: invalid foreground crop for ${crop.image}`);
+            || crop.width <= 0 || crop.feet <= crop.top) {
+            problems.push(`sector ${sector}: invalid foreground crop for ${crop?.image}`);
         }
     }
 }

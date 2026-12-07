@@ -1,9 +1,34 @@
 {
- "floorBytes": 11570118,
+ "floorBytes": 11597676,
  "floors": {
   "101": {
-   "bytes": 223690,
-   "sha256": "e99546139877a49ed17bd7db8ead26916877d00163fdda734d4146b2982cb85b"
+   "bytes": 246428,
+   "sha256": "505f9d547892bb1db8e31387b8dcc638e08cdabeeab6aa8a41023f1f2daff0d4",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s101-hideout-v1.webp",
+     "left": 0.736328125,
+     "top": 0.638671875,
+     "width": 0.193359375,
+     "feet": 0.830078125
+    }
+   ],
+   "groundSamples": [
+    19,
+    26,
+    27,
+    33,
+    39,
+    42,
+    61,
+    70,
+    74,
+    75,
+    78,
+    82,
+    113,
+    115
+   ]
   },
   "102": {
    "bytes": 230296,
@@ -14,8 +39,33 @@
    "sha256": "943e089ce264030b5ef6dfb80c45114b314e57cb60e479b80b7f28aecf69baea"
   },
   "104": {
-   "bytes": 230378,
-   "sha256": "92431ae7d7f24e903080206af340cec1ee60c96a5c38c7e04e929be2aae31cce"
+   "bytes": 236788,
+   "sha256": "eb60ff2a7d22417b6bc39da4ff888ecc98c57f143f9e65179b7ce82e4d7b1b29",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s104-hideout-v1.webp",
+     "left": 0.7373046875,
+     "top": 0.390625,
+     "width": 0.19140625,
+     "feet": 0.580078125
+    }
+   ],
+   "groundSamples": [
+    6,
+    26,
+    28,
+    34,
+    46,
+    49,
+    52,
+    54,
+    85,
+    90,
+    100,
+    110,
+    113,
+    126
+   ]
   },
   "105": {
    "bytes": 247368,
@@ -34,8 +84,34 @@
    "sha256": "3ca50a3ea508de14ecb240c7a297ab4126b89988f78cf42220c78d4968d722a8"
   },
   "109": {
-   "bytes": 244020,
-   "sha256": "129b54aa9e3f5ee1fc50ad8f73bd956285e3af0bc22ee7c353a33d29e2ee5e6c"
+   "bytes": 242510,
+   "sha256": "38c26007a27acbe1b49c8cfe4f0d34b92100bf70bf5d48d2481b25c6a877cb84",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s109-hideout-v1.webp",
+     "left": 0.318359375,
+     "top": 0.060546875,
+     "width": 0.197265625,
+     "feet": 0.2470703125
+    }
+   ],
+   "groundSamples": [
+    26,
+    32,
+    34,
+    38,
+    44,
+    65,
+    70,
+    77,
+    78,
+    82,
+    98,
+    112,
+    116,
+    122,
+    141
+   ]
   },
   "110": {
    "bytes": 235990,
@@ -78,20 +154,93 @@
    "sha256": "b7ca04c68e82f8924d49e6e644fdc9f2d1dd9bb025a42fa6783820ec2599ea8a"
   },
   "116": {
-   "bytes": 229026,
-   "sha256": "964fb1aff9016c6972778b7cfc3f48a09b15f9fe192f84e723fb2fc28282392f"
+   "bytes": 236260,
+   "sha256": "756f29e6844543a094c20a3cca9eab5cd76fd0a62ffce9117cfb7ffe74f8cb57",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s116-hideout-v1.webp",
+     "left": 0.08203125,
+     "top": 0,
+     "width": 0.169921875,
+     "feet": 0.1630859375
+    }
+   ],
+   "groundSamples": [
+    11,
+    16,
+    18,
+    54,
+    70,
+    78,
+    81,
+    87,
+    110,
+    111,
+    114,
+    118
+   ]
   },
   "117": {
    "bytes": 238724,
    "sha256": "ab283ffdad2dc50c93f57c4b4144c19e1b4564055ce774e55dfd344952523b9e"
   },
   "118": {
-   "bytes": 219844,
-   "sha256": "fcecab554c4bd2d103428bc32e2b0c159ef43ab62bc8e740272dc0dfc840becd"
+   "bytes": 228750,
+   "sha256": "0711d8b4122d69d58e0be89fad9cc19e84b4bdd8fc641fce4525c87b28d97342",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s118-checkpoint-v1.webp",
+     "left": 0.587890625,
+     "top": 0.1943359375,
+     "width": 0.3251953125,
+     "feet": 0.517578125
+    }
+   ],
+   "groundSamples": [
+    4,
+    20,
+    21,
+    42,
+    59,
+    74,
+    75,
+    83,
+    103,
+    111,
+    117,
+    126,
+    133
+   ]
   },
   "119": {
-   "bytes": 243288,
-   "sha256": "be8e5adbb347900ff057d38545eabec8dcb3559d8fda8c2a0e8666f94cea113c"
+   "bytes": 227068,
+   "sha256": "df9a6ea6a7bc2d1c38ee512cc657f7c8e8c0f108e8207a3daba4f663d2ceae6f",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s119-hideout-v1.webp",
+     "left": 0.658203125,
+     "top": 0.0908203125,
+     "width": 0.1845703125,
+     "feet": 0.2470703125
+    }
+   ],
+   "groundSamples": [
+    4,
+    23,
+    26,
+    37,
+    55,
+    64,
+    69,
+    74,
+    75,
+    81,
+    104,
+    110,
+    113,
+    116,
+    117
+   ]
   },
   "120": {
    "bytes": 228858,
@@ -218,7 +367,7 @@
    "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
   }
  },
- "siteBytes": 20491586,
+ "siteBytes": 22974052,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -255,6 +404,18 @@
   "brackwater-fields/interiors/s113-ford-v1.webp": {
    "bytes": 230002,
    "sha256": "d9b4a259114005707d7234cc8e65a757a3facb3016d16f22c2d863b4f42d8aba"
+  },
+  "brackwater-fields/interiors/s116-hideout-v1.webp": {
+   "bytes": 229124,
+   "sha256": "7fb519aecd4186e4cba3ddb442fd2d5081dbb6f86de11afb5c7a4f3c94307446"
+  },
+  "brackwater-fields/interiors/s118-checkpoint-v1.webp": {
+   "bytes": 235914,
+   "sha256": "40d440febf3d9d3a94565bf6ba61ed1daca66d7febeeddf7138f630bb7fb8c4d"
+  },
+  "brackwater-fields/interiors/s119-hideout-v1.webp": {
+   "bytes": 234766,
+   "sha256": "200f06e469ecb49188d53c484c86de15452bc6d10727126937c25f490073d783"
   },
   "brackwater-fields/interiors/tree1-v1.webp": {
    "bytes": 234594,
@@ -300,6 +461,10 @@
    "bytes": 73614,
    "sha256": "1653fefdd87b7218e9dae187ab3904bdd29c5b9e751850518a54e035335e75b0"
   },
+  "brackwater-fields/landmarks/s116-hideout-v1.webp": {
+   "bytes": 59670,
+   "sha256": "2b95de9891bedce9489486889a8e4d0c44c5f0650adf0a3c5cd38ebf8229d04c"
+  },
   "brackwater-fields/landmarks/s116-site-v1.webp": {
    "bytes": 81830,
    "sha256": "24ce9e3d91bde1415438c1eaf74b3ede9beec37af924ca9bdb5622933b36bc7c"
@@ -308,9 +473,17 @@
    "bytes": 106838,
    "sha256": "f2b9ceae075d9e7ed6414dc9861c78f140ee573e1cc68683c498c377b56112a9"
   },
+  "brackwater-fields/landmarks/s118-checkpoint-v1.webp": {
+   "bytes": 44320,
+   "sha256": "67226060b237d9c7d17543a946beb30385bebc51e73ed19a29d398bfef0915fd"
+  },
   "brackwater-fields/landmarks/s118-site-v1.webp": {
    "bytes": 74816,
    "sha256": "4b6372c788018f076e75f8b59b909a6ba555375eb91b205004dfce2480b77c68"
+  },
+  "brackwater-fields/landmarks/s119-hideout-v1.webp": {
+   "bytes": 61356,
+   "sha256": "504c218bae52991b03c4d90fa095d904a63d8b0969292334ec2745eeb8c77f42"
   },
   "brackwater-fields/landmarks/s119-site-v1.webp": {
    "bytes": 79536,
@@ -348,9 +521,17 @@
    "bytes": 122350,
    "sha256": "3e1858d7e230fb60bce50f74a9bfa13ee16c960685e82b4a2980feb10207caaa"
   },
+  "brackwater-fields/scenes/s116-hideout-v1.webp": {
+   "bytes": 120334,
+   "sha256": "ba382b7d9ff2b5550ed9d77f74bb4eba771c478f5c4c99f23b600d4d70c36434"
+  },
   "brackwater-fields/scenes/s117-entry-v1.webp": {
    "bytes": 123410,
    "sha256": "57669c7c4230e766676f217e5babed4a0b6fc8c920465fb599de174bf266494e"
+  },
+  "brackwater-fields/scenes/s118-checkpoint-v1.webp": {
+   "bytes": 121486,
+   "sha256": "e44aa70b1ea75ebf4159c2694d342d918619231454952f7bbcec8506de5ec965"
   },
   "brackwater-fields/scenes/s118-entry-v1.webp": {
    "bytes": 121272,
@@ -359,6 +540,10 @@
   "brackwater-fields/scenes/s119-entry-v1.webp": {
    "bytes": 124050,
    "sha256": "910f9981fb692f793aa8f38903b6b926d8a7a4a7a93c222c62e6013dd549c962"
+  },
+  "brackwater-fields/scenes/s119-hideout-v1.webp": {
+   "bytes": 119434,
+   "sha256": "43fe214a608081d789d5ba4e31bf82d4de91029b3298727b0a71f4c0ed2ff8d4"
   },
   "brackwater-fields/scenes/s120-entry-v1.webp": {
    "bytes": 124832,
@@ -660,6 +845,14 @@
    "bytes": 235236,
    "sha256": "23f3d7575df9b9fb2a0349e2c0cba04103caf8642850295639543968c04f5fe4"
   },
+  "saltstair-landing/interiors/s101-hideout-v1.webp": {
+   "bytes": 234694,
+   "sha256": "02514c13b4e683a20501e19a4ff2ed13bb2c6cf01af8b0e74437422de8260fdf"
+  },
+  "saltstair-landing/interiors/s104-hideout-v1.webp": {
+   "bytes": 236250,
+   "sha256": "dbacae90c31f7e29b068e52026baee12d37fdd0a571cec68bdc84cb975f58e71"
+  },
   "saltstair-landing/interiors/s105-floor-v1.webp": {
    "bytes": 241688,
    "sha256": "89425681fa2b77483d35c2e49c5635f22e02cc9505896dc8bbe8bfaf60446f47"
@@ -672,6 +865,14 @@
    "bytes": 236218,
    "sha256": "406b27258f1b476a675921cc74664e1f7dd87b1daea5aac559e8dbfef4ed8b03"
   },
+  "saltstair-landing/interiors/s109-hideout-v1.webp": {
+   "bytes": 235870,
+   "sha256": "c04937c11557c57c6de46818308142718f10bf1e83d3c74390335408a0cc58db"
+  },
+  "saltstair-landing/landmarks/s101-hideout-v1.webp": {
+   "bytes": 61370,
+   "sha256": "d5baf25b82ac87bb6a2d2e7643b0cbde26c1c42146668f4c81d6114f175b3198"
+  },
   "saltstair-landing/landmarks/s101-site-v1.webp": {
    "bytes": 93116,
    "sha256": "b2420e3f6720424c8b4e0379fd8b58285b32d0ccb5fa00a7e1d9c357ba332acc"
@@ -683,6 +884,10 @@
   "saltstair-landing/landmarks/s103-site-v1.webp": {
    "bytes": 93934,
    "sha256": "311f2976ac17b028e9350fac90860c6c9124430f1cc5a027ec90cba239db7e86"
+  },
+  "saltstair-landing/landmarks/s104-hideout-v1.webp": {
+   "bytes": 59010,
+   "sha256": "957f7b401b6852023add1526e25ed54c9bfc788910110cb16f561e6ce39e0cda"
   },
   "saltstair-landing/landmarks/s104-site-v1.webp": {
    "bytes": 107648,
@@ -708,6 +913,10 @@
    "bytes": 116270,
    "sha256": "32070bab2c8b8fbbb6d5563c740863e448346ded04788bccd3fa63b011b76a73"
   },
+  "saltstair-landing/landmarks/s109-hideout-v1.webp": {
+   "bytes": 60124,
+   "sha256": "31bbe190794e02e7889c65a31a57a48bb022d0429e76421cdd0dae4b570f7f8e"
+  },
   "saltstair-landing/landmarks/s109-site-v1.webp": {
    "bytes": 118666,
    "sha256": "3d01675b135099d1e64660a815ed2b0a8b1e3926b20f0989676d4a0a0496b59b"
@@ -720,6 +929,10 @@
    "bytes": 115718,
    "sha256": "03f042ab10386215f97eff9b8e4c5b414b0bf335fce8b42562bc204ada325338"
   },
+  "saltstair-landing/scenes/s101-hideout-v1.webp": {
+   "bytes": 119390,
+   "sha256": "740762ea0943a7c86b37c488f9d8d150ba23968565a2ca597390fa695424be3c"
+  },
   "saltstair-landing/scenes/s102-entry-v1.webp": {
    "bytes": 116552,
    "sha256": "6f0dfff9a8abafac65d35d1683cc45d28a4b6146e9e69c3ca8aa172fbcef16a0"
@@ -731,6 +944,10 @@
   "saltstair-landing/scenes/s104-entry-v1.webp": {
    "bytes": 123808,
    "sha256": "19059c54ae4c5bb9353985eedce803f0b9b332fae0151a57074a837b5b314c00"
+  },
+  "saltstair-landing/scenes/s104-hideout-v1.webp": {
+   "bytes": 125404,
+   "sha256": "acc1d91a1eec424b5bd11a4e540b53ccfa5e4a95c0d9c042bb75e82d12a00cf5"
   },
   "saltstair-landing/scenes/s105-entry-v1.webp": {
    "bytes": 109134,
@@ -755,6 +972,10 @@
   "saltstair-landing/scenes/s109-entry-v1.webp": {
    "bytes": 125242,
    "sha256": "548f954480a6ebf6e921388ff00667d1650bbf7071b1a628a9209aca9060ff3c"
+  },
+  "saltstair-landing/scenes/s109-hideout-v1.webp": {
+   "bytes": 123950,
+   "sha256": "e6325d88863fb21fc3186ff1386954f6f88bf1004325b910cfeafedd3d68aa54"
   },
   "saltstair-landing/scenes/s110-entry-v1.webp": {
    "bytes": 125900,

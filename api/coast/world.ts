@@ -26,7 +26,7 @@ import { QUEST_SITES, TWIN_WARD_GATHERING_LEVEL } from '../../shared/quest-sites
  */
 
 function buildPayload() {
-    const floors: Record<string, { bytes: number; foreground?: CoastForegroundCrop[] }> = coastArt.floors;
+    const floors: Record<string, { bytes: number; foreground?: CoastForegroundCrop[]; groundSamples?: number[] }> = coastArt.floors;
     const sectors: Record<string, unknown> = {};
     for (const [id, layout] of Object.entries(COAST_WORLD.layouts)) {
         const sector = Number(id);
@@ -64,7 +64,10 @@ function buildPayload() {
         twinWardTraining: `Twin Ward requires Mining, Fishing, and Harvesting at level ${TWIN_WARD_GATHERING_LEVEL}. Train in Whitecrown before crossing into Hushcrown.`,
         points: COAST_WORLD.points,
         roads: COAST_WORLD.roads,
-        space: coastWalkSpace,
+        space: {
+            ...coastWalkSpace,
+            chunks: coastWalkSpace.chunks.map(chunk => ({ ...chunk, groundSamples: floors[chunk.sector]?.groundSamples })),
+        },
         sectors,
     };
 }

@@ -8,7 +8,7 @@ const grain = (t: number) => .15 + .70 * (1 - Math.abs((t - Math.floor(t)) * 2 -
 
 /** Use small patches of bare ground for the skirt. Road, water, trees and
  * buildings stay in the painting, so no feature is duplicated outside it. */
-export function blendWorldFloor(floor: HTMLCanvasElement, mask: WalkMask | undefined, sector: number) {
+export function blendWorldFloor(floor: HTMLCanvasElement, mask: WalkMask | undefined, sector: number, groundSamples?: readonly number[]) {
     const size = SIZE * SAMPLE, surface = document.createElement('canvas');
     const extent = (SIZE + 2 * FLOOR_SKIRT) * SAMPLE;
     surface.width = surface.height = extent;
@@ -17,7 +17,7 @@ export function blendWorldFloor(floor: HTMLCanvasElement, mask: WalkMask | undef
     const source = ctx.getImageData(0, 0, size, size).data;
     const ground: { x: number; y: number }[] = [];
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-        if ((mask?.[y]?.[x] ?? '.') === '.') ground.push({ x, y });
+        if ((mask?.[y]?.[x] ?? '.') === '.' && (!groundSamples || groundSamples.includes(y * SIZE + x))) ground.push({ x, y });
     }
     const lanes = sides.map(([x, y, dx, dy]) => Array.from({ length: SIZE }, (_, i) => {
         const atX = x + dx * i, atY = y + dy * i;
