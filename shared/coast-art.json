@@ -1,5 +1,5 @@
 {
- "floorBytes": 11597676,
+ "floorBytes": 11592406,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -185,8 +185,8 @@
    "sha256": "ab283ffdad2dc50c93f57c4b4144c19e1b4564055ce774e55dfd344952523b9e"
   },
   "118": {
-   "bytes": 228750,
-   "sha256": "0711d8b4122d69d58e0be89fad9cc19e84b4bdd8fc641fce4525c87b28d97342",
+   "bytes": 223480,
+   "sha256": "e4ad565ead8374f175703be7dea4836ed36713ebcc8b6d9e05d309a91b07f218",
    "foreground": [
     {
      "image": "/coast-map/brackwater-fields/landmarks/s118-checkpoint-v1.webp",
@@ -367,7 +367,7 @@
    "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
   }
  },
- "siteBytes": 22974052,
+ "siteBytes": 22973850,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -474,8 +474,8 @@
    "sha256": "f2b9ceae075d9e7ed6414dc9861c78f140ee573e1cc68683c498c377b56112a9"
   },
   "brackwater-fields/landmarks/s118-checkpoint-v1.webp": {
-   "bytes": 44320,
-   "sha256": "67226060b237d9c7d17543a946beb30385bebc51e73ed19a29d398bfef0915fd"
+   "bytes": 44118,
+   "sha256": "7ceb5f8b3326975a91a5d75dc880e1a24d08f4d7893126c258066d5c067225cf"
   },
   "brackwater-fields/landmarks/s118-site-v1.webp": {
    "bytes": 74816,
