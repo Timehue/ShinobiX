@@ -5,8 +5,6 @@ import { cors, safeName } from "../_utils.js";
 import { enforceRateLimitKv } from "../_ratelimit.js";
 import {
     FIRST_PACT_MIN_LEVEL,
-    FIRST_PACT_MAIN_BEATS,
-    FIRST_PACT_AFTERMATH_IDS,
     FIRST_PACT_WORLD_HEIGHT,
     FIRST_PACT_WORLD_WIDTH,
     firstPactAuraStoneParts,
@@ -14,24 +12,18 @@ import {
     firstPactDistrictAt,
     firstPactEarnedTitleKeys,
     firstPactExhibitionOpen,
-    firstPactWritEncounter,
     type FirstPactAuraParts,
-    type FirstPactMainBeat,
-    type FirstPactAftermathId,
     type FirstPactProgress,
 } from "../../shared/first-pact-contract.js";
 import { FIRST_PACT_TITLES } from "../_titles-registry.js";
 import { mutatePlayerSave } from "../save/_mutate-player-save.js";
 import {
-    acceptFirstPactStableQuest,
-    advanceFirstPactMain,
     checkpointFirstPact,
-    enterFirstPact,
-    enterFirstPactFindingForPlayer,
-    visitFirstPactAftermathForPlayer,
     readFirstPactProgress,
     startFirstPactUnbrokenForPlayer,
     abandonFirstPactUnbrokenForPlayer,
+    FIRST_PACT_COURT_CAMPAIGN_ACTIONS,
+    FIRST_PACT_COURT_CAMPAIGN_CLOSED,
 } from "./_state.js";
 import {
     ExhibitionError,
@@ -56,7 +48,6 @@ import {readActivePetEncounter} from '../pet/_active-encounter.js';
 import {openMeadowBinding,pendingMeadowBinding} from './_journey-binding.js';
 import {GROVE_AREA, groveDay} from '../../shared/first-pact-grove.js';
 
-const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
 
 /**
  * The only thing the crossing pays out into the wider game.
@@ -78,16 +69,20 @@ const MAIN_BEATS = new Set<string>(FIRST_PACT_MAIN_BEATS);
  * adopts that pair atomically, so a version observation can never move ahead
  * of the title and currency snapshot it describes.
  *
- * Aura Stones ride in the SAME mutation. Each part of the reward (the
- * crossing, every writ, Vale Stable) is paid once, whenever it is earned, and
- * `firstPactAuraPaid` records which parts have been paid. That stamp is the
+ * Aura Stones ride in the SAME mutation. Each part of the reward is paid once,
+ * and `firstPactAuraPaid` records which parts have been paid. That stamp is the
  * idempotency key: it is server-owned (the save sanitizer copies the stored
  * value over anything a client sends), and because the stamp and the currency
  * are one closure the stones can never land without the record that says so.
  *
- * Writs and Vale Stable stay open after the crossing closes. Before the stamp
- * existed, `Pactbound` was the only key, so a writ or the stable finished
- * afterwards credited its title but never its stones.
+ * On the Six Shrines journey the parts are the closed journey (`base`), every
+ * road note (`writs`) and a spur fight won on every road (`stable`). Nothing
+ * pays until the journey closes (owner ruling 2026-12-06); a note or spur
+ * finished after that pays once, when it is earned. The field names are the
+ * court campaign's, kept so stamps already on saves still read correctly.
+ * Before the stamp existed, `Pactbound` was the only key, so an old court run
+ * that finished a writ or the stable afterwards credited its title but never
+ * its stones.
  */
 type AuraPaid = FirstPactAuraParts;
 
@@ -125,10 +120,19 @@ async function grantFirstPactCompletion(
     const parts = firstPactAuraStoneParts(progress);
     const j = progress.journey;
     if (j) {
+        // Owner ruling 2026-12-06: every part pays only once the journey is
+        // closed, as the court campaign paid nothing before its end. Notes and
+        // spurs finished after closing still pay, once, when they are earned.
+        const everyNote = hasAllJourneyNotes(j);
+        const spurOnEveryRoad = JOURNEY_ROADS.every(r => ['-spur-a','-spur-b'].some(suffix=>j.cleared.includes(r.id+suffix)));
         parts.base ||= j.closed;
-        parts.writs ||= hasAllJourneyNotes(j);
-        parts.stable ||= JOURNEY_ROADS.every(r => ['-spur-a','-spur-b'].some(suffix=>j.cleared.includes(r.id+suffix)));
+        parts.writs ||= j.closed && everyNote;
+        parts.stable ||= j.closed && spurOnEveryRoad;
         if (j.closed && !earned.includes(FIRST_PACT_TITLES.complete)) earned.push(FIRST_PACT_TITLES.complete);
+        // Owner ruling 2026-12-06: the court's Thorough title maps to the same
+        // journey goals its Aura parts do (every road note, and a spur fight won
+        // on every road), so one set of goals earns both. Vow titles stay legacy.
+        if (j.closed && everyNote && spurOnEveryRoad && !earned.includes(FIRST_PACT_TITLES.thorough)) earned.push(FIRST_PACT_TITLES.thorough);
     }
     if ((!earned.length && !parts.writs && !parts.stable) || !playerName) return { ok: false };
     try {
@@ -221,9 +225,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         let grantedAuraStones = 0;
         let grantedSaveVersion: number | undefined;
         let grantedCharacter: Record<string, unknown> | undefined;
-        let aftermathReplayed: boolean | undefined;
-        let mainReplayed: boolean | undefined;
         let repairCompletionGrant = false;
+        // The court campaign was replaced by the Six Shrines. Its story actions
+        // stay closed for every account, so its rewards are earned only on the
+        // journey. Postgame (Exhibition, Standing Court, replays) is unaffected.
+        if (FIRST_PACT_COURT_CAMPAIGN_ACTIONS.has(action)) {
+            return res.status(410).json({ error: FIRST_PACT_COURT_CAMPAIGN_CLOSED });
+        }
         const tab=typeof body.tab==='string'?body.tab.slice(0,80):'';
         if(action==='journey-leave'){leaveJourney(playerName,tab);return res.status(200).json({ok:true});}
         if(action==='journey-companions'){
@@ -262,69 +270,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const refreshed=await kv.get<{character:Record<string,unknown>;_saveVersion:number}>('save:'+playerName);
                 if(refreshed){grantedCharacter=refreshed.character;grantedSaveVersion=refreshed._saveVersion;}
             }
-            repairCompletionGrant = action!=='journey-walk' && Boolean(j && (j.closed || hasAllJourneyNotes(j) || JOURNEY_ROADS.every(r=>j.cleared.includes(r.id+'-spur-a')||j.cleared.includes(r.id+'-spur-b'))))
+            // Notes and spurs pay nothing until the journey closes (owner ruling
+            // 2026-12-06), so an open journey has no grant to repair; asking for
+            // one would find nothing owed and refuse the action with a 503.
+            repairCompletionGrant = action!=='journey-walk' && j?.closed===true
                 || ((progress.mainStep==='complete'||j?.veteran===true) && (action==='journey-enter' || action==='journey-state'));
         } else if (action === "state") {
             progress = await readFirstPactProgress(playerName);
             repairCompletionGrant = progress.mainStep === "complete";
-        } else if (action === "enter") {
-            progress = await enterFirstPact(playerName);
-        } else if (action === "accept-stable-quest") {
-            const result = await acceptFirstPactStableQuest(playerName);
-            if (!result.accepted) {
-                return res.status(409).json({
-                    error: result.progress.mainStep === "cross-the-threshold"
-                        ? "Cross the Celestial threshold before seeking Vale Stable."
-                        : "Vale Stable's tournament request is already recorded.",
-                    progress: result.progress,
-                });
-            }
-            progress = result.progress;
-        } else if (action === "advance-main") {
-            const beat = String(body.beat ?? "");
-            if (!MAIN_BEATS.has(beat)) return res.status(400).json({ error: "Unknown First Pact story beat." });
-            const pets = Array.isArray(character.pets)
-                ? character.pets.filter((pet): pet is Record<string, unknown> => !!pet && typeof pet === "object" && !Array.isArray(pet))
-                : [];
-            const result = await advanceFirstPactMain(playerName, beat as FirstPactMainBeat, pets);
-            const completionReplay = beat === "complete-crossing" && result.progress.mainStep === "complete";
-            if (!result.advanced && !completionReplay) {
-                return res.status(409).json({ error: "That moment is not available in the current chapter.", progress: result.progress });
-            }
-            progress = result.progress;
-            mainReplayed = !result.advanced;
-            // Closing the crossing is the one beat that pays outward.
-            // Its exact replay also runs the idempotent grant. This closes the
-            // progress -> save -> response gap if the first grant or response
-            // was interrupted after the story state had already committed.
-            repairCompletionGrant = beat === "complete-crossing" && progress.mainStep === "complete";
-        } else if (action === "enter-finding") {
-            const writId = String(body.writId ?? "");
-            if (!firstPactWritEncounter(writId)) {
-                return res.status(400).json({ error: "Unknown Court writ." });
-            }
-            const result = await enterFirstPactFindingForPlayer(playerName, writId);
-            if (!result.entered) {
-                return res.status(409).json({
-                    error: "The Court will not enter that finding: it is already in the record, unanswered, or beyond your spendable standing.",
-                    progress: result.progress,
-                });
-            }
-            progress = result.progress;
-        } else if (action === "visit-aftermath") {
-            const aftermathId = String(body.aftermathId ?? "");
-            if (!(FIRST_PACT_AFTERMATH_IDS as readonly string[]).includes(aftermathId)) {
-                return res.status(400).json({ error: "Unknown return visit." });
-            }
-            const result = await visitFirstPactAftermathForPlayer(playerName, aftermathId as FirstPactAftermathId);
-            if (!result.visited && !result.replayed) {
-                return res.status(409).json({
-                    error: "That part of the city has no unfinished return visit in this crossing.",
-                    progress: result.progress,
-                });
-            }
-            aftermathReplayed = result.replayed;
-            progress = result.progress;
         } else if (action.startsWith("exhibition-")) {
             // Orin's Stable Exhibition. Every rental and trade is read back from
             // the server's own run record; the browser only names ids from it.
@@ -411,9 +364,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 : (action==='journey-enter'?visitJourney:heartbeatJourney)(playerName,tab,progress.journey,Date.now(),grantedCharacter??character)} : {}),
             ...(['journey-state','journey-enter'].includes(action)?{binding:await pendingMeadowBinding(playerName,progress)}:{}),
             ...(exhibition ? { exhibition } : {}),
-            ...(mainReplayed === undefined && aftermathReplayed === undefined
-                ? {}
-                : { replayed: mainReplayed ?? aftermathReplayed }),
             ...(grantedTitles.length ? { grantedTitles } : {}),
             ...(grantedAuraStones ? { grantedAuraStones } : {}),
             ...(grantedCharacter ? { character: grantedCharacter } : {}),

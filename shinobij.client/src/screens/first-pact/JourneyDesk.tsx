@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { expectedFirstPactStandingCourtRound, expectedFirstPactUnbrokenRound, type FirstPactProgress } from '../../../../shared/first-pact-contract';
+import { expectedFirstPactStandingCourtRound, expectedFirstPactUnbrokenRound, FIRST_PACT_STANDING_COURT_LENGTH, FIRST_PACT_UNBROKEN_ROUNDS, type FirstPactProgress } from '../../../../shared/first-pact-contract';
 import { courtPartyKeys, JOURNEY_REPLAYS, journeyEncounter } from '../../../../shared/first-pact-journey';
 import type { FirstPactExhibitionView } from '../../lib/first-pact-api';
 import type { JourneyChoice } from '../../../../shared/first-pact-journey';
@@ -24,35 +24,39 @@ export function JourneyDesk({progress,character,choices,exhibition:run,busy,mana
     const practice=!!j.lobbyReturn && j.veteran && !j.closed;
     const breedingParents=mode==='chronicle'?activeClientBreedingParentIds(character):undefined;
     const options=mode==='chronicle'?activeCarriedPets(character).filter(p=>isPetAvailableForColosseum(p,breedingParents)).map(p=>({id:p.id,name:p.nickname||p.name})):
-        mode!=='exhibition'?courtParty.map(id=>({id,name:choices.find(o=>o.key===id)?.name??id})):
+        mode!=='exhibition'?courtParty.map(id=>{const c=choices.find(o=>o.key===id);return {id,name:c?.name??id,unavailable:c?.disabled};}):
         (run?.status==='drafting'?run.pool:run?.team??[]).map(o=>({id:o.id,name:o.name}));
+    const reasonFor=(id:string)=>(options.find(o=>o.id===id) as {unavailable?:string}|undefined)?.unavailable;
     const fields=ordered?.filter(key=>options.some(o=>o.id===key));
     function team(defaults:string[]){
         const chosen=fields??defaults;
+        const blocked=chosen.filter(id=>reasonFor(id));
         return <fieldset disabled={busy}><legend>Leads first, then reserves</legend>
-            {options.map(o=><button key={o.id} aria-pressed={chosen.includes(o.id)}
-                disabled={!chosen.includes(o.id)&&chosen.length>=4}
+            {options.map(o=>{const reason=reasonFor(o.id);return <button key={o.id} aria-pressed={chosen.includes(o.id)}
+                disabled={!chosen.includes(o.id)&&(chosen.length>=4||!!reason)} title={reason}
                 onClick={()=>setOrdered(chosen.includes(o.id)?chosen.filter(k=>k!==o.id):[...chosen,o.id])}>
-                {chosen.includes(o.id)?(chosen.indexOf(o.id)+1)+'. ':''}{o.name}</button>)}
+                {chosen.includes(o.id)?(chosen.indexOf(o.id)+1)+'. ':''}{o.name}{reason?' · unavailable':''}</button>;})}
+            {blocked.map(id=><p key={id} role="note">{options.find(o=>o.id===id)?.name}: {reasonFor(id)}</p>)}
         </fieldset>;
     }
     const defaults=mode==='chronicle'?options.slice(0,4).map(p=>p.id):mode!=='exhibition'?courtParty:run?.team.map(o=>o.id)??[];
     const selection=fields??defaults;
-    const courtReady = selection.length > 0 && selection.length === courtParty.length;
+    const courtReady = selection.length > 0 && selection.length === courtParty.length && !selection.some(id=>reasonFor(id));
     return <div><h2>Tournament registrar</h2>
         <nav aria-label="Tournament events">{(['standing','exhibition','replay'] as const).map((m,i)=><button key={m}
             aria-pressed={mode===m} onClick={()=>{setMode(m);setOrdered(null);}}>{['Standing Court','Stable Exhibition','Keeper replays'][i]}</button>)}
             {formerRound&&<button aria-pressed={mode==='chronicle'} onClick={()=>{setMode('chronicle');setOrdered(null);}}>Unfinished Court run</button>}</nav>
         {practice&&(mode==='standing'||mode==='replay')&&<p>The registrar lends you four level-100 companions with their Growth Points assigned. They stay at the stable when you return to the road.</p>}
         {mode==='chronicle'&&formerRound&&progress.replays.run&&<>
-            <h3>{formerRound.opponent} · round {progress.replays.run.round+1} of 7</h3>
+            <h3>{formerRound.opponent} · round {progress.replays.run.round+1} of {FIRST_PACT_UNBROKEN_ROUNDS.length}</h3>
             <p>Your {progress.replays.run.hard?'Hard ':''}Unbroken run is still open. Choose four carried companions to continue. A loss ends this run.</p>
             {team(defaults)}
             {options.length<4&&<p>Return four available companions to your carried roster to enter.</p>}
             <button disabled={busy||selection.length!==4} onClick={()=>void fight(formerRound.id,selection,'chronicle')}>Resume Court round</button>
+            <button disabled={busy} onClick={()=>{if(window.confirm('Give up this Unbroken run? Its progress will be lost.'))void manage('replay-unbroken-abandon');}}>Give up this run</button>
         </>}
-        {mode==='standing'&&standing&&<><h3>Sitting {progress.standingCourt.round+1} of 5 · {standing.opponent}</h3>
-            <p>Choose the order your companions will enter. A loss sends the sitting back to round one.</p>
+        {mode==='standing'&&standing&&<><h3>Sitting {progress.standingCourt.round+1} of {FIRST_PACT_STANDING_COURT_LENGTH} · {standing.opponent}</h3>
+            <p>Choose the order your companions will enter. A loss sends you back to the first sitting.</p>
             {team(defaults)}<button disabled={busy||!courtReady} onClick={()=>void fight(standing.id,selection)}>Enter the sitting</button></>}
         {mode==='exhibition'&&<>
             {(!run||run.status==='won'||run.status==='lost')&&<><p>{run?'Your last run ended after '+run.round+' victories.':'Draft four of the stable’s six rentals. After a win, you may take one companion from the opposing stable.'}</p>

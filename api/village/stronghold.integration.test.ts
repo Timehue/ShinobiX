@@ -116,6 +116,9 @@ test('Obsidian Stronghold admits level 50, opens the altar, and patrol victory a
     assert.equal(await strongholdVaultReady(name, sector), false);
     const patrol = (await solo.readSoloPveSession(visit.patrolId!))!;
     assert.equal(patrol.enemy.name, 'Cinder Sentry');
+    // Its portrait and battle sprite are one guard, not the borrowed story actor.
+    assert.equal(patrol.enemy.character.visual, 'defender');
+    assert.equal(patrol.enemy.character.avatarImage, '/portraits/pve/defender.webp');
     assert.equal(patrol.environment.biome, 'volcano');
     const before = (await kv.get<{ character: Record<string, unknown> }>(`save:${name}`))!.character;
     patrol.status = 'done'; patrol.winner = 'player'; patrol.outcome = 'win';
@@ -332,6 +335,10 @@ test('25 steps seal one patrol; retries resume it, victory settles once and resu
     }
     assert.equal(visit.threat, 100); assert.ok(visit.patrolId);
     const runId = visit.patrolId!;
+    const sealed = (await solo.readSoloPveSession(runId))!;
+    assert.equal(sealed.enemy.name, 'Stronghold Sentry');
+    assert.equal(sealed.enemy.character.visual, 'defender');
+    assert.equal(sealed.enemy.character.avatarImage, '/portraits/pve/defender.webp');
     const resumed = await action(name, 'stronghold-enter', { sector });
     assert.equal((resumed.body.patrol as { sessionId: string }).sessionId, runId);
     const stopped = visitOf(await action(name, 'stronghold-step', { sector, version: visit.version, tile: STRONGHOLD_SPAWN }));

@@ -132,7 +132,7 @@ export function currentDestination(j: JourneyProgress): Destination {
         const town = previous.id+'-town';
         const onward = road ? road.id+'-road' : 'tournament';
         const exit = journeyArea(town)!.sites.find(site => site.target?.area === onward)!;
-        return { title:exit.name, action:here.district === 0 ? 'Fen and Mara have taken the boat back down to the water.' : previous.after, area:town, site:exit.id };
+        return { title:exit.name, action:here.district === 0 ? 'Fen and Mara have taken the boat back down to the water. The ferry to Lamp Walk leaves from Lowbank’s bottom step.' : previous.after, area:town, site:exit.id };
     }
     if (!road) {
         const round = JOURNEY_ROUNDS[j.round];

@@ -115,8 +115,8 @@ test('the crossing preserves an old Exhibition trade and charges an expired roun
     assert.equal(second.status, 200, JSON.stringify(second.body));
     const sessionId = String(second.body.state.sessionId);
     const staleBattle = await battle({ action: 'first-pact', encounterId: 'court-menagerie', petIds: PET_IDS });
-    assert.equal(staleBattle.status, 409);
-    assert.match(String(staleBattle.body.error), /Chronicle has closed/);
+    assert.equal(staleBattle.status, 410);
+    assert.match(String(staleBattle.body.error), /Court campaign has closed/);
     const live = await pact({ action: 'journey-state' });
     assert.equal(live.body.previousBattle, sessionId);
     // Simulate the 45-minute session expiring while the longer-lived run pointer survives.

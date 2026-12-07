@@ -84,12 +84,14 @@ export const KAGE_LIBERATOR_TITLES: Readonly<Record<string, string>> = {
 };
 
 /** The First Pact's completion titles — server-credited by
- *  api/first-pact/state.ts against the STORED campaign progress when the
- *  crossing closes, and kept in the serverTitles vault. `Pactbound` is the
+ *  api/first-pact/state.ts against the STORED progress once the crossing (or,
+ *  on the Six Shrines, the journey) closes, and kept in the serverTitles vault. `Pactbound` is the
  *  crossing itself; the three vow titles record which answer the player gave
  *  the Court, so a second run through a different vow earns a different one;
  *  `The Withheld` is the run that also answered every district writ and kept
- *  Vale Stable on the ledger. `Court Overruled` is the postgame: one full
+ *  Vale Stable on the ledger; on the Six Shrines journey it is a closed
+ *  journey with every road note and a spur fight won on every road.
+ *  `Court Overruled` is the postgame: one full
  *  Standing Court challenge won after the crossing. */
 export const FIRST_PACT_TITLES: Readonly<Record<string, string>> = {
     complete: 'Pactbound',
