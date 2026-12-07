@@ -28,7 +28,8 @@
 .stronghold-tile { background-position: center; background-size: cover; position: relative; transition: opacity .2s; }
 .stronghold-tile.is-floor { background-color: #465c68; background-image: repeating-linear-gradient(0deg, transparent 0 48%, #11223040 49% 50%), repeating-linear-gradient(90deg, transparent 0 48%, #11223040 49% 50%); box-shadow: inset 0 0 10px #14243040, inset 0 0 0 1px #75818a20; cursor: pointer; }
 .stronghold-tile.is-wall { background-color: #1f2e39; background-image: repeating-linear-gradient(0deg, transparent 0 22%, #070e1880 23% 25%); box-shadow: inset 0 -5px 9px #03091180; }
-.stronghold-tile.is-intel-cache { box-shadow: inset 0 0 0 2px #67e8f9, inset 0 0 14px #22d3ee70; }
+/* The War Archives desk: painted art standing on the tile, not a glyph or an outlined square. */
+.stronghold-ledger-prop { position: absolute; left: 50%; bottom: 2%; width: 96%; height: auto; transform: translateX(-50%); pointer-events: none; user-select: none; filter: drop-shadow(0 3px 3px #000a); }
 .stronghold-hush-station { position: absolute; left: 50%; top: 50%; width: 56px; height: 72px; transform: translate(-50%, -100%); pointer-events: none; display: grid; justify-items: center; align-items: start; }
 .stronghold-hush-station > i { position: absolute; bottom: 1px; width: 64%; height: 9px; border-radius: 50%; background: radial-gradient(ellipse, #0008, #0000 70%); }
 .stronghold-hush { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
