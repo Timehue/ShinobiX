@@ -165,9 +165,9 @@ const maxCoastFloorArtBytes = 11_623_636;
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
 // The 112 Saltstair crossing paintings add 4,735,846 B to the prior 29,189,946 B.
-const maxCoastSiteArtBytes = 33_925_792;
+const maxCoastSiteArtBytes = 33_920_280;
 // Four approved Stair Houses paintings, including the versioned floor.
-const maxCoastSettlementArtBytes = 627_594;
+const maxCoastSettlementArtBytes = 626_550;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.

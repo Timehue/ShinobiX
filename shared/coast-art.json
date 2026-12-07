@@ -746,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 34553386,
+ "siteBytes": 34546830,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1337,12 +1337,12 @@
    "sha256": "40043f9bf1ffc351c39f657b67a43c5b3e5459b962fd5aec543fc679f61c9d2b"
   },
   "saltstair-landing/approaches/saltstair-112-240.webp": {
-   "bytes": 63350,
-   "sha256": "48562d2dad5b5f905c21a55b1e8d694e2517a65aa42bb49a6ce4d1f30d479061"
+   "bytes": 63726,
+   "sha256": "6152ae83c82773748f280a05af09f34da771da1b108b518b404726da006c5721"
   },
   "saltstair-landing/approaches/saltstair-112-256.webp": {
-   "bytes": 70362,
-   "sha256": "51d3853ef43a1037673fc5eef4956c2a5eb98af11b6efb56d5288fd85ae69018"
+   "bytes": 68054,
+   "sha256": "4d346e1733878f4d93d5aa4369e01e331b425abbc6adb12fd25012a2dceeb478"
   },
   "saltstair-landing/approaches/saltstair-112-272.webp": {
    "bytes": 20848,
@@ -1369,12 +1369,12 @@
    "sha256": "270f033770ad27c144f747a5e2c395b9131ba4af6757d81ed48e72e4033af911"
   },
   "saltstair-landing/approaches/saltstair-128-240.webp": {
-   "bytes": 78896,
-   "sha256": "bd5f963944dda37776d1953be2a1534f6d873c23d72c4823be78dc3a4d1cba8b"
+   "bytes": 76948,
+   "sha256": "39b6315a3e1f5e65f9e1be4085fc53eb1b2a45898c809d403c11764aec2c53eb"
   },
   "saltstair-landing/approaches/saltstair-128-256.webp": {
-   "bytes": 85612,
-   "sha256": "a736f00b151b4a80eb446925fce1eaa4012f9acc34823db45e4fe7b87c4cd6ea"
+   "bytes": 82812,
+   "sha256": "3e72900f9002977190ac47d247d330ecaf842e774269a47eb6b83f781563a2a9"
   },
   "saltstair-landing/approaches/saltstair-128-272.webp": {
    "bytes": 19464,
@@ -1773,12 +1773,12 @@
    "sha256": "57329076a84a6f47c6cca97bfedb40999c9394b83ec859387daa7ed019f7f5a0"
   },
   "saltstair-landing/approaches/wrack-cartway.webp": {
-   "bytes": 94134,
-   "sha256": "02a76df0fe966277abedf48f7c58360da60be8e46894816e2bc21c1c8d4c0fee"
+   "bytes": 95302,
+   "sha256": "ff87c8f2bc28234168c0fca9412b29a2d69ba84dbfacdd61f8fe95df257d2eb5"
   },
   "saltstair-landing/floors/s105-v3.webp": {
-   "bytes": 224852,
-   "sha256": "cdde05e248b6f5fbc5aa3cefe2660ee7151a523d07b6d32a1c02a2c1e9b0547f"
+   "bytes": 223808,
+   "sha256": "8a69c65f076fa1a683fccc623e271aa0bd4c8c4bb19012a433866725847ccbe4"
   },
   "saltstair-landing/interiors/s101-floor-v1.webp": {
    "bytes": 235236,
