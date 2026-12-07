@@ -85,7 +85,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const villageIds = new Set(villages.map(v => v.sector));
     const roadRow = (sector: number) => villageIds.has(sector) ? 4 + sector : trailFor(sector);
     const approaches = sharedApproaches(space, terrain, coast);
-    const approachArt = approachPaintings(space.roads);
     const bands = space.borderBands, bandSize = bands?.tileSize ?? 16;
     const bandTiles = new Map(bands?.sheets.map(([x,y,...cover]) => [`${x},${y}`, {
         x, y, cover, image: `${bands.imagePrefix}${x}-${y}.webp`,
@@ -186,6 +185,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const bandExits = new Set(bands?.exits);
     const bandRoads = roads.filter(road => bandExits.has(road.a.id) || bandExits.has(road.b.id));
     const ordinaryRoads = roads.filter(road => !bandExits.has(road.a.id) && !bandExits.has(road.b.id));
+    const approachArt = approachPaintings(ordinaryRoads);
     const nearestChunk = (x: number, y: number) => space.chunks.reduce((best, chunk) =>
         Math.hypot(chunk.x + 6 - x, chunk.y + 6 - y) < Math.hypot(best.x + 6 - x, best.y + 6 - y) ? chunk : best, space.chunks[0]!);
     const blockBiome = new Map<number, string>();
