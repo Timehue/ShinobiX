@@ -64,7 +64,7 @@ test('the art folder holds exactly the admitted files, and nothing else', () => 
     assert.deepEqual(filesOnDisk().sort(), expected);
 });
 
-test('Saltstair and Brackwater border paintings cover each exit, bend and intervening tile', () => {
+test('Rebuilt coast border paintings cover each exit, bend and intervening tile', () => {
     const size = borderBands.tileSize;
     const tiles = new Map(borderBands.tiles.map(tile => [`${tile.x},${tile.y}`, tile]));
     assert.equal(tiles.size, borderBands.tiles.length);
@@ -76,7 +76,7 @@ test('Saltstair and Brackwater border paintings cover each exit, bend and interv
         assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
         assert.ok(manifest.files[tile.image], tile.image);
     }
-    const roads = COAST_WORLD.space.roads.filter(r => Number(r.a.split(':')[0]) <= 120);
+    const roads = COAST_WORLD.space.roads.filter(r => Number(r.a.split(':')[0]) <= 123);
     assert.deepEqual([...borderBands.exits].sort(), roads.map(r => r.a).sort());
     for (const road of roads) {
         for (let i = 1; i < road.points.length; i++) {
