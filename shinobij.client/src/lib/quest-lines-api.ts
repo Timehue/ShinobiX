@@ -53,6 +53,8 @@ export type QuestSite = {
 export type QuestLinesList = {
     ok: true; notebook?: Record<string, { active: boolean; result?: string }>; coastWork?: Record<string, number>; marks: number; lines: QuestLine[]; sites: QuestSite[];
     coast: {
+        /** The contestable sector with an open rematch for this player. */
+        rematchSector?: number;
         level: number; boat: boolean; region: number; sealed?: number[]; docks?: { sector: number; name: string }[];
         /** Who stands where for this player: each keeper at their counter, and a boss a quest has reached (api/quests/_coast-presence.ts). */
         /** `room` is where a keeper stands inside their site's ground-floor room, in tiles from its top left. */

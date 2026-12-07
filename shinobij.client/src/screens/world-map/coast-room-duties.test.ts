@@ -3,9 +3,10 @@ import test from 'node:test';
 import { COAST_WORLD } from '../../../../shared/coast-world';
 import { pathInMask } from '../../../../shared/sector-walk-mask';
 import { roomDuties } from '../../../../shared/coast-room-duties';
+import { isCoastActivitySite } from '../../../../shared/coast-world-rules';
 
 const sites = Object.values(COAST_WORLD.layouts).flatMap(layout => Object.values(layout.sites)).filter(site =>
-    site.floors.length && !['Expedition gate', 'Freight checkpoint', 'Faction hideout'].includes(site.role));
+    site.floors.length && !isCoastActivitySite(site.role));
 
 test('every coast workshop has three distinct requests at reachable stations', () => {
     assert.deepEqual(Object.keys(roomDuties).sort(), sites.map(site => site.id).sort());

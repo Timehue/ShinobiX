@@ -1,5 +1,5 @@
 {
- "floorBytes": 11583202,
+ "floorBytes": 11636142,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -140,12 +140,53 @@
    ]
   },
   "110": {
-   "bytes": 235990,
-   "sha256": "240dd5ef7e90f675480903efc5d931f4dbe74e76452c4d81ccbf3b4570ed5319"
+   "bytes": 240434,
+   "sha256": "5db417179a5e740f614f9c4538a2c4f541ce7c1a5e9120b7068a3ca94187a4b1",
+   "groundSamples": [
+    2,
+    18,
+    21,
+    28,
+    51,
+    61,
+    66,
+    69,
+    74,
+    89,
+    91,
+    93,
+    109,
+    114,
+    124
+   ]
   },
   "111": {
-   "bytes": 222362,
-   "sha256": "565f63a2c97ca26babed6531924086f19be56e5b957a1648ae59cf8bc0a946df"
+   "bytes": 227212,
+   "sha256": "2585bb44d17a2c8f41a9f8f85ce4d102d692dff96120a89ac07c34283b548825",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s111-slip-v1.webp",
+     "left": 0.2470703125,
+     "top": 0.7412109375,
+     "width": 0.171875,
+     "feet": 0.9130859375
+    }
+   ],
+   "groundSamples": [
+    15,
+    20,
+    21,
+    25,
+    38,
+    45,
+    51,
+    86,
+    89,
+    93,
+    103,
+    115,
+    118
+   ]
   },
   "112": {
    "bytes": 223504,
@@ -207,8 +248,33 @@
    ]
   },
   "117": {
-   "bytes": 238724,
-   "sha256": "ab283ffdad2dc50c93f57c4b4144c19e1b4564055ce774e55dfd344952523b9e"
+   "bytes": 242340,
+   "sha256": "a79e325c3be6e039701404bab35ab0db74ddbf1b5c170697c8e55e50bb9144b5",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s117-camp-v1.webp",
+     "left": 0.2470703125,
+     "top": 0.0751953125,
+     "width": 0.171875,
+     "feet": 0.2470703125
+    }
+   ],
+   "groundSamples": [
+    21,
+    25,
+    31,
+    43,
+    45,
+    61,
+    81,
+    97,
+    101,
+    104,
+    110,
+    111,
+    118,
+    127
+   ]
   },
   "118": {
    "bytes": 223480,
@@ -403,24 +469,102 @@
    "sha256": "83a8099f45153c89b86947ed303340dadb3cf5cf031a2dfa7f82d14f47a6ba6b"
   },
   "141": {
-   "bytes": 220454,
-   "sha256": "cdd0f3563c00b57eac72c866f71d99da79a78c137012cd3f348b5c1b13c82f46"
+   "bytes": 242276,
+   "sha256": "e935637c96a201c3d8f98d3395f6c8b192b708975c69443f8f6fb8a69e952a7a",
+   "foreground": [
+    {
+     "image": "/coast-map/hushcrown-heights/landmarks/s141-trial-v1.webp",
+     "left": 0.5810546875,
+     "top": 0.408203125,
+     "width": 0.171875,
+     "feet": 0.580078125
+    }
+   ],
+   "groundSamples": [
+    5,
+    7,
+    12,
+    21,
+    43,
+    59,
+    61,
+    65,
+    85,
+    89,
+    95,
+    121,
+    125,
+    126,
+    141
+   ]
   },
   "142": {
    "bytes": 228988,
    "sha256": "c0f0e86bfe49c48dff43ad816d108c92e72bf4c88a1e61cb7847a3fc16a43f0a"
   },
   "143": {
-   "bytes": 239798,
-   "sha256": "cfd8a55f5e55bcf0e67f3e78f011584dce5ba5dc4aa3664e5401c8c291ce37d5"
+   "bytes": 243350,
+   "sha256": "55048f5914c935cf0ec315bd841e56e535d2bb8c9a69b7e2e20efd4263731e94",
+   "foreground": [
+    {
+     "image": "/coast-map/hushcrown-heights/landmarks/s143-trial-v1.webp",
+     "left": 0.5810546875,
+     "top": 0.5751953125,
+     "width": 0.171875,
+     "feet": 0.7470703125
+    }
+   ],
+   "groundSamples": [
+    16,
+    20,
+    26,
+    34,
+    36,
+    44,
+    45,
+    73,
+    88,
+    106,
+    109,
+    125,
+    130,
+    140
+   ]
   },
   "144": {
    "bytes": 240812,
    "sha256": "de2d07cf2a3cd518093b8dc0eb4ae01c1616aaed476ed2331996c28fa8d897af"
   },
   "145": {
-   "bytes": 237900,
-   "sha256": "7c3893331c1749721164f4f4747307892230227679df791f684190d5e81095ee"
+   "bytes": 243912,
+   "sha256": "8d5a0f50c5f4a4810c98c59f779698b361bfd3f91b9b2b3dd36aa29c78e7d168",
+   "foreground": [
+    {
+     "image": "/coast-map/hushcrown-heights/landmarks/s145-trial-v1.webp",
+     "left": 0.6640625,
+     "top": 0.658203125,
+     "width": 0.171875,
+     "feet": 0.830078125
+    }
+   ],
+   "groundSamples": [
+    3,
+    20,
+    26,
+    34,
+    50,
+    57,
+    63,
+    68,
+    86,
+    101,
+    102,
+    107,
+    114,
+    131,
+    134,
+    137
+   ]
   },
   "146": {
    "bytes": 226276,
@@ -465,11 +609,37 @@
    "sha256": "77fae5c55ddba57dcba95d6cc11420b30b1c8f0d177e52e0631e4052b6a3bbd9"
   },
   "150": {
-   "bytes": 227714,
-   "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
+   "bytes": 236358,
+   "sha256": "b11b6f27982816acc4155eb7e86cfea84b986b846354cad8953fe085c181972a",
+   "foreground": [
+    {
+     "image": "/coast-map/hushcrown-heights/landmarks/s150-throne-v1.webp",
+     "left": 0.5810546875,
+     "top": 0.658203125,
+     "width": 0.171875,
+     "feet": 0.830078125
+    }
+   ],
+   "groundSamples": [
+    14,
+    15,
+    23,
+    32,
+    44,
+    57,
+    62,
+    80,
+    82,
+    86,
+    89,
+    113,
+    118,
+    121,
+    140
+   ]
   }
  },
- "siteBytes": 26872984,
+ "siteBytes": 29751432,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -543,6 +713,10 @@
    "bytes": 80084,
    "sha256": "fd0687ee8891c46ab4b12245a034664712c61d367b43a11a6816e29c66ed23f2"
   },
+  "brackwater-fields/landmarks/s111-slip-v1.webp": {
+   "bytes": 84978,
+   "sha256": "e1cb34fa68f93d55119786dba2a40c5a64c60ab736c12f3f5aaa3ee4364a4ae1"
+  },
   "brackwater-fields/landmarks/s112-site-v1.webp": {
    "bytes": 98302,
    "sha256": "285e2e47a6b55e6230db662e91e0da26985a3fe78c264a227d732dc66bcd7d94"
@@ -570,6 +744,10 @@
   "brackwater-fields/landmarks/s116-site-v1.webp": {
    "bytes": 81830,
    "sha256": "24ce9e3d91bde1415438c1eaf74b3ede9beec37af924ca9bdb5622933b36bc7c"
+  },
+  "brackwater-fields/landmarks/s117-camp-v1.webp": {
+   "bytes": 74638,
+   "sha256": "cb2c01e00519ca4ffd42ecce00375d3d44d686d9e54072d21ef0bc2c87dbf8c4"
   },
   "brackwater-fields/landmarks/s117-site-v1.webp": {
    "bytes": 106838,
@@ -599,6 +777,10 @@
    "bytes": 127958,
    "sha256": "55f7dde05c3c7d29a60f31fa608b6e8c116377e0e6ba0d99b71030dd2793fd04"
   },
+  "brackwater-fields/scenes/s111-slip-v1.webp": {
+   "bytes": 125386,
+   "sha256": "cb93e44f28b65ec2195e515db0f9562b59e9bc041be2beaa45e23be98ddebb9d"
+  },
   "brackwater-fields/scenes/s112-entry-v1.webp": {
    "bytes": 126926,
    "sha256": "db54ac9f5424d806bcc33f21cf972fb5a2dea97daca4af4a90da3cdd6dfa3a6d"
@@ -626,6 +808,10 @@
   "brackwater-fields/scenes/s116-hideout-v1.webp": {
    "bytes": 120334,
    "sha256": "ba382b7d9ff2b5550ed9d77f74bb4eba771c478f5c4c99f23b600d4d70c36434"
+  },
+  "brackwater-fields/scenes/s117-camp-v1.webp": {
+   "bytes": 123906,
+   "sha256": "6c12263aef20fa9df2b62cc135625da81819aba9ae6bb47b13b94418f1fb3d9b"
   },
   "brackwater-fields/scenes/s117-entry-v1.webp": {
    "bytes": 123410,
@@ -791,6 +977,18 @@
    "bytes": 239258,
    "sha256": "d891df6a2d8e1f881475d01d5eb7475f7e706f3e489657736481fe18784dbadd"
   },
+  "hushcrown-heights/interiors/s141-trial-v1.webp": {
+   "bytes": 230348,
+   "sha256": "5d552dc48c8f3a59ec2efad29a7b49070e3d4bb34355216e5197fd51d9ead562"
+  },
+  "hushcrown-heights/interiors/s143-trial-v1.webp": {
+   "bytes": 248382,
+   "sha256": "d499ebf7b08685ccfc9d1f515c3c983846f8c2acd12a9d48ad6628d2df9d3ec6"
+  },
+  "hushcrown-heights/interiors/s145-trial-v1.webp": {
+   "bytes": 239264,
+   "sha256": "b4cb986283430fe66bd192d01cc1dfb3d0e9c328902b3073845df614f7c7a54a"
+  },
   "hushcrown-heights/interiors/s147-gate-act-1-v1.webp": {
    "bytes": 242434,
    "sha256": "9c40f889bfc07bb460e2f8ccda8ae8a2fa397a07396384f3c4fcd839dc874e60"
@@ -802,6 +1000,10 @@
   "hushcrown-heights/interiors/s147-gate-act-3-v1.webp": {
    "bytes": 245756,
    "sha256": "3fda1a32cc5068e15d9bc4eedabb6f65577f9f59e6f734db373ee8358d634703"
+  },
+  "hushcrown-heights/interiors/s150-throne-v1.webp": {
+   "bytes": 247888,
+   "sha256": "d3f44344b8395f91efd5d43d2bb077e8a003e96e0ff50a7da8bca882bea07b8c"
   },
   "hushcrown-heights/interiors/watch1-v1.webp": {
    "bytes": 242386,
@@ -815,6 +1017,10 @@
    "bytes": 72112,
    "sha256": "7ebb38faa9b9756094eb0e675c44443d2b2dd5b5418c423b56d28b67317a1a81"
   },
+  "hushcrown-heights/landmarks/s141-trial-v1.webp": {
+   "bytes": 105836,
+   "sha256": "2b1a9fc0aad9bcb519f42f1be6bc5a27b1f98b0514392d647fd2b11718b75d64"
+  },
   "hushcrown-heights/landmarks/s142-site-v1.webp": {
    "bytes": 74008,
    "sha256": "9bcb654b3997365035720c31c5279eff5ebf82e4cf1274e9444f0613367d1028"
@@ -823,6 +1029,10 @@
    "bytes": 67076,
    "sha256": "95c41fe764b06a65ccc0792b82a9d459d01764d078a55f33c1d2e82f89ba747a"
   },
+  "hushcrown-heights/landmarks/s143-trial-v1.webp": {
+   "bytes": 78858,
+   "sha256": "f406b0246b57eca5f8ecd126330de6a49eb4bfe0697703c245dac75b9ed814e3"
+  },
   "hushcrown-heights/landmarks/s144-site-v1.webp": {
    "bytes": 91804,
    "sha256": "3c124dbe40bd522c00be8f9dfc5a30852a7f770a5866b9d6dcd9e839226771e5"
@@ -830,6 +1040,10 @@
   "hushcrown-heights/landmarks/s145-site-v1.webp": {
    "bytes": 90200,
    "sha256": "781f08d6228099db170540a6821aecb5d744204572f08a2bcb3b3d429c083870"
+  },
+  "hushcrown-heights/landmarks/s145-trial-v1.webp": {
+   "bytes": 114942,
+   "sha256": "dbc7aebb74c366a92d490121d0a08eda8bb88e3e92d54c9c824d20798ebedf8a"
   },
   "hushcrown-heights/landmarks/s146-site-v1.webp": {
    "bytes": 111690,
@@ -855,9 +1069,17 @@
    "bytes": 125244,
    "sha256": "8e75f1e56f6094d98606f2663142347db2375a785dcc91b4b4fe99fb0711bb33"
   },
+  "hushcrown-heights/landmarks/s150-throne-v1.webp": {
+   "bytes": 95684,
+   "sha256": "0d9d2038b0b29437b7d22f79f338da56b2123884284bcb66af93f4664206df24"
+  },
   "hushcrown-heights/scenes/s141-entry-v1.webp": {
    "bytes": 124854,
    "sha256": "d7c4170688eb8cf54b06fc36ad4c4af0e089754e21658191a5f0f070f88c648d"
+  },
+  "hushcrown-heights/scenes/s141-trial-v1.webp": {
+   "bytes": 124708,
+   "sha256": "339f65e0cb42152e61d544b8d8c44c49e3e725f0da645317e5c01803ad9928d9"
   },
   "hushcrown-heights/scenes/s142-entry-v1.webp": {
    "bytes": 124250,
@@ -867,6 +1089,10 @@
    "bytes": 126428,
    "sha256": "76b484149f3b1f850b7785255dd12507e90e14c74c5a9b7edc9732853d0558ab"
   },
+  "hushcrown-heights/scenes/s143-trial-v1.webp": {
+   "bytes": 124880,
+   "sha256": "efc00695a356a19137b08b4f40a6de489a67938edc63b5095d147795021aa65f"
+  },
   "hushcrown-heights/scenes/s144-entry-v1.webp": {
    "bytes": 127160,
    "sha256": "0afcb65af87b0361a5ba0e51f2746ddea4979ca5ae222ce76e09af77993d27c3"
@@ -874,6 +1100,10 @@
   "hushcrown-heights/scenes/s145-entry-v1.webp": {
    "bytes": 128000,
    "sha256": "dac29d488e2ad2c28353174ccd77d43769b94dde099c16e9edd13ca104a6ca4d"
+  },
+  "hushcrown-heights/scenes/s145-trial-v1.webp": {
+   "bytes": 120546,
+   "sha256": "a1fb17ec4ab19ac287bd6e5f1b4222af2e5908634e7675c1095aad73a1777026"
   },
   "hushcrown-heights/scenes/s146-entry-v1.webp": {
    "bytes": 125350,
@@ -898,6 +1128,10 @@
   "hushcrown-heights/scenes/s150-entry-v1.webp": {
    "bytes": 126788,
    "sha256": "434a8b94a5cc5867eb1fe184cbc6aeb3933e826502653378971bf1bdec451c30"
+  },
+  "hushcrown-heights/scenes/s150-throne-v1.webp": {
+   "bytes": 121412,
+   "sha256": "653a5f9839b569ca18b9db719833a7f1dc525a37b5a6bae6b9059bbd35cd004d"
   },
   "landing/dormant-gate-v1.webp": {
    "bytes": 34832,
@@ -974,6 +1208,10 @@
   "markers/outcrop-v1.webp": {
    "bytes": 25864,
    "sha256": "a30daba6edba3167f1991cf197db2277c69c6447ec3e05920449af143d7bed9a"
+  },
+  "markers/rematch-depot-v1.webp": {
+   "bytes": 19476,
+   "sha256": "06a4dbe577f8b747f8c65759b5e092e85085c37de96f83b184e222e2fc7068ad"
   },
   "markers/tracks-v1.webp": {
    "bytes": 31408,
@@ -1079,6 +1317,18 @@
    "bytes": 118666,
    "sha256": "3d01675b135099d1e64660a815ed2b0a8b1e3926b20f0989676d4a0a0496b59b"
   },
+  "saltstair-landing/landmarks/s110-hill-a-v1.webp": {
+   "bytes": 68848,
+   "sha256": "e9f5f8152f90b98eac3943b1c8fc5614f996312f0b4be94f86cdc65a8f6b62d3"
+  },
+  "saltstair-landing/landmarks/s110-hill-b-v1.webp": {
+   "bytes": 84482,
+   "sha256": "1d20a86d8bdc6960e509f7113a0c98e4f28f840001679defe163e85c480901e6"
+  },
+  "saltstair-landing/landmarks/s110-hill-c-v1.webp": {
+   "bytes": 76752,
+   "sha256": "421fdc63fc0768c3428968275b82cc6f2ca9a36f522671e871d2730b1d1eb309"
+  },
   "saltstair-landing/landmarks/s110-site-v1.webp": {
    "bytes": 109284,
    "sha256": "0ec95db3e2ce6c53c8e3aed25992566a9ebcc80a7af5f3834feadb23e1209ee7"
@@ -1142,6 +1392,18 @@
   "saltstair-landing/scenes/s110-entry-v1.webp": {
    "bytes": 125900,
    "sha256": "c577fb13477683b7c705614b798be2463a50250cf2c1e91489e198fd8825e687"
+  },
+  "saltstair-landing/scenes/s110-hill-a-v1.webp": {
+   "bytes": 120218,
+   "sha256": "df96919a562261ede6c463722ba221225a8b7d468c72c168e6553386281ab55a"
+  },
+  "saltstair-landing/scenes/s110-hill-b-v1.webp": {
+   "bytes": 127766,
+   "sha256": "4462c92c7441d9b7c6ef7626d7afaa8b2f57108723037ae471b7b75ff267bb9e"
+  },
+  "saltstair-landing/scenes/s110-hill-c-v1.webp": {
+   "bytes": 119250,
+   "sha256": "9ac2d49b889992e6ab795e6c10c9d1149740150110a220b19abae434ac59c836"
   },
   "whitecrown-passes/interiors/assay-v1.webp": {
    "bytes": 246866,

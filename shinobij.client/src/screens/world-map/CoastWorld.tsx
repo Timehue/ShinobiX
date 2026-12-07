@@ -26,6 +26,8 @@ import {
     type CoastSector, type CoastSite, type CoastWorld as CoastWorldData, type QuestLinesList,
 } from "../../lib/quest-lines-api";
 import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
+import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from "../../../../shared/coast-rematch-depots";
+import { isCoastActivitySite } from "../../../../shared/coast-world-rules";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
 import { visiblePoll } from "../../lib/poll";
 import type { CoastJob } from "../../../../shared/coast-work";
@@ -348,6 +350,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     </Suspense>;
     // Built once per CoastWorld render: a tile change re-renders the sector view, not these.
     const overlay = <>
+        {quests?.coast.rematchSector === sector && COAST_REMATCH_DEPOT_TILES[sector]?.map((tile, index) => (
+            <img key={tile} className="coast-depot-plate" src={ART + COAST_REMATCH_DEPOT_ART} alt={`Rematch depot ${index + 1}`}
+                draggable={false} style={footprintStyle(tile % 12, Math.floor(tile / 12), 1)} />
+        ))}
         {!site && <CoastWatch key={sector} sector={sector} inspect={setStatus} />}
         {layout.exits.map(({ id, tile, direction, destinationSector, destinationTile }) => {
             const destination = world.sectors[destinationSector];
@@ -515,7 +521,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     <div className="card coast-site-sheet" onClick={event => event.stopPropagation()}>
                         {view === "room" && site.floors?.length ? <Suspense fallback={entering}>
                             <CoastInterior player={character} commit={onVersionedCharacter} key={character.name + site.id} dutySite={site} floors={site.floors} avatar={avatar} leave={leaveSite}
-                                outdoors={site.role === "Expedition gate"}
+                                outdoors={site.role === "Expedition gate" || site.role === "Warlord trial"}
                                 keeper={quests?.coast.figures?.find(figure => figure.site === site.id && figure.room)} clues={siteClues(site)} />
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />
@@ -540,7 +546,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                 </div>
                             ) : <p className="hint">Story materials become available when a quest sends you here.</p>)}
                             {siteNode && <button type="button" disabled={!!busy} onClick={() => workNode(siteNode)}>{WORK[siteNode.activity]} {siteNode.name}</button>}
-                            {!["Expedition gate", "Faction hideout", "Freight checkpoint"].includes(site.role) && questPanel(keeperOf(site))}
+                            {!isCoastActivitySite(site.role) && questPanel(keeperOf(site))}
                             {site.boat && <section><h4>The boatwright’s crew</h4><p>The crew needs binding fibre from Wrack Strand (102), ore from Splitstone Seam (103), and fish from Needle Shoal (104). The net mender at the shoal can use a second pair of hands.</p><button type="button" onClick={openRack}>Visit the net rack</button></section>}
                             {boatAt(site) && <button type="button" disabled={!!busy} onClick={() => { setSiteId(null); void travel(HOME_HARBOR_SECTOR, "Sailing home"); }}><img className="coast-slip-boat" src={boatArt} alt="" />Sail home to the Western Piers</button>}
                             {statusLine}

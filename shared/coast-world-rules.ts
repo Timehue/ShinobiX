@@ -36,6 +36,10 @@ export interface CoastFloor {
 /** An art path under public/coast-map/: `<region>/<kind>/<file>.webp`. */
 const ART_REF = /^[a-z0-9-]+\/(interiors|landmarks|scenes)\/[a-z0-9-]+\.webp$/;
 
+export function isCoastActivitySite(role: string): boolean {
+    return ['Expedition gate', 'Faction hideout', 'Freight checkpoint', 'Hill marker', 'Tide Run site', 'Warlord trial', 'Warlord throne'].includes(role);
+}
+
 export interface CoastSite {
     id: string;
     name: string;
