@@ -160,12 +160,12 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 11_623_636;
+const maxCoastFloorArtBytes = 11_595_686;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
 // The 112 Saltstair crossing paintings add 4,735,846 B to the prior 29,189,946 B.
-const maxCoastSiteArtBytes = 33_920_280;
+const maxCoastSiteArtBytes = 36_466_858;
 // Four approved Stair Houses paintings, including the versioned floor.
 const maxCoastSettlementArtBytes = 626_550;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
