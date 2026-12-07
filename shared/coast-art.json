@@ -746,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 29848634,
+ "siteBytes": 29817540,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1325,8 +1325,8 @@
    "sha256": "f43bcea9288ddc9816c83e3eac8ff3d9b705459ada7e974926247ab40d5bb4fa"
   },
   "saltstair-landing/approaches/wrack-cartway.webp": {
-   "bytes": 125228,
-   "sha256": "f35915c269979437aa894d6b730c8a9a49bcd7cb12a04f2fae90fbab32953c8e"
+   "bytes": 94134,
+   "sha256": "02a76df0fe966277abedf48f7c58360da60be8e46894816e2bc21c1c8d4c0fee"
   },
   "saltstair-landing/floors/s105-v3.webp": {
    "bytes": 224852,
