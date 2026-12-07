@@ -8,6 +8,7 @@
 import { COAST_SECTOR_IDS, coastRegionOf, isCoastSector } from './world-maps.js';
 
 export type CoastDirection = 'north' | 'south' | 'east' | 'west';
+export type CoastForegroundCrop = { image: string; left: number; top: number; width: number; feet: number };
 
 export interface CoastExit {
     /** `<sector>:<direction>:<destination>`, the same form home exits use. */

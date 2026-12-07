@@ -3,6 +3,8 @@ import { cors } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { COAST_WORLD, COAST_WORLD_VERSION, coastExits } from '../../shared/coast-world.js';
+import coastArt from '../../shared/coast-art.json';
+import type { CoastForegroundCrop } from '../../shared/coast-world-rules.js';
 import { coastWalkSpace } from '../_coast-walk-space.js';
 import { roomDuties } from '../../shared/coast-room-duties.js';
 import { COAST_WATCHES, type CoastWatch } from '../../shared/coast-watch.js';
@@ -24,6 +26,7 @@ import { QUEST_SITES, TWIN_WARD_GATHERING_LEVEL } from '../../shared/quest-sites
  */
 
 function buildPayload() {
+    const floors: Record<string, { bytes: number; foreground?: CoastForegroundCrop[] }> = coastArt.floors;
     const sectors: Record<string, unknown> = {};
     for (const [id, layout] of Object.entries(COAST_WORLD.layouts)) {
         const sector = Number(id);
@@ -33,6 +36,7 @@ function buildPayload() {
             contestable: layout.contestable,
             mask: layout.mask,
             floor: layout.floor ?? `s${sector}.webp`,
+            foreground: floors[id]?.foreground,
             exits: coastExits(sector).map(exit => ({
                 id: exit.id, direction: exit.direction, tile: exit.tile,
                 destinationSector: exit.destinationSector, destinationTile: exit.destinationTile,

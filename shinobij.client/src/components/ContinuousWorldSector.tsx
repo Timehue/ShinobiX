@@ -23,7 +23,7 @@ type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'p
     children?: import('react').ReactNode;
     inspectTile?: (tile: number) => void;
     /** Crops of the sector painting, in fractions of its width. Feet are measured from its top. */
-    foreground?: readonly { image: string; left: number; top: number; width: number; feet: number }[];
+    foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     space?: import('../../../shared/continuous-world-space').VersionedWorldSpace;
 };
 export function ContinuousWorldSector(props: SectorViewProps) {

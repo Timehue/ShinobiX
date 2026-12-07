@@ -51,7 +51,23 @@
   },
   "113": {
    "bytes": 237578,
-   "sha256": "ff2368bad77199804cba4e37a8e71918af331519378e380fd805de62339e1576"
+   "sha256": "ff2368bad77199804cba4e37a8e71918af331519378e380fd805de62339e1576",
+   "foreground": [
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s113-site-v1.webp",
+     "left": 0.291015625,
+     "top": 0.083984375,
+     "width": 0.2509765625,
+     "feet": 0.3349609375
+    },
+    {
+     "image": "/coast-map/brackwater-fields/landmarks/s113-ford-v1.webp",
+     "left": 0.759765625,
+     "top": 0.6875,
+     "width": 0.25,
+     "feet": 0.8681640625
+    }
+   ]
   },
   "114": {
    "bytes": 220516,

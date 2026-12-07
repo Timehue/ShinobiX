@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
 import { coastRegionOf } from '../shared/world-maps.ts';
+import type { CoastForegroundCrop } from '../shared/coast-world-rules.ts';
 import settlementArt from '../shared/coast-settlement-art.json' with { type: 'json' };
 import trailArt from '../shared/coast-trail-art.json' with { type: 'json' };
 
@@ -79,12 +80,15 @@ export function coastArtRef(value: string): string {
 }
 
 // Floors: one per open sector.
-const floors: Record<string, Entry> = {};
+type FloorEntry = Entry & { foreground?: CoastForegroundCrop[] };
+const priorFloors: Record<string, FloorEntry> = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')).floors : {};
+const floors: Record<string, FloorEntry> = {};
 for (const sector of OPEN_COAST_SECTOR_IDS) {
     const from = join(SOURCE, REGION_FOLDERS[coastRegionOf(sector) - 1], `s${sector}-candidate.webp`);
     const entry = await check(`sector ${sector} floor`, from, FLOOR);
     if (!entry) continue;
-    floors[String(sector)] = entry;
+    const foreground = priorFloors[sector]?.foreground;
+    floors[String(sector)] = foreground ? { ...entry, foreground } : entry;
     pending.push({ from, to: join(PUBLIC_DIR, `s${sector}.webp`) });
 }
 
@@ -137,6 +141,16 @@ for (const state of states) {
     if (!/^coast-map\/(markers|boats|landing)\/[a-z-]+-v1\.webp$/.test(state.file)) throw Error('Invalid coast state path');
     const dimensions = { pin: LIMITS.markers, stand: LIMITS.landmarks, scene: LIMITS.scenes }[state.kind];
     await admit(ref, join(SOURCE, 'coast-states-v1', state.file), dimensions);
+}
+
+for (const [sector, floor] of Object.entries(floors)) {
+    for (const crop of floor.foreground ?? []) {
+        if (!crop.image.startsWith('/coast-map/') || !files[crop.image.slice('/coast-map/'.length)]
+            || ![crop.left, crop.top, crop.width, crop.feet].every(n => Number.isFinite(n) && n >= 0 && n <= 1)
+            || crop.width <= 0 || crop.left + crop.width > 1 || crop.feet <= crop.top) {
+            problems.push(`sector ${sector}: invalid foreground crop for ${crop.image}`);
+        }
+    }
 }
 
 if (problems.length) {
