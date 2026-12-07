@@ -1,5 +1,5 @@
 {
- "floorBytes": 11567962,
+ "floorBytes": 11534950,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -328,8 +328,8 @@
    "sha256": "682194c73f534a32182d1a32c9472f36b0fe2919fbf0f659cdc1ac48b6dff843"
   },
   "116": {
-   "bytes": 236260,
-   "sha256": "756f29e6844543a094c20a3cca9eab5cd76fd0a62ffce9117cfb7ffe74f8cb57",
+   "bytes": 221764,
+   "sha256": "f96706b407e39dc020daf29df01e1bac9f96eea29d1182bbbd09826924dd94cd",
    "foreground": [
     {
      "image": "/coast-map/brackwater-fields/landmarks/s116-hideout-v1.webp",
@@ -355,8 +355,8 @@
    ]
   },
   "117": {
-   "bytes": 242340,
-   "sha256": "a79e325c3be6e039701404bab35ab0db74ddbf1b5c170697c8e55e50bb9144b5",
+   "bytes": 223824,
+   "sha256": "59c3023a15755b0426d7f8cbc57c8514d388481d8799a47a31d0688282c73f06",
    "foreground": [
     {
      "image": "/coast-map/brackwater-fields/landmarks/s117-camp-v1.webp",
@@ -746,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 37281688,
+ "siteBytes": 37340238,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1597,8 +1597,16 @@
    "sha256": "00890e23a7772fd0b965969447f950d51606996d5289167deabf4fb11cd889a9"
   },
   "saltstair-landing/approaches/saltstair-208-304.webp": {
-   "bytes": 33240,
-   "sha256": "a40378363a74c17cdaa8622f756de5fe8089b7de4e9c3c367fa2748a5ed38e54"
+   "bytes": 33280,
+   "sha256": "bc90e8c3fc3571c0e54aeed69a71765e4b8a84e1fbc79ab4087b20d49a9f8d4a"
+  },
+  "saltstair-landing/approaches/saltstair-208-320.webp": {
+   "bytes": 2532,
+   "sha256": "213ddde3a39dac9588411fba1e755cc00b4fdea8804d58f896e1f90d6e1de190"
+  },
+  "saltstair-landing/approaches/saltstair-208-336.webp": {
+   "bytes": 1064,
+   "sha256": "46a868205e8d42415987c9e337ce7f8764b09126ba18161903f746d0dc2a8468"
   },
   "saltstair-landing/approaches/saltstair-224-240.webp": {
    "bytes": 23660,
@@ -1624,6 +1632,10 @@
    "bytes": 77200,
    "sha256": "03f6f0dde87cf90482845d8e95426d0268d8ea3dd170fb2d9e03b95b0746752c"
   },
+  "saltstair-landing/approaches/saltstair-224-336.webp": {
+   "bytes": 19504,
+   "sha256": "447b118e7f5a2e5f90aa2e8ed98d03bbf7b670201006c768debe68320acb9b28"
+  },
   "saltstair-landing/approaches/saltstair-240-256.webp": {
    "bytes": 55864,
    "sha256": "97aabcee32e9339814c5b6bd2163511f432f9030f2cc7a2970b73bdebed55ecb"
@@ -1643,6 +1655,10 @@
   "saltstair-landing/approaches/saltstair-240-320.webp": {
    "bytes": 75670,
    "sha256": "3a68e81cbe80eeee1cad061e229049cdfa8e2922fe3941ffec7e263c6541d8b7"
+  },
+  "saltstair-landing/approaches/saltstair-240-336.webp": {
+   "bytes": 35410,
+   "sha256": "57062cade487a4853a3cdde941c31e90aa78dd956641bea2ce4aa7da4e3a7e94"
   },
   "saltstair-landing/approaches/saltstair-256-240.webp": {
    "bytes": 48292,

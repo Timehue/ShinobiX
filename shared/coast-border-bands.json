@@ -29,7 +29,8 @@
   "113:east:120",
   "114:west:115",
   "114:north:120",
-  "115:west:116"
+  "115:west:116",
+  "116:west:117"
  ],
  "tiles": [
   {
@@ -3322,6 +3323,29 @@
    ]
   },
   {
+   "x": 208,
+   "y": 320,
+   "image": "saltstair-landing/approaches/saltstair-208-320.webp",
+   "cover": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
    "x": 224,
    "y": 320,
    "image": "saltstair-landing/approaches/saltstair-224-320.webp",
@@ -3518,6 +3542,75 @@
     0,
     0,
     0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 208,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-208-336.webp",
+   "cover": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 224,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-224-336.webp",
+   "cover": [
+    64512,
+    64512,
+    64512,
+    64512,
+    63488,
+    64512,
+    34816,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 240,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-240-336.webp",
+   "cover": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    51711,
+    49152,
     0,
     0,
     0,
