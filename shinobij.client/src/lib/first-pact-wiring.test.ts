@@ -341,9 +341,13 @@ test("standing is spent through the server, and the screen only reports the resu
     assert.doesNotMatch(firstPact, /courtStanding: [\s\S]{0,40}- FIRST_PACT_FINDING_COST/);
     const api = readFileSync(new URL("./first-pact-api.ts", import.meta.url), "utf8");
     assert.match(api, /"enter-finding", \{ writId \}/);
+    // The Court campaign is closed (owner ruling 2026-12-06): the route refuses
+    // the finding outright, so no endpoint can spend standing on it any more.
     const route = readFileSync(new URL("../../../api/first-pact/state.ts", import.meta.url), "utf8");
-    assert.match(route, /action === "enter-finding"/);
-    assert.match(route, /enterFirstPactFindingForPlayer\(playerName, writId\)/);
+    const routeState = readFileSync(new URL("../../../api/first-pact/_state.ts", import.meta.url), "utf8");
+    assert.match(routeState, /FIRST_PACT_COURT_CAMPAIGN_ACTIONS[^;]*"enter-finding"/);
+    assert.match(route, /if \(FIRST_PACT_COURT_CAMPAIGN_ACTIONS\.has\(action\)\) \{\s*\r?\n\s*return res\.status\(410\)/);
+    assert.doesNotMatch(route, /enterFirstPactFindingForPlayer/);
     // Spending has to be visible somewhere the player will see it drop.
     assert.match(firstPact, /Findings entered/);
     // And the harness has to exercise the same reducer the endpoint does.

@@ -180,6 +180,27 @@ export function journeyMayFight(j: JourneyProgress, e: JourneyEncounter) {
     if (!j.cleared.includes(prefix + '-acolyte-a')) return false;
     return e.kind !== 'keeper' || j.cleared.includes(prefix + '-acolyte-b');
 }
+/** Why `journeyMayFight` refuses, in words a player can act on. Empty when the
+ *  fight is open, or when something else on screen (a battle, a scene) already
+ *  explains the wait. Kept beside `journeyMayFight` so the two stay in step. */
+export function journeyFightLockReason(j: JourneyProgress, e: JourneyEncounter): string {
+    if (j.fight || j.scene || journeyMayFight(j, e)) return '';
+    if (!validJourneyPartySize(j.party.length)) return 'Choose your companions at the bowls before you battle.';
+    const beat = (id: string) => 'Win against ' + (journeyEncounter(id)?.name ?? 'the earlier challenger') + ' first.';
+    if (e.kind === 'round') {
+        if (j.finalists) return 'The tournament is already decided.';
+        if (!journeyHasSeal(j, 5)) return 'The rail opens once all six shrines are restored.';
+        const next = JOURNEY_ROUNDS[j.round];
+        return next ? 'The sittings run in order. ' + next.name + ' is next at the rail.' : '';
+    }
+    if (e.district > 0 && !journeyHasSeal(j, e.district - 1)) return 'Restore the previous shrine before you take this on.';
+    if (e.habitat) return 'Come back when its animals are out in this area.';
+    if (e.id === 'floodbell-spur-b') return 'Restore the Floodbell shrine before you take this on.';
+    const prefix = roads[e.district].id;
+    if (!j.cleared.includes(prefix + '-handler')) return beat(prefix + '-handler');
+    if (!j.cleared.includes(prefix + '-acolyte-a')) return beat(prefix + '-acolyte-a');
+    return beat(prefix + '-acolyte-b');
+}
 export function earnedJourneyLevel(j: JourneyProgress): number {
     return j.cleared.reduce((level, id) => {
         const previous = journeyEncounter(id);

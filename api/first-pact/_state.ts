@@ -140,6 +140,13 @@ export async function updateFirstPactProgress(
     }, { failClosed: true });
 }
 
+/** The court campaign's story actions. The Six Shrines replaced it; these are
+ *  refused for every account, with or without a journey. */
+export const FIRST_PACT_COURT_CAMPAIGN_ACTIONS: ReadonlySet<string> = new Set([
+    "enter", "accept-stable-quest", "advance-main", "enter-finding", "visit-aftermath",
+]);
+export const FIRST_PACT_COURT_CAMPAIGN_CLOSED = "The Court campaign has closed. The First Pact now runs through the Six Shrines.";
+
 /** Check inside the progress lock so a delayed old tab cannot change frozen grant evidence. */
 function updateChronicle(playerName: string, update: (current: FirstPactProgress) => FirstPactProgress, now: number) {
     return updateFirstPactProgress(playerName, current => {
@@ -189,6 +196,10 @@ export async function acceptFirstPactStableQuest(
 
 /**
  * Spend Court Standing to enter one answered writ's finding into the record.
+ *
+ * No route reaches this any more: "enter-finding" is one of the closed
+ * FIRST_PACT_COURT_CAMPAIGN_ACTIONS, which the endpoint refuses with 410. It is
+ * kept for the rules tests that still exercise the court's ledger.
  *
  * The browser sends a writ id and nothing else. Price, the reserve that keeps
  * the Balancing gate reachable, and whether that writ was ever answered are all

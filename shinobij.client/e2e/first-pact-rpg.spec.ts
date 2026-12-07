@@ -1365,7 +1365,7 @@ test("the registrar offers a returning player's unfinished Court round with the 
     await page.goto('/',{waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:/Interact E/}).click();
     await page.getByRole('button',{name:'Unfinished Court run'}).click();
-    await expect(page.getByRole('heading',{name:/round 3 of 7/})).toContainText(FIRST_PACT_UNBROKEN_ROUNDS[2].opponent);
+    await expect(page.getByRole('heading',{name:new RegExp(`round 3 of ${FIRST_PACT_UNBROKEN_ROUNDS.length}\\b`)})).toContainText(FIRST_PACT_UNBROKEN_ROUNDS[2].opponent);
     const start = page.getByRole('button',{name:'Resume Court round'});
     await expect(start).toBeEnabled();
     const request = page.waitForRequest(r=>r.url().endsWith('/api/pet/showdown'));

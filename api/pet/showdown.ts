@@ -104,6 +104,7 @@ import {
     clearPendingRunBattle, isRunBattle, PENDING_RUN_LOSS_NOTE, recordPendingRunBattle, settlePendingRunBattle, settleBoundCourtOutcome,
 } from '../first-pact/_pending-run-battle.js';
 import {
+    FIRST_PACT_COURT_CAMPAIGN_CLOSED,
     readFirstPactProgress,
     settleFirstPactReplayBattle,
     settleFirstPactStandingCourtBattle,
@@ -565,6 +566,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const exhibitionRound = firstPactExhibitionRound(encounter.id);
             const replay = exhibitionRound ? null : firstPactReplaySettings(body.replay);
             const standingRound = firstPactStandingCourtRound(encounter.id);
+            // The court campaign's own battles (main story, writs, Sena's
+            // tournament) are closed for every account; only its postgame stays.
+            if (!exhibitionRound && !standingRound && !replay) {
+                return res.status(410).json({ error: FIRST_PACT_COURT_CAMPAIGN_CLOSED });
+            }
             if (admission.journey) {
                 const continuingReplay = replay?.unbroken && admission.replays.run &&
                     admission.replays.run.hard === replay.hard && expectedFirstPactUnbrokenRound(admission)?.id === encounter.id;
@@ -580,7 +586,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const writEncounter = firstPactWritEncounter(encounter.id);
             if (exhibitionRound) {
                 if (!firstPactExhibitionOpen(progress)) {
-                    return res.status(409).json({ error: 'Orin opens the Exhibition only after the crossing is closed.' });
+                    return res.status(409).json({ error: 'The registrar opens the Exhibition only after the crossing is closed.' });
                 }
             } else if (replay) {
                 // A replay re-fights a battle already won. It has its own
