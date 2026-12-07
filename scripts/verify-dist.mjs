@@ -160,12 +160,13 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 11_534_950;
+const maxCoastFloorArtBytes = 11_507_110;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
 // The 112 Saltstair crossing paintings add 4,735,846 B to the prior 29,189,946 B.
-const maxCoastSiteArtBytes = 36_713_688;
+// Owner approved 2026-12-07. Brackwater crossing art takes the measured site ledger from 33,920,280 to 36,927,080 B.
+const maxCoastSiteArtBytes = 36_927_080;
 // Four approved Stair Houses paintings, including the versioned floor.
 const maxCoastSettlementArtBytes = 626_550;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
@@ -261,7 +262,11 @@ const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
 // the burial chest closed and open (docs/catacombs-mob-art-brief.md), 125,418 B as delivered.
 const maxCatacombsArtBytes = 5611820 + 125418;
 const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsArtBytes;
-const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
+// The owner approved a one-percent release margin for Brackwater on 2026-12-07.
+// After trimming, general client assets measured 549,247,725 B against the old ceiling of 546,488,776 B.
+// The admitted paintings account for their exact bytes. The remaining 5,361,153 B takes the ceiling to 554,740,203 B.
+const brackwaterReleaseMarginBytes = 5_361_153;
+const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + brackwaterReleaseMarginBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
