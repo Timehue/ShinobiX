@@ -31,6 +31,8 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         knockedOutUntil: null as number | null,
         hp: options.hp ?? null as number | null,
         healed: [] as string[],
+        healSpent: 0,
+        heals: [] as Array<Record<string, unknown>>,
         mob: options.mobAt === undefined ? null : { tile: options.mobAt, by: null as string | null, fights: 0, dead: false },
         meets: [] as string[],
         over: false,
@@ -69,7 +71,7 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         ],
         visited: {},
         you: { slug: ME, ...state.position, hp: state.hp, fightRunId: null, knockedOutUntil: state.knockedOutUntil,
-            mobId: state.mob?.by ? 'm1-1' : null, mobFight: null, mobKills: state.mob?.dead ? 1 : 0, points: state.over ? 57 : state.mob?.dead ? 3 : state.chests.length * 5, paid: state.over ? 5 : null, healed: state.healed,
+            mobId: state.mob?.by ? 'm1-1' : null, mobFight: null, mobKills: state.mob?.dead ? 1 : 0, points: state.over ? 57 : state.mob?.dead ? 3 : state.chests.length * 5, paid: state.over ? 5 : null, healed: state.healed, healChakraSpent: state.healSpent,
             clanCredit: state.over ? { objective: 'Clear the Catacombs', points: 24 } : null },
         chests: state.chests,
         // One mob that stands on its tile (a road of one tile).
@@ -104,6 +106,13 @@ async function mockCatacombs(page: Page, options: { level?: number; runsToday?: 
         if (body.action === 'fight' && (mob.fights += 1) === 1) return route.fulfill({ status: 409, json: { error: 'Finish your other battle first.', errorCode: 'member-busy' } });
         mob.by = null; mob.dead = true;
         await route.fulfill({ json: { ok: true, run: run() } });
+    });
+    // A Healer's between-fight heal: this mock restores the member in full for 200 chakra.
+    await page.route(url => url.pathname === '/api/catacombs/heal', async route => {
+        state.heals.push(route.request().postDataJSON());
+        const restored = 9_000 - (state.hp ?? 9_000);
+        state.hp = null; state.healSpent += 200;
+        await route.fulfill({ json: { ok: true, heal: { target: ME, restored, cost: 200, chakraLeft: 0 }, run: run() } });
     });
     await page.route(url => url.pathname === '/api/catacombs/party', async route => {
         if (route.request().method() === 'POST') {
@@ -396,6 +405,36 @@ test('the Shrine Keeper heals a wounded member once and looks the same after', a
     expect(await figure.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
     await capture(page, testInfo.project.name, 'keeper-healed');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('a wounded Healer heals themselves between fights, and nobody else is offered it', async ({ page }) => {
+    // The audit save is a Healer with 9,000 health.
+    const runtime = await installUiAuditRuntime(page, uiAuditSave());
+    const state = await mockCatacombs(page, { started: true, hp: 8000 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+
+    const runView = page.getByTestId('catacombs-run');
+    const button = runView.getByTestId('catacombs-heal-self');
+    await expect(button).toHaveText('Heal yourself (1◆/5 HP)');
+    // The teammate is on another floor, so there is nobody else to heal.
+    await expect(runView.getByTestId('catacombs-heal-mate')).toHaveCount(0);
+    await button.click();
+    await expect(runView.getByRole('status').filter({ hasText: 'You heal yourself' })).toContainText('for 200 chakra.');
+    expect(state.heals).toHaveLength(1);
+    expect(state.heals[0].target).toBeUndefined();
+    // At full health the offer is gone.
+    await expect(button).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('a wounded member who is not a Healer is offered no heal', async ({ page }) => {
+    const save = uiAuditSave();
+    (save.character as unknown as Record<string, unknown>).profession = 'vanguard';
+    const runtime = await installUiAuditRuntime(page, save);
+    await mockCatacombs(page, { started: true, hp: 4000 });
+    await expectUiAuditBoot(page, runtime, 'catacombs');
+    await expect(page.getByTestId('catacombs-hp')).toBeVisible();
+    await expect(page.getByTestId('catacombs-heal-self')).toHaveCount(0);
 });
 
 test('the Shard shop sells a shelf the wallet can pay for and shows what is short', async ({ page }, testInfo) => {

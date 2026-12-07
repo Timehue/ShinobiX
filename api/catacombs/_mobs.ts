@@ -99,7 +99,8 @@ export function buildCatacombsMobEncounter(input: {
     const floor: TowerFloor = {
         id: CATACOMBS_MOB_FLOOR_ID,
         name: look.name,
-        biome: 'shadow',
+        // The lit stone crypt floor the upper bosses use; the dark one hid the fighters (owner, 2026-12-06).
+        biome: 'central',
         objective: 'defeat-all',
         roundBudget: CATACOMBS_MOB_ROUND_CAP,
         // Owner ruling 2026-12-06: the fight should look like a Battle Tower fight. The early Tower floors

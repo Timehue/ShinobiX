@@ -241,6 +241,7 @@ import catacombsStepHandler  from './api/catacombs/step.js';
 import catacombsLeaveHandler from './api/catacombs/leave.js';
 import catacombsBossHandler  from './api/catacombs/boss.js';
 import catacombsMobHandler   from './api/catacombs/mob.js';
+import catacombsHealHandler  from './api/catacombs/heal.js';
 import catacombsShopHandler  from './api/catacombs/shop.js';
 import hollowGateFloorSealHandler     from './api/hollow-gate/floor-seal.js';
 import hollowGateCardStartHandler     from './api/hollow-gate/card-start.js';
@@ -747,6 +748,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/catacombs/leave', catacombsLeaveHandler);
     route('/catacombs/boss', catacombsBossHandler);
     route('/catacombs/mob', catacombsMobHandler);
+    route('/catacombs/heal', catacombsHealHandler);
     route('/catacombs/shop', catacombsShopHandler);
     route('/hollow-gate/floor-seal', hollowGateFloorSealHandler);
     route('/hollow-gate/card-start', hollowGateCardStartHandler);
