@@ -202,7 +202,7 @@
    "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
   }
  },
- "siteBytes": 20498572,
+ "siteBytes": 20491586,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -233,8 +233,8 @@
    "sha256": "c06786568883fa8495b3786bfc75254206633a72052393a73af49605f2aa7f81"
   },
   "brackwater-fields/interiors/s113-courier-v1.webp": {
-   "bytes": 249322,
-   "sha256": "2d8a29c2568c5e747bac7c9929254d9c2539f3d99139ec89a680d2502982d6e6"
+   "bytes": 242336,
+   "sha256": "7c188a8f21fc024b0ba7d1f15f75402de4dd3ea4c2937755f36fcce13726a005"
   },
   "brackwater-fields/interiors/s113-ford-v1.webp": {
    "bytes": 230002,
