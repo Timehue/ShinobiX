@@ -115,7 +115,13 @@ async function installAuthenticatedApi(page: Page) {
 
     await page.addInitScript(() => {
         localStorage.setItem("shinobix:storage-notice-ack", "1");
-        localStorage.removeItem("worldCrisis.herald.seen");
+        // Start each test unseen, but keep what a reload remembers: the crisis
+        // popup must show once per run, not once per page load.
+        if (!sessionStorage.getItem("e2e:crisis-herald-reset")) {
+            sessionStorage.setItem("e2e:crisis-herald-reset", "1");
+            localStorage.removeItem("worldCrisis.herald.seen");
+            localStorage.removeItem("worldCrisis80.herald.seen");
+        }
     });
 
     await page.route("**/api/**", async (route) => {
@@ -245,6 +251,24 @@ async function createAccount(page: Page) {
     await page.getByRole("button", { name: "Enter the World" }).click();
 }
 
+/** The crisis is announced by ONE popup per run (no pinned banner); closing it
+ *  is remembered across a reload. */
+async function closeCrisisPopupOnce(page: Page, title: string, testInfo: TestInfo) {
+    const popup = page.getByRole("dialog", { name: "Global world crisis announcement" });
+    await expect(popup).toBeVisible();
+    await expect(popup.getByText(`awakened ${title}`)).toBeVisible();
+    await expect(popup.getByText("You can find this later in your Daily Briefing.")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath("crisis-popup.png") });
+    await popup.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(popup).toHaveCount(0);
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "World news", exact: true })).toBeVisible();
+    // Long enough for the immediate crisis read and the popup's dialog check.
+    await page.waitForTimeout(2_000);
+    await expect(popup).toHaveCount(0);
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
     await expect.poll(() => page.evaluate(() =>
         document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -271,7 +295,7 @@ test("World News report calls every shinobi into the server-authoritative outski
     // Hash-only navigation leaves the current onboarding overlay mounted; boot
     // is where saved deep links are restored and the server-owned save wins.
     await page.reload({ waitUntil: "networkidle" });
-    await expect(page.getByRole("button", { name: "World news", exact: true })).toBeVisible();
+    await closeCrisisPopupOnce(page, "The Fourfold Breach", testInfo);
     await page.getByRole("button", { name: "World news", exact: true }).click();
     await expect(page.getByRole("button", { name: "Watch The Fourfold Breach world news report" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -333,6 +357,7 @@ test("Level-80 World News opens the global 1v3 and 3v3 Hollow Gate Reckoning", a
     await page.evaluate(() => sessionStorage.setItem("hall.initialTab", "news"));
     await page.goto("/#/hallOfLegends", { waitUntil: "networkidle" });
     await page.reload({ waitUntil: "networkidle" });
+    await closeCrisisPopupOnce(page, "The Hollow Gate Reckoning", testInfo);
     await page.getByRole("button", { name: "World news", exact: true }).click();
     await page.getByRole("button", { name: "Watch The Hollow Gate Reckoning world news report" }).click();
     await expect(page.getByRole("dialog", { name: "The Hollow Gate Reckoning world news report" })).toBeVisible();

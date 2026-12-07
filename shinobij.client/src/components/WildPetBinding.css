@@ -41,6 +41,9 @@
 .wild-binding-vitals meter::-webkit-meter-bar { background: #243944; border: 0; border-radius: 99px; }
 .wild-binding-vitals meter:first-of-type::-webkit-meter-optimum-value { background: linear-gradient(90deg, #b44e53, #ef9d79); border-radius: 99px; }
 .wild-binding-vitals meter:last-of-type::-webkit-meter-optimum-value { background: linear-gradient(90deg, #3cafa7, #a4e5cb); border-radius: 99px; }
+.wild-binding-bonuses { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.wild-binding-bonuses li { padding: 2px 8px; border: 1px solid #a6cfbf33; border-radius: 99px; color: #8fb1a8; font-size: .66rem; font-weight: 800; letter-spacing: .04em; }
+.wild-binding-bonuses li.is-on { border-color: #90d8bf99; color: #c9f1df; background: #3cafa726; }
 .wild-binding-tutorial { margin: 9px 0; padding: 9px; border: 1px solid #f4d2807d; border-radius: 10px; background: #bd924d27; }
 .wild-binding-tutorial span { color: #ffdea0; font-size: .68rem; font-weight: 900; letter-spacing: .13em; }
 .wild-binding-tutorial p { margin: 7px 0 10px; font-size: .79rem; line-height: 1.45; }

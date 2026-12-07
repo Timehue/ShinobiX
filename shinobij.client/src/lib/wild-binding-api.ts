@@ -5,8 +5,10 @@ import type { ShowdownCommand, ShowdownStateView, ShowdownTurnResponse } from '.
 export type WildSealView = {
     id: string;
     name: string;
-    resolveThreshold: number;
-    captureBonus: number;
+    /** Multiplier on the binding odds. */
+    power: number;
+    /** The server's binding chance for this seal right now, 0-100. */
+    chance: number;
     count: number;
     available: boolean;
     opportunity: string;
@@ -20,6 +22,10 @@ export type WildBindingView = {
     hpPercent: number;
     resolvePercent: number;
     tutorial: boolean;
+    /** The wild pet is stunned, burning, slowed or similar, which helps the bind. */
+    statusBonus?: boolean;
+    /** Seals that failed in this fight; each raises the next seal's odds. */
+    failedAttempts?: number;
     loanerPet?: Pet;
     seals: WildSealView[];
 };
