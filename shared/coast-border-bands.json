@@ -26,7 +26,10 @@
   "112:north:119",
   "113:east:114",
   "113:south:115",
-  "113:east:120"
+  "113:east:120",
+  "114:west:115",
+  "114:north:120",
+  "115:west:116"
  ],
  "tiles": [
   {
@@ -2399,6 +2402,29 @@
    ]
   },
   {
+   "x": 352,
+   "y": 272,
+   "image": "saltstair-landing/approaches/saltstair-352-272.webp",
+   "cover": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
    "x": 64,
    "y": 288,
    "image": "saltstair-landing/approaches/saltstair-64-288.webp",
@@ -2787,6 +2813,29 @@
     32767,
     65535,
     65535
+   ]
+  },
+  {
+   "x": 352,
+   "y": 288,
+   "image": "saltstair-landing/approaches/saltstair-352-288.webp",
+   "cover": [
+    3,
+    3,
+    3,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
    ]
   },
   {
@@ -3181,6 +3230,29 @@
    ]
   },
   {
+   "x": 352,
+   "y": 304,
+   "image": "saltstair-landing/approaches/saltstair-352-304.webp",
+   "cover": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
    "x": 96,
    "y": 320,
    "image": "saltstair-landing/approaches/saltstair-96-320.webp",
@@ -3411,6 +3483,75 @@
    ]
   },
   {
+   "x": 336,
+   "y": 320,
+   "image": "saltstair-landing/approaches/saltstair-336-320.webp",
+   "cover": [
+    65535,
+    65535,
+    32767,
+    65535,
+    32767,
+    32767,
+    64511,
+    127,
+    127,
+    127,
+    127,
+    127,
+    127,
+    127,
+    127,
+    127
+   ]
+  },
+  {
+   "x": 352,
+   "y": 320,
+   "image": "saltstair-landing/approaches/saltstair-352-320.webp",
+   "cover": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 256,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-256-336.webp",
+   "cover": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
    "x": 272,
    "y": 336,
    "image": "saltstair-landing/approaches/saltstair-272-336.webp",
@@ -3477,6 +3618,121 @@
     1023,
     1023,
     1023
+   ]
+  },
+  {
+   "x": 320,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-320-336.webp",
+   "cover": [
+    65535,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 336,
+   "y": 336,
+   "image": "saltstair-landing/approaches/saltstair-336-336.webp",
+   "cover": [
+    127,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 272,
+   "y": 352,
+   "image": "saltstair-landing/approaches/saltstair-272-352.webp",
+   "cover": [
+    64512,
+    57344,
+    57344,
+    57344,
+    57344,
+    57344,
+    57344,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 288,
+   "y": 352,
+   "image": "saltstair-landing/approaches/saltstair-288-352.webp",
+   "cover": [
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    65535,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "x": 304,
+   "y": 352,
+   "image": "saltstair-landing/approaches/saltstair-304-352.webp",
+   "cover": [
+    511,
+    511,
+    1023,
+    1023,
+    895,
+    127,
+    127,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
    ]
   }
  ]
