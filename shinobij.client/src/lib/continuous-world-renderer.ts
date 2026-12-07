@@ -10,6 +10,7 @@ import { drawSectorRestorations,sectorRestorationRevision } from './sector-resto
 import {recordDisplayedSectorFloor,forgetDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
 import { takeWarmImage, worldFloorSource, worldTerrainName, liveLandscapeSource } from './world-floor-warm';
 import { approachPaintings } from './world-approach-paintings';
+import coastRoadPaintings from '../../../shared/coast-road-paintings.json';
 import { paintLiveLandscape } from './sector-ground-repaint';
 import { pavedDepth, sharedApproaches } from './world-road-mouths';
 import { blendWorldFloor, FLOOR_SKIRT } from './world-floor-blend';
@@ -89,6 +90,12 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         && crossing.y >= chunk.y - 2 && crossing.y <= chunk.y + 14)));
     const approaches = sharedApproaches(space, terrain, coast);
     const approachArt = approachPaintings(space.roads);
+    const paintedRoads = coast ? coastRoadPaintings.flatMap(plate => {
+        const road = space.roads.find(r => r.a.id === plate.exit || r.b.id === plate.exit);
+        if (!road) return [];
+        const mouth = road.a.id === plate.exit ? road.points[0] : road.points.at(-1);
+        return mouth ? [{ ...plate, x: mouth.x + plate.offsetX, y: mouth.y + plate.offsetY }] : [];
+    }) : [];
     const finishedFloors = new Set<number>();
     // The painted world never moves, only the camera does. It is rastered once into
     // fixed world tiles, so a walking frame copies a few tiles instead of repainting
@@ -371,6 +378,12 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const { chunk, art } of floors) ctx.drawImage(art.scene, chunk.x, chunk.y, 12, 12);
+        // Feathered ends meet the floor paintings inside their road mouths.
+        for (const plate of paintedRoads) {
+            if (plate.x >= right || plate.x + plate.width <= left || plate.y >= bottom || plate.y + plate.height <= top) continue;
+            const image = material('/coast-map/' + plate.image);
+            if (usable(image)) ctx.drawImage(image, plate.x, plate.y, plate.width, plate.height);
+        }
         const rimAt = terrainRim(terrain, visible, !!coast);
         const borderCell = (x: number, y: number) => visible.some(c => x >= c.x && x < c.x + 12 && y >= c.y && y < c.y + 12
             && (x === c.x || x === c.x + 11 || y === c.y || y === c.y + 11));

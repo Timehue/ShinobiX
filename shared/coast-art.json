@@ -1,5 +1,5 @@
 {
- "floorBytes": 11619762,
+ "floorBytes": 11623636,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -31,25 +31,30 @@
    ]
   },
   "102": {
-   "bytes": 228968,
-   "sha256": "17e3e5e0e79947572665aa768d67b311692aa2248b00ab271f9d6a168f1b598a",
+   "bytes": 232842,
+   "sha256": "5eec7cb77ee0f530c9c0fcdde4d2db7e53aa8405a66c3d3020cf657aff1acdf8",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s102-site-v1.webp",
+     "left": 0.5751953125,
+     "top": 0.060546875,
+     "width": 0.265625,
+     "feet": 0.326171875
+    }
+   ],
    "groundSamples": [
-    17,
-    26,
-    32,
-    33,
     61,
     64,
     66,
     70,
     73,
-    76,
-    79,
-    106,
+    78,
+    101,
+    105,
+    110,
+    113,
     114,
-    124,
-    134,
-    141
+    117
    ]
   },
   "103": {
@@ -741,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 29760528,
+ "siteBytes": 29848634,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1319,6 +1324,10 @@
    "bytes": 31408,
    "sha256": "f43bcea9288ddc9816c83e3eac8ff3d9b705459ada7e974926247ab40d5bb4fa"
   },
+  "saltstair-landing/approaches/wrack-cartway.webp": {
+   "bytes": 125228,
+   "sha256": "f35915c269979437aa894d6b730c8a9a49bcd7cb12a04f2fae90fbab32953c8e"
+  },
   "saltstair-landing/floors/s105-v3.webp": {
    "bytes": 224852,
    "sha256": "cdde05e248b6f5fbc5aa3cefe2660ee7151a523d07b6d32a1c02a2c1e9b0547f"
@@ -1372,8 +1381,8 @@
    "sha256": "b2420e3f6720424c8b4e0379fd8b58285b32d0ccb5fa00a7e1d9c357ba332acc"
   },
   "saltstair-landing/landmarks/s102-site-v1.webp": {
-   "bytes": 120814,
-   "sha256": "4eef19f57e921e0cecded294ee479acce1ec6bd1e35be7a04018b982524bc26d"
+   "bytes": 76482,
+   "sha256": "31cde7413c5b03b0d525d5588318ac76e130c9c8674066120c9774cf0c317487"
   },
   "saltstair-landing/landmarks/s103-site-v1.webp": {
    "bytes": 93934,
@@ -1444,8 +1453,8 @@
    "sha256": "740762ea0943a7c86b37c488f9d8d150ba23968565a2ca597390fa695424be3c"
   },
   "saltstair-landing/scenes/s102-entry-v1.webp": {
-   "bytes": 116552,
-   "sha256": "6f0dfff9a8abafac65d35d1683cc45d28a4b6146e9e69c3ca8aa172fbcef16a0"
+   "bytes": 123762,
+   "sha256": "966057a5320e92e6153b8701d0c3aad0fa8ca8d4c996cac605b8dd1031909402"
   },
   "saltstair-landing/scenes/s103-entry-v1.webp": {
    "bytes": 126370,

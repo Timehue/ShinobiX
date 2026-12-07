@@ -8,6 +8,7 @@ import art from './coast-art.json';
 import type { CoastForegroundCrop } from './coast-world-rules';
 import settlementArt from './coast-settlement-art.json';
 import trailArt from './coast-trail-art.json';
+import roadPaintings from './coast-road-paintings.json';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 
 /*
@@ -62,6 +63,18 @@ test('the art folder holds exactly the admitted files, and nothing else', () => 
     assert.deepEqual(filesOnDisk().sort(), expected);
 });
 
+test('each painted coast road covers both mouths and every bend', () => {
+    for (const plate of roadPaintings) {
+        const road = COAST_WORLD.space.roads.find(r => r.a === plate.exit || r.b === plate.exit);
+        assert.ok(road && manifest.files[plate.image], plate.exit);
+        const mouth = road.a === plate.exit ? road.points[0]! : road.points.at(-1)!;
+        const left = mouth.x + plate.offsetX, top = mouth.y + plate.offsetY;
+        for (const p of road.points) {
+            assert.ok(p.x >= left && p.x < left + plate.width && p.y >= top && p.y < top + plate.height, plate.image);
+        }
+    }
+});
+
 test('the bridge and five regional trail sets match the reviewed delivery', () => {
     const expected = ['trail-bridge.webp', ...[1, 2, 3, 4, 5].flatMap(region =>
         ['straight', 'corner', 'relief'].map(kind => `trail-${kind}-${region}.webp`))].sort();
@@ -79,7 +92,7 @@ test('each file on disk is the one that was admitted, within its size limit', ()
     }
     assert.equal(floorTotal, manifest.floorBytes);
 
-    const limits: Record<string, number> = { floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
+    const limits: Record<string, number> = { approaches: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
     let siteTotal = 0;
     for (const [path, entry] of Object.entries(manifest.files)) {
         const kind = path.split('/').at(-2) ?? '';
