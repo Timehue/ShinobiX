@@ -19,7 +19,7 @@ const streetDepth = { shops: 51, terrace: 70, gate: 90, hearth: 1 };
 type Props = {
     floors: CoastFloor[]; avatar?: string | null; leave: () => void;
     /** Who keeps this place, standing at their station on the ground floor (`coast.figures` in the quest list). */
-    player: Character; initialTile?: number; street?: boolean;
+    player: Character; initialTile?: number; street?: boolean; outdoors?: boolean;
     residents?: { label: string; model: string; feet: [number, number]; approach: number; seatedArt?: string }[];
     onSpeak?: (label: string) => void;
     onStation?: (station: CoastStation) => void;
@@ -31,7 +31,7 @@ type Props = {
     clues?: { floor: number; station: string; examine: () => Promise<{ text: string; order?: boolean }> }[];
 } & ({ dutySite: CoastSite | undefined; commit: VersionedCharacterCommit } | { dutySite?: never; commit?: never });
 
-export default function CoastInterior({ floors, avatar, leave, keeper, onStation, residents, onSpeak, initialTile, street, player, clues, dutySite, commit }: Props) {
+export default function CoastInterior({ floors, avatar, leave, keeper, onStation, residents, onSpeak, initialTile, street, outdoors, player, clues, dutySite, commit }: Props) {
     const [level, setLevel] = useState(0);
     const [tile, setTile] = useState(initialTile !== undefined && open(floors[0].mask, initialTile) ? initialTile : floors[0].spawn);
     const [message, setMessage] = useState("");
@@ -58,7 +58,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
         setBench(station.name);
     }
     const painting = room.art && (room.art.startsWith("/") ? room.art : "/coast-map/" + room.art);
-    const figureScale = street ? COURTYARD_MODEL_SCALE : ROOM_MODEL_SCALE;
+    const figureScale = street || outdoors ? COURTYARD_MODEL_SCALE : ROOM_MODEL_SCALE;
     useEffect(() => {
         board.current?.focus({ preventScroll: true });
         return () => { journey.current += 1; };
@@ -133,7 +133,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
         ...room.stairs.map(stair => ({ label: stair.label, target: stair.target, activate: () => void walk(stair.tile) })),
     ];
     return <div className={street ? "coast-room stairs-street" : onStation ? "coast-room stairs-counter-room" : "coast-room"}>
-        <div className="coast-board coast-room-board" ref={board} tabIndex={0} role="application"
+        <div className="coast-board coast-room-board" data-outdoors={outdoors || undefined} ref={board} tabIndex={0} role="application"
             data-floor={level + 1} data-tile={tile} aria-label={room.title + ". Arrow keys walk. Enter inspects."}
             onKeyDown={key} onClick={event => {
                 const box = event.currentTarget.getBoundingClientRect();

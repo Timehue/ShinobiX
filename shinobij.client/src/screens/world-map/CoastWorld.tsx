@@ -27,6 +27,7 @@ import {
 } from "../../lib/quest-lines-api";
 import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
+
 import { visiblePoll } from "../../lib/poll";
 import type { CoastJob } from "../../../../shared/coast-work";
 import { CoastWatch } from "./CoastWatch";
@@ -51,6 +52,12 @@ import "./CoastWorld.css";
 
 import { footprintStyle } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
+
+// Both silhouettes use the original crop coordinates on the 1024px Reed Relay painting.
+const reedRelayForeground = [
+    { image: '/coast-map/brackwater-fields/landmarks/s113-site-v1.webp', left: 298 / 1024, top: 86 / 1024, width: 257 / 1024, feet: 343 / 1024 },
+    { image: '/coast-map/brackwater-fields/landmarks/s113-ford-v1.webp', left: 778 / 1024, top: 704 / 1024, width: 256 / 1024, feet: 889 / 1024 },
+] as const;
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
 const SectorBuildings = lazy(() => import("../../components/SectorBuildings").then(module => ({ default: module.SectorBuildings })));
@@ -490,6 +497,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 </section>
             ) : (
                 <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector space={world.space} sector={sector} playerTile={tile}
+                    foreground={sector === 113 ? reedRelayForeground : undefined}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}
@@ -512,6 +520,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     <div className="card coast-site-sheet" onClick={event => event.stopPropagation()}>
                         {view === "room" && site.floors?.length ? <Suspense fallback={entering}>
                             <CoastInterior player={character} commit={onVersionedCharacter} key={character.name + site.id} dutySite={site} floors={site.floors} avatar={avatar} leave={leaveSite}
+                                outdoors={site.role === "Expedition gate"}
                                 keeper={quests?.coast.figures?.find(figure => figure.site === site.id && figure.room)} clues={siteClues(site)} />
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />

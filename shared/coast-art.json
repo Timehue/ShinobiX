@@ -1,5 +1,5 @@
 {
- "floorBytes": 11566832,
+ "floorBytes": 11570142,
  "floors": {
   "101": {
    "bytes": 223690,
@@ -50,8 +50,8 @@
    "sha256": "9fdb202787e3dd2e0dbe16a890363a66e40e5b52e0a86e983252faa7dba6ea54"
   },
   "113": {
-   "bytes": 234292,
-   "sha256": "16665ae49f50a986ed5453cf8c2ea4a87980e74fa03056453cd425935bfc0aff"
+   "bytes": 237602,
+   "sha256": "79407a3c3d7dc31b417fbee3126b61c956fbac201aee02994b1ccc27a9f83038"
   },
   "114": {
    "bytes": 220516,
@@ -202,7 +202,7 @@
    "sha256": "47f62073f1e7ef4414d8d2bc1425c9419975737bba418179b0689bcf7cce2aa7"
   }
  },
- "siteBytes": 19679800,
+ "siteBytes": 20498476,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -227,6 +227,18 @@
   "brackwater-fields/interiors/relay-v1.webp": {
    "bytes": 245794,
    "sha256": "87198bde3515e51ee5b5038aedbebad2f9c34cab63913f64651e5804fa33ff29"
+  },
+  "brackwater-fields/interiors/s113-convoy-v1.webp": {
+   "bytes": 236336,
+   "sha256": "c06786568883fa8495b3786bfc75254206633a72052393a73af49605f2aa7f81"
+  },
+  "brackwater-fields/interiors/s113-courier-v1.webp": {
+   "bytes": 249322,
+   "sha256": "2d8a29c2568c5e747bac7c9929254d9c2539f3d99139ec89a680d2502982d6e6"
+  },
+  "brackwater-fields/interiors/s113-ford-v1.webp": {
+   "bytes": 230002,
+   "sha256": "d9b4a259114005707d7234cc8e65a757a3facb3016d16f22c2d863b4f42d8aba"
   },
   "brackwater-fields/interiors/tree1-v1.webp": {
    "bytes": 234594,
@@ -256,9 +268,13 @@
    "bytes": 98302,
    "sha256": "285e2e47a6b55e6230db662e91e0da26985a3fe78c264a227d732dc66bcd7d94"
   },
+  "brackwater-fields/landmarks/s113-ford-v1.webp": {
+   "bytes": 13994,
+   "sha256": "ff373697d38da4f4230c3a6f799fb4f30609e5e2408f49ddff73a409a50dd543"
+  },
   "brackwater-fields/landmarks/s113-site-v1.webp": {
-   "bytes": 76450,
-   "sha256": "b7b2e7583db677b21bbcdd6afc35ea43553732d0bdc7536b5d7428a074b0f6ed"
+   "bytes": 54254,
+   "sha256": "1503e3f7cac9f677c2d8f98b07a588c92017a3b92c0b159c5a44a3405adc945d"
   },
   "brackwater-fields/landmarks/s114-site-v1.webp": {
    "bytes": 58424,
@@ -299,6 +315,10 @@
   "brackwater-fields/scenes/s113-entry-v1.webp": {
    "bytes": 127654,
    "sha256": "64ac00b6ae01006bbdf2dddfba790ca9deed808fe86cf4000ab38b7fa2291e23"
+  },
+  "brackwater-fields/scenes/s113-ford-entry-v1.webp": {
+   "bytes": 111218,
+   "sha256": "8747ea11005fd1b23f40918802bd6940174f8c0f8573be823901d443eca054ae"
   },
   "brackwater-fields/scenes/s114-entry-v1.webp": {
    "bytes": 122918,
