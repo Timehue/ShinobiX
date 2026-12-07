@@ -1,5 +1,5 @@
 {
- "floorBytes": 11634026,
+ "floorBytes": 11619762,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -31,12 +31,48 @@
    ]
   },
   "102": {
-   "bytes": 230296,
-   "sha256": "74112f59324de680ac6a7dea838045664b20973175f738bf52c03b0c6421c732"
+   "bytes": 228968,
+   "sha256": "17e3e5e0e79947572665aa768d67b311692aa2248b00ab271f9d6a168f1b598a",
+   "groundSamples": [
+    17,
+    26,
+    32,
+    33,
+    61,
+    64,
+    66,
+    70,
+    73,
+    76,
+    79,
+    106,
+    114,
+    124,
+    134,
+    141
+   ]
   },
   "103": {
-   "bytes": 235526,
-   "sha256": "943e089ce264030b5ef6dfb80c45114b314e57cb60e479b80b7f28aecf69baea"
+   "bytes": 231632,
+   "sha256": "21dda069535f7e25475a4b2458f72a1ca4056ce762128e7d1d2eb239829a7bf2",
+   "groundSamples": [
+    17,
+    26,
+    30,
+    33,
+    42,
+    50,
+    63,
+    69,
+    86,
+    90,
+    94,
+    100,
+    109,
+    111,
+    129,
+    140
+   ]
   },
   "104": {
    "bytes": 236788,
@@ -69,11 +105,61 @@
   },
   "105": {
    "bytes": 247368,
-   "sha256": "5cca3e7231c68c070cac8192f4b2cfc1794bf5474f52357e15ac7f1f32982bd7"
+   "sha256": "5cca3e7231c68c070cac8192f4b2cfc1794bf5474f52357e15ac7f1f32982bd7",
+   "foreground": [
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s105-houses-v1.webp",
+     "left": 0.1669921875,
+     "top": 0.4169921875,
+     "width": 0.3330078125,
+     "feet": 0.75
+    },
+    {
+     "image": "/coast-map/saltstair-landing/landmarks/s105-site-v1.webp",
+     "left": 0.5830078125,
+     "top": 0.166015625,
+     "width": 0.1669921875,
+     "feet": 0.3330078125
+    }
+   ],
+   "groundSamples": [
+    6,
+    16,
+    26,
+    33,
+    37,
+    39,
+    68,
+    69,
+    82,
+    96,
+    104,
+    110,
+    118,
+    124,
+    138
+   ]
   },
   "106": {
-   "bytes": 230276,
-   "sha256": "917ee67840a1b33f029cf207585aff4ef83a099e8d2dde2f548bd106035286c2"
+   "bytes": 224700,
+   "sha256": "d08dabbd09729fd5c51d2947a64946ccbf762a09024524e79e37604245d84cb8",
+   "groundSamples": [
+    2,
+    5,
+    21,
+    31,
+    39,
+    49,
+    56,
+    71,
+    74,
+    77,
+    90,
+    105,
+    114,
+    117,
+    137
+   ]
   },
   "107": {
    "bytes": 243674,
@@ -106,8 +192,26 @@
    ]
   },
   "108": {
-   "bytes": 238600,
-   "sha256": "3ca50a3ea508de14ecb240c7a297ab4126b89988f78cf42220c78d4968d722a8"
+   "bytes": 235134,
+   "sha256": "28c93b3ffa1b99ac025e10680163c47f8db1a2b02c0d6a419d390197b84de769",
+   "groundSamples": [
+    8,
+    16,
+    26,
+    34,
+    54,
+    62,
+    65,
+    69,
+    74,
+    80,
+    89,
+    93,
+    110,
+    112,
+    117,
+    127
+   ]
   },
   "109": {
    "bytes": 242510,
@@ -637,7 +741,7 @@
    ]
   }
  },
- "siteBytes": 29762204,
+ "siteBytes": 29760528,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1216,8 +1320,8 @@
    "sha256": "f43bcea9288ddc9816c83e3eac8ff3d9b705459ada7e974926247ab40d5bb4fa"
   },
   "saltstair-landing/floors/s105-v3.webp": {
-   "bytes": 226528,
-   "sha256": "d265a108a5fb273785bc124094368b9510b5ae1eb2b7aad0780fa7acf5155d27"
+   "bytes": 224852,
+   "sha256": "cdde05e248b6f5fbc5aa3cefe2660ee7151a523d07b6d32a1c02a2c1e9b0547f"
   },
   "saltstair-landing/interiors/s101-floor-v1.webp": {
    "bytes": 235236,
