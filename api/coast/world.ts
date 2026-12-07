@@ -4,6 +4,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { COAST_WORLD, COAST_WORLD_VERSION, coastExits } from '../../shared/coast-world.js';
 import coastArt from '../../shared/coast-art.json';
+import coastBorders from '../../shared/coast-border-bands.json';
 import type { CoastForegroundCrop } from '../../shared/coast-world-rules.js';
 import { coastWalkSpace } from '../_coast-walk-space.js';
 import { roomDuties } from '../../shared/coast-room-duties.js';
@@ -67,6 +68,10 @@ function buildPayload() {
         roads: COAST_WORLD.roads,
         space: {
             ...coastWalkSpace,
+            borderBands: {
+                tileSize: coastBorders.tileSize, exits: coastBorders.exits, imagePrefix: coastBorders.imagePrefix,
+                sheets: coastBorders.tiles.map(({ x, y, cover }) => [x, y, ...cover]),
+            },
             chunks: coastWalkSpace.chunks.map(chunk => ({ ...chunk, groundSamples: floors[chunk.sector]?.groundSamples })),
         },
         sectors,

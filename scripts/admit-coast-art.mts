@@ -38,6 +38,7 @@ import type { CoastForegroundCrop } from '../shared/coast-world-rules.ts';
 import settlementArt from '../shared/coast-settlement-art.json' with { type: 'json' };
 import trailArt from '../shared/coast-trail-art.json' with { type: 'json' };
 import roadPaintings from '../shared/coast-road-paintings.json' with { type: 'json' };
+import borderBands from '../shared/coast-border-bands.json' with { type: 'json' };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(ROOT, 'output', 'coast');
@@ -108,6 +109,7 @@ async function admit(ref: string, from: string, dimensions?: Limit): Promise<voi
     pending.push({ from, to: join(PUBLIC_DIR, ...ref.split('/')) });
 }
 for (const plate of roadPaintings) await admit(plate.image, join(SOURCE, plate.image));
+for (const tile of borderBands.tiles) await admit(tile.image, join(SOURCE, tile.image));
 for (const folder of REGION_FOLDERS) {
     const layoutFile = join(SOURCE, folder, 'layouts.json');
     if (!existsSync(layoutFile)) continue;

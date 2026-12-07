@@ -377,7 +377,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 <button key={entry.id} type="button" className="coast-site" title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
                     onClick={event => { event.stopPropagation(); void visit(entry); }}>
-                    {entry === settlement && <span className="coast-door-label">The Stair Houses</span>}
+                    {sector >= 101 && sector <= 110 && !!entry.floors?.length &&
+                        <span className="coast-door-label">{entry.name}</span>}
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}
