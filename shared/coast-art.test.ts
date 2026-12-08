@@ -8,7 +8,7 @@ import art from './coast-art.json';
 import type { CoastForegroundCrop } from './coast-world-rules';
 import settlementArt from './coast-settlement-art.json';
 import trailArt from './coast-trail-art.json';
-import roadPaintings from './coast-road-paintings.json';
+import sharp from 'sharp';
 import borderBands from './coast-border-bands.json';
 import { indexBorderSheets } from './coast-border-index';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
@@ -110,15 +110,26 @@ test('an adjoining painting preserves the older ground through its transparent c
     assert.equal(index.at(1, 1)?.image, 'older-0-0.webp');
 });
 
-test('each painted coast road covers both mouths and every bend', () => {
-    for (const plate of roadPaintings) {
-        const road = COAST_WORLD.space.roads.find(r => r.a === plate.exit || r.b === plate.exit);
-        assert.ok(road && manifest.files[plate.image], plate.exit);
-        const mouth = road.a === plate.exit ? road.points[0]! : road.points.at(-1)!;
-        const left = mouth.x + plate.offsetX, top = mouth.y + plate.offsetY;
-        for (const p of road.points) {
-            assert.ok(p.x >= left && p.x < left + plate.width && p.y >= top && p.y < top + plate.height, plate.image);
+test('Wrack Cartway uses native-resolution border sheets along the whole crossing', async () => {
+    const layers = [borderBands, ...borderBands.layers].map(layer => ({
+        imagePrefix: layer.imagePrefix, sheets: layer.tiles.map(t => [t.x, t.y, ...t.cover]),
+    }));
+    const index = indexBorderSheets({ ...borderBands, ...layers[0], layers: layers.slice(1) });
+    const road = COAST_WORLD.space.roads.find(r => r.a === '102:west:103' || r.b === '102:west:103');
+    assert.ok(road);
+    const sheets = new Map<string, number>();
+    for (let i = 1; i < road.points.length; i++) {
+        const from = road.points[i - 1]!, to = road.points[i]!;
+        const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+        for (let n = 0; n <= steps; n++) {
+            const sheet = index.at(from.x + (to.x - from.x) * n / steps, from.y + (to.y - from.y) * n / steps);
+            assert.ok(sheet);
+            sheets.set(sheet.image, sheet.size);
         }
+    }
+    for (const [image, tiles] of sheets) {
+        const { width, height } = await sharp(join(ART_DIR, image)).metadata();
+        assert.deepEqual([width, height], [tiles * 86, tiles * 86], image);
     }
 });
 
