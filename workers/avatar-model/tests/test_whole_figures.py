@@ -162,7 +162,7 @@ class CheckTest(unittest.TestCase):
 
 
 class PoolTest(unittest.TestCase):
-    def run_pool(self, verdicts, facings=whole_figures.FACINGS, fail=()):
+    def run_pool(self, verdicts, facings=whole_figures.FACINGS, fail=(), moderate=lambda painting: True):
         """verdicts(sheet, attempt) -> refusal answer overrides; fail: sheets whose painting crashes."""
         root = TemporaryDirectory()
         self.addCleanup(root.cleanup)
@@ -184,8 +184,39 @@ class PoolTest(unittest.TestCase):
             return dict(whole_figures.PASS, frames="x", **verdicts(f"{facing}-{kind}", attempts[f"{facing}-{kind}"]))
 
         report = whole_figures.paint_pool(base / "guides", portrait.getvalue(), base / "work", base / "pool", paint, check,
-                                          log=lambda _: None, threads=2)
+                                          moderate, log=lambda _: None, threads=2)
         return base / "pool", report, painted, attempts
+
+    def test_a_flagged_sheet_keeps_its_facing_on_the_rig_and_is_not_repainted(self):
+        import threading
+        seen, lock = [], threading.Lock()
+
+        def moderate(painting):
+            # Flag the third sheet moderated, whichever facing's it is.
+            with lock:
+                seen.append(painting)
+                return len(seen) != 3
+        pool, report, painted, attempts = self.run_pool(lambda sheet, attempt: {}, moderate=moderate)
+        refused = [f for f in whole_figures.FACINGS if report[f].get("walk") == "moderation-flagged"
+                   or report[f].get("run") == "moderation-flagged"]
+        self.assertEqual(len(refused), 1)
+        self.assertFalse((pool / refused[0]).exists())
+        self.assertEqual(len(list(pool.iterdir())), 7)
+        self.assertTrue(all(attempt == 1 for attempt in attempts.values()))
+
+    def test_moderation_that_cannot_answer_refuses(self):
+        def moderate(painting):
+            raise ValueError("figure-moderation-provider-503")
+        pool, report, painted, _ = self.run_pool(lambda sheet, attempt: {}, moderate=moderate)
+        # The anchors are refused in turn, so nothing more is painted and no facing is pooled.
+        self.assertFalse(pool.exists())
+        self.assertEqual(sorted(painted), ["s-walk", "se-walk"])
+        self.assertEqual(report["se"]["walk"], "moderation-unavailable")
+
+    def test_a_flagged_anchor_never_sets_the_look(self):
+        pool, report, painted, _ = self.run_pool(lambda sheet, attempt: {}, moderate=lambda painting: False)
+        self.assertFalse(pool.exists())
+        self.assertEqual(sorted(painted), ["s-walk", "se-walk"])
 
     def test_every_facing_is_painted_and_pooled(self):
         pool, report, painted, attempts = self.run_pool(lambda sheet, attempt: {})
@@ -236,6 +267,101 @@ class PoolTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in pool.iterdir()), ["e", "s", "se"])
 
 
+class ModerationTest(unittest.TestCase):
+    def test_only_one_clear_unflagged_result_passes(self):
+        self.assertTrue(whole_figures.moderation_verdict({"results": [{"flagged": False}]}))
+        self.assertFalse(whole_figures.moderation_verdict({"results": [{"flagged": True}]}))
+        for broken in ({}, {"results": []}, {"results": [{"flagged": "no"}]},
+                       {"results": [{"flagged": False}, {"flagged": False}]}):
+            with self.assertRaises(ValueError):
+                whole_figures.moderation_verdict(broken)
+
+    def test_the_painting_is_sent_as_one_image_to_the_moderation_model(self):
+        png = io.BytesIO()
+        Image.new("RGBA", (8, 8)).save(png, "PNG")
+        body = whole_figures.moderation_body(png.getvalue())
+        self.assertEqual(body["model"], "omni-moderation-latest")
+        self.assertEqual(len(body["input"]), 1)
+        self.assertTrue(body["input"][0]["image_url"]["url"].startswith("data:image/png;base64,"))
+        with self.assertRaises(ValueError):
+            whole_figures.ask_moderation(png.getvalue(), "")
+
+
+class BudgetTest(unittest.TestCase):
+    def test_a_render_never_sends_more_than_its_reserved_share(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as root:
+            base = Path(root)
+            write_guides(base / "guides", whole_figures.FACINGS)
+            portrait = io.BytesIO()
+            Image.new("RGB", (64, 64)).save(portrait, "PNG")
+            sent = []
+
+            def submit(body, api_key, operation):
+                sent.append(operation)
+                images, _ = images_of(body)
+                return "req", edit_response(images[0])
+            answer = dict(whole_figures.PASS, frames="x")
+            with patch.object(whole_figures, "submit_edit", submit), \
+                    patch.object(whole_figures, "ask_check", lambda *args: answer), \
+                    patch.object(whole_figures, "ask_moderation", lambda *args: True):
+                summary = whole_figures.run(base / "guides", portrait.getvalue(), base / "work", base / "pool", "job",
+                                            "key", lambda _: None, max_edits=3)
+            self.assertEqual(len(sent), 3)
+            self.assertEqual(len(summary["edits"]), 3)
+            for bad in (-1, whole_figures.MAX_EDITS + 1):
+                with self.assertRaises(ValueError):
+                    whole_figures.run(base / "guides", b"", base / "w2", base / "p2", "job", "key", max_edits=bad)
+
+
+class Ledger(dict):
+    """A modal.Dict stand-in."""
+    def put(self, key, value):
+        self[key] = value
+
+
+class JobAllowanceTest(unittest.TestCase):
+    """modal_sprite_worker: a job's renders share one durable allowance of whole-figure paintings."""
+
+    def service(self):
+        import modal
+        from unittest.mock import patch
+        with patch.dict("os.environ", SPRITE_PAINTED_COSTUMES="1"), patch.object(modal, "is_local", return_value=False):
+            import modal_sprite_worker as service
+        self.assertEqual(service.RENDER_FIGURE_EDITS, whole_figures.MAX_EDITS)
+        return service
+
+    def sent(self, root, count):
+        for i in range(count):
+            (root / "whole" / "edits" / f"s-walk-{i}").mkdir(parents=True)
+            (root / "whole" / "edits" / f"s-walk-{i}" / "submitting").write_text("x")
+
+    def test_a_job_paints_at_most_twice_over_and_an_attempt_never_twice(self):
+        service, ledger = self.service(), Ledger()
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/m", "1"), 32)
+        # The same attempt again (a lost reply, a replay) paints nothing.
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/m", "1"), 0)
+        with TemporaryDirectory() as root:
+            self.sent(Path(root), 20)
+            service.record_whole_figure_edits(ledger, "p/m/1", Path(root))
+        self.assertEqual(ledger["p/m"], {"1": 20})
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/m", "2"), 32)
+        # A render that died keeps its whole reservation counted.
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/m", "3"), 12)
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/m", "4"), 0)
+        # Another job has its own allowance.
+        self.assertEqual(service.reserve_whole_figure_edits(ledger, "p/other", "1"), 32)
+
+    def test_an_unreadable_ledger_reserves_nothing(self):
+        service = self.service()
+
+        class Broken:
+            def get(self, key):
+                raise ConnectionError("modal unavailable")
+        self.assertEqual(service.reserve_whole_figure_edits(Broken(), "p/m", "1"), 0)
+        self.assertEqual(service.reserve_whole_figure_edits(Ledger({"p/m": "junk"}), "p/m", "1"), 0)
+
+
 class StyleRenderTest(unittest.TestCase):
     """paint_sprite_style: whole figures are style A's alone, and any failure keeps the rig's frames."""
 
@@ -255,12 +381,12 @@ class StyleRenderTest(unittest.TestCase):
             guides = []
             with patch.dict("os.environ", {"OPENAI_API_KEY": ""}):
                 self.assertIsNone(paint_sprite_style.whole_figure_pool(
-                    lambda *args: guides.append(args), [], portrait, work, Path("blender"), "job"))
+                    lambda *args: guides.append(args), [], portrait, work, Path("blender"), "job", 32))
             self.assertEqual(guides, [])
             with patch.dict("os.environ", {"OPENAI_API_KEY": "key"}):
                 # The portrait cannot be read: no guides are rendered, nothing is painted, and nothing raises.
                 self.assertIsNone(paint_sprite_style.whole_figure_pool(
-                    lambda *args: guides.append(args), [], portrait, work, Path("blender"), "job"))
+                    lambda *args: guides.append(args), [], portrait, work, Path("blender"), "job", 32))
             self.assertEqual(guides, [])
 
 

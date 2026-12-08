@@ -562,14 +562,20 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
             command.append("--painted-legs")
         figures_key = None
         if portrait is not None and os.environ.get("OPENAI_API_KEY"):
-            (work / "portrait").write_bytes(portrait)
-            figures_key = f"{owner or 'unowned'}/{master_sha256}/{attempt or 0}"
-            command.extend(["--portrait", work / "portrait", "--figures-job", figures_key])
+            job_key, attempt_key = f"{owner or 'unowned'}/{master_sha256}", str(attempt or 0)
+            budget = reserve_whole_figure_edits(whole_figure_ledger(), job_key, attempt_key)
+            if budget:
+                (work / "portrait").write_bytes(portrait)
+                figures_key = f"{job_key}/{attempt_key}"
+                command.extend(["--portrait", work / "portrait", "--figures-job", figures_key,
+                                "--figures-budget", str(budget)])
+            else:
+                print("whole-figures-skipped job-allowance-spent", job_key, attempt_key, flush=True)
         try:
             render = run_step(command, check=False)
         finally:
             if figures_key is not None:
-                record_whole_figure_edits(figures_key, work)
+                record_whole_figure_edits(whole_figure_ledger(), figures_key, work)
         if render.returncode == 78:
             raise ValueError("movement-worker-revision-mismatch")
         if render.returncode:
@@ -600,13 +606,49 @@ def whole_figure_edits(work):
     return edits
 
 
-def record_whole_figure_edits(key, work):
-    edits = whole_figure_edits(work)
-    if not edits:
-        return
+# Whole-figure paintings one render may send (whole_figures.MAX_EDITS: two tries of sixteen sheets), and all a job may
+# send across its renders: one full repaint after a render that crashed or was rebuilt. Past it, the job's later
+# renders keep the rig's frames; the model is never failed for it (owner, 2026-11-20).
+RENDER_FIGURE_EDITS = 32
+JOB_FIGURE_EDITS = 2 * RENDER_FIGURE_EDITS
+
+
+def whole_figure_ledger():
+    return modal.Dict.from_name(WHOLE_FIGURE_EDITS, create_if_missing=True)
+
+
+def reserve_whole_figure_edits(ledger, job_key, attempt_key):
+    """Reserve this render's paintings in the job's durable allowance before any is sent, and return how many it may
+    send. A render that dies keeps its whole reservation counted, and an attempt that already reserved never paints
+    again. Any fault reserves nothing: the render keeps the rig's frames."""
     try:
-        modal.Dict.from_name(WHOLE_FIGURE_EDITS, create_if_missing=True).put(key, {"edits": edits})
+        held = ledger.get(job_key) or {}
+        if not isinstance(held, dict) or attempt_key in held:
+            return 0
+        spent = sum(count for count in held.values() if type(count) is int)
+        budget = max(0, min(RENDER_FIGURE_EDITS, JOB_FIGURE_EDITS - spent))
+        if budget:
+            ledger.put(job_key, {**held, attempt_key: budget})
+        return budget
     except Exception as error:  # noqa: BLE001
+        print("whole-figure-allowance-unavailable", type(error).__name__, flush=True)
+        return 0
+
+
+def record_whole_figure_edits(ledger, key, work):
+    """Keep the billing record of every painting sent, under its own job/attempt key, and settle the attempt's
+    reservation to what it sent. The attempt never paints again, so its record is never replaced."""
+    edits = whole_figure_edits(work)
+    # A painting counts once it was opened for sending, even when its reply never came back.
+    sent = max(len(edits), len(list((work / "whole" / "edits").glob("*/submitting"))))
+    job_key, attempt_key = key.rsplit("/", 1)
+    try:
+        if edits:
+            ledger.put(key, {"edits": edits})
+        held = ledger.get(job_key) or {}
+        ledger.put(job_key, {**held, attempt_key: sent})
+    except Exception as error:  # noqa: BLE001
+        # The reservation stays counted at its full size.
         print("whole-figure-edits-unrecorded", type(error).__name__, flush=True)
     print("whole-figure-edits", key, len(edits), flush=True)
 

@@ -31,9 +31,9 @@ def painted_battle_sprite(path):
         return None
 
 
-def whole_figure_pool(bake_guides, source, portrait_path, work, blender, job):
-    """Paint whole figures for this model (whole_figures.py) and return their pool folder, or None to keep every rig
-    frame. Any failure keeps the rig's frames: whole figures never fail a model."""
+def whole_figure_pool(bake_guides, source, portrait_path, work, blender, job, budget):
+    """Paint whole figures for this model (whole_figures.py), at most budget paintings, and return their pool folder,
+    or None to keep every rig frame. Any failure keeps the rig's frames: whole figures never fail a model."""
     try:
         import whole_figures
         from avatar_worker.portrait import prepare_portrait
@@ -52,7 +52,7 @@ def whole_figure_pool(bake_guides, source, portrait_path, work, blender, job):
         bake_guides(source, folder / "guides", blender, lambda msg: print(msg, flush=True))
         pool = folder / "pool"
         summary = whole_figures.run(folder / "guides", portrait.getvalue(), folder, pool, job, api_key,
-                                    lambda msg: print(msg, flush=True))
+                                    lambda msg: print(msg, flush=True), max_edits=budget)
         (work / "whole-figures.json").write_text(json.dumps(summary))
         painted = sorted(facing for facing, row in summary["facings"].items() if row.get("pool"))
         print("whole-figures", len(summary["edits"]), "paintings, painted facings", painted, flush=True)
@@ -63,12 +63,13 @@ def whole_figure_pool(bake_guides, source, portrait_path, work, blender, job):
 
 
 def paint(entry, master, digest, style, blender, work, expected_movement=None, battle_sprite_path=None,
-          painted_legs=False, portrait_path=None, figures_job=None):
+          painted_legs=False, portrait_path=None, figures_job=None, figures_budget=0):
     """painted_legs keeps an animal's legs at their painted width (modal_sprite_worker.painted_legs); every other
     model renders them at the movement bundle's LEG_SLIM. The bundle's renderers read it from the environment,
     which the style's render and turn processes inherit.
     portrait_path (style A only) paints whole figures over the rig's standing, walking and running frames
-    (whole_figures.py, owner 2026-12-08); figures_job names the job those paintings are billed to."""
+    (whole_figures.py, owner 2026-12-08); figures_job names the job those paintings are billed to, and figures_budget
+    is how many it may send (reserved in the job's durable allowance by modal_sprite_worker; 0 paints nothing)."""
     if style not in ("A", "B", "C"):
         raise ValueError("invalid-run-style")
     if portrait_path is not None and (style != "A" or not figures_job):
@@ -105,8 +106,10 @@ def paint(entry, master, digest, style, blender, work, expected_movement=None, b
         bake_guides = getattr(make_masked_avatar, "bake_guides", None)
         if bake_guides is None:
             print("whole-figures-skipped movement-release-without-guides", flush=True)
+        elif not figures_budget:
+            print("whole-figures-skipped job-allowance-spent", flush=True)
         else:
-            pool = whole_figure_pool(bake_guides, source, portrait_path, work, blender, figures_job)
+            pool = whole_figure_pool(bake_guides, source, portrait_path, work, blender, figures_job, figures_budget)
             if pool is not None:
                 os.environ["SHINOBIX_WHOLE_FIGURES"] = str(pool)
     cache = work / "lower"
@@ -131,10 +134,12 @@ if __name__ == "__main__":
     parser.add_argument("--painted-legs", action="store_true", help="An animal: keep its legs at their painted width")
     parser.add_argument("--portrait", type=Path, help="Style A: paint whole figures from this saved portrait")
     parser.add_argument("--figures-job", help="The job the whole-figure paintings are billed to")
+    parser.add_argument("--figures-budget", type=int, default=0,
+                        help="How many whole-figure paintings this render may send (its reserved share of the job's)")
     args = parser.parse_args()
     try:
         paint(args.entry, args.master, args.master_sha256, args.style, args.blender, args.work, args.expected_movement,
-              args.battle_sprite, args.painted_legs, args.portrait, args.figures_job)
+              args.battle_sprite, args.painted_legs, args.portrait, args.figures_job, args.figures_budget)
     except MovementRevisionMismatch as error:
         print(error, file=sys.stderr)
         sys.exit(78)

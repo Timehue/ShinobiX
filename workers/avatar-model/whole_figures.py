@@ -8,7 +8,8 @@ Per facing there are two sheets: eight walk frames (4x2) and the standing frame 
 walk sheet that passes its check sets the look for every other walk sheet, and each facing's walk sheet sets the look
 of its own run sheet: 16 paintings for a model when every sheet passes. A vision check looks at each painting for
 detached arms, lone hands and dark gaps at the shoulder. A refused sheet is painted once more; a facing whose sheets
-are refused twice, or whose painting or check failed, keeps the rig's own frames. Nothing here fails the model.
+are refused twice, or whose painting or check failed, keeps the rig's own frames. A sheet that passes is then moderated
+like a painted costume; a flagged sheet keeps its facing on the rig's frames. Nothing here fails the model.
 
 Paths:
   guides/<facing>/<pose>.png|json   the rig's frames and poses (whole_figure.save_guide, SHINOBIX_WHOLE_GUIDES)
@@ -44,7 +45,8 @@ WALK = tuple(f"walk-{i:02d}" for i in range(0, 64, 8))
 RUN = ("idle-00",) + tuple(f"run-{i:02d}" for i in range(0, 36, 4))
 SHEETS = {"walk": (WALK, 4, 2), "run": (RUN, 5, 2)}
 ATTEMPTS = 2
-# Every painting a job may send: two tries of each of the sixteen sheets.
+# Every painting one render may send: two tries of each of the sixteen sheets. The job's own durable allowance across
+# its renders is modal_sprite_worker.JOB_FIGURE_EDITS.
 MAX_EDITS = 2 * 2 * len(FACINGS)
 MARGIN = 14
 SOLID = 32
@@ -454,11 +456,51 @@ def refusal(answer):
     return " ".join(NOTES[key] for key in failed) or None
 
 
+# --- Moderation ------------------------------------------------------------------------------------------------------
+# A painted costume is moderated before it is used (api/avatar-model/_dispatch.ts, moderateModelPortrait); these
+# figures become the same public model, so each accepted sheet passes the same image moderation. Fail closed: a
+# flagged sheet, or one moderation could not answer for, keeps its facing on the rig's frames.
+
+MODERATION_MODEL = "omni-moderation-latest"
+
+
+def moderation_body(painting_png):
+    image = "data:image/png;base64," + base64.b64encode(check_image(painting_png)).decode("ascii")
+    return {"model": MODERATION_MODEL, "input": [{"type": "image_url", "image_url": {"url": image}}]}
+
+
+def moderation_verdict(response):
+    """True when the painting may be used. Anything but one clear, unflagged result refuses it."""
+    results = response.get("results") if isinstance(response, dict) else None
+    if not isinstance(results, list) or len(results) != 1 or type(results[0].get("flagged")) is not bool:
+        raise ValueError("figure-moderation-response")
+    return not results[0]["flagged"]
+
+
+def ask_moderation(painting_png, api_key):
+    """One HTTPS request with no retries."""
+    if not api_key:
+        raise ValueError("figure-moderation-unavailable")
+    request = Request("https://api.openai.com/v1/moderations", method="POST",
+                      data=json.dumps(moderation_body(painting_png)).encode(),
+                      headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"})
+    try:
+        response = urlopen(request, timeout=30)
+    except HTTPError as error:
+        raise ValueError("figure-moderation-provider-" + str(error.code)) from error
+    with response:
+        raw = response.read(64 * 1024 + 1)
+    if len(raw) > 64 * 1024:
+        raise ValueError("figure-moderation-response-size")
+    return moderation_verdict(json.loads(raw))
+
+
 # --- One model -------------------------------------------------------------------------------------------------------
 
-def paint_pool(guides, portrait_png, work, pool, paint, check, log=print, threads=8):
+def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=print, threads=8):
     """Paint every facing it can and write the pool. Never raises for a refused or failed sheet: the facing keeps the
-    rig's frames. check(painting, facing, kind) answers like check_verdict. Returns a summary for the receipt."""
+    rig's frames. check(painting, facing, kind) answers like check_verdict; moderate(painting) is True when the
+    painting may be used. Only a moderated sheet is pooled or sets the look of another. Returns a summary."""
     guides, work, pool = Path(guides), Path(work), Path(pool)
     report = {facing: {} for facing in FACINGS}
 
@@ -493,6 +535,17 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, log=print, thread
             note = refusal(answer)
             log(f"whole-figure {name} attempt {attempt} {'refused: ' + note if note else 'passed'}")
             if note is None:
+                try:
+                    allowed = moderate(painting) is True
+                except Exception as error:  # noqa: BLE001
+                    log(f"whole-figure {name} attempt {attempt} moderation failed {type(error).__name__}: {error}")
+                    report[facing][kind] = "moderation-unavailable"
+                    return None
+                if not allowed:
+                    # Never painted again: a flagged sheet keeps its facing on the rig's frames.
+                    log(f"whole-figure {name} attempt {attempt} flagged by moderation")
+                    report[facing][kind] = "moderation-flagged"
+                    return None
                 report[facing][kind] = f"passed-{attempt}"
                 return guide_png, layout, painting
             report[facing][kind] = "refused"
@@ -531,15 +584,18 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, log=print, thread
     return report
 
 
-def run(guides, portrait, work, pool, job, api_key, log=print):
-    """The worker entry: real painter and check, at most MAX_EDITS paintings. Returns the summary with billing."""
+def run(guides, portrait, work, pool, job, api_key, log=print, max_edits=MAX_EDITS):
+    """The worker entry: real painter, check and moderation, at most max_edits paintings (the share of the job's
+    durable allowance this render reserved, modal_sprite_worker.reserve_whole_figure_edits). Returns the summary."""
     import threading
 
+    if not 0 <= max_edits <= MAX_EDITS:
+        raise ValueError("invalid-whole-figure-budget")
     sent, lock = set(), threading.Lock()
 
     def reserve(operation):
         with lock:
-            if operation in sent or len(sent) >= MAX_EDITS:
+            if operation in sent or len(sent) >= max_edits:
                 return False
             sent.add(operation)
             return True
@@ -547,5 +603,6 @@ def run(guides, portrait, work, pool, job, api_key, log=print):
     edits = Path(work) / "edits"
     paint = painter(edits, job, reserve, lambda body, operation: submit_edit(body, api_key, operation))
     report = paint_pool(guides, portrait, work, pool, paint,
-                        lambda painting, facing, kind: ask_check(painting, facing, kind, api_key), log)
+                        lambda painting, facing, kind: ask_check(painting, facing, kind, api_key),
+                        lambda painting: ask_moderation(painting, api_key), log)
     return dict(facings=report, edits=billing(edits))
