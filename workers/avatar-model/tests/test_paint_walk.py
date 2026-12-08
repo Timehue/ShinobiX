@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
+import numpy as np
+
 FINISH = Path(__file__).resolve().parents[1] / "player-finish"
 sys.path.insert(0, str(FINISH))
 spec = spec_from_file_location("painted_walk", FINISH / "painted_walk.py")
@@ -64,6 +66,41 @@ class ClipDriveTest(unittest.TestCase):
         phases = [phase for phase, _ in self.drive["change-walk-16"]]
         for a, b in zip(phases, phases[1:]):
             self.assertAlmostEqual(b - a, .05 / PERIOD)
+
+
+class FlatProjection:
+    """A stand-in for the game camera: rig x (out to the left) to screen x mirrored, z up to y down."""
+    @staticmethod
+    def project(v, theta, squash):
+        return np.array([-v[0] - .3 * v[1], -v[2]])
+
+
+class NearSideTest(unittest.TestCase):
+    """Southeast: the near (right) arm's fist stays on its own side of the torso."""
+    START = np.array([1., 0.])
+
+    def setUp(self):
+        walk = painted_walk.ViewWalk.__new__(painted_walk.ViewWalk)
+        walk.view, walk.theta, walk.near = 1, np.pi / 4, 0
+        walk.lengths = np.array([1., 1.])
+        walk.cfg = {"shoulders": {1: [[1., 0.], [-1., 0.]]}}
+        self.walk = walk
+
+    def side(self, moved):
+        return float(self.START[0] + np.asarray(moved)[:, 0].sum())
+
+    def test_a_fist_swinging_across_the_belly_is_held_on_its_side(self):
+        moved = np.array([[-.5, .87], [-.8, .6]])
+        self.assertLess(self.side(moved), 0)
+        kept = self.walk._near_side(moved, self.START, -1, FlatProjection)
+        self.assertGreaterEqual(self.side(kept), painted_walk.NEAR_SIDE - 1e-3)
+        # The arm keeps its lengths and its up-down travel.
+        np.testing.assert_allclose(np.linalg.norm(kept, axis=1), np.linalg.norm(moved, axis=1))
+        self.assertGreater(kept[:, 1].sum(), .9 * moved[:, 1].sum())
+
+    def test_a_fist_on_its_own_side_is_left_alone(self):
+        moved = np.array([[.1, .99], [.05, 1.]])
+        np.testing.assert_array_equal(self.walk._near_side(moved, self.START, -1, FlatProjection), moved)
 
 
 if __name__ == "__main__":

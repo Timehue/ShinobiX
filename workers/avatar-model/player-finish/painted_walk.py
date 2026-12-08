@@ -66,6 +66,12 @@ ELBOW_BREAK = 8. if ARM_TRIAL in ('measured', 'screen') else 0.
 FOREARM_CAP = 50. if ARM_TRIAL in ('measured', 'screen') else None
 SCREEN_RULES = ARM_TRIAL == 'screen'
 OBLIQUE_ACROSS, OBLIQUE_UPDOWN, CLAMP_MARGIN = .5, 1.3, .06
+# Southeast and southwest: the camera turns the near arm's forward swing sideways, onto the belly
+# (limb_check's hand-across, every model, about 16 of 64 frames). On the frames that would cross,
+# only the sideways part of the swing is cut, until the near hand stays NEAR_SIDE of its shoulder's
+# offset from the centre line on its own side; the swing's up-down travel is kept. At .45 the fist
+# still reached the fly of a wide coat's shorts (Alle, frost); at .6 it rests at the coat's front edge.
+NEAR_SIDE = .6
 # The glove follows PALM_FOLLOW of the forearm's turn, PALM_LAG radians behind, and tilts by
 # PALM_TILT (mean, swing) degrees.
 PALM_FOLLOW = .74
@@ -401,6 +407,8 @@ class ViewWalk:
                           for length, v in zip(self.lengths, (upper, lower))])
         if SCREEN_RULES and self.view in (1, 3, 5, 7):
             moved = self._screen_rules(moved, start, index, sign, projection_trial)
+        elif self.view in (1, 7) and index == self.near:
+            moved = self._near_side(moved, start, sign, projection_trial)
         chain = start + np.vstack((np.zeros(2), np.cumsum(moved, axis=0)))
         joints = dict(pose)
         for name, end, v in (('upperarm', 'lowerarm', upper), ('lowerarm', 'hand', lower)):
@@ -419,6 +427,36 @@ class ViewWalk:
         trailing = lead * self.drive(q - PALM_LAG)
         desired = PALM_FOLLOW * sleeve - sign * math.radians(PALM_TILT[0] + PALM_TILT[1] * trailing)
         return chain, math.pi / 2 - desired - part['_walkPalmAngle'], joints
+
+    def _near_side(self, moved, start, sign, projection_trial):
+        """Southeast and southwest: the near hand kept on its own side of the torso (NEAR_SIDE)."""
+        lengths = np.linalg.norm(moved, axis=1)
+        neutral = np.array([length * projection_trial.project(v, self.theta, BODY_PROJECTION) for length, v in
+                            zip(self.lengths, _segments(UPPER_PITCH[0], FLEXION[0], sign * CARRY[0], sign))])
+        points = np.asarray(self.cfg['shoulders'][self.view], float)
+        centre = float(points[:, 0].mean())
+        out = 1. if start[0] > centre else -1.
+        rest_side = out * (float(start[0] + neutral[:, 0].sum()) - centre)
+        # Never asked to sit further out than the hung hand does.
+        keep = min(NEAR_SIDE * out * (float(start[0]) - centre), rest_side)
+        if out * (float(start[0] + moved[:, 0].sum()) - centre) >= keep:
+            return moved
+        elbow0, hand0 = neutral[0], neutral[0] + neutral[1]
+        elbow1, hand1 = moved[0], moved[0] + moved[1]
+
+        def build(k):
+            elbow = elbow0 + (elbow1 - elbow0) * (k, 1.)
+            hand = hand0 + (hand1 - hand0) * (k, 1.)
+            upper = elbow / max(np.linalg.norm(elbow), 1e-9) * lengths[0]
+            fore = hand - upper
+            return np.array([upper, fore / max(np.linalg.norm(fore), 1e-9) * lengths[1]])
+
+        low, high = 0., 1.
+        for _ in range(12):
+            middle = (low + high) / 2
+            side = out * (float(start[0] + build(middle)[:, 0].sum()) - centre)
+            low, high = (middle, high) if side >= keep else (low, middle)
+        return build(low)
 
     def _screen_rules(self, moved, start, index, sign, projection_trial):
         """The oblique views' on-screen rules (ARM_TRIAL 'screen'): the elbow's and hand's travel from
