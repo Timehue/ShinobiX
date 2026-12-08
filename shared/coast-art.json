@@ -1,5 +1,5 @@
 {
- "floorBytes": 10946554,
+ "floorBytes": 10941908,
  "floors": {
   "101": {
    "bytes": 234628,
@@ -576,8 +576,8 @@
    "sha256": "48f5295d4a08f300ce4641ba83762becbf0a48fe000606c456a9523e290c2641"
   },
   "141": {
-   "bytes": 232686,
-   "sha256": "35c27b68b514240a958fd4b64c2ddb14188123d76f13547f860000081b0efbda",
+   "bytes": 230312,
+   "sha256": "d5e8a5454ce06258d1cc835aaec9aef5d1fffb050c49b7404cc612b7191819fc",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s141-trial-v1.webp",
@@ -712,8 +712,8 @@
    "sha256": "416cf36b8856d30ee413d080fa3989a5948375e8054c93fa1d07df6bd813643f"
   },
   "149": {
-   "bytes": 232058,
-   "sha256": "6a2374d87ece5305b9a25c6caba69b359abbe739ac24f8087f563b52ee4694d0"
+   "bytes": 229786,
+   "sha256": "b7328e27c66873787920ee5ca92e55a0e018d660babbc50b8dee1c14bd5f35ce"
   },
   "150": {
    "bytes": 232904,
@@ -746,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 111951316,
+ "siteBytes": 112844904,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -1915,6 +1915,90 @@
   "hushcrown-heights/approaches/heights-368-88.webp": {
    "bytes": 36512,
    "sha256": "10f7e5b0eb7eaf24cc54c1e0d5b0cffb687cef1733bfad2b2014a7d31d4f181a"
+  },
+  "hushcrown-heights/approaches/rim-160-32.webp": {
+   "bytes": 3060,
+   "sha256": "6648c0239a0daad15bfdb173e0f646800a5f0044504599aaad52a314a3595427"
+  },
+  "hushcrown-heights/approaches/rim-160-40.webp": {
+   "bytes": 32590,
+   "sha256": "2404a8ad5b98b2028ca4b6ae810cb27b9dbdf9bf817e43c81b8316798ca3d54d"
+  },
+  "hushcrown-heights/approaches/rim-160-48.webp": {
+   "bytes": 30684,
+   "sha256": "ee6db4d351ecdff1bdcb25407e4911dc4a8d5cd0208847d21e7e8f133a249988"
+  },
+  "hushcrown-heights/approaches/rim-160-56.webp": {
+   "bytes": 4684,
+   "sha256": "5e35d7688d8dfa1aa689735fd96a2d6be25baf63df9dd13d356c24d3dfb6b3dd"
+  },
+  "hushcrown-heights/approaches/rim-168-32.webp": {
+   "bytes": 55308,
+   "sha256": "3a1b7beed391ca3a04650b79b4d6a7c1b0a58afc2777ff0118f2c503544bb8e9"
+  },
+  "hushcrown-heights/approaches/rim-168-40.webp": {
+   "bytes": 38668,
+   "sha256": "92e0ff4fe85ca3903a698680ccefb07463e171adfe53ae89d2738c739df71590"
+  },
+  "hushcrown-heights/approaches/rim-168-44.webp": {
+   "bytes": 32362,
+   "sha256": "f6ea198812b01c177759af1345d319458c5b62fe059584be85b693a8dec80112"
+  },
+  "hushcrown-heights/approaches/rim-168-48.webp": {
+   "bytes": 108940,
+   "sha256": "b2e6243f8c1364b48568edccbeeecf1dcc08c01324b7841e15383703db7ccf44"
+  },
+  "hushcrown-heights/approaches/rim-168-56.webp": {
+   "bytes": 9928,
+   "sha256": "491d494b2292811a4ae08cec4d8e6db198d4a57890b16ca46bd04e99b2c1f5b1"
+  },
+  "hushcrown-heights/approaches/rim-172-40.webp": {
+   "bytes": 38932,
+   "sha256": "f474a7775f12c0b5b59a3f8ce4588983f9089ecd80937a97afe2e72026b9e58a"
+  },
+  "hushcrown-heights/approaches/rim-172-44.webp": {
+   "bytes": 24386,
+   "sha256": "5aa67b73f2b466771f709100071c183a869378d6d79bf7dffc02fe1966067de5"
+  },
+  "hushcrown-heights/approaches/rim-176-32.webp": {
+   "bytes": 64872,
+   "sha256": "75e320a39ccf21aa844de6bb1c8d9d05a2fbfd75b44a57232897e9a6b1759f9d"
+  },
+  "hushcrown-heights/approaches/rim-176-40.webp": {
+   "bytes": 74552,
+   "sha256": "2707c6ad6834ca02a2cd747e4540c8faeb894ffac664b6871c9affa3a8751ac3"
+  },
+  "hushcrown-heights/approaches/rim-184-32.webp": {
+   "bytes": 25858,
+   "sha256": "e88f216f63c5af058f277cb2b78d82dd7042abc47af2f229aa75dfb724e147b1"
+  },
+  "hushcrown-heights/approaches/rim-184-40.webp": {
+   "bytes": 28092,
+   "sha256": "b0477e46414388af199d33eacf9d83287cb791cb5a82fa3adf990c6ffcd595f6"
+  },
+  "hushcrown-heights/approaches/rim-352-64.webp": {
+   "bytes": 117966,
+   "sha256": "0283973abe9c17d63e77c08d495fcb7afdce816ba5834e3ff364765094183424"
+  },
+  "hushcrown-heights/approaches/rim-352-72.webp": {
+   "bytes": 24602,
+   "sha256": "da03722943442586685445b274d820d32e7cbaff5120bb803d3d4ed00bc5dede"
+  },
+  "hushcrown-heights/approaches/rim-360-64.webp": {
+   "bytes": 116312,
+   "sha256": "3f620e744c143364323570fe1b04424f6a625850b6240950b0a4e9ccceb8d8f8"
+  },
+  "hushcrown-heights/approaches/rim-360-72.webp": {
+   "bytes": 25128,
+   "sha256": "cf83bc2a0f97921cae4515e8feefecbc8ccc725fd1ec631a39adc03846b9b851"
+  },
+  "hushcrown-heights/approaches/rim-368-64.webp": {
+   "bytes": 30276,
+   "sha256": "c9962784f28dfd36b90f3885375c3c44ea8b125cb648a88d5450d115f1f1b565"
+  },
+  "hushcrown-heights/approaches/rim-368-72.webp": {
+   "bytes": 6388,
+   "sha256": "a50132d5e5c7f0c322740e6b4075ea1c2488268143196eabc4541eecfc90c4a4"
   },
   "hushcrown-heights/interiors/bench-v1.webp": {
    "bytes": 240134,

@@ -21744,6 +21744,310 @@
      ]
     }
    ]
+  },
+  {
+   "imagePrefix": "hushcrown-heights/approaches/rim-",
+   "tiles": [
+    {
+     "x": 160,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/rim-160-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 160,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/rim-160-40.webp",
+     "cover": [
+      128,
+      128,
+      192,
+      192,
+      192,
+      192,
+      192,
+      192
+     ]
+    },
+    {
+     "x": 160,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/rim-160-48.webp",
+     "cover": [
+      192,
+      128,
+      128,
+      192,
+      192,
+      128,
+      192,
+      192
+     ]
+    },
+    {
+     "x": 160,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/rim-160-56.webp",
+     "cover": [
+      192,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 168,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/rim-168-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      124,
+      252,
+      252,
+      255
+     ]
+    },
+    {
+     "x": 168,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/rim-168-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 172,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/rim-172-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 168,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/rim-168-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 172,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/rim-172-44.webp",
+     "cover": [
+      3,
+      7,
+      7,
+      7
+     ]
+    },
+    {
+     "x": 168,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/rim-168-48.webp",
+     "cover": [
+      63,
+      63,
+      63,
+      63,
+      63,
+      63,
+      127,
+      127
+     ]
+    },
+    {
+     "x": 168,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/rim-168-56.webp",
+     "cover": [
+      33,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 176,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/rim-176-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      124,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 176,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/rim-176-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 184,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/rim-184-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7
+     ]
+    },
+    {
+     "x": 184,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/rim-184-40.webp",
+     "cover": [
+      7,
+      3,
+      3,
+      3,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 352,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/rim-352-64.webp",
+     "cover": [
+      0,
+      62,
+      254,
+      254,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 352,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/rim-352-72.webp",
+     "cover": [
+      254,
+      224,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 360,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/rim-360-64.webp",
+     "cover": [
+      0,
+      31,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 360,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/rim-360-72.webp",
+     "cover": [
+      255,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 368,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/rim-368-64.webp",
+     "cover": [
+      0,
+      0,
+      1,
+      3,
+      3,
+      3,
+      1,
+      1
+     ]
+    },
+    {
+     "x": 368,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/rim-368-72.webp",
+     "cover": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
   }
  ]
 }
