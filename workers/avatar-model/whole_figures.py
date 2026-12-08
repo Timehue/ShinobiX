@@ -207,6 +207,50 @@ def _cells(page, cols, rows):
     return [page.crop(((i % cols) * w, (i // cols) * h, (i % cols + 1) * w, (i // cols + 1) * h)) for i in range(cols * rows)]
 
 
+def _without_strays(cell):
+    """The cell with every piece that touches its edge apart from the figure cleared. A painted figure's boot or fist
+    can reach into the next cell of the sheet (2026-12-08: boot tips floated above the heads of the frames below).
+    A separate piece on the edge that is small next to everything painted in the cell is a neighbour's; the figure
+    itself, even where its own hand reaches the edge, is far larger and stays."""
+    from collections import deque
+    from PIL import ImageFilter
+
+    alpha = np.asarray(cell)[:, :, 3]
+    solid = alpha > SOLID
+    total = int(solid.sum())
+    if not total:
+        return cell
+    h, w = solid.shape
+    seen = np.zeros_like(solid)
+    strays = np.zeros_like(solid)
+    edge = [(y, x) for x in range(w) for y in (0, h - 1)] + [(y, x) for y in range(h) for x in (0, w - 1)]
+    for start in edge:
+        if not solid[start] or seen[start]:
+            continue
+        piece, queue = [], deque([start])
+        seen[start] = True
+        while queue:
+            y, x = queue.popleft()
+            piece.append((y, x))
+            for ny in (y - 1, y, y + 1):
+                for nx in (x - 1, x, x + 1):
+                    if 0 <= ny < h and 0 <= nx < w and solid[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        queue.append((ny, nx))
+        if len(piece) < total * .25:
+            ys, xs = zip(*piece)
+            strays[list(ys), list(xs)] = True
+    if not strays.any():
+        return cell
+    # The piece's soft edge goes with it.
+    grown = np.asarray(Image.fromarray(strays.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))) > 0
+    keep = solid & ~strays
+    near = np.asarray(Image.fromarray(keep.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
+    pixels = np.array(cell)
+    pixels[grown & ~near, 3] = 0
+    return Image.fromarray(pixels, "RGBA")
+
+
 def _figure(image):
     mask = np.asarray(image)[:, :, 3] > SOLID
     ys, xs = np.nonzero(mask)
@@ -222,7 +266,7 @@ def _figure(image):
 def registered(guide, painted, cols, rows):
     """Each painted cell moved onto its guide cell: one size for the whole sheet (the median height ratio), and each
     figure placed halfway between where its feet and where its head line up. None for a cell painted empty."""
-    guides, cells = _cells(guide, cols, rows), _cells(painted, cols, rows)
+    guides, cells = _cells(guide, cols, rows), [_without_strays(cell) for cell in _cells(painted, cols, rows)]
     found = [(_figure(g), _figure(c)) for g, c in zip(guides, cells)]
     pairs = [(a, b) for a, b in found if a and b]
     if not pairs:
@@ -331,10 +375,11 @@ def painter(directory, job, reserve, submit):
             if saved["operation"] != operation or sha256(painting.read_bytes()).hexdigest() != saved["painting"]:
                 raise ValueError("image-edit-replay-mismatch")
             return painting.read_bytes()
-        with (slot / "submitting").open("x") as marker:
-            marker.write(operation)
+        # The budget first: a painting it refuses leaves no marker, so the job's ledger never counts it as sent.
         if not reserve(operation):
             raise RuntimeError("image-edit-budget-unavailable")
+        with (slot / "submitting").open("x") as marker:
+            marker.write(operation)
         provider_id, result = submit(body, operation)
         billing = dict(operation=operation, requestId=provider_id, model=MODEL, size=f"{SIZE[0]}x{SIZE[1]}",
                        quality="high", usage=result.get("usage") if isinstance(result, dict) else None)
@@ -568,7 +613,8 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
         run = sheet(facing, "run", walk[2])
         if not run:
             return
-        staged = work / "pool" / facing
+        # Staged apart from the pool: the worker keeps its pool at work/pool (paint_sprite_style.whole_figure_pool).
+        staged = work / "staged" / facing
         try:
             for guide_png, layout, painting in (walk, run):
                 place(guide_png, layout, painting, guides / facing, staged)

@@ -100,6 +100,27 @@ class SheetTest(unittest.TestCase):
                 whole_figures.place(guide, layout, out.getvalue(), Path(root) / "e", Path(root) / "pool" / "e")
 
 
+class StrayTest(unittest.TestCase):
+    def test_a_neighbours_boot_on_the_edge_is_cleared_and_the_figure_kept(self):
+        cell = Image.new("RGBA", (120, 200))
+        draw = ImageDraw.Draw(cell)
+        draw.rectangle((40, 30, 80, 190), fill=(200, 200, 255, 255))   # the figure
+        draw.rectangle((70, 100, 119, 110), fill=(200, 200, 255, 255))  # its own fist reaching the edge
+        draw.ellipse((20, -6, 44, 8), fill=(30, 40, 90, 255))           # the boot of the figure above
+        clean = whole_figures._without_strays(cell)
+        alpha = clean.getchannel("A")
+        self.assertEqual(alpha.crop((20, 0, 45, 9)).getbbox(), None)
+        self.assertEqual(alpha.getpixel((60, 100)), 255)
+        self.assertEqual(alpha.getpixel((118, 105)), 255)
+
+    def test_an_empty_or_clean_cell_is_unchanged(self):
+        empty = Image.new("RGBA", (40, 40))
+        self.assertIs(whole_figures._without_strays(empty), empty)
+        cell = Image.new("RGBA", (40, 40))
+        ImageDraw.Draw(cell).rectangle((10, 10, 30, 30), fill=(1, 2, 3, 255))
+        self.assertIs(whole_figures._without_strays(cell), cell)
+
+
 class PainterTest(unittest.TestCase):
     def test_a_received_painting_replays_and_a_sent_one_is_never_sent_again(self):
         with TemporaryDirectory() as root:
@@ -163,7 +184,8 @@ class CheckTest(unittest.TestCase):
 
 class PoolTest(unittest.TestCase):
     def run_pool(self, verdicts, facings=whole_figures.FACINGS, fail=(), moderate=lambda painting: True):
-        """verdicts(sheet, attempt) -> refusal answer overrides; fail: sheets whose painting crashes."""
+        """verdicts(sheet, attempt) -> refusal answer overrides; fail: sheets whose painting crashes.
+        The worker's own layout: the pool is work/pool (paint_sprite_style.whole_figure_pool)."""
         root = TemporaryDirectory()
         self.addCleanup(root.cleanup)
         base = Path(root.name)
@@ -183,9 +205,10 @@ class PoolTest(unittest.TestCase):
         def check(painting, facing, kind):
             return dict(whole_figures.PASS, frames="x", **verdicts(f"{facing}-{kind}", attempts[f"{facing}-{kind}"]))
 
-        report = whole_figures.paint_pool(base / "guides", portrait.getvalue(), base / "work", base / "pool", paint, check,
+        pool = base / "work" / "pool"
+        report = whole_figures.paint_pool(base / "guides", portrait.getvalue(), base / "work", pool, paint, check,
                                           moderate, log=lambda _: None, threads=2)
-        return base / "pool", report, painted, attempts
+        return pool, report, painted, attempts
 
     def test_a_flagged_sheet_keeps_its_facing_on_the_rig_and_is_not_repainted(self):
         import threading
@@ -309,6 +332,8 @@ class BudgetTest(unittest.TestCase):
                                             "key", lambda _: None, max_edits=3)
             self.assertEqual(len(sent), 3)
             self.assertEqual(len(summary["edits"]), 3)
+            # Only the paintings sent leave a submitting marker (modal_sprite_worker settles the ledger by them).
+            self.assertEqual(len(list((base / "work" / "edits").glob("*/submitting"))), 3)
             for bad in (-1, whole_figures.MAX_EDITS + 1):
                 with self.assertRaises(ValueError):
                     whole_figures.run(base / "guides", b"", base / "w2", base / "p2", "job", "key", max_edits=bad)
