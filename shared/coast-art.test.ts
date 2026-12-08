@@ -76,7 +76,7 @@ test('Rebuilt coast border paintings cover each exit, bend and intervening tile'
         assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
         assert.ok(manifest.files[tile.image], tile.image);
     }
-    const roads = COAST_WORLD.space.roads.filter(r => Number(r.a.split(':')[0]) <= 138);
+    const roads = COAST_WORLD.space.roads.filter(r => Number(r.a.split(':')[0]) <= 140);
     assert.deepEqual([...borderBands.exits].sort(), roads.map(r => r.a).sort());
     for (const road of roads) {
         for (let i = 1; i < road.points.length; i++) {
