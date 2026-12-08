@@ -4,9 +4,9 @@
 
 1. Daily Explore keeps its existing server hit and rarity rolls and settles the tile. Once rarity is fixed, the sector's current weather favors matching elements within that rarity. The exact pet, trait, and sector are sealed against the Explore receipt.
 2. The discovery scene introduces the pet. The player chooses a carried companion and enters a one versus one Pet Showdown battle. A character with no pet borrows the Guild Fox for this fight.
-3. The battle shows the wild pet's HP, Resolve, trait, and a short behavior hint. Ordinary attacks lower HP and Resolve. Rest and Guard lower Resolve while exposing the player's companion to the wild pet's turn. The trait changes how quickly each action settles that pet.
-4. The player opens the binding panel, checks their seal stock and Resolve thresholds, selects a seal, and commits a capture attempt during the battle's command phase. Selecting a seal alone does not spend it. The battle controls lock during the binding ritual and result.
-5. The server consumes one seal and rolls capture. Success grants the pet with the trait shown in the encounter and normal roster or Sanctuary placement. Failure leaves the battle open. Defeating the wild pet or losing the fight ends the discovery without a pet.
+3. The battle shows the wild pet's HP, Resolve, trait, and a short behavior hint. Ordinary attacks lower HP, which is what makes a seal hold. Rest, Guard and landed hits also lower Resolve, which adds a small calming bonus. The trait changes how quickly each action calms that pet.
+4. The player opens the binding panel, checks their seal stock and each seal's current bind chance, selects a seal, and commits a capture attempt during the battle's command phase. Selecting a seal alone does not spend it. The battle controls lock during the binding ritual and result.
+5. The server consumes one seal and rolls capture. Success grants the pet with the trait shown in the encounter and normal roster or Sanctuary placement. Failure leaves the battle open and adds +5 to the next seal's chance in that fight. Defeating the wild pet or losing the fight ends the discovery without a pet.
 6. The world map or Sunscar Caravan resumes after the server resolves the encounter. The Explore receipt remains recoverable across refreshes.
 
 ## Screen layout
@@ -15,27 +15,46 @@
 | --- | --- |
 | Discovery card | Wild pet portrait, rarity, short rules, companion selector, Face and Leave actions |
 | 3D battle | Existing Showdown arena, pet models, turn playback, HP, attacks, Guard and Rest |
-| Collapsible binding panel | Wild HP and Resolve meters, five seal icons, owned counts, eligibility, opportunity bands, bind action |
-| First encounter guide | Two short steps teaching HP, Resolve, the gifted Reinforced Seal, and the guaranteed first bind |
+| Collapsible binding panel | Wild HP and Resolve meters, bonus chips (afflicted, calmed, failed seals), five seal icons with owned counts and live bind chance, bind action |
+| First encounter guide | Two short steps teaching that weakening drives the odds, the gifted Reinforced Seal, and the guaranteed first bind |
 | Result | The wild pet is drawn through a binding beam into the chosen seal, followed by a fracture or bond reveal, captured pet name and trait |
 
-The binding panel opens for the first lesson and starts collapsed for later encounters. The collapsed control continues to show the current Resolve. Motion is reduced when the player's OS requests it.
+The binding panel opens for the first lesson and starts collapsed for later encounters. The collapsed control shows the best bind chance among owned seals. Motion is reduced when the player's OS requests it.
 
 ## Acquisition and initial tuning
 
-| Seal | Source | Cost or drop | Max Resolve | Bonus |
-| --- | --- | --- | ---: | ---: |
-| Worn | Village shop | 80 ryo | 20% | +0 |
-| Reinforced | New character gift; village shop | One gifted; 240 ryo thereafter | 35% | +8 |
-| Tempered | Ancient Chests found through Explore | 4% of chest rolls, carved from the treat band | 50% | +16 |
-| Master | Crafter | Level 30, 450 craft points | 65% | +25 |
-| Ancient | Grand Marketplace | 15 Fate Shards | 80% | +30 |
+| Seal | Source | Cost or drop | Strength |
+| --- | --- | --- | ---: |
+| Worn | Village shop | 80 ryo | ×1.0 |
+| Reinforced | New character gift; village shop | One gifted; 240 ryo thereafter | ×1.3 |
+| Tempered | Ancient Chests found through Explore | 4% of chest rolls, carved from the treat band | ×1.6 |
+| Master | Crafter | Level 30, 450 craft points | ×2.0 |
+| Ancient | Grand Marketplace | 15 Fate Shards | ×2.5 |
 
 All seals are counted stacks with a 99 item shop carry cap. Tempered and Master have no direct shop purchase path.
 
-Normal capture chance starts from species rarity (standard 32, rare 24, legendary 18, mythic 12), then adds a Resolve advantage, an HP advantage, the seal bonus, and future capped status and progression modifiers. The live result is clamped to 5–95%. The client receives an opportunity label rather than exact odds. The server logs the roll context for tuning without accepting any client supplied combat value.
+Since 2026-12 the capture chance is driven by how weakened the pet is and how strong the seal is, not by how many rounds have passed:
 
-The first wild bind starts at 35% Resolve with the gifted Reinforced Seal selected and resolves at 100% success. If the player leaves or loses that discovery, the guided guarantee remains available on their next unresolved wild encounter. This avoids losing the onboarding promise through a disconnect or an accidental departure. The guarantee ends with the first successful wild capture.
+`chance = rarity base × (1 − 0.7 × HP%) × seal strength + afflicted + calmed + failed seals`
+
+- Rarity base: standard 40, rare 28, legendary 18, mythic 12.
+- Afflicted: +10 while the wild pet has stun, freeze, confuse, burn, dot, wound, slow, movelock, debuff or mark.
+- Calmed: +1 for each 10 Resolve lost, up to +10.
+- Failed seals: +5 for each failed seal in this fight, up to +25.
+- Any seal can be thrown at any time. A knocked-out pet cannot be bound. The result is clamped to 5–95%.
+
+| Pet and seal (no bonuses) | Full HP | 50% | 25% | 10% |
+| --- | ---: | ---: | ---: | ---: |
+| Standard, Worn | 12% | 26% | 33% | 37% |
+| Standard, Tempered | 19% | 42% | 53% | 60% |
+| Standard, Ancient | 30% | 65% | 83% | 93% |
+| Rare, Ancient | 21% | 46% | 58% | 65% |
+| Legendary, Ancient | 14% | 29% | 37% | 42% |
+| Mythic, Ancient | 9% | 20% | 25% | 28% |
+
+The client receives each seal's exact chance and an opportunity label; the server computes both and the roll uses the same number. The server logs the roll context for tuning without accepting any client supplied combat value.
+
+The first wild bind starts with the gifted Reinforced Seal selected and resolves at 100% success. If the player leaves or loses that discovery, the guided guarantee remains available on their next unresolved wild encounter. This avoids losing the onboarding promise through a disconnect or an accidental departure. The guarantee ends with the first successful wild capture.
 
 The Explore roll yields a wild pet on 4% of searches (2.8% standard, 0.85% rare, 0.25% legendary, 0.1% mythic). The 2026-11 owner rebalance cut the hit rate from 5.9%, halved mythic and legendary per search, and moved the freed 1.9 points to the Ancient Chest. The existing 150 daily search limit is unchanged. The tutorial guarantee applies only to binding after a pet has appeared.
 
@@ -54,7 +73,7 @@ The wild pet rolls its ordinary trait when discovered, shows it before and durin
 | Lucky | Time any useful action | Every third successful action removes 8 extra |
 | Battleborn | Land attacks | Rest and Guard remove 12; a landed attack gains 10 extra |
 
-These values affect when a seal becomes usable, not the capture chance formula. The first encounter still starts at 35 Resolve and binds at 100% with its gifted Reinforced Seal. A separate track or clue chain can follow later if Explore gains persistent search steps; the current weather forecast already provides a world condition players can plan around.
+These values feed the calming bonus (at most +10). The first encounter still binds at 100% with its gifted Reinforced Seal. A separate track or clue chain can follow later if Explore gains persistent search steps; the current weather forecast already provides a world condition players can plan around.
 
 ## Tracker trails
 
@@ -70,8 +89,8 @@ The final sector calls `encounter-start` with the trail id. That roll is **guara
 ## Implementation ownership
 
 - `api/pet/encounter-start.ts` owns Explore's encounter RNG and its durable token.
-- `api/pet/wild-binding.ts` verifies the settled Explore or Caravan proof, starts one sealed battle, advances the existing Showdown engine, tracks Resolve, checks seal ownership, consumes seals, and settles capture under the player save lock.
-- `shared/wild-binding.ts` holds thresholds, chance tuning and chest drop probability.
+- `api/pet/wild-binding.ts` verifies the settled Explore or Caravan proof, starts one sealed battle, advances the existing Showdown engine, tracks Resolve and failed seals, checks seal ownership, consumes seals, and settles capture under the player save lock.
+- `shared/wild-binding.ts` holds seal strengths, chance tuning and chest drop probability.
 - `shared/sector-weather.ts` supplies the server's live weather and elemental matchups; `api/pet/_encounter.ts` applies weights after the rarity roll and seals the trait.
 - `api/world/_chest.ts`, `api/shop/_settlement.ts`, and `api/craft/_forge.ts` own acquisition. The generated item catalog follows `starter-items.ts`.
 - `WildPetBinding.tsx` presents server state and animation. It never calculates capture odds or awards a pet.
@@ -79,11 +98,11 @@ The final sector calls `encounter-start` with the trail id. That roll is **guara
 
 ## Verification and next balance pass
 
-The focused tests cover first save gifts, no pet loaner battles, locked thresholds, a guaranteed first capture, repeat request idempotency, chest drops, shop currency and stacking, crafting, and the client receipt path. The Caravan integration test covers a real wild battle, capture, and replayed return after a lost response. Desktop and mobile Chromium playtests cover the first lesson and capture reveal; repeated unmounts also check WebGL retirement and idle work. The server and client production builds, distribution verification, and size gate pass locally. After live data exists, review encounter completion rate, average turns to eligibility, seal use by rarity, failure rate by seal, and time to first companion before changing the central tuning table.
+The focused tests cover first save gifts, no pet loaner battles, the published odds table, a guaranteed first capture, repeat request idempotency, chest drops, shop currency and stacking, crafting, and the client receipt path. The Caravan integration test covers a real wild battle, capture, and replayed return after a lost response. Desktop and mobile Chromium playtests cover the first lesson and capture reveal; repeated unmounts also check WebGL retirement and idle work. The server and client production builds, distribution verification, and size gate pass locally. After live data exists, review encounter completion rate, HP at the moment of each seal, seal use by rarity, failure rate by seal, and time to first companion before changing the central tuning table.
 
 ## Rollout plan
 
 1. **Feature integration — complete:** Register the battle endpoint, wire settled Explore and Caravan discoveries, and add all five seals to the catalog, economy, inventory, and shops.
 2. **Player presentation — complete:** Add the discovery card, carried companion selection, existing 3D Showdown arena, responsive seal panel, first encounter guide, seal art, and binding result animation.
 3. **Release gate — local checks complete, staging pending:** On staging, complete one real Explore discovery through a capture, open an Ancient Chest, purchase an Ancient Seal with Fate Shards, and verify the resulting save after refresh.
-4. **Live tuning:** Review capture and acquisition telemetry after launch. Adjust the centralized Resolve thresholds, chance values, chest rate, and currency price only after seeing player outcomes.
+4. **Live tuning:** Review capture and acquisition telemetry after launch. Adjust the centralized seal strengths, chance values, chest rate, and currency price only after seeing player outcomes.

@@ -443,7 +443,7 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         assert.equal((stored.pets as unknown[]).length, 1, 'the captured pet becomes the first owned companion');
     });
 
-    it('rejects capture above the seal threshold without spending it', async () => {
+    it('lets a seal be thrown at full HP at low odds, spends it, and raises the next seal after a failure', async () => {
         const save = await kv.get<Record<string, unknown>>(`save:${player}`);
         await kv.set(`save:${player}`, { ...save, character: {
             ...(save?.character as Record<string, unknown>),
@@ -451,11 +451,24 @@ describe('server-authoritative wild binding', { concurrency: false }, () => {
         } });
         const start = await post(wildHandler, { action: 'start', petId: 'owned-fox-001' });
         assert.equal(start.status, 200);
-        assert.equal((start.body.wild as Record<string, unknown>).resolvePercent, 100);
+        const wild = start.body.wild as Record<string, unknown>;
+        assert.equal(wild.hpPercent, 100);
+        const reinforced = (wild.seals as Array<Record<string, unknown>>).find((seal) => seal.id === 'beast-seal-reinforced');
+        // Standard pet at full HP: 40 × 0.30 × 1.3 = 15.6.
+        assert.equal(reinforced?.chance, 16);
+        assert.equal(reinforced?.available, true);
         const attempt = await post(wildHandler, { action: 'capture', sealId: 'beast-seal-reinforced', attemptId: 'earlybindattempt001' });
-        assert.equal(attempt.status, 409);
+        assert.equal(attempt.status, 200);
+        const capture = attempt.body.capture as Record<string, unknown>;
+        assert.equal(capture.chance, 16, 'the roll uses the same price the panel showed');
         const saved = (await kv.get<Record<string, unknown>>(`save:${player}`))?.character as Record<string, unknown>;
-        assert.deepEqual(saved.itemStacks, [{ itemId: 'beast-seal-reinforced', count: 1 }]);
+        assert.deepEqual(saved.itemStacks, [], 'one seal is spent whether the bind holds or not');
+        if (!capture.success) {
+            const after = attempt.body.wild as Record<string, unknown>;
+            assert.equal(after.failedAttempts, 1);
+            const next = (after.seals as Array<Record<string, unknown>>).find((seal) => seal.id === 'beast-seal-reinforced');
+            assert.equal(next?.chance, 21);
+        }
     });
 
     it('advances the existing battle engine and lowers Resolve without granting a pet', async () => {

@@ -339,7 +339,7 @@ function ShopBase({
                                         )}
 
                                         <small>{wildBindingSeal(item.id)
-                                            ? `Wild binding · ≤${wildBindingSeal(item.id)!.resolveThreshold}% Resolve`
+                                            ? `Wild binding · ×${wildBindingSeal(item.id)!.power} odds`
                                             : isShopConsumable(item) ? "Consumable" : equipmentSlotLabel(item.slot)}</small>
 
                                         {levelLocked
@@ -400,8 +400,8 @@ function ShopBase({
                                     <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost, selectedItem.id)} {currencyLabel}</p>
                                 </div> : wildBindingSeal(selectedItem.id) ? <div className="item-popup-detail-grid">
                                     <p><strong>Use:</strong> Bind a wild pet during an Explore or Caravan encounter</p>
-                                    <p><strong>Resolve required:</strong> {wildBindingSeal(selectedItem.id)!.resolveThreshold}% or lower</p>
-                                    <p><strong>Binding bonus:</strong> +{wildBindingSeal(selectedItem.id)!.captureBonus} chance points</p>
+                                    <p><strong>Seal strength:</strong> ×{wildBindingSeal(selectedItem.id)!.power} binding odds</p>
+                                    <p><strong>Best used:</strong> After you weaken the pet. Its odds rise as its HP falls.</p>
                                     <p><strong>Owned:</strong> {bagCount(selectedItem.id)} / {consumableHoldCap(selectedItem)}</p>
                                     <p><strong>Consumed:</strong> One per attempt</p>
                                     <p><strong>Shop Price:</strong> {currencyIcon} {getShopCost(selectedItem.cost)} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${selectedItem.cost})` : ""}</p>
