@@ -12,7 +12,9 @@ import { warmShowdownModels } from '../lib/pet-model-preload';
 import { activeCarriedPets } from '../lib/entitlements';
 import { petHaptic, playPetSfx } from '../lib/pet-sfx';
 import { declineWildPetEncounter } from '../lib/wild-pet-encounter-api';
-import { wildTraitHint } from '../../../shared/wild-binding';
+import {
+    wildTraitHint, WILD_BINDING_FAILED_ATTEMPT_BONUS, WILD_BINDING_FAILED_ATTEMPT_MAX, WILD_BINDING_TRUST_MAX,
+} from '../../../shared/wild-binding';
 import {
     captureWildPet, forfeitWildBattle, startWildBattle, turnWildBattle,
     type WildBindingView,
@@ -59,6 +61,10 @@ function WildPetBindingView({
     const effectTimers = useRef<number[]>([]);
     const resultRef = useRef<HTMLDivElement>(null);
     const available = wild?.seals.find((seal) => seal.id === selectedSeal);
+    const bestChance = Math.max(0, ...(wild?.seals ?? []).filter((seal) => seal.available).map((seal) => seal.chance));
+    // Display only: the server's per-seal chance already includes these.
+    const calmBonus = Math.min(WILD_BINDING_TRUST_MAX, Math.floor((100 - (wild?.resolvePercent ?? 100)) / 10));
+    const failedBonus = Math.min(WILD_BINDING_FAILED_ATTEMPT_MAX, (wild?.failedAttempts ?? 0) * WILD_BINDING_FAILED_ATTEMPT_BONUS);
     const cardArt = petCardImage(pet, sharedImages);
     const battlePets = useMemo(() => [...roster, ...(wild?.loanerPet ? [wild.loanerPet] : [])],
         [roster, wild?.loanerPet]);
@@ -186,7 +192,7 @@ function WildPetBindingView({
             <div className="wild-binding-intro-copy">
                 <p className="wild-binding-eyebrow">WILD COMPANION ENCOUNTER</p>
                 <h2>{pet.name}</h2>
-                <p className="wild-binding-intro-lead">A wild {pet.rarity} companion blocks the trail. Face it, lower its Resolve, then commit a Beast Seal before its HP reaches zero.</p>
+                <p className="wild-binding-intro-lead">A wild {pet.rarity} companion blocks the trail. Face it and wear it down, then commit a Beast Seal before its HP reaches zero. The weaker it is, the better a seal holds.</p>
                 {pet.trait && wildTraitHint(pet.trait) && <p className="wild-binding-intro-trait"><span>FIELD CLUE · {pet.trait}</span>{wildTraitHint(pet.trait)}</p>}
                 {roster.length > 0 ? <>
                     <label htmlFor="wild-binding-companion">Your companion</label>
@@ -223,9 +229,9 @@ function WildPetBindingView({
         {!captureResolved && <button type="button" className="wild-binding-toggle" onClick={() => setOpen((value) => !value)}
             aria-expanded={open} aria-controls="wild-binding-panel">
             <img src="/items/beast-seal-reinforced.webp" alt="" />
-            <span>{open ? 'Hide seals' : `Bind · ${wild.resolvePercent}% Resolve`}</span>
+            <span>{open ? 'Hide seals' : bestChance > 0 ? `Bind · best ${bestChance}%` : 'Bind · no seal'}</span>
         </button>}
-        {/* The capture reply spends the seal, so this panel would read "Lower Resolve" behind the result. */}
+        {/* The capture reply spends the seal, so this panel would read "No seal" behind the result. */}
         {open && !captureResolved && <div id="wild-binding-panel" className="wild-binding-panel">
             <div className="wild-binding-panel-head">
                 <span className="wild-binding-panel-crest" aria-hidden="true">✦</span>
@@ -239,11 +245,16 @@ function WildPetBindingView({
                 <label htmlFor="wild-resolve-meter">RESOLVE <b>{wild.resolvePercent}%</b></label>
                 <meter id="wild-resolve-meter" min={0} max={100} value={wild.resolvePercent} />
             </div>
+            {!wild.tutorial && <ul className="wild-binding-bonuses" aria-label="Binding bonuses">
+                <li className={wild.statusBonus ? 'is-on' : ''}>Afflicted {wild.statusBonus ? '+10' : '—'}</li>
+                <li className={calmBonus > 0 ? 'is-on' : ''}>Calmed {calmBonus > 0 ? `+${calmBonus}` : '—'}</li>
+                <li className={failedBonus > 0 ? 'is-on' : ''}>Failed seals {failedBonus > 0 ? `+${failedBonus}` : '—'}</li>
+            </ul>}
             {wild.tutorial && tutorialStep < 2 && <div className="wild-binding-tutorial" role="status">
                 <span>FIRST ENCOUNTER · {tutorialStep + 1}/2</span>
                 <p>{tutorialStep === 0
-                    ? 'HP measures its strength. Resolve measures resistance to a seal. Rest and Guard steady the creature; attacks also lower Resolve. A defeated pet cannot be bound.'
-                    : 'Your gifted Reinforced Seal works at 35% Resolve or lower. The first binding is guaranteed. Select that seal, then activate it.'}</p>
+                    ? 'A seal holds better the lower the pet\'s HP is, and a stronger seal holds better still. Stuns, burns and slows help too, and so does calming it with Rest or Guard. A defeated pet cannot be bound.'
+                    : 'Your first binding is guaranteed. Select the gifted Reinforced Seal, then activate it.'}</p>
                 <button type="button" onClick={() => setTutorialStep((step) => step + 1)}>Continue</button>
             </div>}
             <div className="wild-binding-seal-heading"><span>CHOOSE A BEAST SEAL</span><small>{wild.seals.filter((seal) => seal.count > 0).length} IN PACK</small></div>
@@ -254,21 +265,21 @@ function WildPetBindingView({
                     disabled={busy || battleEnded || captureStage !== 'idle'}
                     aria-pressed={selectedSeal === seal.id}>
                     <img src={`/items/${seal.id}.webp`} alt="" />
-                    <span><b>{seal.name.replace(' Beast Seal', '')}</b><small>Bind at {seal.resolveThreshold}% Resolve or less</small></span>
+                    <span><b>{seal.name.replace(' Beast Seal', '')}</b><small>{seal.chance}% to bind · ×{seal.power} strength</small></span>
                     <em>{seal.count > 0 ? `×${seal.count}` : '—'}</em>
-                    {!seal.available && <i>{seal.count < 1 ? 'EMPTY' : 'RESOLVE'}</i>}
+                    {!seal.available && seal.count < 1 && <i>EMPTY</i>}
                 </button>)}
             </div>
             <div className="wild-binding-action-dock">
                 <div className={`wild-binding-readiness${battleReady && available?.available ? ' is-ready' : ''}`} role="status">
-                    <span>{!battleReady ? 'BATTLE IN MOTION' : available?.available ? 'SEAL READY' : available?.count ? 'LOWER RESOLVE' : 'NO SEAL IN PACK'}</span>
-                    <strong>{!battleReady ? 'Wait for your next command' : available?.available ? available.opportunity : available?.count ? `Needs ${available.resolveThreshold}% Resolve or less` : 'Select an owned seal'}</strong>
+                    <span>{!battleReady ? 'BATTLE IN MOTION' : available?.available ? 'SEAL READY' : available?.count ? 'CANNOT BIND' : 'NO SEAL IN PACK'}</span>
+                    <strong>{!battleReady ? 'Wait for your next command' : available?.available ? `${available.chance}% · ${available.opportunity}` : available?.count ? 'The pet can no longer be bound' : 'Select an owned seal'}</strong>
                 </div>
                 <button type="button" className="wild-binding-primary wild-binding-capture"
                     disabled={!battleReady || !available?.available || busy || battleEnded || captureStage !== 'idle' || (wild.tutorial && tutorialStep < 2)}
                     onClick={() => void attemptCapture()}>
                     <img src={`/items/${selectedSeal}.webp`} alt="" />
-                    <span>{busy ? 'Activating seal…' : available?.available ? `Bind with ${available.name}` : available?.count ? 'Lower Resolve to bind' : 'No seal available'}</span>
+                    <span>{busy ? 'Activating seal…' : available?.available ? `Bind with ${available.name}` : available?.count ? 'Cannot bind' : 'No seal available'}</span>
                 </button>
             </div>
             <p className="wild-binding-footnote">The seal is spent on activation. If the bind fails, the fight continues.</p>

@@ -3546,10 +3546,6 @@
         "valuePx": 620,
         "occurrences": [
           {
-            "source": "shinobij.client/src/components/LiveServiceNotice.css",
-            "line": 6
-          },
-          {
             "source": "shinobij.client/src/components/underground-sector.css",
             "line": 75
           },
@@ -3974,7 +3970,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/components/WildPetBinding.css",
-            "line": 69
+            "line": 72
           },
           {
             "source": "shinobij.client/src/components/WildPetBindingCinematic.css",
