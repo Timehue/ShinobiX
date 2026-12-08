@@ -202,6 +202,8 @@ export async function admitModelJob(owner: string, token: string, idempotencyKey
             masterSha256:read.masterSha256,path:read.path,summary:read.summary,revision:read.revision,
             kitVersion:read.kitVersion,pipelineVersion:read.pipelineVersion,reserved,
             recognition:{...policy.recognition!,nonce:randomBytes(32).toString('hex')},
+            // One run style, the athletic A, with painted whole figures (owner, 2026-12-08). See _dispatch.ts runStyles.
+            runStyles:['A'],
             ...(read.paintCostume ? {paintCostume:true} : {}),
             entitlement:{source:save?.character?.patreon?.source??'subscription',tier:save?.character?.patreon?.tier??null}};
         if (read.expiresAt<=Date.now()) return {error:'read-expired'};

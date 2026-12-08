@@ -67,6 +67,33 @@ class StageDispatchTest(unittest.TestCase):
         self.assertEqual(self.tick(), {"status":"unknown"})
         self.function.spawn.assert_called_once()
 
+    def test_a_one_style_render_takes_its_portrait_for_whole_figures(self):
+        portrait = b"saved portrait"
+        master = json.dumps({"fit": {"sourceSha256": sha256(portrait).hexdigest(),
+                                     "sheetSha256": sha256(b"fitted sheet").hexdigest()}}).encode()
+        self.request.update(sourceSha256=sha256(portrait).hexdigest(), masterSha256=sha256(master).hexdigest(),
+                            descriptor=base64.b64encode(master).decode(), portrait=base64.b64encode(portrait).decode())
+        self.assertEqual(self.tick(), {"status": "pending", "callId": "fc-stageA"})
+        self.assertEqual(self.function.spawn.call_args.kwargs, {"portrait": portrait})
+
+    def test_a_whole_figure_portrait_must_be_the_jobs_and_style_a(self):
+        self.request["portrait"] = base64.b64encode(b"someone else").decode()
+        with self.assertRaisesRegex(ValueError, "invalid-figure-portrait"):
+            self.tick()
+        portrait = b"saved portrait"
+        master = json.dumps({"fit": {"sourceSha256": sha256(portrait).hexdigest(),
+                                     "sheetSha256": sha256(b"fitted sheet").hexdigest()}}).encode()
+        self.request.update(stage="B", sourceSha256=sha256(portrait).hexdigest(), masterSha256=sha256(master).hexdigest(),
+                            descriptor=base64.b64encode(master).decode(), portrait=base64.b64encode(portrait).decode())
+        with self.assertRaisesRegex(ValueError, "invalid-figure-portrait"):
+            self.tick()
+        self.assertFalse(self.ledger)
+        self.function.spawn.assert_not_called()
+
+    def test_a_style_without_a_portrait_spawns_exactly_as_before(self):
+        self.tick()
+        self.assertEqual(self.function.spawn.call_args.kwargs, {})
+
     def test_different_sheet_cannot_reserve_or_submit_work(self):
         self.request["sheet"] = base64.b64encode(b"different art").decode()
         with self.assertRaisesRegex(ValueError, "invalid-sheet"):
@@ -162,6 +189,26 @@ class StageDispatchTest(unittest.TestCase):
             input_call.get.side_effect = list(stages.values())
             self.assertIs(service.finish_styles.local(*args), deliver.return_value)
             deliver.assert_called_once_with(*args[:3], styles=stages)
+
+    def test_a_one_style_job_assembles_style_a_alone(self):
+        import modal
+        with patch.dict("os.environ", SPRITE_PAINTED_COSTUMES="1"), patch.object(modal, "is_local", return_value=False):
+            import modal_sprite_worker as service
+        master = self.request["masterSha256"]
+        receipt = dict(style="A", master=master, movement="9"*64, portrait=self.request["sourceSha256"])
+        stage = {"receipt": receipt, "archive": b"staged"}
+        input_call = Mock()
+        args = (self.request["assetId"], base64.b64decode(self.request["descriptor"]), master, {"A": "fc-inputA"}, 1, "9"*64)
+        with (patch.object(service, "acknowledge_movement"), patch.object(service, "deliver") as deliver,
+              patch.object(modal.FunctionCall, "from_id", return_value=input_call)):
+            input_call.get.side_effect = [stage]
+            self.assertIs(service.finish_styles.local(*args), deliver.return_value)
+            deliver.assert_called_once_with(*args[:3], styles={"A": stage})
+            # Two of three styles is neither a one-style job nor a complete older one.
+            with self.assertRaisesRegex(ValueError, "invalid-style-calls"):
+                service.finish_styles.local(*args[:3], {"A": "fc-inputA", "B": "fc-inputB"}, 1, "9"*64)
+            with self.assertRaisesRegex(ValueError, "invalid-style-calls"):
+                service.finish_styles.local(*args[:3], {"B": "fc-inputB"}, 1, "9"*64)
 
     def test_paint_claim_recovers_the_same_costume_and_rejects_other_jobs(self):
         raw, sheet = b"account portrait", b"painted costume"

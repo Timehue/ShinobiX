@@ -1,13 +1,14 @@
 """Encode a privately audited movement archive for an admitted game's asset ID."""
 import argparse
 from contextlib import redirect_stdout
+import copy
 from hashlib import file_digest, sha256
 from io import BytesIO
 import json
 from pathlib import Path
 import re
 import sys
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from browser_motion import BATTLE_SPRITE_BYTES, browser_motion_objects, checked_style_battle_sprite
 
@@ -22,15 +23,51 @@ def read_rendered_battle_sprite(directory, receipt):
     return checked_style_battle_sprite("A", receipt.get("battleSpriteSha256"), data)
 
 
+def combine_one_style(first, destination, add_preview):
+    """A model with one run style (owner, 2026-12-08: the athletic A). The release's combine() wants three different
+    sprints, so this packs A alone and lets its banks stand for B and C: every manifest, tier and client still finds
+    the three styles it reads, and they share A's pages, so nothing is stored twice."""
+    with ZipFile(first) as archive:
+        model = json.loads(archive.read("roster-study.json"))
+        if model.get("sprintStyle") != "A" or len(model["banks"]) != 8 or "styleBBanks" in model or "styleCBanks" in model:
+            raise ValueError("invalid-sprint-bank")
+        with ZipFile(destination, "x", compression=ZIP_STORED) as bundle:
+            copied = {}
+            for bank in model["banks"]:
+                for clip in bank.values():
+                    name = clip["file"]
+                    if Path(name).name != name:
+                        raise ValueError("non-flat-atlas-name")
+                    if name not in copied:
+                        data = archive.read(name)
+                        if sha256(data).hexdigest() != clip["sha256"]:
+                            raise ValueError("atlas-checksum")
+                        bundle.writestr(name, data)
+                        copied[name] = clip["sha256"]
+                    if copied[name] != clip["sha256"]:
+                        raise ValueError("atlas-collision")
+            model["styleBBanks"] = copy.deepcopy(model["banks"])
+            model["styleCBanks"] = copy.deepcopy(model["banks"])
+            bundle.writestr("roster-study.json", json.dumps(model, separators=(",", ":")).encode(),
+                            compress_type=ZIP_DEFLATED, compresslevel=9)
+            add_preview(bundle, model)
+    with ZipFile(destination) as bundle:
+        if bundle.testzip():
+            raise ValueError("invalid-movement-zip")
+
+
 def combine_styles(entry, directory, master_digest, archive):
+    """Assemble the rendered styles in directory: A, B and C, or A alone for a one-style model."""
     sys.path.append(str(entry.resolve(strict=True).parent))
     from audit_upload_brake_pages import main as audit_braking
     from audit_upload_pivots import audit as audit_turns
+    from portable_player import add_preview
     from run_style_package import combine
 
     revision = None
     receipts = {}
-    for style in "ABC":
+    styles = "ABC" if any((directory / (style + ".json")).exists() for style in "BC") else "A"
+    for style in styles:
         receipt = json.loads((directory / (style + ".json")).read_bytes())
         with (directory / (style + ".zip")).open("rb") as handle:
             checksum = file_digest(handle, "sha256").hexdigest()
@@ -55,7 +92,10 @@ def combine_styles(entry, directory, master_digest, archive):
                 braking != receipt["checks"]["releases"]):
             raise ValueError("movement-style-audit")
     battle_sprite = read_rendered_battle_sprite(directory, receipts["A"])
-    combine(directory / "A.zip", directory / "B.zip", archive, directory / "C.zip")
+    if styles == "A":
+        combine_one_style(directory / "A.zip", archive, add_preview)
+    else:
+        combine(directory / "A.zip", directory / "B.zip", archive, directory / "C.zip")
     with archive.open("rb") as handle:
         return file_digest(handle, "sha256").hexdigest(), battle_sprite
 

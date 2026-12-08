@@ -351,3 +351,52 @@ test('cancellation during submission preserves the late call ID for provider bil
     assert.deepEqual(await kv.get(prefix+'budget:modal:cancel'),{spentMicros:300,reservedMicros:0});
     assert.deepEqual(await kv.get(prefix+'dispatch'),[]);
 });
+
+// One run style, the athletic A (owner, 2026-12-08): a new job renders A alone, painted from the portrait,
+// and never starts B or C. An older job without the marker keeps all three (the tests above).
+test('a one-style job renders the athletic style alone from the portrait and assembles it',async()=>{
+    process.env.NODE_ENV='test';
+    process.env.SHINOBIX_QA_MEMORY_KV='1';
+    const {advanceSpriteJob}=await import('./_dispatch.js');
+    const {kv}=await import('../_storage.js');
+    const {ensureModelOwner}=await import('./_owner.js');
+    const prefix='avatar-model:', id='one-style-job', slug='one-style-pilot';
+    await kv.set('save:'+slug,{character:{name:slug}});
+    const identity=await ensureModelOwner(slug);assert.ok(identity.ok);
+    const key=prefix+'job:'+id, assetId='2'.repeat(32), source='1'.repeat(64), movement='d'.repeat(64);
+    await kv.set(prefix+'active:'+slug,id);
+    await kv.set(prefix+'slot:'+slug+':2026-12',{jobId:id,reservedAt:1});
+    await kv.set(prefix+'budget:modal:one',{spentMicros:0,reservedMicros:300});
+    await kv.set(prefix+'dispatch',[id]);
+    await kv.set(key,{slug,accountId:identity.value.id,assetId,sourceSha256:source,masterSha256:'3'.repeat(64),state:'queued',
+        attempt:0,monthKey:'2026-12',revision:0,runStyles:['A'],
+        recognition:{model:'local-vision-fixture',poolSha256:'9'.repeat(64),nonce:'8'.repeat(64)},
+        reserved:[{provider:'modal',cycle:'one',micros:300}]});
+    const portrait=Buffer.from('the player portrait');
+    const read=async (kind:string)=>kind==='portraits' ? portrait
+        : Buffer.from(kind==='sheets'?'pixels':JSON.stringify({fit:{sourceSha256:source,sheetSha256:'e'.repeat(64)}}));
+    const submits:string[]=[];
+    const policy={enabled:true,dailyLimit:5,providers:[{provider:'modal' as const,cycle:'one',limitMicros:300,perAttemptMicros:100}]};
+    for (let tick=0;tick<10;tick++) await advanceSpriteJob(id,policy,async req=>{
+        if (!req.callId) {
+            assert.ok(req.descriptor);
+            if (req.stage==='A') assert.equal(req.portrait,portrait.toString('base64'));
+            if (req.stage==='finish') { assert.deepEqual(req.completed,{A:'fc-A1'}); assert.equal(req.portrait,undefined); }
+            submits.push(req.stage+req.attempt);
+            return {status:'pending',callId:'fc-'+req.stage+req.attempt};
+        }
+        if (req.stage==='recognize') return {status:'complete',callId:req.callId,recognitionReceipt:{
+            version:1,challengeSha256:'1'.repeat(64),replySha256:'2'.repeat(64),correct:8,rounds:8,passed:true,
+            target:{assetId,version:req.model!.version,sourceSha256:source},model:req.recognition!.model,
+            responseId:'resp_one_style',usage:{input_tokens:100,output_tokens:10,total_tokens:110},
+            masterSha256:req.masterSha256,poolSha256:req.recognition!.poolSha256,nonce:req.recognition!.nonce}};
+        if (req.stage==='finish') return {status:'complete',callId:req.callId,model:{assetId,version:'f'.repeat(64),objects:317,bytes:5432100}};
+        return {status:'complete',callId:req.callId,movement};
+    },read);
+    assert.deepEqual(submits,['A1','finish1','recognize1']);
+    const job=await kv.get<{state:string;completed:Record<string,string>;providerCalls:Record<string,string>}>(key);
+    assert.equal(job?.state,'validate');
+    assert.deepEqual(job.completed,{A:'fc-A1'});
+    assert.deepEqual(job.providerCalls,{'A/1':'fc-A1','finish/1':'fc-finish1','recognize/1':'fc-recognize1'});
+    assert.deepEqual(await kv.get(prefix+'publish'),[id]);
+});

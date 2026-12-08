@@ -44,6 +44,7 @@ def worker_image():
     image = image.add_local_file(manifest, "/opt/sprite/sprite-worker-release.json", copy=True)
     for name in (".python-version", "requirements-linux-paint.txt",
                  "install_sprite_worker.py", "finish_sprite.py", "player_tiers.py", "paint_sprite_style.py", "browser_motion.py", "battle_pose.py",
+                 "whole_figures.py",
                  "verify_moderated_frame.py", "recognition_lineup.py", "recognition_worker.py", "requirements-recognition.txt"):
         image = image.add_local_file(HERE / name, "/opt/sprite/" + name, copy=True)
     if painted:
@@ -512,17 +513,29 @@ def recognize_sprite(asset, descriptor, master, portrait, source, finished_call,
 # output differs by a few edge pixels between machines: with three containers, a 2026-11-18 trial
 # rendered every style correctly and then could not be assembled, because one container's
 # walking pages differed from the other two by 1 to 8 pixels. One machine gives one answer.
+# Painted whole figures (whole_figures.py) are paid image edits; their billing records are kept here by
+# <asset>/<master>/<attempt>, like the costume paintings' in shinobix-avatar-costume-executions.
+WHOLE_FIGURE_EDITS = "shinobix-avatar-whole-figure-edits"
+render_secrets = ([modal.Secret.from_name(openai_secret_name or "shinobix-avatar-costume-paint", required_keys=["OPENAI_API_KEY"])]
+                  if os.environ.get("SPRITE_PAINTED_COSTUMES") == "1" else [])
+
+
 @app.function(image=paint_image, cpu=12, memory=24576, max_containers=1, min_containers=0,
-              timeout=6 * 3600, retries=0, block_network=False)
+              timeout=6 * 3600, retries=0, block_network=False, secrets=render_secrets)
 @modal.concurrent(max_inputs=3)
 def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str,
                  expected_movement: str | None = None, asset_id: str | None = None, attempt: int | None = None,
-                 painted_for: str | None = None):
-    """painted_for names the asset whose painted combat sprite to use when no server job reserved this call."""
+                 painted_for: str | None = None, portrait: bytes | None = None):
+    """painted_for names the asset whose painted combat sprite to use when no server job reserved this call.
+    portrait (style A of a one-style job) paints whole figures over the rig's standing, walking and running frames."""
     if style not in ("A", "B", "C"):
         raise ValueError("invalid-run-style")
-    if json.loads(descriptor)["fit"].get("requiresPainting"):
+    fit = json.loads(descriptor)["fit"]
+    if fit.get("requiresPainting"):
         raise ValueError("closeup-painting-required")
+    if portrait is not None and (style != "A" or not isinstance(portrait, bytes) or not 0 < len(portrait) <= 3 * 1024**2
+                                 or hashlib.sha256(portrait).hexdigest() != fit["sourceSha256"]):
+        raise ValueError("invalid-whole-figure-portrait")
     if expected_movement is not None and (not isinstance(expected_movement, str) or
                                           not re.fullmatch(r"[0-9a-f]{64}", expected_movement)):
         raise ValueError("invalid-movement-revision")
@@ -547,7 +560,16 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
             command.extend(["--battle-sprite", work / "painted-battle.webp"])
         if owner and painted_legs(owner, master_sha256):
             command.append("--painted-legs")
-        render = run_step(command, check=False)
+        figures_key = None
+        if portrait is not None and os.environ.get("OPENAI_API_KEY"):
+            (work / "portrait").write_bytes(portrait)
+            figures_key = f"{owner or 'unowned'}/{master_sha256}/{attempt or 0}"
+            command.extend(["--portrait", work / "portrait", "--figures-job", figures_key])
+        try:
+            render = run_step(command, check=False)
+        finally:
+            if figures_key is not None:
+                record_whole_figure_edits(figures_key, work)
         if render.returncode == 78:
             raise ValueError("movement-worker-revision-mismatch")
         if render.returncode:
@@ -561,7 +583,42 @@ def render_style(descriptor: bytes, sheet: bytes, master_sha256: str, style: str
         result = {"receipt": receipt, "archive": archive}
         if "battleSpriteSha256" in receipt:
             result["battleSprite"] = (work / "battle.webp").read_bytes()
+        if figures_key is not None:
+            result["wholeFigures"] = whole_figure_facings(work)
         return result
+
+
+def whole_figure_edits(work):
+    """The billing record of every whole-figure painting this render sent, received or not."""
+    edits = []
+    for report in sorted((work / "whole" / "edits").glob("*/provider.json")):
+        try:
+            record = json.loads(report.read_bytes())
+            edits.append({k: record.get(k) for k in ("operation", "requestId", "model", "size", "quality", "usage")})
+        except Exception:  # noqa: BLE001
+            pass  # Unreadable: the provider's own records still hold it.
+    return edits
+
+
+def record_whole_figure_edits(key, work):
+    edits = whole_figure_edits(work)
+    if not edits:
+        return
+    try:
+        modal.Dict.from_name(WHOLE_FIGURE_EDITS, create_if_missing=True).put(key, {"edits": edits})
+    except Exception as error:  # noqa: BLE001
+        print("whole-figure-edits-unrecorded", type(error).__name__, flush=True)
+    print("whole-figure-edits", key, len(edits), flush=True)
+
+
+def whole_figure_facings(work):
+    """Which facings got painted figures, for the job's log. Never fails the render."""
+    try:
+        summary = json.loads((work / "whole-figures.json").read_bytes())
+        return {"painted": sorted(f for f, row in summary["facings"].items() if row.get("pool")),
+                "paintings": len(summary["edits"])}
+    except Exception:  # noqa: BLE001
+        return {"painted": [], "paintings": len(whole_figure_edits(work))}
 
 
 def deliver(asset_id, descriptor, master_sha256, *, styles=None, archive=None, archive_sha256=None):
@@ -580,7 +637,8 @@ def deliver(asset_id, descriptor, master_sha256, *, styles=None, archive=None, a
             motion.write_bytes(archive)
             source = ["--archive-sha256", archive_sha256]
         else:
-            if set(styles) != set("ABC"):
+            # A new model has one run style, the athletic A (owner, 2026-12-08); an older job renders all three.
+            if set(styles) not in ({"A"}, set("ABC")):
                 raise ValueError("incomplete-run-styles")
             for style, stage in styles.items():
                 receipt = stage["receipt"]
@@ -625,13 +683,14 @@ def finish_sprite(asset_id: str, descriptor: bytes, master_sha256: str,
               timeout=FINISH_TIMEOUT_S, retries=0, block_network=False)
 def finish_styles(asset_id: str, descriptor: bytes, master_sha256: str, styles: dict,
                   attempt: int | None = None, movement: str | None = None):
-    """Assemble the three successful render_style stage results for one admitted job."""
+    """Assemble the successful render_style stage results for one admitted job: style A alone for a new model,
+    A, B and C for an older job."""
     if attempt is not None:
         acknowledge_movement(asset_id, master_sha256, "finish", attempt)
     if movement is not None:
-        if (not re.fullmatch(r"[0-9a-f]{64}", movement) or set(styles) != set("ABC")
+        if (not re.fullmatch(r"[0-9a-f]{64}", movement) or set(styles) not in ({"A"}, set("ABC"))
                 or not all(isinstance(v, str) and re.fullmatch(r"fc-[A-Za-z0-9]{1,100}", v) for v in styles.values())
-                or len(set(styles.values())) != 3 or hashlib.sha256(descriptor).hexdigest() != master_sha256):
+                or len(set(styles.values())) != len(styles) or hashlib.sha256(descriptor).hexdigest() != master_sha256):
             raise ValueError("invalid-style-calls")
         from modal.exception import ConnectionError as ModalConnectionError, OutputExpiredError
         portrait = json.loads(descriptor)["fit"]["sourceSha256"]

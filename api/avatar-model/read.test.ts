@@ -134,7 +134,8 @@ test('one saved portrait flows through screening, monthly admission, background 
             stages.push(stage);
             assert.deepEqual(Buffer.from(request.descriptor!,'base64'),descriptor);
             if (stage==='A' || stage==='B' || stage==='C') assert.deepEqual(Buffer.from(request.sheet!,'base64'),sheet);
-            if (stage==='recognize') assert.deepEqual(Buffer.from(request.portrait!,'base64'),source);
+            // A new job's one style paints whole figures from the portrait, like the likeness check reads it.
+            if (stage==='recognize' || stage==='A') assert.deepEqual(Buffer.from(request.portrait!,'base64'),source);
             return {status:'pending',callId};
         }
         if (stage==='recognize') return {status:'complete',callId,recognitionReceipt:{
@@ -145,7 +146,8 @@ test('one saved portrait flows through screening, monthly admission, background 
         if (stage==='finish') return {status:'complete',callId,model:{assetId,version,objects:317,bytes:5432100}};
         return {status:'complete',callId,movement};
     });
-    assert.deepEqual(stages,['A','B','C','finish','recognize']);
+    // One run style, the athletic A (owner, 2026-12-08).
+    assert.deepEqual(stages,['A','finish','recognize']);
     assert.deepEqual(await kv.get('avatar-model:publish'),[result.jobId]);
     await publishSpriteJob(result.jobId,async request=>({status:'complete',callId:request.callId!,model:request.model}));
     const ready = await openLibrary();

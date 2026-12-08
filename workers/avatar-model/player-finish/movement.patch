@@ -60,7 +60,7 @@
          checks = []
 --- a/.ci-evidence/avatar-model/target-style-locomotion-v2/continuous_arm_depth.py
 +++ b/.ci-evidence/avatar-model/target-style-locomotion-v2/continuous_arm_depth.py
-@@ -12,6 +12,9 @@
+@@ -12,6 +12,9 @@ import hand_frame_arm_retarget as original
  import frame_oriented_arms
  from segmented_arms import cut_sections,rotation
  from articulated_skin import draw_affine,radius_at
@@ -70,7 +70,7 @@
  
  base=original.base
  BODY_RADIUS=.065
-@@ -112,13 +115,18 @@
+@@ -112,13 +115,18 @@ def render(name,view,phase,parts,**kwargs):
      if pose is None:pose=original.clip_sample(phase)
      pose={k:v-pose['root'] for k,v in pose.items()};theta=view*math.pi/4
      sides=['r','l'] if view in (0,1,2,7) else ['l','r']
@@ -91,7 +91,7 @@
          held=parts.get('_heldProp')
          if held and held[0]==sides[index]:
              side=held[0]
-@@ -130,7 +138,8 @@
+@@ -130,7 +138,8 @@ def render(name,view,phase,parts,**kwargs):
                  held_layers.append(lantern_layer(canvas.size,palm,held,camera_depth(pose['hand_'+side],theta)))
              else:
                  turn['palm']=palm
@@ -101,7 +101,7 @@
      def capture_part(canvas,part,deform):
          if part is parts['body']:
              prior_part(body,part,deform);canvas.alpha_composite(body)
-@@ -163,4 +172,7 @@
+@@ -163,4 +172,7 @@ def render(name,view,phase,parts,**kwargs):
          data['armBodyDepth']['overlap']['arm'+str(i)]={
              'frontPixels':int((overlap&(field>=depths)).sum()),
              'behindPixels':int((overlap&(field<depths)).sum())}
@@ -111,7 +111,23 @@
      return result,data
 --- a/.ci-evidence/avatar-model/target-style-locomotion-v2/make_masked_avatar.py
 +++ b/.ci-evidence/avatar-model/target-style-locomotion-v2/make_masked_avatar.py
-@@ -138,7 +138,9 @@
+@@ -104,6 +104,15 @@ def render_avatar(command, progress, *, library=None, view_libraries=None, group
+             raise subprocess.CalledProcessError(process.returncode,command)
+ 
+ 
++def bake_guides(source_args, guides, blender, progress, style='A'):
++    """The whole-figure painter's pose guides (whole_figure.py): the style's own idle, walk and run frames, rendered
++    with the same motion options as bake_style, saved to guides/<facing>/<pose>.png|json. Nothing is packed."""
++    with TemporaryDirectory(dir=Path(guides).parent) as staging:
++        command=[sys.executable,ROOT/'render_fitted_roster.py','--name','avatar',*source_args,'--out',Path(staging)/'render',
++                 '--blender',blender,*TEMPLATE_MOTION,'--sprint-style',style,'--whole-figure-guides',guides]
++        render_avatar(command,lambda message:progress(f'Guides · {message}'))
++
++
+ def bake_style(source_args, portrait_hash, sheet, template, style, archive, blender, progress, checkpoints=None, *,
+                library=None, view_libraries=None, grouped_walk=False):
+     from render_upload_pivots import install
+@@ -138,7 +147,9 @@ def bake_style(source_args, portrait_hash, sheet, template, style, archive, blen
          checked=audit(archive)
          verify_releases(archive)
          releases=json.loads((archive.parent/'release-atlas-check.json').read_bytes())
@@ -162,17 +178,18 @@
          shoulder = center + .5 * sign * axis
 --- a/.ci-evidence/avatar-model/target-style-locomotion-v2/render_fitted_roster.py
 +++ b/.ci-evidence/avatar-model/target-style-locomotion-v2/render_fitted_roster.py
-@@ -30,6 +30,9 @@
+@@ -30,6 +30,10 @@ import source_aligned_hand_sections as hands
  import wrist_fit
  import fitted_section_depth
  import lower_render_checkpoint
 +import player_finish
++import whole_figure
 +import painted_walk
 +import limb_check
  from foot_contacts import sole_offset
  from pilot_sprite_renderer import PilotRenderer
  from prepare_painted_lower_kit import opaque_padding
-@@ -173,6 +176,8 @@
+@@ -173,6 +177,8 @@ def read_parts(name, template, fitted):
              for src,dst in [('joints','joints'),('sole','sole'),('footSpan','foot_span')]:
                  if spec[src] is not None:part[dst]=copy.deepcopy(spec[src])
              parts[key]=part
@@ -181,7 +198,7 @@
          for key in ('leg0','leg1'):
              slim_painted_leg(parts[key], slim)
          if arm_scales:
-@@ -206,6 +211,7 @@
+@@ -206,6 +212,7 @@ def read_parts(name, template, fitted):
      renderer.policy[name]=renderer.policy[template['trainingCharacter']]
      wrist_fit.apply(renderer)
      arm_landmark_fit.apply(renderer)
@@ -189,7 +206,18 @@
      renderer.render_pose=articulated_torso.render
      return renderer
  
-@@ -306,16 +312,24 @@
+@@ -290,7 +297,9 @@ def fit_equipment(parts,scale,prop=None,bedroll=None):
+ 
+ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False, departures=False,
+                 material_review=False, releases=False, changes=False, changes_only=False, fitted_depth=False,
+-                lower_checkpoints=None):
++                lower_checkpoints=None, guides_only=False):
++    """guides_only renders just the frames the whole-figure painter works from (whole_figure.GUIDE_STEPS) and saves
++    them through whole_figure.save_guide; nothing is checked or packed."""
+     name, template_path, out, view, scale, neutral, blender,*extra=job
+     folder=out/('calibrate' if neutral else eight_views.VIEWS[view])
+     folder.mkdir(exist_ok=True)
+@@ -306,16 +315,24 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
      pixels = scale * geo['metricPixels']
      factor = stride_calibration(template, pixels)
      stride_ratio = pixels / factor
@@ -216,7 +244,16 @@
          shift=pose['pelvis']-r.rest['pelvis'];shift[2]=0
          rows.append(dict(**geo,prefix=prefix,gait=gait,phase=phase,worldScale=scale,feet=feet,
                           pose={k:(v-shift).tolist() for k,v in pose.items()},
-@@ -339,20 +353,25 @@
+@@ -326,6 +343,8 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
+         if material_review:gaits=[('idle',1),('walk',4),('run',4)]
+         for gait,count in ([('idle',1)] if neutral else gaits):
+             for i in range(count):
++                # The phase still counts every frame, so a guide's pose is exactly that frame's pose in a full render.
++                if guides_only and not neutral and i % whole_figure.GUIDE_STEPS[gait]:continue
+                 phase=i/count
+                 if gait=='idle':
+                     if neutral:
+@@ -339,20 +358,25 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
                      pose,info=(short_flight_run.sample(phase,factor,forward_elbow=warrior_drive,tucked_reach=tucked_reach) if gait=='run' else
                                 normalized_pilot_motion.sample(gait,phase,factor))
                      feet=info['feet'];period=info['period'] * stride_ratio
@@ -246,7 +283,7 @@
                  if r.headroom:
                      specs[gait]['period'] *= stride_ratio
                      specs[gait]['maxSupportDriftPx'] *= stride_ratio
-@@ -370,14 +389,16 @@
+@@ -370,14 +394,16 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
                          expected=r.rest[joint]+(0 if joint=='root' else adjust)
                          if np.linalg.norm(expected-keys[-1]['pose'][joint])>1e-7:
                              raise ValueError(f'Wrong release exit: {gait}/{joint}')
@@ -265,7 +302,7 @@
                          upper=opened
                      if weight>0:
                          grip_context=run_hands.installed()
-@@ -387,7 +408,7 @@
+@@ -387,7 +413,7 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
                              reference,_=short_flight_run.sample(key['phase'],factor,
                                                                  forward_elbow=True,tucked_reach=True)
                              grip_context=run_hands.installed(reference)
@@ -274,7 +311,7 @@
                              closed,detail=r.render(name,view,pose,key['phase'],fit_run_pitch=weight)
                          if weight >= 1:
                              upper = closed
-@@ -396,6 +417,11 @@
+@@ -396,6 +422,11 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
                              upper = Image.blend(centered_layer(opened, width).convert('RGBa'),
                                                  centered_layer(closed, width).convert('RGBa'), weight).convert('RGBA')
                      save_frame(gait,i,pose,feet_at(pose,r.rig.BIND),key['phase'],upper,detail)
@@ -286,7 +323,11 @@
      receipt = None
      library = os.environ.get('SHINOBIX_FITTED_SURFACE_LIBRARY_'+eight_views.VIEWS[view].upper(),
                               os.environ.get('SHINOBIX_FITTED_SURFACE_LIBRARY'))
-@@ -443,11 +469,13 @@
+@@ -440,15 +471,22 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
+             side_room = (upper.width-full.width)//2
+             full = centered_layer(full, upper.width)
+             full.alpha_composite(upper,(0,60-r.headroom))
++        if not neutral:full=whole_figure.swap(eight_views.VIEWS[view],row,full)
          bounds=full.getchannel('A').point(lambda a:255 if a>32 else 0).getbbox()
          if not bounds or min(bounds[:2])<=0 or bounds[2]>=full.width or bounds[3]>=full.height:raise ValueError('clipped')
          if neutral:return 73.44/(bounds[3]-bounds[1])
@@ -301,9 +342,14 @@
 -            origin[0] -= side_room*scale
 +            origin[0] -= side_room*delivered
          groups[row['gait']].append((sprite.crop(box),(origin+box[:2]).tolist()))
++    if guides_only:
++        print('Whole-figure guides',eight_views.VIEWS[view],len(rows),flush=True)
++        return {}
++    if whole_figure.picks:print('Whole figures',eight_views.VIEWS[view],json.dumps(whole_figure.summary()),flush=True)
      for gait,group in groups.items():
          if 'source' in specs[gait]:
-@@ -470,7 +498,9 @@
+             meta=specs[gait]
+@@ -470,7 +508,9 @@ def render_view(job, *, run_only=False, warrior_drive=False, tucked_reach=False,
          page='brake-'+specs[gait]['source'] if 'source' in specs[gait] else gait
          if 'change-' in page:page=page.rsplit('-',1)[0]
          pages.setdefault(page,[]).append(gait)
@@ -314,7 +360,16 @@
          frames=[frame for gait in gaits for frame in groups[gait]]
          cols=8 if len(frames)>1 else 1
          w=max(im.width for im,_ in frames);h=max(im.height for im,_ in frames)
-@@ -544,6 +574,8 @@
+@@ -510,6 +550,8 @@ def main():
+     p.add_argument('--smooth-walk',action='store_true',help='Use the continuous toe release throughout walk and gait transitions.')
+     p.add_argument('--close-guard',action='store_true',help='Gather the lead forearm toward the ribs during the sprint.')
+     p.add_argument('--sprint-style',choices=('A','B','C'),default='B')
++    p.add_argument('--whole-figure-guides',type=Path,
++                   help="Only save the whole-figure painter's guide frames into this folder (whole_figure.py).")
+     a=p.parse_args()
+     if bool(a.fitted_master) != bool(a.master_sha256):
+         p.error('A fitted master requires its recorded descriptor digest')
+@@ -544,6 +586,8 @@ def main():
      os.environ['SHINOBIX_WALK_TOE_RELEASE']='1' if a.smooth_walk else '0'
      os.environ['SHINOBIX_CLOSE_GUARD']='1' if a.close_guard else '0'
      os.environ['SHINOBIX_SPRINT_STYLE']=a.sprint_style
@@ -323,8 +378,26 @@
      if a.sprint_style in ('A','C') and not a.close_guard:p.error('This sprint style requires the fitted running guard')
      if a.close_guard and not a.tucked_reach:p.error('--close-guard requires --tucked-reach')
      if a.tucked_reach and not a.warrior_drive:p.error('--tucked-reach requires --warrior-drive')
-@@ -592,7 +624,7 @@
+@@ -551,6 +595,10 @@ def main():
+     if a.departures and a.material_review:p.error('Departures require complete steady cycles')
+     if a.releases and not a.departures:p.error('Releases require departures')
+     if a.gait_changes and not a.releases:p.error('Gait changes require release clips')
++    if a.whole_figure_guides:
++        if a.departures or a.material_review:p.error('Whole-figure guides are steady idle, walk and run frames only')
++        os.environ['SHINOBIX_WHOLE_GUIDES']=str(a.whole_figure_guides.resolve())
++        os.environ.pop('SHINOBIX_WHOLE_FIGURES',None)
+     with TemporaryDirectory(dir=out) as tmp:
+         pieces=Path(tmp)/'parts'
+         receipt=fit(a.sheet,pieces,a.template)
+@@ -588,11 +636,13 @@ def main():
+     with ProcessPoolExecutor(max_workers=a.workers) as pool:
+         render=partial(render_view,warrior_drive=a.warrior_drive,tucked_reach=a.tucked_reach,
+                        departures=a.departures,material_review=a.material_review,releases=a.releases,changes=a.gait_changes,
+-                       fitted_depth=a.fitted_depth,lower_checkpoints=a.lower_checkpoints)
++                       fitted_depth=a.fitted_depth,lower_checkpoints=a.lower_checkpoints,
++                       guides_only=bool(a.whole_figure_guides))
          banks=list(pool.map(render,[job(v,scale,False) for v in range(8)]))
++    if a.whole_figure_guides:return
      result=dict(name=a.name,portrait=portrait_hash,sheet=sha(a.sheet),template=sha(a.template),
                  fitSha256=sha(out/'parts/fit-receipt.json'),worldScale=scale,heightFraction=.068,
 -                directions=eight_views.VIEWS,banks=banks,productionReady=False)
@@ -334,15 +407,22 @@
      if a.tucked_reach:result['runStyle']='guarded-warrior-drive'
 --- a/.ci-evidence/avatar-model/target-style-locomotion-v2/render_upload_pivots.py
 +++ b/.ci-evidence/avatar-model/target-style-locomotion-v2/render_upload_pivots.py
-@@ -16,6 +16,7 @@ from fit_step_pivot import COUNT, plan, split_view
+@@ -16,6 +16,9 @@ from fit_step_pivot import COUNT, plan, split_view
  from gait_switch import GaitSwitch
  from paint_step_pivot import UpperTurn
  from render_fitted_roster import ROOT, fit_equipment, read_parts, sha, stride_calibration, uniform_thumbnail
 +import player_finish
++import eight_views
++import whole_figure
  from subpixel_composite import composite_at
  
  
-@@ -199,10 +200,11 @@ def bake(model, template, output, blender, *, repaint=False, lower_checkpoints=N
+@@ -195,14 +198,16 @@ def bake(model, template, output, blender, *, repaint=False, lower_checkpoints=N
+             else:
+                 upper,at=turn.transition(heading),np.array(turn.box[:2])
+             composite_at(full,upper,at+row['upperShift'])
++            full=whole_figure.turn(eight_views.VIEWS,heading,full)
+             if renderer.headroom:
                  bounds = full.getchannel('A').point(lambda a: 255 if a > 32 else 0).getbbox()
                  if not bounds or min(bounds[:2]) <= 0 or bounds[2] >= full.width or bounds[3] >= full.height:
                      raise ValueError(('pivot-clipped', start, span, i))
