@@ -1787,9 +1787,11 @@ const CATACOMBS_JS_CSS_FAIL_BYTES = CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES + 20 * 102
 // battle that the player cannot lose", AcademyAmbush + its coaching bubble) read 10,125,171 B,
 // 5,112 B over. It loads lazily, so it costs no startup bytes. Allow 8 KiB more.
 // 2026-12-08: merged with main after #216 (pet capture + crisis popup) the build read
-// 10,130,318 B, 2,067 B over, because the 8 KiB was sized against the older base. The
-// ambush allowance becomes 12 KiB, still under the owner's ruling for the opening.
-const INTRO_FILM_JS_CSS_FAIL_BYTES = CATACOMBS_JS_CSS_FAIL_BYTES + 4 * 1024 + 12 * 1024;
+// 10,130,318 B, 2,067 B over, because the 8 KiB was sized against the older base. CI then
+// read 10,132,808 B and the production image 10,132,929 B: the VITE_* env adds ~2.5 KB that
+// a local build does not show. The ambush allowance becomes 14 KiB, leaving ~1.4 KB in the
+// production image, still under the owner's ruling for the opening.
+const INTRO_FILM_JS_CSS_FAIL_BYTES = CATACOMBS_JS_CSS_FAIL_BYTES + 4 * 1024 + 14 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
