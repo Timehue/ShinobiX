@@ -78,8 +78,8 @@ export function AcademySparOmen(props: SharedProps) {
     const vow = academyVowDefinition(props.character.academyVow);
     const petName = props.guidePet?.name ?? "Your companion";
     return <StoryMoment art={academyDummyArt} alt="The Academy training dummy after the spar" variant="omen" beats={[
-        { kicker: "Academy Spar · Aftermath", title: "The dummy's seals glow after the fight.", body: "The seals on the fallen dummy glow magenta. A voice from the dummy repeats the vow you made to Shiranui. The instructors keep cheering; they do not seem to notice." },
-        { kicker: "Your Companion Heard It Too", title: "The dummy repeated your vow.", speaker: petName, body: `I heard it say, “${vow.sparCallback}” That's what you told Shiranui. There's a trail of foxfire on your sleeve, too. Let's recover at the Noodle Den, then follow it.` },
+        { kicker: "Academy Spar · Aftermath", title: "The dummy's seals glow after the fight.", body: "The fallen dummy's seals glow magenta. Then it speaks your vow back to you." },
+        { kicker: "Your Companion Heard It Too", title: "The dummy repeated your vow.", speaker: petName, body: `It said, “${vow.sparCallback}” Nobody else heard that. Let's eat, then we'll find out why.` },
     ]} doneLabel="Continue to recovery" onDone={() => persistMilestone(props, "incident")} onSkip={props.onSkip} pet={<PetWitness pet={props.guidePet} images={props.sharedImages} />} />;
 }
 
@@ -87,8 +87,8 @@ export function AcademyFieldTrace(props: SharedProps & { currentSector: number }
     useBodyScrollLock(true);
     const vow = academyVowDefinition(props.character.academyVow);
     return <StoryMoment art={hollowTraceArt} alt="Blue foxfire tracks leading to a Hollow Gate scar on a weathered road marker" variant="trace" beats={[
-        { kicker: `First Field Assignment · Sector ${props.currentSector}`, title: "The foxfire stops at an old road marker.", body: "The foxfire trail ends at an old road marker. Three glowing rings turn around the stone. You repeat your vow to Shiranui, and the rings shift toward you." },
-        { kicker: "Hollow Gate Trace", title: "The rings reacted to your vow.", speaker: props.guidePet?.name ?? "Your companion", body: `The rings moved when you said, “${vow.quote}” I saw it too. Remember their shape so we can report what happened. Return to the village when you're ready.` },
+        { kicker: `First Field Assignment · Sector ${props.currentSector}`, title: "The foxfire stops at an old road marker.", body: "The foxfire ends at an old road marker. Three glowing rings circle the stone, then lean toward you." },
+        { kicker: "Hollow Gate Trace", title: "The rings reacted to your vow.", speaker: props.guidePet?.name ?? "Your companion", body: `They moved when you said, “${vow.quote}” Let's take this home.` },
     ]} doneLabel="Return with the evidence" onDone={() => persistMilestone(props, "trace", props.currentSector)} onSkip={props.onSkip} pet={<PetWitness pet={props.guidePet} images={props.sharedImages} />} />;
 }
 
@@ -140,12 +140,13 @@ export function AcademyReturnCeremony(props: SharedProps & {
                     <h2 id="ceremony-title">{pathsOpen ? "Your next step is yours." : "Shiranui's Field Seal"}</h2>
                     {saveError && <p className="asm-body" role="alert">{saveError}</p>}
                     {!pathsOpen ? <>
-                        <p className="asm-body">{rite.fieldReport}</p>
+                        {/* rite.fieldReport retold the trace scene the player
+                            had just read; the ceremony opens on the witness. */}
                         <strong className="asm-speaker">{rite.witness}</strong>
                         <p className="asm-body">{rite.opening} {rite.villagePromise}</p>
                         <blockquote>“{vow.quote}”</blockquote>
                         <p className="asm-seal-line">{vow.keepsakeLine}</p>
-                        <small>A permanent keepsake of your first assignment. It gives no combat bonuses. You become a Genin at level 15.</small>
+                        <small>It's a keepsake and gives no combat bonus.</small>
                         <button type="button" className="asm-primary" autoFocus disabled={saving} onClick={() => { void acceptSeal(); }}>{saving ? "Saving…" : "Accept the Field Seal"}</button>
                         <button type="button" className="asm-skip" onClick={props.onSkip}>Skip Academy</button>
                     </> : <>
@@ -153,9 +154,9 @@ export function AcademyReturnCeremony(props: SharedProps & {
                             so it leads as the primary action, not a grey link
                             under the three route cards. */}
                         {awakenFirst ? <>
-                            <p className="asm-body">Academy tutorial complete. First, awaken your element at the Awakening Stone. It's free. Then begin your field journal with Step 1; your Logbook keeps the whole path visible.</p>
+                            <p className="asm-body">You finished the Academy. Awaken your element at the Awakening Stone first. It's free.</p>
                             <button type="button" className="asm-primary" disabled={saving} onClick={() => { void finish('centralHub', undefined, 'openAwakening'); }}>Visit the Awakening Stone</button>
-                        </> : <p className="asm-body">Academy tutorial complete. Begin with Step 1 and finish each assignment to unlock the next. We’ll guide you to each destination and show you what to do; your Logbook keeps the whole path visible.</p>}
+                        </> : <p className="asm-body">You finished the Academy. Pick your first assignment. Your Logbook tracks the rest.</p>}
                         <FirstContractRoutes onChoose={(route) => { void finish(FIRST_CONTRACT_COPY[route].screen, route); }} busy={saving} hasCompanion={props.character.pets.length > 0} />
                         <button type="button" className="asm-skip" disabled={saving} onClick={() => { void finish("village"); }}>Stay in the village for now</button>
                     </>}

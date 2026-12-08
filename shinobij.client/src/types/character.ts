@@ -917,6 +917,8 @@ export type Character = {
     firstContract?: import("../../../shared/first-contract").FirstContract;
     // One-time claim gate for the onboarding "Academy Trial" mission (Workstream F).
     academyTrialClaimed?: boolean;
+    /** Server latch (api/story/_settle.ts): the sealed Academy spar was won and paid. */
+    academySparClaimed?: boolean;
     // Persisted milestone for the final "sectorReturn" onboarding beat: set true when
     // the player acknowledges the authored trace in a numbered sector, so the return
     // completion survives coach remounts (a sector-triggered battle unmounts the
@@ -932,6 +934,8 @@ export type Character = {
     academyTraceSector?: number;
     /** Cosmetic, non-power keepsake presented at the first field-return rite. */
     academyFieldSeal?: boolean;
+    /** Server-latched once the first-sector Crystal Bear ambush ends (story/academy-ambush). */
+    academyAmbushCleared?: boolean;
     // Dismissed one-time contextual screen hints (Shop/Hospital/World Map/etc.).
     seenHints?: string[];
     geninCeremonySeen?: boolean;

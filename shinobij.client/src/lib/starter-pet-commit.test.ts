@@ -93,6 +93,28 @@ test("a committed A with a lost reply followed by choice B completes with only c
     assert.deepEqual(installed.pets, server.pets, "canonical ownership is not duplicated");
 });
 
+test("the companion beat hands off to starter gear, then the first fight", () => {
+    const companion = { ...current, onboardingStep: "companionIntro" } as Character;
+    assert.equal(finishStarterPetHandoff(companion, "Rookie", "starter-fire", "seeker")?.onboardingStep, "inventory");
+    assert.equal(finishStarterPetHandoff(companion, "Rookie", "starter-fire", "seeker", "companion")?.onboardingStep, "inventory");
+});
+
+// Live run, 500 ms starter reply: the receipt triggered a save read that put
+// the server's companionIntro on screen, then the summon's white-out finished
+// and skipped the companion scene the player had not seen yet.
+test("a late summon white-out never skips the companion scene", () => {
+    const refreshed = { ...current, onboardingStep: "companionIntro" } as Character;
+    const settled = finishStarterPetHandoff(refreshed, "Rookie", "starter-fire", "guardian", "summon");
+    assert.equal(settled?.onboardingStep, "companionIntro");
+    assert.equal(settled?.academyVow, "guardian", "the vow chosen in this run is still kept");
+    const unchanged = { ...refreshed, academyVow: "guardian" } as Character;
+    assert.equal(finishStarterPetHandoff(unchanged, "Rookie", "starter-fire", "guardian", "summon"), unchanged);
+    const summon = { ...current, onboardingStep: "academyIntro" } as Character;
+    assert.equal(finishStarterPetHandoff(summon, "Rookie", "starter-fire", "guardian", "summon")?.onboardingStep, "companionIntro");
+    assert.equal(finishStarterPetHandoff(summon, "Rookie", "starter-fire", "guardian", "companion"), summon,
+        "a companion completion cannot run before its scene");
+});
+
 test("late completion cannot advance pending ownership, another account, or finished onboarding", () => {
     for (const candidate of [
         { ...current, onboardingStep: "academyIntro", pets: [] },

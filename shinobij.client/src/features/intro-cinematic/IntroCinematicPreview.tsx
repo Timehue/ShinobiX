@@ -58,6 +58,8 @@ const WALKTHROUGH_CHARACTER = {
     academyIncidentSeen: PREVIEW_STEP === "cafeteria" ? false : true,
     academyTrialClaimed: PREVIEW_STEP === "logbook" || PREVIEW_STEP === "sectorReturn",
     academySectorVisited: PREVIEW_MOMENT === "ceremony",
+    // The bear fight needs the live server; the preview goes straight to the trace.
+    academyAmbushCleared: true,
     academyFieldSeal: false,
 } as unknown as Character;
 

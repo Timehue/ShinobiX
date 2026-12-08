@@ -163,6 +163,7 @@ import shopSellHandler from './api/shop/sell.js';
 import storySettleHandler from './api/story/settle.js';
 import storyBossStartHandler from './api/story/boss-start.js';
 import storySparStartHandler from './api/story/spar-start.js';
+import storyAcademyAmbushHandler from './api/story/academy-ambush.js';
 import trainingJutsuRyoHandler from './api/training/jutsu-ryo.js';
 import villageElderFocusHandler from './api/village/elder-focus.js';
 import villageOrdersHandler from './api/village/orders.js';
@@ -971,6 +972,7 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/story/settle', storySettleHandler);
     route('/story/boss-start', storyBossStartHandler);
     route('/story/spar-start', storySparStartHandler);
+    route('/story/academy-ambush', storyAcademyAmbushHandler);
     route('/training/jutsu-ryo', trainingJutsuRyoHandler);
     route('/village/elder-focus', villageElderFocusHandler);
     route('/village/orders', villageOrdersHandler);

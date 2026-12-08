@@ -130,6 +130,7 @@ import { useBloodlineMakerFlow } from "./lib/use-bloodline-maker-flow";
 import { assertBloodlineSaveAcknowledged } from "./lib/bloodline-save-ack";
 import { normalizeJutsu } from "./lib/jutsu";
 import { normalizeOnboardingStep } from "./lib/onboarding-step";
+import { useAcademyOnboardingEffects } from "./lib/academy-sound-default";
 import { departureNarrative } from "./lib/departure-narrative";
 import {
     starterBloodlineOffense,
@@ -3489,16 +3490,7 @@ export default function App() {
     }
     useImageCategoryHydration(loadScreenImageCategories, loadCategory, screen, activeTriggeredEvent);
 
-    // The choose-your-companion overlay (onboardingStep === "starter") renders
-    // starter portraits from sharedImages['pet:<id>'], but it's not a
-    // 'pets'/'petArena' screen, so the screen→category effect above never
-    // hydrates the pet bucket for a brand-new player. Load it when the overlay
-    // is active so the uploaded art shows instead of the emoji fallback.
-    // Idempotent — loadCategory's loadedCatsRef guard skips a re-fetch.
-    useEffect(() => {
-        // academyIntro preloads a beat early so portraits are ready at "Begin".
-        if (character?.onboardingStep === "starter" || character?.onboardingStep === "academyIntro" || character?.onboardingStep === "companionIntro") void loadCategory('pet');
-    }, [character?.onboardingStep]);
+    useAcademyOnboardingEffects(character?.onboardingStep, !!character, loadCategory); // starter pet art + Academy sound default
 
     // Keep a ref to the latest save payload so the interval always uses current data.
     const saveCoordinator = usePlayerSaveCoordinator({
@@ -5387,11 +5379,10 @@ export default function App() {
                             return commitStarterPet(character.name, pet);
                         }}
                         onComplete={(pet, vow) => {
-                            // The server already owns the grant. Complete against the
-                            // latest character, so a stale white-out callback can only
-                            // advance a companion this account actually owns.
+                            // Server owns the grant; a late summon white-out cannot skip the companion beat.
+                            const scene = character.onboardingStep === "companionIntro" ? "companion" : "summon";
                             setCharacter((prev) => {
-                                const updated = finishStarterPetHandoff(prev, character.name, pet.id, vow);
+                                const updated = finishStarterPetHandoff(prev, character.name, pet.id, vow, scene);
                                 if (updated && updated !== prev) void pushSaveToServer(updated, updated.name).catch(() => {});
                                 return updated;
                             });
@@ -5460,7 +5451,7 @@ export default function App() {
                     </Suspense>
                 )}
 
-                {!activeTriggeredEvent && (
+                {!activeTriggeredEvent && normalizeOnboardingStep(character?.onboardingStep) === "done" && ( /* no world herald over the Academy */
                     <Suspense fallback={null}>
                     <LiveServiceNotice screen={screen} onNavigate={navigate} />
                     </Suspense>
