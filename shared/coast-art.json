@@ -1,5 +1,5 @@
 {
- "floorBytes": 11032326,
+ "floorBytes": 11043584,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -576,8 +576,8 @@
    "sha256": "48f5295d4a08f300ce4641ba83762becbf0a48fe000606c456a9523e290c2641"
   },
   "141": {
-   "bytes": 235982,
-   "sha256": "4b500cdd84ed8cb55249aa8667d5af223d7716ad0d279bc9ef365347baefbbd9",
+   "bytes": 232686,
+   "sha256": "35c27b68b514240a958fd4b64c2ddb14188123d76f13547f860000081b0efbda",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s141-trial-v1.webp",
@@ -606,12 +606,12 @@
    ]
   },
   "142": {
-   "bytes": 235816,
-   "sha256": "dbf3bb8b305b40a2865931e8f6efb71b17183abeeca236493b2805db1107aef1"
+   "bytes": 245808,
+   "sha256": "687e086cb75b388a68b0c4f009de6204a4bb63235fe7843b840c287519a189ff"
   },
   "143": {
-   "bytes": 234842,
-   "sha256": "680da97341ee07335a40e02e5cfa036de6d0043ecbe27bea156d3536d0cb36f9",
+   "bytes": 236630,
+   "sha256": "d8d38f3075c744e1c102599a30dbee4b8a5fcc4a0b2a821f952fc523a294e34d",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s143-trial-v1.webp",
@@ -639,12 +639,12 @@
    ]
   },
   "144": {
-   "bytes": 233568,
-   "sha256": "8101def9a7570a30884029a3dec40d532e654decd2e718a482ff6455fad64424"
+   "bytes": 235260,
+   "sha256": "1f5a3b3084c2a52b13eb1532a3c5393acd9dd66cc23d2212c0d43f1a86260912"
   },
   "145": {
-   "bytes": 232024,
-   "sha256": "5bee286acd0ec5e172b3ab61f330a897687994c781c400d74c1152769ab94944",
+   "bytes": 228670,
+   "sha256": "4eb15849def7845342655524c0414dc3150e99816508418d05ef019daed81446",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s145-trial-v1.webp",
@@ -674,12 +674,12 @@
    ]
   },
   "146": {
-   "bytes": 226276,
-   "sha256": "a9aa7f31fb802ffe40f2c44782cfa878140ebe67d9d9328f449bf25c608d798a"
+   "bytes": 218218,
+   "sha256": "04dd84230e1c1ca0a5e1aa88a3928e8b95fb3742270a9ea14324a8c9e71c6259"
   },
   "147": {
-   "bytes": 243974,
-   "sha256": "3de0cab6ed124874b9dd1506e05ce98c877347a6a5aef64223f5ec844e139351",
+   "bytes": 234838,
+   "sha256": "ee1dae3286131a98dcf82d7f275ecaca0ae918ad1d67d7c46a4a8399e6857af7",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s147-gate-v1.webp",
@@ -708,16 +708,16 @@
    ]
   },
   "148": {
-   "bytes": 194188,
-   "sha256": "4a39285e164fdba1713bc051af8decf6a1899476cd9dd8f84e8683828813a1b8"
+   "bytes": 224226,
+   "sha256": "416cf36b8856d30ee413d080fa3989a5948375e8054c93fa1d07df6bd813643f"
   },
   "149": {
-   "bytes": 243094,
-   "sha256": "77fae5c55ddba57dcba95d6cc11420b30b1c8f0d177e52e0631e4052b6a3bbd9"
+   "bytes": 232058,
+   "sha256": "6a2374d87ece5305b9a25c6caba69b359abbe739ac24f8087f563b52ee4694d0"
   },
   "150": {
-   "bytes": 236358,
-   "sha256": "b11b6f27982816acc4155eb7e86cfea84b986b846354cad8953fe085c181972a",
+   "bytes": 238986,
+   "sha256": "b45648f52beb086346f67f8315ab2e45c12c45185ca9941df0f34ab502ff8a0a",
    "foreground": [
     {
      "image": "/coast-map/hushcrown-heights/landmarks/s150-throne-v1.webp",
