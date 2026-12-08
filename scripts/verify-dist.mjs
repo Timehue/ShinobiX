@@ -160,7 +160,7 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 11_059_432;
+const maxCoastFloorArtBytes = 11_032_326;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
