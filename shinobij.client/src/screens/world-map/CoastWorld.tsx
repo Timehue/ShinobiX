@@ -51,7 +51,7 @@ import { coastAtlasGoals } from "./coast-atlas-goals";
 import "./CoastWorld.css";
 
 
-import { footprintStyle } from "./coast-grid";
+import { footprintStyle, GRID } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
@@ -82,6 +82,13 @@ export type CoastWorldProps = Readonly<{
 
 
 const ART = "/coast-map/";
+// Distance in tiles from the crop or footprint top to the painted ridge.
+const roofOffsets: Readonly<Record<string, number>> = {
+    "brackwater-counter-118": -0.62, "brackwater-tree-120": -0.32,
+    "briarwood-counter-122": -0.22, "briarwood-fort-126": -0.33,
+    "whitecrown-counter-134": 0.15, "whitecrown-counter-136": 0.18,
+    "whitecrown-fort-138": -0.54,
+};
 
 const TOOL = { harvesting: "harvest kama", mining: "pickaxe", fishing: "fishing kunai" } as const;
 const WORK = { harvesting: "Harvest", mining: "Mine", fishing: "Fish" } as const;
@@ -373,12 +380,15 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         })}
         {layout.sites.map(entry => {
             const [x, y, size] = entry.footprint;
+            const crop = layout.foreground?.find(piece => piece.image === ART + entry.sprite);
+            const roofX = crop ? (crop.left + crop.width / 2) * GRID : x + size / 2;
+            const roofY = (crop ? crop.top * GRID : y) + (roofOffsets[entry.id] ?? 0);
             return (
                 <button key={entry.id} type="button" className="coast-site" title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
                     onClick={event => { event.stopPropagation(); void visit(entry); }}>
-                    {sector >= 101 && sector <= 130 && !!entry.floors?.length &&
-                        <span className="coast-door-label">{entry.name}</span>}
+                    {sector >= 101 && sector <= 140 && !!entry.floors?.length &&
+                        <span className="coast-door-label" style={{ left: `${(roofX - x) / size * 100}%`, top: `${(roofY - y) / size * 100}%` }}>{entry.name}</span>}
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}

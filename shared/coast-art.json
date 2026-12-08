@@ -1,5 +1,5 @@
 {
- "floorBytes": 11454846,
+ "floorBytes": 11317776,
  "floors": {
   "101": {
    "bytes": 246428,
@@ -296,8 +296,8 @@
    ]
   },
   "112": {
-   "bytes": 214004,
-   "sha256": "6838d997b47e6d6e99909293da63cb8328e2dd8067caf0dc8a83fb03d4efed1a"
+   "bytes": 205706,
+   "sha256": "23630c344802c0254599146b8ff5ea884c355fad4134109c97f4b30c3b97dca3"
   },
   "113": {
    "bytes": 235514,
@@ -324,8 +324,8 @@
    "sha256": "e0f869dd417e4d29be118c3f7e685a29f181f3f1604c2a5228ef279003b5734e"
   },
   "115": {
-   "bytes": 218842,
-   "sha256": "682194c73f534a32182d1a32c9472f36b0fe2919fbf0f659cdc1ac48b6dff843"
+   "bytes": 206128,
+   "sha256": "aaf0d7cf80a1814ab00d1fb5efac9a9147072dfa7899cac907cbb2e6e6f6c1da"
   },
   "116": {
    "bytes": 221764,
@@ -446,8 +446,8 @@
    "sha256": "5bdf44243e4dd71223ac406d4d3caee6a35833d26c3e2f6deb19e635e0d9382c"
   },
   "121": {
-   "bytes": 225028,
-   "sha256": "3292bac7565185bc8b9cb5c6920b6898fb3ffaed477c9653805b8029a994b0f1",
+   "bytes": 214406,
+   "sha256": "7d724e7c4668f5b89d038cace3528d80a6bf2ca15b876eac3ad07b2deb955174",
    "foreground": [
     {
      "image": "/coast-map/briarwood-deep/landmarks/s121-gate-v1.webp",
@@ -474,40 +474,40 @@
    ]
   },
   "122": {
-   "bytes": 211874,
-   "sha256": "cb1ccf655bacd8f0547621577d7a6d1fab8967affe1b9f4b68b1489c9af9bd6a"
+   "bytes": 190318,
+   "sha256": "f891b103cb4a58a29001145770be6b35dca9bfdd5e460f78c5bd05136a656b1c"
   },
   "123": {
-   "bytes": 236148,
-   "sha256": "9088b731c3352e31dfdb608e89ff09e3649da0d86da79af6e118814333176d78"
+   "bytes": 234812,
+   "sha256": "129a21a06e7e1a463365071811035ab8f068e6422961537c4446415b3de81e9b"
   },
   "124": {
-   "bytes": 231586,
-   "sha256": "2c75df7d844000ba4eb9118d09183f1a0a7db55229a22cc7e2315f6e14dd4c19"
+   "bytes": 230938,
+   "sha256": "6c0719ef8546257c46cc9b8cae0df64bedcbcab8700f60ba286be264b904b060"
   },
   "125": {
-   "bytes": 215312,
-   "sha256": "4bd897eb0289f6fe1c0bffde72563f3f73ec70b26e36d421ebe0827778ea0aa7"
+   "bytes": 203522,
+   "sha256": "f2f3c2b95c42017186317375cad1220c5b06cb2fd73c36dae8eea0f955541a6e"
   },
   "126": {
-   "bytes": 233456,
-   "sha256": "03836690942f739a5335c7a51232cf2503259a1355f39be8ddfb4557d986640d"
+   "bytes": 211498,
+   "sha256": "43ff92ff451d3dcceb02d0920b9652401b8ca59d0d4bd1788c1fded80fdd96dd"
   },
   "127": {
-   "bytes": 210168,
-   "sha256": "3b1818a97863e5595178af7448e72f2df20edce84cbb06e345b17efdd8f7cb89"
+   "bytes": 203062,
+   "sha256": "53a377df613ab5e8510479c719977341215214295742edd30a0d9e18c26f407d"
   },
   "128": {
-   "bytes": 222780,
-   "sha256": "9fbaf94d70368006e84a45fb9db6446b3a885611af79654bda2ea57c5504f5ee"
+   "bytes": 195866,
+   "sha256": "b0aee3a3506de750c82e30d3cbccfcabf0163fb3159b9a26438e4f6d3679bc19"
   },
   "129": {
-   "bytes": 217100,
-   "sha256": "3f88d8df811a4af94b5f25bec108ab26616a7a8e446449fb23fed25425bd4a97"
+   "bytes": 212398,
+   "sha256": "25daeeaa532ae8da599ea4940a68f9e13038a2745c6a2fbc87678895b8d6e0fe"
   },
   "130": {
-   "bytes": 231144,
-   "sha256": "7f15c79bdf152bb09fa2a65a247dc684d20b8db184dc9a992a2412d2c216b818"
+   "bytes": 221718,
+   "sha256": "3f6efcaf2517a1b0cd1d7973988593e0ab86ee4b4faf05a3f4cfcae16b6549c9"
   },
   "131": {
    "bytes": 239852,
@@ -746,7 +746,7 @@
    ]
   }
  },
- "siteBytes": 40405846,
+ "siteBytes": 40180166,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -977,8 +977,8 @@
    "sha256": "c9238fe323ded4e2ac1a423c2e1a5d7284656ac3e4b851317163139b038da736"
   },
   "briarwood-deep/landmarks/s121-gate-v1.webp": {
-   "bytes": 120112,
-   "sha256": "9012ff5a19e0852a5d78f265bb9597431f22bd8b4fe29864708de776770408b0"
+   "bytes": 111162,
+   "sha256": "925010ea5577051363e310f37c274e933f2e181d1b7daccaa36e1e9acdfc4dd1"
   },
   "briarwood-deep/landmarks/s121-site-v1.webp": {
    "bytes": 122096,
@@ -1665,28 +1665,28 @@
    "sha256": "57062cade487a4853a3cdde941c31e90aa78dd956641bea2ce4aa7da4e3a7e94"
   },
   "saltstair-landing/approaches/saltstair-256-160.webp": {
-   "bytes": 13236,
-   "sha256": "f557f9dcef6db6adb9211ed1df40a0cd77296c83d1d26333da43b94c614fa704"
+   "bytes": 12596,
+   "sha256": "61048b191719c2fe22221a90d0459fcb49a161377831681517f2a51cb4006081"
   },
   "saltstair-landing/approaches/saltstair-256-176.webp": {
-   "bytes": 28748,
-   "sha256": "dc7f1cae51f88f471e00608703db88a0039072cb0df2677f0101f0bc956fd964"
+   "bytes": 26456,
+   "sha256": "a85eabe4b25fffa79c8a8ae33d5da82607dfca015e9a220f58240750a89dfbde"
   },
   "saltstair-landing/approaches/saltstair-256-192.webp": {
-   "bytes": 30884,
-   "sha256": "0a7cc9aaf484445413c10667223c7ac2b5e449b844fbf0eac02c9ba3b4400560"
+   "bytes": 28006,
+   "sha256": "1b78b7ff0beb108c1cfa8a593cdee1ec6823eb7553869424f44f21636b5859c3"
   },
   "saltstair-landing/approaches/saltstair-256-208.webp": {
-   "bytes": 22584,
-   "sha256": "3fdcedb17feeaab881e7d6cdc58bc84701ab46e71d7b4fe1bf3156e698c76b72"
+   "bytes": 22386,
+   "sha256": "df5433fc7b77b7063b8050b72289cecf0e20e284521eb71fa82f0d7a2302daeb"
   },
   "saltstair-landing/approaches/saltstair-256-224.webp": {
-   "bytes": 23620,
-   "sha256": "8557fe266c6def93cbf342d9b69c22474cf50df9040a8cbc6a2815bea2ede525"
+   "bytes": 23208,
+   "sha256": "278ae27f9e0100343cda97edce45389510ecc7b91356ddc89d3540dc55db2772"
   },
   "saltstair-landing/approaches/saltstair-256-240.webp": {
-   "bytes": 56058,
-   "sha256": "f9a15bae535bf728c55639ba564d9dbe4bb6b622b0db9489fb0cfcc5856d2965"
+   "bytes": 55362,
+   "sha256": "2eefe7e366a1f6e4597f02c2e4021e0deb51297a40e97f647b328d4c3937e7b9"
   },
   "saltstair-landing/approaches/saltstair-256-256.webp": {
    "bytes": 75096,
@@ -1697,8 +1697,8 @@
    "sha256": "f9fa4945f874f31d42be521f833cbf755e278f6099146a9ddbcfc6c0d7cf6d12"
   },
   "saltstair-landing/approaches/saltstair-256-288.webp": {
-   "bytes": 75332,
-   "sha256": "c961824995139248a906c6a1885498f1079efb4caf98dcb49537f9cbbfc3489f"
+   "bytes": 74172,
+   "sha256": "8b71d9cd0259efc93b5b31e1ab12c0e9ff811cfd6929b2b4b4779fa95b8bb912"
   },
   "saltstair-landing/approaches/saltstair-256-304.webp": {
    "bytes": 65352,
@@ -1713,52 +1713,52 @@
    "sha256": "00c7204572e14043315f2d904b26cf5f27fb9324e6dfb7d4678e0d0f78c0bba3"
   },
   "saltstair-landing/approaches/saltstair-272-128.webp": {
-   "bytes": 6790,
-   "sha256": "3b10024f71026085697b522927dd5d49f0caae5fbf89b5972e1d468ae9ccec17"
+   "bytes": 6708,
+   "sha256": "1db3205f18cd8dc2b383401b915cb611b68dfdb40afb0cfceeaadb32bfcb8a53"
   },
   "saltstair-landing/approaches/saltstair-272-144.webp": {
-   "bytes": 29768,
-   "sha256": "8734531480898725445d4e3be3c8f4bb2876d21ac6428ecbb42fe9bcbfc12611"
+   "bytes": 27808,
+   "sha256": "0eda8e10c7aa662728ed190a5b906eaebd6c5080a6814dcf48ce066d3e46aad6"
   },
   "saltstair-landing/approaches/saltstair-272-160.webp": {
-   "bytes": 75508,
-   "sha256": "7d5980e7753b9cde76dff3662c69d5995b94e2a4b6197f4c58f146af5d140d33"
+   "bytes": 70470,
+   "sha256": "f3920e6f64c0c1b53408f176ea744480ef35cb484e4ebe93ee4a6ecd0b7e522c"
   },
   "saltstair-landing/approaches/saltstair-272-176.webp": {
-   "bytes": 76842,
-   "sha256": "c675104382017d661197be6576b866f04647560e52e03f0fa30ce6a1693a059e"
+   "bytes": 70530,
+   "sha256": "68b32ea1bf765518731bf8f4b76780ef95e95be56c3f16c8b30b366ca5d4094f"
   },
   "saltstair-landing/approaches/saltstair-272-192.webp": {
-   "bytes": 67954,
-   "sha256": "df3e01c58636623516d6a00df3463be08ced257011cbb385458c3320a955112f"
+   "bytes": 64350,
+   "sha256": "4513691f4a052d15465cfe5a06c7459535d471c44153440de548da074ab71d82"
   },
   "saltstair-landing/approaches/saltstair-272-208.webp": {
-   "bytes": 41770,
-   "sha256": "4796e3d0de36d9a1e3ad113c38725aaf9ef306373f50166018d9f8b258613219"
+   "bytes": 38394,
+   "sha256": "02e96c1a9d4d1490c736c9d1d746751b26caef58a0bc15ccfc7736419056f4f5"
   },
   "saltstair-landing/approaches/saltstair-272-224.webp": {
-   "bytes": 52358,
-   "sha256": "38d2ba19b0747991e3c582fe2ed70b415c6c6c9531763149dbe6ce3cb95128ee"
+   "bytes": 48254,
+   "sha256": "989d5947b2689c0eb4a1113e56781d67749b18f843695b9e3c30406677a536b5"
   },
   "saltstair-landing/approaches/saltstair-272-240.webp": {
-   "bytes": 63992,
-   "sha256": "70b6a320e413aa25e6efd8bd727590aed47d678b7fe12540133286a68fefbe58"
+   "bytes": 62824,
+   "sha256": "8616763cb59acc06e1b70a848431dfbf8ca8ec80cf71e6d3cbe9af78b4286d25"
   },
   "saltstair-landing/approaches/saltstair-272-256.webp": {
    "bytes": 70176,
    "sha256": "0b71f78da36818e04f87e5a6cf5e5cdf56c699de135eef25af511c2b7f85d0b5"
   },
   "saltstair-landing/approaches/saltstair-272-272.webp": {
-   "bytes": 64346,
-   "sha256": "7801207e1d77c057dfac5b8e268636069871cd0232cccd2f71968af7499f6fdb"
+   "bytes": 63900,
+   "sha256": "7be4783407ce2f506a32f958d699d54b5db793e0e0470e315cc0b0dd15284f19"
   },
   "saltstair-landing/approaches/saltstair-272-288.webp": {
-   "bytes": 70660,
-   "sha256": "0697329c0a3efe191347f243c4b8bcdfa9cad932477a5e2e0385b601aa1c8f3c"
+   "bytes": 70412,
+   "sha256": "7847de27bdc7217092c308aca749a2dd3946da4c76eaaf04a4e63bbc895f25b4"
   },
   "saltstair-landing/approaches/saltstair-272-304.webp": {
-   "bytes": 67502,
-   "sha256": "743ae5080c0f9df7e28e26a70c0e77006c999ed766e93448bdbcdc9856becb8d"
+   "bytes": 66360,
+   "sha256": "5cd537a69e3492fa6fa74038a4fcdbeabb299cf0ccc9ddb444ee60b7242fc15d"
   },
   "saltstair-landing/approaches/saltstair-272-320.webp": {
    "bytes": 69228,
@@ -1773,40 +1773,40 @@
    "sha256": "6a179ce6d0054bcbc7a78f7cd025ccf917e8a59e877e5233d61d472ef797961a"
   },
   "saltstair-landing/approaches/saltstair-288-112.webp": {
-   "bytes": 5744,
-   "sha256": "781ec3c8bc38c0fb363bcdc2b30116c4924da35076a8ab42e535f6c5822e1abd"
+   "bytes": 5570,
+   "sha256": "57e97f501001387e432d7c90c08d243b825fcd19e191377035430a9a3a9fccbb"
   },
   "saltstair-landing/approaches/saltstair-288-128.webp": {
-   "bytes": 41128,
-   "sha256": "d9281dc08f4e0ad16ae1c823e197863ebf09dc483d697604dbb84b6505f0ab0c"
+   "bytes": 37580,
+   "sha256": "b3eba6c63eec7a2676f79242acaa939c760cf5013f35671a5eea7dcf55397b6a"
   },
   "saltstair-landing/approaches/saltstair-288-144.webp": {
-   "bytes": 77152,
-   "sha256": "51015ed2caf233dfa5d07b560a52f3b3e95e710e25aeb5421fe7d58a7a42ce00"
+   "bytes": 71236,
+   "sha256": "b0aa860f60868a174e905a18b3428b5ad3412be95d51f0fa1b10215bf62e9432"
   },
   "saltstair-landing/approaches/saltstair-288-160.webp": {
-   "bytes": 78978,
-   "sha256": "b952043bba894cce6fe4c5f381c7153726c6f6efdee6391c2479d91b2b51c2e2"
+   "bytes": 74592,
+   "sha256": "48e762e71583150a7af77c1ea96aa325cc28eed29d5f623b5acc8e096495aa16"
   },
   "saltstair-landing/approaches/saltstair-288-176.webp": {
-   "bytes": 35964,
-   "sha256": "c795e3ea9177b52130bfed059b10e9760a97275afcc0c9acd4e75af286528428"
+   "bytes": 34034,
+   "sha256": "947c80ab76cd16aa58a34a340cc913737ae0b3a61c5ab258d7f19e7d212c0931"
   },
   "saltstair-landing/approaches/saltstair-288-192.webp": {
-   "bytes": 10516,
-   "sha256": "8f8d72c30b681244a39397e308f2b168100fb7a191d6e15a01d2fa38331e8d30"
+   "bytes": 10430,
+   "sha256": "b7b856cd64d5a90b537c163f6b0e9fcbd048fcf44f70b6cab06014167ec1c702"
   },
   "saltstair-landing/approaches/saltstair-288-208.webp": {
-   "bytes": 4990,
-   "sha256": "cf658e3603c94fb1e68aba86b0c3d4b68cc6e40c4490460d0b0bb44ea782cae3"
+   "bytes": 4944,
+   "sha256": "ff0b05679c9b37123eb216114851e1d7db8db7122b216fa8e213e9964ccaa611"
   },
   "saltstair-landing/approaches/saltstair-288-224.webp": {
-   "bytes": 65190,
-   "sha256": "b5139317f440a4e4c1e8b2da4bb718ad087bbdff5611e36319a4023c56e2a6e0"
+   "bytes": 62796,
+   "sha256": "a57bcb4048b6380dbb73f5becbe407d52cc90de8a99a0ecfa54dabdeaa615e82"
   },
   "saltstair-landing/approaches/saltstair-288-240.webp": {
-   "bytes": 66644,
-   "sha256": "85a94fd3866d57140c2245e646f7d06571b0fac1c8495087fb78a14dc87cfe22"
+   "bytes": 64780,
+   "sha256": "1727aec93e9d05969aeb720fd57cc4ee3b6b5145dce4acafce1f37333fb075b9"
   },
   "saltstair-landing/approaches/saltstair-288-256.webp": {
    "bytes": 68520,
@@ -1825,64 +1825,64 @@
    "sha256": "b65f20650dc29259d432c9607213b59494acdf0107baf7d0b54b26e8516f0f46"
   },
   "saltstair-landing/approaches/saltstair-288-320.webp": {
-   "bytes": 60470,
-   "sha256": "754e0ea0c9fbd86c86aea52963a8ff490c944f84f99079280185793e0a599695"
+   "bytes": 59322,
+   "sha256": "a1fbd1324442e708323b8aae15484f0129f475f47ba4a79b0cd8f934a5a740a0"
   },
   "saltstair-landing/approaches/saltstair-288-336.webp": {
-   "bytes": 77706,
-   "sha256": "f474af37c43cb6b7392314ec43bb0c80acfabe2fb881a92f9046d8d16e10e58b"
+   "bytes": 76940,
+   "sha256": "3b58edbd1e69284f5132c2dd7e298c8388afd507d82e5e3c8278f86a20b04a53"
   },
   "saltstair-landing/approaches/saltstair-288-352.webp": {
    "bytes": 31534,
    "sha256": "ce1c05a0fee499b5676d2260e3bd9b018e1726790b14c045cc937b9c611c1587"
   },
   "saltstair-landing/approaches/saltstair-288-64.webp": {
-   "bytes": 2948,
-   "sha256": "e8306919fa6fa8976d48b4326f65d5fa0ed69356f195b5a96a27b8c03188896f"
+   "bytes": 2936,
+   "sha256": "bf7a93a375f7d41b8e0d306084b5ab066f7385c348b18e9285b46d4a6da82428"
   },
   "saltstair-landing/approaches/saltstair-288-80.webp": {
-   "bytes": 6010,
-   "sha256": "86cca109fc362b3d5e3534d822d4333d15e28475ed3296119de95c8fa080a45b"
+   "bytes": 5950,
+   "sha256": "e2a7f507e741db5ac1ec0e6fd86f107c3a4efa0f74d44f1dc6956013c3421410"
   },
   "saltstair-landing/approaches/saltstair-288-96.webp": {
-   "bytes": 5902,
-   "sha256": "dfe34e1b380391524583d19580a52ce63c111347a80d6561c1f507a225d30840"
+   "bytes": 5768,
+   "sha256": "6186d5dfb820c07590671c313a812e287fcf98c0ff08fdf36d20dc2d61e2e97e"
   },
   "saltstair-landing/approaches/saltstair-304-112.webp": {
-   "bytes": 49856,
-   "sha256": "ae20cb76ab909928191b604c6d4f74e7b29e4ea40afea9f8fe0565f8cc719915"
+   "bytes": 45388,
+   "sha256": "1dd9190d2cc06fe43dd9036e51fb9730d7633e4d5614599692f457c98dff17a1"
   },
   "saltstair-landing/approaches/saltstair-304-128.webp": {
-   "bytes": 62392,
-   "sha256": "357fa7d9b159b2b571d348e0425816c3413472178bc5d72316e9abe25f7bc1c2"
+   "bytes": 56934,
+   "sha256": "c32d3c9432929014a8debe5f4697cf63e46d357cf34960a446e6b8ca530830fb"
   },
   "saltstair-landing/approaches/saltstair-304-144.webp": {
-   "bytes": 73546,
-   "sha256": "925529e087dd21ecefea4cd602eb8de25d62880101c99315539555d207c6365e"
+   "bytes": 68360,
+   "sha256": "d74dede4d1ed96acf7106984ef239334be8628f8faac5a4cb2e55b5db9b1801d"
   },
   "saltstair-landing/approaches/saltstair-304-160.webp": {
-   "bytes": 17006,
-   "sha256": "9c24f10adc3681497326ecc753e02f55edf83588f3e9a2b52836f151e7c73ce9"
+   "bytes": 16156,
+   "sha256": "c2287d9a7791e4c02fe4b30e737ba8ba72bf1c3257d0ed5033d0abdd584e892e"
   },
   "saltstair-landing/approaches/saltstair-304-192.webp": {
-   "bytes": 4368,
-   "sha256": "14ebe0fc47696bc8aee46da163b0fa094f7dc08931c502d2aed905c38cf0ae93"
+   "bytes": 4004,
+   "sha256": "23d39efeae566054b426637432b4511140de009346204fa469aedd3692c1abbb"
   },
   "saltstair-landing/approaches/saltstair-304-208.webp": {
-   "bytes": 49652,
-   "sha256": "6ec27da2c23decd7d08736c7634ff6916249f1c50189a3f8b20887b3ace0ec19"
+   "bytes": 45996,
+   "sha256": "96da89b7610a4e626a6f194d008b50036c911d9c7d5e70e5d954f88c30ff267f"
   },
   "saltstair-landing/approaches/saltstair-304-224.webp": {
-   "bytes": 103256,
-   "sha256": "c845fc761a079a98f36a56dba346cec46c01799f7c6725c35abfea2596f41d74"
+   "bytes": 90888,
+   "sha256": "ac179ef9d2a257ac1ca9b6d095d8d38127881f329f41f66d39d4e9e5998bd145"
   },
   "saltstair-landing/approaches/saltstair-304-240.webp": {
-   "bytes": 85438,
-   "sha256": "1335674624757afa0e5303c614c5254097c1369f8445d73737891c8bbe3eddda"
+   "bytes": 81210,
+   "sha256": "fe8f11d0c171093b8037bc8e137def68c27ccc0546267aed4bb7c7d5af078b0e"
   },
   "saltstair-landing/approaches/saltstair-304-256.webp": {
-   "bytes": 50214,
-   "sha256": "354ddeff930aec5086e649292d3a9e66e1ef8fae61d8651eca43d3de9aa58b67"
+   "bytes": 47748,
+   "sha256": "22b27a24dc7d31cb31e47a45fe415dc3ed7ddc7d506786f529c97b6db3c7bd69"
   },
   "saltstair-landing/approaches/saltstair-304-272.webp": {
    "bytes": 46064,
@@ -1897,28 +1897,28 @@
    "sha256": "520be376d35359e10a4a64a294e56a4a39e1c6b7857dfda864d927df011a5e26"
   },
   "saltstair-landing/approaches/saltstair-304-320.webp": {
-   "bytes": 59568,
-   "sha256": "d7e47f7213652f80af033b574cacd0da43ca73243261cbf3ce1b5925dbd7560f"
+   "bytes": 59008,
+   "sha256": "3a683b4e78127a725c93f5b9282328f2c11af246d5100684f4cc2a96d0130d1e"
   },
   "saltstair-landing/approaches/saltstair-304-336.webp": {
-   "bytes": 50006,
-   "sha256": "ca8da9e6eda85d3fbbe11e5b0923562069528627153483675eae8eb163103d51"
+   "bytes": 49882,
+   "sha256": "6d4038c5471fda5492a51aec59d6a39e5650f7f03bf78e0bf477543fd3f88f1f"
   },
   "saltstair-landing/approaches/saltstair-304-352.webp": {
    "bytes": 23536,
    "sha256": "86c8284779329aae206c4aec9519b58ae99e43754424f40b7b1accb18080ee8a"
   },
   "saltstair-landing/approaches/saltstair-304-64.webp": {
-   "bytes": 36940,
-   "sha256": "ccb1e49ba2f30ee8a395ab667df863aae450f0ae27ff85ed919f62dad9b9d3dc"
+   "bytes": 36824,
+   "sha256": "54298e0dd8409f715b329f83110481a0970b8626e07b1c97aa0db9ecfb502dd1"
   },
   "saltstair-landing/approaches/saltstair-304-80.webp": {
-   "bytes": 62938,
-   "sha256": "6c15c0f6d666dcc942881abbbd6683f7e31c6e5b666b33a23fb3fefc206ba940"
+   "bytes": 60126,
+   "sha256": "172aaa1235219d3337c817564c29bd26327b63e30cb72b5158e31e887da2063d"
   },
   "saltstair-landing/approaches/saltstair-304-96.webp": {
-   "bytes": 49938,
-   "sha256": "62fc0413fdd79cf0f4a11ccda45a3a645c417096ee00d92f56a3bc602e0fab9d"
+   "bytes": 46290,
+   "sha256": "ea1d48d498565e07d5b9f3969408c3f8830115febdca4017475f553ffe68f021"
   },
   "saltstair-landing/approaches/saltstair-32-144.webp": {
    "bytes": 31488,
@@ -1937,40 +1937,40 @@
    "sha256": "8106c3c5c3688035214750a359cd1944cf5a9072f0f3969d45c95c58ef88e0fd"
   },
   "saltstair-landing/approaches/saltstair-320-112.webp": {
-   "bytes": 13952,
-   "sha256": "b9b086874e12ce0477c5193f8dd83368115b46ae757b3925c2cffcceccef14c6"
+   "bytes": 13444,
+   "sha256": "24485de3aa85e0996d9f29605dc415688eb1d881aabe5dc30ca6a839b7c4c8a6"
   },
   "saltstair-landing/approaches/saltstair-320-128.webp": {
-   "bytes": 41728,
-   "sha256": "7536a75c2d71ef09cff7fc3740e83ea36919b19cc18888edc5df0810e5b4798d"
+   "bytes": 38612,
+   "sha256": "cb3f58b42ff0099f99cb0065fc60ccb91c5abd1a0cb20092605935f13489a46d"
   },
   "saltstair-landing/approaches/saltstair-320-144.webp": {
-   "bytes": 79110,
-   "sha256": "70cd5a0b8cbb2005fb4b2d656cd22894d5be89662b46b35f0e5dbcf82d9b0c76"
+   "bytes": 72650,
+   "sha256": "4f552ae432762fd2cee26824ef1eb15264d1a07002da4d71d9a4204a48a69eca"
   },
   "saltstair-landing/approaches/saltstair-320-160.webp": {
-   "bytes": 17844,
-   "sha256": "ed399b8ecf2249968a107f563778cd06bebeb7bd9648f198ee0cd4f6bf4b467f"
+   "bytes": 16698,
+   "sha256": "7159c70d5b98b4823f6001f2586f663b2481a57a114367b6dc8b5eaaa8648d09"
   },
   "saltstair-landing/approaches/saltstair-320-192.webp": {
-   "bytes": 11326,
-   "sha256": "c9f6ebe5c02e9d320ea33d1f02ba578390a3a0c754713aa823e7f501cf55e19e"
+   "bytes": 10170,
+   "sha256": "5cd92065675e6c5ecf5eb842a3fa412df630a322f0fb89ef0aafd4b98872ef41"
   },
   "saltstair-landing/approaches/saltstair-320-208.webp": {
-   "bytes": 88988,
-   "sha256": "bcbaf64ff2ae59c3ef3549146a0db6f5377cd0cc890062707a4ab4da5c0d238f"
+   "bytes": 79448,
+   "sha256": "e8a7aa1b4df582810abd3cee76cbb27759e05e682672c351545ca62c4764dd9c"
   },
   "saltstair-landing/approaches/saltstair-320-224.webp": {
-   "bytes": 93908,
-   "sha256": "73f13cb1148b4411bbed605bd36034449bd33d49a82466d83c797bd1bb774fb2"
+   "bytes": 81016,
+   "sha256": "8898f8e97776b8090ed846263835dbf528e573e7dc46175b7f78c142d8d00cae"
   },
   "saltstair-landing/approaches/saltstair-320-240.webp": {
-   "bytes": 80914,
-   "sha256": "361928d19db2c747a66b5b0f1d97a177215dbdc48284da1de8b36dd99142025a"
+   "bytes": 76460,
+   "sha256": "5a2d4de18b1e68de317d0575121fca904e3001ce0c4be3ba21caa4249efcacc6"
   },
   "saltstair-landing/approaches/saltstair-320-256.webp": {
-   "bytes": 69786,
-   "sha256": "b56222f18242b75c0599b7514360c3d9408ab3bb32dcd5d7d9646a35d0fe03a1"
+   "bytes": 65342,
+   "sha256": "3ac8622a35732b85194fb2b78c7729155f4ead1e3b1578b5a55c523d256165e9"
   },
   "saltstair-landing/approaches/saltstair-320-272.webp": {
    "bytes": 57140,
@@ -1993,52 +1993,52 @@
    "sha256": "c65dfedf2eb3715123606e222b5edf1cc5af3eb678ce6766e73570fc547d2b21"
   },
   "saltstair-landing/approaches/saltstair-320-64.webp": {
-   "bytes": 14776,
-   "sha256": "ab65f0709917850e89b8f9bf72d0697acdda4f86f4df0ca8e833e09761f79601"
+   "bytes": 14160,
+   "sha256": "5bdad873ebd30153ec8f5cfe3181556e433fb6d9cbb00483c82b4cf7df582eed"
   },
   "saltstair-landing/approaches/saltstair-320-80.webp": {
-   "bytes": 24534,
-   "sha256": "fc4819ac8ef072c378bd20019dd8a8937a8a4f26842c56c90b26adf5aea7e2a5"
+   "bytes": 23578,
+   "sha256": "0dc92a47f8107c830d2dd26af7359dc50b55d462d04e90e83ea29977b2c45e6f"
   },
   "saltstair-landing/approaches/saltstair-320-96.webp": {
-   "bytes": 13248,
-   "sha256": "d7579a72f020ac9e9c838ae406b8d8d0f5a9c6d59c781973440cb8b60ac552bb"
+   "bytes": 12858,
+   "sha256": "ef9c3039b233677030da678e4a71ddae64fe50de0b540a594cc2266ff1eb0ee6"
   },
   "saltstair-landing/approaches/saltstair-336-128.webp": {
-   "bytes": 29572,
-   "sha256": "dcae1dc9d9c653aa42de2d25b44628ab45b27189556567f56ec758c0fc8b6712"
+   "bytes": 28116,
+   "sha256": "f3de1adf05314af43d2ec71def3be278053bdfa55a9430a8027726da996d1831"
   },
   "saltstair-landing/approaches/saltstair-336-144.webp": {
-   "bytes": 82090,
-   "sha256": "a4d8b564c0940adc7336b75f8aafa9a1d2ed333c78c634e2b403bad1b6715845"
+   "bytes": 77890,
+   "sha256": "e61078e9dd054bf97d2a3bcb38bb09798e3f9f15743a29f9353007388f75f629"
   },
   "saltstair-landing/approaches/saltstair-336-160.webp": {
-   "bytes": 46466,
-   "sha256": "bb9587d7363273e07c97d47a002d6c2f6f6aebee3d2d11bd5a1b9873fcc6a57c"
+   "bytes": 43860,
+   "sha256": "b5e058d0753791bc8648ad3cfebfa90dad26097f5b92b63a7cb6dc16d5198120"
   },
   "saltstair-landing/approaches/saltstair-336-176.webp": {
-   "bytes": 14128,
-   "sha256": "44b451c5ad94d47d19d39ea7d004f458c165c638e70f80e411751170049c7b4c"
+   "bytes": 14046,
+   "sha256": "d43754d5434d047ca7c57e7eedb44ed3b0abf3f027ed5ffa6b3c904054a105d2"
   },
   "saltstair-landing/approaches/saltstair-336-192.webp": {
-   "bytes": 45660,
-   "sha256": "ea9e318af2a417dc204cc6ac2f0d38f56e941b2d5edca24cb150663ef3556376"
+   "bytes": 40886,
+   "sha256": "8303c3d4be13a62df1cba0f281103d41a57dec76d03b9511a145ff4e1384fcff"
   },
   "saltstair-landing/approaches/saltstair-336-208.webp": {
-   "bytes": 79118,
-   "sha256": "f77f1ffaffa5e186fe2219f17d09a461e3c2105a8d23ea71bad5e47373dbaa59"
+   "bytes": 73956,
+   "sha256": "5d4524df1856ae4f6ad615ef726f2940d2e1ea167bbe6540cb956da4abb01099"
   },
   "saltstair-landing/approaches/saltstair-336-224.webp": {
-   "bytes": 36156,
-   "sha256": "4a8b4de17e5b51308f9c97a72262e85ee5ee62a496bf444677955340fec74ca8"
+   "bytes": 34386,
+   "sha256": "8f8d48afac1a19f7f9370f74384f6d1ed0a4413f3e3c66bab774ecf7fe335d64"
   },
   "saltstair-landing/approaches/saltstair-336-240.webp": {
-   "bytes": 50316,
-   "sha256": "a6f968e34d00a1539a1822b0fe5833db2690ae02fc52ed39378653fc9456e7de"
+   "bytes": 47536,
+   "sha256": "08ae81d17407aba40f16d3f0d2fbf69d56df9dcaef6aa8c8b2a0dbb332edd39f"
   },
   "saltstair-landing/approaches/saltstair-336-256.webp": {
-   "bytes": 61694,
-   "sha256": "55e4e56c8020104d180bef9ae494de888389cc2aba118698c369ff3964e374a2"
+   "bytes": 59748,
+   "sha256": "a97e1214d28214dc711a6774ab07ff3e721366c8bf860ca8c7ae0d611649c67f"
   },
   "saltstair-landing/approaches/saltstair-336-272.webp": {
    "bytes": 74926,
@@ -2061,32 +2061,32 @@
    "sha256": "d4f4afef46fa7570819a4846ec56253201260ea02f8f6fc1fefeffa9b39e329f"
   },
   "saltstair-landing/approaches/saltstair-352-128.webp": {
-   "bytes": 5168,
-   "sha256": "43fe00c39639d6aa68e08fb42358470e847dbaf6ca9c73e44c1538dd34e294dc"
+   "bytes": 4780,
+   "sha256": "3a500edb1ed8a74d2d5d634652f09559197f3803af013b69d6c057011e9be257"
   },
   "saltstair-landing/approaches/saltstair-352-144.webp": {
-   "bytes": 74202,
-   "sha256": "3cc2306e63e6ca26a6ed5c78881b108fbf7b652ebd2d97ea5046dea1a3c1760e"
+   "bytes": 69386,
+   "sha256": "e3659a8315cd38b20264e482007ef5ff6f1f1c0b9b0ba5c80ae96a0abde91564"
   },
   "saltstair-landing/approaches/saltstair-352-160.webp": {
-   "bytes": 86198,
-   "sha256": "e47d8c73b88be08d2359be2b37155cb908ccb368113057605e67bc3af245aa12"
+   "bytes": 84728,
+   "sha256": "1afb4e0af7a168bdde47742a0068d7d8aa78c3736a88a274d2afff8902819b56"
   },
   "saltstair-landing/approaches/saltstair-352-176.webp": {
-   "bytes": 76670,
-   "sha256": "048b0e2653f0e5eefbb292190b07637f87178e3e4f950f17e305a8aecb3c2e7f"
+   "bytes": 72062,
+   "sha256": "db53b25a2583fef1c3a7ecddbea3234a56de69a577eedc64c58644d17f699ea9"
   },
   "saltstair-landing/approaches/saltstair-352-192.webp": {
-   "bytes": 77860,
-   "sha256": "102ec2aed2ce23cb6f9733fb2db041db84476f29d3bc6430c281c579226d73e9"
+   "bytes": 72380,
+   "sha256": "3ef22686353939b9b8b981d1a7193a35016fb4b3baeb39953d88c166f0d9e294"
   },
   "saltstair-landing/approaches/saltstair-352-208.webp": {
-   "bytes": 70060,
-   "sha256": "65fb972e2e15fce535580e3985049926399070d7482f44e56be85ba2aba45a10"
+   "bytes": 65326,
+   "sha256": "4b0693936e596292ed87f947e15613b714b23f3f2724c3023fbef930e97e2608"
   },
   "saltstair-landing/approaches/saltstair-352-224.webp": {
-   "bytes": 10180,
-   "sha256": "aa12b7c0e3de7f3394c5cf80fa3baaac736c95c083f36b1947992f02b29709ca"
+   "bytes": 9962,
+   "sha256": "59b6e75d95f6b10d7eb3b386c574406c9f7a5c945534b244f7efef88c2eeda38"
   },
   "saltstair-landing/approaches/saltstair-352-256.webp": {
    "bytes": 4130,
@@ -2109,32 +2109,32 @@
    "sha256": "cfda49e78c1716f2295865d2cf0e3b2a175788f5b9b72b3d17c7b89e6ce7c12d"
   },
   "saltstair-landing/approaches/saltstair-368-144.webp": {
-   "bytes": 12404,
-   "sha256": "f7a6716e44b96779a6b16e6b737664c308b2a8275644f5476c3a7441d0b279dd"
+   "bytes": 11234,
+   "sha256": "a791a768b627945282448cd6dff7d1bc0fd16711ccaf46832250846917d2a991"
   },
   "saltstair-landing/approaches/saltstair-368-160.webp": {
-   "bytes": 71448,
-   "sha256": "bcc22d45c62d6e5f0662bf9b3ee623f39d43fe5c5fe0e3be7818e5ce43a33177"
+   "bytes": 67606,
+   "sha256": "29c7cdb2b3e3042d928813b48194add6173052745e6c4b3cb37716bea7d53836"
   },
   "saltstair-landing/approaches/saltstair-368-176.webp": {
-   "bytes": 86304,
-   "sha256": "534b1c9f57a07b5e66eca18a144c0812dff12639eb4a9fb039930bc7d3782b76"
+   "bytes": 79180,
+   "sha256": "869574701d0db71a4d287f3dd50c20ddc4f146c4f39b95d4d44977bd94dde6c7"
   },
   "saltstair-landing/approaches/saltstair-368-192.webp": {
-   "bytes": 85296,
-   "sha256": "69cc16338d5722fde1139975c37c4dd32b7c550712391b2f4c1e752695ea91d0"
+   "bytes": 80946,
+   "sha256": "f0f87057f335c652961588faffb95741525fc867fbfa2403d1153d52abac8d2b"
   },
   "saltstair-landing/approaches/saltstair-368-208.webp": {
-   "bytes": 17854,
-   "sha256": "aa4d17ef6d082596a5252fcab19615b5ad27f7a8ae81928b35d8f803acf5208c"
+   "bytes": 16962,
+   "sha256": "e6a9529af16005ddaed3ddce9aaefa8d74fdcebe0fb51c9e31c0ea09bd90a598"
   },
   "saltstair-landing/approaches/saltstair-384-176.webp": {
-   "bytes": 17890,
-   "sha256": "c272cf9b3360791280b14e2b5fea027e7713abbf050531c6684a3d3db6c63aec"
+   "bytes": 16468,
+   "sha256": "6b0f8ab9110910d32bd7ad98b17b69e4165e668a79f8b90edc5a8ba585de6fc9"
   },
   "saltstair-landing/approaches/saltstair-384-192.webp": {
-   "bytes": 23914,
-   "sha256": "4d8977f5aa53c3f1be12481ee89d9e9e62a8a4d754497f3f4eae6101ca54afc1"
+   "bytes": 22676,
+   "sha256": "2f2561a30cfe271f6a80eb4e067c1d3af4f5ec6afdd25ac2dd380d7392330888"
   },
   "saltstair-landing/approaches/saltstair-48-144.webp": {
    "bytes": 7212,
