@@ -321,10 +321,10 @@ test("Special Jonin elder standing follows player appointments, never a personal
     assert.equal(standing(), 0);
 });
 
-test("Journey Guide starts fresh Academy players at training", () => {
+test("Journey Guide starts fresh Academy players at their first fight", () => {
     const guide = buildJourneyGuide(makeCharacter({ level: 3, onboardingStep: "academyIntro" }));
     assert.equal(guide.shouldShow, true);
-    assert.equal(guide.primaryObjective?.id, "training");
+    assert.equal(guide.primaryObjective?.id, "combat");
     assert.equal(guide.completedCount, 0);
 });
 
@@ -352,18 +352,20 @@ test("Journey Guide treats the completed Academy spar as the first fight", () =>
     }));
 
     assert.equal(guide.objectives.find((objective) => objective.id === "combat")?.complete, true);
-    assert.equal(guide.primaryObjective?.id, "mission");
+    assert.equal(guide.primaryObjective?.id, "training");
 });
 
-test("Journey Guide follows the Academy coach after training starts", () => {
-    const guide = buildJourneyGuide(makeCharacter({
-        level: 3,
-        onboardingStep: "jutsu",
-    }));
+test("Journey Guide reads the server spar latch on either step order", () => {
+    // jutsu comes after the spar now, but before it on a save from the old
+    // order, so the step alone cannot say whether the fight was won.
+    const oldOrder = buildJourneyGuide(makeCharacter({ level: 3, onboardingStep: "jutsu" }));
+    assert.equal(oldOrder.objectives.find((objective) => objective.id === "training")?.complete, true);
+    assert.equal(oldOrder.objectives.find((objective) => objective.id === "combat")?.complete, false);
+    assert.equal(oldOrder.primaryObjective?.id, "combat");
 
-    assert.equal(guide.objectives.find((objective) => objective.id === "training")?.complete, true);
-    assert.equal(guide.objectives.find((objective) => objective.id === "combat")?.complete, false);
-    assert.equal(guide.primaryObjective?.id, "jutsu");
+    const newOrder = buildJourneyGuide(makeCharacter({ level: 3, onboardingStep: "jutsu", academySparClaimed: true }));
+    assert.equal(newOrder.objectives.find((objective) => objective.id === "combat")?.complete, true);
+    assert.equal(newOrder.primaryObjective?.id, "jutsu");
 });
 
 test("Journey Guide does not repeat stale loadout steps after the coach reaches missions", () => {
@@ -390,8 +392,11 @@ test("Journey Guide closes once the coach has unlocked the story beat", () => {
 });
 
 test("onboarding step ordering keeps legacy aliases comparable", () => {
-    assert.equal(onboardingStepAtLeast("spar", "training"), true);
+    // Gear and the spar come before training since 2026-12.
+    assert.equal(onboardingStepAtLeast("spar", "inventory"), true);
+    assert.equal(onboardingStepAtLeast("spar", "training"), false);
     assert.equal(onboardingStepAtLeast("tour", "training"), true);
+    assert.equal(onboardingStepAtLeast("tour", "cafeteria"), true);
     assert.equal(onboardingStepAtLeast("firstMission", "jutsu"), true);
     assert.equal(onboardingStepAtLeast("storyUnlocked", "sectorReturn"), true);
     assert.equal(onboardingStepAtLeast("", "academyIntro"), true);

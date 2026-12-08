@@ -200,6 +200,16 @@ const maxCoastPortraitArtBytes = 2_817_854 + 315_864 + 370_930;
 // achievements/art". The eight files total 208,432 bytes.
 // See output/coast/CODEX-BADGE-PASS.md.
 const maxCoastQuestBadgeBytes = 208_432;
+// 2026-12-07: the intro cutscene (docs/intro-cutscene-plan.md). Owner approved the
+// shot list ("Approve, start painting"), the deity repaint and the build. Six
+// painted shots and overlays in public/intro-shots (991,652 B) and the two
+// full-body starter standees in public/intro-standees (127,508 B), as delivered.
+// The story rewrite added the "hold on to it" shot and one "taken" shot per
+// village (owner: "Yes, paint them / and make sure theres one for each
+// village", "dont worry about size for this"), 931,936 B.
+// The owner's own song for the intro (public/music/vn/intro-cleave-the-shadow.mp3,
+// "use this song for it"), re-encoded to 128 kbps without its cover art: 2,381,156 B.
+const maxIntroCutsceneArtBytes = 991_652 + 127_508 + 931_936 + 2_381_156;
 // The 20 new backdrops named in the Six Shrines scene book are part of the
 // owner's 8,000,000-byte campaign art allowance (2026-11-22). Only their
 // delivered bytes get a separate backdrop partition.
@@ -260,7 +270,7 @@ const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
 // the burial chest closed and open (docs/catacombs-mob-art-brief.md), 125,418 B as delivered.
 const maxCatacombsArtBytes = 5611820 + 125418;
 const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsArtBytes;
-const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
+const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + maxIntroCutsceneArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

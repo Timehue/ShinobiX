@@ -2,8 +2,8 @@
 // stored `character.onboardingStep` (which may be a legacy value from an older
 // save) onto the canonical "Academy Path" flow:
 //
-//   academyIntro -> starter -> companionIntro -> training -> jutsu
-//   -> jutsuLoadout -> inventory -> academySpar -> cafeteria -> firstMission
+//   academyIntro -> starter -> companionIntro -> inventory -> academySpar
+//   -> cafeteria -> training -> jutsu -> jutsuLoadout -> firstMission
 //   -> logbook -> sectorReturn -> done
 //
 // Legacy saves used a shorter flow ("starter → spar → tour → training → jutsu
@@ -13,6 +13,12 @@
 //   - "storyUnlocked" -> "sectorReturn" (Story Hall is no longer a tutorial beat)
 //   - undefined / null / "" -> "done" (pre-onboarding veterans never replay)
 // Every other value passes through unchanged.
+//
+// The first fight comes right after the intro: equip the two starter items,
+// then the spar. Until 2026-12 it came after four menu lessons (training,
+// jutsu, loadout, gear), and a first-time streamer quit in the Training
+// Grounds before reaching it. Saves that started under that older order still
+// finish: see academyStepAfterLoadout and academyStepAfterRecovery.
 import type { Character } from "../types/character";
 import { starterSavedBloodlines } from "../data/jutsu";
 
@@ -78,17 +84,38 @@ export const ONBOARDING_STEP_ORDER: Record<CanonicalOnboardingStep, number> = {
     academyIntro: 0,
     starter: 1,
     companionIntro: 2,
-    training: 3,
-    jutsu: 4,
-    jutsuLoadout: 5,
-    inventory: 6,
-    academySpar: 7,
-    cafeteria: 8,
+    inventory: 3,
+    academySpar: 4,
+    cafeteria: 5,
+    training: 6,
+    jutsu: 7,
+    jutsuLoadout: 8,
     firstMission: 9,
     logbook: 10,
     sectorReturn: 11,
     done: 12,
 };
+
+/** The step after the starter pet handoff: gear, then the first fight. */
+export const ACADEMY_FIRST_COACH_STEP: CanonicalOnboardingStep = "inventory";
+
+/** After recovering in the Noodle Den. A save from the old order already
+ * trained and built its loadout before the spar, so it goes on to the Trial. */
+export function academyStepAfterRecovery(
+    character: Pick<Character, "bloodline" | "jutsuMastery" | "equippedJutsuIds">,
+): CanonicalOnboardingStep {
+    return hasAcademyTrainedExtraJutsu(character) && hasAcademyJutsuLoadoutComplete(character)
+        ? "firstMission"
+        : "training";
+}
+
+/** After the jutsu loadout. A save from the old order reaches the loadout
+ * before its first fight, so it goes back to gear and the spar first. */
+export function academyStepAfterLoadout(
+    character: Pick<Character, "academySparClaimed">,
+): CanonicalOnboardingStep {
+    return character.academySparClaimed ? "firstMission" : "inventory";
+}
 
 export function onboardingStepAtLeast(
     step: Character["onboardingStep"] | null | "",

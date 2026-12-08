@@ -177,7 +177,8 @@ export function sanitizeNarrativeIdentity(
     // (incident, trace, seal), and "complete" pays the graduation level floor
     // from them. A generic save keeps the stored flags, so a forged autosave can
     // no longer skip to graduation (full-game audit 2026-11-29, authority item 3).
-    for (const flag of ["academyIncidentSeen", "academySectorVisited", "academyFieldSeal"] as const) {
+    // academyAmbushCleared is latched only by /api/story/academy-ambush.
+    for (const flag of ["academyIncidentSeen", "academySectorVisited", "academyFieldSeal", "academyAmbushCleared"] as const) {
         if (exChar[flag] === true) char[flag] = true;
         else delete char[flag];
     }

@@ -10,7 +10,7 @@ import { getAudioVolume, isAudioMuted, subscribeAudioMute } from "./pet-music";
 import { musicDeliverySrc } from "./audio-delivery";
 import { isAudioBackgrounded, subscribeAudioLifecycle } from "./audio-lifecycle";
 
-export type VnScoreKey = "stormveil" | "ashen" | "frostfang" | "moonshadow" | "hollow";
+export type VnScoreKey = "stormveil" | "ashen" | "frostfang" | "moonshadow" | "hollow" | "intro";
 
 export const VN_SCORE_TRACKS: Readonly<Record<VnScoreKey, string>> = {
     stormveil: "/music/vn/stormveil-reasons-in-rain.ogg",
@@ -18,14 +18,25 @@ export const VN_SCORE_TRACKS: Readonly<Record<VnScoreKey, string>> = {
     frostfang: "/music/vn/frostfang-warmth-we-keep.ogg",
     moonshadow: "/music/vn/moonshadow-name-under-glass.ogg",
     hollow: "/music/vn/hollow-gate-four-debts.ogg",
+    // The opening cinematic's song (owner-supplied, 2026-12-07). An MP3, which
+    // every browser decodes, so it needs no .m4a sibling.
+    intro: "/music/vn/intro-cleave-the-shadow.mp3",
 };
 
 const BASE_VOLUME = 0.18;
+/** The intro's song is the scene's hook, not a bed under reading, so it sits
+ * forward of the story scores. */
+const KEY_VOLUME: Partial<Record<VnScoreKey, number>> = { intro: 0.34 };
 const CROSSFADE_MS = 1_250;
 
 let decks: [HTMLAudioElement, HTMLAudioElement] | null = null;
+const deckVolume: [number, number] = [BASE_VOLUME, BASE_VOLUME];
 let activeDeck = 0;
 let currentKey: VnScoreKey | null = null;
+/** Queued after a track that plays once (startVnScore's `then`). */
+let thenKey: VnScoreKey | null = null;
+/** The play-once track that already ended and handed over to `currentKey`. */
+let finishedKey: VnScoreKey | null = null;
 let mix: [number, number] = [0, 0];
 let mixFrame: number | null = null;
 let listenersInstalled = false;
@@ -45,7 +56,7 @@ export function resolveVnScoreKey(eventId: string, eventLabel = ""): VnScoreKey 
     // fallback, and the Hollow Gate's is never played there.
     if (normalizedId.startsWith("coast-quest:")) {
         const named = normalizedId.split("@")[1];
-        return Object.hasOwn(VN_SCORE_TRACKS, named) && named !== "hollow" ? named as VnScoreKey : "stormveil";
+        return Object.hasOwn(VN_SCORE_TRACKS, named) && named !== "hollow" && named !== "intro" ? named as VnScoreKey : "stormveil";
     }
     const haystack = `${normalizedId} ${normalizedLabel}`;
     const isStory = normalizedId.startsWith("story-") || normalizedLabel.includes("storyline");
@@ -64,8 +75,8 @@ function easeInOut(value: number): number {
 
 function renderMix(): void {
     if (!decks) return;
-    decks[0].volume = Math.min(1, BASE_VOLUME * getAudioVolume() * mix[0]);
-    decks[1].volume = Math.min(1, BASE_VOLUME * getAudioVolume() * mix[1]);
+    decks[0].volume = Math.min(1, deckVolume[0] * getAudioVolume() * mix[0]);
+    decks[1].volume = Math.min(1, deckVolume[1] * getAudioVolume() * mix[1]);
 }
 
 function cancelMixFrame(): void {
@@ -109,6 +120,7 @@ function ensureDecks(): [HTMLAudioElement, HTMLAudioElement] | null {
             deck.preload = "auto";
             deck.volume = 0;
             deck.muted = isAudioMuted() || isAudioBackgrounded();
+            deck.onended = () => handOver(deck);
         }
         installListeners();
     }
@@ -142,8 +154,13 @@ function animateMix(
     mixFrame = window.requestAnimationFrame(frame);
 }
 
-/** Start the chapter score, preserving playback when the route has not changed. */
-export function startVnScore(key: VnScoreKey | null): void {
+/**
+ * Start the chapter score, preserving playback when the route has not changed.
+ * With `then`, the track plays once instead of looping and crossfades into
+ * `then` when it ends (the intro's song hands over to the village's theme).
+ * Asking again for a track that already played out keeps what followed it.
+ */
+export function startVnScore(key: VnScoreKey | null, options: { then?: VnScoreKey } = {}): void {
     try {
         if (!key || isAudioMuted()) {
             stopVnScore(key ? 250 : 650);
@@ -151,48 +168,70 @@ export function startVnScore(key: VnScoreKey | null): void {
         }
         const audioDecks = ensureDecks();
         if (!audioDecks) return;
-        if (currentKey === key) {
+        if (currentKey === key || (key === finishedKey && currentKey !== null)) {
             if (!isAudioBackgrounded()) void audioDecks[activeDeck].play().catch(() => {});
             return;
         }
-
-        const incomingIndex = currentKey === null ? activeDeck : 1 - activeDeck;
-        const outgoingIndex = 1 - incomingIndex;
-        const incoming = audioDecks[incomingIndex];
-        const outgoing = audioDecks[outgoingIndex];
-        incoming.pause();
-        // WebKit decodes no Ogg container, so on Safari/iOS this resolves to the
-        // .m4a sibling. Without it the entire VN score was silent on iPhone/iPad.
-        incoming.src = musicDeliverySrc(VN_SCORE_TRACKS[key]);
-        incoming.currentTime = 0;
-        incoming.playbackRate = 1;
-        currentKey = key;
-        activeDeck = incomingIndex;
-        if (isAudioBackgrounded()) {
-            cancelMixFrame();
-            mix = incomingIndex === 0 ? [1, 0] : [0, 1];
-            audioDecks.forEach((deck) => { deck.muted = true; deck.pause(); });
-            renderMix();
-            return;
-        }
-        void incoming.play().catch(() => {
-            // Autoplay policy: advance(), unmute, or another stage gesture retries.
-        });
-
-        const target: [number, number] = incomingIndex === 0 ? [1, 0] : [0, 1];
-        animateMix(target, CROSSFADE_MS, () => {
-            outgoing.pause();
-            outgoing.currentTime = 0;
-        });
+        finishedKey = null;
+        thenKey = options.then ?? null;
+        crossfadeTo(audioDecks, key);
     } catch {
         // Music is optional. It must never interrupt the story.
     }
+}
+
+/** A track that plays once has ended: hand over to the one queued after it. */
+function handOver(deck: HTMLAudioElement): void {
+    try {
+        if (!decks || deck !== decks[activeDeck] || currentKey === null || thenKey === null) return;
+        const next = thenKey;
+        finishedKey = currentKey;
+        thenKey = null;
+        crossfadeTo(decks, next);
+    } catch {
+        // Optional audio.
+    }
+}
+
+function crossfadeTo(audioDecks: [HTMLAudioElement, HTMLAudioElement], key: VnScoreKey): void {
+    const incomingIndex = currentKey === null ? activeDeck : 1 - activeDeck;
+    const outgoingIndex = 1 - incomingIndex;
+    const incoming = audioDecks[incomingIndex];
+    const outgoing = audioDecks[outgoingIndex];
+    incoming.pause();
+    // WebKit decodes no Ogg container, so on Safari/iOS this resolves to the
+    // .m4a sibling. Without it the entire VN score was silent on iPhone/iPad.
+    incoming.src = musicDeliverySrc(VN_SCORE_TRACKS[key]);
+    incoming.currentTime = 0;
+    incoming.playbackRate = 1;
+    incoming.loop = thenKey === null;
+    deckVolume[incomingIndex] = KEY_VOLUME[key] ?? BASE_VOLUME;
+    currentKey = key;
+    activeDeck = incomingIndex;
+    if (isAudioBackgrounded()) {
+        cancelMixFrame();
+        mix = incomingIndex === 0 ? [1, 0] : [0, 1];
+        audioDecks.forEach((deck) => { deck.muted = true; deck.pause(); });
+        renderMix();
+        return;
+    }
+    void incoming.play().catch(() => {
+        // Autoplay policy: advance(), unmute, or another stage gesture retries.
+    });
+
+    const target: [number, number] = incomingIndex === 0 ? [1, 0] : [0, 1];
+    animateMix(target, CROSSFADE_MS, () => {
+        outgoing.pause();
+        outgoing.currentTime = 0;
+    });
 }
 
 /** Fade and pause both decks without discarding their preloaded sources. */
 export function stopVnScore(fadeMs = 900): void {
     try {
         currentKey = null;
+        thenKey = null;
+        finishedKey = null;
         if (!decks) return;
         if (fadeMs <= 0 || isAudioMuted() || isAudioBackgrounded()) {
             cancelMixFrame();

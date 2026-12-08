@@ -7,11 +7,18 @@
  * few lines of village lore (replacing the retired VillageLoreScreen wall of
  * text), and sends the player off with "Please... save this land."
  *
- * Lines support two placeholders, resolved by resolveCinematicLine():
- *   {name} — the player's character name
- *   {pet}  — the chosen companion's name (post-gift lines only)
+ * Lines support four placeholders, resolved by resolveCinematicLine():
+ *   {name}      — the player's character name
+ *   {pet}       — the chosen companion's name (post-gift lines only)
+ *   {village}   — the player's village ("Ashen Leaf")
+ *   {bloodline} — the player's starter bloodline ("Shadow Lotus")
+ *
+ * Kept short on purpose (2026-12): a first-time streamer skipped this scene
+ * saying they were "not in the mood to read". The opening now starts in the
+ * player's own village and shows their bloodline, so it is about them.
  */
 import { academyVowDefinition, type AcademyVow } from "../../lib/academy-narrative";
+import type { IntroFilmShot } from "./introShots";
 
 export const FOX_NAME = "Shiranui";
 
@@ -29,21 +36,40 @@ export type CinematicLine = {
     fading?: boolean;
     /** Open the veil onto the player's chosen village and hold that world. */
     worldReveal?: boolean;
+    /** The opening shot: the player's own village road, before the shrine. */
+    villageScene?: boolean;
+    /** Show the player's bloodline art (their chakra flaring). */
+    bloodlineFlare?: boolean;
+    /** A full-frame painted shot replaces the shrine stage for this line
+     *  (introShots.ts). The actors step off while it plays. */
+    shot?: IntroFilmShot;
+    /** Camera pushes in on Shiranui. */
+    closeUp?: boolean;
 };
 
 // ── Beat 1-3: awakening → warning → gift offer (before pet selection) ────────
+// Since 2026-12 the summon plays as a short film: each line names the shot it
+// plays over (docs/intro-cutscene-plan.md).
+// The story the scene has to land (docs/story-bible.md §2-3, told only as far
+// as Shiranui has seen it): the Gate reads travelers and quietly takes
+// something from them; it could not read you; it will come back. So he asks
+// what matters most, because a thing you name is a thing you can hold on to.
+// The Academy's later beats pay that off (the dummy repeats your answer, the
+// road rings shift when you say it).
 export const PRE_GIFT_LINES: CinematicLine[] = [
-    { speaker: "narrator", text: "Cold spray touches your face. Water strikes stone somewhere close." },
-    { speaker: "narrator", text: "You were leaving your village when something pulled you off the road. A flash of white light is the last thing you remember." },
-    { speaker: "narrator", text: "A white fox sits beside your dropped pack, one paw planted on the strap." },
-    { speaker: "fox", label: "???", text: "Easy. Sit up slowly. I had enough strength to bring you here, not enough to catch you twice." },
-    { speaker: "fox", label: "???", text: "Check your hands. Good. Now say your name to yourself. If you still remember it, we are doing better than I feared." },
-    { speaker: "fox", text: `I am ${FOX_NAME}. I keep this waterfall shrine and the old road beneath it. These days I mostly keep the roof from falling in.` },
-    { speaker: "fox", text: "An old machine beneath the road tried to identify you and pull you in. When it failed, it tried again. I brought you here before it could succeed." },
-    { speaker: "fox", vision: true, text: "It is called the Hollow Gate. The Sunken Court built it long ago. I have seen it examine travelers, but I still do not know why." },
-    { speaker: "fox", vision: true, rumble: true, text: "It could not identify you. Its record kept going blank, and I used that delay to pull you free." },
-    { speaker: "fox", text: "You are safe here for now. Have some water from the cup. Then tell me: what matters most to you?" },
+    { speaker: "narrator", villageScene: true, text: "You were on the road home to {village}, after a mission no one would put in writing." },
+    { speaker: "narrator", shot: "pull", rumble: true, text: "Within sight of the gate lanterns, the road split open and dragged you under." },
+    { speaker: "narrator", shot: "waking", text: "You wake to cold spray at a waterfall shrine. A white fox spirit is watching over you." },
+    { speaker: "fox", label: "???", bloodlineFlare: true, text: "Easy. Your {bloodline} chakra is still flickering. You fought it the whole way down." },
+    { speaker: "fox", text: `I am ${FOX_NAME}. I keep this shrine, and I watch the old road beneath it.` },
+    { speaker: "fox", shot: "gate", vision: true, text: "Under that road is a machine called the Hollow Gate. The Sunken Court built it long ago. It reads the people who pass over it." },
+    { speaker: "fox", shot: "taken", vision: true, text: "I have watched it take something from travelers. They walk on smiling, and none of them can say what they lost." },
+    { speaker: "fox", shot: "blank", vision: true, rumble: true, text: "When it read you, its record went blank. It tried again and again, and it still could not name you. I used that delay to pull you free." },
+    { speaker: "fox", shot: "hold", text: "It will try again. So tell me what matters most to you, and hold on to it. Whatever the Gate takes, it takes quietly." },
 ];
+
+/** Index of the first line the fox speaks: the deity appears on it. */
+export const FOX_ENTRANCE_INDEX = PRE_GIFT_LINES.findIndex((line) => line.speaker === "fox");
 
 // The player's answer is a narrative identity, not a build choice. It earns an
 // immediate response here, returns after the spar, and is engraved into the
@@ -51,52 +77,49 @@ export const PRE_GIFT_LINES: CinematicLine[] = [
 export function buildVowResponseLines(vow: AcademyVow): CinematicLine[] {
     return [
         { speaker: "fox", text: academyVowDefinition(vow).shiranuiResponse },
-        { speaker: "fox", text: "You should not travel alone. Five young companions shelter here, one for each chakra element. Choose a companion to travel and fight beside you, {name}." },
+        { speaker: "fox", text: "You should not face it alone. Five young spirits shelter at this shrine, one for each element. Choose the one who will walk beside you, {name}." },
     ];
 }
 
-// ── Beat 4: brief village lore, spoken by the fox (2 lines per village).
-// Replaces the retired VillageLoreScreen wall of text; keyed by the same
+// ── Beat 4: one line of village lore, spoken by the fox. Keyed by the same
 // village names data/sectors.ts `villages` uses.
-export const VILLAGE_LORE_LINES: Record<string, [string, string]> = {
-    "Stormveil Village": [
-        "Stormveil settles disputes through public arena challenges. Fighters write their names and reasons on the challenge board before each bout.",
-        "The challenge board keeper registers new fighters. You will meet them when you begin the village story.",
-    ],
-    "Ashen Leaf Village": [
-        "Ashen Leaf records each shinobi's name, craft, and ambitions in a living cedar wall called the Branch Register.",
-        "Its keeper will ask what you hope to become. Take your time answering; the village keeps that promise on record.",
-    ],
-    "Frostfang Village": [
-        "Frostfang checks who is inside the village whenever a storm approaches. Give the gate guard your name and your companion's so the rescue crews know you are safe.",
-        "The rope lines lead to the training yard. Keep a glove on the line and let your companion choose the pace.",
-    ],
-    "Moonshadow Village": [
-        "Moonshadow guards its secrets carefully. Many residents use aliases, and official records are kept sealed.",
-        "The canal lamps lead to the trainee desk. Ask for prices in writing before you pay anyone.",
-    ],
+export const VILLAGE_LORE_LINES: Record<string, string> = {
+    "Stormveil Village": "Stormveil settles its quarrels in the arena. Fighters write their reasons on the challenge board first.",
+    "Ashen Leaf Village": "Ashen Leaf writes every shinobi's name and ambition into a living cedar wall, the Branch Register.",
+    "Frostfang Village": "Frostfang counts everyone inside its walls when a storm comes. Give the gate guard your name.",
+    "Moonshadow Village": "Moonshadow keeps its records sealed, and half its people go by other names.",
 };
 
-const FALLBACK_LORE_LINES: [string, string] = [
-    "Your village is just beyond the veil. Its people will expect a lot from you.",
-    "Earn their trust, and they will stand with you against what is coming.",
-];
+const FALLBACK_LORE_LINE = "Your village is just beyond the veil. Earn its trust.";
 
 // ── Beats 5-6: post-gift thanks → lore → farewell ────────────────────────────
 export function buildPostGiftLines(village: string, vow: AcademyVow = "unbound"): CinematicLine[] {
-    const [loreA, loreB] = VILLAGE_LORE_LINES[village] ?? FALLBACK_LORE_LINES;
+    const lore = VILLAGE_LORE_LINES[village] ?? FALLBACK_LORE_LINE;
     const vowDef = academyVowDefinition(vow);
     return [
-        { speaker: "fox", text: "{pet}. Yes, I wondered if they would choose you. Look after each other; neither of you knows this road yet." },
-        { speaker: "fox", worldReveal: true, text: loreA },
-        { speaker: "fox", worldReveal: true, text: loreB },
-        { speaker: "fox", worldReveal: true, text: `Train there. Grow strong, {name}. And remember the answer you gave me: “${vowDef.quote}”` },
-        { speaker: "fox", worldReveal: true, fading: true, text: "My light is almost gone. I wish I could walk the rest of this road with you. I cannot. Take what hope I have left, and do not let the Gate choose for us." },
+        { speaker: "fox", text: "{pet} picked you too. Good. Look after each other." },
+        { speaker: "fox", worldReveal: true, text: lore },
+        { speaker: "fox", worldReveal: true, text: `Go home and train, {name}. If you ever feel something slipping away, say your answer out loud: “${vowDef.quote}”` },
+        { speaker: "fox", worldReveal: true, fading: true, text: "My light is fading. I wish I could walk the rest of this road with you. Do not let the Gate choose for you." },
     ];
 }
 
-export function resolveCinematicLine(text: string, playerName: string, petName: string): string {
-    return text.replaceAll("{name}", playerName).replaceAll("{pet}", petName);
+/** "Ashen Leaf Village" → "Ashen Leaf", for lines that name the village. */
+export function shortVillageName(village: string): string {
+    return village.replace(/\s+Village$/i, "").trim() || "your village";
+}
+
+export function resolveCinematicLine(
+    text: string,
+    playerName: string,
+    petName: string,
+    context: { village?: string; bloodline?: string } = {},
+): string {
+    return text
+        .replaceAll("{name}", playerName)
+        .replaceAll("{pet}", petName)
+        .replaceAll("{village}", context.village ? shortVillageName(context.village) : "your village")
+        .replaceAll("{bloodline}", context.bloodline || "bloodline");
 }
 
 // ── Companion intro (the beat between the shrine cinematic's white-out and
@@ -113,9 +136,10 @@ export const COMPANION_VILLAGE_FLAVOR: Record<string, string> = {
 export function buildCompanionIntroLines(village: string, petName: string, vow: AcademyVow = "unbound"): CinematicLine[] {
     const flavor = COMPANION_VILLAGE_FLAVOR[village]
         ?? "I don't know this place yet. Let's have a look around.";
+    // Two lines, then straight to gear and the first fight (the tutorial's
+    // first coach beats since 2026-12).
     return [
         { speaker: "fox", label: petName, text: `So this is ${village}. ${flavor}` },
-        { speaker: "fox", label: petName, text: academyVowDefinition(vow).companionCallback },
-        { speaker: "fox", label: petName, text: "Let's start at the Training Grounds, {name}. I'll help you train, learn a jutsu, and prepare for your first spar." },
+        { speaker: "fox", label: petName, text: `${academyVowDefinition(vow).companionCallback} Grab your gear, {name}. Your first fight is waiting.` },
     ];
 }

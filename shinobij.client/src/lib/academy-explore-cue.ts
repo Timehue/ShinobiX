@@ -31,6 +31,48 @@ export function useAcademyExploreCue(): boolean {
     return useSyncExternalStore(subscribe, () => cueActive, () => false);
 }
 
+let ambushActive = false;
+
+/** The coach turns this on while the Crystal Bear ambush is on screen, so the
+ *  World Map holds its road-encounter popups instead of opening one over the fight. */
+export function setAcademyAmbushActive(active: boolean): void {
+    if (ambushActive === active) return;
+    ambushActive = active;
+    if (!active) bearArrived = false;
+    for (const listener of listeners) listener();
+}
+
+let firstTripQuiet = false;
+
+/** On for the whole first trip out (the bear, then Explore and the trace):
+ *  road bandits and other hostiles do not confront a player mid-lesson. */
+export function setAcademyFirstTripQuiet(active: boolean): void {
+    if (firstTripQuiet === active) return;
+    firstTripQuiet = active;
+    for (const listener of listeners) listener();
+}
+
+export function useAcademyFirstTripQuiet(): boolean {
+    return useSyncExternalStore(subscribe, () => firstTripQuiet, () => false);
+}
+
+let bearArrived = false;
+
+/** The bear the World Map runs at the player has reached them: open the fight. */
+export function reportAcademyBearArrived(): void {
+    if (!ambushActive || bearArrived) return;
+    bearArrived = true;
+    for (const listener of listeners) listener();
+}
+
+export function useAcademyBearArrived(): boolean {
+    return useSyncExternalStore(subscribe, () => bearArrived, () => false);
+}
+
+export function useAcademyAmbushActive(): boolean {
+    return useSyncExternalStore(subscribe, () => ambushActive, () => false);
+}
+
 /** The highlighted Explore button was pressed: tell the coach to reveal the field trace. */
 export function reportAcademyExplore(): void {
     if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;

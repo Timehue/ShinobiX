@@ -612,6 +612,23 @@
     0%, 100% { transform: scale(1); }
     50%      { transform: scale(1.014); }
 }
+/* Starter looks stand in the scene full-body (2026-12). The box keeps the
+   portrait card's width so the gift pet and fox, which are placed off it,
+   do not move; the painted figure is height-driven and centred inside it. */
+.icx-avatar.is-standee { --icx-standee-h: clamp(300px, 56vh, 600px); }
+.icx-avatar-standee {
+    display: block;
+    height: var(--icx-standee-h);
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    object-fit: contain;
+    object-position: bottom center;
+    transform-origin: 50% 100%;
+    filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.7));
+    animation: icx-avatar-breathe 6s ease-in-out infinite;
+}
+.icx-avatar.is-standee .icx-avatar-name { margin-top: 2px; }
 .icx-avatar .icx-avatar-initial {
     width: 100%;
     height: 100%;
@@ -957,6 +974,179 @@
         border-color: rgba(230, 196, 119, 0.6);
     }
 }
+/* Sound switch, top-left opposite Skip. Gold while on so a player can see at
+   a glance that the scene is meant to be heard; it stays on the vow and
+   companion screens too. */
+.icx-sound {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    /* Above the choice screens (z 12), so sound stays reachable on them. */
+    z-index: 13;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(230, 196, 119, 0.6);
+    background: rgba(2, 6, 23, 0.6);
+    color: #fff7d6;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+.icx-sound.is-muted {
+    border-color: rgba(148, 163, 184, 0.45);
+    color: var(--slate-300);
+}
+
+/* Opening shot: the player's own village road, over the shrine. Fades out
+   when the first line ends, so the shrine is where they wake. */
+.icx-home-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg, rgba(4, 7, 14, 0.45) 0%, rgba(4, 7, 14, 0.08) 38%, rgba(2, 4, 10, 0.85) 100%),
+        var(--icx-home-scene) center / cover no-repeat;
+    opacity: 0;
+    transition: opacity 1.1s ease;
+}
+.icx-home-scene.is-on {
+    opacity: 1;
+    animation: icx-kenburns 38s ease-in-out infinite alternate;
+}
+
+/* The player's bloodline flares beside Shiranui's first words. Shares the
+   vision panel's placement; warm gold instead of the Gate's violet. */
+.icx-bloodline {
+    box-shadow: 0 0 40px rgba(230, 196, 119, 0.5), 0 18px 60px rgba(0, 0, 0, 0.65);
+}
+.icx-bloodline::after {
+    background: linear-gradient(180deg, rgba(230, 196, 119, 0.06), rgba(2, 4, 10, 0.55));
+}
+.icx-bloodline-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    z-index: 1;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #fff7d6;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+/* ── Film shots (2026-12, docs/intro-cutscene-plan.md) ──────────────────────
+   Painted full-frame shots that replace the shrine stage for a line, each
+   with its own camera move. Bleed past the frame (inset -4%) so moves never
+   show an edge. Above the shrine and world reveal, below the grade, actors
+   and captions. Reduce Motion / lite keep the cut and drop the moves. */
+.icx-film-shot, .icx-mist-plate, .icx-foxfire { position: absolute; z-index: 6; pointer-events: none; }
+.icx-film-shot {
+    inset: -4%;
+    z-index: 3;
+    background:
+        linear-gradient(rgba(2, 4, 10, 0.3), transparent 26% 58%, rgba(2, 4, 10, 0.82)),
+        var(--icx-shot) center / cover no-repeat;
+    animation: var(--icx-in, icx-shot-in .6s ease-out both), var(--icx-cam, icx-cam-push 12s ease-out both);
+}
+.icx-film-shot.is-pan { --icx-cam: icx-cam-pan 14s ease-in-out both; }
+.icx-film-shot.is-tilt { --icx-cam: icx-cam-tilt 12s ease-out both; }
+/* Waking comes out of the white the pull shot ended on. */
+.icx-film-shot.is-waking { --icx-in: icx-shot-wake 1.8s ease-out both; }
+/* The road splitting and the Gate stuttering shake the frame. `translate`
+   rides on top of the camera's `transform`, so the two never fight. */
+.icx-root.is-rumbling .icx-film-shot.is-push { --icx-in: icx-shot-in .6s ease-out both, icx-shot-shake .38s ease-in-out 3; }
+@keyframes icx-shot-in {
+    from { opacity: 0; }
+}
+@keyframes icx-shot-wake {
+    from { filter: brightness(3.2) saturate(0.2) blur(6px); }
+}
+@keyframes icx-cam-push {
+    to { transform: scale(1.1); }
+}
+@keyframes icx-cam-pan {
+    from { transform: scale(1.08) translateX(2.5%); }
+    to   { transform: scale(1.08) translateX(-2.5%); }
+}
+@keyframes icx-cam-tilt {
+    from { transform: scale(1.08) translateY(-3.5%); }
+    to   { transform: scale(1.08) translateY(3%); }
+}
+@keyframes icx-shot-shake {
+    25% { translate: -6px 4px; }
+    50% { translate: 6px -4px; }
+    75% { translate: -4px -3px; }
+}
+
+/* Captions, not a text box: the panel keeps its size (actors and the e2e
+   layout checks are placed off it) but reads as subtitles over the film. */
+.icx-dialogue {
+    border-color: transparent;
+    background: linear-gradient(transparent, rgba(2, 5, 14, 0.7) 26%, rgba(2, 5, 14, 0.86));
+    box-shadow: none;
+    text-align: center;
+}
+/* Over the live village the caption sits on real UI (the SAFE ZONE badge
+   showed through behind the speaker tag), so it gets a solid backing there. */
+.icx-root.is-companion .icx-dialogue {
+    background: linear-gradient(rgba(2, 5, 14, 0.88), rgba(2, 5, 14, 0.94));
+}
+.icx-line {
+    text-shadow: 0 2px 6px #000, 0 0 2px #000;
+}
+
+/* Painted mist drifting across the shrine, in front of the actors' feet. */
+.icx-mist-plate {
+    left: -10%;
+    bottom: -8%;
+    width: 120%;
+    aspect-ratio: 3 / 2;
+    opacity: 0.55;
+    background: var(--icx-mist-plate) center / 100% 100% no-repeat;
+    animation: icx-mist-plate-drift 18s ease-in-out infinite alternate;
+}
+@keyframes icx-mist-plate-drift {
+    from { transform: translateX(-3%); }
+    to   { transform: translateX(3%); }
+}
+
+/* Farewell: Shiranui's light rises away as painted foxfire. */
+.icx-foxfire {
+    inset: 0;
+    background: var(--icx-foxfire) center bottom / cover no-repeat;
+    animation: icx-foxfire-rise 7s ease-out both;
+}
+@keyframes icx-foxfire-rise {
+    0%   { opacity: 0; transform: translateY(14%); }
+    30%  { opacity: 0.95; }
+    100% { opacity: 0.8; transform: translateY(-8%); }
+}
+
+/* Bloodline cut-in: the card lands from a full-frame flare. `scale` and
+   `translate` leave the card's own placement transform alone. */
+.icx-bloodline {
+    animation: icx-bloodline-cutin 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes icx-bloodline-cutin {
+    0%   { opacity: 0; scale: 2.3; translate: 0 32vh; filter: brightness(2.4); }
+    18%  { opacity: 1; }
+    55%  { scale: 2.3; translate: 0 32vh; filter: brightness(1.3); }
+    100% { opacity: 1; scale: 1; translate: 0 0; filter: brightness(1); }
+}
+
+/* Close on Shiranui for the question that leads to the vow. */
+.icx-fox {
+    transition: scale 2.4s ease, translate 2.4s ease;
+    transform-origin: 50% 35%;
+}
+.icx-fox.is-closeup { scale: 1.16; translate: 5% -3%; }
+
 /* ── Companion choice (the fox's gift) ──────────────────────────────────── */
 
 .icx-choose {
@@ -1253,6 +1443,7 @@
     .icx-fox { left: 1%; bottom: 33%; width: clamp(160px, 46vw, 250px); }
     .icx-avatar { right: 1%; bottom: 28%; width: clamp(122px, 36vw, 190px); }
     .icx-avatar-name { font-size: 10.5px; padding: 2px 9px; }
+    .icx-avatar.is-standee { --icx-standee-h: clamp(220px, 40vh, 380px); }
     .icx-root.is-beat-world .icx-fox,
     .icx-root.is-beat-farewell .icx-fox { left: -6%; bottom: 28%; width: clamp(150px, 43vw, 230px); }
     .icx-root.is-beat-world .icx-avatar,
@@ -1269,6 +1460,14 @@
        and nudged up so it clears the deity's ears. transform is re-added because
        the desktop base is now transform:none (left-edge anchored). */
     .icx-vision { left: 50%; transform: translateX(-50%); top: 4%; width: min(23vh, 60vw); }
+    /* The bloodline card is wider than the vision art; below the Sound and
+       Skip buttons it covers neither. */
+    .icx-vision.icx-bloodline { top: calc(64px + env(safe-area-inset-top, 0px)); }
+    /* Icon only on phones, so the centred vision art clears it. */
+    .icx-sound { min-width: 44px; justify-content: center; padding: 6px 10px; }
+    /* The choice screens start below the Sound button instead of printing their heading over it. */
+    .icx-choose { padding-top: calc(60px + env(safe-area-inset-top, 0px)); }
+    .icx-sound-label { display: none; }
     .icx-letterbox { display: none; }
     .icx-companion-pet { left: 3%; bottom: 205px; width: clamp(100px, 28vw, 150px); }
     /* Grounded in the gap between the deity and the player, not on the card. */
@@ -1335,6 +1534,17 @@
     .icx-root.icx-root .icx-avatar { right: 3%; height: min(34dvh, 140px); }
     .icx-root.icx-root .icx-avatar-portrait { width: 100%; height: calc(100% - 22px); aspect-ratio: auto; }
     .icx-root.icx-root .icx-avatar-name { margin-top: 2px; transform: none; font-size: 10px; }
+    /* No headroom for the close-up between the buttons and the captions. */
+    .icx-root.icx-root .icx-fox.is-closeup { scale: none; translate: none; }
+    /* The fox fills the top-left corner here; Sound moves beside Skip. */
+    .icx-sound { left: auto; right: 112px; }
+    /* Height is what is left between the Skip/Sound row (~62px) and the
+       dialogue, so the head never tucks under the buttons. */
+    .icx-root.icx-root .icx-avatar.is-standee {
+        height: min(calc(100dvh - var(--icx-dialogue-height) - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 210px);
+        aspect-ratio: auto;
+        --icx-standee-h: calc(100% - 20px);
+    }
     .icx-root.icx-root .icx-gift-pet { right: 24%; height: min(22dvh, 90px); }
     .icx-root.icx-root .icx-companion-pet { left: 8%; }
     .icx-root.icx-root .icx-world-title { top: 12%; width: 46vw; }
@@ -1368,9 +1578,14 @@
 .lite-fx .icx-world-atmosphere,
 .lite-fx .icx-world-title,
 .lite-fx .icx-vision,
-.lite-fx .icx-advance {
+.lite-fx .icx-advance,
+.lite-fx .icx-mist-plate,
+.lite-fx .icx-foxfire {
     animation: none;
 }
+/* !important: one rule beats every camera/shake variant above. */
+.lite-fx .icx-film-shot { animation: icx-shot-in .4s both !important; }
+.lite-fx .icx-fox { scale: none; translate: none; }
 .lite-fx .icx-world-reveal { clip-path: circle(86% at 50% 43%); }
 .lite-fx .icx-world-title { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
@@ -1411,6 +1626,12 @@
         animation: none;
     }
     .icx-fox img { transition: none; }
+    /* Film shots still cut (a short fade) but never move or shake. */
+    .icx-mist-plate,
+    .icx-foxfire,
+    .icx-bloodline { animation: none; }
+    .icx-film-shot { animation: icx-shot-in .4s both !important; }
+    .icx-root .icx-fox { transition: none; scale: none; translate: none; }
     .icx-avatar { filter: none; transform: none; }
     .icx-world-reveal { clip-path: circle(86% at 50% 43%); }
     .icx-world-title { opacity: 1; }

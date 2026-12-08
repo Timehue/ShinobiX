@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { resolveVnScoreKey, VN_SCORE_TRACKS } from "./vn-cinematic-score";
 
 test("village story events resolve to their authored score", () => {
@@ -41,10 +44,18 @@ test("every score key has a production OGG route", () => {
         "ashen",
         "frostfang",
         "hollow",
+        "intro",
         "moonshadow",
         "stormveil",
     ]);
-    for (const track of Object.values(VN_SCORE_TRACKS)) {
-        assert.match(track, /^\/music\/vn\/.+\.ogg$/);
+    for (const [key, track] of Object.entries(VN_SCORE_TRACKS)) {
+        // The intro's song is an MP3, which every browser decodes as is.
+        assert.match(track, key === "intro" ? /^\/music\/vn\/.+\.mp3$/ : /^\/music\/vn\/.+\.ogg$/);
     }
+    const publicDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../public");
+    assert.ok(existsSync(resolve(publicDir, `.${VN_SCORE_TRACKS.intro}`)), "the intro song ships");
+});
+
+test("no story or coast quest can pick up the intro's song", () => {
+    assert.equal(resolveVnScoreKey("coast-quest:q1@intro"), "stormveil");
 });

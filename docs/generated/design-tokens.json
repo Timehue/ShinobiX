@@ -3080,7 +3080,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1309
+            "line": 1508
           }
         ]
       },
@@ -3374,6 +3374,10 @@
         "axis": "width",
         "valuePx": 600,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/components/academy-ambush.css",
+            "line": 46
+          },
           {
             "source": "shinobij.client/src/components/kama-reaping.css",
             "line": 17
@@ -4284,7 +4288,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 858
+            "line": 875
           }
         ]
       },
@@ -4344,7 +4348,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1247
+            "line": 1437
           },
           {
             "source": "shinobij.client/src/screens/ProfessionPicker.css",
@@ -4518,7 +4522,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 858
+            "line": 875
           },
           {
             "source": "shinobij.client/src/styles/cinematic-vn.css",
@@ -4695,7 +4699,7 @@
           },
           {
             "source": "shinobij.client/src/features/intro-cinematic/intro-cinematic.css",
-            "line": 1077
+            "line": 1267
           },
           {
             "source": "shinobij.client/src/screens/WorldCrisis80.css",

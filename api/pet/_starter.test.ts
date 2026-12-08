@@ -27,7 +27,7 @@ describe('starter pet entitlement', () => {
             const pet = (result.character.pets as Array<Record<string, unknown>>)[0];
             assert.equal(pet.trait, 'Loyal', 'the server roll may differ from the template seed trait');
             assert.equal(pet.attack, 56, 'Loyal adds no spawn stat bonus');
-            assert.equal(result.character.onboardingStep, 'training');
+            assert.equal(result.character.onboardingStep, 'inventory', 'the legacy picker goes straight to gear and the first fight');
         }
     });
     it('applies the rolled Aggressive bonus to the starter base stats', () => {

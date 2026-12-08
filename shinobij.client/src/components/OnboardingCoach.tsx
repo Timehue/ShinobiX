@@ -32,13 +32,15 @@
  * normalizeOnboardingStep so legacy "spar"/"tour"/"storyUnlocked" saves keep
  * working). Rendered as an overlay alongside the ProfessionPicker in App.tsx.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBodyScrollLock } from "../lib/useBodyScrollLock";
 import { useLiveVitals } from "../lib/idle-vitals-store";
 import {
     ACADEMY_STARTER_GEAR_TARGET,
     academyEquippedItemCount,
+    academyStepAfterLoadout,
+    academyStepAfterRecovery,
     hasAcademyJutsuLoadoutComplete,
     hasAcademyStarterGearEquipped,
     hasAcademyTrainedExtraJutsu,
@@ -52,14 +54,18 @@ import { academyStoryMomentFor, academyVowDefinition } from "../lib/academy-narr
 import { commitAcademyNarrativeAction, type AcademyNarrativeAction } from "../lib/academy-narrative-api";
 import { petPoseImage } from "../lib/pet-battle-anim";
 import { requestAcademyTrailFocus } from "../lib/academy-trail-focus";
-import { ACADEMY_EXPLORE_EVENT, setAcademyExploreCue } from "../lib/academy-explore-cue";
+import { ACADEMY_EXPLORE_EVENT, reportAcademyBearArrived, setAcademyAmbushActive, setAcademyExploreCue, setAcademyFirstTripQuiet, useAcademyBearArrived } from "../lib/academy-explore-cue";
 import { prefersReducedMotion } from "../lib/device-tier";
 import { preloadAcademyStepScreens } from "../lib/academy-screen-preload";
 import type { Pet } from "../types/pet";
 import type { Character, Screen } from "../App";
 import type { VersionedCharacterCommit } from "../types/character";
 import { AcademyFieldTrace, AcademyReturnCeremony, AcademySparOmen } from "./AcademyStoryMoments";
+import { ACADEMY_BEAR_CHARGE_FALLBACK_MS, academyAmbushDue } from "../lib/academy-ambush";
 import "./onboarding-coach.css";
+
+// The bear fight pulls in the whole Showdown renderer; load it only when due.
+const AcademyAmbush = lazy(() => import("./AcademyAmbush").then((m) => ({ default: m.AcademyAmbush })));
 
 function TutorialCompanionModel({
     fallbackSrc,
@@ -219,7 +225,7 @@ export function OnboardingCoach({
         }
         const equipped = character.equippedJutsuIds?.length ?? 0;
         if (hasAcademyJutsuLoadoutComplete(character)) {
-            updateCharacter({ ...character, onboardingStep: "inventory" });
+            updateCharacter({ ...character, onboardingStep: academyStepAfterLoadout(character) });
             return;
         }
         if (loadoutBaselineRef.current === null) {
@@ -227,7 +233,7 @@ export function OnboardingCoach({
             return;
         }
         if (equipped > loadoutBaselineRef.current) {
-            updateCharacter({ ...character, onboardingStep: "inventory" });
+            updateCharacter({ ...character, onboardingStep: academyStepAfterLoadout(character) });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [step, character.equippedJutsuIds]);
@@ -254,7 +260,7 @@ export function OnboardingCoach({
 
     useEffect(() => {
         if (step === "cafeteria" && character.academyIncidentSeen && character.hp >= character.maxHp) {
-            updateCharacter({ ...character, onboardingStep: "firstMission" });
+            updateCharacter({ ...character, onboardingStep: academyStepAfterRecovery(character) });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [step, character.academyIncidentSeen, character.hp, character.maxHp]);
@@ -294,15 +300,39 @@ export function OnboardingCoach({
         return () => window.clearTimeout(timer);
     }, [trainingEndsAt]);
     const trainingReady = trainingEndsAt > 0 && trainingReadyAt === trainingEndsAt;
-    const unspentStats = Math.max(0, Math.floor(Number(character.unspentStats) || 0));
 
     // First sector visit: arriving lights the sector HUD's Explore button, and
     // pressing it uncovers the trace. Remembered per sector for this session
     // only; a refresh simply asks for Explore again.
     const [traceSearchedSector, setTraceSearchedSector] = useState<number | null>(null);
     const traceSearched = traceSearchedSector === currentSector;
+    // The Crystal Bear charges first (AcademyAmbush). Explore waits until the
+    // fight is over and the companion has said to look around.
+    // ambushClosed: the player has closed the last card. It holds even if the
+    // save that clears the bear was lost, so the cards can never trap them.
+    const [ambushClosed, setAmbushClosed] = useState(false);
+    const ambushDue = !ambushClosed && academyAmbushDue({ character, screen, currentSector, hasCompanion: Boolean(guidePet) });
+    const [ambushAftermath, setAmbushAftermath] = useState(false);
+    const ambushShowing = ambushDue || ambushAftermath;
     const awaitingExplore = step === "sectorReturn" && screen === "worldMap" && currentSector >= 1
-        && !character.academySectorVisited && !traceSearched;
+        && !character.academySectorVisited && !traceSearched && !ambushShowing;
+    // Road hostiles stand down for the whole first trip: the bear, Explore, the
+    // trace, and the walk home. They come back once the Field Seal is accepted.
+    const firstTripQuiet = step === "sectorReturn" && screen === "worldMap" && currentSector >= 1 && !character.academyFieldSeal;
+    useEffect(() => {
+        setAcademyFirstTripQuiet(firstTripQuiet);
+        return () => setAcademyFirstTripQuiet(false);
+    }, [firstTripQuiet]);
+    // The World Map runs the bear at the player first; the fight opens when it
+    // reaches them, or after a short wait if the charge cannot be shown.
+    const bearArrived = useAcademyBearArrived();
+    const ambushCharging = ambushDue && !bearArrived;
+    useEffect(() => {
+        setAcademyAmbushActive(ambushShowing);
+        if (!ambushShowing) return;
+        const fallback = window.setTimeout(reportAcademyBearArrived, ACADEMY_BEAR_CHARGE_FALLBACK_MS);
+        return () => { window.clearTimeout(fallback); setAcademyAmbushActive(false); };
+    }, [ambushShowing]);
     useEffect(() => {
         setAcademyExploreCue(awaitingExplore);
         if (!awaitingExplore) return;
@@ -495,51 +525,34 @@ export function OnboardingCoach({
     // so the speech-bubble typewriter can slice them.
     const bannerText: string | null = (() => {
         switch (step) {
-            case "training": return trainingRecommendation(character, savedBloodlines).companionLine;
-            case "jutsu": return "Open Jutsu Training and learn the highlighted jutsu. Its first level is free.";
+            // One or two short sentences each. A first-time streamer quit on
+            // these screens saying the opening "feels like work"; the screen's
+            // gold pulse already shows WHERE, so the line only says WHAT.
+            case "training": return `Start training ${trainingRecommendation(character, savedBloodlines).label}. It keeps running while we go.`;
+            case "jutsu": return "Learn the glowing jutsu. The first level is free.";
             case "jutsuLoadout": {
-                // Every new character starts with STARTING_STAT_POINTS (20) unspent, and
-                // nothing in the tutorial mentioned them: the only prompt lives in the
-                // Daily Briefing, which is suppressed until level 5 AND tutorial-complete,
-                // and ScreenHint is gated on tutorial-complete too. So the single largest
-                // immediate power spike stayed invisible for the whole first session.
-                // This beat already sends the player to the Profile screen, which is where
-                // stats are allocated, so it is the natural place to point it out.
-                const base = "Now put that jutsu in your Profile loadout so it actually shows up in a fight.";
+                // Every new character starts with 20 unspent stat points, and
+                // this beat is on the Profile screen where they are spent.
                 const points = Math.max(0, Math.floor(Number(character.unspentStats) || 0));
                 return points > 0
-                    ? `${base} You also have ${points} unused stat point${points === 1 ? "" : "s"} there. Spend ${points === 1 ? "it" : "them"} before we spar.`
-                    : base;
+                    ? `Put your new jutsu on your battle bar. Spend your ${points} free stat point${points === 1 ? "" : "s"} here too.`
+                    : "Put your new jutsu on your battle bar.";
             }
             case "inventory": {
                 const equipped = academyEquippedItemCount(character.equipment);
-                // The Profile reminder vanished the instant the jutsu was
-                // equipped, often before the points were spent. Repeat it here.
-                const stats = unspentStats > 0
-                    ? ` You also have ${unspentStats} unused stat point${unspentStats === 1 ? "" : "s"} waiting in your Profile.`
-                    : "";
-                return `Before we spar, put on the Rustfang Kunai and Shinobi Vest from your Inventory. That's ${Math.min(equipped, ACADEMY_STARTER_GEAR_TARGET)} of ${ACADEMY_STARTER_GEAR_TARGET} equipped.${stats}`;
+                return `Put on your kunai and vest, then we fight. ${Math.min(equipped, ACADEMY_STARTER_GEAR_TARGET)} of ${ACADEMY_STARTER_GEAR_TARGET} on.`;
             }
-            case "academySpar": return "You are knocked out. Open the Hospital and wait for free checkout before starting the Academy spar.";
-            case "cafeteria": {
-                // Recovery first: it is the thing to do now. The awakening is
-                // a promise for after the Academy, so it comes second.
-                const awakening = "You're Level 2 now, so your free element awakening is unlocked. We'll take you to the Awakening Stone when the Academy is done.";
-                return character.hp >= character.maxHp
-                    ? `You're already at full HP, so we can keep moving. ${awakening}`
-                    : `Recover in the Noodle Den before we move on. ${awakening}`;
-            }
-            case "firstMission": return "Open the Mission Hall and claim your Academy Trial reward. I heard the voice from that dummy repeat your vow, too. We need to find out how it knew.";
-            case "logbook": return "Open your Logbook to review your Academy goals. Then we'll follow Shiranui's foxfire trail outside the village.";
+            case "academySpar": return "You're knocked out. Rest in the Hospital until checkout is free.";
+            case "cafeteria": return character.hp >= character.maxHp
+                ? "You're at full HP. Let's keep going."
+                : "Eat at the Noodle Den to get your HP back.";
+            case "firstMission": return "Claim your Academy Trial reward. That dummy knew your vow. How?";
+            case "logbook": return "Open your Logbook. It always shows your next goal.";
             case "sectorReturn": return visitedSector
-                ? "We found a road marker linked to the Hollow Gate. Press Return to village so we can report what happened."
+                ? "We found the Gate's mark. Let's go home and report it."
                 : awaitingExplore
-                    ? `You made it to Sector ${currentSector}. Press Explore to search this sector for the end of the foxfire trail.`
-                    : screen === "logbook"
-                        // The step saves the moment the Logbook opens, so say
-                        // what it is for here, before sending them on.
-                        ? "Your Logbook always shows your next goal, so check it whenever you're unsure. Now open the World Map and follow Shiranui's foxfire to any numbered sector."
-                        : "Follow Shiranui's foxfire on the World Map and travel to any numbered sector.";
+                    ? `Press Explore to search Sector ${currentSector}.`
+                    : "Follow the foxfire on the World Map to any numbered sector.";
             default: return null;
         }
     })();
@@ -583,7 +596,7 @@ export function OnboardingCoach({
     const guideArt = guidePet ? petPoseImage(guidePet, sharedImages) : "";
     const guideLabel = guidePet ? `${guidePet.name}, your companion` : "Academy Guide";
     const guideProgressLabel = coachMeta
-        ? `${guideLabel} · Phase ${coachMeta.current.phase.index}/${coachMeta.current.phase.total}: ${coachMeta.current.phase.title} · Step ${coachMeta.current.index}/${coachMeta.totalCount}`
+        ? `${guideLabel} · Step ${coachMeta.current.index}/${coachMeta.totalCount}`
         : guideLabel;
     const guideProgressPercent = coachMeta
         ? Math.round((coachMeta.completedCount / coachMeta.totalCount) * 100)
@@ -596,9 +609,8 @@ export function OnboardingCoach({
                 <div className="card" style={{ ...cardStyle, maxWidth: 380 }}>
                     <h2 style={{ marginTop: 0 }}>Skip the Academy tutorial?</h2>
                     <p style={{ lineHeight: 1.5, color: "var(--slate-300)" }}>
-                        It walks you through your first training, jutsu, gear, spar, and
-                        rewards. You can’t easily restart it once it’s skipped, and
-                        skipping gives up the Academy Trial’s ryo reward and its jump to level 10.
+                        You can&apos;t restart it, and you give up the Academy Trial&apos;s
+                        ryo and the jump to level 10.
                     </p>
                     <button className="start-primary-btn" style={{ width: "100%" }} onClick={() => setConfirmingSkip(false)}>
                         Keep going
@@ -621,6 +633,26 @@ export function OnboardingCoach({
                 commitMilestone={persistNarrativeAction}
                 onSkip={requestSkip}
             />
+        );
+    }
+
+    // While the bear is still running in, the World Map chip below carries the warning.
+    if (ambushShowing && !ambushCharging && step === "sectorReturn") {
+        return (
+            <Suspense fallback={null}>
+                <AcademyAmbush
+                    character={character}
+                    guidePet={guidePet}
+                    sharedImages={sharedImages}
+                    onVersionedCharacter={(next, version) => {
+                        // Hold the aftermath card open across the save that
+                        // clears the ambush, so the popup is not cut short.
+                        if (next.academyAmbushCleared) setAmbushAftermath(true);
+                        return onVersionedCharacter?.(next, version) ?? false;
+                    }}
+                    onDone={() => { setAmbushAftermath(false); setAmbushClosed(true); }}
+                />
+            </Suspense>
         );
     }
 
@@ -689,9 +721,6 @@ export function OnboardingCoach({
                 {trainingReady && step !== "training" && screen !== "training" && (
                     <p className="coach-guide-next coach-guide-training-ready"><strong>Training done:</strong> collect it at the Training Grounds when you have a moment.</p>
                 )}
-                {coachMeta?.upNext && (
-                    <p className="coach-guide-next"><strong>Up next:</strong> {coachMeta.upNext.title}</p>
-                )}
                 {action && <div className="coach-guide-actions">{action}</div>}
             </div>
         </div>,
@@ -714,12 +743,14 @@ export function OnboardingCoach({
                     <img className="coach-trail-chip-pet" src={guideArt} alt="" />
                 )}
                 <p className="coach-trail-chip-line" aria-hidden="true">
-                    <i /><span>{awaitingExplore
+                    <i /><span>{ambushCharging
+                        ? "Look out! Something is running at us!"
+                        : awaitingExplore
                         ? "Press Explore to search this sector."
                         : "Follow the foxfire to any numbered sector."}</span>
                 </p>
                 <span className="coach-guide-sr" aria-live="polite">{bannerText}</span>
-                {!awaitingExplore && (
+                {!awaitingExplore && !ambushCharging && (
                     <button type="button" className="coach-trail-chip-find" onClick={requestAcademyTrailFocus}>Find the trail</button>
                 )}
                 <button type="button" className="coach-skip-link" onClick={requestSkip}>Skip</button>
@@ -793,17 +824,13 @@ export function OnboardingCoach({
                     <h2 style={{ marginTop: 0 }}>The Resonance Trial</h2>
                     {/* Kept short: the fight's own guide teaches Move, jutsu and
                         targeting at the moment each one is needed. */}
+                    {/* No stat-point detour here any more: the spar is now the
+                        first coach beat, and the dummy is tuned for a fresh
+                        level-1 kit. Points are pointed out on the Profile beat. */}
                     <p style={{ lineHeight: 1.5 }}>
-                        The Academy&apos;s training dummy is waiting, and I want to watch its
-                        seals. Bring its <strong>HP</strong> to zero to win. I&apos;ll show you
-                        each control during the fight. Remember what you told
-                        Shiranui: <em>“{vow.quote}”</em>
+                        Knock the training dummy&apos;s <strong>HP</strong> to zero.
+                        I&apos;ll show you each move as we go. <em>“{vow.quote}”</em>
                     </p>
-                    {unspentStats > 0 && (
-                        <p style={{ lineHeight: 1.5, color: "var(--gold)" }}>
-                            You still have {unspentStats} unused stat point{unspentStats === 1 ? "" : "s"}. Spend {unspentStats === 1 ? "it" : "them"} in your Profile first for a stronger start.
-                        </p>
-                    )}
                     <button
                         className="start-primary-btn academy-click-target"
                         data-academy-hint="Next · begin trial"
