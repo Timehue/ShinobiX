@@ -10,6 +10,7 @@ import settlementArt from './coast-settlement-art.json';
 import trailArt from './coast-trail-art.json';
 import roadPaintings from './coast-road-paintings.json';
 import borderBands from './coast-border-bands.json';
+import { indexBorderSheets } from './coast-border-index';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 
 /*
@@ -65,14 +66,16 @@ test('the art folder holds exactly the admitted files, and nothing else', () => 
 });
 
 test('Rebuilt coast border paintings cover each exit, bend and intervening tile', () => {
-    const size = borderBands.tileSize;
+    const index = indexBorderSheets({ ...borderBands, sheets: borderBands.tiles.map(t => [t.x, t.y, ...t.cover]) });
     const tiles = new Map(borderBands.tiles.map(tile => [`${tile.x},${tile.y}`, tile]));
     assert.equal(tiles.size, borderBands.tiles.length);
     for (const tile of borderBands.tiles) {
+        const size = tile.cover.length;
+        assert.ok(size === borderBands.tileSize || size * 2 === borderBands.tileSize);
+        assert.deepEqual([...index.inBounds(tile.x, tile.y, tile.x + size, tile.y + size)].map(t => t.image), [tile.image]);
         assert.equal(tile.x % size, 0);
         assert.equal(tile.y % size, 0);
         assert.equal(tile.image, `${borderBands.imagePrefix}${tile.x}-${tile.y}.webp`);
-        assert.equal(tile.cover.length, size);
         assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
         assert.ok(manifest.files[tile.image], tile.image);
     }
@@ -85,8 +88,7 @@ test('Rebuilt coast border paintings cover each exit, bend and intervening tile'
             for (let n = 0; n <= length; n++) {
                 const x = Math.floor(a.x + (b.x - a.x) * n / length);
                 const y = Math.floor(a.y + (b.y - a.y) * n / length);
-                const tile = tiles.get(`${x - x % size},${y - y % size}`);
-                assert.ok(tile && tile.cover[y % size] & (1 << (x % size)), `${road.a} at step ${n} of segment ${i}`);
+                assert.ok(index.at(x, y), `${road.a} at step ${n} of segment ${i}`);
             }
         }
     }

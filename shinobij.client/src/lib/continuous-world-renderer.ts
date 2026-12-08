@@ -1,3 +1,4 @@
+import { indexBorderSheets } from '../../../shared/coast-border-index';
 import { type ContinuousWorldSpace, type WorldChunk, type WorldPoint } from '../../../shared/continuous-world-space';
 import type { WorldNavigation } from '../../../shared/continuous-world-navigation';
 import { isWalkableTile, sectorWalkMask } from '../../../shared/sector-walk-mask';
@@ -86,18 +87,9 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const roadRow = (sector: number) => villageIds.has(sector) ? 4 + sector : trailFor(sector);
     const approaches = sharedApproaches(space, terrain, coast);
     const bands = space.borderBands, bandSize = bands?.tileSize ?? 16;
-    const bandTiles = new Map(bands?.sheets.map(([x,y,...cover]) => [`${x},${y}`, {
-        x, y, cover, image: `${bands.imagePrefix}${x}-${y}.webp`,
-    }]));
-    const loadedBands = new Set<NonNullable<ReturnType<typeof bandTiles.get>>>();
-    // One row per world tile, with the westmost cell in the low bit.
-    // Only opaque painted ground replaces stock scenery.
-    function groundSheetAt(x: number, y: number) {
-        if (!coast) return;
-        const left = Math.floor(x / bandSize) * bandSize, top = Math.floor(y / bandSize) * bandSize;
-        const sheet = bandTiles.get(`${left},${top}`);
-        if (sheet && (sheet.cover[Math.floor(y) - top] & (1 << (Math.floor(x) - left)))) return sheet;
-    }
+    const borderIndex = indexBorderSheets(bands);
+    const loadedBands = new Set<NonNullable<ReturnType<typeof borderIndex.at>>>();
+    const groundSheetAt = borderIndex.at;
     function paintedGroundAt(x: number, y: number) {
         const sheet = groundSheetAt(x, y);
         return !!sheet && usable(materials.get('/coast-map/' + sheet.image));
@@ -397,19 +389,15 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // routes retain their own surface wherever they cross the edge of a band.
         drawRoads(bandRoads);
         if (coast) {
-            for (let y = Math.floor(top / bandSize) * bandSize; y < bottom; y += bandSize) {
-                for (let x = Math.floor(left / bandSize) * bandSize; x < right; x += bandSize) {
-                    const tile = bandTiles.get(`${x},${y}`);
-                    if (!tile) continue;
-                    loadedBands.add(tile);
-                    const image = material('/coast-map/' + tile.image);
-                    if (usable(image)) {
-                        // Both sheets share exactly the same device-pixel boundary at fractional zoom.
-                        const x0 = Math.round(x * tileScale), y0 = Math.round(y * tileScale);
-                        ctx.drawImage(image, x0 / tileScale, y0 / tileScale,
-                            (Math.round((x + bandSize) * tileScale) - x0) / tileScale,
-                            (Math.round((y + bandSize) * tileScale) - y0) / tileScale);
-                    }
+            for (const tile of borderIndex.inBounds(left, top, right, bottom)) {
+                loadedBands.add(tile);
+                const image = material('/coast-map/' + tile.image);
+                if (usable(image)) {
+                    // The two neighbouring paintings share the same device pixel at fractional zoom.
+                    const x0 = Math.round(tile.x * tileScale), y0 = Math.round(tile.y * tileScale);
+                    ctx.drawImage(image, x0 / tileScale, y0 / tileScale,
+                        (Math.round((tile.x + tile.size) * tileScale) - x0) / tileScale,
+                        (Math.round((tile.y + tile.size) * tileScale) - y0) / tileScale);
                 }
             }
         }
@@ -539,19 +527,15 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         if (tileKey(i0, j0) !== tileRange) {
             if (coast) {
                 const lookahead = 6;
-                for (let y = Math.floor((top - lookahead) / bandSize) * bandSize; y < bottom + lookahead; y += bandSize) {
-                    for (let x = Math.floor((left - lookahead) / bandSize) * bandSize; x < right + lookahead; x += bandSize) {
-                        const sheet = bandTiles.get(`${x},${y}`);
-                        if (!sheet) continue;
-                        loadedBands.add(sheet);
-                        material('/coast-map/' + sheet.image);
-                    }
+                for (const sheet of borderIndex.inBounds(left - lookahead, top - lookahead, right + lookahead, bottom + lookahead)) {
+                    loadedBands.add(sheet);
+                    material('/coast-map/' + sheet.image);
                 }
             }
             // Keep nearby sheets for the next steps and release the decoded bitmaps behind us.
             for (const tile of loadedBands) {
-                if (tile.x < right + bandSize && tile.x + bandSize > left - bandSize &&
-                    tile.y < bottom + bandSize && tile.y + bandSize > top - bandSize) continue;
+                if (tile.x < right + bandSize && tile.x + tile.size > left - bandSize &&
+                    tile.y < bottom + bandSize && tile.y + tile.size > top - bandSize) continue;
                 materials.delete('/coast-map/' + tile.image);
                 loadedBands.delete(tile);
             }
@@ -575,7 +559,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         if (bands) {
             const ready = !behind && usable(images.get(sector)) && [...loadedBands].every(sheet =>
-                sheet.x >= right || sheet.x + bandSize <= left || sheet.y >= bottom || sheet.y + bandSize <= top ||
+                sheet.x >= right || sheet.x + sheet.size <= left || sheet.y >= bottom || sheet.y + sheet.size <= top ||
                 usable(materials.get('/coast-map/' + sheet.image)));
             const state = ready ? 'ready' : 'loading';
             if (canvas.dataset.groundPaint !== state) canvas.dataset.groundPaint = state;
