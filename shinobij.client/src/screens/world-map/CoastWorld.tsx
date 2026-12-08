@@ -84,13 +84,14 @@ export type CoastWorldProps = Readonly<{
 const ART = "/coast-map/";
 // Distance in tiles from the crop or footprint top to the painted ridge.
 const roofOffsets: Readonly<Record<string, number>> = {
+    "brackwater-counter-113": 0.28, "briarwood-gate-121": 0.13,
     "brackwater-counter-118": -0.62, "brackwater-tree-120": -0.32,
     "briarwood-counter-122": -0.22, "briarwood-fort-126": -0.33,
     "whitecrown-counter-134": 0.15, "whitecrown-counter-136": 0.18,
     "whitecrown-fort-138": -0.54,
     "hushcrown-trial-141": 0.30, "hushcrown-trial-143": 0.24,
     "hushcrown-counter-144": 0.75, "hushcrown-trial-145": 0.68,
-    "hushcrown-gate-147": 0.95, "hushcrown-fort-148": -0.15,
+    "hushcrown-gate-147": 0.16, "hushcrown-fort-148": -0.15,
     "hushcrown-fort-150": -0.20, "hushcrown-throne-150": 0.24,
 };
 
@@ -388,7 +389,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             const roofX = crop ? (crop.left + crop.width / 2) * GRID : x + size / 2;
             const roofY = (crop ? crop.top * GRID : y) + (roofOffsets[entry.id] ?? 0);
             return (
-                <button key={entry.id} type="button" className="coast-site" title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
+                <button key={entry.id} type="button" className="coast-site" data-site={entry.id} title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
                     onClick={event => { event.stopPropagation(); void visit(entry); }}>
                     {!!entry.floors?.length &&
