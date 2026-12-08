@@ -88,6 +88,10 @@ const roofOffsets: Readonly<Record<string, number>> = {
     "briarwood-counter-122": -0.22, "briarwood-fort-126": -0.33,
     "whitecrown-counter-134": 0.15, "whitecrown-counter-136": 0.18,
     "whitecrown-fort-138": -0.54,
+    "hushcrown-trial-141": 0.30, "hushcrown-trial-143": 0.24,
+    "hushcrown-counter-144": 0.75, "hushcrown-trial-145": 0.68,
+    "hushcrown-gate-147": 0.95, "hushcrown-fort-148": -0.15,
+    "hushcrown-fort-150": -0.20, "hushcrown-throne-150": 0.24,
 };
 
 const TOOL = { harvesting: "harvest kama", mining: "pickaxe", fishing: "fishing kunai" } as const;
@@ -387,7 +391,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 <button key={entry.id} type="button" className="coast-site" title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
                     onClick={event => { event.stopPropagation(); void visit(entry); }}>
-                    {sector >= 101 && sector <= 140 && !!entry.floors?.length &&
+                    {!!entry.floors?.length &&
                         <span className="coast-door-label" style={{ left: `${(roofX - x) / size * 100}%`, top: `${(roofY - y) / size * 100}%` }}>{entry.name}</span>}
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}

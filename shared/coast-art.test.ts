@@ -66,20 +66,24 @@ test('the art folder holds exactly the admitted files, and nothing else', () => 
 });
 
 test('Rebuilt coast border paintings cover each exit, bend and intervening tile', () => {
-    const index = indexBorderSheets({ ...borderBands, sheets: borderBands.tiles.map(t => [t.x, t.y, ...t.cover]) });
-    const tiles = new Map(borderBands.tiles.map(tile => [`${tile.x},${tile.y}`, tile]));
-    assert.equal(tiles.size, borderBands.tiles.length);
-    for (const tile of borderBands.tiles) {
-        const size = tile.cover.length;
-        assert.ok(size === borderBands.tileSize || size * 2 === borderBands.tileSize);
-        assert.deepEqual([...index.inBounds(tile.x, tile.y, tile.x + size, tile.y + size)].map(t => t.image), [tile.image]);
-        assert.equal(tile.x % size, 0);
-        assert.equal(tile.y % size, 0);
-        assert.equal(tile.image, `${borderBands.imagePrefix}${tile.x}-${tile.y}.webp`);
-        assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
-        assert.ok(manifest.files[tile.image], tile.image);
-    }
-    const roads = COAST_WORLD.space.roads.filter(r => Number(r.a.split(':')[0]) <= 140);
+    const layers = [borderBands, ...borderBands.layers].map(layer => {
+        const sheets = layer.tiles.map(t => [t.x, t.y, ...t.cover]);
+        const single = indexBorderSheets({ ...borderBands, layers: [], imagePrefix: layer.imagePrefix, sheets });
+        assert.equal(new Set(layer.tiles.map(t => `${t.x},${t.y}`)).size, sheets.length);
+        for (const tile of layer.tiles) {
+            const size = tile.cover.length;
+            assert.ok([4, 8, 16].includes(size));
+            assert.deepEqual([...single.inBounds(tile.x, tile.y, tile.x + size, tile.y + size)].map(t => t.image), [tile.image]);
+            assert.equal(tile.x % size, 0);
+            assert.equal(tile.y % size, 0);
+            assert.equal(tile.image, `${layer.imagePrefix}${tile.x}-${tile.y}.webp`);
+            assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
+            assert.ok(manifest.files[tile.image], tile.image);
+        }
+        return { imagePrefix: layer.imagePrefix, sheets };
+    });
+    const index = indexBorderSheets({ ...borderBands, ...layers[0], layers: layers.slice(1) });
+    const roads = COAST_WORLD.space.roads;
     assert.deepEqual([...borderBands.exits].sort(), roads.map(r => r.a).sort());
     for (const road of roads) {
         for (let i = 1; i < road.points.length; i++) {
@@ -92,6 +96,18 @@ test('Rebuilt coast border paintings cover each exit, bend and intervening tile'
             }
         }
     }
+});
+
+test('an adjoining painting preserves the older ground through its transparent cells', () => {
+    const index = indexBorderSheets({
+        tileSize: 2, exits: [], imagePrefix: 'older-', sheets: [[0, 0, 3, 3]],
+        layers: [{ imagePrefix: 'adjoining-', sheets: [[0, 0, 2, 0]] }],
+    });
+    assert.deepEqual([...index.inBounds(0, 0, 2, 2)].map(sheet => sheet.image),
+        ['older-0-0.webp', 'adjoining-0-0.webp']);
+    assert.equal(index.at(0, 0)?.image, 'older-0-0.webp');
+    assert.equal(index.at(1, 0)?.image, 'adjoining-0-0.webp');
+    assert.equal(index.at(1, 1)?.image, 'older-0-0.webp');
 });
 
 test('each painted coast road covers both mouths and every bend', () => {

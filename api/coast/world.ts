@@ -71,6 +71,10 @@ function buildPayload() {
             borderBands: {
                 tileSize: coastBorders.tileSize, exits: coastBorders.exits, imagePrefix: coastBorders.imagePrefix,
                 sheets: coastBorders.tiles.map(({ x, y, cover }) => [x, y, ...cover]),
+                layers: coastBorders.layers.map(layer => ({
+                    imagePrefix: layer.imagePrefix,
+                    sheets: layer.tiles.map(({ x, y, cover }) => [x, y, ...cover]),
+                })),
             },
             chunks: coastWalkSpace.chunks.map(chunk => ({ ...chunk, groundSamples: floors[chunk.sector]?.groundSamples })),
         },

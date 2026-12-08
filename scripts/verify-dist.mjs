@@ -160,7 +160,7 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 11_043_584;
+const maxCoastFloorArtBytes = 11_039_724;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
@@ -168,7 +168,8 @@ const maxCoastFloorArtBytes = 11_043_584;
 // Owner approved 2026-12-07. Brackwater crossing art takes the measured site ledger from 33,920,280 to 36,927,080 B.
 // 2026-12-07 owner approval for measured art increases: Briarwood raises the site ledger from 36,927,080 B to 39,779,296 B.
 // Owner approval, 2026-12-07. The coast site and crossing ledger was 41,867,328 B before the Whitecrown sharpness pass and now measures 54,252,910 B.
-const maxCoastSiteArtBytes = 54_252_910;
+// Owner ruling 2026-12-07. The Hushcrown ledger measures 67,318,696 B after the 54,252,910 B Whitecrown allowance.
+const maxCoastSiteArtBytes = 67_318_696;
 // Four approved Stair Houses paintings, including the versioned floor.
 const maxCoastSettlementArtBytes = 626_550;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
@@ -269,7 +270,8 @@ const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsA
 // The admitted paintings account for their exact bytes. The remaining 5,361,153 B takes the ceiling to 554,740,203 B.
 // Briarwood uses the existing release margin for its exact admitted art bytes.
 // Owner approved 2026-12-07. General client assets previously allowed 554,740,203 B. The final Whitecrown build measures 566,126,541 B. The ceiling with 1% headroom is 571,787,807 B.
-const coastReleaseMarginBytes = 5_530_605;
+// Owner approved 2026-12-07. Hushcrown measures 579,172,813 B after trimming. The old ceiling of 571,787,807 B moves to 584,964,542 B with 1% headroom.
+const coastReleaseMarginBytes = 5_661_262;
 const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.

@@ -58,7 +58,19 @@
   "137:east:138",
   "138:south:139",
   "138:north:141",
-  "139:east:140"
+  "139:east:140",
+  "141:east:142",
+  "142:east:143",
+  "143:east:144",
+  "143:east:145",
+  "144:north:145",
+  "145:east:146",
+  "146:south:147",
+  "146:east:148",
+  "147:east:148",
+  "148:east:149",
+  "149:south:150",
+  "147:east:150"
  ],
  "tiles": [
   {
@@ -8127,6 +8139,2984 @@
     0,
     0,
     0
+   ]
+  }
+ ],
+ "layers": [
+  {
+   "imagePrefix": "hushcrown-heights/approaches/heights-",
+   "tiles": [
+    {
+     "x": 280,
+     "y": 24,
+     "image": "hushcrown-heights/approaches/heights-280-24.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      16
+     ]
+    },
+    {
+     "x": 288,
+     "y": 24,
+     "image": "hushcrown-heights/approaches/heights-288-24.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      28
+     ]
+    },
+    {
+     "x": 296,
+     "y": 24,
+     "image": "hushcrown-heights/approaches/heights-296-24.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      135
+     ]
+    },
+    {
+     "x": 304,
+     "y": 24,
+     "image": "hushcrown-heights/approaches/heights-304-24.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3
+     ]
+    },
+    {
+     "x": 160,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-160-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      128,
+      192,
+      192,
+      192,
+      224
+     ]
+    },
+    {
+     "x": 168,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-168-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      199,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 176,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-176-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      193,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 184,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-184-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      112,
+      63,
+      63,
+      63,
+      63
+     ]
+    },
+    {
+     "x": 208,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-208-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 224,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-224-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      192
+     ]
+    },
+    {
+     "x": 232,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-232-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      124,
+      255
+     ]
+    },
+    {
+     "x": 240,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-240-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      254,
+      255
+     ]
+    },
+    {
+     "x": 248,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-248-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 256,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-256-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      60,
+      252,
+      254,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 264,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-264-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      14,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 272,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-272-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      7,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 280,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-280-32.webp",
+     "cover": [
+      224,
+      224,
+      224,
+      227,
+      227,
+      243,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 288,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-288-32.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      15
+     ]
+    },
+    {
+     "x": 296,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-296-32.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      192
+     ]
+    },
+    {
+     "x": 304,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-304-32.webp",
+     "cover": [
+      63,
+      63,
+      63,
+      63,
+      191,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 312,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-312-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      191,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 320,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-320-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      4,
+      159,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 328,
+     "y": 32,
+     "image": "hushcrown-heights/approaches/heights-328-32.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      7,
+      31,
+      63
+     ]
+    },
+    {
+     "x": 160,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-160-40.webp",
+     "cover": [
+      224,
+      224,
+      224,
+      192,
+      192,
+      192,
+      192,
+      224
+     ]
+    },
+    {
+     "x": 168,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-168-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      31,
+      31,
+      31,
+      7,
+      3
+     ]
+    },
+    {
+     "x": 176,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-176-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      128,
+      128,
+      128,
+      128,
+      128
+     ]
+    },
+    {
+     "x": 184,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-184-40.webp",
+     "cover": [
+      63,
+      63,
+      127,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 192,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-192-40.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      121,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 200,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-200-40.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      7,
+      135,
+      199
+     ]
+    },
+    {
+     "x": 208,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-208-40.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      206,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 216,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-216-40.webp",
+     "cover": [
+      0,
+      56,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 224,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-224-40.webp",
+     "cover": [
+      192,
+      254,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 232,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-232-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 240,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-240-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 244,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-244-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 248,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-248-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 252,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-252-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 256,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-256-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 260,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-260-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 264,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-264-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "x": 272,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-272-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      248,
+      248,
+      248,
+      248,
+      248
+     ]
+    },
+    {
+     "x": 280,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-280-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 288,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-288-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 296,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-296-40.webp",
+     "cover": [
+      192,
+      192,
+      192,
+      192,
+      192,
+      192,
+      192,
+      192
+     ]
+    },
+    {
+     "x": 304,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-304-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 308,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-308-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 312,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-312-40.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 320,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-320-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 324,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-324-40.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 328,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-328-40.webp",
+     "cover": [
+      63,
+      63,
+      63,
+      127,
+      127,
+      127,
+      127,
+      127
+     ]
+    },
+    {
+     "x": 336,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-336-40.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      48
+     ]
+    },
+    {
+     "x": 344,
+     "y": 40,
+     "image": "hushcrown-heights/approaches/heights-344-40.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 240,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-240-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 244,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-244-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 248,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-248-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 252,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-252-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 256,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-256-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 260,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-260-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 304,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-304-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 308,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-308-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 320,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-320-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 324,
+     "y": 44,
+     "image": "hushcrown-heights/approaches/heights-324-44.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 160,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-160-48.webp",
+     "cover": [
+      224,
+      224,
+      224,
+      192,
+      192,
+      192,
+      192,
+      224
+     ]
+    },
+    {
+     "x": 168,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-168-48.webp",
+     "cover": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 176,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-176-48.webp",
+     "cover": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      192,
+      192,
+      128
+     ]
+    },
+    {
+     "x": 184,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-184-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 188,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-188-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 192,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-192-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 200,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-200-48.webp",
+     "cover": [
+      239,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 208,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-208-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 216,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-216-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 220,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-220-48.webp",
+     "cover": [
+      15,
+      7,
+      7,
+      7
+     ]
+    },
+    {
+     "x": 224,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-224-48.webp",
+     "cover": [
+      255,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 232,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-232-48.webp",
+     "cover": [
+      15,
+      14,
+      14,
+      14
+     ]
+    },
+    {
+     "x": 236,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-236-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 240,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-240-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 248,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-248-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 252,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-252-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 256,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-256-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 260,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-260-48.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 264,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-264-48.webp",
+     "cover": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 272,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-272-48.webp",
+     "cover": [
+      248,
+      248,
+      248,
+      248,
+      248,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 280,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-280-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      227,
+      227,
+      243
+     ]
+    },
+    {
+     "x": 288,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-288-48.webp",
+     "cover": [
+      15,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 296,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-296-48.webp",
+     "cover": [
+      192,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 304,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-304-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      63,
+      63,
+      63,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 312,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-312-48.webp",
+     "cover": [
+      255,
+      255,
+      127,
+      72,
+      240,
+      248,
+      252,
+      252
+     ]
+    },
+    {
+     "x": 320,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-320-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      254,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 328,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-328-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      1
+     ]
+    },
+    {
+     "x": 336,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-336-48.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      248
+     ]
+    },
+    {
+     "x": 344,
+     "y": 48,
+     "image": "hushcrown-heights/approaches/heights-344-48.webp",
+     "cover": [
+      7,
+      7,
+      7,
+      3,
+      3,
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "x": 184,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-184-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 188,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-188-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 216,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-216-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 220,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-220-52.webp",
+     "cover": [
+      7,
+      7,
+      7,
+      7
+     ]
+    },
+    {
+     "x": 232,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-232-52.webp",
+     "cover": [
+      14,
+      14,
+      14,
+      14
+     ]
+    },
+    {
+     "x": 236,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-236-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 248,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-248-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 252,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-252-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 256,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-256-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 260,
+     "y": 52,
+     "image": "hushcrown-heights/approaches/heights-260-52.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 160,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-160-56.webp",
+     "cover": [
+      224,
+      224,
+      224,
+      192,
+      128,
+      0,
+      0,
+      127
+     ]
+    },
+    {
+     "x": 168,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-168-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 176,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-176-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 184,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-184-56.webp",
+     "cover": [
+      255,
+      254,
+      252,
+      252,
+      242,
+      194,
+      194,
+      194
+     ]
+    },
+    {
+     "x": 192,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-192-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      127,
+      127,
+      127,
+      127
+     ]
+    },
+    {
+     "x": 200,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-200-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 208,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-208-56.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 212,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-212-56.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 216,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-216-56.webp",
+     "cover": [
+      127,
+      127,
+      127,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 224,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-224-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 232,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-232-56.webp",
+     "cover": [
+      254,
+      254,
+      254,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 240,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-240-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 248,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-248-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 256,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-256-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      191,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 264,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-264-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      159,
+      2,
+      0
+     ]
+    },
+    {
+     "x": 272,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-272-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      143,
+      3,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 280,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-280-56.webp",
+     "cover": [
+      51,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 288,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-288-56.webp",
+     "cover": [
+      254,
+      248,
+      240,
+      224,
+      240,
+      240,
+      240,
+      240
+     ]
+    },
+    {
+     "x": 296,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-296-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 304,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-304-56.webp",
+     "cover": [
+      7,
+      7,
+      3,
+      3,
+      7,
+      7,
+      7,
+      159
+     ]
+    },
+    {
+     "x": 312,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-312-56.webp",
+     "cover": [
+      254,
+      254,
+      254,
+      254,
+      252,
+      254,
+      254,
+      255
+     ]
+    },
+    {
+     "x": 320,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-320-56.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 328,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-328-56.webp",
+     "cover": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "x": 336,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-336-56.webp",
+     "cover": [
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248,
+      248
+     ]
+    },
+    {
+     "x": 344,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-344-56.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      7,
+      15,
+      31
+     ]
+    },
+    {
+     "x": 352,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-352-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 360,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-360-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 368,
+     "y": 56,
+     "image": "hushcrown-heights/approaches/heights-368-56.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 208,
+     "y": 60,
+     "image": "hushcrown-heights/approaches/heights-208-60.webp",
+     "cover": [
+      14,
+      14,
+      14,
+      14
+     ]
+    },
+    {
+     "x": 212,
+     "y": 60,
+     "image": "hushcrown-heights/approaches/heights-212-60.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 184,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-184-64.webp",
+     "cover": [
+      194,
+      130,
+      192,
+      192,
+      192,
+      194,
+      130,
+      2
+     ]
+    },
+    {
+     "x": 192,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-192-64.webp",
+     "cover": [
+      127,
+      127,
+      127,
+      127,
+      127,
+      127,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 200,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-200-64.webp",
+     "cover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 208,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-208-64.webp",
+     "cover": [
+      254,
+      254,
+      254,
+      254,
+      254,
+      254,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 216,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-216-64.webp",
+     "cover": [
+      255,
+      255,
+      125,
+      0,
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "x": 224,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-224-64.webp",
+     "cover": [
+      255,
+      255,
+      28,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 232,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-232-64.webp",
+     "cover": [
+      255,
+      255,
+      254,
+      248,
+      248,
+      248,
+      248,
+      248
+     ]
+    },
+    {
+     "x": 240,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-240-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 248,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-248-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      192,
+      192,
+      192,
+      192
+     ]
+    },
+    {
+     "x": 256,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-256-64.webp",
+     "cover": [
+      31,
+      63,
+      63,
+      63,
+      63,
+      31,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 288,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-288-64.webp",
+     "cover": [
+      240,
+      240,
+      240,
+      240,
+      224,
+      240,
+      224,
+      240
+     ]
+    },
+    {
+     "x": 296,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-296-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 304,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-304-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 312,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-312-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 320,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-320-64.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 328,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-328-64.webp",
+     "cover": [
+      1,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 336,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-336-64.webp",
+     "cover": [
+      248,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 344,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-344-64.webp",
+     "cover": [
+      63,
+      255,
+      239,
+      239,
+      239,
+      231,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 352,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-352-64.webp",
+     "cover": [
+      12,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 360,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-360-64.webp",
+     "cover": [
+      14,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 368,
+     "y": 64,
+     "image": "hushcrown-heights/approaches/heights-368-64.webp",
+     "cover": [
+      7,
+      31,
+      63,
+      63,
+      63,
+      31,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 184,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-184-72.webp",
+     "cover": [
+      0,
+      0,
+      2,
+      130,
+      131,
+      131,
+      3,
+      3
+     ]
+    },
+    {
+     "x": 192,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-192-72.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      96,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 200,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-200-72.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      112,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 208,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-208-72.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      28,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 216,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-216-72.webp",
+     "cover": [
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 232,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-232-72.webp",
+     "cover": [
+      248,
+      248,
+      248,
+      248,
+      224,
+      224,
+      224,
+      224
+     ]
+    },
+    {
+     "x": 240,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-240-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 248,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-248-72.webp",
+     "cover": [
+      192,
+      192,
+      192,
+      192,
+      192,
+      192,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 256,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-256-72.webp",
+     "cover": [
+      31,
+      31,
+      63,
+      63,
+      63,
+      63,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 288,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-288-72.webp",
+     "cover": [
+      240,
+      224,
+      192,
+      128,
+      128,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 296,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-296-72.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      241,
+      224,
+      224
+     ]
+    },
+    {
+     "x": 304,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-304-72.webp",
+     "cover": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      15,
+      7,
+      3
+     ]
+    },
+    {
+     "x": 312,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-312-72.webp",
+     "cover": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128,
+      128
+     ]
+    },
+    {
+     "x": 320,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-320-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 324,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-324-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 328,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-328-72.webp",
+     "cover": [
+      247,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 336,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-336-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 340,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-340-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 344,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-344-72.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 352,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-352-72.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 360,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-360-72.webp",
+     "cover": [
+      192,
+      192,
+      192,
+      192,
+      192,
+      192,
+      192,
+      192
+     ]
+    },
+    {
+     "x": 368,
+     "y": 72,
+     "image": "hushcrown-heights/approaches/heights-368-72.webp",
+     "cover": [
+      31,
+      31,
+      63,
+      63,
+      63,
+      63,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 320,
+     "y": 76,
+     "image": "hushcrown-heights/approaches/heights-320-76.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 324,
+     "y": 76,
+     "image": "hushcrown-heights/approaches/heights-324-76.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 336,
+     "y": 76,
+     "image": "hushcrown-heights/approaches/heights-336-76.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 340,
+     "y": 76,
+     "image": "hushcrown-heights/approaches/heights-340-76.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 232,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-232-80.webp",
+     "cover": [
+      240,
+      240,
+      240,
+      240,
+      224,
+      192,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 240,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-240-80.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      195,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 248,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-248-80.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      224,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 256,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-256-80.webp",
+     "cover": [
+      31,
+      31,
+      31,
+      31,
+      63,
+      56,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 296,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-296-80.webp",
+     "cover": [
+      224,
+      192,
+      192,
+      192,
+      192,
+      192,
+      224,
+      224
+     ]
+    },
+    {
+     "x": 304,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-304-80.webp",
+     "cover": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "x": 312,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-312-80.webp",
+     "cover": [
+      128,
+      128,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 320,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-320-80.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      254,
+      252,
+      248,
+      248,
+      56
+     ]
+    },
+    {
+     "x": 328,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-328-80.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      240
+     ]
+    },
+    {
+     "x": 336,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-336-80.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 340,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-340-80.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 344,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-344-80.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 352,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-352-80.webp",
+     "cover": [
+      15,
+      15,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 360,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-360-80.webp",
+     "cover": [
+      192,
+      192,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 368,
+     "y": 80,
+     "image": "hushcrown-heights/approaches/heights-368-80.webp",
+     "cover": [
+      31,
+      31,
+      63,
+      63,
+      63,
+      63,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 336,
+     "y": 84,
+     "image": "hushcrown-heights/approaches/heights-336-84.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 340,
+     "y": 84,
+     "image": "hushcrown-heights/approaches/heights-340-84.webp",
+     "cover": [
+      15,
+      15,
+      15,
+      15
+     ]
+    },
+    {
+     "x": 296,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-296-88.webp",
+     "cover": [
+      224,
+      32,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 304,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-304-88.webp",
+     "cover": [
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "x": 320,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-320-88.webp",
+     "cover": [
+      56,
+      76,
+      12,
+      28,
+      16,
+      0,
+      4,
+      4
+     ]
+    },
+    {
+     "x": 328,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-328-88.webp",
+     "cover": [
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240,
+      240
+     ]
+    },
+    {
+     "x": 336,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-336-88.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      31,
+      31,
+      31,
+      31,
+      31
+     ]
+    },
+    {
+     "x": 344,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-344-88.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      128,
+      128,
+      128,
+      128,
+      128
+     ]
+    },
+    {
+     "x": 352,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-352-88.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 360,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-360-88.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      63
+     ]
+    },
+    {
+     "x": 368,
+     "y": 88,
+     "image": "hushcrown-heights/approaches/heights-368-88.webp",
+     "cover": [
+      31,
+      15,
+      3,
+      1,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 328,
+     "y": 96,
+     "image": "hushcrown-heights/approaches/heights-328-96.webp",
+     "cover": [
+      240,
+      224,
+      240,
+      240,
+      240,
+      240,
+      224,
+      192
+     ]
+    },
+    {
+     "x": 336,
+     "y": 96,
+     "image": "hushcrown-heights/approaches/heights-336-96.webp",
+     "cover": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 344,
+     "y": 96,
+     "image": "hushcrown-heights/approaches/heights-344-96.webp",
+     "cover": [
+      128,
+      128,
+      128,
+      128,
+      128,
+      255,
+      255,
+      255
+     ]
+    },
+    {
+     "x": 352,
+     "y": 96,
+     "image": "hushcrown-heights/approaches/heights-352-96.webp",
+     "cover": [
+      255,
+      63,
+      63,
+      63,
+      63,
+      63,
+      127,
+      127
+     ]
+    },
+    {
+     "x": 360,
+     "y": 96,
+     "image": "hushcrown-heights/approaches/heights-360-96.webp",
+     "cover": [
+      30,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 328,
+     "y": 104,
+     "image": "hushcrown-heights/approaches/heights-328-104.webp",
+     "cover": [
+      192,
+      192,
+      192,
+      224,
+      224,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 336,
+     "y": 104,
+     "image": "hushcrown-heights/approaches/heights-336-104.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      56,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 344,
+     "y": 104,
+     "image": "hushcrown-heights/approaches/heights-344-104.webp",
+     "cover": [
+      255,
+      255,
+      255,
+      255,
+      28,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "x": 352,
+     "y": 104,
+     "image": "hushcrown-heights/approaches/heights-352-104.webp",
+     "cover": [
+      127,
+      127,
+      63,
+      63,
+      12,
+      0,
+      0,
+      0
+     ]
+    }
    ]
   }
  ]
