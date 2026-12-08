@@ -424,9 +424,11 @@ class ReleaseSourcesTest(unittest.TestCase):
     def test_the_patch_edits_only_the_arm_hook_the_renderers_and_the_delivery(self):
         diff = (FINISH / "movement.patch").read_text(encoding="utf-8")
         targets = [line[6:] for line in diff.splitlines() if line.startswith("+++ b/")]
-        self.assertEqual(targets, [".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_brake_pages.py",
+        self.assertEqual(targets, [".ci-evidence/avatar-model/target-style-locomotion-v2/articulated_torso.py",
+                                   ".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_brake_pages.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_pivots.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/continuous_arm_depth.py",
+                                   ".ci-evidence/avatar-model/target-style-locomotion-v2/make_masked_avatar.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/paired_shoulder_drive.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/render_fitted_roster.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/render_upload_pivots.py",
