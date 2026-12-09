@@ -77,10 +77,19 @@ export const COAST_AMBUSH_NAMES: Readonly<Record<OrdinaryPveArchetype, string>> 
     defender: 'Unmoored Shieldbearer',
 });
 
-// Foot patrols around the Relay House and southern pine. The final step closes the round.
-const rounds: Partial<Record<number, number[]>> = {
-    113: [52, 51, 39, 27, 28, 29, 30, 31, 43, 55, 54, 53, 52],
-    128: [124, 123, 135, 136, 124],
+// Closed foot patrols indexed by sector and encounter slot. Each step crosses one open cell.
+const rounds: Partial<Record<number, number[][]>> = {
+    113: [[52, 51, 39, 27, 28, 29, 30, 31, 43, 55, 54, 53, 52]],
+    121: [[67, 68, 69, 68, 80, 92, 93, 92, 80, 68, 67]],
+    122: [[78, 77, 76, 75, 63, 62, 61, 49, 37, 38, 26, 27, 28, 40, 28, 27, 26, 38, 37, 49, 61, 62, 63, 75, 76, 77, 78]],
+    123: [[52, 64, 76, 88, 100, 99, 98, 97, 98, 99, 100, 112, 124, 112, 100, 88, 76, 64, 52]],
+    124: [[77, 76, 64, 52, 40, 41, 42, 41, 40, 52, 64, 76, 77, 78, 77]],
+    125: [[89, 101, 100, 99, 87, 75, 63, 51, 52, 53, 65, 64, 76, 88, 89]],
+    126: [[77, 89, 88, 87, 75, 63, 51, 39, 27, 28, 29, 41, 40, 52, 64, 76, 77]],
+    127: [[80, 92, 104, 116, 115, 103, 91, 92, 93, 105, 104, 116, 104, 92, 80]],
+    128: [[124, 123, 135, 136, 124], [53, 41, 53, 52, 53]],
+    129: [[64, 65, 53, 41, 40, 39, 51, 63, 64]],
+    130: [[90, 91, 92, 80, 68, 67, 68, 80, 92, 91, 90]],
 };
 
 export interface CoastPatrol {
@@ -154,7 +163,7 @@ export function coastPatrolsIn(sector: number, now: number): CoastPatrol[] {
         // The first slot is always the Unmoored; the second is the region's beast two days in three.
         const beast = slot === 1 && roll % 3 !== 0 ? COAST_BEASTS[coastRegionOf(sector) - 1] : undefined;
         const kind = beast ?? COAST_UNMOORED_PATROLS[roll % COAST_UNMOORED_PATROLS.length];
-        const round = slot === 0 ? rounds[sector] : undefined;
+        const round = rounds[sector]?.[slot];
         let pick = round ? tiles.indexOf(round[0]) : roll % tiles.length;
         if (pick < 0) throw new Error('Patrol round must start on open trail');
         while (used.has(tiles[pick]) && used.size < tiles.length) pick = (pick + 1) % tiles.length;

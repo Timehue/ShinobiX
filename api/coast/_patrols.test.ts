@@ -46,7 +46,7 @@ describe('the roster', () => {
         for (const kind of kinds) {
             assert.ok(existsSync(join(MODELS, `${kind.model}.json`)), `${kind.id}: no fitted model named ${kind.model}`);
             assert.equal(RESERVED_CAST_MODELS.includes(kind.model), false, `${kind.id} wears a face players know by another name`);
-            assert.doesNotMatch(kind.name, /[–—]|--/, `${kind.id}: no dash pauses`);
+            assert.doesNotMatch(kind.name, /[â€“â€”]|--/, `${kind.id}: no dash pauses`);
             assert.ok(kind.statBonus >= 0 && kind.statBonus <= 4, `${kind.id}: on the road cast's own scale`);
         }
         assert.equal(COAST_BEASTS.length, COAST_REGION_LEVELS.length, 'one beast for each region');
@@ -78,8 +78,21 @@ describe('the roster', () => {
     });
 
     it('walks around each painted base, reaching the back and the front on adjacent open cells', () => {
-        for (const [sector, rear, front, base] of [[113, 28, 52, 40], [128, 123, 135, 122]]) {
-            const patrol = coastPatrolsIn(sector, T0)[0];
+        for (const [sector, slot, rear, front, base] of [
+            [113, 0, 28, 52, 40],
+            [128, 0, 123, 135, 122],
+            [121, 0, 69, 93, 81],
+            [122, 0, 40, 76, 65],
+            [123, 0, 97, 124, 109],
+            [124, 0, 42, 78, 66],
+            [125, 0, 65, 89, 77],
+            [126, 0, 41, 77, 66],
+            [127, 0, 105, 116, 117],
+            [128, 1, 41, 53, 42],
+            [129, 0, 40, 64, 52],
+            [130, 0, 67, 91, 79],
+        ]) {
+            const patrol = coastPatrolsIn(sector, T0)[slot];
             const route = patrol.round!;
             const mask = coastActorMask(sector);
             assert.equal(route[0], patrol.tile);
@@ -91,6 +104,17 @@ describe('the roster', () => {
                 if (i) assert.equal(Math.abs(tile % 12 - route[i-1] % 12) +
                     Math.abs(Math.floor(tile / 12) - Math.floor(route[i-1] / 12)), 1);
             }
+        }
+    });
+
+    it('keeps both rows of wall solid and the ground behind each Briarwood roof reachable', () => {
+        for (const [sector, west, door] of [[122, 4, 77], [124, 5, 78], [126, 5, 78]]) {
+            const mask = coastActorMask(sector);
+            for (let x = west; x < west + 3; x++) {
+                assert.ok(coastTileWalkable(mask, 3 * 12 + x));
+                for (const row of [4, 5]) assert.equal(coastTileWalkable(mask, row * 12 + x), false);
+            }
+            assert.ok(coastTileWalkable(mask, door));
         }
     });
 
@@ -119,7 +143,7 @@ describe('the roster', () => {
         }
     });
 
-    it('stands above its sector: two levels up at a region’s first sector, ten above the region’s gate at its last', () => {
+    it('stands above its sector: two levels up at a regionâ€™s first sector, ten above the regionâ€™s gate at its last', () => {
         // Owner, 2026-11-21: "make the patrols harder too". The regions are five levels wide, so a patrol at the
         // sector's own level was at most five above a player who had just arrived.
         assert.deepEqual([101, 110, 111, 120, 131, 140, 141, 150].map(coastPatrolLevel), [77, 85, 82, 90, 92, 100, 97, 100]);
@@ -136,17 +160,17 @@ describe('the roster', () => {
     });
 });
 
-describe('what a player’s finished quests make of the Unmoored', () => {
+describe('what a playerâ€™s finished quests make of the Unmoored', () => {
     const done = (...ids: string[]) => ({ v: 1, active: {}, done: Object.fromEntries(ids.map((id, at) => [id, { at: at + 1, marks: 1 }])) });
     const saved = (questLines: unknown, questStandings: string[] = []) => ({ questLines, character: { questStandings } });
     const scout = COAST_UNMOORED_PATROLS[0], hound = COAST_BEASTS[0];
 
-    it('the garrison’s own until its commander falls, then masterless in that region only', () => {
+    it('the garrisonâ€™s own until its commander falls, then masterless in that region only', () => {
         assert.equal(coastPatrolStanding(STRAND, null), 'unmoored');
         assert.equal(coastPatrolStanding(STRAND, saved(done('shuttered-boat', 'first-footing'))), 'unmoored');
         const bitterTide = saved(done('crossing-war-1'));
         assert.equal(coastPatrolStanding(STRAND, bitterTide), 'masterless');
-        assert.equal(coastPatrolStanding(112, bitterTide), 'unmoored', 'the next region’s garrison still stands');
+        assert.equal(coastPatrolStanding(112, bitterTide), 'unmoored', 'the next regionâ€™s garrison still stands');
         assert.equal(coastPatrolStanding(149, saved(done('crossing-war-5'))), 'masterless');
         assert.equal(coastPatrolName(scout, 'masterless'), 'Masterless Scout');
         assert.equal(coastPatrolName(scout, 'unmoored'), 'Unmoored Scout');
@@ -156,7 +180,7 @@ describe('what a player’s finished quests make of the Unmoored', () => {
         const all = done('crossing-war-1', 'crossing-war-2', 'crossing-war-3', 'crossing-war-4', 'crossing-war-5', 'the-unmoored');
         for (const sector of [STRAND, 115, 126, 138, 149]) {
             assert.equal(coastPatrolStanding(sector, saved(all, ['coast-opened'])), 'holdout', `sector ${sector}, coast opened`);
-            assert.equal(coastPatrolStanding(sector, saved(all, ['coast-kept-closed'])), 'unmoored', `sector ${sector}, coast kept closed: they hold it by the player’s word`);
+            assert.equal(coastPatrolStanding(sector, saved(all, ['coast-kept-closed'])), 'unmoored', `sector ${sector}, coast kept closed: they hold it by the playerâ€™s word`);
         }
         assert.equal(coastPatrolName(scout, 'holdout'), 'Holdout Scout');
     });
