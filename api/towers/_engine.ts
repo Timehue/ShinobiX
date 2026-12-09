@@ -3955,6 +3955,21 @@ function towerEscapeStep(session: TowerSession, actor: TowerActor): number | und
     }
 }
 
+/**
+ * A boss on a fixed turn (the coast Warlords, api/coast/_warlord-forms.ts): a 40 AP
+ * buff, then a 60 AP blast, taking each kind in turn by round. Short of AP (a lag
+ * or stun), it spends what it has on the blast.
+ */
+function fixedApRotationAction(session: TowerSession, actor: TowerActor): TowerAction {
+    const list = Array.isArray(actor.character.jutsu) ? actor.character.jutsu as JutsuLike[] : [];
+    const next = (utility: boolean) => { const kind = list.filter((jutsu) => !!jutsu.isUtility === utility); return kind[session.round % Math.max(1, kind.length)]; };
+    const buff = next(true), blast = next(false);
+    if (buff?.id && canAct(session, 100, actor)) return { actorId: actor.id, type: 'jutsu', jutsuId: buff.id };
+    const target = opponentsOf(session, actor).sort((a, b) => hexDistance(actor.pos, a.pos, session.map.width) - hexDistance(actor.pos, b.pos, session.map.width) || a.id.localeCompare(b.id))[0];
+    if (blast?.id && target && canAct(session, 60, actor)) return { actorId: actor.id, type: 'jutsu', jutsuId: blast.id, targetId: target.id };
+    return { actorId: actor.id, type: 'wait' };
+}
+
 export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () => number): TowerAction {
     // Split narrative bodies share one old enemy's offensive budget. Beginner
     // hunts move their preparation-window hit earlier, without adding a second
@@ -3982,6 +3997,7 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
         });
     }
     if (session.towerTactics?.telegraph?.kind === 'charge' && actor.id === session.phaseState.bossId) return { actorId: actor.id, type: 'wait' };
+    if (actor.character.fixedApRotation) return fixedApRotationAction(session, actor);
     const escape = towerEscapeStep(session, actor);
     const nearest = nearestOpponent(session, actor);
     if (escape !== undefined && (!nearest || !aiSkipsBasicMovement(session, actor, nearest))) return { actorId: actor.id, type: 'move', tile: escape };

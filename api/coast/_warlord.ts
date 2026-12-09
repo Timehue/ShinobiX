@@ -101,6 +101,18 @@ export async function coastWarlordRunRefusal(slug: string, runId: string, level:
 const titleReceipt = (slug: string, id: string) => `coast-trial-${createHash('sha256').update(`${id}:${slug}`).digest('hex').slice(0, 40)}`;
 
 /**
+ * The trial's ryo is its badge's achievement payment, so the badge is claimed in
+ * the same write. A save with unlocks but no claim list gets the list the first
+ * sync would give it, plus the badge. A save with neither is never back-paid.
+ */
+function claimedWithTrialBadge(character: Record<string, unknown>, badge: string): { claimedAchievementRewards?: unknown[] } {
+    const claimed = Array.isArray(character.claimedAchievementRewards) ? character.claimedAchievementRewards : null;
+    const unlocked = Array.isArray(character.unlockedAchievements) ? character.unlockedAchievements : [];
+    const held = claimed ?? (unlocked.length ? unlocked : null);
+    return held ? { claimedAchievementRewards: [...new Set([...held, badge])] } : {};
+}
+
+/**
  * Record that this player beat a trial's (or the Throne's) boss, and write its
  * title to the title vault. The first clear is kept; a later one changes
  * nothing. Safe to repeat: the row is locked, and the save write carries a receipt.
@@ -133,6 +145,8 @@ export async function recordWarlordTrialClear(slug: string, trialId: string, run
         const titled = {
             ...character,
             ...(pays ? { ryo: Math.max(0, Math.floor(Number(character.ryo) || 0)) + COAST_TRIAL_CLEAR_RYO } : {}),
+            // The badge is also an achievement, and the achievement sync pays any it has not claimed.
+            ...(pays ? claimedWithTrialBadge(character, def.badge) : {}),
             // The trial's achievement (shared/coast-quest-badges.json) is earned by the same write.
             coastBadges: coastBadges.includes(def.badge) ? coastBadges : [...coastBadges, def.badge],
             serverTitles: serverTitles.includes(def.title) ? serverTitles : [...serverTitles, def.title],
