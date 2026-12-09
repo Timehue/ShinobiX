@@ -16,7 +16,7 @@ spec.loader.exec_module(release)
 
 
 class RosterReleaseTest(unittest.TestCase):
-    def package(self, root, slug="patrol"):
+    def package(self, root, slug="patrol", battle=None):
         client, content = root / "client", root / "content"
         pins, folder = client / "src/data/sector-models", content / slug
         pins.mkdir(parents=True); folder.mkdir(parents=True)
@@ -34,9 +34,15 @@ class RosterReleaseTest(unittest.TestCase):
         index = write(compress(json.dumps({"clips": clips, "pages": {"page": {
             "file": page, "frames": 1, "cols": 1, "cell": [2, 2]}}}).encode()), ".gz")
         portrait_hash = sha256(portrait.read_bytes()).hexdigest()
-        version = write(json.dumps({"format": "sector-motion-v2", "mapWidth": 1080, "heightFraction": .068,
+        header = {"format": "sector-motion-v2", "mapWidth": 1080, "heightFraction": .068,
             "portraitSha256": portrait_hash, "directions": ["s", "se", "e", "ne", "n", "nw", "w", "sw"],
-            "styles": {style: [index] * 8 for style in "ABC"}}).encode(), ".json")[:-5]
+            "styles": {style: [index] * 8 for style in "ABC"}}
+        if battle is not None:
+            name = sha256(battle).hexdigest() + ".webp"
+            header["battleSprite"] = name
+            if battle:
+                (folder / name).write_bytes(battle)
+        version = write(json.dumps(header).encode(), ".json")[:-5]
         (pins / (slug + ".json")).write_text(json.dumps({"portrait": "public/portrait.webp",
             "portraitSha256": portrait_hash, "manifestSha256": version}))
         if slug == "hollow-hound":
@@ -70,6 +76,16 @@ class RosterReleaseTest(unittest.TestCase):
             plan = release.build_release(client, content, 1)
             self.assertEqual(len(plan["objects"]), 5)
             self.assertEqual(sum(key.endswith(".webp") for key in plan["objects"]), 2)
+
+    def test_a_made_model_ships_its_battle_sprite_and_a_missing_one_fails(self):
+        with TemporaryDirectory() as tmp:
+            client, content, _, _ = self.package(Path(tmp) / "a", battle=b"RIFF\x00\x00\x00\x00WEBP unit-test battle")
+            plan = release.build_release(client, content, 1)
+            sprites = [key for key in plan["objects"] if key.endswith(".webp")]
+            self.assertEqual(len(sprites), 1)
+            self.assertEqual(plan["objects"][sprites[0]]["mime"], "image/webp")
+            client, content, _, _ = self.package(Path(tmp) / "b", battle=b"")
+            with self.assertRaises(OSError): release.build_release(client, content, 1)
 
     def test_another_plan_cannot_mix_new_files_into_an_existing_export(self):
         with TemporaryDirectory() as tmp:
