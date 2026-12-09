@@ -2010,16 +2010,34 @@
        "left": 0.6561985015869141,
        "top": 0.13513565063476562,
        "width": 0.09331321716308594,
-       "feet": 0.307265625
+       "feet": 0.307265625,
+       "sortActors": true
       },
       {
        "image": "/coast-map/foreground/s131-gate-v1-east.webp",
        "left": 0.74951171875,
        "top": 0.13978195190429688,
        "width": 0.09331321716308594,
-       "feet": 0.2993359375
+       "feet": 0.2993359375,
+       "sortActors": true
       }
      ]
+    },
+    {
+     "image": "/coast-map/foreground/s131-ibex-scrape-bay-1.webp",
+     "left": 0.3115234375,
+     "top": 0.279296875,
+     "width": 0.09375,
+     "feet": 0.38271604938271603,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s131-ibex-scrape-bay-2.webp",
+     "left": 0.4052734375,
+     "top": 0.2841796875,
+     "width": 0.0947265625,
+     "feet": 0.38271604938271603,
+     "sortActors": true
     }
    ],
    "groundSamples": [
@@ -2039,39 +2057,225 @@
   },
   "132": {
    "bytes": 214346,
-   "sha256": "82f65383eb752fbd0961b32fbae8d7373fbe7e61e4142c663753e57f074f9ab3"
+   "sha256": "82f65383eb752fbd0961b32fbae8d7373fbe7e61e4142c663753e57f074f9ab3",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s132-cleft-bay-1.webp",
+     "left": 0.189453125,
+     "top": 0.228515625,
+     "width": 0.1259765625,
+     "feet": 0.41975308641975306,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s132-cleft-bay-2.webp",
+     "left": 0.3154296875,
+     "top": 0.2236328125,
+     "width": 0.1259765625,
+     "feet": 0.41975308641975306,
+     "sortActors": true
+    }
+   ]
   },
   "133": {
    "bytes": 231542,
-   "sha256": "be1941fabd16ebf83e89e8973b97a34ca8035f95e618ec679df06de57c5ccbe2"
+   "sha256": "be1941fabd16ebf83e89e8973b97a34ca8035f95e618ec679df06de57c5ccbe2",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s133-emberglass-bay-1.webp",
+     "left": 0.4169921875,
+     "top": 0.1787109375,
+     "width": 0.095703125,
+     "feet": 0.3271604938271605,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s133-emberglass-bay-2.webp",
+     "left": 0.5126953125,
+     "top": 0.1796875,
+     "width": 0.095703125,
+     "feet": 0.3271604938271605,
+     "sortActors": true
+    }
+   ]
   },
   "134": {
    "bytes": 220104,
-   "sha256": "43ed7ecb3e41133ca5b86bdb183f50c35d28a93e90d53bef7593e78349ef9e9b"
+   "sha256": "43ed7ecb3e41133ca5b86bdb183f50c35d28a93e90d53bef7593e78349ef9e9b",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s134-register-bay-1.webp",
+     "left": 0.365234375,
+     "top": 0.2724609375,
+     "width": 0.095703125,
+     "feet": 0.4845679012345679,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s134-register-bay-2.webp",
+     "left": 0.4609375,
+     "top": 0.2685546875,
+     "width": 0.095703125,
+     "feet": 0.4845679012345679,
+     "sortActors": true
+    }
+   ]
   },
   "135": {
    "bytes": 210880,
-   "sha256": "071c2853d90495a9f18c91d2c56979c7b8bc675e1c88e03e414ffef0708f2dec"
+   "sha256": "071c2853d90495a9f18c91d2c56979c7b8bc675e1c88e03e414ffef0708f2dec",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s135-icebell-shelf-bay-1.webp",
+     "left": 0.4345703125,
+     "top": 0.3076171875,
+     "width": 0.125,
+     "feet": 0.4638671875,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s135-icebell-shelf-bay-2.webp",
+     "left": 0.5595703125,
+     "top": 0.279296875,
+     "width": 0.1259765625,
+     "feet": 0.4443359375,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s135-pine-1.webp",
+     "left": 0.791015625,
+     "top": 0.130859375,
+     "width": 0.078125,
+     "feet": 0.24382716049382716,
+     "sortActors": true
+    }
+   ]
   },
   "136": {
    "bytes": 221836,
-   "sha256": "52c8fa45f4a28af7a6653e6e8bfc30c221e3b6e043b2edf627557ccf3984402d"
+   "sha256": "52c8fa45f4a28af7a6653e6e8bfc30c221e3b6e043b2edf627557ccf3984402d",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s136-assay-house-bay-1.webp",
+     "left": 0.3349609375,
+     "top": 0.283203125,
+     "width": 0.0947265625,
+     "feet": 0.404320987654321,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s136-assay-house-bay-2.webp",
+     "left": 0.4296875,
+     "top": 0.2666015625,
+     "width": 0.0947265625,
+     "feet": 0.4033203125,
+     "sortActors": true
+    }
+   ]
   },
   "137": {
    "bytes": 227586,
-   "sha256": "f6bd647dd827db1cf56c013ea71cb6d382a820226ed756801e20c911205f1239"
+   "sha256": "f6bd647dd827db1cf56c013ea71cb6d382a820226ed756801e20c911205f1239",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s137-wind-collar-bay-1.webp",
+     "left": 0.119140625,
+     "top": 0.3525390625,
+     "width": 0.115234375,
+     "feet": 0.47530864197530864,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s137-wind-collar-bay-2.webp",
+     "left": 0.234375,
+     "top": 0.3662109375,
+     "width": 0.1162109375,
+     "feet": 0.45703125,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s137-thicket-1.webp",
+     "left": 0.79296875,
+     "top": 0.1201171875,
+     "width": 0.0712890625,
+     "feet": 0.19753086419753085,
+     "sortActors": true
+    }
+   ]
   },
   "138": {
    "bytes": 215368,
-   "sha256": "11a58bea05e8d32fd3cd2f18415b4a9340c69cb9dbe64b7e4c91846a2c072cfa"
+   "sha256": "11a58bea05e8d32fd3cd2f18415b4a9340c69cb9dbe64b7e4c91846a2c072cfa",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s138-gatehouse-bay-1.webp",
+     "left": 0.525390625,
+     "top": 0.1240234375,
+     "width": 0.1005859375,
+     "feet": 0.41358024691358025,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s138-gatehouse-bay-2.webp",
+     "left": 0.6259765625,
+     "top": 0.1181640625,
+     "width": 0.1015625,
+     "feet": 0.41358024691358025,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s138-pine-1.webp",
+     "left": 0.1025390625,
+     "top": 0.802734375,
+     "width": 0.048828125,
+     "feet": 0.87890625,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s138-pine-2.webp",
+     "left": 0.0,
+     "top": 0.5517578125,
+     "width": 0.060546875,
+     "feet": 0.6259765625,
+     "sortActors": true
+    }
+   ]
   },
   "139": {
    "bytes": 204058,
-   "sha256": "d9e30079a9d18bfe7cc1ece4d7014911cc1642bd909285eec2019d875ddb6536"
+   "sha256": "d9e30079a9d18bfe7cc1ece4d7014911cc1642bd909285eec2019d875ddb6536",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s139-split-needle.webp",
+     "left": 0.423828125,
+     "top": 0.3076171875,
+     "width": 0.1494140625,
+     "feet": 0.4845679012345679,
+     "sortActors": true
+    }
+   ]
   },
   "140": {
    "bytes": 223486,
-   "sha256": "48f5295d4a08f300ce4641ba83762becbf0a48fe000606c456a9523e290c2641"
+   "sha256": "48f5295d4a08f300ce4641ba83762becbf0a48fe000606c456a9523e290c2641",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s140-dispatch-cairn.webp",
+     "left": 0.240234375,
+     "top": 0.2119140625,
+     "width": 0.15234375,
+     "feet": 0.3173828125,
+     "sortActors": true
+    },
+    {
+     "image": "/coast-map/foreground/s140-thicket-1.webp",
+     "left": 0.205078125,
+     "top": 0.1708984375,
+     "width": 0.0732421875,
+     "feet": 0.25,
+     "sortActors": true
+    }
+   ]
   },
   "141": {
    "bytes": 230312,
@@ -2192,7 +2396,7 @@
    ]
   }
  },
- "siteBytes": 114398018,
+ "siteBytes": 114510006,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -10361,6 +10565,98 @@
   "foreground/s120-pine-10.webp": {
    "bytes": 3522,
    "sha256": "395ff582339905a9b21a5d1a37a9f45c8e1d747b864775ce2e7c37f91d7c42ac"
+  },
+  "foreground/s131-ibex-scrape-bay-1.webp": {
+   "bytes": 3794,
+   "sha256": "e1ce4146c3586f384dd040f2c7607cc5274a7f6d23b0d84525819e3d478b5096"
+  },
+  "foreground/s131-ibex-scrape-bay-2.webp": {
+   "bytes": 3154,
+   "sha256": "189b87288b217ed1b62ff628b94ded3e0c67f96c9a9ebdd702121977d9386a4c"
+  },
+  "foreground/s132-cleft-bay-1.webp": {
+   "bytes": 6990,
+   "sha256": "24514a2dedeb84933f53cb03e81401c48b77c60e56a8aadcf253d7a248384802"
+  },
+  "foreground/s132-cleft-bay-2.webp": {
+   "bytes": 7264,
+   "sha256": "74ec1b5475334ca6e748c2e1670f1b28e769b73e980f702c05b68b431d1efff5"
+  },
+  "foreground/s133-emberglass-bay-1.webp": {
+   "bytes": 5762,
+   "sha256": "10e29295336d7f7cedbea5866f1f0902d3f848b63d3ba813daf8743106614148"
+  },
+  "foreground/s133-emberglass-bay-2.webp": {
+   "bytes": 4968,
+   "sha256": "45b02783036eb8543f64994b7d4da6de0aed0d715517d7fa47f92f7941bd0c8c"
+  },
+  "foreground/s134-register-bay-1.webp": {
+   "bytes": 6736,
+   "sha256": "1c3474be215602cac958695002c0a6c3c74d94b49d368bd99e80145089c2be1e"
+  },
+  "foreground/s134-register-bay-2.webp": {
+   "bytes": 5666,
+   "sha256": "2e580ca09638ddd2135db89b8cb670e59300cd18223a3b66e57ccfc64c290c0d"
+  },
+  "foreground/s135-icebell-shelf-bay-1.webp": {
+   "bytes": 5130,
+   "sha256": "d95d8b986a8348dccecf602cb6f98209a9f4ab9670ed150a19933cefaff573c2"
+  },
+  "foreground/s135-icebell-shelf-bay-2.webp": {
+   "bytes": 4824,
+   "sha256": "8fb89a82baa71d8b9e1379f27fd29a70116357487639460ef038c883f16879a3"
+  },
+  "foreground/s135-pine-1.webp": {
+   "bytes": 3072,
+   "sha256": "d4d561df73696375db20a4f2ee87e23377e86d89e177012bdff45c53b1d2e5aa"
+  },
+  "foreground/s136-assay-house-bay-1.webp": {
+   "bytes": 4552,
+   "sha256": "b702ef8ff99916628132084f142b36c4bc596068f9b5f9c34baf07a2eee69213"
+  },
+  "foreground/s136-assay-house-bay-2.webp": {
+   "bytes": 3702,
+   "sha256": "a03a5856b6f61fc8bb2a34f25ad24be98cebfa7fc6013401cffdd946972d4210"
+  },
+  "foreground/s137-wind-collar-bay-1.webp": {
+   "bytes": 5280,
+   "sha256": "bb7cd47a809ca72f85a455082ee65d7791508f5048e1889acb76a3438542c215"
+  },
+  "foreground/s137-wind-collar-bay-2.webp": {
+   "bytes": 3158,
+   "sha256": "a9cb085bb022aa76348af84bb9ee482186c7929d03795c8e171a5be6ef51b8e0"
+  },
+  "foreground/s137-thicket-1.webp": {
+   "bytes": 2374,
+   "sha256": "1b36e7ce934e14fe7509816a3c3ebd4ca7a98e5d2d792954727a9dde4cf8dc35"
+  },
+  "foreground/s138-gatehouse-bay-1.webp": {
+   "bytes": 7580,
+   "sha256": "0cabe300b15cbec51e055a1361e05b8a9069f050dd51e24bfdf2846c05764b2b"
+  },
+  "foreground/s138-gatehouse-bay-2.webp": {
+   "bytes": 8486,
+   "sha256": "17d9965b6c7e9765385c07e8e43a856e1a80f0f8571fff077522a3a2933bef7a"
+  },
+  "foreground/s138-pine-1.webp": {
+   "bytes": 1554,
+   "sha256": "6dd3fb46bad8daa0853f5a0c8dca7dc28eb78951c30a3882a6ed4bf2dd9aeef9"
+  },
+  "foreground/s138-pine-2.webp": {
+   "bytes": 1982,
+   "sha256": "1719876936516fd06faefa99a49768a0ed71f55c8dd8fde73a5632e1099d0015"
+  },
+  "foreground/s139-split-needle.webp": {
+   "bytes": 7432,
+   "sha256": "53570696dcac10da9ab72b0cd63f17e15084a0f9db549d880e55f3ae52e5de33"
+  },
+  "foreground/s140-dispatch-cairn.webp": {
+   "bytes": 5736,
+   "sha256": "5c834df1ac49684b8eb3acd25c296d1905702faa20238c9081519fcc9f6eda96"
+  },
+  "foreground/s140-thicket-1.webp": {
+   "bytes": 2792,
+   "sha256": "7280c312b42b68cb1103b487a41b60dab0ebe4c7c03807b7b60e5ec4a4ae674f"
   }
  }
 }
