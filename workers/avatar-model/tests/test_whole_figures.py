@@ -60,6 +60,16 @@ class PromptTest(unittest.TestCase):
         self.assertIn("right-hand side", whole_figures.prompt("sw", "run", True))
         self.assertNotIn("do not paint the far arm", whole_figures.prompt("e", "walk", True))
 
+    def test_every_prompt_counts_hands_and_forbids_fists_on_the_body_and_new_markings(self):
+        for facing in whole_figures.FACINGS:
+            for kind in ("walk", "run"):
+                text = whole_figures.prompt(facing, kind, True)
+                self.assertIn("Count the hands in every frame", text)
+                self.assertIn("No hand or fist ever rests on", text)
+                self.assertIn("that image 2 does not show", text)
+        self.assertIn("every running frame shows exactly one", whole_figures.prompt("sw", "run", True))
+        self.assertNotIn("exactly one", whole_figures.prompt("s", "run", True))
+
     def test_image_three_only_when_styled_and_the_note_is_said(self):
         self.assertNotIn("Image 3", whole_figures.prompt("se", "walk", False))
         self.assertIn("Image 3", whole_figures.prompt("e", "walk", True))
@@ -160,9 +170,11 @@ class CheckTest(unittest.TestCase):
                 "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(answer)}]}]}
 
     def test_only_a_complete_answer_from_the_pinned_model_counts(self):
-        answer = dict(whole_figures.PASS, frames="a runner")
+        answer = dict(whole_figures.PASS, frames="a runner", hands=[2] + [1] * 9)
         self.assertEqual(whole_figures.check_verdict(self.response(answer)), answer)
         for broken in (self.response(answer, "other-model"), self.response({"frames": "x"}),
+                       self.response(dict(answer, hands=["two"])), self.response(dict(answer, hands=[-1])),
+                       self.response({key: value for key, value in answer.items() if key != "hands"}),
                        {**self.response(answer), "status": "incomplete"}):
             with self.assertRaises(ValueError):
                 whole_figures.check_verdict(broken)
@@ -172,6 +184,20 @@ class CheckTest(unittest.TestCase):
         note = whole_figures.refusal(dict(whole_figures.PASS, stray_hand=True, shoulder_gap=True))
         self.assertIn("hand", note)
         self.assertIn("shoulder", note)
+        for key, word in (("fist_on_body", "belly"), ("smeared", "smeared"), ("new_marks", "marking")):
+            self.assertIn(word, whole_figures.refusal(dict(whole_figures.PASS, **{key: not whole_figures.PASS[key]})))
+
+    def test_the_hand_count_refuses_an_extra_hand_in_a_side_run_only(self):
+        side_run = dict(whole_figures.PASS, hands=[2, 1, 1, 1, 1, 2, 1, 1, 1, 1])
+        note = whole_figures.refusal(side_run, "sw", "run")
+        self.assertIn("frame 6 showed more hands", note)
+        self.assertIn("exactly one", note)
+        self.assertIsNone(whole_figures.refusal(side_run, "s", "run"))
+        self.assertIsNone(whole_figures.refusal(dict(whole_figures.PASS, hands=[2] * 8), "e", "walk"))
+        self.assertIn("frames 1 and 8", whole_figures.refusal(dict(whole_figures.PASS, hands=[3] + [2] * 6 + [3]),
+                                                              "e", "walk"))
+        # A count that does not match the sheet's frames is not trusted either way.
+        self.assertIsNone(whole_figures.refusal(dict(whole_figures.PASS, hands=[3, 3]), "e", "walk"))
 
     def test_the_check_says_one_hand_for_side_runs(self):
         png = io.BytesIO()
@@ -181,11 +207,33 @@ class CheckTest(unittest.TestCase):
         self.assertIn("at most one hand", side)
         self.assertIn("two hands", front)
 
+    def test_the_check_compares_markings_with_the_portrait(self):
+        png = io.BytesIO()
+        Image.new("RGBA", (8, 8)).save(png, "PNG")
+        portrait = io.BytesIO()
+        Image.new("RGB", (1200, 900), (90, 90, 200)).save(portrait, "PNG")
+        body = whole_figures.check_body(png.getvalue(), "w", "walk", portrait_png=portrait.getvalue())
+        # The sheet, then each of its eight frames on its own (so hands are counted per frame), then the portrait.
+        images = body["input"][0]["content"]
+        self.assertEqual(len(images), 10)
+        with Image.open(io.BytesIO(base64.b64decode(images[-1]["image_url"].split(",", 1)[1]))) as sent:
+            self.assertEqual(max(sent.size), whole_figures.PORTRAIT_SIDE)
+        self.assertIn("Images 2 to 9 are the same frames", body["instructions"])
+        self.assertIn("image 10 does not show", body["instructions"])
+        run = whole_figures.check_body(png.getvalue(), "w", "run", portrait_png=portrait.getvalue())
+        self.assertEqual(len(run["input"][0]["content"]), 12)
+        alone = whole_figures.check_body(png.getvalue(), "w", "walk")
+        self.assertEqual(len(alone["input"][0]["content"]), 9)
+        self.assertNotIn("portrait", alone["instructions"])
+        self.assertIn("hands", alone["text"]["format"]["schema"]["required"])
+
 
 class PoolTest(unittest.TestCase):
-    def run_pool(self, verdicts, facings=whole_figures.FACINGS, fail=(), moderate=lambda painting: True):
-        """verdicts(sheet, attempt) -> refusal answer overrides; fail: sheets whose painting crashes.
-        The worker's own layout: the pool is work/pool (paint_sprite_style.whole_figure_pool)."""
+    def run_pool(self, verdicts, facings=whole_figures.FACINGS, fail=(), moderate=lambda painting: True, refuse=(),
+                 fail_tries=None):
+        """verdicts(sheet, attempt) -> refusal answer overrides; fail: sheets whose painting crashes (on its first
+        fail_tries tries, or every try); refuse: sheets the painter refuses. The worker's own layout: the pool is
+        work/pool (paint_sprite_style.whole_figure_pool)."""
         root = TemporaryDirectory()
         self.addCleanup(root.cleanup)
         base = Path(root.name)
@@ -193,9 +241,13 @@ class PoolTest(unittest.TestCase):
         portrait = io.BytesIO()
         Image.new("RGB", (64, 64), (90, 90, 200)).save(portrait, "PNG")
         painted, attempts = {}, {}
+        self.tries = {}
 
         def paint(sheet, attempt, body):
-            if sheet in fail:
+            self.tries.setdefault(sheet, []).append(attempt)
+            if sheet in refuse:
+                raise whole_figures.PaintingRefused("image-edit-http-400")
+            if sheet in fail and (fail_tries is None or attempt <= fail_tries):
                 raise RuntimeError("image-edit-http-500")
             images, text = images_of(body)
             attempts[sheet] = attempt
@@ -259,10 +311,31 @@ class PoolTest(unittest.TestCase):
         self.assertTrue((pool / "e").is_dir())
         self.assertEqual(report["e"]["run"], "passed-2")
 
-    def test_a_sheet_refused_twice_leaves_its_facing_on_the_rig(self):
+    def test_a_refusal_the_second_look_does_not_confirm_is_not_repainted(self):
+        looks = []
+
+        def verdicts(sheet, attempt):
+            if sheet != "ne-run":
+                return {}
+            looks.append(attempt)
+            return {"same_character": False} if len(looks) == 1 else {}
+        pool, report, painted, attempts = self.run_pool(verdicts)
+        self.assertEqual(looks, [1, 1])
+        self.assertEqual(attempts["ne-run"], 1)
+        self.assertEqual(report["ne"]["run"], "passed-1")
+
+    def test_a_sheet_refused_on_its_first_two_tries_passes_on_the_third(self):
+        pool, report, painted, attempts = self.run_pool(
+            lambda sheet, attempt: {"fist_on_body": True} if sheet == "sw-run" and attempt < 3 else {})
+        self.assertEqual(attempts["sw-run"], 3)
+        self.assertIn("rested on the chest or belly", painted["sw-run"][1])
+        self.assertEqual(report["sw"]["run"], "passed-3")
+        self.assertTrue((pool / "sw").is_dir())
+
+    def test_a_sheet_refused_on_every_try_leaves_its_facing_on_the_rig(self):
         pool, report, _, attempts = self.run_pool(
             lambda sheet, attempt: {"arms_joined": False} if sheet == "w-run" else {})
-        self.assertEqual(attempts["w-run"], 2)
+        self.assertEqual(attempts["w-run"], whole_figures.ATTEMPTS)
         self.assertFalse((pool / "w").exists())
         self.assertTrue((pool / "e").is_dir())
 
@@ -284,6 +357,19 @@ class PoolTest(unittest.TestCase):
         self.assertFalse((pool / "n").exists())
         self.assertEqual(report["n"]["walk"], "painting-failed")
         self.assertTrue((pool / "s").is_dir())
+        # A crash is retried once, never twice.
+        self.assertEqual(self.tries["n-walk"], [1, 2])
+
+    def test_a_painting_the_painter_refuses_is_never_sent_again(self):
+        pool, report, _, _ = self.run_pool(lambda sheet, attempt: {}, refuse=("n-walk",))
+        self.assertFalse((pool / "n").exists())
+        self.assertEqual(report["n"]["walk"], "painting-refused")
+        self.assertEqual(self.tries["n-walk"], [1])
+
+    def test_a_crash_then_a_pass_pools_the_facing(self):
+        pool, report, _, _ = self.run_pool(lambda sheet, attempt: {}, fail=("n-walk",), fail_tries=1)
+        self.assertTrue((pool / "n").is_dir())
+        self.assertEqual(report["n"]["walk"], "passed-2")
 
     def test_missing_guides_keep_the_rig_frames(self):
         pool, report, _, _ = self.run_pool(lambda sheet, attempt: {}, facings=("se", "s", "e"))
@@ -325,13 +411,17 @@ class BudgetTest(unittest.TestCase):
                 images, _ = images_of(body)
                 return "req", edit_response(images[0])
             answer = dict(whole_figures.PASS, frames="x")
+            checked = []
             with patch.object(whole_figures, "submit_edit", submit), \
-                    patch.object(whole_figures, "ask_check", lambda *args: answer), \
+                    patch.object(whole_figures, "ask_check",
+                                 lambda *args, **kwargs: checked.append(kwargs.get("portrait_png")) or answer), \
                     patch.object(whole_figures, "ask_moderation", lambda *args: True):
                 summary = whole_figures.run(base / "guides", portrait.getvalue(), base / "work", base / "pool", "job",
                                             "key", lambda _: None, max_edits=3)
             self.assertEqual(len(sent), 3)
             self.assertEqual(len(summary["edits"]), 3)
+            # The check compares every painting with the player's portrait.
+            self.assertTrue(checked and all(seen == portrait.getvalue() for seen in checked))
             # Only the paintings sent leave a submitting marker (modal_sprite_worker settles the ledger by them).
             self.assertEqual(len(list((base / "work" / "edits").glob("*/submitting"))), 3)
             for bad in (-1, whole_figures.MAX_EDITS + 1):
