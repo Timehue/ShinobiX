@@ -16,6 +16,7 @@ import { coastCastPortrait } from '../../shared/coast-cast.js';
 import { QUEST_LINE_CATALOGUE, QUEST_LINES } from './_catalog.js';
 import { parseQuestLines } from './_record.js';
 import { questStageFightId } from './_types.js';
+import { coastStandingTotals } from '../../shared/coast-factions.js';
 
 /*
  * The Crossing War II and III, played through the real route against the
@@ -84,6 +85,8 @@ const DONE = {
     'crossing-war-4': { at: 12, marks: 3, opensRegion: 5 },
     'boatwright-tools-3': { at: 13, marks: 3 },
     'crossing-war-5': { at: 14, marks: 4, unlocks: ['last-garrison'] },
+    'folded-cut-1': { at: 15, marks: 2 },
+    'folded-cut-2': { at: 16, marks: 3 },
 };
 type DoneId = keyof typeof DONE;
 
@@ -605,6 +608,142 @@ describe('The Uncounted', () => {
         const paid = await call(player, { action: 'claim', questId: QUEST });
         assert.equal(paid.body.ok, true, JSON.stringify(paid.body));
         assert.deepEqual([paid.body.ryo, paid.body.statPoints, paid.body.fateShards, paid.body.title, paid.body.marks], [Math.round(18 * (40 + 90 * 5) * 1.25), 30, 1, 'Passwright', 17]);
+    });
+});
+
+describe('The Folded Cut', () => {
+    const DEN = 'brackwater-hideout-119', CHECKPOINT = 'brackwater-checkpoint-118';
+    const SEAL = 'quest-garrison-seal', ORDER = 'quest-stand-down-order', INK = 'quest-clouding-ink', SNARE = 'quest-pact-cutter-snare';
+    const choose = (player: string, questId: string, optionKey: string) => call(player, { action: 'choose', questId, optionKey });
+    const make = (player: string, questId: string) => call(player, { action: 'make', questId });
+    async function gather(player: string, questId: string, itemId: string, count: number) {
+        await gathered(player, itemId, count);
+        assert.equal((await advance(player, questId)).body.advanced, true, `${questId}: ${itemId}`);
+    }
+    /** Black Veil standing as the server works it out: what it stored, and the one-time credit for finished quests. */
+    const veil = async (player: string) => {
+        const save = await stored(player);
+        return coastStandingTotals({ ...(save.character as Json), finishedQuests: Object.keys(parseQuestLines(save.questLines).done) }).veil;
+    };
+
+    it('I: a load is run past the checkpoint on forged papers, and the seizure captain stands down', async () => {
+        const QUEST = 'folded-cut-1', player = `${PREFIX}freight`;
+        await seed(`${PREFIX}nofreight`, 80, ['shuttered-boat', 'first-footing'], 119);
+        assert.equal((await lineOf(`${PREFIX}nofreight`, QUEST)).state, 'locked', 'Bitter Tide comes first');
+        await seed(player, 80, ['shuttered-boat', 'first-footing', 'crossing-war-1'], 119);
+        const offered = await lineOf(player, QUEST);
+        assert.deepEqual([offered.state, offered.title, offered.giverName, (offered.offerAt as Json).sector], ['open', 'The Folded Cut I', 'Kakeya', 119]);
+        assert.equal((await call(player, { action: 'accept', questId: QUEST })).body.ok, true);
+
+        standAt(player, CHECKPOINT);
+        assert.equal((await advance(player, QUEST)).body.reason, 'wrong-place', 'Kakeya is heard first, at the Den');
+        standAt(player, DEN);
+        assert.equal((await advance(player, QUEST)).body.advanced, true);
+        standAt(player, CHECKPOINT);
+        assert.equal((await advance(player, QUEST)).body.advanced, true);
+        assert.match(JSON.stringify((await lineOf(player, QUEST)).talk), /night guard carries a spare/);
+
+        // The night guard carries the seal: rank and file, no Hold.
+        const guards = await winFight(player, QUEST, 118);
+        assert.deepEqual([guards.context.questHold], [undefined]);
+        assert.equal(countOwned(await character(player), SEAL), 1);
+
+        assert.equal(questSiteRefusal(await stored(player), 'brackwater-harvest-115'), null, 'Pitchwrack opens with its stage');
+        await gather(player, QUEST, 'quest-pitchwood', 4);
+        await gather(player, QUEST, 'quest-caulk-eel', 4);
+        standAt(player, DEN);
+        assert.equal((await advance(player, QUEST)).body.advanced, true);
+        assert.equal(countOwned(await character(player), 'quest-caulk-eel'), 0, 'the eel goes into the freight');
+        const forged = await make(player, QUEST);
+        assert.equal(forged.body.advanced, true, JSON.stringify(forged.body));
+        assert.deepEqual([countOwned(await character(player), ORDER), countOwned(await character(player), SEAL), countOwned(await character(player), 'quest-pitchwood')], [2, 0, 0]);
+
+        // Straight through the bar: a quarter more, against a captain on his guard.
+        assert.equal((await advance(player, QUEST)).body.reason, 'choose');
+        assert.equal((await choose(player, QUEST, 'gate')).body.ok, true);
+        assert.match(JSON.stringify((await lineOf(player, QUEST)).talk), /too good/, 'he says which way it came');
+        const spec = await winFight(player, QUEST, 118);
+        assert.deepEqual([spec.context.displayName, spec.context.questHold, spec.profile.level], ['Kagitori', { breakerItemId: ORDER, name: 'Oath Guard', charges: 2 }, 83]);
+
+        assert.equal(await veil(player), 0);
+        const paid = await call(player, { action: 'claim', questId: QUEST });
+        assert.equal(paid.body.ok, true, JSON.stringify(paid.body));
+        // DRAFT weight 12 at level 80 and a quarter more, 50 Tide Coins, and no stat points.
+        assert.deepEqual([paid.body.ryo, paid.body.tideCoins, paid.body.statPoints, paid.body.fateShards, paid.body.title, paid.body.marks],
+            [Math.round(12 * (40 + 80 * 5) * 1.25), 50, 0, 0, 'Freight Runner', 6]);
+        const after = await character(player);
+        assert.deepEqual([after.tideCoins, after.unspentStatPoints ?? 0, countOwned(after, ORDER)], [50, 0, 0]);
+        assert.equal(await veil(player), 50, 'the Black Veil credit it once');
+        assert.equal((await call(player, { action: 'claim', questId: QUEST })).body.replayed, true);
+        assert.equal(await veil(player), 50, 'and only once');
+        assert.equal((await character(player)).tideCoins, 50, 'a second claim pays nothing');
+    });
+
+    it('II: the Watch register is carried out of the Chronicle Ruin past its copyist', async () => {
+        const QUEST = 'folded-cut-2', player = `${PREFIX}register`;
+        await seed(player, 85, ['shuttered-boat', 'first-footing', 'crossing-war-1', 'crossing-war-2', 'folded-cut-1'], 119);
+        assert.equal((await call(player, { action: 'accept', questId: QUEST })).body.ok, true);
+
+        for (const site of [DEN, 'briarwood-counter-124']) {
+            standAt(player, site);
+            assert.equal((await advance(player, QUEST)).body.advanced, true, site);
+        }
+        await gather(player, QUEST, 'quest-keelroot', 6);
+        await gather(player, QUEST, 'quest-tether-link', 2);
+        assert.equal((await make(player, QUEST)).body.reason, 'wrong-place');
+        standAt(player, 'briarwood-counter-122');
+        assert.equal((await make(player, QUEST)).body.advanced, true);
+        assert.equal(countOwned(await character(player), INK), 3);
+        standIn(player, 129);
+        assert.equal((await advance(player, QUEST)).body.advanced, true);
+        assert.equal((await choose(player, QUEST, 'copy')).body.ok, true);
+
+        const spec = await winFight(player, QUEST, 124);
+        assert.deepEqual([spec.context.displayName, spec.context.questHold, spec.profile.level], ['Kazoe', { breakerItemId: INK, name: 'Mirror Hold', charges: 3 }, 87]);
+        const paid = await call(player, { action: 'claim', questId: QUEST });
+        assert.equal(paid.body.ok, true, JSON.stringify(paid.body));
+        assert.deepEqual([paid.body.ryo, paid.body.tideCoins, paid.body.statPoints, paid.body.title, paid.body.marks], [16 * (40 + 85 * 5), 75, 0, 'Ink Smuggler', 11]);
+        assert.equal(await veil(player), 125);
+        assert.equal(countOwned(await character(player), INK), 0, 'what the quest lent goes back');
+    });
+
+    it('III: the seizure captain is fought at his own bar through two Holds', async () => {
+        const QUEST = 'folded-cut-3', player = `${PREFIX}seized`;
+        await seed(player, 90, ['shuttered-boat', 'first-footing', 'crossing-war-1', 'crossing-war-2', 'crossing-war-3', 'folded-cut-1', 'folded-cut-2'], 119);
+        assert.equal((await call(player, { action: 'accept', questId: QUEST })).body.ok, true);
+
+        for (const site of [DEN, 'whitecrown-counter-134']) {
+            standAt(player, site);
+            assert.equal((await advance(player, QUEST)).body.advanced, true, site);
+        }
+        await winFight(player, QUEST, 132);
+        assert.equal(countOwned(await character(player), SEAL), 1);
+        await gather(player, QUEST, 'quest-emberglass', 3);
+        standAt(player, 'whitecrown-counter-134');
+        assert.equal((await make(player, QUEST)).body.advanced, true);
+        await gather(player, QUEST, 'quest-binding-thorn', 6);
+        await gather(player, QUEST, 'quest-tether-link', 2);
+        standAt(player, 'briarwood-outcrop-128');
+        assert.equal((await make(player, QUEST)).body.advanced, true);
+        assert.deepEqual([countOwned(await character(player), ORDER), countOwned(await character(player), SNARE)], [2, 3]);
+        standAt(player, CHECKPOINT);
+        assert.equal((await advance(player, QUEST)).body.advanced, true);
+
+        // The journal names both Holds and what breaks each, and the fight needs both tools in hand.
+        const fight = ((await lineOf(player, QUEST)).stage as Json).fight as Json;
+        assert.deepEqual([(fight.hold as Json).name, (fight.thenHolds as Json[]).map(hold => hold.name)], ['Oath Guard', ['Beast Bond']]);
+        const save = await stored(player);
+        const char = save.character as Json;
+        const noSnare = { ...save, currentSector: 118, character: { ...char, itemStacks: (char.itemStacks as Array<{ itemId: string }>).filter(stack => stack.itemId !== SNARE) } };
+        await assert.rejects(buildWorldAiFightSpec({ playerName: player, request: cleanWorldAiFightRequest({ kind: 'quest-line', sourceId: QUEST, sector: 118 })!, save: noSnare }), /Beast Bond/);
+
+        const spec = await winFight(player, QUEST, 118);
+        assert.deepEqual([spec.context.displayName, spec.profile.level], ['Kagitori', 93]);
+        assert.deepEqual(spec.context.questHold, { breakerItemId: ORDER, name: 'Oath Guard', charges: 2, next: [{ breakerItemId: SNARE, name: 'Beast Bond', charges: 3 }] });
+        const paid = await call(player, { action: 'claim', questId: QUEST });
+        assert.equal(paid.body.ok, true, JSON.stringify(paid.body));
+        assert.deepEqual([paid.body.ryo, paid.body.tideCoins, paid.body.statPoints, paid.body.title, paid.body.marks], [18 * (40 + 90 * 5), 100, 0, 'Unseized', 17]);
+        assert.deepEqual([(await character(player)).tideCoins, await veil(player)], [100, 225]);
     });
 });
 
@@ -1270,6 +1409,46 @@ describe('The Rounds: a region’s four tiers', () => {
             assert.equal(countOwned(await character(player), itemId), 0, itemId);
         }
         assert.equal((await claim(player, tier(2))).ok, true);
+    });
+
+    it('a claimed tier credits the faction the player names, or their pledge, with standing and Tide Coins', async () => {
+        const walkTierOne = async (player: string) => {
+            assert.equal((await accept(player, tier(1))).ok, true);
+            standAt(player, RECORD_HOUSE);
+            assert.equal((await advance(player, tier(1))).body.advanced, true);
+            for (const sector of [102, 104, 109]) {
+                standIn(player, sector);
+                assert.equal((await advance(player, tier(1))).body.advanced, true, String(sector));
+            }
+            standAt(player, RECORD_HOUSE);
+            assert.equal((await advance(player, tier(1))).body.readyToClaim, true);
+        };
+        // Named on the claim: weight 3 pays 30 Tide Coins and 15 standing.
+        const named = `${PREFIX}rounds-named`;
+        await seed(named, 80, ['shuttered-boat'], 105);
+        await walkTierOne(named);
+        const paid = (await call(named, { action: 'claim', questId: tier(1), faction: 'nameless' })).body;
+        assert.deepEqual([paid.ok, paid.ryo, paid.factionCredit], [true, 3 * (40 + 80 * 5), { faction: 'nameless', tideCoins: 30, standing: 15 }]);
+        assert.deepEqual([(await character(named)).tideCoins, (await character(named)).coastStanding], [30, { nameless: 15 }]);
+        // A second claim pays nothing more.
+        await call(named, { action: 'claim', questId: tier(1), faction: 'veil' });
+        assert.deepEqual([(await character(named)).tideCoins, (await character(named)).coastStanding], [30, { nameless: 15 }]);
+
+        // No faction named: the pledge gets it. An unknown name counts as none.
+        const pledged = `${PREFIX}rounds-pledged`;
+        await seed(pledged, 80, ['shuttered-boat'], 105);
+        const save = await stored(pledged);
+        await kv.set(`save:${pledged}`, { ...save, character: { ...(save.character as Json), coastPledge: { faction: 'banner', at: 1 }, tideCoins: 5 } });
+        await walkTierOne(pledged);
+        assert.deepEqual((await call(pledged, { action: 'claim', questId: tier(1), faction: 'pirates' })).body.factionCredit, { faction: 'banner', tideCoins: 30, standing: 15 });
+        assert.equal((await character(pledged)).tideCoins, 35);
+
+        // Neither: the tier pays as it always did.
+        const plain = `${PREFIX}rounds-plain`;
+        await seed(plain, 80, ['shuttered-boat'], 105);
+        await walkTierOne(plain);
+        const plainPaid = (await call(plain, { action: 'claim', questId: tier(1) })).body;
+        assert.deepEqual([plainPaid.ok, plainPaid.factionCredit, (await character(plain)).tideCoins], [true, undefined, undefined]);
     });
 
     it('a hand-in never takes what another quest under way still needs', async () => {

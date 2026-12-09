@@ -17,7 +17,7 @@ describe('achievement authority catalog', () => {
         const titleBlock = source.match(/TITLE_ACHIEVEMENT_IDS[\s\S]*?\]\);/)?.[0] ?? '';
         const clientTitleIds = [...titleBlock.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
         assert.deepEqual(new Set(Object.keys(ACHIEVEMENT_TITLES)), new Set(clientTitleIds));
-        assert.equal(ACHIEVEMENT_RULES.length, 173, 'the full catalog includes twenty coast Rounds and eight coast quest achievements');
+        assert.equal(ACHIEVEMENT_RULES.length, 177, 'the full catalog includes twenty coast Rounds, eight coast quest achievements and the four Warlord trials');
     });
     it('a coast Rounds achievement is proven by the server-written badge list, and every Rounds tier earns exactly one', () => {
         const tiers = Object.values(COAST_ROUND_LINES);

@@ -37,8 +37,22 @@ export type ClanBlade = {
     history: ClanBladeHolder[];
 };
 
+/**
+ * The clan record fields that hold a blade. The second exists only for an
+ * Iron Sovereigns banner clan (docs/coast-of-exiles-plan.md section 7, "Clan
+ * blade twice"): it finishes Forge a Legendary Blade a second time and owns two.
+ * Under any other banner the second blade rests in the hall and nobody carries it.
+ */
+export const CLAN_BLADE_SLOTS = ['clanBlade', 'clanBlade2'] as const;
+export type ClanBladeSlot = 1 | 2;
+export const clanBladeField = (slot: ClanBladeSlot) => CLAN_BLADE_SLOTS[slot - 1];
+
 /** The blade as members see it on the clan card. */
 export type ClanBladeView = {
     name: string; art: string; holder: string | null; holderUntil: number | null;
     tags: Array<{ name: string; percent: number }>;
+    /** 1 for the clan's first blade, 2 for a Sovereign clan's second. */
+    slot?: ClanBladeSlot;
+    /** The second blade while the clan does not fly the Iron Sovereigns banner at a Fortified Dojo: nobody carries it. */
+    resting?: boolean;
 };

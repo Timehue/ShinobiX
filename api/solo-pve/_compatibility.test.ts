@@ -56,7 +56,9 @@ describe('solo-PvE published content compatibility', () => {
         // pieces on the existing bonuses and armorQuality fields, no tags.
         // 369 to 374: the five elemental Relic Dungeon keys (2026-12-03), event
         // items with no combat fields.
-        assert.equal(items.length, 374, 'update the compatibility report when the generated catalog changes');
+        // 374 to 379: the five Warlord's Regalia (2026-12-08), relics whose one PvE
+        // element percentage is read by the multiplier layer, like every relic.
+        assert.equal(items.length, 379, 'update the compatibility report when the generated catalog changes');
     });
 
     it('resolves every catalog AI loadout to compatible server-sealed jutsu', () => {

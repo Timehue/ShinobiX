@@ -83,6 +83,7 @@ export function resolveTowerEnemyPortrait(
     if (Object.hasOwn(STORY_KAGE_PORTRAITS, visual)) return STORY_KAGE_PORTRAITS[visual as keyof typeof STORY_KAGE_PORTRAITS];
 
     if (visual.startsWith("catacombs-")) return `/underground/${visual}.webp`;
+    if (visual.startsWith("coast-boss-")) return `/coast/bosses/${visual}.webp`;
     const riftPortrait = RIFT_BOSS_PORTRAITS[visual];
     if (riftPortrait) return riftPortrait;
 

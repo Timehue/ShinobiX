@@ -29,7 +29,8 @@ describe('Village Stores material points (2026-10 item-use pass)', () => {
         }
         // A relic given once, by the story or by a quest line, has no points: it cannot be given to the stores.
         const given = RELIC_ROSTER.filter((r) => r.source.kind === 'story' || r.source.kind === 'quest');
-        assert.equal(given.length, 6);
+        // Four story relics, the two coast finale relics and the five Warlord's Regalia.
+        assert.equal(given.length, 11);
         for (const relic of given) assert.equal(CRAFT_POINTS[relic.id], undefined, relic.id);
     });
 

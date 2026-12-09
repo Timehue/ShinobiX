@@ -242,6 +242,7 @@ const MAX_CURRENCY_PER_MINUTE: Record<string, number> = {
     mythicSeals: 0,
     honorSeals: 2000,
     hollowShards: 2000,
+    tideCoins: 2000,
 };
 
 type GainsWindow = { startedAt: number; ryo: number; stat: Record<string, number>; xp: number; currency: Record<string, number> };

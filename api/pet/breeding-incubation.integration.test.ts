@@ -74,6 +74,41 @@ test('successful attempts immediately create one private Sanctuary egg and retri
     assert.equal((await request(status, 'eggcreated', { activity: { ...activity, elapsedMs: -1 } })).status, 400);
 });
 
+test('a Trait Cord is checked before the roll, spent once in the start write, and carries the parent trait', async context => {
+    const now = 1_800_050_000_000;
+    context.mock.method(Date, 'now', () => now);
+    const name = 'traitcorder';
+    const parents = ['standard-0', 'standard-6'].map((templateId, index) => ({ ...PET_CATALOG[templateId],
+        id: `parent-${index}`, templateId, level: 50, breedingUsesMax: 5, breedingUsesRemaining: 5, origin: 'wild',
+        trait: index === 0 ? 'Guardian' : 'Lucky' }));
+    const character = { name, level: 50, pets: parents, petBreedingMigrationVersion: PET_BREEDING_MIGRATION_VERSION, inventory: [], itemStacks: [],
+        hp: 100, maxHp: 100, chakra: 100, maxChakra: 100, stamina: 100, maxStamina: 100 };
+    const base = { parent1Id: 'parent-0', parent2Id: 'parent-1' };
+    await kv.set(`save:${name}`, { _saveVersion: 1, character });
+    // No cord kept: refused before anything is rolled or sealed.
+    const none = await request(start, name, { ...base, requestId: 'trait-cord-none-0001', traitCord: 'parent2' });
+    assert.equal(none.body.error, 'trait-cord-missing');
+    assert.equal(await kv.get(breedingResultKey(name, (await import('./_breeding.js')).deterministicBreedingSessionId(name, 'trait-cord-none-0001'))), null);
+    await kv.set(`save:${name}`, { _saveVersion: 2, character: { ...character, coastGoods: { 'trait-cord': 2 } } });
+    assert.equal((await request(start, name, { ...base, requestId: 'trait-cord-bad-00001', traitCord: 'both' })).status, 400);
+    // Guardian is mythic-only, so the cord cannot carry it: refused, nothing spent.
+    const guardian = await request(start, name, { ...base, requestId: 'trait-cord-guard-001', traitCord: 'parent1' });
+    assert.equal(guardian.body.error, 'trait-cord-no-trait');
+    // A pairing sealed with the cord on parent 2 (apex missed, egg came): Lucky, one cord spent, a replay spends no more.
+    const requestId = 'trait-cord-start-0001';
+    const rolls = [0, 1, 7, 0, 10];
+    const sealed = buildSealedBreedingResult({ playerName: name, requestId, parent1: parents[0], parent2: parents[1], now, traitCord: 'parent2', secureInt: () => rolls.shift()! });
+    await kv.set(breedingResultKey(name, sealed.sessionId), sealed);
+    assert.equal((await request(start, name, { ...base, requestId })).body.error, 'breeding-request-conflict', 'the sealed cord must match the request');
+    const started = await request(start, name, { ...base, requestId, traitCord: 'parent2' });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    assert.equal(started.body.character.coastGoods['trait-cord'], 1);
+    assert.equal(sealed.trait, 'Lucky');
+    const replay = await request(start, name, { ...base, requestId, traitCord: 'parent2' });
+    assert.equal(replay.body.replayed, true);
+    assert.equal((await kv.get<Json>(`save:${name}`))!.character.coastGoods['trait-cord'], 1);
+});
+
 test('failed pairings consume exactly one use per parent, create no egg, and retain their outcome on retry', async context => {
     const now = 1_800_100_000_000;
     context.mock.method(Date, 'now', () => now);

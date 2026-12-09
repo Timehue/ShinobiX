@@ -314,6 +314,7 @@ export function CentralHub({
     const [namedWeaponName, setNamedWeaponName] = useState("Unnamed Blade");
     const [namedWeaponImage, setNamedWeaponImage] = useState("");
     const [namedWeaponFlavorText, setNamedWeaponFlavorText] = useState("");
+    const [namedWeaponFateCord, setNamedWeaponFateCord] = useState<0 | 1 | 2>(0);
     const [namedForgeBusy, setNamedForgeBusy] = useState(false);
     const [namedForgeAnimation, setNamedForgeAnimation] = useState<NamedForgeAnimation | null>(null);
     const namedWeaponRollButtonRef = useRef<HTMLButtonElement>(null);
@@ -416,7 +417,8 @@ export function CentralHub({
         primeGameAudio(["omen", "reveal", "mythic"]);
         setNamedForgeAnimation({ kind: "weapon", phase: "rolling" });
         try {
-            const result = await rollNamedForgeServer<NamedWeaponRoll>(character.name, "weapon", { name: namedWeaponName, flavorText: namedWeaponFlavorText });
+            const fateCord = namedWeaponFateCord && (character.coastGoods?.["fate-cord"] ?? 0) > 0 ? namedWeaponFateCord : undefined;
+            const result = await rollNamedForgeServer<NamedWeaponRoll>(character.name, "weapon", { name: namedWeaponName, flavorText: namedWeaponFlavorText, fateCord });
             if (!keepNamedRoll(result, "weapon", namedWeaponImage)) {
                 setNamedForgeAnimation(null);
                 return;
@@ -425,6 +427,7 @@ export function CentralHub({
             setNamedWeaponName("Unnamed Blade");
             setNamedWeaponImage("");
             setNamedWeaponFlavorText("");
+            setNamedWeaponFateCord(0);
             setNamedForgeAnimation(result.roll ? { kind: "weapon", phase: "reveal" } : null);
         } finally {
             endNamedForge();
@@ -2122,6 +2125,19 @@ export function CentralHub({
                                         )}
 
                                         {renderNamedRollCost("weapon")}
+
+                                        {/* A coast Fate Cord (Iron Sovereigns broker): fix the tag count; the tags and percentages still roll. */}
+                                        {(character.coastGoods?.["fate-cord"] ?? 0) > 0 && (
+                                            <>
+                                                <label className="nw-label" htmlFor="nw-fate-cord">Fate Cord ({character.coastGoods?.["fate-cord"]} kept)</label>
+                                                <select id="nw-fate-cord" className="nw-input" value={namedWeaponFateCord}
+                                                    onChange={(e) => setNamedWeaponFateCord(Number(e.target.value) as 0 | 1 | 2)}>
+                                                    <option value={0}>Don't use a Fate Cord</option>
+                                                    <option value={1}>Spend one cord for exactly 1 stronger tag</option>
+                                                    <option value={2}>Spend one cord for exactly 2 tags</option>
+                                                </select>
+                                            </>
+                                        )}
 
                                         <button
                                             className="nw-roll"

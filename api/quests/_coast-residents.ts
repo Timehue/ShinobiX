@@ -18,6 +18,7 @@
  * as a pause. A line that is not speech is what the shinobi sees.
  */
 import { coastExits, coastLayout, coastSite, coastSitesInSector } from '../../shared/coast-world.js';
+import { coastActorMask } from '../coast/_actor-mask.js';
 import type { QuestEngineDeps } from './_engine.js';
 import type { QuestLinesRecord } from './_record.js';
 
@@ -57,8 +58,6 @@ function onStep(record: Record_, deps: Pick<QuestEngineDeps, 'catalogue'>, quest
     return !!active && !!line && keys.includes(line.stages[active.stage]?.key ?? '');
 }
 
-const onlySite = (sector: number) => coastSitesInSector(sector)[0]?.id;
-
 export const COAST_RESIDENT_GROUPS: readonly Group[] = [
     // The settlement beside the Record House: the families the first three quests are about. Their doorposts carry
     // the marks that are carved on the garrison gate and burned into the commander's tally sticks, a third of them
@@ -91,7 +90,7 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
     },
     // Needle Shoal: the people of the landing, fishing for their supper (The Shoal Toll).
     {
-        sector: 104, site: onlySite,
+        sector: 104, site: () => 'saltstair-fish-104',
         people: [
             { label: 'A fisher on the rocks', model: 'angler', face: 'angler', says: record => speech(
                 finished(record, 'tale-shoal-toll') ? 'Nobody came down for a share last night. I ate my whole catch, and I didn’t know what to do with myself.'
@@ -107,6 +106,17 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
                 !finished(record, 'crossing-war-1') ? 'My family’s been off the roll two winters. Don’t ask me why. Ask the commander, if you can get near him.'
                     : chose(record, 'crossing-war-1', 'tallies') === 'carry' ? 'My family was cut off the roll two winters back. Orito wrote us in again last week. I can draw a ration for the first time since.'
                         : 'My family was cut off the roll two winters back. No ration and no say. We fish, and we keep our heads down.') },
+        ],
+    },
+    // The Harbor Barracks: Iwao, the gate captain beaten in First Footing, stood down and now keeps quarters for the
+    // Broken Banner. He is there for every player who has finished that quest, however long ago.
+    {
+        sector: 104, site: () => 'saltstair-hideout-104',
+        when: record => finished(record, 'first-footing'),
+        people: [
+            { label: 'Iwao, the old gate captain', model: 'bounty-hunter', face: 'bountyHunter', says: record => speech(
+                finished(record, 'standing-record') ? 'You’ve heard what the Banner is. My table’s inside when you want work. We pay in coin, and we pay on time.'
+                    : 'I gave up the gate, but not the habit of standing at one. The Broken Banner keep their quarters here now. Come in when you want honest work.') },
         ],
     },
     // The Remakers' workshop: the people who cast every tool the heights use.
@@ -158,25 +168,25 @@ const GRID = 12;
  * roads. Patrols stand only on road tiles (api/coast/_patrols.ts), so a
  * resident and a patrol never share one. No two residents stand side by side.
  */
-export function residentTiles(sector: number, siteId: string, count: number): number[] {
+export function residentTiles(sector: number, siteId: string, count: number, taken: number[] = []): number[] {
     const layout = coastLayout(sector), site = coastSite(siteId);
     if (!layout || !site || site.sector !== sector) return [];
     const blocked = new Set<number>([...Object.values(layout.sites).map(entry => entry.approach), ...coastExits(sector).map(exit => exit.tile)]);
     const col = (tile: number) => tile % GRID, row = (tile: number) => Math.floor(tile / GRID);
     const reach = (tile: number) => Math.max(Math.abs(col(tile) - col(site.approach)), Math.abs(row(tile) - row(site.approach)));
     const open: number[] = [];
-    layout.mask.forEach((cells, y) => [...cells].forEach((cell, x) => {
+    coastActorMask(sector).forEach((cells, y) => [...cells].forEach((cell, x) => {
         const tile = y * GRID + x;
         if (cell === '.' && !blocked.has(tile)) open.push(tile);
     }));
     open.sort((a, b) => reach(a) - reach(b) || a - b);
-    const taken: number[] = [];
+    const placed: number[] = [];
     for (const tile of open) {
-        if (taken.length >= count) break;
-        if (taken.some(other => Math.abs(col(other) - col(tile)) + Math.abs(row(other) - row(tile)) <= 1)) continue;
-        taken.push(tile);
+        if (placed.length >= count) break;
+        if ([...taken, ...placed].some(other => Math.abs(col(other) - col(tile)) + Math.abs(row(other) - row(tile)) <= 1)) continue;
+        placed.push(tile);
     }
-    return taken;
+    return placed;
 }
 
 /** Everyone this player would see standing on the coast, with what each says to them. */
@@ -186,7 +196,7 @@ export function coastResidents(deps: Pick<QuestEngineDeps, 'catalogue'>, record:
         if (group.when && !group.when(record, deps)) continue;
         const siteId = group.site(group.sector);
         if (!siteId) continue;
-        const tiles = residentTiles(group.sector, siteId, group.people.length);
+        const tiles = residentTiles(group.sector, siteId, group.people.length, out.filter(person => person.sector === group.sector).map(person => person.tile));
         group.people.forEach((person, index) => {
             // A sector with too little open ground shows fewer people, never one on a road.
             if (tiles[index] === undefined) return;

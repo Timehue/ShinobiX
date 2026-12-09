@@ -34,6 +34,7 @@ import {
 import { parseQuestLines } from '../quests/_record.js';
 import { coastLandingKey, destroyCoastLanding, readCoastLanding } from './_landing-store.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
+import { settleDueCoastRematches } from './_rematch.js';
 
 /** What each Landing material is called, for the screen and for refusals. */
 export const COAST_LANDING_MATERIAL_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -357,5 +358,7 @@ export async function settleCoastLandings(now = Date.now()): Promise<{ dormant: 
 export async function runCoastLandTick(now = Date.now()) {
     const land = await settleDueCoastLand(now);
     const landings = await settleCoastLandings(now);
-    return { ...land, ...landings };
+    // Rematches whose depots have closed: a rival's banner changes hands here.
+    const rematches = await settleDueCoastRematches(now);
+    return { ...land, ...landings, rematches };
 }

@@ -35,6 +35,11 @@ export const QUEST_LINE_TITLES = {
     untamedCoast2: 'Briarwood Stalker',
     untamedCoast3: 'Whitecrown Tracker',
     clanGate3: 'Landing Warden',
+    // The Folded Cut, the Black Veil's series (2026-12-08). DRAFT names, the server session's choice
+    // like the rest, until the owner renames them. Each says what the player got past.
+    foldedCut1: 'Freight Runner',
+    foldedCut2: 'Ink Smuggler',
+    foldedCut3: 'Unseized',
 } as const;
 
 export const ALL_QUEST_LINE_TITLES: readonly string[] = Object.values(QUEST_LINE_TITLES);

@@ -190,6 +190,36 @@ test('competing rolls spend one price once and ignore client-sent stats', async 
     assert.equal(save?.creatorItems.length, 1);
 });
 
+test('the Fate Cord sets a named weapon to 1 or 2 tags, spends one cord with the roll, and replays without spending another', async () => {
+    for (const [index, tags] of ([1, 2] as const).entries()) {
+        const playerName = `fatecordplayer${index}`, key = `save:${playerName}`, ip = `127.0.9.${index + 1}`;
+        const base = { name: playerName, level: 100, fateShards: 200, inventory: [], itemStacks: rollMaterials('weapon') };
+        // No cord: refused, nothing spent.
+        await kv.set(key, { _saveVersion: 1, character: base, creatorItems: [] });
+        const without = await roll(playerName, ip, 'weapon', `fateCordNone${index}xxxxxxx`, { fateCord: tags });
+        assert.equal(without.statusCode, 409);
+        assert.match(String(without.body?.error), /Fate Cord/);
+        assert.deepEqual((await kv.get<{ character: unknown }>(key))?.character, base);
+
+        await kv.set(key, { _saveVersion: 2, character: { ...base, coastGoods: { 'fate-cord': 2 } }, creatorItems: [] });
+        assert.equal((await roll(playerName, ip, 'weapon', `fateCordBad${index}xxxxxxxx`, { fateCord: 3 })).statusCode, 400);
+        const corded = await roll(playerName, ip, 'weapon', `fateCordRoll${index}xxxxxxx`, { fateCord: tags });
+        assert.equal(corded.statusCode, 200, JSON.stringify(corded.body));
+        assert.equal(corded.body?.item.weaponTags.length, tags);
+        assert.equal(corded.body?.character.coastGoods['fate-cord'], 1);
+        assert.equal(corded.body?.character.fateShards, 0, 'the cord adds to the price, never replaces it');
+        const replay = await roll(playerName, ip, 'weapon', `fateCordRoll${index}xxxxxxx`, { fateCord: tags });
+        assert.equal(replay.body?.replayed, true);
+        assert.equal((await kv.get<{ character: Record<string, any> }>(key))?.character.coastGoods['fate-cord'], 1);
+    }
+    // Armor rolls ignore the cord: it is for weapons only, and none is spent.
+    const playerName = 'fatecordarmor', key = `save:${playerName}`;
+    await kv.set(key, { _saveVersion: 1, creatorItems: [], character: { name: playerName, level: 100, fateShards: 200, boneCharms: 5000,
+        inventory: [], itemStacks: rollMaterials('armor'), coastGoods: { 'fate-cord': 1 } } });
+    const armor = await roll(playerName, '127.0.9.9', 'armor', 'fateCordArmorxxxxxxx', { slot: 'body', fateCord: 1 });
+    assert.equal(armor.statusCode, 400);
+});
+
 test('a roll token sealed before paid rolls still pays the full price to forge', async () => {
     const playerName = 'legacytokenplayer';
     const ip = '127.0.3.3';

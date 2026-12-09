@@ -24,7 +24,7 @@ async function auditAdminAction(identity: { admin?: boolean }, player: string, i
     await recordAudit({
         domain: 'admin', actor: 'admin', action: `clan-objective.${String(input.action ?? 'unknown').slice(0, 40)}`,
         entityType: 'player', entityId: player,
-        meta: { ...pick('objectiveId'), ...pick('itemId'), ...pick('count'), ...pick('requestId'), ...pick('runId'), ...pick('bladeName'), ...pick('bladeArt') },
+        meta: { ...pick('objectiveId'), ...pick('itemId'), ...pick('count'), ...pick('requestId'), ...pick('runId'), ...pick('bladeName'), ...pick('bladeArt'), ...pick('bladeSlot') },
         ...(after ? { after } : {}),
     });
 }
@@ -51,11 +51,13 @@ async function finaleObjectiveEvent(player: string, settled: { won: boolean; obj
             const host = beastHostSlug(record.beastSeal, now);
             return host ? { kind: 'beast-host', text: `Your clan sealed the beast, and ${display(host)} is this week's Beast Host.` } : won;
         }
-        const blade = record.clanBlade as { holder?: { slug?: string; from?: number; until?: number } | null } | undefined;
-        const holder = blade?.holder;
-        // A blade handed over by this settle (or a moment before, on a retry).
-        if (holder?.slug && Number(holder.until) > now && Number(holder.from) >= now - 5 * 60_000) {
-            return { kind: 'blade-passed', text: `The clan blade passed to ${display(holder.slug)}, who wields it for the next 7 days.` };
+        // A blade handed over by this settle (or a moment before, on a retry): the first, or a Sovereign clan's second.
+        for (const [field, label] of [['clanBlade', 'The clan blade'], ['clanBlade2', "The clan's second blade"]] as const) {
+            const blade = record[field] as { holder?: { slug?: string; from?: number; until?: number } | null } | undefined;
+            const holder = blade?.holder;
+            if (holder?.slug && Number(holder.until) > now && Number(holder.from) >= now - 5 * 60_000) {
+                return { kind: 'blade-passed', text: `${label} passed to ${display(holder.slug)}, who wields it for the next 7 days.` };
+            }
         }
     } catch {
         // The event is a courtesy line; the settle already succeeded.
@@ -114,7 +116,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (input.action === 'blade-style') {
             const { styleClanBlade } = await import('./_clan-blade.js');
             const { membership } = await import('./_objective-store.js');
-            await styleClanBlade((await membership(name)).clan, name, { name: input.bladeName, art: input.bladeArt });
+            await styleClanBlade((await membership(name)).clan, name, { name: input.bladeName, art: input.bladeArt, slot: input.bladeSlot });
             await auditAdminAction(identity, name, input);
             return res.status(200).json({ view: await withFinale(await clanObjectiveView(name), name) });
         }

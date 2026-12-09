@@ -24,6 +24,8 @@ import { QUEST_LINE_TITLES } from '../../shared/quest-line-titles.js';
 import type { QuestLineCatalogue } from './_catalog-rules.js';
 import { COAST_ROUND_FIGHTS, COAST_ROUND_LINES } from './_coast-rounds.js';
 import { COAST_TALE_FIGHTS, COAST_TALE_LINES } from './_coast-tales.js';
+import { COAST_RECORD_LINES } from './_coast-standing-record.js';
+import { FOLDED_CUT_FIGHTS, FOLDED_CUT_LINES, FOLDED_CUT_RECIPES } from './_coast-folded-cut.js';
 import { COAST_SCRIPT } from './_coast-script.js';
 import { withCoastBossForms } from './_coast-boss-forms.js';
 import { QUEST_GEAR_CHANCE_BP } from './_gear.js';
@@ -625,15 +627,17 @@ function scripted(lines: Readonly<Record<string, QuestLine>>): Record<string, Qu
 }
 
 /**
- * Everything the game offers: the twenty quests above, then each region's
- * Rounds (api/quests/_coast-rounds.ts) and the ten side tales
- * (api/quests/_coast-tales.ts), each with its script joined on.
+ * Everything the game offers: the twenty quests above, the Black Veil's
+ * Folded Cut (api/quests/_coast-folded-cut.ts), then each region's Rounds
+ * (api/quests/_coast-rounds.ts) and the ten side tales
+ * (api/quests/_coast-tales.ts), and the Standing Record
+ * (api/quests/_coast-standing-record.ts), each with its script joined on.
  */
 export const QUEST_LINE_CATALOGUE: QuestLineCatalogue = {
-    lines: scripted({ ...QUEST_LINES, ...COAST_ROUND_LINES, ...COAST_TALE_LINES }),
-    recipes: QUEST_LINE_RECIPES,
-    // The twenty quests' bosses take forms as their health falls (_coast-boss-forms.ts). Rounds and tale fights do not.
-    fights: { ...withCoastBossForms(QUEST_LINE_FIGHTS), ...COAST_ROUND_FIGHTS, ...COAST_TALE_FIGHTS },
+    lines: scripted({ ...QUEST_LINES, ...FOLDED_CUT_LINES, ...COAST_ROUND_LINES, ...COAST_TALE_LINES, ...COAST_RECORD_LINES }),
+    recipes: { ...QUEST_LINE_RECIPES, ...FOLDED_CUT_RECIPES },
+    // Every quest's boss takes forms as its health falls (_coast-boss-forms.ts). Rounds and tale fights do not.
+    fights: { ...withCoastBossForms(QUEST_LINE_FIGHTS), ...withCoastBossForms(FOLDED_CUT_FIGHTS), ...COAST_ROUND_FIGHTS, ...COAST_TALE_FIGHTS },
     isQuestOnlyItem,
     isKeptItem: isKeptQuestMaterial,
 };

@@ -243,3 +243,176 @@ for (const condition of ['admitted', 'timed', 'zero-hp', 'missing-save'] as cons
         assert.equal((await store.readTournament())!.matches[0]!.status, 'active');
     });
 }
+
+// ─── coast brackets (docs/coast-of-exiles-plan.md 10.1, api/coast/_bracket-prize.ts) ───
+const pledges: Record<string, string> = { akira: 'banner', ren: 'wild', sora: 'veil', yuki: 'banner' };
+async function pledgeAll() {
+    for (const [name, faction] of Object.entries(pledges)) {
+        const save = (await kv.get<any>(`save:${name}`))!;
+        await kv.set(`save:${name}`, { ...save, character: { ...save.character, coastPledge: { faction, at: 1 } } });
+    }
+}
+async function createCoast() {
+    const response = await request({ ...config, mode: 'pet', maxEntries: 32, coast: true });
+    assert.equal(response.status, 200, JSON.stringify(response.body)); return response.body.event as Tournament;
+}
+
+test('a coast bracket takes pledged players only, eight places, and cancels under four', async context => {
+    assert.equal((await request({ ...config, mode: '2v2', coast: true })).status, 400, 'no 2v2 coast bracket');
+    await pledgeAll();
+    const event = await createCoast();
+    assert.equal(event.coast, true); assert.equal(event.maxEntries, 8);
+    const refused = await request({ action: 'join', eventId: event.id, petIds: ['ken-pet'] }, auth('ken'));
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    const joined = await join(event, 'akira', { petIds: ['akira-pet'] });
+    assert.equal(joined.entries[0]!.members[0]!.faction, 'banner');
+    await join(event, 'ren', { petIds: ['ren-pet'] }); await join(event, 'sora', { petIds: ['sora-pet'] });
+    const closed = await start(context, event);
+    assert.equal(closed.status, 'cancelled', 'three entrants do not open a coast bracket');
+});
+
+test('a coast bracket pays its champion, runner-up and faction once', async context => {
+    await pledgeAll();
+    for (const key of await kv.keys('coast:bracket-*')) await kv.del(key);
+    const event = await createCoast();
+    for (const name of Object.keys(pledges)) await join(event, name, { petIds: [`${name}-pet`] });
+    let state = await start(context, event);
+    assert.equal(state.status, 'live');
+    for (let round = 0; state.status === 'live' && round < 4; round += 1) {
+        for (const match of state.matches.filter(m => m.round === state.round && m.status !== 'done')) {
+            for (const id of store.matchMembers(state, match)) {
+                const ready = await request({ action: 'ready', eventId: event.id, matchId: match.id }, auth(id));
+                assert.equal(ready.status, 200, JSON.stringify(ready.body));
+            }
+        }
+        state = (await store.readTournament())!;
+    }
+    assert.equal(state.status, 'complete');
+    const final = state.matches.find(m => m.round === state.rounds)!;
+    const member = (entryId: string | null) => state.entries.find(e => e.id === entryId)!.members[0]!;
+    const champion = member(state.champion);
+    const runnerUp = member(final.a === state.champion ? final.b : final.a);
+    const prizes = await import('../coast/_bracket-prize.js');
+    const view = async (name: string) => prizes.coastBracketPrizeView(name, pledges[name] as never);
+    assert.equal((await view(champion.id)).picks, prizes.COAST_BRACKET_CHAMPION_PICKS);
+    assert.equal((await view(runnerUp.id)).picks, prizes.COAST_BRACKET_RUNNER_UP_PICKS);
+    // A second award changes nothing.
+    await prizes.awardCoastBracket(state);
+    await store.tickTournaments();
+    assert.equal((await view(champion.id)).picks, prizes.COAST_BRACKET_CHAMPION_PICKS);
+    // Nor does an award that overlaps the tick, or a retry after the award row was lost mid-payout.
+    await Promise.all([prizes.awardCoastBracket(state), prizes.awardCoastBracket(state), store.tickTournaments()]);
+    await kv.del(`coast:bracket-award:${state.id}`);
+    await prizes.awardCoastBracket(state);
+    assert.equal((await view(champion.id)).picks, prizes.COAST_BRACKET_CHAMPION_PICKS);
+    assert.equal((await view(runnerUp.id)).picks, prizes.COAST_BRACKET_RUNNER_UP_PICKS);
+
+    // Picks: any good posted this week, receipt-keyed, refused when none are left.
+    const { coastBrokerOffers } = await import('../../shared/coast-broker-catalog.js');
+    const { coastBrokerWeekOf } = await import('../coast/_broker-shop.js');
+    const good = coastBrokerOffers('nameless', coastBrokerWeekOf(Date.now()))[0]!;
+    const first = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-1' });
+    assert.equal(first.ok, true, JSON.stringify(first));
+    const again = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-1' });
+    assert.ok(again.ok && again.replayed, 'the same request does not grant twice');
+    assert.ok(JSON.stringify((await kv.get<any>(`save:${runnerUp.id}`))!.character).includes(good.itemId), 'the good is in the save');
+    // The save keeps only so many receipts. Once this one rolls off, the prize row still refuses the spent request.
+    const stored = (await kv.get<any>(`save:${runnerUp.id}`))!;
+    await kv.set(`save:${runnerUp.id}`, { ...stored, character: { ...stored.character, serverSettlementReceipts: [] } });
+    const rolledOff = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-1' });
+    assert.equal(!rolledOff.ok && rolledOff.code, 'already-claimed');
+    const none = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-2' });
+    assert.equal(!none.ok && none.code, 'no-picks');
+    const bogus = await prizes.claimCoastBracketPick({ slug: champion.id, goodId: 'not-a-good', requestId: 'pick-request-3' });
+    assert.equal(!bogus.ok && bogus.code, 'not-on-offer');
+    assert.equal((await view(champion.id)).picks, prizes.COAST_BRACKET_CHAMPION_PICKS, 'a refused pick costs nothing');
+
+    // Restock: the champion's faction only, once per window.
+    const faction = pledges[champion.id]!;
+    const mates = Object.keys(pledges).filter(name => pledges[name] === faction);
+    for (const name of mates) {
+        assert.equal((await view(name)).restock?.used, false);
+        assert.equal((await prizes.useCoastBracketRestock(name)).ok, true);
+        const twice = await prizes.useCoastBracketRestock(name);
+        assert.equal(!twice.ok && twice.code, 'restock-used');
+    }
+    const outsider = Object.keys(pledges).find(name => pledges[name] !== faction)!;
+    const out = await prizes.useCoastBracketRestock(outsider);
+    assert.equal(!out.ok && out.code, 'no-restock');
+    const later = await prizes.useCoastBracketRestock(mates[0]!, Date.now() + prizes.COAST_BRACKET_RESTOCK_MS + 1000);
+    assert.equal(!later.ok && later.code, 'no-restock', 'the window closes after a day');
+});
+
+// ─── tile-card brackets (api/card-clash/_tournament-duel.ts) ───
+async function unlockCards(...names: string[]) {
+    for (const name of names) {
+        const save = (await kv.get<any>(`save:${name}`))!;
+        await kv.set(`save:${name}`, { ...save, character: { ...save.character, starterCardsClaimed: true } });
+    }
+}
+async function cardRound(context: { mock: { timers: { tick(ms: number): void } } }) {
+    const event = await create('card');
+    assert.equal((await request({ action: 'join', eventId: event.id }, auth('akira'))).status, 409, 'starter tiles first');
+    await unlockCards('akira', 'ren');
+    await join(event, 'akira'); await join(event, 'ren');
+    const live = await start(context, event), match = live.matches[0]!;
+    // A card round is not blocked by the hospital: the duel needs no health.
+    const save = (await kv.get<any>('save:akira'))!;
+    await kv.set('save:akira', { ...save, character: { ...save.character, hospitalized: true } });
+    for (const id of ['akira', 'ren']) assert.equal((await request({ action: 'ready', eventId: event.id, matchId: match.id }, auth(id))).status, 200);
+    const opened = (await store.readTournament())!.matches[0]!;
+    assert.equal(opened.status, 'active');
+    assert.match(opened.cardMatchId ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const pair = await kv.get<any>(`cc-pair:${opened.cardMatchId}`);
+    assert.deepEqual([pair.p1Name, pair.p2Name, pair.tournament.bracketMatchId], ['akira', 'ren', match.id]);
+    assert.equal(await kv.get('battle-lock:akira'), null, 'no tower lease for a card duel');
+    return { event, match: opened };
+}
+
+test('a tile-card round opens a bound Chronicle duel and advances its winner', async context => {
+    const { match } = await cardRound(context);
+    const id = match.cardMatchId!;
+    await kv.set(`cc-freeplay:${id}`, { matchId: id, rulesVersion: 'x', p1Name: 'akira', p2Name: 'ren', p1Deck: [], p2Deck: [], status: 'done',
+        state: { status: 'complete', winner: 'p2', p1: { lifePoints: 0 }, p2: { lifePoints: 3000 } }, createdAt: 1, updatedAt: 1,
+        tournament: { eventId: 'x', bracketMatchId: match.id } });
+    await kv.del('game:tournaments:tick');
+    await store.tickTournaments();
+    const ended = (await store.readTournament())!;
+    assert.equal(ended.status, 'complete');
+    assert.equal(ended.entries.find(e => e.id === ended.champion)!.members[0]!.id, 'ren');
+    assert.equal(ended.matches[0]!.reason, 'Duel result');
+});
+
+test('at the round deadline a tile-card duel nobody finished goes to the one who opened it', async context => {
+    const { match } = await cardRound(context);
+    const id = match.cardMatchId!;
+    await kv.set(`cc-freeplay:${id}`, { matchId: id, rulesVersion: 'x', p1Name: 'akira', p2Name: 'ren', p1Deck: ['t'], status: 'awaiting-opponent', createdAt: 1, updatedAt: 1 });
+    await kv.del('game:tournaments:tick');
+    await store.tickTournaments();
+    assert.equal((await store.readTournament())!.status, 'live', 'not before the deadline');
+    context.mock.timers.tick(match.endsAt - Date.now() + 1000);
+    await kv.del('game:tournaments:tick');
+    await store.tickTournaments();
+    const ended = (await store.readTournament())!;
+    assert.equal(ended.matches[0]!.reason, 'Opponent never opened the duel');
+    assert.equal(ended.entries.find(e => e.id === ended.champion)!.members[0]!.id, 'akira');
+});
+
+test('a tournament-bound card duel pays no Legacy or Chronicle Points', async () => {
+    const matchHandler = (await import('../card-clash/match.js')).default as unknown as typeof handler;
+    const { CHRONICLE_RULES_VERSION, CHRONICLE_STARTER_GRANT_IDS, createMatch } = await import('../../shared/chronicle-duel.js');
+    const id = '11111111-2222-4333-8444-555555555555';
+    const deck = CHRONICLE_STARTER_GRANT_IDS.slice(0, 40);
+    const done = { ...createMatch('akira', deck, 'ren', deck, Math.random, Date.now()), status: 'complete' as const, winner: 'p1' as const, turnNumber: 20 };
+    await kv.set(`cc-freeplay:${id}`, { matchId: id, rulesVersion: CHRONICLE_RULES_VERSION, p1Name: 'akira', p2Name: 'ren', p1Deck: [], p2Deck: [],
+        status: 'done', state: done, participation: { startedAt: 1, p1Actions: 30, p2Actions: 30 }, createdAt: 1, updatedAt: 2,
+        tournament: { eventId: 'e', bracketMatchId: 'm' } });
+    const out = { status: 0, body: {} as any };
+    const res = { setHeader() { return res; }, status(code: number) { out.status = code; return res; }, json(b: unknown) { out.body = b; return res; }, end() { return res; } };
+    await matchHandler({ method: 'POST', body: { action: 'state', matchId: id }, headers: auth('akira'), query: {}, socket: { remoteAddress: '127.0.0.90' } } as never, res as never);
+    const session = await kv.get<any>(`cc-freeplay:${id}`);
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.equal(session.legacyCredit, undefined);
+    assert.equal(session.cpCredit, undefined);
+    assert.equal(out.body.chroniclePoints, undefined);
+});

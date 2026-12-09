@@ -7,7 +7,7 @@ import { kv } from '../_storage.js';
 import { cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
-import { rollWildPet } from './_encounter.js';
+import { rollWildPet, wildPetOfSpecies } from './_encounter.js';
 import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { isWildSector, sectorBiomeOf } from '../../shared/sector-geo.js';
 import { resolveSectorWeather, type SectorWeatherOverride } from '../../shared/sector-weather.js';
@@ -23,6 +23,8 @@ import {
 import { unresolvedFreeDungeonMiss } from '../dungeon/_run.js';
 import { caravanPetDiscovery } from '../festival/_caravan-pet.js';
 import { loadTrackerTrail, saveTrackerTrail, trackerTrailCanFlush } from '../sector/_tracker-trail.js';
+import { coastWhistleCanFlush, flushCoastWhistleTrail, loadCoastWhistleTrail } from '../coast/_whistle.js';
+import { isCoastSector } from '../../shared/world-maps.js';
 
 const ATTEMPT_RECEIPT_TTL_SECONDS = PET_ENCOUNTER_POINTER_TTL_SECONDS;
 
@@ -41,6 +43,7 @@ async function persistAuthority(playerName: string, receipt: PetAttemptReceipt):
         requestId: receipt.requestId,
         ...(receipt.battleRequired ? { battleRequired: true } : {}),
         ...(receipt.caravanRunId ? { caravanRunId: receipt.caravanRunId } : {}),
+        ...(receipt.coastWhistleId ? { coastWhistleId: receipt.coastWhistleId } : {}),
         outcome: receipt.token ? 'hit' : 'miss',
         ...(receipt.token && receipt.pet ? { token: receipt.token, pet: receipt.pet } : {}),
         sector: receipt.sector,
@@ -58,10 +61,16 @@ async function persistAuthority(playerName: string, receipt: PetAttemptReceipt):
         sector: receipt.sector,
         ...(receipt.caravanRunId ? { caravanRunId: receipt.caravanRunId } : {}),
         ...(receipt.trackerTrailId ? { trackerTrailId: receipt.trackerTrailId } : {}),
+        ...(receipt.coastWhistleId ? { coastWhistleId: receipt.coastWhistleId } : {}),
         mintedAt: receipt.mintedAt,
         requestId: receipt.requestId,
         ...(receipt.battleRequired ? { battleRequired: true } : {}),
     }, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
+}
+
+async function sectorWeather(sector: number, at: number) {
+    const territory = await kv.get<SectorWeatherOverride>(`world:territory:${sector}`).catch(() => null);
+    return resolveSectorWeather(sectorBiomeOf(sector), sector, at, territory);
 }
 
 function responseFor(receipt: PetAttemptReceipt, replayed: boolean, worldExploreRequestId?: string) {
@@ -93,7 +102,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!requestId && !identity.admin) return res.status(400).json({ error: 'A stable encounter requestId is required.' });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'pet-encounter-start', 180, 60_000, identity.name))) return;
         const sector = Math.floor(Number(body.sector));
-        if (!isWildSector(sector)) return res.status(400).json({ error: 'Invalid encounter sector.' });
+        // A coast sector holds a wild encounter only at the end of a Tracked Whistle trail.
+        const coastWhistleId = typeof body.coastWhistleId === 'string' ? body.coastWhistleId : '';
+        if (!isWildSector(sector) && !(isCoastSector(sector) && coastWhistleId)) return res.status(400).json({ error: 'Invalid encounter sector.' });
         const stableRequestId = requestId || `admin_${randomUUID().replace(/-/g, '')}`;
         const activeKey = petEncounterActiveKey(playerName);
         const outcome = await withKvLock(activeKey, async () => {
@@ -102,14 +113,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (caravanRunId && (sector !== 54 || !caravanPetDiscovery(caravanSave?.character, caravanRunId, stableRequestId))) return { error: 'This expedition has no matching wild pet trail.', status: 409 };
             // A Tracker trail's final sector: the row must be at its last leg,
             // in this sector, under the request id it sealed at start.
-            const trackerTrailId = !caravanRunId && typeof body.trackerTrailId === 'string' ? body.trackerTrailId : '';
+            const trackerTrailId = !caravanRunId && !coastWhistleId && typeof body.trackerTrailId === 'string' ? body.trackerTrailId : '';
             const trackerTrail = trackerTrailId ? await loadTrackerTrail(playerName) : null;
             if (trackerTrailId && !trackerTrailCanFlush(trackerTrail, trackerTrailId, stableRequestId, sector)) {
                 return { error: 'These tracks have gone cold.', status: 409, reason: 'trail-cold' };
             }
+            // A Tracked Whistle trail's den: the paid row, in this sector, under its sealed request id.
+            const whistleTrail = coastWhistleId && !caravanRunId ? await loadCoastWhistleTrail(playerName) : null;
+            if (coastWhistleId && !coastWhistleCanFlush(whistleTrail, coastWhistleId, stableRequestId, sector)) {
+                return { error: 'The trail has gone cold.', status: 409, reason: 'trail-cold' };
+            }
             const active = cleanPetEncounterPointer(await readActivePetEncounter(playerName));
             if(active?.journeyArea)return {error:'Finish the wild encounter in the Six Shrines.',status:409};
-            if ((caravanRunId || trackerTrailId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
+            if ((caravanRunId || trackerTrailId || coastWhistleId) && active && active.requestId !== stableRequestId) return { error: 'Resolve your existing wild encounter in the world before following this trail.', status: 409 };
             if (active && active.playerName.toLowerCase() === playerName.toLowerCase()) {
                 let activeReceipt: PetAttemptReceipt = cleanReceipt(await kv.get(
                     petEncounterRequestKey(playerName, active.requestId),
@@ -181,6 +197,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     sector: pendingDungeonMiss.sector,
                 };
             }
+            // A whistle trail is followed on foot: the hunter must stand in the den sector.
             if (!pendingDungeonMiss && !caravanRunId) {
                 const presenceBlock = sectorPresenceBlock(playerName, sector);
                 if (presenceBlock && !identity.admin) {
@@ -200,8 +217,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // flushed trail that simply mints on the retry, never a minted pet
             // whose battle cannot prove where it came from.
             if (trackerTrail && !trackerTrail.flushedAt) await saveTrackerTrail(playerName, { ...trackerTrail, flushedAt: mintedAt }, mintedAt);
-            const territory = await kv.get<SectorWeatherOverride>(`world:territory:${sector}`).catch(() => null);
-            const weather = resolveSectorWeather(sectorBiomeOf(sector), sector, mintedAt, territory);
+            if (whistleTrail) await flushCoastWhistleTrail(playerName, whistleTrail, mintedAt);
             // Deterministic discovery in the isolated, in-memory Express QA
             // server only. The admin secret prevents ordinary test players from
             // selecting a hit; production always uses crypto randomness.
@@ -209,9 +225,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 && process.env.SHINOBIX_QA_MEMORY_KV === '1'
                 && Boolean(process.env.ADMIN_PASSWORD)
                 && req.headers['x-qa-wild-hit'] === process.env.ADMIN_PASSWORD;
-            const pet = rollWildPet(qaHit
-                ? () => 0.02
-                : () => randomInt(1_000_000_000) / 1_000_000_000, mintedAt, { weather }, { guaranteed: !!trackerTrail });
+            const random = qaHit ? () => 0.02 : () => randomInt(1_000_000_000) / 1_000_000_000;
+            // A whistle trail always yields the species the hunter chose; weather does not change it.
+            const pet = whistleTrail
+                ? wildPetOfSpecies(whistleTrail.species, random, mintedAt)
+                : rollWildPet(random, mintedAt, { weather: await sectorWeather(sector, mintedAt) }, { guaranteed: !!trackerTrail });
             const receipt: PetAttemptReceipt = {
                 version: 1,
                 playerName,
@@ -221,6 +239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 mintedAt,
                 ...(caravanRunId ? { caravanRunId } : {}),
                 ...(trackerTrail ? { trackerTrailId: trackerTrail.id } : {}),
+                ...(whistleTrail ? { coastWhistleId: whistleTrail.id } : {}),
                 ...(pet ? { token: randomUUID().replace(/-/g, ''), pet } : {}),
                 ...(pet ? { battleRequired: true } : {}),
             };

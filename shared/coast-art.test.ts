@@ -5,8 +5,12 @@ import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import art from './coast-art.json';
+import type { CoastForegroundCrop } from './coast-world-rules';
 import settlementArt from './coast-settlement-art.json';
 import trailArt from './coast-trail-art.json';
+import sharp from 'sharp';
+import borderBands from './coast-border-bands.json';
+import { indexBorderSheets } from './coast-border-index';
 import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 
 /*
@@ -20,7 +24,8 @@ import { COAST_WORLD, OPEN_COAST_SECTOR_IDS } from './coast-world.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ART_DIR = join(ROOT, 'shinobij.client', 'public', 'coast-map');
 type Entry = { bytes: number; sha256: string };
-const manifest = art as { floorBytes: number; floors: Record<string, Entry>; siteBytes: number; files: Record<string, Entry> };
+type FloorEntry = Entry & { foreground?: CoastForegroundCrop[]; groundSamples?: number[] };
+const manifest = art as { floorBytes: number; floors: Record<string, FloorEntry>; siteBytes: number; files: Record<string, Entry> };
 
 /** Every file under the art folder, as forward-slash paths relative to it. */
 function filesOnDisk(dir = ART_DIR): string[] {
@@ -41,9 +46,102 @@ test('every open coast sector has exactly one admitted floor painting', () => {
     assert.deepEqual(Object.keys(manifest.floors).map(Number).sort((a, b) => a - b), [...OPEN_COAST_SECTOR_IDS]);
 });
 
+test('the rear of the Stair Houses is screened by registered roof pieces', () => {
+    const houses = COAST_WORLD.layouts['105'].sites['saltstair-houses-105'];
+    const roof = manifest.floors['105'].foreground?.find(crop => crop.image === '/coast-map/' + houses.sprite);
+    const pieces = roof?.pieces ?? [];
+    assert.ok(pieces.length >= 2);
+    for (const piece of pieces) {
+        assert.equal(piece.sortActors, true);
+        assert.ok(manifest.files[piece.image.slice('/coast-map/'.length)]);
+    }
+});
+
+test('authored terrain samples use open ground clear of walk-behind paintings', () => {
+    for (const [id, floor] of Object.entries(manifest.floors)) {
+        for (const tile of floor.groundSamples ?? []) {
+            const x = tile % 12, y = Math.floor(tile / 12);
+            assert.equal(COAST_WORLD.layouts[id].mask[y]?.[x], '.', `sector ${id}, tile ${tile}`);
+            for (const crop of floor.foreground ?? []) {
+                assert.ok((x + 1) / 12 <= crop.left || x / 12 >= crop.left + crop.width
+                    || (y + 1) / 12 <= crop.top || y / 12 >= crop.top + crop.width,
+                `sector ${id} would repeat ${crop.image} in its terrain border at tile ${tile}`);
+            }
+        }
+    }
+});
+
 test('the art folder holds exactly the admitted files, and nothing else', () => {
     const expected = [...OPEN_COAST_SECTOR_IDS.map(sector => `s${sector}.webp`), ...Object.keys(manifest.files), ...Object.keys(settlementArt), ...Object.keys(trailArt)].sort();
     assert.deepEqual(filesOnDisk().sort(), expected);
+});
+
+test('Rebuilt coast border paintings cover each exit, bend and intervening tile', () => {
+    const layers = [borderBands, ...borderBands.layers].map(layer => {
+        const sheets = layer.tiles.map(t => [t.x, t.y, ...t.cover]);
+        const single = indexBorderSheets({ ...borderBands, layers: [], imagePrefix: layer.imagePrefix, sheets });
+        assert.equal(new Set(layer.tiles.map(t => `${t.x},${t.y}`)).size, sheets.length);
+        for (const tile of layer.tiles) {
+            const size = tile.cover.length;
+            assert.ok([4, 8, 16].includes(size));
+            assert.deepEqual([...single.inBounds(tile.x, tile.y, tile.x + size, tile.y + size)].map(t => t.image), [tile.image]);
+            assert.equal(tile.x % size, 0);
+            assert.equal(tile.y % size, 0);
+            assert.equal(tile.image, `${layer.imagePrefix}${tile.x}-${tile.y}.webp`);
+            assert.ok(tile.cover.every(row => Number.isInteger(row) && row >= 0 && row < 2 ** size));
+            assert.ok(manifest.files[tile.image], tile.image);
+        }
+        return { imagePrefix: layer.imagePrefix, sheets };
+    });
+    const index = indexBorderSheets({ ...borderBands, ...layers[0], layers: layers.slice(1) });
+    const roads = COAST_WORLD.space.roads;
+    assert.deepEqual([...borderBands.exits].sort(), roads.map(r => r.a).sort());
+    for (const road of roads) {
+        for (let i = 1; i < road.points.length; i++) {
+            const a = road.points[i - 1]!, b = road.points[i]!;
+            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            for (let n = 0; n <= length; n++) {
+                const x = Math.floor(a.x + (b.x - a.x) * n / length);
+                const y = Math.floor(a.y + (b.y - a.y) * n / length);
+                assert.ok(index.at(x, y), `${road.a} at step ${n} of segment ${i}`);
+            }
+        }
+    }
+});
+
+test('an adjoining painting preserves the older ground through its transparent cells', () => {
+    const index = indexBorderSheets({
+        tileSize: 2, exits: [], imagePrefix: 'older-', sheets: [[0, 0, 3, 3]],
+        layers: [{ imagePrefix: 'adjoining-', sheets: [[0, 0, 2, 0]] }],
+    });
+    assert.deepEqual([...index.inBounds(0, 0, 2, 2)].map(sheet => sheet.image),
+        ['older-0-0.webp', 'adjoining-0-0.webp']);
+    assert.equal(index.at(0, 0)?.image, 'older-0-0.webp');
+    assert.equal(index.at(1, 0)?.image, 'adjoining-0-0.webp');
+    assert.equal(index.at(1, 1)?.image, 'older-0-0.webp');
+});
+
+test('Wrack Cartway uses native-resolution border sheets along the whole crossing', async () => {
+    const layers = [borderBands, ...borderBands.layers].map(layer => ({
+        imagePrefix: layer.imagePrefix, sheets: layer.tiles.map(t => [t.x, t.y, ...t.cover]),
+    }));
+    const index = indexBorderSheets({ ...borderBands, ...layers[0], layers: layers.slice(1) });
+    const road = COAST_WORLD.space.roads.find(r => r.a === '102:west:103' || r.b === '102:west:103');
+    assert.ok(road);
+    const sheets = new Map<string, number>();
+    for (let i = 1; i < road.points.length; i++) {
+        const from = road.points[i - 1]!, to = road.points[i]!;
+        const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+        for (let n = 0; n <= steps; n++) {
+            const sheet = index.at(from.x + (to.x - from.x) * n / steps, from.y + (to.y - from.y) * n / steps);
+            assert.ok(sheet);
+            sheets.set(sheet.image, sheet.size);
+        }
+    }
+    for (const [image, tiles] of sheets) {
+        const { width, height } = await sharp(join(ART_DIR, image)).metadata();
+        assert.deepEqual([width, height], [tiles * 86, tiles * 86], image);
+    }
 });
 
 test('the bridge and five regional trail sets match the reviewed delivery', () => {
@@ -63,7 +161,7 @@ test('each file on disk is the one that was admitted, within its size limit', ()
     }
     assert.equal(floorTotal, manifest.floorBytes);
 
-    const limits: Record<string, number> = { floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
+    const limits: Record<string, number> = { approaches: 128_000, foreground: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
     let siteTotal = 0;
     for (const [path, entry] of Object.entries(manifest.files)) {
         const kind = path.split('/').at(-2) ?? '';

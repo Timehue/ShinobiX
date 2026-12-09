@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { WorldSectorCanvasProps } from './WorldSectorCanvas';
 import { mountContinuousWorld, STALE_WORLD_STATUS } from '../lib/continuous-world-controller';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import type { CoastPropPiece } from '../../../shared/coast-world-rules';
+import { worldFootOrder } from '../lib/world-foot-order';
 import { ContinuousWorldPeers } from './ContinuousWorldPeers';
 import { DayNightSky } from './DayNightSky';
 import { SceneAmbience } from './SceneAmbience';
@@ -26,12 +28,24 @@ import { insideVillageWall } from '../../../shared/village-wall-outline';
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
     children?: import('react').ReactNode;
     inspectTile?: (tile: number) => void;
+    /** Crops of the sector painting, in fractions of its width. Feet are measured from its top. */
+    foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     space?: import('../../../shared/continuous-world-space').VersionedWorldSpace;
 };
+function upright(crop: CoastPropPiece) {
+    return <img key={crop.image} className="world-upright" src={crop.image} alt="" draggable={false} hidden={!crop.sortActors}
+        style={{ left: crop.left * 100 + '%', top: crop.top * 100 + '%', width: crop.width * 100 + '%',
+            zIndex: crop.sortActors ? worldFootOrder(crop.feet) : undefined }} />;
+}
+
 export function ContinuousWorldSector(props: SectorViewProps) {
     const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null);
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
+    const foreground = useRef<HTMLDivElement>(null);
+    const sorted = props.foreground?.filter(p => p.sortActors);
+    const legacy = props.foreground?.filter(p => !p.sortActors);
+    const localCrops = useRef(legacy);
     const modelArtBase = useWorldModelArtBase(), gaits = usePlayerGaits();
     const { timers, runningUntilRef, lastRunResponseRef, onRunWindow } = useWorldRun();
     const equipped = isPlayerModel(props.playerModel) ? props.playerModel : undefined;
@@ -46,7 +60,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const position = useRef<{ sector: number; col: number; row: number } | null>(null);
     // Off the painting, the server's tile is only the nearest painted anchor; don't mark it as underfoot.
     const [onPainting, setOnPainting] = useState(true);
-    useLayoutEffect(() => { latest.current = props; });
+    useLayoutEffect(() => { latest.current = props; localCrops.current = legacy; });
     useLayoutEffect(() => {
         if (!space && !props.suspended && chunk.current) return bindPaintedPlaceLabels(chunk.current, props.sector);
     }, [space, props.suspended, props.sector]);
@@ -73,6 +87,19 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             onAuthority: (sector, tile) => latest.current.onWorldAuthority?.(sector, tile), onStatus: setStatus,
             onPosition: (sector, col, row) => {
                 position.current = { sector, col, row };
+                const layer = foreground.current;
+                const ground = chunk.current;
+                if (layer && ground) {
+                    layer.style.width = ground.style.width;
+                    layer.style.height = ground.style.height;
+                    layer.style.transform = ground.style.transform;
+                    const x = (col + .5) / 12, feet = (row + .5) / 12;
+                    localCrops.current?.forEach((crop, i) => {
+                        const image = layer.children[i] as HTMLImageElement | undefined;
+                        if (image) image.hidden = sector !== latest.current.sector || feet >= crop.feet
+                            || feet < crop.top || x < crop.left - .04 || x > crop.left + crop.width + .04;
+                    });
+                }
                 setOnPainting(col > -.5 && col < 11.5 && row > -.5 && row < 11.5);
             },
             // The painted building is the landmark, even where its overlay button is not under the tap.
@@ -94,6 +121,14 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     // Coast landmarks and their panel actions both send walks to the mounted controller.
     const showLandmarks = !space || ready;
     const overlayLayer = showLandmarks && props.overlayLayer;
+    const selfFigure = <div ref={marker} className="sector-avatar-figure continuous-world-self" aria-hidden="true" data-world-self="true">
+        {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
+            style={sprintStyle} artBase={modelArtBase} self />}
+        <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
+            <WorldStandingFigure kind={starter} accountName={name} />
+        </span></span>
+        {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
+    </div>;
     return <main className={space ? "coast-sector tile-scene sector-stage-panel" : "tile-scene sector-stage-panel"}>
         {!props.suspended && props.hudLayer}
         <div className="pixel-map walkable-sector-map sector-image-map continuous-world-map" data-tile={space && props.playerTile} data-ground-floor="true" aria-busy={!ready} data-suspended={props.suspended || undefined}>
@@ -103,7 +138,9 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome}
                 weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}
-            <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector}>
+            <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector} data-foot-sort={sorted?.length || undefined}>
+                {space && selfFigure}
+                {!props.suspended && sorted?.map(upright)}
                 {/* A stronghold covers a suspended world: its tiles would only re-render, unseen, on every map update. */}
                 {!props.suspended && props.roadExits && <ContinuousWorldTiles sector={props.sector} playerTile={props.playerTile} onPainting={onPainting} ready={ready} roadExits={props.roadExits} go={go} />}
                 {props.showLivePeers && !props.suspended && <ContinuousWorldPeers space={space} sector={props.sector} selfName={props.playerName} sharedImages={props.sharedImages} sleepers={props.sleeperPeers} />}
@@ -118,14 +155,11 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 </SectorNpcLayerHost>
                 {!props.suspended && props.gatheringCharacter && props.onGatheringCommit && <ResourceWorld character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} walk={(sector, tile) => { engine.current?.go(sector, tile); }} worldBossCrystals={props.worldBossCrystals} onContest={props.onContestResource} />}
             </div>
-            <div ref={marker} className="sector-avatar-figure continuous-world-self" aria-hidden="true" data-world-self="true">
-                {gaits && modelArtBase && <SectorModelFigure ref={model} kind={starter} accountName={name} equipped={equipped}
-                    style={sprintStyle} artBase={modelArtBase} self />}
-                <span className="sector-avatar-shadow" /><span className="sector-avatar-sprite"><span className="sector-avatar-body">
-                    <WorldStandingFigure kind={starter} accountName={name} />
-                </span></span>
-                {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
-            </div>
+            {!space && selfFigure}
+            {!props.suspended && ready && !!legacy?.length && <div ref={foreground} aria-hidden="true"
+                style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 13 }}>
+                {legacy.map(upright)}
+            </div>}
             {gaits && ready && !props.suspended && !props.paused && <WorldRunButton timers={timers} onWindow={onRunWindow} />}
             {props.mapHudLayer}
             <div className="continuous-world-status" role="status" aria-live="polite" data-connecting={status === 'Connecting to world…' || undefined}>{status}

@@ -39,6 +39,32 @@ describe('sealed pet breeding outcome table', () => {
         assert.equal(rolls.length, 0);
     });
 
+    it('a Trait Cord carries the chosen parent\'s ordinary trait, using the same draws, and yields to an apex roll or no egg', () => {
+        const scripted = (rolls: number[]) => (min: number, max: number) => {
+            const value = rolls.shift();
+            assert.notEqual(value, undefined);
+            assert.ok(value! >= min && value! < max);
+            return value!;
+        };
+        const p1 = { ...parent1, trait: 'Swift' }, p2 = { ...parent2, trait: 'Lucky' };
+        const args = { playerName: 'Player', requestId: 'request-1234567890', parent1: p1, parent2: p2, now: 123 };
+        // Species, chromatic, apex miss, ordinary trait index 0 (Loyal), egg: five draws with or without the cord.
+        const plainRolls = [0, 1, 7, 0, 10];
+        const plain = buildSealedBreedingResult({ ...args, secureInt: scripted([...plainRolls]) });
+        assert.equal(plain.trait, 'Loyal');
+        assert.equal(plain.traitCord, undefined);
+        const rolls = [...plainRolls];
+        const corded = buildSealedBreedingResult({ ...args, traitCord: 'parent2', secureInt: scripted(rolls) });
+        assert.equal(rolls.length, 0, 'the cord draws nothing extra');
+        assert.deepEqual([corded.trait, corded.traitCordApplied, corded.resultTemplateId, corded.chromatic], ['Lucky', true, plain.resultTemplateId, plain.chromatic]);
+        // An apex roll still wins, and the cord is not used.
+        const apex = buildSealedBreedingResult({ ...args, traitCord: 'parent1', secureInt: scripted([0, 1, 0, 2, 10]) });
+        assert.deepEqual([apex.trait, apex.traitCordApplied], ['Boonbringer', false]);
+        // No egg: nothing to carry the trait, so the cord is kept.
+        const noEgg = buildSealedBreedingResult({ ...args, traitCord: 'parent1', secureInt: scripted([0, 1, 7, 0, 90]) });
+        assert.deepEqual([noEgg.eggProduced, noEgg.traitCordApplied], [false, false]);
+    });
+
     it('produces an egg on exactly 80 of 100 independent outcomes', () => {
         assert.equal(Array.from({ length: 100 }, (_, roll) => rollBreedingEgg(roll)).filter(Boolean).length, 80);
         assert.equal(rollBreedingEgg(79), true);

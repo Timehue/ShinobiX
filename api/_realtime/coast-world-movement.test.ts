@@ -10,6 +10,9 @@ process.env.NODE_ENV = 'test';
 
 test('every admitted coast position connects to the dock at every stage of the crossing', () => {
     const { byId, nodes } = buildWorldNavigation(coastWalkSpace);
+    assert.equal(byId.has('l:290:350'), false, 'water off the southwest bank of Pitchwrack Strand');
+    assert.equal(byId.has('l:351:202'), false, 'dense pines above Stillfang Mere');
+    assert.equal(byId.has('l:347:208'), true, 'verge beside the Stillfang cartway');
     for (const [region, lastGarrison] of [[1, false], [2, false], [3, false], [4, false], [5, false], [5, true]] as const) {
         const admission = { level: 100, boat: true, secondDock: true, region, lastGarrison };
         const sectors = new Set(coastWalkSpace.chunks.map(chunk => chunk.sector)

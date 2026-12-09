@@ -20,6 +20,7 @@ import { cleanPetEncounterPointer, petEncounterActiveKey, petEncounterRequestKey
 import { cleanWorldExploreAuthorityReceipt, worldExploreAuthorityKey } from '../world/_explore-authority.js';
 import { caravanPetDiscovery } from '../festival/_caravan-pet.js';
 import { trackerTrailDiscovery } from '../sector/_tracker-trail.js';
+import { coastWhistleDiscovery } from '../coast/_whistle.js';
 import { showdownBusyIssue } from './_showdown-readiness.js';
 import { publishShowdownPresence, retireShowdownPresence } from './_showdown-presence.js';
 import { grantWildPet, rollWildPetLevel } from './_encounter.js';
@@ -131,7 +132,8 @@ async function settledDiscovery(playerName: string, token: string, character: Re
         && durable.outcome?.kind === 'external'
         && durable.outcome?.source === 'pet')
         || caravanPetDiscovery(character, encounter.caravanRunId, encounter.requestId)
-        || await trackerTrailDiscovery(playerName, encounter.trackerTrailId, encounter.requestId);
+        || await trackerTrailDiscovery(playerName, encounter.trackerTrailId, encounter.requestId)
+        || await coastWhistleDiscovery(playerName, encounter.coastWhistleId, encounter.requestId);
     return explored ? encounter : null;
 }
 

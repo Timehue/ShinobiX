@@ -6,14 +6,15 @@ import { QUEST_LINE_CATALOGUE, QUEST_LINES, QUEST_LINE_FIGHTS } from './_catalog
 import { COAST_BOSS_FORMS } from './_coast-boss-forms.js';
 import { COAST_ROUND_FIGHTS } from './_coast-rounds.js';
 import { COAST_TALE_FIGHTS } from './_coast-tales.js';
+import { FOLDED_CUT_FIGHTS, FOLDED_CUT_LINES } from './_coast-folded-cut.js';
 import { questStageFightIds } from './_types.js';
 
 const words = (text: string) => text.trim().split(/\s+/).length;
 
-test('every boss that ends one of the twenty quests takes a form, and nothing lesser does', () => {
+test('every boss that ends one of the twenty quests or The Folded Cut takes a form, and nothing lesser does', () => {
     const fights = QUEST_LINE_CATALOGUE.fights;
     const ending = new Set<string>();
-    for (const line of Object.values(QUEST_LINES)) {
+    for (const line of [...Object.values(QUEST_LINES), ...Object.values(FOLDED_CUT_LINES)]) {
         // The quest's own boss is its last `boss` step (the first quest has one more step after it).
         const last = line.stages.filter(stage => stage.kind === 'boss').at(-1);
         assert.ok(last, `${line.id} has a boss`);
@@ -26,6 +27,10 @@ test('every boss that ends one of the twenty quests takes a form, and nothing le
     }
     // A harder variant of the same person fights the same way.
     assert.equal(fights['quay-warden-watched'].forms, fights['quay-warden'].forms);
+    assert.equal(fights['seizure-inspection-gate'].forms, fights['seizure-captain'].forms);
+    // Kazoe is met again in The Folded Cut II, and fights as she did in The Uncounted II.
+    assert.equal(fights['ruin-copyist'].forms, fights['roll-keeper'].forms);
+    assert.equal(Object.values(FOLDED_CUT_FIGHTS).some(fight => fight.forms), false, 'the plain table carries no plan');
     // The fights on the way to a boss, the Rounds and the side tales stay as they were.
     for (const [id, fight] of Object.entries(fights)) {
         if (!fight.hold) assert.equal(fight.forms, undefined, `${id} has no Hold and must have no form`);

@@ -3,10 +3,14 @@ import { sectorArtKey } from './sector-geo';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 
 export type WorldPoint = { x: number; y: number };
-export type WorldChunk = WorldPoint & { sector: number; size: number; mask?: readonly string[]; floor?: string; biome?: string; name?: string; blockedMargin?: readonly WorldPoint[] };
+export type WorldChunk = WorldPoint & { sector: number; size: number; mask?: readonly string[]; floor?: string; biome?: string; name?: string; groundSamples?: readonly number[]; blockedMargin?: readonly WorldPoint[] };
 export type VersionedWorldSpace = ContinuousWorldSpace & { layoutVersion: string };
 export type WorldRoad = { a: SectorExit; b: SectorExit; points: WorldPoint[]; length: number };
-export type ContinuousWorldSpace = { chunks: WorldChunk[]; roads: WorldRoad[] };
+export type BorderPaintLayer = { imagePrefix: string; sheets: number[][] };
+export type WorldBorderBands = BorderPaintLayer & { tileSize: number; exits: string[]; layers?: BorderPaintLayer[] };
+/** Painted ground outside sector floors. Each row gives y, then pairs of [first x, exclusive end x]. */
+export type MarginGround = readonly (readonly number[])[];
+export type ContinuousWorldSpace = { chunks: WorldChunk[]; roads: WorldRoad[]; borderBands?: WorldBorderBands; marginGround?: MarginGround };
 const SIZE = 12;
 const SCALE = 4;
 const DELTA = { north: [0,-1], east: [1,0], south: [0,1], west: [-1,0] } as const;

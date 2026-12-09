@@ -1,3 +1,4 @@
+import { indexBorderSheets } from '../../../shared/coast-border-index';
 import { type ContinuousWorldSpace, type WorldChunk, type WorldPoint } from '../../../shared/continuous-world-space';
 import type { WorldNavigation } from '../../../shared/continuous-world-navigation';
 import { isWalkableTile, sectorWalkMask } from '../../../shared/sector-walk-mask';
@@ -68,12 +69,20 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const villages = coast ? [] : space.chunks.filter(chunk => sectorFloorLayout(chunk.sector)?.village);
     const villageIds = new Set(villages.map(v => v.sector));
     const roadRow = (sector: number) => villageIds.has(sector) ? 4 + sector : trailFor(sector);
-    const crossings = worldRoadCrossings(space.roads);
+    const approaches = sharedApproaches(space, terrain, coast);
+    const bands = space.borderBands, bandSize = bands?.tileSize ?? 16;
+    const borderIndex = indexBorderSheets(bands);
+    const loadedBands = new Set<NonNullable<ReturnType<typeof borderIndex.at>>>();
+    const groundSheetAt = borderIndex.at;
+    function paintedGroundAt(x: number, y: number) {
+        const sheet = groundSheetAt(x, y);
+        return !!sheet && usable(materials.get('/coast-map/' + sheet.image));
+    }
+    // The actor layer uses this same list to fade a walker beneath a visible bridge.
+    const crossings = worldRoadCrossings(space.roads).filter(c => !groundSheetAt(c.x, c.y));
     const villageCrossings = new Set(crossings.filter(crossing => !coast && space.chunks.some(chunk =>
         sectorFloorLayout(chunk.sector)?.village && crossing.x >= chunk.x - 2 && crossing.x <= chunk.x + 14
         && crossing.y >= chunk.y - 2 && crossing.y <= chunk.y + 14)));
-    const approaches = sharedApproaches(space, terrain, coast);
-    const approachArt = approachPaintings(space.roads);
     const finishedFloors = new Set<number>();
     // The painted world never moves, only the camera does. It is rastered once into
     // fixed world tiles, so a walking frame copies a few tiles instead of repainting
@@ -317,6 +326,10 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         return best;
     }
+    const bandExits = new Set(bands?.exits);
+    const bandRoads = roads.filter(road => bandExits.has(road.a.id) || bandExits.has(road.b.id));
+    const ordinaryRoads = roads.filter(road => !bandExits.has(road.a.id) && !bandExits.has(road.b.id));
+    const approachArt = approachPaintings(ordinaryRoads);
     const blockBiome = new Map<number, string>();
     const biomeNear = (x: number, y: number) => {
         const key = Math.floor(x / 4) * 4096 + Math.floor(y / 4);
@@ -408,7 +421,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 context.globalCompositeOperation = 'destination-in';
                 context.drawImage(fringe, 0, fringe.naturalWidth, maskSize, maskSize, 0, 0, size, size);
             } else if (!villageIds.has(sector)) {
-                result.skirt = blendWorldFloor(scene, layout, sector);
+                result.skirt = blendWorldFloor(scene, layout, sector, chunk.groundSamples);
             }
             if (ready) finishedFloors.add(sector); else finishedFloors.delete(sector);
             paintings.set(sector, result);
@@ -519,22 +532,40 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             }
             ctx.restore();
         }
-        for (const road of roads) {
-            if (road.left > right + 2 || road.right < left - 2 || road.top > bottom + 2 || road.bottom < top - 2) continue;
-            if (patterns) {
-                if (!road.brushes) {
-                    const a = roadRow(road.a.sector), b = roadRow(road.b.sector);
-                    road.brushes = surveyTrail(road, a, b, road.a.sector + road.b.sector, a >= 4, b >= 4);
+        function drawRoads(group: typeof roads) {
+            for (const road of group) {
+                if (road.left > right + 2 || road.right < left - 2 || road.top > bottom + 2 || road.bottom < top - 2) continue;
+                if (patterns) {
+                    if (!road.brushes) {
+                        const a = roadRow(road.a.sector), b = roadRow(road.b.sector);
+                        road.brushes = surveyTrail(road, a, b, road.a.sector + road.b.sector, a >= 4, b >= 4);
+                    }
+                    const grasses = road.brushes.grass.length ? material('/assets/harvesting/meadow-patch-fiber-v1.webp') : undefined;
+                    paintTrail(ctx, patterns, road.brushes, [paintings.get(road.a.sector)?.roads.get(road.a.id),
+                        paintings.get(road.b.sector)?.roads.get(road.b.id)], usable(grasses) ? grasses : undefined);
+                } else {
+                    ctx.beginPath(); road.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+                    ctx.lineWidth = .75; ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = '#897b6870'; ctx.stroke();
                 }
-                const grasses = road.brushes.grass.length ? material('/assets/harvesting/meadow-patch-fiber-v1.webp') : undefined;
-                paintTrail(ctx, patterns, road.brushes, [paintings.get(road.a.sector)?.roads.get(road.a.id),
-                    paintings.get(road.b.sector)?.roads.get(road.b.id)], usable(grasses) ? grasses : undefined);
-            }
-            else {
-                ctx.beginPath(); road.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-                ctx.lineWidth = .75; ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = '#897b6870'; ctx.stroke();
             }
         }
+        // The ordinary trail remains visible while the painting decodes. Neighbouring
+        // routes retain their own surface wherever they cross the edge of a band.
+        drawRoads(bandRoads);
+        if (coast) {
+            for (const tile of borderIndex.inBounds(left, top, right, bottom)) {
+                loadedBands.add(tile);
+                const image = material('/coast-map/' + tile.image);
+                if (usable(image)) {
+                    // The two neighbouring paintings share the same device pixel at fractional zoom.
+                    const x0 = Math.round(tile.x * tileScale), y0 = Math.round(tile.y * tileScale);
+                    ctx.drawImage(image, x0 / tileScale, y0 / tileScale,
+                        (Math.round((tile.x + tile.size) * tileScale) - x0) / tileScale,
+                        (Math.round((tile.y + tile.size) * tileScale) - y0) / tileScale);
+                }
+            }
+        }
+        drawRoads(ordinaryRoads);
         for (const scene of approachArt) {
             if (scene.x + 6 <= left || scene.x - 6 >= right || scene.y + 6 <= top || scene.y - 6 >= bottom) continue;
             const approach = material(`/sector-map/world-terrain/${scene.name}.webp`);
@@ -567,7 +598,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             && (x === c.x || x === c.x + 11 || y === c.y || y === c.y + 11));
         for (let y = Math.floor(top) - 2; y < bottom + 2; y++) for (let x = Math.floor(left) - 2; x < right + 2; x++) {
             const rim = rimAt(x, y);
-            if (!rim || replacesNativeRim(x+.5,y+.5)) continue;
+            if (!rim || replacesNativeRim(x + .5, y + .5) || paintedGroundAt(x + .5, y + .5)) continue;
             // The bridge and its rails already explain the missing side steps at the deck.
             if (crossings.some(c => Math.abs(c.x - x - .5) < 2 && Math.abs(c.y - y - .5) < 2)) continue;
             const biome = biomeNear(x + .5, y + .5), noise = hash(x, y);
@@ -583,7 +614,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 understory && biome === 'snow' ? 3 : variant, noise < .5);
         }
         visitForestRim(terrain, biomeNear, left, top, right, bottom, (x, y, size, variant) => {
-            if (replacesNativeRim(x,y) || blossomRoad?.replacesMouthConifer(x,y)) return;
+            if (paintedGroundAt(x, y) || replacesNativeRim(x,y) || blossomRoad?.replacesMouthConifer(x,y)) return;
             const trees = material('/sector-map/world-terrain/conifer-rim-v1.webp');
             if (!usable(trees)) return;
             const cell = trees.naturalWidth / 3;
@@ -616,6 +647,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // A low rock line where two walkable-looking strips touch without a step between them.
         for (const wall of drawnWalls) {
             if (wall.x < left - 1 || wall.x > right + 1 || wall.y < top - 1 || wall.y > bottom + 1) continue;
+            if (paintedGroundAt(wall.x, wall.y)) continue;
             const biome = biomeNear(wall.x, wall.y);
             const atlas = material('/sector-map/world-terrain/verge-v1.webp');
             if (!usable(atlas)) continue;
@@ -739,6 +771,20 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         // crosses into a new tile rather than every frame. This runs before any tile is
         // painted, so the tiles it lets go are the canvases the new ground reuses.
         if (tileKey(i0, j0) !== tileRange) {
+            if (coast) {
+                const lookahead = 6;
+                for (const sheet of borderIndex.inBounds(left - lookahead, top - lookahead, right + lookahead, bottom + lookahead)) {
+                    loadedBands.add(sheet);
+                    material('/coast-map/' + sheet.image);
+                }
+            }
+            // Keep nearby sheets for the next steps and release the decoded bitmaps behind us.
+            for (const tile of loadedBands) {
+                if (tile.x < right + bandSize && tile.x + tile.size > left - bandSize &&
+                    tile.y < bottom + bandSize && tile.y + tile.size > top - bandSize) continue;
+                materials.delete('/coast-map/' + tile.image);
+                loadedBands.delete(tile);
+            }
             tileRange = tileKey(i0, j0); canvasBudget = (Math.ceil(canvas.width / TILE) + 3) * (Math.ceil(canvas.height / TILE) + 3);
             for (const [key, tile] of tiles) if (tile.i < i0 - 1 || tile.i > i1 + 1 || tile.j < j0 - 1 || tile.j > j1 + 1) { tiles.delete(key); release(tile.surface); }
             while (spare.length && tiles.size + spare.length > canvasBudget) shrink(spare.pop()!);
@@ -755,7 +801,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         let behind = false;
         // The forest arrives as separate cutouts. A slow phone can spend its whole
         // copy budget before reaching a stale tile halfway across the clearing.
-        let needsFirstForestTile = currentSite?.contains(position.x,position.y)
+        let needsFirstForestTile = !!coast || currentSite?.contains(position.x,position.y)
             || landscapes.some(site => site.contains(position.x,position.y)) || !!blossomRoad?.foregroundAt(position.x,position.y);
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             let tile = tiles.get(tileKey(i, j));
@@ -768,6 +814,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             else if (tile.revision !== revision) behind = true;
             // A stationary camera already displays every unchanged opaque tile.
             if (copy) output.drawImage(tile.surface, i * TILE - originX, j * TILE - originY);
+        }
+        if (bands) {
+            const ready = !behind && usable(images.get(sector)) && [...loadedBands].every(sheet =>
+                sheet.x >= right || sheet.x + sheet.size <= left || sheet.y >= bottom || sheet.y + sheet.size <= top ||
+                usable(materials.get('/coast-map/' + sheet.image)));
+            const state = ready ? 'ready' : 'loading';
+            if (canvas.dataset.groundPaint !== state) canvas.dataset.groundPaint = state;
         }
         for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
             if (tiles.get(tileKey(i, j))?.revision === revision) continue;

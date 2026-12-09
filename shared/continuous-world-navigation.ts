@@ -3,7 +3,7 @@ import { tileNeighbors, walkableTiles } from './sector-walk-mask';
 import type { WorldPosition } from './world-position';
 import { frontierSteps, WORLD_FRONTIER_VERSION, type WorldFrontier } from './world-frontier';
 
-export type WorldNode = WorldPoint & { id: string; sector: number; tile?: number; road?: string; land?: true; neighbors: string[] };
+export type WorldNode = WorldPoint & { id: string; sector: number; tile?: number; road?: string; land?: true; offTrail?: boolean; neighbors: string[] };
 export type WorldNavigation = WorldFrontier & { nodes: WorldNode[]; byId: ReadonlyMap<string, WorldNode> };
 /** Graph rules owned by this file. `d1`: diagonal steps between grid cells. */
 const WORLD_STEP_VERSION = 'd1';
@@ -38,6 +38,7 @@ function* navigationSteps(space: ContinuousWorldSpace): Generator<void, WorldNav
         for (const tile of tiles) {
             const id = tileId(chunk.sector, tile);
             nodes.set(id, { id, sector: chunk.sector, tile, ...paintedTilePoint(chunk, tile),
+                offTrail: space.marginGround && chunk.mask?.[Math.floor(tile / chunk.size)]?.[tile % chunk.size] === '.',
                 neighbors: tileNeighbors(tile).filter(t => tiles.has(t)).map(t => tileId(chunk.sector, t)) });
         }
         yield;
@@ -124,7 +125,8 @@ export function worldRoute(nodes: ReadonlyMap<string, WorldNode>, from: string, 
         for (const neighbor of node.neighbors) {
             const next = nodes.get(neighbor)!;
             if (preferDirect && next.sector !== start.sector && next.sector !== goal.sector) continue;
-            const distance = cost.get(id)! + worldDistance(node, next) * (node.land || next.land ? 1.2 : 1);
+            const weight = node.offTrail || next.offTrail ? 1.6 : node.land || next.land ? 1.2 : 1;
+            const distance = cost.get(id)! + worldDistance(node, next) * weight;
             if (distance >= (cost.get(neighbor) ?? Infinity)) continue;
             cost.set(neighbor, distance); parent.set(neighbor, id);
             const entry = { id: neighbor, rank: distance + worldDistance(next, goal) };

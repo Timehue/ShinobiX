@@ -82,8 +82,14 @@ import type { WorldAiFightContext } from '../../shared/world-ai-fight.js';
 import { applyDungeonWardenSettlement } from '../dungeon/_ai-fight.js';
 import { recordWorldCrisisDefense } from '../world-crisis/_state.js';
 import { recordCoastGarrisonWin } from '../coast/_land.js';
+import { recordCoastRematchWin } from '../coast/_rematch.js';
+import { recordTideRunWin } from '../coast/_tide-run.js';
 import { recordCoastPatrolWin } from '../coast/_patrols.js';
+import { creditClanObjective, type ClanObjectiveCredit } from '../clan/_objective-credit.js';
+import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
 
+/** Garrison wins that fill clan objective bars per player per UTC day. */
+const COAST_GARRISON_OBJECTIVE_WINS_PER_DAY = 10;
 const HUNT_RECEIPT_TTL_SECONDS = 14 * 24 * 60 * 60;
 const genericAiFightActiveKey = (playerName: string) => `ai-fight-active:${playerName}`;
 
@@ -203,7 +209,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // contract claim is their reward authority, not generic AI farming.
         // A land-contest garrison fight on the coast scores for the clan and
         // pays no purse (api/coast/_land.ts), so it cannot be farmed for ryo.
-        const paysReward = aiFightPaysReward(outcome, sealedBattleKind) && !sealedRaidMissionId && sealedWorldContext?.kind !== 'coast-garrison';
+        // A rematch depot fight is the same: it takes a depot's mark and nothing more.
+        const paysReward = aiFightPaysReward(outcome, sealedBattleKind) && !sealedRaidMissionId
+            && sealedWorldContext?.kind !== 'coast-garrison' && sealedWorldContext?.kind !== 'coast-rematch'
+            && sealedWorldContext?.kind !== 'tide-run';
         const requestedDailyDate = utcDateKey();
         let dailyCounterKey = aiFightDailyCounterKey(playerName, requestedDailyDate);
         // The upgrade gear piece this settle granted, for the result card. Reset
@@ -527,6 +536,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // unreachable.
 
         let durableSideEffectError: unknown = null;
+        // Coast patrol and garrison wins fill clan objective bars; sent back for the reward line.
+        let clanObjectiveCredit: ClanObjectiveCredit | null = null;
         if (outcome === 'win' && !sealedRaidMissionId && settledUsageSession.terminalEvidence) {
             try {
                 await recordCircuitCombatVictory(playerName, settledUsageSession.createdAt, settledUsageSession.terminalEvidence.finishedAt);
@@ -683,10 +694,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         contestId: sealedWorldContext.sourceId,
                         proofId: aiFightToken,
                     });
+                    // Clan objective bars: a garrison fight counts like a raid
+                    // win, once per fight token and at most 10 a day. Never throws.
+                    clanObjectiveCredit = await creditClanObjective({ player: playerName, activity: 'raidWin', eventId: `coast-garrison:${aiFightToken}`, dailyLimit: { key: 'coast-garrison', max: COAST_GARRISON_OBJECTIVE_WINS_PER_DAY } });
+                    // Coast faction jobs: once per fight token. Never throws.
+                    await noteCoastJobActivity(playerName, 'garrison', `coast-garrison:${aiFightToken}`);
+                }
+                if (sealedWorldContext.kind === 'coast-rematch' && outcome === 'win') {
+                    // The depot's mark for the player's side, counted once per fight token.
+                    await recordCoastRematchWin({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken });
+                }
+                if (sealedWorldContext.kind === 'tide-run' && outcome === 'win') {
+                    // The chest moves for the player's side, counted once per fight token. Pays nothing.
+                    await recordTideRunWin({ playerName, sourceId: sealedWorldContext.sourceId, proofId: aiFightToken });
                 }
                 if (sealedWorldContext.kind === 'coast-patrol' && outcome === 'win') {
                     // Driven off for the day: the same patrol cannot be fought again until tomorrow.
                     await recordCoastPatrolWin(playerName, sealedWorldContext.sourceId);
+                    // Clan objective bars: a patrol driven off counts as a hunt,
+                    // once per fight token. Each patrol can only be beaten once a day.
+                    clanObjectiveCredit = await creditClanObjective({ player: playerName, activity: 'hunt', eventId: `coast-patrol:${aiFightToken}` });
+                    await noteCoastJobActivity(playerName, 'patrol', `coast-patrol:${aiFightToken}`);
                 }
                 if (sealedWorldContext.kind === 'bounty-hunter') {
                     await kv.set(worldAiBountyCooldownKey(playerName, sealedWorldContext.sourceId), {
@@ -767,6 +795,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             } : {}),
             ...(sealedWorldContext ? { worldContext: sealedWorldContext } : {}),
             ...(peeked?.encounter ? { encounter: peeked.encounter } : {}),
+            ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),
         });
     } catch (err) {
         console.error('[missions/report-ai-fight]', safeLogValue(err));

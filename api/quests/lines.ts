@@ -16,6 +16,7 @@ import { roomDutyAction } from './_room-duty.js';
 import { roomDuties, lastDutyOrder } from '../../shared/coast-room-duties.js';
 import { coastJob } from '../../shared/coast-work.js';
 import { coastSite } from '../../shared/coast-world.js';
+import { coastRematchSectorFor } from '../coast/_rematch.js';
 import type { QuestLinePlace } from './_types.js';
 import { questLineRyo } from './_catalog.js';
 import { questLineGearDrop } from './_gear.js';
@@ -39,6 +40,8 @@ import { questClaimSentence, questLineClientViews, questRecall, spoken } from '.
 import type { QuestSay } from './_types.js';
 import { QUEST_REFUSAL_SENTENCES } from './_refusals.js';
 import { announce } from '../_announce.js';
+import { applyCoastRoundsCredit } from './_coast-rounds-credit.js';
+import { COAST_FACTION_NAMES } from '../../shared/coast-factions.js';
 
 /** The quest that ends the Crossing War. Finishing it is announced to everyone. */
 const COAST_FINALE_QUEST = 'the-unmoored';
@@ -118,7 +121,7 @@ const ADMIN_ACTIONS = new Set(['inspect', 'reset']);
 const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 /** `wrote` is true when the save changed, so the reply carries the new character and version. */
-type Reply = { body: Record<string, unknown>; wrote: boolean; paid?: Record<string, number> };
+type Reply = { body: Record<string, unknown>; wrote: boolean; paid?: Record<string, number>; tideCoins?: { delta: number; balance: number }; questTideCoins?: { delta: number; balance: number } };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
     cors(res, req);
@@ -253,10 +256,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 wrote: changed,
             };
             if (!changed) return { ok: true, write: false, character, value: reply };
-            const next = decision.character ?? character;
+            let next = decision.character ?? character;
             if (action === 'claim' && decision.ok) {
+                // A quest's own Tide Coins (the engine paid them into `next`), logged apart from a Rounds credit.
+                const own = num(decision.body?.tideCoins);
+                if (own > 0) reply.questTideCoins = { delta: own, balance: num(next.tideCoins) };
+                // A Rounds tier credits the faction the player named (or their pledge): standing and
+                // Tide Coins, in this same write. Any other quest is untouched.
+                const rounds = applyCoastRoundsCredit(questId, next, body.faction);
+                if (rounds.credit) {
+                    next = rounds.character;
+                    reply.body.factionCredit = rounds.credit;
+                    reply.tideCoins = { delta: rounds.credit.tideCoins, balance: num(next.tideCoins) };
+                }
                 // The journal shows this as it is; the client words nothing itself.
                 reply.body.earned = questClaimSentence(reply.body);
+                if (rounds.credit) reply.body.earned = `${reply.body.earned} The ${COAST_FACTION_NAMES[rounds.credit.faction]} credit you with ${rounds.credit.standing} standing and ${rounds.credit.tideCoins} Tide Coins.`;
                 reply.paid = { ryo: num(next.ryo), fateShards: num(next.fateShards), boneCharms: num(next.boneCharms), auraStones: num(next.auraStones) };
             }
             return {
@@ -273,7 +288,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 : res.status(committed.status).json({ error: committed.error });
         }
 
-        const { body: out, paid, wrote } = committed.value;
+        const { body: out, paid, wrote, tideCoins, questTideCoins } = committed.value;
+        if (questTideCoins) {
+            await recordEconomyTxn({ txnId: `quest-line:${playerName}:${questId}:questTideCoins`, player: playerName, currency: 'tideCoins', delta: questTideCoins.delta, source: 'quest.tide-coins', balanceAfter: questTideCoins.balance });
+        }
+        if (action === 'list' && out.coast && typeof out.coast === 'object') {
+            // Where the clan's rematch depots stand, so the coast map can draw them (api/coast/_rematch.ts).
+            const clan = String((committed.character as { clan?: unknown } | undefined)?.clan ?? '').trim();
+            const rematchSector = clan ? await coastRematchSectorFor(clan).catch(() => null) : null;
+            if (rematchSector) (out.coast as Record<string, unknown>).rematchSector = rematchSector;
+        }
+        if (tideCoins) {
+            await recordEconomyTxn({ txnId: `quest-line:${playerName}:${questId}:tideCoins`, player: playerName, currency: 'tideCoins', delta: tideCoins.delta, source: 'quest.rounds', balanceAfter: tideCoins.balance });
+        }
         if (paid && questId === COAST_FINALE_QUEST) {
             // The one quest whose ending other players hear of, with what was asked of her. `paid` is set only by a
             // claim that really paid, and the receipt makes a retried request announce once.

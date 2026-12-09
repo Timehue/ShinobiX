@@ -53,6 +53,7 @@ import { runBattleLapseSweep } from './_battle-lapse-sweep.js';
 import { runPlayerRankedSettlementSweep } from './_player-ranked-settlement-sweep.js';
 import { settleDueSectorWars } from '../_sector-war-settle.js';
 import { runCoastLandTick } from '../coast/_landing.js';
+import { tickCoastHills } from '../coast/_hill.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
 import { runCurrencyLedgerSweep } from './_currency-ledger-sweep.js';
 import { sweepCatacombsRuns } from '../catacombs/_settle.js';
@@ -68,6 +69,9 @@ const CATACOMBS_SWEEP_TICK_MS = 60_000;
 // 03:00 daily pass left a finished war unflipped for up to a day.
 const SECTOR_WAR_SETTLE_TICK_MS = 5 * 60_000;
 const COAST_LAND_SETTLE_TICK_MS = 5 * 60_000;
+// King of the Hill scores from live world presence, which lives in this process.
+// The tick reads nothing when no match is open (api/coast/_hill.ts).
+const COAST_HILL_TICK_MS = 2_000;
 const BATTLE_LAPSE_TICK_MS = 10 * 60_000; // F08 backstop: fights nobody came back to
 // Player-ranked sagas nobody came back to finish (restart mid-saga, lost gate admission).
 const RANKED_SETTLEMENT_TICK_MS = 5 * 60_000;
@@ -135,6 +139,7 @@ let _clanBossPartySweepInterval: ReturnType<typeof setInterval> | null = null;
 let _territoryLifecycleInterval: ReturnType<typeof setInterval> | null = null;
 let _sectorWarSettleInterval: ReturnType<typeof setInterval> | null = null;
 let _coastLandSettleInterval: ReturnType<typeof setInterval> | null = null;
+let _coastHillInterval: ReturnType<typeof setInterval> | null = null;
 let _battleLapseInterval: ReturnType<typeof setInterval> | null = null;
 let _battleLapseBootTimeout: ReturnType<typeof setTimeout> | null = null;
 let _rankedSettlementInterval: ReturnType<typeof setInterval> | null = null;
@@ -835,6 +840,10 @@ export function startSnapshotCron(): void {
         _coastLandSettleInterval.unref?.();
         afterBoot(BOOT_SWEEP_STAGGER_MS.coastLand, () => void fireCoastLandSettlement());
     }
+    if (!_coastHillInterval) {
+        _coastHillInterval = setInterval(() => void tickCoastHills(), COAST_HILL_TICK_MS);
+        _coastHillInterval.unref?.();
+    }
     if (!_villageWarCatchUpInterval) {
         _villageWarCatchUpInterval = setInterval(() => void fireVillageWarDailyCatchUp(), VILLAGE_WAR_CATCHUP_TICK_MS);
         _villageWarCatchUpInterval.unref?.();
@@ -962,6 +971,7 @@ export function stopSnapshotCron(): void {
     if (_catacombsSweepInterval) { clearInterval(_catacombsSweepInterval); _catacombsSweepInterval = null; }
     if (_sectorWarSettleInterval) { clearInterval(_sectorWarSettleInterval); _sectorWarSettleInterval = null; }
     if (_coastLandSettleInterval) { clearInterval(_coastLandSettleInterval); _coastLandSettleInterval = null; }
+    if (_coastHillInterval) { clearInterval(_coastHillInterval); _coastHillInterval = null; }
     for (const timer of _bootSweepTimeouts.splice(0)) clearTimeout(timer);
     if (_villageWarCatchUpInterval) { clearInterval(_villageWarCatchUpInterval); _villageWarCatchUpInterval = null; }
     if (_villageWarCatchUpBootTimeout) { clearTimeout(_villageWarCatchUpBootTimeout); _villageWarCatchUpBootTimeout = null; }

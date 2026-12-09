@@ -61,6 +61,8 @@ export type QuestLinesList = {
         people?: { sector: number; tile: number; label: string; model: string; face: string; say: string }[];
         /** Where a quest can be taken or moved on: a sector, and the site in it when there is one. */
         places?: { sector: number; site?: string }[];
+        /** The sector where the player's clan has rematch depots standing (api/coast/_rematch.ts). */
+        rematchSector?: number;
     };
 };
 export type QuestActionReply = {
@@ -103,7 +105,7 @@ export function doCoastWork(player: string, questId: string, step: number, choic
     return post(player, { action: "work", questId, step, choice });
 }
 
-export function questLineAction(playerName: string, action: QuestAction, questId: string, extra: { optionKey?: string; stageKey?: string; clueKey?: string } = {}) {
+export function questLineAction(playerName: string, action: QuestAction, questId: string, extra: { optionKey?: string; stageKey?: string; clueKey?: string; faction?: string } = {}) {
     return post(playerName, { action, questId, ...extra });
 }
 
@@ -117,6 +119,7 @@ export function questRefusal(reply: QuestActionReply): string {
 export type CoastExit = { id: string; direction: "north" | "south" | "east" | "west"; tile: number; destinationSector: number; destinationTile: number };
 export type CoastSite = {
     id: string; name: string; role: string; verb: string; description: string;
+    requiresQuest?: string;
     approach: number; returnTile?: number; floors?: CoastFloor[]; footprint: number[]; sprite?: string; scene?: string;
     duty?: string;
     workshop?: import("../../../shared/coast-room-duties").RoomDuty;
@@ -158,6 +161,8 @@ export async function questSiteGather(body: { action: "start" | "resolve"; reque
     }
 }
 export type CoastSector = {
+    actorMask?: readonly string[];
+    foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     resources?: import('../../../shared/coast-resource-nodes').CoastResourceNode[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
 export type CoastWorld = {
     jobs?: readonly import("../../../shared/coast-work").CoastJob[];

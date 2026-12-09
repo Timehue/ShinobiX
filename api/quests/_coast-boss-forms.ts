@@ -2,8 +2,8 @@
  * The forms the coast's quest bosses take (owner, 2026-11-21: "make the bosses
  * have cool mechanics and transformations like the tower bosses").
  *
- * Every boss that ends one of the twenty quests changes once as its health
- * falls; the one the Unmoored answer to changes twice. The rules are the shared
+ * Every boss that ends one of the twenty quests, or The Folded Cut, changes
+ * once as its health falls; the one the Unmoored answer to changes twice. The rules are the shared
  * ones (shared/boss-transformations.ts, docs/boss-transformations.md): a short
  * cut-scene, then one mechanic the player has to answer. Plans are keyed by the
  * boss's cast id, so a harder variant of the same person (The Uncounted's
@@ -248,6 +248,16 @@ export const COAST_BOSS_FORMS: Readonly<Record<string, BossTransformationPlan>> 
         ],
         summary: 'Sekimori stops checking papers and takes {more} more damage, and raises the hammer that rings the toll bell.',
     }, 'Ringing the Toll', 'Every third round Sekimori swings for {charge} of your health. Deal {break} of the captain’s health first, or land a stun, and the swing breaks and leaves Sekimori staggered.')),
+
+    // ── The Folded Cut. Kazoe is met again in the Chronicle Ruin and fights as she did. ─
+    plan('seizure-captain', charge({
+        id: 'long-hook', formName: 'The Long Hook', aura: 'storm', speaker: 'Kagitori',
+        lines: [
+            'I’ve pulled crates off boats in a gale with this hook. A smuggler weighs less than a crate.',
+            'Everything that crosses my bar gets weighed. Let’s see what you weigh.',
+        ],
+        summary: 'Kagitori stops inspecting and takes {more} more damage, and draws the long hook back to drag you off your feet.',
+    }, 'Drawing the Hook', 'Every third round Kagitori draws the hook back for {charge} of your health. Deal {break} of the captain’s health first, or land a stun, and the hook catches nothing and leaves Kagitori staggered.')),
 
     // ── Raise the Clan Gate ─────────────────────────────────────────────────
     plan('plot-reeve', stance({

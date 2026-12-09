@@ -110,6 +110,18 @@ export function rollOwnedPetTrait(rarity: unknown, secureInt: SecureInt = random
     return pool[secureInt(0, pool.length)];
 }
 
+/**
+ * The ordinary trait a coast Trait Cord can carry from a parent
+ * (docs/coast-of-exiles-plan.md section 7). Guardian is a mythic-only trait,
+ * and an apex trait is never ordinary, so neither can be carried. Null when the
+ * parent has nothing the cord can carry. Checked before any roll, so a refusal
+ * never tells the player anything about the egg.
+ */
+export function traitCordCarries(parent: Record<string, unknown>): string | null {
+    const trait = parent.trait;
+    return typeof trait === 'string' && trait !== 'Guardian' && (NORMAL_TRAITS as readonly string[]).includes(trait) ? trait : null;
+}
+
 /** Bred offspring get one independent 0.5% apex roll. The 0.5% is total,
  * followed by an even one-of-three selection; it is not 0.5% per trait. */
 export function rollBredOwnedPetTrait(rarity: unknown, secureInt: SecureInt = randomInt): string {

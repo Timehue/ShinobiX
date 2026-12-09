@@ -4,21 +4,32 @@ import type { Pet } from '../../types/pet';
 import type { ShowdownReplayScript } from '../../../../shared/pet-showdown-contract';
 import { TOURNAMENT_LABELS, tournamentRules, tournamentEntryReady } from '../../../../shared/tournaments';
 import { activeCarriedPets } from '../../lib/entitlements';
+import { COAST_FACTION_NAMES, type CoastFaction } from '../../../../shared/coast-factions';
 import { fetchTowerPvpSession, submitTowerPvpActionWithLostResponseRetry, type TowerPvpMatch } from '../../lib/tower-pvp-api';
 import { setTowerPvpMatchId, setScreenFightActive } from '../../lib/screen-guards';
 import { tournamentRequest } from './client';
 import { useTournament, tournamentCountdown } from './useTournament';
 import './tournaments.css';
 const BattleTowerFight = lazy(() => import('../../screens/BattleTowerFight').then(m => ({ default: m.BattleTowerFight })));
+const CardClashDuelScreen = lazy(() => import('../../screens/ClanWarTileCardDuel').then(m => ({ default: m.CardClashDuelScreen })));
+/** A tile-card round is an ordinary Chronicle showdown bound to the bracket; it pays nothing. */
+const TOURNAMENT_CARD_CONFIG = {
+    stashKey: 'tournamentCardDuel.v1', endpoint: '/api/card-clash/match', title: 'Tournament · Tile-Card Duel', eventLabel: 'TOURNAMENT',
+    backScreen: 'arenaDistrict' as const, backLabel: 'Back to tournament', emptyTitle: 'No tournament duel', emptyNote: 'The duel could not be found. Return to the tournament board.',
+    emptyBackLabel: 'Back to tournament', awaitingNote: 'Waiting for your opponent to open the duel.', forfeitConfirm: 'Forfeit this round? Your opponent advances.',
+    doneNote: (won: boolean, draw: boolean) => draw ? 'A drawn duel. The bracket seed decides who advances.' : won ? 'You advance. The board updates in a moment.' : 'You are out of this bracket.',
+    autoJoin: true,
+};
 const PetShowdownReplay = lazy(() => import('../../components/PetShowdownReplay').then(m => ({ default: m.PetShowdownReplay })));
 export function TournamentPanel({ character, sharedImages, onVersionedCharacter, onFightStateChange }: {
     character: Character; sharedImages?: Record<string, string>; onVersionedCharacter: VersionedCharacterCommit; onFightStateChange?: (active: boolean) => void;
 }) {
     const [battle, setBattle] = useState<{ match: TowerPvpMatch; eventId: string; bracketId: string } | null>(null);
     const [script, setScript] = useState<ShowdownReplayScript | null>(null);
+    const [cardDuel, setCardDuel] = useState<string | null>(null);
     // The board poll and countdown pause while a battle or replay covers the
     // board; the hook refreshes the board the moment it is back.
-    const { data, error, busy, now, act, refresh } = useTournament(undefined, !battle && !script);
+    const { data, error, busy, now, act, refresh } = useTournament(undefined, !battle && !script && !cardDuel);
     const [partner, setPartner] = useState(''), [petIds, setPetIds] = useState<string[]>([]);
     const [opening, setOpening] = useState(false), [battleError, setBattleError] = useState('');
     const event = data?.event;
@@ -27,7 +38,7 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
     const mine = entry?.members.find(m => m.id === me);
     const myMatch = event?.matches.find(m => m.status !== 'done' && (m.a === entry?.id || m.b === entry?.id));
     const pets = activeCarriedPets<Pet>(character);
-    const fighting = battle !== null;
+    const fighting = battle !== null || cardDuel !== null;
     useEffect(() => {
         setScreenFightActive('arenaDistrict', fighting);
         onFightStateChange?.(fighting);
@@ -68,12 +79,15 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
         // No refresh here: clearing battle/script re-activates useTournament,
         // whose board poll restarts with an immediate refresh.
     };
+    if (cardDuel) return <Suspense fallback={<p>Loading the tile-card duel…</p>}><CardClashDuelScreen character={character} sharedImages={sharedImages}
+        config={TOURNAMENT_CARD_CONFIG} context={{ matchId: cardDuel }} setScreen={() => setCardDuel(null)}
+        onVersionedCharacter={(next, version) => onVersionedCharacter(next, version)} /></Suspense>;
     if (script) return <Suspense fallback={<p>Loading Colosseum replay…</p>}><PetShowdownReplay script={script} playerPets={pets} sharedImages={sharedImages} onExit={exit} exitLabel="Back to tournament" /></Suspense>;
     if (battle) return <Suspense fallback={<p>Loading tournament battle…</p>}><BattleTowerFight character={character} sharedImages={sharedImages}
         runId={battle.match.matchId} initialSession={battle.match.combat} stateFn={fetchTowerPvpSession}
         actionRetryFn={submitTowerPvpActionWithLostResponseRetry} settleFn={settle} settleOnAnyDone variant="team-pvp" pvpContextLabel="Tournament"
         onVersionedCharacter={onVersionedCharacter} onExit={exit} /></Suspense>;
-    const label = (id: string | null) => event?.entries.find(e => e.id === id)?.members.map(m => m.name).join(' + ') ?? 'Bye';
+    const label = (id: string | null) => event?.entries.find(e => e.id === id)?.members.map(m => COAST_FACTION_NAMES[m.faction as CoastFaction] ? `${m.name} (${COAST_FACTION_NAMES[m.faction as CoastFaction]})` : m.name).join(' + ') ?? 'Bye';
     return <section className="tournament-panel summary-box" aria-label="Tournaments">
         <header><span className="tournament-eyebrow">THE ARENA CHAMPIONSHIP</span><h3>{event?.name ?? 'Tournaments'}</h3><p>Sign up, get a random opponent, and fight your way through the bracket.</p></header>
         {(error || battleError) && <p role="alert">{error || battleError} <button onClick={() => { setBattleError(''); void refresh(); }}>Refresh</button></p>}
@@ -98,7 +112,9 @@ export function TournamentPanel({ character, sharedImages, onVersionedCharacter,
             {myMatch && <div className="tournament-entry"><strong>Your round {myMatch.round}: {label(myMatch.a)} vs {label(myMatch.b)}</strong>
                 <p>{myMatch.status === 'waiting' ? `Ready check: ${tournamentCountdown(myMatch.readyEndsAt - now)}` : `Round ends in ${tournamentCountdown(myMatch.endsAt - now)}`}</p>
                 {myMatch.status === 'waiting' && <><p>{myMatch.ready.length}/{event.mode === '2v2' ? 4 : 2} players ready. Finish other battles before readying.</p><button disabled={busy || now >= myMatch.readyEndsAt || myMatch.ready.includes(me)} onClick={() => void act({ action: 'ready', eventId: event.id, matchId: myMatch.id })}>{myMatch.ready.includes(me) ? 'Ready, waiting for opponents' : 'Ready for this round'}</button></>}
-                {myMatch.status === 'active' && <button disabled={opening} onClick={() => void openBattle(myMatch.id)}>Enter tournament match</button>}
+                {myMatch.status === 'active' && (event.mode === 'card'
+                    ? myMatch.cardMatchId && <button onClick={() => setCardDuel(myMatch.cardMatchId!)}>Open the tile-card duel</button>
+                    : <button disabled={opening} onClick={() => void openBattle(myMatch.id)}>Enter tournament match</button>)}
             </div>}
             {event.champion && <p className="tournament-winner">Champion · {label(event.champion)}</p>}
             {event.message && <p role="status">{event.message}</p>}

@@ -11,7 +11,11 @@ import type { OrdinaryPveEncounter } from './ordinary-pve-encounter.js';
 // contest on the coast (api/coast/_land.ts); its sourceId is the contest id, and
 // a win scores for the clan and pays nothing. 'coast-patrol' is one of the coast's
 // daily patrols or beasts (api/coast/_patrols.ts); its sourceId is the patrol id, and
-// it pays the ordinary purse. Keep comments out of the list itself: the
+// it pays the ordinary purse. 'coast-rematch' is a depot fight in a coast rematch
+// (api/coast/_rematch.ts); its sourceId is `<rematch id>:<depot>`, and a win takes
+// that depot's mark and pays nothing. 'tide-run' is a payroll chest fight in the
+// week's Tide Run (api/coast/_tide-run.ts); its sourceId is `tide-<week>:<side>:<step>`,
+// and a win moves the chest and pays nothing. Keep comments out of the list itself: the
 // runtime inventory test reads the kinds from this source by their quotes.
 export const WORLD_AI_FIGHT_KINDS = [
     'wanderer',
@@ -26,6 +30,8 @@ export const WORLD_AI_FIGHT_KINDS = [
     'quest-line',
     'coast-garrison',
     'coast-patrol',
+    'coast-rematch',
+    'tide-run',
 ] as const;
 
 export type WorldAiFightKind = typeof WORLD_AI_FIGHT_KINDS[number];

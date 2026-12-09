@@ -3,6 +3,7 @@ import test from 'node:test';
 import badges from '../../shared/coast-quest-badges.json';
 import { achievementRewardForIds, eligibleAchievementIds } from '../achievements/_catalog.js';
 import { COAST_TALE_LINES } from './_coast-tales.js';
+import { COAST_WARLORD_RUNS } from '../../shared/coast-warlord-trials.js';
 import { QUEST_LINE_CATALOGUE } from './_catalog.js';
 import { claimQuestLine, questLineViews, type QuestEngineDeps } from './_engine.js';
 import { emptyQuestLines, parseQuestLines } from './_record.js';
@@ -16,7 +17,9 @@ const quests = ['shuttered-boat', 'crossing-war-5', 'the-unmoored', 'boatwright-
 const matchingIds = ['crossing', 'crossing-war', 'finale', 'boatwright', 'uncounted', 'clan-gate', 'untamed', 'tales'].map(key => 'coast-' + key + '-v1');
 
 test('each coast quest badge belongs to its claim and uses the ordinary achievement reward', () => {
-    assert.deepEqual(badges.map(badge => badge.id).sort(), [...matchingIds].sort());
+    // The Warlord trials earn theirs with the trial title (api/coast/_warlord.ts), not at a quest claim.
+    const trialBadges = Object.values(COAST_WARLORD_RUNS).map(run => run.badge);
+    assert.deepEqual(badges.map(badge => badge.id).sort(), [...matchingIds, ...trialBadges].sort());
     for (const [index, id] of quests.entries()) {
         const expected = matchingIds[index];
         for (const ending of id === 'the-unmoored' ? ['open', 'closed'] : ['']) {

@@ -18,6 +18,7 @@ import { ERA_DEFS } from './_era-defs.js';
 import { ERA_CHAPTERS } from '../shared/era-chapters.js';
 import { SUNSCAR_TITLES } from '../shared/sunscar/prestige.js';
 import { ALL_QUEST_LINE_TITLES } from '../shared/quest-line-titles.js';
+import { COAST_WARLORD_TITLES } from '../shared/coast-warlord-trials.js';
 import { provenTitleFor, mythicTitleFor } from './_legacy-core.js';
 import { PLAY_GAMES_REWARD_TITLES } from '../shared/play-games-rewards.js';
 
@@ -130,10 +131,14 @@ export const KNOWN_EARNED_TITLES: ReadonlySet<string> = new Set([
     ...SUNSCAR_TITLES,
     ...PLAY_GAMES_REWARD_TITLES,
     ...ALL_QUEST_LINE_TITLES,
+    ...COAST_WARLORD_TITLES,
 ].map((t) => t.toLowerCase()));
 
-/** Quest-line titles, lowercased. Server-credited: see isServerCreditedTitle. */
-const QUEST_LINE_TITLE_SET: ReadonlySet<string> = new Set(ALL_QUEST_LINE_TITLES.map((t) => t.toLowerCase()));
+/**
+ * Quest-line titles and the Warlord trials' titles (api/coast/_warlord.ts),
+ * lowercased. Server-credited: see isServerCreditedTitle.
+ */
+const QUEST_LINE_TITLE_SET: ReadonlySet<string> = new Set([...ALL_QUEST_LINE_TITLES, ...COAST_WARLORD_TITLES].map((t) => t.toLowerCase()));
 
 /**
  * LEGACY titles demand the STRICT ownership source: stored

@@ -64,6 +64,7 @@ async function releaseClanBladeAndHost(slug: string, out: PermanentBanRelease): 
         if (!record || !patch) return;
         await kv.set(clanKey, { ...record, ...patch });
         if (patch.clanBlade) out.released.push(`clan-blade:${clanSlug}`);
+        if (patch.clanBlade2) out.released.push(`clan-blade-2:${clanSlug}`);
         if (patch.beastSeal) out.released.push(`clan-beast-host:${clanSlug}`);
     }, { failClosed: true });
 }
