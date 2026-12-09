@@ -67,6 +67,7 @@ import {
     type CoastExpeditionDeps,
     type CoastExpeditionRun,
 } from './_expedition.js';
+import { sealCoastWarlordForms } from './_warlord-forms.js';
 
 /** Reserved beside the Catacombs (9600+). Never in the public catalog. */
 export const COAST_EXPEDITION_FLOOR_ID = 9_700;
@@ -209,6 +210,8 @@ export function buildCoastExpeditionEncounter(input: {
     sealPveDifficultyBand(session, { mode: 'TOWER', scaleHp: false, scaleStats: false });
     session.catacombs = { runId: input.expeditionRunId, floor: 0, mobId: `coast-exp:${foe.key}` };
     session.coastExpedition = { runId: input.expeditionRunId, foeKey: foe.key };
+    // A Warlord boss changes as its health falls (_warlord-forms.ts); sealed after the tactics, so it gains no Tower signature.
+    sealCoastWarlordForms(session, foe.visual, foe.name);
     return session;
 }
 
