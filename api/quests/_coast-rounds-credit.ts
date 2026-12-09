@@ -16,7 +16,7 @@
 import { cleanCoastPledge, cleanCoastStanding, isCoastFaction, type CoastFaction } from '../../shared/coast-factions.js';
 import { COAST_ROUND_LINES } from './_coast-rounds.js';
 
-/** DRAFT (owner to confirm): Tide Coins and standing per point of a tier's weight. */
+/** Tide Coins and standing per point of a tier's weight. Owner-approved 2026-12-09. */
 export const COAST_ROUNDS_TIDE_COINS_PER_WEIGHT = 10;
 export const COAST_ROUNDS_STANDING_PER_WEIGHT = 5;
 

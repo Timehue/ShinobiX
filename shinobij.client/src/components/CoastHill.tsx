@@ -20,7 +20,7 @@ type Match = {
     points: Record<HillSide, number>; hill: { name: string; index: number } | null; holder: HillSide | null;
     winner?: HillSide | "draw"; harvest: "open" | "taken" | null;
 };
-type View = { clan: { name: string; canLead: boolean; members: string[] } | null; matches: Match[]; rule: { roster: number; deposit: { item: string; count: number } } };
+type View = { clan: { name: string; canLead: boolean; members: string[] } | null; matches: Match[]; rule: { roster: number; deposit: { items: Array<{ name: string; count: number }>; tideCoins: number } } };
 
 const OPEN = ["challenged", "scheduled", "live"];
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -86,13 +86,12 @@ export default function CoastHill({ character, commit }: { character: Character;
     if (!view.clan) return <section className="coast-record-part"><h3>King of the Hill</h3><p>King of the Hill is fought clan against clan. Join a clan to take part.</p></section>;
     const open = view.matches.find(match => OPEN.includes(match.status));
     const name = (side: HillSide, match: Match) => side === match.side ? `${match.clans[side]} (your clan)` : match.clans[side];
-    // `rule.deposit.item` is the item's id; the ledge yields Iron Sand.
-    const deposit = `${view.rule.deposit.count} Iron Sand`;
+    const deposit = [...view.rule.deposit.items.map(item => `${item.count} ${item.name}`), `${view.rule.deposit.tideCoins} Tide Coins`].join(", ");
     const scored = (match: Match) => match.points.challenger + match.points.defender > 0;
 
     return <section aria-label="King of the Hill" className="coast-record-part">
         <h3>King of the Hill</h3>
-        <p>{view.rule.roster} of your clan stand against {view.rule.roster} of theirs. One of the {HILLS.length} hills is active at a time, for {minutes(HILL_ACTIVE_MS)} minutes each. Stand on it alone for {seconds(HILL_CAPTURE_MS)} seconds to take it, then hold it to score a point every {seconds(HILL_POINT_MS)} seconds. The first clan to {HILL_WIN_POINTS} wins. Otherwise the higher score after {minutes(HILL_MATCH_MS)} minutes wins. The winners take the first harvest of the High Sill iron ledge.</p>
+        <p>{view.rule.roster} of your clan stand against {view.rule.roster} of theirs. One of the {HILLS.length} hills is active at a time, for {minutes(HILL_ACTIVE_MS)} minutes each. Stand on it alone for {seconds(HILL_CAPTURE_MS)} seconds to take it, then hold it to score a point every {seconds(HILL_POINT_MS)} seconds. The first clan to {HILL_WIN_POINTS} wins. Otherwise the higher score after {minutes(HILL_MATCH_MS)} minutes wins. The winners take the first harvest of the High Sill iron ledge: {deposit}. It pays each player once a day.</p>
         {note && <p role="status">{note}</p>}
         {view.matches.map(match => <div key={match.id} className="coast-room-duty">
             <h4>{name("challenger", match)} against {name("defender", match)}</h4>
@@ -112,7 +111,7 @@ export default function CoastHill({ character, commit }: { character: Character;
                 <p className="hint">Named: {match.rosters.challenger.join(", ")} against {match.rosters.defender.join(", ")}.</p>}
             {match.harvest === "open" && <>
                 <p className="hint">Stand at the High Sill iron ledge to take your harvest.</p>
-                <button type="button" disabled={busy} onClick={() => void act({ action: "harvest", id: match.id }, `You took ${deposit} from the ledge.`)}>Take the first harvest ({deposit})</button>
+                <button type="button" disabled={busy} onClick={() => void act({ action: "harvest", id: match.id }, `You took ${deposit} from the ledge.`)}>Take the first harvest</button>
             </>}
             {match.harvest === "taken" && <p className="hint">You took your harvest.</p>}
             {view.clan!.canLead && match.status === "challenged" && match.side === "defender" && <>

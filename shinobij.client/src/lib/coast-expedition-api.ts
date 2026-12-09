@@ -12,6 +12,8 @@ export type CoastExpeditionRunView = {
     end: "banked" | "lost" | "expired" | "forfeit" | null;
     stage: CoastExpeditionStage;
     route: string | null;
+    /** Which fight of the act comes next, from 0. */
+    fightIndex: number;
     level: number;
     infamy: number;
     infamyIds: string[];

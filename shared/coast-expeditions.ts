@@ -194,7 +194,7 @@ export const RELAY_FORD: CoastExpeditionDef = {
 /**
  * The other four (plan 9, Phase 5). Each gate was painted in Wave 3 with three
  * act floors. Hagino's travelling shop goes with every expedition. Counts, shares
- * and Spoils owner-approved 2026-12-07; the champions' names are still DRAFT.
+ * and Spoils owner-approved 2026-12-07; the champions' names 2026-12-09.
  */
 export const EMPTIED_GARRISON: CoastExpeditionDef = {
     id: 'emptied-garrison',

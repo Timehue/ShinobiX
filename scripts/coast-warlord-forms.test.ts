@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCoastExpeditionEncounter } from './_expedition-fight.js';
-import { COAST_WARLORD_FORMS } from './_warlord-forms.js';
-import { validateBossTransformationPlan } from '../../shared/boss-transformations.js';
-import { COAST_EXPEDITIONS, type CoastExpeditionFoe, type CoastInfamyId } from '../../shared/coast-expeditions.js';
-import { COAST_WARLORD_RUNS } from '../../shared/coast-warlord-trials.js';
-import { storySquad } from '../../scripts/tower-story-balance-sim.js';
+import { buildCoastExpeditionEncounter } from '../api/coast/_expedition-fight.js';
+import { COAST_WARLORD_FORMS } from '../api/coast/_warlord-forms.js';
+import { validateBossTransformationPlan } from '../shared/boss-transformations.js';
+import { COAST_EXPEDITIONS, type CoastExpeditionFoe, type CoastInfamyId } from '../shared/coast-expeditions.js';
+import { COAST_WARLORD_RUNS } from '../shared/coast-warlord-trials.js';
+import { storySquad } from './tower-story-balance-sim.js';
 
 const build = (foe: CoastExpeditionFoe, infamyIds: CoastInfamyId[] = []) => buildCoastExpeditionEncounter({
     foe, expeditionName: 'Trial', stageTitle: foe.name, level: 100, infamyIds, boons: [], expeditionRunId: 'forms',

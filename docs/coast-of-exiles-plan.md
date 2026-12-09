@@ -20,6 +20,8 @@ Every number in this plan is a first decision by Claude and can be changed by th
 
 **Owner rulings 2026-12-07:** the specialty goods' prices and limits (Fate Cord and Trait Cord 120 Tide Coins, 2 a week; Tracked Whistle 90, 3 a week), the coast wild-pet table and the expedition numbers (Infamy costs, Spoils, boons, shop prices, the 1,000 Tide Coin bank cap) are approved as drafted. In an expedition party every member's daily run counts. The champions' names and the faction job pay are still DRAFT.
 
+**Owner rulings 2026-12-09:** champion names, trial boss names and titles, job pay (40 Tide Coins, 15 standing), clan lead pay (60/20), Rounds credit, the Standing Record's 50, the rematch depot numbers and The Folded Cut (Kakeya's name included) are approved as drafted. Job sizes about doubled (10 explores, 6 gathers, 2 patrols, 3 garrison wins, 10 materials). King of the Hill pays 12 iron sand, 8 binding fiber, 8 heartwood bark, 4 rime crystal and 120 Tide Coins, once a day per player. Each trial badge pays 2,000 ryo once. Still DRAFT: party health scaling, boss strength and the Warlord forms.
+
 ## 2. What already exists and gets reused
 
 | Deck idea | What we already have | Where |

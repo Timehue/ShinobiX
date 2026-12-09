@@ -35,7 +35,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         else if (action === 'harvest') {
             const harvested = await harvestCoastHillDeposit(caller.slug, input.id);
             result = harvested;
-            if (harvested.ok) extra = { itemId: harvested.itemId, count: harvested.count, character: harvested.character, _saveVersion: harvested._saveVersion };
+            if (harvested.ok) extra = { items: harvested.items, tideCoins: harvested.tideCoins, character: harvested.character, _saveVersion: harvested._saveVersion };
         } else if (!reading) return res.status(400).json({ error: 'Unknown action.', errorCode: 'invalid-action' });
         if (!result.ok) return res.status(result.status).json({ error: result.error, errorCode: result.code });
         return res.status(200).json({ ok: true, hill: await coastHillView(caller.slug), ...extra });

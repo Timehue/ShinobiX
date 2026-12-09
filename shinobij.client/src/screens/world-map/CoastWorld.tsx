@@ -597,7 +597,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />
                         </Suspense> : view === "expedition" && EXPEDITION_AT[site.id] ? <Suspense fallback={<div className="coast-site-body"><p role="status">Asking the keeper…</p></div>}>
-                            <CoastExpedition character={character} sharedImages={sharedImages} expedition={EXPEDITION_AT[site.id]} leave={() => setView("entry")} onFight={setSiteFight} />
+                            <CoastExpedition character={character} sharedImages={sharedImages} floors={site.floors} avatar={avatar} expedition={EXPEDITION_AT[site.id]} leave={() => setView("entry")} onFight={setSiteFight} />
                         </Suspense> : view === "tide" && tideRunSectorAt(site.id) !== undefined ? <div className="coast-site-body"><Suspense fallback={<p role="status">Reading the tide…</p>}>
                             <p className="coast-world-eyebrow">{site.name}</p>
                             <CoastTideRun playerName={character.name} level={character.level ?? 1} sector={tideRunSectorAt(site.id)} />

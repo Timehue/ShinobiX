@@ -94,8 +94,13 @@ test('a challenge is answered, starts ten minutes later and is scored from where
     assert.equal((took as { replayed: boolean }).replayed, false);
     const again = await hill.harvestCoastHillDeposit('rc1', id, row.endedAt! + 2, ledge);
     assert.equal((again as { replayed: boolean }).replayed, true, 'a second harvest is the first one again');
-    const save = await kv.get<{ character: { itemStacks?: Array<{ itemId: string; count?: number }>; inventory?: unknown[] } }>('save:rc1');
-    assert.ok(JSON.stringify(save).includes(rules.HILL_DEPOSIT_ITEM));
+    const save = await kv.get<{ character: { tideCoins?: number } }>('save:rc1');
+    for (const { itemId } of rules.HILL_DEPOSIT_ITEMS) assert.ok(JSON.stringify(save).includes(itemId), itemId);
+    assert.equal(save!.character.tideCoins, rules.HILL_DEPOSIT_TIDE_COINS, 'paid once, however often it is asked');
+    // A second match the same day pays nothing more: the ledge pays a player once a day.
+    const row2 = { ...(await kv.get<Record<string, unknown>>(hill.coastHillKey(id)))!, id: `${id}-b`, harvested: [] };
+    await kv.set(hill.coastHillKey(`${id}-b`), row2);
+    assert.equal((await hill.harvestCoastHillDeposit('rc1', `${id}-b`, row.endedAt! + 2, ledge) as { code?: string }).code, 'daily-paid');
     // The save keeps only so many receipts. Once this one rolls off, the match row still refuses a second harvest.
     const stored = await kv.get<{ _saveVersion: number; character: Record<string, unknown> }>('save:rc1');
     await kv.set('save:rc1', { ...stored!, character: { ...stored!.character, serverSettlementReceipts: [] } });

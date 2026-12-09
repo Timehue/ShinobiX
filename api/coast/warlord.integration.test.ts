@@ -67,6 +67,7 @@ test('the trials open on five stamps, each clear writes its title once, and thre
     assert.deepEqual(save!.character.serverTitles, [trials.SHATTERED_STANDARD.title]);
     assert.deepEqual(save!.character.earnedTitles, [trials.SHATTERED_STANDARD.title]);
     assert.deepEqual((save!.character as { coastBadges?: string[] }).coastBadges, [trials.SHATTERED_STANDARD.badge]);
+    assert.equal((save!.character as { ryo?: number }).ryo, trials.COAST_TRIAL_CLEAR_RYO, 'the first clear pays its ryo once');
 
     // A lost run records nothing.
     await payCoastExpMember({ ...(won('nameless-hunt', 'cexp-t3') as object), beaten: [] } as never, slug);

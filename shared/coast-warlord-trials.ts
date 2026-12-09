@@ -15,12 +15,14 @@
  * clear is recorded on the Warlord row (api/coast/_warlord.ts) so they can be
  * given to everyone who has already earned them once the art is admitted.
  *
- * DRAFT, Claude's first decisions: every name and number below. The four bosses
+ * Names and titles owner-approved 2026-12-09. The strength numbers are DRAFT. The four bosses
  * fight with existing kits and are drawn with existing sprites until their
  * portraits and battle sprites are painted.
  */
 import type { CoastExpeditionDef, CoastExpeditionFoe } from './coast-expeditions.js';
 
+/** Paid once with a trial's badge, on its first clear (owner 2026-12-09). The Throne pays none. */
+export const COAST_TRIAL_CLEAR_RYO = 2_000;
 /** Trials are fought at the coast's ceiling. */
 export const COAST_TRIAL_LEVEL = 100;
 
