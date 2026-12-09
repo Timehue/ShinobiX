@@ -4,8 +4,8 @@
  * the shared ones (shared/boss-transformations.ts). The Throne's champion
  * changes twice, the three trial bosses once.
  *
- * No form has its own portrait or battle sprite: the client paints the aura
- * over the boss's art. Keyed by the champion's sprite, which is what tells one
+ * Each form has its own painted portrait and battle sprite
+ * (public/coast/bosses/forms), shown with its aura. Keyed by the champion's sprite, which is what tells one
  * Warlord boss from another when a fight is built.
  *
  * A plan is sealed into the fight's session, so editing a number here never
@@ -43,12 +43,15 @@ const strike = (name: string, windUp: string, noun: string): NonNullable<BossTra
     tell: strikeTell(windUp, STRIKE_BREAK_PCT, noun),
 });
 
+const art = (name: string) => ({ portrait: `/coast/bosses/forms/${name}.webp`, sprite: `/coast/bosses/forms/${name}-idle.webp` });
+
 export const COAST_WARLORD_FORMS: Readonly<Record<string, BossTransformationPlan>> = {
     'coast-boss-shattered-standard': {
         id: 'coast-trial-shattered-standard',
         lethalGuard: false,
         phases: [{
             id: 'raised-standard', atHpPct: 50, formName: 'Standard Raised', aura: 'obsidian',
+            ...art('coast-boss-shattered-standard-raised-standard'),
             cutscene: { speaker: 'The Iron Marshal', lines: ['You have broken my line. You have not broken what it stood for.', 'Come and take the standard from my own hands.'] },
             summary: 'The Marshal plants the standard. He hits 40% harder, takes 20% less damage and gathers an advance the party can break.',
             damageMult: 1.4, damageTakenMult: 0.8,
@@ -60,6 +63,7 @@ export const COAST_WARLORD_FORMS: Readonly<Record<string, BossTransformationPlan
         lethalGuard: false,
         phases: [{
             id: 'bell-answered', atHpPct: 50, formName: 'The Bell Answers', aura: 'moon',
+            ...art('coast-boss-nameless-hunt-bell-answered'),
             cutscene: { speaker: 'The Phantom Fang', lines: ['Hear that? It rang your name a second time.'] },
             summary: 'The Fang hits 40% harder and gathers a pouncing strike the party can break.',
             damageMult: 1.4,
@@ -71,6 +75,7 @@ export const COAST_WARLORD_FORMS: Readonly<Record<string, BossTransformationPlan
         lethalGuard: false,
         phases: [{
             id: 'sworn-dusk', atHpPct: 50, formName: 'Sworn to Dusk', aura: 'eclipse',
+            ...art('coast-boss-black-covenant-sworn-dusk'),
             cutscene: { speaker: 'The Dusk Arbiter', lines: ['The oath was sworn with or without you.', 'Now it collects.'] },
             summary: 'The Arbiter recovers 15% of its health, hits 40% harder and gathers a judgment the party can break.',
             healPct: 15, damageMult: 1.4,
@@ -82,12 +87,14 @@ export const COAST_WARLORD_FORMS: Readonly<Record<string, BossTransformationPlan
         lethalGuard: false,
         phases: [{
             id: 'throne-guard', atHpPct: 66, formName: 'Guard of the Throne', aura: 'storm',
+            ...art('coast-boss-throne-of-exiles-throne-guard'),
             cutscene: { speaker: 'The Warlord\'s Champion', lines: ['No exile has stood this long before the throne.'] },
             summary: 'The Champion hits 40% harder, takes 20% less damage and gathers a sweep the party can break.',
             damageMult: 1.4, damageTakenMult: 0.8,
             mechanic: strike('Throne Sweep', 'The Champion draws back for a full round, then sweeps every shinobi', 'sweep'),
         }, {
             id: 'last-champion', atHpPct: 33, formName: 'Last Champion', aura: 'tempest',
+            ...art('coast-boss-throne-of-exiles-last-champion'),
             cutscene: { speaker: 'The Warlord\'s Champion', lines: ['Then I stop guarding it.', 'I will bury you in front of it.'] },
             summary: 'The Champion drops its guard, hits 40% harder and gathers a strike the party can break.',
             damageMult: 1.4,

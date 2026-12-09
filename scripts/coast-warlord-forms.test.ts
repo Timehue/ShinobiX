@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { startRound, applyAction, endTurn, pickAiAction } from '../api/towers/_engine.js';
 import { activeActor } from '../api/towers/_tower-session.js';
 import { maxedSquad } from './maxed-fighter-fixture.js';
@@ -85,4 +86,18 @@ test('a Warlord boss is sealed to the size of the party it meets', () => {
             }
         }
     }
+});
+
+test('every Warlord form has its own painted portrait and battle sprite', () => {
+    const seen = new Set<string>();
+    for (const def of Object.values(COAST_WARLORD_RUNS)) {
+        for (const phase of COAST_WARLORD_FORMS[def.champion.visual]!.phases) {
+            for (const path of [phase.portrait, phase.sprite]) {
+                assert.ok(path?.startsWith(`/coast/bosses/forms/${def.champion.visual}-${phase.id}`), `${def.id} ${phase.id}`);
+                assert.ok(existsSync(new URL(`../shinobij.client/public${path}`, import.meta.url)), `${path} is painted`);
+                seen.add(path!);
+            }
+        }
+    }
+    assert.equal(seen.size, 10);
 });
