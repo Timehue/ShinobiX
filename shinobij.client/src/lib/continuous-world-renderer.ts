@@ -53,8 +53,8 @@ export function cameraLean(boxes: LeanBox[], across: number, down: number) {
 
 /** Nearby-only painted terrain. No simulation, authority, timers or DOM HUD live here. */
 export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: ContinuousWorldSpace,
-    navigation: Pick<WorldNavigation, 'terrain' | 'walls'> = { terrain: { kind: () => 0 }, walls: [] }, hosts?: WorldFigureHosts) {
-    const { terrain, walls } = navigation;
+    navigation: Pick<WorldNavigation, 'terrain' | 'walls'> & Partial<Pick<WorldNavigation, 'boundaries'>> = { terrain: { kind: () => 0 }, walls: [] }, hosts?: WorldFigureHosts) {
+    const { terrain, walls, boundaries = [] } = navigation;
     const output = canvas.getContext('2d')!;
     type FloorImage=HTMLImageElement&{floorSource:string;failedRevision?:number};
     const images = new Map<number, FloorImage>(), pending=new Map<number,FloorImage>(), ground = new Map<string, HTMLCanvasElement>();
@@ -618,6 +618,24 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         for(const border of otherBorders) border.ground(ctx,left,top,right,bottom);
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const { chunk, art } of floors) ctx.drawImage(art.scene, chunk.x, chunk.y, 12, 12);
+        // Raster the crossing dots into the ground cache, beneath scenery and walkers.
+        ctx.save();
+        ctx.beginPath();
+        for (const edge of boundaries) {
+            if (edge.x + .5 < left || edge.x - .5 > right || edge.y + .5 < top || edge.y - .5 > bottom) continue;
+            for (const offset of [-.375, -.125, .125, .375]) {
+                const x = edge.x + (edge.horizontal ? offset : 0);
+                const y = edge.y + (edge.horizontal ? 0 : offset);
+                ctx.moveTo(x + .032, y);
+                ctx.arc(x, y, .032, 0, Math.PI * 2);
+            }
+        }
+        ctx.lineWidth = .019;
+        ctx.strokeStyle = 'rgba(52, 40, 31, .80)';
+        ctx.fillStyle = 'rgba(252, 236, 195, .86)';
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
         const rimAt = terrainRim(terrain, visible, !!coast);
         const borderCell = (x: number, y: number) => visible.some(c => x >= c.x && x < c.x + 12 && y >= c.y && y < c.y + 12
             && (x === c.x || x === c.x + 11 || y === c.y || y === c.y + 11));
