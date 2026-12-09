@@ -116,6 +116,109 @@ class ArmFitTest(unittest.TestCase):
         self.assertTrue(np.all(moved <= np.array(player_finish.HANG_INWARD) * length + 1e-9))
 
 
+def degrees(chain):
+    delta = np.diff(np.asarray(chain, float), axis=0)
+    return [np.degrees(np.arctan2(d[0], d[1])) for d in delta]
+
+
+def rotated(chain, upper, fore):
+    """The same arm with its upper arm and forearm turned by extra degrees (a swing)."""
+    chain = np.asarray(chain, float)
+    angles, lengths = degrees(chain), np.linalg.norm(np.diff(chain, axis=0), axis=1)
+    out = [chain[0]]
+    for angle, length in zip((angles[0] + upper, angles[1] + upper + fore), lengths):
+        out.append(out[-1] + length * np.array([np.sin(np.radians(angle)), np.cos(np.radians(angle))]))
+    return np.array(out)
+
+
+def kinked(index=0):
+    """The template's rest arm seen from the front: upper arm 30 degrees out, forearm back to 5."""
+    side = -1 if index == 0 else 1
+    return rotated(np.array([[side * 70., 200.], [side * 70., 280.], [side * 70., 360.]]), side * 30., -side * 25.)
+
+
+class PoseRenderer:
+    """Stands in for the sprite renderer: drawing a pose sends each arm's chain through hung_chain."""
+
+    def __init__(self, rest_chains):
+        self.rest = "rest"
+        self.cast = {"avatar": [{"body": body_part(), "arm0": arm_part(), "arm1": arm_part()} for _ in range(8)]}
+        self.rest_chains, self.drawn = rest_chains, []
+
+    def render(self, name, view, pose, *args, **kwargs):
+        chains = self.rest_chains[view] if pose == "rest" else pose
+        self.drawn.append([player_finish.hung_chain(self.cast[name][view]["arm" + str(i)], chains[i]) for i in (0, 1)])
+        return self.drawn[-1]
+
+
+def hung_renderer():
+    rests = [[kinked(0), kinked(1)] for _ in range(8)]
+    renderer = PoseRenderer(rests)
+    player_finish.fit_arms(renderer, "avatar", {"archetype": "male-coat"})
+    return renderer, rests
+
+
+class ArmHangTest(unittest.TestCase):
+    def test_unmarked_parts_are_untouched(self):
+        chain = kinked()
+        self.assertIs(player_finish.hung_chain({"texture": None}, chain), chain)
+
+    def test_a_standing_arm_hangs_at_the_reference_angles_in_every_view(self):
+        renderer, rests = hung_renderer()
+        for view in range(8):
+            drawn = renderer.render("avatar", view, "rest")
+            for index in (0, 1):
+                np.testing.assert_allclose(degrees(drawn[index]), player_finish._hang_target(view, index), atol=1e-6)
+                # The reach is kept (the hang above trims a front view's segments by a few percent).
+                np.testing.assert_allclose(np.linalg.norm(np.diff(drawn[index], axis=0), axis=1).sum(),
+                                           np.linalg.norm(np.diff(rests[view][index], axis=0), axis=1).sum()
+                                           * player_finish.ARM_REACH, rtol=.03)
+                # The shoulder never moves sideways and settles by under 1% of the arm (HANG_DROP).
+                self.assertEqual(drawn[index][0][0], rests[view][index][0][0])
+                self.assertLess(abs(drawn[index][0][1] - rests[view][index][0][1]), .01 * 170)
+
+    def test_the_front_view_opens_out_from_the_elbow_and_the_side_view_hangs_down(self):
+        renderer, _ = hung_renderer()
+        front = renderer.render("avatar", 0, "rest")
+        upper, fore = degrees(front[0])
+        self.assertLess(fore, upper)  # arm 0 opens further out (negative x) below the elbow
+        self.assertLess(abs(upper), 30 - 15)
+        side = renderer.render("avatar", 2, "rest")
+        upper, fore = degrees(side[0])
+        self.assertLess(abs(upper), 5)
+        self.assertLess(abs(fore), 12)
+
+    def test_a_walking_swing_is_kept_on_top_of_the_new_hang(self):
+        renderer, rests = hung_renderer()
+        standing = renderer.render("avatar", 2, "rest")
+        for swing in (12., -12.):
+            swung = [rotated(rests[2][i], swing, 4.) for i in (0, 1)]
+            drawn = renderer.render("avatar", 2, swung)
+            for index in (0, 1):
+                # The swing, measured from the new standing pose, is close to the one asked for (a
+                # swinging arm hangs a little less straight, so it takes slightly less correction).
+                moved = np.subtract(degrees(drawn[index]), degrees(standing[index]))
+                np.testing.assert_allclose(moved, [swing, swing + 4.], atol=4.)
+
+    def test_a_bent_running_arm_keeps_its_pump(self):
+        renderer, rests = hung_renderer()
+        pumped = [rotated(rests[2][i], -60., -80.) for i in (0, 1)]
+        for index in (0, 1):
+            reached = pumped[index].copy()
+            reached[1:] = reached[0] + np.cumsum(np.diff(pumped[index], axis=0) * player_finish.ARM_REACH, axis=0)
+            drawn = renderer.render("avatar", 2, pumped)[index]
+            self.assertLess(np.max(np.abs(np.subtract(degrees(drawn), degrees(player_finish.fitted_chain(
+                renderer.cast["avatar"][2]["arm" + str(index)], pumped[index]))))), 3.)
+
+    def test_stocky_builds_are_not_wrapped_or_re_hung(self):
+        renderer = PoseRenderer([[kinked(0), kinked(1)] for _ in range(8)])
+        plain = renderer.render
+        player_finish.fit_arms(renderer, "avatar", {"archetype": "stocky-biped"})
+        self.assertEqual(renderer.render, plain)
+        drawn = renderer.render("avatar", 0, "rest")
+        np.testing.assert_allclose(drawn[0], kinked(0))
+
+
 def leg_pose(knee_y, side="r"):
     """Hip above the ankle with the knee pushed toward +y (backward when y > 0 here)."""
     pose = {"thigh_l": [0., 0., 1.], "calf_l": [0., -.05, .5], "foot_l": [0., 0., 0.],
@@ -321,9 +424,11 @@ class ReleaseSourcesTest(unittest.TestCase):
     def test_the_patch_edits_only_the_arm_hook_the_renderers_and_the_delivery(self):
         diff = (FINISH / "movement.patch").read_text(encoding="utf-8")
         targets = [line[6:] for line in diff.splitlines() if line.startswith("+++ b/")]
-        self.assertEqual(targets, [".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_brake_pages.py",
+        self.assertEqual(targets, [".ci-evidence/avatar-model/target-style-locomotion-v2/articulated_torso.py",
+                                   ".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_brake_pages.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/audit_upload_pivots.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/continuous_arm_depth.py",
+                                   ".ci-evidence/avatar-model/target-style-locomotion-v2/make_masked_avatar.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/paired_shoulder_drive.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/render_fitted_roster.py",
                                    ".ci-evidence/avatar-model/target-style-locomotion-v2/render_upload_pivots.py",

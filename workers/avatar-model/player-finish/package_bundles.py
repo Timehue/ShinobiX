@@ -1,8 +1,10 @@
 """Build the player-finish movement release from the stocky release and the reviewed source diff.
 
-The intake archive does not change. The movement archive gains `player_finish.py` and the
-edits in `movement.patch` (arm hang and reach, the painted-part repaint, the running pump, forward
-knees, 1.5x rendering and the CRF 20 sprite pages), and its index carries their new hashes. Unchanged entries are copied byte for
+The intake archive does not change. The movement archive gains `player_finish.py`, `painted_walk.py`,
+`limb_check.py`, `whole_figure.py` (painted whole figures in place of the rig's frames, and their guide frames)
+and the edits in `movement.patch` (arm hang and reach, the painted walk's arm swing and shoulder roll,
+the painted-part repaint, the running pump, forward knees, 1.5x rendering and the CRF 20 sprite
+pages), and its index carries their new hashes. Unchanged entries are copied byte for
 byte and changed or added ones are stored, so the archive hash matches the pin on any machine
 (see stocky/package_bundles.py, whose writer this reuses).
 
@@ -27,7 +29,8 @@ _spec.loader.exec_module(stocky)
 BASE = {"intake": "c6f2530a44af089ed958bf4820d87ce480b9d81b022cee64267318eee488dfb1",
         "movement": "d79f4cb185a2ac33e1fa360b036f493be6a6949a0ecbd9cb14a8bdc886586965"}
 CODE = ".ci-evidence/avatar-model/target-style-locomotion-v2/"
-ADDED = {CODE + "player_finish.py": HERE / "player_finish.py"}
+ADDED = {CODE + "player_finish.py": HERE / "player_finish.py", CODE + "painted_walk.py": HERE / "painted_walk.py",
+         CODE + "limb_check.py": HERE / "limb_check.py", CODE + "whole_figure.py": HERE / "whole_figure.py"}
 TEMPLATES = ["male-coat-template.json", "female-coat-template.json", "masked-collar-template.json",
              "stocky-template.json"]
 

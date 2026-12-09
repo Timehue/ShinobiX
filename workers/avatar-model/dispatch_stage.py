@@ -27,7 +27,7 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
         raise ValueError("invalid-job-binding")
     attempt = request["attempt"]
     # Five attempts (api/avatar-model/_dispatch.ts MAX_ATTEMPTS): a style retry plus a full rebuild of the
-    # three styles after a failed assembly must not use up a job (owner, 2026-11-20).
+    # job's styles after a failed assembly must not use up a job (owner, 2026-11-20).
     if type(attempt) is not int or not 1 <= attempt <= 5 or (stage == "paint" and attempt not in (1, 2)):
         raise ValueError("invalid-attempt")
     key = f"{asset}/{master}/{stage}/{attempt}"
@@ -50,6 +50,7 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
         call_id = claim["callId"]
         ledger.put(key, call_id)
     if not call_id:
+        options = {}
         descriptor = base64.b64decode(request["descriptor"], validate=True)
         if sha256(descriptor).hexdigest() != master:
             raise ValueError("invalid-master")
@@ -78,9 +79,15 @@ def advance(request, ledger, function, lookup, terminal_errors=(), paint_claim=N
             if sha256(sheet).hexdigest() != fit["sheetSha256"]:
                 raise ValueError("invalid-sheet")
             args = (descriptor, sheet, master, stage, request.get("movement"), asset, attempt)
+            if request.get("portrait") is not None:
+                # A one-style job's style A paints whole figures from the portrait (whole_figures.py).
+                raw = base64.b64decode(request["portrait"], validate=True)
+                if stage != "A" or not 0 < len(raw) <= 3*1024**2 or sha256(raw).hexdigest() != fit["sourceSha256"]:
+                    raise ValueError("invalid-figure-portrait")
+                options["portrait"] = raw
         if not ledger.put(key, "submitting", skip_if_exists=True):
             return {"status": "unknown"}
-        call_id = function.spawn(*args).object_id
+        call_id = function.spawn(*args, **options).object_id
         ledger.put(key, call_id)
         return {"status": "pending", "callId": call_id}
     if not re.fullmatch("fc-[a-zA-Z0-9]+", call_id):

@@ -25,6 +25,9 @@ type DispatchJob = {
     sourceSha256:string; masterSha256:string; movement?:string; callId?:string; unknownSince?:number;
     paintCostume?:true; originalMasterSha256?:string; checkedPainting?:string; kitVersion?:string; masterKey?:string;
     completed?:Partial<Record<Style,string>>; finishedCall?:string; delivery?:StageReply['model']; publishingAt?:number;
+    /** ['A'] for a job created since 2026-12-08: one run style, the athletic A, whose render also paints whole figures
+     *  from the portrait (owner). Absent on an older job, which renders all three styles as before. */
+    runStyles?:Style[];
     /** Style renders started ahead of their turn so the three run side by side. The stage walk adopts each one. */
     running?:Partial<Record<Style,string>>;
     /** The attempt an early style start was submitted under, kept until its call ID is known. */
@@ -87,6 +90,10 @@ function nextRecognitionAsk(job:DispatchJob, callId:string|undefined, receipt:Re
 const unknownSubmissionGraceMs = 6 * 60 * 60_000;
 
 const isStyle = (stage:string): stage is Style => (styles as readonly string[]).includes(stage);
+/** True for a job created since 2026-12-08, which renders style A alone (DispatchJob.runStyles). */
+const oneStyle = (job:DispatchJob) => job.runStyles?.length===1 && job.runStyles[0]==='A';
+/** The styles this job renders, in stage order. */
+const jobStyles = (job:DispatchJob):readonly Style[] => oneStyle(job) ? ['A'] : styles;
 
 /** A cancellation can win while a call starts. Keep its outcome and attach the late billing ID. */
 async function keepLateCall(key:string, job:DispatchJob, operation:string, callId:string) {
@@ -130,22 +137,14 @@ async function modalStage(request:StageRequest):Promise<StageReply> {
     });
 }
 
-async function covered(job:DispatchJob, providers:ProviderReservation[]) {
+/** A running job is paid for by the Modal hold admission took for it. The monthly limit is enforced at admission
+ *  alone: a month that later books over it (a real Modal bill above the fixed settle, a lowered limit, or a changed
+ *  hold) stops new jobs from starting, never a job already running (owner, 2026-12-09: "make sure the models dont
+ *  fail because of cost"). The kill switch (policy.enabled) still pauses every job. */
+function covered(job:DispatchJob, providers:ProviderReservation[]) {
     if (!providers.some(p => p.provider==='modal') || !job.reserved?.length) return false;
-    for (const reservation of job.reserved) {
-        // A job admitted before OpenAI stopped being budgeted still carries its hold; that hold is
-        // released when the job ends, and it never stops the job.
-        if (!isBudgetedProvider(reservation.provider)) continue;
-        // The hold stays in the month it was taken; a job still running when the month turns keeps
-        // its month's row and the provider's current limit.
-        const policy = providers.find(p => p.provider===reservation.provider);
-        const row = await kv.get<{reservedMicros:number; spentMicros:number}>(prefix+'budget:'+reservation.provider+':'+reservation.cycle);
-        if (!policy || !row || !Number.isSafeInteger(policy.limitMicros) || !Number.isSafeInteger(reservation.micros) ||
-            reservation.micros<0 || !Number.isSafeInteger(row.reservedMicros) || row.reservedMicros<reservation.micros ||
-            !Number.isSafeInteger(row.spentMicros) || row.spentMicros<0 || row.spentMicros+row.reservedMicros>policy.limitMicros)
-            return false;
-    }
-    return job.reserved.some(p=>p.provider==='modal' && p.micros>0);
+    return job.reserved.some(p=>p.provider==='modal' && isBudgetedProvider(p.provider) &&
+        Number.isSafeInteger(p.micros) && p.micros>0);
 }
 
 /** Advance one durable stage. A timeout keeps the same asset, attempt and provider operation key. */
@@ -165,7 +164,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
     // The kill switch (or creation turned off) PAUSES the queue. The job keeps its slot, reservations
     // and provider call ID, and the next tick after the switch is cleared resumes it where it stopped.
     if (!policy.enabled) return;
-    if (!await covered(job,policy.providers)) {
+    if (!covered(job,policy.providers)) {
         await endModelJob(id,job.slug,'generation-disabled',job);
         return;
     }
@@ -179,7 +178,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         await endModelJob(id,job.slug,'generation-disabled',job);
         return;
     }
-    const stage=job.finishedCall ? 'recognize' : needsPaint ? 'paint' : styles.find(style=>!job.completed?.[style])??'finish';
+    const stage=job.finishedCall ? 'recognize' : needsPaint ? 'paint' : jobStyles(job).find(style=>!job.completed?.[style])??'finish';
     if (stage==='recognize' && (!job.delivery || !isRecognitionPolicy(job.recognition) ||
         !/^[a-f0-9]{64}$/.test(job.recognition.nonce))) {
         await endModelJob(id,job.slug,'generation-disabled',job); return;
@@ -246,9 +245,9 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
             if (!await kv.compareSetMany?.([...ownerGuards,active,guard,{op:'cas',key,expected:job,value:adopted}])) return;
             job=adopted;
         }
-        // Once this stage's call is known, start the other styles so all three render at once.
+        // Once this stage's call is known, start the job's other styles so they all render at once.
         // An early start that errors is skipped, so it can never hold up the stage being polled.
-        if (job.callId) for (const style of styles) {
+        if (job.callId) for (const style of jobStyles(job)) {
             if (style===stage || job.completed?.[style] || job.running?.[style]) continue;
             try { if (await startEarly(style)==='stop') return; }
             catch (error) { console.warn('[avatar-model] Unable to start a style early for job',id,style,safeLogValue(error)); }
@@ -265,7 +264,11 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
         const {descriptor,master}=await loadArtwork();
         request.descriptor=descriptor.toString('base64');
         if (stage==='paint' || stage==='recognize') request.portrait=(await read('portraits',job.sourceSha256)).toString('base64');
-        else if (stage!=='finish') request.sheet=(await read('sheets',master.fit.sheetSha256)).toString('base64');
+        else if (stage!=='finish') {
+            request.sheet=(await read('sheets',master.fit.sheetSha256)).toString('base64');
+            // A one-style job's A render paints whole figures from the portrait (workers/avatar-model/whole_figures.py).
+            if (stage==='A' && oneStyle(job)) request.portrait=(await read('portraits',job.sourceSha256)).toString('base64');
+        }
     }
     const result=await run(request);
     if (stage==='recognize' && result.callId && callIdPattern.test(result.callId) &&
@@ -407,8 +410,8 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
             await endModelJob(id,job.slug,'provider-outage',job); return;
         } else if (stage==='finish') {
             // Assembling the same three renders again fails the same way (Nero, 2026-11-20: three identical
-            // failures). Render all three afresh instead: started side by side they share one machine, so their
-            // shared poses match byte for byte. A second assembly failure after that rebuild ends the job.
+            // failures). Render the job's styles afresh instead: started side by side they share one machine, so
+            // their shared poses match byte for byte. A second assembly failure after that rebuild ends the job.
             if (job.rebuiltStyles) { await endModelJob(id,job.slug,'provider-outage',job); return; }
             next={...retryJob(job,'worker-failure'),completed:{},rebuiltStyles:true};
             delete next.running;

@@ -85,15 +85,20 @@ test('confirmed jobs paint once, bind the replacement to the screened rig and re
             return {status:'complete',callId:'fc-art',sheet:art.toString('base64'),descriptor:painted.toString('base64')};
         }
         assert.equal(request.masterSha256,hash(painted));
-        assert.equal(request.descriptor,painted.toString('base64'));
+        // With one style the assembly is reached soon enough to be polled, and a poll carries no files.
+        if (!request.callId) assert.equal(request.descriptor,painted.toString('base64'));
+        if (request.stage==='finish') return {status:'pending',callId:'fc-finish'};
         assert.equal(request.sheet,art.toString('base64'));
+        // Style A paints whole figures from the same saved portrait.
+        assert.equal(request.portrait,portrait.toString('base64'));
         return {status:'complete',callId:'fc-'+request.stage,movement:'f'.repeat(64)};
     };
     const tick=()=>advanceSpriteJob(job.jobId,policy,run,readPrivateModelFile,closure);
     await tick();
     await assert.rejects(tick(),/storage interrupted/);
     for(let n=0;n<4;n++) await tick();
-    assert.equal(reviewed,1); assert.deepEqual(stages,['paint','A','B','C']);
+    // One run style, the athletic A (owner, 2026-12-08); the fourth tick assembles it.
+    assert.equal(reviewed,1); assert.deepEqual(stages,['paint','A','finish']);
     const saved=await kv.get<{originalMasterSha256:string;masterKey:string}>(prefix+'job:'+job.jobId);
     assert.equal(saved?.originalMasterSha256,hash(screened));
     assert.equal(saved.masterKey,'avatar-model/private/masters/'+hash(painted));

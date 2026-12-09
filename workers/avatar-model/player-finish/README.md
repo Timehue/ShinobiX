@@ -59,6 +59,21 @@ today's worker and set beside the approved roster at the same scale.
     **only past a visible gap** to the painted torso or coat (`KEEP_GAP`). It is measured per
     painting, so a bulky sleeve comes in and an arm already beside the body stays put. No arm
     is drawn into the body, and a bent running arm keeps its pump.
+  - **Natural arm hang** (`hung_chain`, 2026-12-06; owner: "the arms still look weird"). The
+    template's rest pose splays the upper arm about 30° and kinks the elbow 25° back in, so from the
+    front the elbows jut and the forearm sits on the hip. From the side the elbow is bent 30–40°
+    forward, so the hand is held up at the belt (Alle: fingertips at 47% of height, above the hip at
+    55%). Pushing the hand out to a gap was tried first and rejected, because the kink stayed. A
+    hanging arm is now re-hung to figure-drawing angles. From the front, the upper arm is 8° out and
+    the forearm 18° out (the elbow's 5–15° carrying angle opens the gap at the forearm and hand).
+    From the side, the upper arm is 3° back and the forearm 10° forward. Three-quarter views blend
+    the two. Each arm's rest angles are measured once per view and camera tilt (`measure_rest`, one
+    rest render per view before the first real one). Every pose then gets that rest error added,
+    weighted by how straight down the arm hangs, so walk and run keep their swing and a bent running
+    arm keeps its pump. The reach is unchanged, and chibi builds are untouched. The re-hung movement
+    bundle renders Alle's standing pose pixel-identical to the in-game preview the owner approved
+    (PC and phone, 2026-12-06). Rill's raccoon over a wide fur coat looks the same or slightly
+    lower-handed.
   - **Crisp paint**: the generic part of the starter repaint (value re-block plus a dark/light
     band along painted edges, at 2× then back), on every fitted part. Size and alpha are unchanged,
     so the rig, sockets and fit receipt are unchanged too.
@@ -97,7 +112,11 @@ today's worker and set beside the approved roster at the same scale.
   before.
 - A stocky (chibi) build keeps its own arms and paint, so only the knee fix, the running pump, 1.5x and
   the encoding apply. NPCs are not rendered by this bundle.
-- The intake bundle is unchanged. Only the movement pin moves (`72224255…`, rollback `d79f4cb1…`).
+- The intake bundle is unchanged. Only the movement pin moves: `3c5c0211…` (painted whole figures,
+  the per-frame limb check, and planted turns that keep a refused facing's rig frames, 2026-12-09). Its
+  rollback is `d6b023d7…` (worker v22, whose turns stop the render when one facing's figures were all
+  refused), then `78da3df8…` (natural arm hang, 2026-12-06), `72224255…` and `d79f4cb1…`. Every one of these movement zips is kept in the
+  durable bundle folders (`shinobix-avatar-bundles`).
 
 ### Not carried over from the Mori pass, and why
 
