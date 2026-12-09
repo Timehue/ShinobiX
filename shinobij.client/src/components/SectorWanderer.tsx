@@ -257,7 +257,9 @@ export function SectorWanderer({
         const reduced = prefersReducedMotion();
         // In the connected world an actor may follow you onto its sector's open land.
         const clearance=()=>routineRef.current?.clearance;
-        let navigate = createSectorNavigator(worldPlayer !== null,clearance);
+        const navigate = createSectorNavigator(worldPlayer !== null);
+        // Authored work and closing routes stay on the same board mask used by the server.
+        let routineNavigate = createSectorNavigator(false,clearance);
         const maxDt = reduced ? REDUCED_STEP_MS / 1000 : SMOOTH_MAX_DT;
         let routineDebtMs = 0;
         const canDepart = (dx: number, dy: number, speed: number) =>
@@ -309,7 +311,7 @@ export function SectorWanderer({
                     maxStepMs: maxDt * 1000, speed: .6,
                     canDepart,
                     targetAt: at => lifeActorPosition(sector, life, reduced ? Math.floor(at / REDUCED_STEP_MS) * REDUCED_STEP_MS : at),
-                    navigate: (position, target) => navigate(sector, position, target),
+                    navigate: (position, target) => routineNavigate(sector, position, target),
                 });
                 routineDebtMs = motion.unconsumedMs;
                 const traveled = Math.hypot(motion.position.col-p.col, motion.position.row-p.row);
@@ -426,7 +428,7 @@ export function SectorWanderer({
             const nextPaused=document.hidden||isCoveredByCombat();
             if(paused&&!nextPaused&&routineRef.current){
                 const now=serverNow(),pose=lifeActorPosition(sector,routineRef.current,reduced?Math.floor(now/REDUCED_STEP_MS)*REDUCED_STEP_MS:now);
-                posRef.current={col:pose.col,row:pose.row};navigate=createSectorNavigator(worldPlayer!==null,clearance);setWalking(false);paint();
+                posRef.current={col:pose.col,row:pose.row};routineNavigate=createSectorNavigator(false,clearance);setWalking(false);paint();
             }
             paused=nextPaused;
             schedule();

@@ -7,6 +7,8 @@ import { heartwoodPropAnchors, heartwoodShadowPlate, heartwoodToriiPosts } from 
 import { plantHeartwoodForest } from './heartwood-forest';
 import { heartwoodCanopy } from './heartwood-canopy';
 import { forestWangCode, heartwoodSurface } from './heartwood-surface';
+import { createSceneryLayer } from './painted-scenery';
+import type { Scenery } from './painted-districts';
 import type { ArrivalView } from './world-floor-warm';
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 function random(x: number, y: number) {
@@ -151,7 +153,15 @@ export function heartwoodArrivalProps(chunk: WorldChunk, roads: readonly WorldRo
 export function heartwoodTrial(chunk: WorldChunk, roads: readonly WorldRoad[], terrain: WorldTerrain,
     getArt: (url: string) => HTMLImageElement | undefined,
     paintApproaches?: (ctx:CanvasRenderingContext2D,left:number,top:number,right:number,bottom:number)=>void) {
-    const {depthBands, segments, clearings, forestFloor, roadDistance, codeAt, coverage} = grovePlan(chunk,roads,terrain);
+    const {props, depthBands, segments, clearings, forestFloor, roadDistance, codeAt, coverage} = grovePlan(chunk,roads,terrain);
+    const shrine = props.find(prop => prop.art === 'shrine')!;
+    const [anchorX,anchorY] = heartwoodPropAnchors.shrine;
+    const workplace: Scenery = {source: propSource(shrine), x: shrine.x-chunk.x, y: shrine.y-chunk.y,
+        width: shrine.width!, height: shrine.height, anchorX, anchorY, workState: {
+            retainPrevious:true, base:'heartwood-dormant-shrine-v1', active:'heartwood-supported-shrine-v1', activeSource:heartwoodKit+'shrine-supported.webp',
+            variants:{'heartwood-left-lamp-v1':heartwoodKit+'shrine-left.webp','heartwood-radiant-shrine-v1':heartwoodKit+'shrine-radiant.webp'},
+        }};
+    const drawShrine = createSceneryLayer(chunk,[workplace],getArt);
     const forestCanopy = heartwoodCanopy(chunk,forestFloor,clearings,noise,roadDistance,getArt);
     const patches = new Map<string, HTMLCanvasElement>();
     const patchCells = 4, pixels = 340, grid = 80;
@@ -300,6 +310,7 @@ export function heartwoodTrial(chunk: WorldChunk, roads: readonly WorldRoad[], t
     }
     function objects(target:CanvasRenderingContext2D|(()=>CanvasRenderingContext2D),left:number,top:number,right:number,bottom:number,frontOf=-Infinity) {
         visitVisibleProps(left,top,right,bottom,frontOf,p=>{
+            if (p===shrine) { drawShrine.draw(target,left,top,right,bottom,frontOf); return; }
             const art=getArt(propSource(p));
             if(!art) return;
             const width=p.width ?? p.height*art.naturalWidth/art.naturalHeight;
@@ -311,5 +322,5 @@ export function heartwoodTrial(chunk: WorldChunk, roads: readonly WorldRoad[], t
         });
     }
     const groundBounds = [[chunk.x-6, chunk.y-7, chunk.x+18, chunk.y+17] as const];
-    return {groundBounds,contains,blendAt,ground,objects,leadingArt};
+    return {groundBounds,contains,blendAt,ground,objects,leadingArt,workplace,displayedWork:drawShrine.displayedWork};
 }

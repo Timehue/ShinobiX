@@ -9,6 +9,9 @@ export const ashbrookHills: DistrictPainting = {
     ground: land + 'ground.avif?v=3bd0743c',
     shadows: land + 'shadows.webp?v=1dad3562',
     scenery: [
+        // The pack rests on the blocked shoulder of tile 89, beside the inspector on tile 78.
+        {source:'/sector-map/waymarker-road/road-pack.avif?v=d1ead113', x:5.37, y:7.25, width:.9904, height:.5885, workPainting:'lavafront-road-gear-v1',
+            anchorX:.5366, anchorY:.7341, groundShadow:true},
         {source: land + 'road-station-ruin.avif?v=52e0917a', x: 4, y: 6.72, width: 2.26, height: 2.18,
             anchorX: 0.5, anchorY: 0.985,
             restoration: {id: 'obsidian-waystation', restored: land + 'road-station-restored.avif?v=44b67ca7', weathered: land + 'road-station-weathered.avif?v=7b0631ea'}},

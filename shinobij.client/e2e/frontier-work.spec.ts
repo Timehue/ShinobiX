@@ -37,7 +37,8 @@ for(const sector of [55,60])for(const mode of ['inspection','weather','task','fa
     let weather='clear',offline=false,step=3,updatedAt=now-300_000;
     const scene=(at:number)=>lifeSceneView(sector,{...parseLifeState(null,at),step,updatedAt},at,weather);
     const errors:string[]=[],mutations:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-    if(mode==='fallback')await page.route(`**/sector-life/${site.painting}.webp`,r=>r.abort());
+    const ground = sector===55?'waymarker-road':'ashbrook-hills';
+    if(mode==='fallback')await page.route(sector===60?'**/sector-map/waymarker-road/road-pack.avif*':`**/sector-map/${ground}/ground.avif*`,r=>r.abort());
     await page.route('**/api/world-state**',r=>r.fulfill({json:{territories:[{sector,ownerClan:'FrontierReview',weather,hp:100}],wars:[],standings:[]}}));
     await page.route('**/api/sector/life**',async r=>{if(r.request().method()!=='GET')mutations.push(r.request().method());if(offline){await r.abort();return;}const at=await page.evaluate(()=>Date.now());await r.fulfill({json:{ok:true,serverNow:at,view:scene(at)}});});
     await page.goto('/#/worldMap',{waitUntil:'domcontentloaded'});const map=page.locator('.continuous-world-map');
@@ -53,7 +54,7 @@ for(const sector of [55,60])for(const mode of ['inspection','weather','task','fa
     const samples:Pose[]=[],read=()=>page.evaluate(()=>window.frontierRead());
     const check=async()=>{const p=await read();samples.push(p);expect(p.original).toBe(true);expect(p.visible).toBe(true);const tile=Math.round(p.row)*12+Math.round(p.col);expect(isWalkableTile(sector,tile)).toBe(true);expect(site.clearance).not.toContain(tile);expect(await page.locator('[data-life-resident]').count()).toBeLessThanOrEqual(5);writeFileSync(`${evidence}/${info.project.name}-${sector}-${mode}-poses.json`,JSON.stringify(samples,null,2));return p;};
     const floor=()=>page.evaluate(async sector=>(await import('/src/lib/sector-displayed-floor.ts')).displayedSectorFloor(sector),sector);
-    await expect.poll(async()=>{await page.clock.runFor(100);return floor();}).toContain(mode==='fallback'?`/sector-map/${sector===55?'s12':'s52'}.webp`:`/sector-life/${site.painting}.webp`);
+    await expect.poll(async()=>{await page.clock.runFor(100);return floor();}).toContain(mode==='fallback'&&sector===55?'/previews/terrain.webp':`/${ground}/ground.avif`);
     await page.clock.runFor(3000);
     const activity=mode==='fallback'?'Checking the roadside ground':sector===55?'Inspecting the pack by the pines':'Inspecting the gear by the ruin';
     await expect.poll(async()=>{await page.clock.runFor(200);return actor.getAttribute('data-activity');}).toBe(activity);

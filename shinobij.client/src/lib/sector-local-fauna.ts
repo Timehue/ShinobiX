@@ -4,7 +4,7 @@ export const MOONWELL_MOTH_LAMPS=[{x:208/1024,y:770/1024},{x:314/1024,y:770/1024
 export const LOCAL_FAUNA_LIMITS=Object.freeze({gulls:2,lampMoths:2,mothRadius:23/1024,gullNotice:2.4/12});
 export const HARBOR_GULL_ROUTE=[96,97,109,121,120,108] as const;
 /** Front lantern chambers in the rebuilt Moonwell shrine, in sector cells. */
-const GROTTO_MOTH_LAMPS=[{x:1.933/12,y:8.617/12},{x:3/12,y:8.617/12}] as const;
+export const GROTTO_MOTH_LAMPS=[{x:1.933/12,y:8.617/12},{x:3/12,y:8.617/12}] as const;
 export function moonwellLampsLit(sector:number|undefined,night:boolean,displayedSource:string|undefined,workPainting?:string){
     if (sector!==23 || !night) return false;
     if (workPainting) return workPainting==='moonwell-supported-shrine-v1' || workPainting==='moonwell-radiant-shrine-v1';

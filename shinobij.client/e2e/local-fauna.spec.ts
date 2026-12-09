@@ -4,7 +4,7 @@ import {installUiAuditRuntime,uiAuditSave} from './helpers/ui-audit-runtime';
 import {quietRoadCooldowns} from '../e2e-live/helpers/quiet-road';
 import {lifeSceneView,parseLifeState} from '../../shared/sector-life';
 import {WORLD_DAY_MS,WORLD_HOUR_MS} from '../../shared/world-clock';
-import {MOONWELL_MOTH_LAMPS} from '../src/lib/sector-local-fauna';
+import {GROTTO_MOTH_LAMPS} from '../src/lib/sector-local-fauna';
 import {SECTOR_FLOOR_LAYOUTS} from '../../shared/sector-floor-layouts';
 import {sectorArtKey} from '../../shared/sector-geo';
 const evidence='../output/living-world/local-fauna/browser';mkdirSync(evidence,{recursive:true});
@@ -40,7 +40,7 @@ async function open(page:Page,sector:number,night:boolean,lite:boolean,missing=f
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let stage:'supported'|'radiant'|'dormant'='supported',requests=0;const errors:string[]=[],urls:string[]=[];
     page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>urls.push(request.url()));
-    if(missing)await page.route('**/sector-life/moonwell-supported-shrine-v1.webp*',async route=>{requests++;await route.abort();});
+    if(missing)await page.route('**/sector-map/moongrotto/moonwell-supported.avif*',async route=>{requests++;await route.abort();});
     await page.route('**/api/world-state**',route=>route.fulfill({json:{territories:[{sector,ownerClan:'LocalFaunaReview',weather:'clear',hp:100}],wars:[],standings:[]}}));
     await page.route('**/api/sector/life**',async route=>{
         const at=await page.evaluate(()=>Date.now()),memory={tier:stage==='radiant'?2:stage==='supported'?1:0,maintainedAt:0,by:''};
@@ -52,7 +52,7 @@ async function open(page:Page,sector:number,night:boolean,lite:boolean,missing=f
     // can consume a 100ms margin between the two clock commands.
     await page.clock.setSystemTime(new Date(now-60_000));await page.clock.pauseAt(new Date(now));
     const canvas=page.locator(`[data-world-chunk="${sector}"] .sector-life-wildlife canvas`);await expect(canvas).toBeVisible();
-    const source=()=>page.evaluate(async sector=>(await import('/src/lib/sector-displayed-floor.ts')).displayedSectorFloor(sector),sector);
+    const source=()=>page.evaluate(async sector=>{const art=await import('/src/lib/sector-displayed-floor.ts');return sector===23?art.displayedWorkPainting(sector):art.displayedSectorFloor(sector);},sector);
     await expect.poll(async()=>{await page.clock.runFor(200);return source();}).toContain(sector===23?(missing?'dormant':'supported'):'north-docks');
     await page.clock.runFor(1200);
     return {now,map,canvas,errors,urls,source,failedRequests:()=>requests,setStage:(next:typeof stage)=>{stage=next;},
@@ -65,7 +65,7 @@ for(const mode of ['full','lite','missing art'] as const)test(`lamp moths ${mode
         expect(site.failedRequests()).toBeGreaterThan(0);await expect(site.canvas).toHaveAttribute('data-local-fauna','');expect((await stats(page)).draws.moth).toBe(0);
     }else{
         await expect(site.canvas).toHaveAttribute('data-local-fauna','lamp-moths');let s=await stats(page);expect(s.draws.moth).toBeGreaterThan(0);expect(s.max.moth).toBeLessThanOrEqual(2);
-        for(const p of s.points.moth)expect(MOONWELL_MOTH_LAMPS.some(lamp=>Math.abs(p.x-lamp.x)<=23/1024+.00001&&Math.abs(p.y-lamp.y)<=23/1024*.65+.00001)).toBe(true);
+        for(const p of s.points.moth)expect(GROTTO_MOTH_LAMPS.some(lamp=>Math.abs(p.x-lamp.x)<=23/1024+.00001&&Math.abs(p.y-lamp.y)<=23/1024*.65+.00001)).toBe(true);
         await site.map.screenshot({path:`${evidence}/${info.project.name}-moths-${mode}-supported.png`});
         await page.evaluate(()=>{const cover=document.createElement('div');cover.className='combat-instance';document.body.append(cover);});await reset(page);await page.clock.runFor(1200);expect((await stats(page)).draws.moth).toBe(0);
         await page.evaluate(()=>document.querySelector('body>.combat-instance')?.remove());await page.clock.runFor(1000);expect((await stats(page)).draws.moth).toBeGreaterThan(0);

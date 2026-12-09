@@ -1,5 +1,5 @@
-import { sectorRestorationPhases } from './sector-restoration-art';
-import { sectorLifePainting } from './sector-life-art';
+import { createSceneryLayer } from './painted-scenery';
+export { sceneryInView, sceneryLayer, scenerySource, decodedWorkPainting } from './painted-scenery';
 import type { WorldChunk } from '../../../shared/continuous-world-space';
 import { cinderEarthworks, cinderGraves } from './cinder-earthworks';
 import { cinderBankReturns } from './cinder-bank-returns';
@@ -71,10 +71,12 @@ import type { PaintedBorder } from './painted-borders';
 
 export interface Scenery {
     source: string;
+    /** Staff use this workplace only after this piece has actually been drawn. */
+    workPainting?: string;
     /** Painted states of an existing repairable site, in the same footprint. */
     restoration?: {id: string; restored: string; weathered: string};
     /** Existing sector-life states represented by this piece of scenery. */
-    workState?: {base: string; active: string; activeSource: string; variants?: Readonly<Record<string, string>>};
+    workState?: {base: string; active: string; activeSource: string; retainPrevious?: boolean; variants?: Readonly<Record<string, string>>};
     /** Foot position in local cells, then rendered width and height. */
     x: number;
     y: number;
@@ -130,12 +132,6 @@ const cinder = '/sector-map/cinder-foothills/';
 const summit = '/sector-map/moonstone-rise/';
 const moonwood = '/sector-map/moonshadow/';
 
-export function sceneryInView(piece: Scenery, left: number, top: number, right: number, bottom: number) {
-    const x = piece.x - piece.anchorX * piece.width;
-    const y = piece.y - piece.anchorY * piece.height;
-    return x < right && x + piece.width > left && y < bottom && y + piece.height > top;
-}
-
 export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...deepwoodDistricts, slagwaterCrossing, calderaRim, obsidianDrillYard, ashfallBarracks, magmaCistern, smokeventTerraces, basaltSteps, cinderholdGates, emberspineRidge, eastwindCirque, knifeEdgeSummit, highpassPeaks, needleSpires, farGlacierShelf, glacierTerraces, cinderfrostDivide, shrinefallShelf, frostfangGates, ashbrookHills, northroadSaddle, glacierBridge, icefallCliffs, moonshadowGates, moonlitCoveCliffs, crystalPlaza, amethystCanopy, westernEaves, jadeRiverBridge, moongrotto, fallswood, tallgrassBend, festivalGrounds, lanternVigil, lanternApproach, boardwalkScrub, windmillFields, reedmarshBoardwalk, easternStilts, westernPiers, harborGates, southernCrossroads, eastRingRoad, southTerraces, waymarkerRoad, hollowTemple, grandEsplanade, canalHeart, northGatePlaza, northDocks, upperTerraces, walledGarden, teahouseFields, westGardens, clocktowerHill, greycliffLanding, milestoneVale, goatstoneTerraces, fallsOverlook, crosswayHills, westfurrowFields, greatBridgeGorge, northReach, {
     sector: 44, ground: ridge + 'ridge-ground.avif?v=ce25d9db', rect: [-4,-4,20,20],
     shadows: ridge + 'cast-shadow.webp?v=5c0a9705',
@@ -147,7 +143,8 @@ export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...
         {source:hills+'rooted-wall.webp', x:1.84, y:9.73, width:3.46, height:2.49, anchorX:.43, anchorY:.94},
         {source:hills+'curtain-wall.webp', x:9.26, y:6.512, width:2.71, height:1.37, anchorX:.5, anchorY:.78},
         // The shrine counter is reached from the steps of the cold beacon.
-        {source:ridge+'signal.webp', x:7.91, y:9.72, width:2.56, height:2.12, anchorX:.49, anchorY:.95},
+        {source:ridge+'signal.webp', workState: {base: 'ancients-dormant-shrine-v1', active: 'ancients-supported-shrine-v1',
+            activeSource: ridge + 'signal-supported.webp', variants: {'ancients-radiant-shrine-v1': ridge + 'signal-radiant.webp'}}, x:7.91, y:9.72, width:2.56, height:2.12, anchorX:.49, anchorY:.95},
         // The gate crosses the last surviving opening in the east curtain.
         {source:ridge+'gate.webp', x:10.46, y:9.55, width:4.28, height:3.23, anchorX:.402, anchorY:.953, posts:[.166,.636]},
         {source:ridge+'guardian.webp', x:11.45, y:10.65, width:1.94, height:1.16, anchorX:.57, anchorY:.91},
@@ -195,61 +192,6 @@ export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...
 export type PaintBounds = readonly [left: number, top: number, right: number, bottom: number];
 export type DistrictArt = (source: string, bounds: PaintBounds) => HTMLImageElement | undefined;
 
-export function scenerySource(piece: Scenery, sector: number) {
-    if (piece.workState) {
-        const source = sectorLifePainting(sector);
-        if (source === `/sector-life/${piece.workState.active}.webp`) return piece.workState.activeSource;
-        for (const [key, art] of Object.entries(piece.workState.variants ?? {})) {
-            if (source === `/sector-life/${key}.webp`) return art;
-        }
-    }
-    if (!piece.restoration) return piece.source;
-    const phase = sectorRestorationPhases(sector).find(entry=>entry.id===piece.restoration!.id)?.phase;
-    return phase ? piece.restoration[phase] : piece.source;
-}
-
-export function decodedWorkPainting(piece: Scenery, source: string) {
-    const state = piece.workState;
-    if (!state) return;
-    if (source === piece.source) return state.base;
-    if (source === state.activeSource) return state.active;
-    return Object.entries(state.variants ?? {}).find(([, art]) => art === source)?.[0];
-}
-
-/** Both the terrain tile and the actor foreground draw from this foot-sorted list. */
-export function sceneryLayer(chunk: WorldChunk, pieces: readonly Scenery[],
-    getArt: DistrictArt) {
-    const scenery = [...pieces].sort((a,b) => a.y-b.y).map(piece => {
-        const left = chunk.x + piece.x - piece.width * piece.anchorX;
-        const top = chunk.y + piece.y - piece.height * piece.anchorY;
-        const bounds: PaintBounds = [left, top, left + piece.width, top + piece.height];
-        return {piece, bounds};
-    });
-    const minX = Math.min(...scenery.map(({bounds}) => bounds[0]));
-    const minY = Math.min(...scenery.map(({bounds}) => bounds[1]));
-    const maxX = Math.max(...scenery.map(({bounds}) => bounds[2]));
-    const maxY = Math.max(...scenery.map(({bounds}) => bounds[3]));
-    return function draw(target:CanvasRenderingContext2D|(()=>CanvasRenderingContext2D),left:number,top:number,right:number,bottom:number,frontOf=-Infinity) {
-        if (right<=minX || bottom<=minY || left>=maxX || top>=maxY) return;
-        for (const {piece, bounds} of scenery) {
-            const foot = chunk.y+piece.y;
-            if (foot<frontOf || !sceneryInView(piece,left-chunk.x,top-chunk.y,right-chunk.x,bottom-chunk.y)) continue;
-            const [x,y] = bounds;
-            const source = scenerySource(piece,chunk.sector);
-            let image = getArt(source,bounds);
-            if (!image && source!==piece.source) {
-                if (source===piece.restoration?.weathered) image=getArt(piece.restoration.restored,bounds);
-                image ??= getArt(piece.source,bounds);
-            }
-            if (image) {
-                const ctx=typeof target==='function'?target():target;
-                if (piece.crop) ctx.drawImage(image,...piece.crop,x,y,piece.width,piece.height);
-                else ctx.drawImage(image,x,y,piece.width,piece.height);
-            }
-        }
-    };
-}
-
 export function paintedDistrict(chunk: WorldChunk, painting: DistrictPainting,
     getArt: DistrictArt) {
     const [dx,dy,width,height] = painting.rect;
@@ -257,7 +199,7 @@ export function paintedDistrict(chunk: WorldChunk, painting: DistrictPainting,
     const bx = chunk.x+dx, by = chunk.y+dy;
     const groundBounds: PaintBounds = [bx, by, bx + width, by + height];
     const shadowBounds: PaintBounds = [chunk.x + sx, chunk.y + sy, chunk.x + sx + sw, chunk.y + sy + sh];
-    const drawScenery = sceneryLayer(chunk,painting.scenery,getArt);
+    const drawScenery = createSceneryLayer(chunk,painting.scenery,getArt);
     const ownershipThreshold = .45;
     function blendAt(x:number, y:number, rect = painting.rect) {
         const [left,top,w,h] = rect;
@@ -289,6 +231,6 @@ export function paintedDistrict(chunk: WorldChunk, painting: DistrictPainting,
             || !!painting.paintedRimAt?.(x-chunk.x,y-chunk.y)
             || trunks.some(t => (t.x-x)**2+(t.y-y)**2<t.radiusSquared);
     }
-    return {groundBounds: [groundBounds], contains:(x:number,y:number) => blendAt(x,y)>ownershipThreshold, blendAt, ground, objects:drawScenery,
+    return {groundBounds: [groundBounds], contains:(x:number,y:number) => blendAt(x,y)>ownershipThreshold, blendAt, ground, objects:drawScenery.draw, displayedWork:drawScenery.displayedWork,
         ...(painting.nativeRimRect || painting.distantCanopyRect ? {replacesNativeRim} : {})};
 }

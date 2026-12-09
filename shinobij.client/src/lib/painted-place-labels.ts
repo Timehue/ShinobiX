@@ -42,17 +42,17 @@ export function placeRoofLabels(places: Place[], viewport: Box, obstacles: Box[]
         // The kitchen is a lean-to set into the spire. Its foot and sides belong
         // to the quarry path. Keep its name on the visible roof as the camera pans.
         const roofEdge = {...above, y: Math.max(viewport.y, above.y)};
-        const roofEnds = place.keepAtRoof ? [-1, 1].map(side => ({
+        const roofEnds = [-1, 1].map(side => ({
             ...roofEdge,
             x: clamp(center - width / 2 + side * Math.max(0, (place.buildingWidth - width) / 2 - gap),
                 viewport.x, viewport.x + viewport.width - width),
-        })) : [];
+        }));
         const candidates = place.keepAtRoof
             ? [...lintel, roofEdge, ...roofEnds]
             : place.id === 'lower-road-kitchen'
             ? [above, {...above, y: Math.max(above.y, viewport.y)}]
                 .filter(box => box.y + height <= roof + (base - roof) / 3)
-            : [...lintel, above, ...padEdge, below, ...ends(below), ...ends(above)];
+            : [...lintel, above, roofEdge, ...roofEnds, ...padEdge, below, ...ends(below), ...ends(above)];
         const box = candidates.find(box => box.y >= viewport.y && box.y + height <= viewport.y + viewport.height
             && !(place.door && overlaps(box, place.door)) && !occupied.some(other => overlaps(box, other)));
         if (box) { placed.set(place.id, box); occupied.push(box); }
@@ -78,7 +78,7 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
             return [{label, id, roof, button}];
         });
         const player = scene!.querySelector<HTMLElement>('.continuous-world-self')?.getBoundingClientRect();
-        const obstacles: Box[] = Array.from(chunk.querySelectorAll('.resource-world-node'), node => node.getBoundingClientRect())
+        const obstacles: Box[] = Array.from(chunk.querySelectorAll('.resource-world-node, [data-life-resident] .sector-avatar-body'), node => node.getBoundingClientRect())
             .filter(box => box.width > 0 && box.height > 0);
         let stoodAt = -1;
         if (player?.width && player.height) {
@@ -120,7 +120,7 @@ export function bindPaintedPlaceLabels(chunk: HTMLElement, sector: number) {
     });
     camera.observe(chunk, {attributes: true, attributeFilter: ['style']});
     const content = new MutationObserver(records => {
-        const surfaces = '[data-place-plate], .resource-world-node';
+        const surfaces = '[data-place-plate], .resource-world-node, [data-life-resident]';
         if (records.some(r => (r.target instanceof Element ? r.target : r.target.parentElement)?.closest('[data-place-plate]') ||
             [...r.addedNodes, ...r.removedNodes].some(n => n instanceof Element && (n.matches(surfaces) || n.querySelector(surfaces))))) schedule();
     });

@@ -6,7 +6,9 @@ import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { boardImageFallback, originalFloorThumb, paintedBoardPreview, sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
 import { sectorLifePainting,sectorLifePaintingRevision,sectorGroundMarks,sectorGroundRevision } from './sector-life-art';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
-import { sectorBannerRevision,tintSectorBanners } from './sector-banner';
+import { paintedPlaceRoofs } from './painted-place-roofs';
+import { sectorBannerColor } from './sector-banner-state';
+import { sectorBannerRegions,sectorBannerRevision,tintSectorBanners } from './sector-banner';
 import { drawSectorRestorations,sectorRestorationRevision } from './sector-restoration-art';
 import {recordDisplayedSectorFloor,forgetDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
 import { setWorldArtSource, worldArtIdentity } from './world-art-image';
@@ -23,7 +25,7 @@ import { heartwoodTrial } from './heartwood-trial';
 import { blossomHeartwoodRoad } from './blossom-heartwood-road';
 import { paintedBorder } from './painted-borders';
 import { HEARTWOOD, heartwoodGrovePainting } from './heartwood-trial-assets';
-import { decodedWorkPainting, districtPaintings, opaqueGroundInset, paintedDistrict, sceneryInView, scenerySource, type DistrictPainting, type PaintBounds } from './painted-districts';
+import { districtPaintings, opaqueGroundInset, paintedDistrict, sceneryInView, scenerySource, type DistrictPainting, type PaintBounds } from './painted-districts';
 
 const vergeRow = (terrain: string) => terrain === 'snow' ? 2 : ['cinder', 'schist'].includes(terrain) ? 3 : forestGround(terrain) ? 0 : 1;
 const colors: Record<string, string> = { forest: '#495338', central: '#747052', snow: '#b5bdba', shadow: '#55505c', volcano: '#4a3d36' };
@@ -248,6 +250,22 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             plannedDistricts.push({chunk,painting});
         }
     }
+    // Hang the dyed cloth on the rebuilt watch post, using its painted eave and footing.
+    const banners = [...sites.keys()].flatMap(id => {
+        const roof = paintedPlaceRoofs[id]?.stronghold;
+        const chunk = chunks.get(id);
+        if (!roof || !chunk || !sectorBannerRegions(id).length) return [];
+        const [center,top,base,width] = roof;
+        return [{id, x:chunk.x+center-width*.28, y:chunk.y+top+(base-top)*.57, foot:chunk.y+base}];
+    });
+    function drawBanners(target:CanvasRenderingContext2D|(()=>CanvasRenderingContext2D),left:number,top:number,right:number,bottom:number,foot=-Infinity) {
+        for (const banner of banners) {
+            const {x,y} = banner;
+            if (banner.foot<foot || right<=x || left>=x+.22 || bottom<=y || top>=y+.44) continue;
+            const image = borderArt('/sector-map/stronghold-cloth/'+sectorBannerColor(banner.id).slice(1)+'.webp',[x,y,x+.22,y+.44]);
+            if (image) (typeof target==='function'?target():target).drawImage(image,x,y,.22,.44);
+        }
+    }
     const districts = [...sites.values()];
     const opaqueGrounds = plannedDistricts.flatMap(({chunk, painting}) => {
         const inset = opaqueGroundInset(painting);
@@ -257,10 +275,12 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             right: chunk.x + x + w - inset, bottom: chunk.y + y + h - inset}];
     });
     const workplaces = new Map(plannedDistricts.flatMap(({chunk,painting}) => {
-        const counter = painting.scenery.find(piece => piece.workState);
-        const place = {chunk,painting,counter,source:counter && scenerySource(counter,chunk.sector)};
+        const counter = painting.scenery.find(piece => piece.workState || piece.workPainting);
+        const place = {chunk,ground:painting.ground,workPainting:painting.workPainting,counter,source:counter && scenerySource(counter,chunk.sector)};
         return painting.workPainting || counter ? [[chunk.sector,place] as const] : [];
     }));
+    if (grove && shrineChunk) workplaces.set(HEARTWOOD,{chunk:shrineChunk,ground:heartwoodGrovePainting,
+        counter:grove.workplace,workPainting:undefined,source:scenerySource(grove.workplace,HEARTWOOD)});
     let workRevision = sectorLifePaintingRevision();
     function refreshWorkplaces(nextRevision: number) {
         if (workRevision === nextRevision) return;
@@ -269,7 +289,12 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const piece = place.counter;
             if (!piece) continue;
             const source = scenerySource(piece,place.chunk.sector);
-            if (place.source === source) continue;
+            let retry = false;
+            for (const url of new Set([source,piece.source])) {
+                const image = materials.get(url);
+                if (image?.complete && !image.naturalWidth) { materials.delete(url); retry = true; }
+            }
+            if (place.source === source && !retry) continue;
             place.source = source;
             const span = TILE / tileScale;
             for (const tile of tiles.values()) {
@@ -622,6 +647,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 x - size / 2, y - size, size, size);
         });
         for (const site of sceneryLayers) site.objects(ctx,left,top,right,bottom);
+        drawBanners(ctx,left,top,right,bottom);
         // Both ends of an outside span sit above their banks.
         for (const crossing of drawnCrossings) {
             if (crossing.x < left - 2 || crossing.x > right + 2 || crossing.y < top - 2 || crossing.y > bottom + 2) continue;
@@ -849,12 +875,11 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const src = worldArtIdentity(shown), place = workplaces.get(sector);
             if (canvas.dataset && canvas.dataset.worldFloor !== src) canvas.dataset.worldFloor = src;
             let workPainting: string | undefined;
-            if (place && src.endsWith(place.painting.ground)) {
-                workPainting = place.painting.workPainting;
+            if (place && src.endsWith(place.ground)) {
+                workPainting = place.workPainting;
                 const piece = place.counter;
-                if (piece?.workState && place.source && sceneryInView(piece,left-place.chunk.x,top-place.chunk.y,right-place.chunk.x,bottom-place.chunk.y)) {
-                    if (usable(materials.get(place.source))) workPainting = decodedWorkPainting(piece,place.source);
-                    else if (usable(materials.get(piece.source))) workPainting = piece.workState.base;
+                if (piece && place.source && sceneryInView(piece,left-place.chunk.x,top-place.chunk.y,right-place.chunk.x,bottom-place.chunk.y)) {
+                    workPainting = sites.get(sector)?.displayedWork(piece);
                 }
             }
             recordDisplayedSectorFloor(images,sector,src,workPainting);
@@ -863,6 +888,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     }
     const figures = worldActorForeground(canvas,(target,left,top,right,bottom,foot) => {
         for (const site of sceneryLayers) site.objects(target,left,top,right,bottom,foot);
+        drawBanners(target,left,top,right,bottom,foot);
     },hosts);
     function foreground(view: NonNullable<typeof lastView>, foot: WorldPoint) {
         if (!width || !canvas.width) return;

@@ -10,7 +10,8 @@ export const clocktowerHill: DistrictPainting = {
     scenery: [
         {source: land + 'clock-watch.avif?v=ac996fb1', x: 4.01, y: 9.88, width: 2.71, height: 4.55,
             anchorX: 0.5, anchorY: 0.96},
-        {source: land + 'tidecaller.avif?v=fbadee21', x: 9, y: 4.81, width: 2.23, height: 2.32,
+        {source: land + 'tidecaller.avif?v=fbadee21', workState: {base: 'tide-dormant-shrine-v1', active: 'tide-supported-shrine-v1',
+            activeSource: land + 'tidecaller-supported.webp', variants: {'tide-radiant-shrine-v1': land + 'tidecaller-radiant.webp'}}, x: 9, y: 4.81, width: 2.23, height: 2.32,
             anchorX: 0.5, anchorY: 0.96},
         {source: land + 'raijin.avif?v=4e763572', x: 2.09, y: 0.55, width: 2.15, height: 2.72,
             anchorX: 0.5, anchorY: 0.945},

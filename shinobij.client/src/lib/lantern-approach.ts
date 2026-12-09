@@ -8,7 +8,8 @@ export const lanternApproach: DistrictPainting = {
     ground: land + 'ground.avif?v=692804f7',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
-        {source: land + 'hollow-gate-shrine.avif?v=c55322f4', x: 2.965, y: 2.9, width: 2.5407, height: 2.4402,
+        {source: land + 'hollow-gate-shrine.avif?v=c55322f4', workState: {base: 'hollowgate-dormant-shrine-v1', active: 'hollowgate-supported-shrine-v1',
+            activeSource: land + 'hollow-gate-shrine-supported.webp', variants: {'hollowgate-radiant-shrine-v1': land + 'hollow-gate-shrine-radiant.webp'}}, x: 2.965, y: 2.9, width: 2.5407, height: 2.4402,
             anchorX: 0.506, anchorY: 0.9061, groundShadow: true, posts: [0.1577, 0.8543]},
         {source: land + 'keepers-hut.avif?v=e5426ade', x: 3.59, y: 9.47, width: 2.3684, height: 2.067,
             anchorX: 0.6612, anchorY: 0.9496, groundShadow: true, posts: [0.4543, 0.8681]},

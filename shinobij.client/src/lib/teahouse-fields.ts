@@ -4,6 +4,7 @@ const land = '/sector-map/teahouse-fields/';
 
 export const teahouseFields: DistrictPainting = {
     sector: 42,
+    workPainting: 'midlands-herb-tea-stop-v2',
     rect: [-3, -3, 18, 18],
     ground: land + 'ground.avif?v=e78b2670',
     shadows: land + 'shadows.webp?v=cef12aba',

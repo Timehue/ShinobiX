@@ -215,8 +215,7 @@ for(const sector of [2,15,23,31])test(`ownership cloth sector ${sector}: live se
     const save=uiAuditSave();save.currentSector=sector;save.currentTile=sectorFloorLayout(sector).sites.stronghold!.approach;
     save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([sector],start)};
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
-    let ownerVillage:string|undefined,polls=0,floorLoaded=false;
-    page.on('response',response=>{if(response.url().includes('/sector-life/')&&response.url().endsWith('.webp')&&response.status()===200)floorLoaded=true;});
+    let ownerVillage:string|undefined,polls=0;
     await page.route('**/api/world-state**',route=>{polls++;return route.fulfill({json:{territories:ownerVillage?[{sector,ownerClan:'ReviewHolding',ownerVillage,hp:100}]:[],wars:[],standings:[]}});});
     const scene=lifeSceneView(sector,parseLifeState(null,start),start,'clear');
     await page.route('**/api/sector/life**',async route=>route.fulfill({json:{ok:true,serverNow:await page.evaluate(()=>Date.now()),view:scene}}));
@@ -228,7 +227,7 @@ for(const sector of [2,15,23,31])test(`ownership cloth sector ${sector}: live se
     // Run the page clock between samples: a stalled frame loop repeats a mid-glide camera frame (see the gathering test).
     const stable=async()=>{let last='',count=0;await expect.poll(async()=>{await page.clock.runFor(250);const next=await terrain.evaluate(el=>(el as HTMLCanvasElement).toDataURL());count=next===last?count+1:0;last=next;return count;},{intervals:[150]}).toBeGreaterThanOrEqual(3);return last;};
     // Let floor decoding and native raster-cache arrival finish, and the camera's 1.5 s aim window close, before the baseline.
-    await expect.poll(()=>floorLoaded).toBe(true);await page.clock.runFor(1_500);
+    await expect(terrain).toHaveAttribute('data-world-floor',/\/sector-map\/.*\.(avif|webp)/);await page.clock.runFor(1_500);
     const initial=await stable(),states=new Set([initial]);let previous=initial;
     for(const [id,village] of [['moonshadow','Moonshadow Village'],['stormveil','Stormveil Village'],['ashen-leaf','Ashen Leaf Village'],['frostfang','Frostfang Village'],['neutral',undefined]] as const){
         const before=polls;ownerVillage=village;await page.clock.fastForward(16_000);await expect.poll(()=>polls).toBeGreaterThan(before);
@@ -252,7 +251,7 @@ for(const shrine of SHRINE_DEFS.filter(s=>s.sector!==15))test(`regional shrine $
     const save=uiAuditSave();save.currentSector=sector;save.currentTile=sectorFloorLayout(sector).sites.shrine!.approach;
     save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([sector],start)};
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
-    let tier=0;const loaded=new Set<string>();page.on('response',response=>{if(response.status()===200)loaded.add(response.url().split('/').at(-1)!.split('?')[0]);});
+    let tier=0;
     await page.route('**/api/sector/life**',async route=>{const now=await page.evaluate(()=>Date.now());await route.fulfill({json:{ok:true,serverNow:now,view:lifeSceneView(sector,parseLifeState(null,now),now,'clear',undefined,undefined,{tier,maintainedAt:0,by:'',supportStartedAt:fundedAt})}});});
     await page.goto('/#/worldMap');const back=page.getByRole('button',{name:`Return to Sector ${sector}`,exact:false});
     await expect.poll(async()=>await back.isVisible()||await page.locator('.continuous-world-map').isVisible(),{timeout:60_000}).toBe(true);if(await back.isVisible())await back.click();
@@ -267,7 +266,7 @@ for(const shrine of SHRINE_DEFS.filter(s=>s.sector!==15))test(`regional shrine $
     const settled=async()=>{let previous='',stable=0;await expect.poll(async()=>{await page.clock.runFor(200);const pixels=await terrain.evaluate(node=>(node as HTMLCanvasElement).toDataURL());stable=pixels===previous?stable+1:0;previous=pixels;return stable;},{intervals:[100]}).toBeGreaterThanOrEqual(3);return previous;};
     let before='';for(const [index,state] of ['dormant','supported','radiant'].entries()){
         if(index){tier=index;await page.clock.fastForward(21_000);}
-        await expect.poll(async()=>{await page.clock.runFor(200);return loaded.has(`${shrine.id}-${state}-shrine${sector===31?'-supply-v2':'-v1'}.webp`);}).toBe(true);
+        await expect.poll(async()=>{await page.clock.runFor(200);return page.evaluate(async id=>(await import('/src/lib/sector-displayed-floor.ts')).displayedWorkPainting(id),sector);}).toBe(`${shrine.id}-${state}-shrine${sector===31?'-supply-v2':'-v1'}`);
         if(before)await expect.poll(async()=>{await page.clock.runFor(200);return terrain.evaluate(node=>(node as HTMLCanvasElement).toDataURL());}).not.toBe(before);
         before=await settled();const prefix=`${evidence}/${info.project.name}-regional-shrine-${shrine.id}-${state}`;
         await map.screenshot({path:`${prefix}.png`});writeFileSync(`${prefix}-terrain.png`,Buffer.from(before.split(',')[1],'base64'));
@@ -283,7 +282,8 @@ for(const memory of ['observed','unwitnessed','expired'] as const)test(`duel wit
     save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([15],start)};
     await installUiAuditRuntime(page,save);
     const cast=lifeSceneView(15,parseLifeState(null,observedAt),observedAt,'clear').actors;
-    const scar:SectorScar={kind:'duel',victor:'Rin',fallen:'Kota',tile:104,at:start-1000,...(memory==='unwitnessed'?{}:{witnesses:sealLifeWitnesses(15,104,cast,observedAt)})};
+    const tile=cast.find(actor=>actor.id==='resident:15')!.workTile;
+    const scar:SectorScar={kind:'duel',victor:'Rin',fallen:'Kota',tile,at:start-1000,...(memory==='unwitnessed'?{}:{witnesses:sealLifeWitnesses(15,tile,cast,observedAt)})};
     const scene=lifeSceneView(15,parseLifeState(null,start),start,'clear',undefined,scar,undefined,[scar]);
     await page.route('**/api/sector/life**',route=>route.fulfill({json:{ok:true,view:scene,serverNow:start}}));
     await enterLifeSector(page,15);await expect(page.locator('[data-life-resident]')).toHaveCount(scene.actors.length);
@@ -449,8 +449,8 @@ test('shrine upkeep paints each lamp, keeps the previous floor during loading, a
     });
     let releaseLeft=()=>{},leftRequested=false;
     const gate=new Promise<void>(resolve=>{releaseLeft=resolve;});
-    await page.route('**/sector-life/heartwood-left-lamp-v1.webp',async route=>{leftRequested=true;await gate;await route.continue();});
-    const initialFloor=page.waitForResponse(response=>response.url().includes('/sector-life/heartwood-dormant-shrine-v1.webp'));
+    await page.route('**/sector-map/heartwood/shrine-left.webp',async route=>{leftRequested=true;await gate;await route.continue();});
+    const initialFloor=page.waitForResponse(response=>response.url().includes('/sector-map/heartwood/shrine.webp'));
     await enterLifeSector(page,15);await (await initialFloor).finished();await page.waitForTimeout(500);
     expect(await page.evaluate(()=>Object.values(window.dateOnlyClock.proof()).every(Boolean))).toBe(true);
     const terrain=page.locator('.continuous-world-map>canvas');
@@ -499,11 +499,11 @@ test('a failed supported-shrine image preserves the loaded terrain and retries o
     await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let tier=0,failed=0,baseLoads=0;
     await page.route('**/api/sector/life**',async route=>{const now=await page.evaluate(()=>Date.now()),state=parseLifeState(null,now);state.step=2;await route.fulfill({json:{ok:true,serverNow:now,view:lifeSceneView(15,state,now,'clear',undefined,undefined,{tier,maintainedAt:0,by:''})}});});
-    await page.route('**/sector-life/heartwood-supported-shrine-v1.webp',async route=>{if(failed++===0)await route.abort('failed');else await route.continue();});
+    await page.route('**/sector-map/heartwood/shrine-supported.webp',async route=>{if(failed++===0)await route.abort('failed');else await route.continue();});
     // Start from the left-lit floor and never load the dormant image, so the
     // fallback cannot be satisfied by Chromium's decoded-image cache.
-    await page.route('**/sector-life/heartwood-dormant-shrine-v1.webp',async route=>{baseLoads++;await route.abort('failed');});
-    const initial=page.waitForResponse(response=>response.url().includes('/sector-life/heartwood-left-lamp-v1.webp'));
+    await page.route('**/sector-map/heartwood/shrine.webp*',async route=>{baseLoads++;await route.abort('failed');});
+    const initial=page.waitForResponse(response=>response.url().includes('/sector-map/heartwood/shrine-left.webp'));
     await enterLifeSector(page,15);await (await initial).finished();await page.waitForTimeout(500);
     // Wait for a still frame: on a phone the camera first settles beside the nearby residents. Close its
     // 1.5 s aim window and run the page clock between samples, or a stalled frame loop repeats a mid-glide frame.
@@ -511,7 +511,7 @@ test('a failed supported-shrine image preserves the loaded terrain and retries o
     await expect.poll(async()=>{await page.clock.runFor(250);const pixels=await terrain.evaluate(node=>(node as HTMLCanvasElement).toDataURL());stable=pixels===before?stable+1:0;before=pixels;return stable;},{intervals:[100]}).toBeGreaterThanOrEqual(3);
     const baseBefore=baseLoads;
     tier=1;await page.clock.fastForward(21_000);await expect.poll(()=>failed).toBe(1);await page.clock.runFor(1000);
-    await expect.poll(()=>baseLoads).toBeGreaterThan(baseBefore);
+    expect(baseLoads).toBe(baseBefore); // The decoded left lamp already covers a failed upgrade.
     expect(await terrain.evaluate(node=>(node as HTMLCanvasElement).toDataURL())===before).toBe(true);
     await page.clock.fastForward(21_000);await expect.poll(()=>failed).toBe(2);
     await expect.poll(()=>terrain.evaluate(node=>(node as HTMLCanvasElement).toDataURL())).not.toBe(before);
@@ -528,7 +528,7 @@ test('higher communal shrine support adds four painted lamps and two distinct vi
         const now=await page.evaluate(()=>Date.now());
         await route.fulfill({json:{ok:true,serverNow:now,view:lifeSceneView(15,parseLifeState(null,now),now,'clear',undefined,undefined,{tier:2,maintainedAt:start-120_000,by:'Aki',supportStartedAt:start-120_000})}});
     });
-    const loaded=page.waitForResponse(response=>response.url().includes('/sector-life/heartwood-radiant-shrine-v1.webp'));
+    const loaded=page.waitForResponse(response=>response.url().includes('/sector-map/heartwood/shrine-radiant.webp'));
     await enterLifeSector(page,15);await (await loaded).finished();await page.waitForTimeout(500);
     const first=page.locator('[data-life-resident="pilgrim:15:0"]'),second=page.locator('[data-life-resident="pilgrim:15:1"]');
     await expect(first).toHaveAttribute('data-activity','Visiting the shrine');
@@ -546,8 +546,8 @@ test('an initial floor still decodes when a newer shrine state is waiting behind
     await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let tier=0,baseRequested=false,newRequested=false,releaseBase=()=>{},releaseNew=()=>{};
     const baseGate=new Promise<void>(resolve=>{releaseBase=resolve;}),newGate=new Promise<void>(resolve=>{releaseNew=resolve;});
-    await page.route('**/sector-life/heartwood-dormant-shrine-v1.webp',async route=>{baseRequested=true;await baseGate;await route.continue();});
-    await page.route('**/sector-life/heartwood-supported-shrine-v1.webp',async route=>{newRequested=true;await newGate;await route.continue();});
+    await page.route('**/sector-map/heartwood/shrine.webp*',async route=>{baseRequested=true;await baseGate;await route.continue();});
+    await page.route('**/sector-map/heartwood/shrine-supported.webp',async route=>{newRequested=true;await newGate;await route.continue();});
     await page.route('**/api/sector/life**',async route=>{const now=await page.evaluate(()=>Date.now());await route.fulfill({json:{ok:true,serverNow:now,view:lifeSceneView(15,parseLifeState(null,now),now,'clear',undefined,undefined,{tier,maintainedAt:0,by:''})}});});
     await enterLifeSector(page,15);await expect.poll(()=>baseRequested).toBe(true);await page.waitForTimeout(500);
     tier=1;await page.clock.fastForward(21_000);await expect.poll(()=>newRequested).toBe(true);

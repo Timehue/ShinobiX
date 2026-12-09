@@ -118,10 +118,14 @@ for(const phase of ['spilled','delivered','landscape'] as const)test(`dock shipm
     // This catches the mobile overlap found in the full delivery captures.
     await expect.poll(()=>page.locator('.sector-ground-stronghold .sector-ground-landmark-label').evaluate(label=>{
         const a=label.getBoundingClientRect();
-        return Array.from(document.querySelectorAll('[data-life-resident] .sector-wanderer-label,[data-life-resident] .sector-avatar-body')).every(node=>{
-            const b=node.getBoundingClientRect();return !b.width||!b.height||a.right+1<=b.left||b.right+1<=a.left||a.bottom+1<=b.top||b.bottom+1<=a.top;
-        });
-    })).toBe(true);
+        if (!label.checkVisibility({visibilityProperty:true})) return [];
+        return Array.from(document.querySelectorAll('[data-life-resident] .sector-wanderer-label,[data-life-resident] .sector-avatar-body')).filter(node=>{
+            const b=node.getBoundingClientRect();
+            return b.width && b.height && a.right+1>b.left && b.right+1>a.left && a.bottom+1>b.top && b.bottom+1>a.top;
+        }).map(node=>({resident:node.closest<HTMLElement>('[data-life-resident]')?.dataset.lifeResident,
+            part:node.className,
+            place:a.toJSON(),actor:node.getBoundingClientRect().toJSON()}));
+    })).toEqual([]);
     await expect.poll(()=>page.locator('.sector-wanderer-label,.sector-wanderer-bubble').evaluateAll(labels=>{
         // The player is deliberately not an obstacle: a name plate stays on its NPC and the player walks over it.
         const obstacles=[...document.querySelectorAll('.resource-world-node')].map(node=>node.getBoundingClientRect());
