@@ -11,7 +11,8 @@ import {
 
 describe("Academy narrative continuity", () => {
     it("defines three equal narrative vows with all later callbacks", () => {
-        assert.deepEqual(ACADEMY_VOWS.map((vow) => vow.id), ["unbound", "seeker", "guardian"]);
+        // Screen order (owner pick 2026-12-07: memories, dream, people).
+        assert.deepEqual(ACADEMY_VOWS.map((vow) => vow.id), ["seeker", "unbound", "guardian"]);
         for (const vow of ACADEMY_VOWS) {
             assert.ok(vow.quote.length > 10);
             assert.ok(vow.shiranuiResponse.length > 20);

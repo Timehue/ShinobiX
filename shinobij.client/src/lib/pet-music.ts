@@ -90,9 +90,33 @@ function syncBattlePlayback(): void {
     }
 }
 
-// Audio defaults to muted. Only an explicit "0" counts as unmuted.
+// While a new player is in the Academy (the intro cinematic through
+// graduation), a player who has never touched the switch hears the game.
+// A first-time streamer asked "is there sound?" over a silent intro.
+// After graduation the muted default returns.
+let academySoundDefault = false;
+
+/** App sets this from the character's onboarding step. It only changes the
+ * default for a player with no saved choice; an explicit choice always wins. */
+export function setAcademySoundDefault(active: boolean): void {
+    if (academySoundDefault === active) return;
+    academySoundDefault = active;
+    syncBattlePlayback();
+    notifyMuteListeners();
+}
+
+// With no saved choice, audio is muted except during the Academy. Only an
+// explicit "0" counts as unmuted; any other saved value is muted.
 export function isAudioMuted(): boolean {
-    try { return localStorage.getItem(MASTER_MUTE_KEY) !== "0"; } catch { return true; }
+    return isAudioMutedWithAcademyDefault(academySoundDefault);
+}
+
+/** isAudioMuted as it would read with the given Academy default (pure). */
+export function isAudioMutedWithAcademyDefault(academyDefault: boolean): boolean {
+    let saved: string | null;
+    try { saved = localStorage.getItem(MASTER_MUTE_KEY); } catch { saved = null; }
+    if (saved === null) return !academyDefault;
+    return saved !== "0";
 }
 
 function notifyMuteListeners(): void {

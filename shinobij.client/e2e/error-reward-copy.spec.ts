@@ -9,8 +9,8 @@ test('the Academy reward instruction preserves the dummy incident', async ({ pag
     await expectUiAuditBoot(page, runtime, 'missions');
     const guide = page.locator('.coach-guide-line');
     await expect(guide).toBeVisible();
-    await expect(guide).toContainText('I heard the voice from that dummy repeat your vow, too.');
-    await expect(guide).toContainText('Open the Mission Hall and claim your Academy Trial reward.');
+    await expect(guide).toContainText('That dummy knew your vow.');
+    await expect(guide).toContainText('Claim your Academy Trial reward.');
     await page.screenshot({ path: info.outputPath('academy-reward-and-dummy.png'), fullPage: true });
 });
 

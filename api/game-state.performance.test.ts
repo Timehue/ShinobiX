@@ -87,11 +87,13 @@ test('shared frame uses fresh projected membership for moved/deleted leaders and
         if (i !== 1) saves[`save:${name}`] = { character: { ...character, village: i === 0 ? WAR_VILLAGES[1] : village }, private: 'never transferred' };
     }
     saves['save:appointed'] = { character: { village }, private: 'never transferred' };
+    // An Elder cannot also be Anbu, so the two offices name different people.
+    saves['save:elderseat'] = { character: { village }, private: 'never transferred' };
     await kv.hset('player:registry', registry);
     await kv.set(`game:village-state:${slug}`, { hushAppointees: ['appointed', 'candidate0', 'candidate1'] });
     for (const name of WAR_VILLAGES) await kv.set(`village:elder-council:${leadershipVillageKey(name)}`, {
         version: 1, startedAt: now - 1000, nextSelectionAt: now + 86400000,
-        seats: name === village ? ['appointed', 'candidate0', 'candidate1'] : ['', '', ''], winningScores: [1, 1],
+        seats: name === village ? ['elderseat', '', ''] : ['', '', ''], winningScores: [1, 1],
     });
     const originalGet = kv.get.bind(kv);
     t.mock.method(kv, 'get', async (key: string) => {
@@ -114,11 +116,12 @@ test('shared frame uses fresh projected membership for moved/deleted leaders and
         return body!.villageStates[slug];
     }
     const first = await frame();
-    assert.deepEqual(first.elderAppointees, ['appointed', '', '']);
+    assert.deepEqual(first.elderAppointees, ['elderseat', '', '']);
     assert.deepEqual(first.hushAppointees, ['appointed', '', '']);
     assert.deepEqual(first.hushEarned, Array.from({ length: 7 }, (_, index) => `candidate${index + 2}`));
     assert.ok(batches.some(batch => batch.length === 7), 'earned validation remains bounded and batched');
     saves['save:appointed'] = { character: { village: WAR_VILLAGES[1] } };
+    saves['save:elderseat'] = { character: { village: WAR_VILLAGES[1] } };
     delete saves['save:candidate2'];
     __clearProcCache();
     const second = await frame();

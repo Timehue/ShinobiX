@@ -718,6 +718,13 @@ export const RUNTIME_MODE_REGISTRY: readonly RuntimeMode[] = Object.freeze([
         statusDetail: 'A settled Explore pet token starts one server-owned Showdown battle. Turns alter sealed HP and Resolve; a spent Beast Seal settles capture to the roster or Sanctuary.',
     }),
     defineMode({
+        id: 'academy-ambush', label: 'Academy Crystal Bear ambush', category: 'pet-showdown', authorityEngine: E.PET_SHOWDOWN,
+        clientEntries: ['components/AcademyAmbush.tsx', 'lib/academy-ambush-api.ts'],
+        routes: [mountedRoute('/story/academy-ambush', 'story/academy-ambush', ['start', 'action', 'state', 'settlement'])],
+        participantModel: 'solo', rewardPolicy: 'none', replayKind: 'expiring-showdown-turn-script', status: 'match',
+        statusDetail: 'The first trip out of the Academy starts one server-owned Showdown battle against a detuned Crystal Bear. The player pet cannot fall below 1 HP, the fight always ends as a win, and settling it only latches academyAmbushCleared.',
+    }),
+    defineMode({
         id: 'pet-wanderer-showdown', label: 'Natural sector pet wanderer', category: 'pet-showdown', authorityEngine: E.PET_SHOWDOWN,
         clientEntries: ['screens/WorldMap.tsx', 'lib/road-beast.ts', 'screens/PetShowdown.tsx', 'lib/pet-showdown-api.ts'],
         routes: [mountedRoute('/pet/showdown', 'pet/showdown', ['start', 'action', 'state'])],

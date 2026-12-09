@@ -1,0 +1,54 @@
+/* The Academy ambush: the charge/aftermath cards reuse the story-moment look
+   (academy-story-moments.css); this file adds only the bear art framing and
+   the companion's coaching bubble that floats over the live battle. */
+.academy-ambush .asm-bg { object-fit: cover; object-position: center 30%; }
+
+/* Same band as the wild-binding seal panel: above the battle takeover, below
+   the app's toasts. It sits just above the command deck (measured in
+   AcademyAmbush), so neither pet nor the HP plates are covered. */
+.academy-ambush-coach {
+    position: fixed;
+    z-index: 2200;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(100dvh - var(--ambush-deck-top, 46dvh) + 8px);
+    width: min(360px, calc(100vw - 24px));
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    align-items: start;
+    gap: 10px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 214, 140, 0.55);
+    background: linear-gradient(160deg, rgba(28, 22, 14, 0.94), rgba(14, 12, 10, 0.94));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    color: #fff4dc;
+    animation: academy-ambush-coach-in 260ms ease-out;
+}
+.academy-ambush-coach img { width: 56px; height: 56px; object-fit: contain; }
+.academy-ambush-coach strong { display: block; font-size: 0.78rem; letter-spacing: 0.06em; color: #ffd68c; }
+.academy-ambush-coach p { margin: 3px 0 0; font-size: 0.92rem; line-height: 1.35; }
+.academy-ambush-coach .academy-ambush-error { color: #ffc9b8; font-size: 0.8rem; }
+.academy-ambush-coach button {
+    align-self: center;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 214, 140, 0.5);
+    background: rgba(255, 214, 140, 0.12);
+    color: inherit;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+@keyframes academy-ambush-coach-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .academy-ambush-coach { animation: none; } }
+@media (max-width: 600px) {
+    .academy-ambush-coach {
+        grid-template-columns: 1fr auto;
+        bottom: calc(100dvh - var(--ambush-deck-top, 46dvh) + 6px);
+        padding: 7px 10px;
+    }
+    .academy-ambush-coach img { display: none; }
+    .academy-ambush-coach p { font-size: 0.82rem; margin-top: 1px; }
+}

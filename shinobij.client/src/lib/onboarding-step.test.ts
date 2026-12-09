@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+    ACADEMY_FIRST_COACH_STEP,
+    ONBOARDING_STEP_ORDER,
+    academyStepAfterLoadout,
+    academyStepAfterRecovery,
     ACADEMY_STARTER_GEAR_IDS,
     ACADEMY_STARTER_GEAR_TARGET,
     academyEquippedItemCount,
@@ -54,6 +58,42 @@ describe("Academy jutsu steps", () => {
     it("requires four equipped jutsu before the loadout step completes", () => {
         assert.equal(hasAcademyJutsuLoadoutComplete({ equippedJutsuIds: ["a", "b", "c"] }), false);
         assert.equal(hasAcademyJutsuLoadoutComplete({ equippedJutsuIds: ["a", "b", "c", "d"] }), true);
+    });
+});
+
+describe("Academy step order: first fight first (2026-12)", () => {
+    const ashenEyesIds = starterSavedBloodlines
+        .find((bloodline) => bloodline.name === "Ashen Eyes")!
+        .jutsus
+        .map((jutsu) => jutsu.id);
+    const trainedAndEquipped = {
+        bloodline: "Ashen Eyes",
+        jutsuMastery: [...ashenEyesIds, "starter-universal-flicker"].map((jutsuId) => ({ jutsuId, level: 1, xp: 0 })),
+        equippedJutsuIds: ["a", "b", "c", "d"],
+    };
+
+    it("puts gear, the spar and recovery before training", () => {
+        assert.equal(ACADEMY_FIRST_COACH_STEP, "inventory");
+        const order = (Object.keys(ONBOARDING_STEP_ORDER) as Array<keyof typeof ONBOARDING_STEP_ORDER>)
+            .sort((a, b) => ONBOARDING_STEP_ORDER[a] - ONBOARDING_STEP_ORDER[b]);
+        assert.deepEqual(order, [
+            "academyIntro", "starter", "companionIntro", "inventory", "academySpar", "cafeteria",
+            "training", "jutsu", "jutsuLoadout", "firstMission", "logbook", "sectorReturn", "done",
+        ]);
+    });
+
+    it("sends a new player from the Noodle Den to training", () => {
+        assert.equal(academyStepAfterRecovery({ bloodline: "Ashen Eyes", jutsuMastery: [], equippedJutsuIds: ashenEyesIds }), "training");
+    });
+
+    it("lets an old-order save that already trained skip straight to the Trial", () => {
+        assert.equal(academyStepAfterRecovery(trainedAndEquipped), "firstMission");
+    });
+
+    it("sends an old-order save that has not fought yet back to gear and the spar", () => {
+        assert.equal(academyStepAfterLoadout({}), "inventory");
+        assert.equal(academyStepAfterLoadout({ academySparClaimed: false }), "inventory");
+        assert.equal(academyStepAfterLoadout({ academySparClaimed: true }), "firstMission");
     });
 });
 

@@ -17,6 +17,7 @@ import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import { builtinAiProfile } from '../_ai-profile-catalog.js';
 import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
+import { strongholdPatrol } from './_stronghold-patrol.js';
 import { readSoloPveSession, writeSoloPveSession } from '../solo-pve/_store.js';
 import { settlePveFightOutcome } from '../pve/_fight-outcome-settlement.js';
 import { settleHeldFights } from '../pve/_held-fights.js';
@@ -208,16 +209,15 @@ export async function handleStrongholdAction(playerName: string, action: string,
                     const save = await augmentSaveWithForgedDefs(fresh);
                     const character = save?.character as Record<string, unknown> | undefined;
                     if (!save || !character || isIncapacitated(character, Date.now())) return { failure: fail('Recover before facing the patrol.') };
-                    const profiles = ['story-ai-ashen-leaf-village-15', 'story-ai-stormveil-village-15', 'story-ai-frostfang-village-25'];
-                    const profile = builtinAiProfile(profiles[(Math.floor(visit.steps / 25) - 1) % profiles.length]);
+                    const patrol = strongholdPatrol(visit.steps, isDeathsGateStronghold(sector));
+                    const profile = builtinAiProfile(patrol.profileId);
                     if (!profile) return { failure: fail('The patrol could not be prepared.', 503) };
                     // The sector's sky, the same one the vault fight in this
                     // stronghold seals (api/village/hush-infiltration.ts).
                     const sky = await sealedSectorWeather(sector, Date.now());
                     session = buildSoloPveAiEncounter({ sessionId: patrolId, playerName, save, now: Date.now(),
-                        admin: await loadAdminCombatContent(), profile: { ...profile, name: (isDeathsGateStronghold(sector)
-                            ? ['Cinder Sentry', 'Ash Stalker', 'Obsidian Warden']
-                            : ['Stronghold Sentry', 'Stronghold Skirmisher', 'Stronghold Sealkeeper'])[(Math.floor(visit.steps / 25) - 1) % 3] },
+                        admin: await loadAdminCombatContent(),
+                        profile: { ...profile, name: patrol.name, visual: patrol.visual, avatarImage: patrol.avatarImage },
                         scaling: { level: Math.max(1, Math.min(100, Number(character.level) - 10)) },
                         continuousVitals: true, encounter: { kind: 'stronghold-patrol', id: String(sector), bindingId: visit.id, metadata: { sector } },
                         environment: { biome: sectorPlace(sector)?.biome ?? 'central', ...sky },

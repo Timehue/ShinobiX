@@ -112,7 +112,7 @@ export function rollExhibitionPool(seed: number): Pet[] {
 }
 
 export function startExhibition(playerName: string, progress: FirstPactProgress, now = Date.now()): Promise<ExhibitionRun> {
-    if (!firstPactExhibitionOpen(progress)) throw new ExhibitionError("Orin opens the Exhibition only after the crossing is closed.");
+    if (!firstPactExhibitionOpen(progress)) throw new ExhibitionError("The registrar opens the Exhibition only after the crossing is closed.");
     return mutateExhibition(playerName, (current) => {
         if (current && (current.status === "drafting" || current.status === "active")) return { run: current, value: current };
         const seed = randomInt(1, 0x7fffffff);
@@ -142,7 +142,7 @@ export function draftExhibition(playerName: string, petIds: unknown, now = Date.
     return mutateExhibition(playerName, (current) => {
         if (!current || current.status !== "drafting") throw new ExhibitionError("There is no Exhibition draft open.");
         const chosen = ids.map((id) => current.pool.find((pet) => pet.id === id));
-        if (chosen.some((pet) => !pet)) throw new ExhibitionError("Every rental must come from Orin's stalls.");
+        if (chosen.some((pet) => !pet)) throw new ExhibitionError("Every rental must come from the registrar's stalls.");
         const run: ExhibitionRun = { ...current, status: "active", pool: chosen as Pet[], team: ids, updatedAt: now };
         return { run, value: run };
     });
@@ -196,7 +196,7 @@ export function abandonExhibition(playerName: string, now = Date.now()): Promise
  */
 export function beginExhibitionRound(playerName: string, roundId: string, now = Date.now()): Promise<{ runId: string; team: Pet[] }> {
     return mutateExhibition(playerName, (current) => {
-        if (!current || current.status !== "active") throw new ExhibitionError("Draft your rentals with Orin before the Exhibition bell.");
+        if (!current || current.status !== "active") throw new ExhibitionError("Draft your rentals at the registrar before the Exhibition bell.");
         if (FIRST_PACT_EXHIBITION_ROUNDS[current.round]?.id !== roundId) throw new ExhibitionError("That Exhibition round is not next.");
         const team = current.team.map((id) => current.pool.find((pet) => pet.id === id)).filter((pet): pet is Pet => !!pet);
         if (team.length !== FIRST_PACT_TEAM_SIZE) throw new ExhibitionError("The Exhibition run is missing a rental. Abandon it and start again.");

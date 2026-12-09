@@ -10,13 +10,13 @@ import type { CanonicalOnboardingStep } from "./onboarding-step";
 import { preloadScreen } from "./screen-preload";
 
 export const ACADEMY_STEP_SCREENS: Partial<Record<CanonicalOnboardingStep, readonly Screen[]>> = {
-    companionIntro: ["training"],
+    companionIntro: ["inventory"],
+    inventory: ["inventory", "cafeteria"],
+    academySpar: ["cafeteria", "training"],
+    cafeteria: ["cafeteria", "training"],
     training: ["training", "jutsuTraining"],
     jutsu: ["jutsuTraining", "profile"],
-    jutsuLoadout: ["profile", "inventory"],
-    inventory: ["inventory", "cafeteria"],
-    academySpar: ["cafeteria", "missions"],
-    cafeteria: ["cafeteria", "missions"],
+    jutsuLoadout: ["profile", "missions"],
     firstMission: ["missions", "logbook"],
     logbook: ["logbook", "worldMap"],
     sectorReturn: ["worldMap"],

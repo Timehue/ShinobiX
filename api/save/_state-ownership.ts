@@ -485,6 +485,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('academyIncidentSeen', 'character', 'server-owned', 'academy', ['combat-strip-char'], 'academy-narrative incident sets it; generic saves keep the stored flag (audit 2026-11-29)'),
     f('academyTraceSector', 'character', 'client-state', 'academy', ['combat-strip-char'], 'bounded presentation record of the first trace'),
     f('academyFieldSeal', 'character', 'server-owned', 'academy', ['combat-strip-char'], 'academy-narrative seal sets it; gates the graduation floor, so generic saves keep the stored flag (audit 2026-11-29)'),
+    f('academyAmbushCleared', 'character', 'server-owned', 'academy', ['combat-strip-char'], 'story/academy-ambush latches it when the first-sector bear fight ends; pays nothing; generic saves keep the stored flag'),
 
     // ── Classified 2026-11-30 when unknown fields stopped passing through ───
     // Until then these rode the generic save unclassified. The server-owned ones

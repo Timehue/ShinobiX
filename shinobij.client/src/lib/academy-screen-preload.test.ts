@@ -8,7 +8,8 @@ describe("Academy screen preload", () => {
     it("warms the step's screen and the next one", () => {
         const warmed: Screen[] = [];
         preloadAcademyStepScreens("jutsuLoadout", (screen) => warmed.push(screen));
-        assert.deepEqual(warmed, ["profile", "inventory"]);
+        // Since 2026-12 the loadout step hands off to the Mission Hall.
+        assert.deepEqual(warmed, ["profile", "missions"]);
     });
 
     it("does nothing once the Academy is done", () => {

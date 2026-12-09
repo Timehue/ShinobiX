@@ -7,7 +7,7 @@ import { withKvLock, LockContendedError } from '../_lock.js';
 import { invalidateProcCache } from '../_proc-cache.js';
 import { safeLogValue } from '../_safe-log.js';
 import { elderVillageKey } from './_elders.js';
-import { readVillageHush } from './_hush.js';
+import { readVillageHush, villageLeaders } from './_hush.js';
 import { withHushSeatField } from './_hush-seat-field.js';
 import { createVillageMembershipReader } from './_membership-reader.js';
 import { viewerVillageOf } from '../_viewer-village.js';
@@ -54,6 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const target = appointee ? await kv.get<{ character?: { name?: string; village?: string } }>(`save:${appointee}`) : null;
                 if (!target?.character || leadershipVillageKey(target.character.village) !== leadershipVillageKey(village)) return { status: 400, body: { error: 'Choose an existing player in your village.' } };
                 if (appointed.some((name, index) => index !== body.seat && safeName(name) === appointee)) return { status: 409, body: { error: 'That player already holds another appointed Anbu seat. Clear it first.' } };
+                if ((await villageLeaders(village)).has(appointee)) return { status: 409, body: { error: 'The Kage and the Elders cannot also serve in the Anbu.' } };
                 appointed[body.seat] = String(target.character.name ?? appointee);
             } else appointed[body.seat] = '';
             const next = { ...state, hushAppointees: appointed };

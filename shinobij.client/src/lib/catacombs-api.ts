@@ -37,13 +37,15 @@ export type CatacombsRunView = {
     status: "active" | "settled";
     cleared?: boolean;
     /** Each member carries the model sealed at the start, so teammates draw them as they are. */
-    members: Array<{ slug: string; displayName: string; floor: number; x: number; y: number; left: boolean; points?: number; starterWorldModel?: StarterWorldModel; playerModel?: PlayerModel }>;
+    members: Array<{ slug: string; displayName: string; floor: number; x: number; y: number; left: boolean; points?: number; hp?: number | null; starterWorldModel?: StarterWorldModel; playerModel?: PlayerModel }>;
     visited: Record<string, string>;
     you: { slug: string; floor: number; x: number; y: number; stepVersion: number; hp: number | null; fightRunId: string | null; knockedOutUntil: number | null;
         /** The mob that has caught this member, and the fight with it once it has begun. */
         mobId?: string | null; mobFight?: { kind: CatacombsMobKind; id: string } | null; mobKills?: number; points?: number; paid?: number | null;
         /** Shards the weekly cap kept back, and the Keepers ("<floor>:<tile>") that have healed this member. */
         withheld?: number; healed?: string[];
+        /** Chakra a Healer has spent healing between fights in this run. */
+        healChakraSpent?: number;
         /** What this member's boss kills added to the clan's objective in the run. */
         clanCredit?: { objective: string; points: number } | null } | null;
     /** Chests the party has opened, each "<floor>:<tile>". */
@@ -108,6 +110,9 @@ export const postCatacombsStep = (playerName: string, runId: string, step: Recor
 export type CatacombsMobFight = { mobId: string; kind: CatacombsMobKind; id: string; name: string };
 export const postCatacombsMob = (playerName: string, runId: string, action: "meet" | "join" | "fight" | "settle", mobId?: string) =>
     call<{ run: CatacombsRunView; mobId?: string | null; fight?: CatacombsMobFight; outcome?: string }>("mob", playerName, { runId, action, mobId });
+/** A Healer heals between fights: a teammate in the same room, or themselves when `target` is left out. */
+export const postCatacombsHeal = (playerName: string, runId: string, target?: string) =>
+    call<{ run: CatacombsRunView; heal: { target: string; restored: number; cost: number; chakraLeft: number } }>("heal", playerName, { runId, target });
 export const postCatacombsBoss = (playerName: string, runId: string, action: "call" | "join" | "fight" | "settle", solo = false, boss?: string) =>
     call<{ run: CatacombsRunView; fightRunId?: string }>("boss", playerName, { runId, action, solo, boss });
 

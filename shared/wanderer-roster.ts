@@ -87,7 +87,7 @@ export interface Wanderer {
     /** Optional exact portrait override for authored/story NPCs. */
     avatarImage?: string;
     /** Presentation for the wild species selected for this player's pet duel. */
-    roadBeastArt?: { speciesId: string; pose: string; atlas: string | null };
+    roadBeastArt?: { speciesId: string; pose: string; atlas: string | null; /** Draw larger than a normal road beast (1 = normal). */ scale?: number };
     /** Optional synthetic metadata for chained encounters. */
     targetName?: string;
     bountyAmount?: number;

@@ -8,7 +8,9 @@
     width: 130%;
     aspect-ratio: 1;
     overflow: hidden;
-    transform: scaleX(-1);
+    /* A beast may be drawn larger; it grows up from its feet. */
+    transform-origin: 50% 82%;
+    transform: scaleX(-1) scale(var(--road-beast-scale, 1));
 }
 
 .sector-avatar-body .road-beast-frame > img {

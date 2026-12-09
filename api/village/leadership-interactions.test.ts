@@ -156,6 +156,31 @@ test('succession preserves appointments, transfers management, and role weights 
     assert.deepEqual(roles.sealedSectorWarRoleOf(evidence, 'p1', village, 123), roles.ROLE_ELDER, 'a later promotion does not rewrite sealed battle weights');
 });
 
+test('the Kage and the Elders cannot also hold an Anbu seat, appointed or earned', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const month = new Date(Date.now()).toISOString().slice(0, 7);
+    // The Kage tops the monthly PvP ranking, and an Elder is second.
+    await seed('kage', { monthlyPvpKills: 50, pvpKillMonth: month });
+    await seed('elder', { monthlyPvpKills: 40, pvpKillMonth: month });
+    await seed('fighter0', { monthlyPvpKills: 5, pvpKillMonth: month });
+    await request(elders, 'kage', { action: 'appoint', focus: 'war', appointee: 'elder' });
+    for (const appointee of ['kage', 'elder']) {
+        const refused = await request(hush, 'kage', { action: 'appoint', seat: 0, appointee });
+        assert.equal(refused.status, 409);
+        assert.match(String(refused.body.error), /Kage and the Elders/);
+    }
+    const list = await roster(village);
+    assert.deepEqual(list.appointed, ['', '', '']);
+    assert.deepEqual(list.earned, ['fighter0'], 'the next ranked shinobi takes the earned seat');
+
+    // An Anbu who is raised to Elder leaves the Anbu; the seat reads vacant.
+    await request(hush, 'kage', { action: 'appoint', seat: 1, appointee: 'operative' });
+    assert.deepEqual((await roster(village)).appointed, ['', 'operative', '']);
+    await request(elders, 'kage', { action: 'appoint', focus: 'war', appointee: 'operative' });
+    assert.deepEqual((await roster(village)).appointed, ['', '', '']);
+    assert.equal((await roster(village)).members.includes('operative'), false);
+});
+
 test('special Jonin recognizes real Elders and Kage, not Anbu or a stale Kage mirror', async () => {
     await request(hush, 'kage', { action: 'appoint', seat: 0, appointee: 'operative' });
     await request(elders, 'kage', { action: 'appoint', focus: 'war', appointee: 'elder' });

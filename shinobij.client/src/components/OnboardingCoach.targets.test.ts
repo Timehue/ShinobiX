@@ -89,7 +89,7 @@ test("the World Map beat collapses the banner to a chip that can re-aim the came
     // through the window event the map's focus hook listens for.
     assert.match(coach, /if \(!visitedSector && screen === "worldMap"\) return renderTrailChip\(\);/);
     assert.match(coach, /className="onboarding-coach-banner coach-trail-chip"/);
-    assert.match(coach, /\{!awaitingExplore && \(\s*<button type="button" className="coach-trail-chip-find" onClick=\{requestAcademyTrailFocus\}/);
+    assert.match(coach, /\{!awaitingExplore && !ambushCharging && \(\s*<button type="button" className="coach-trail-chip-find" onClick=\{requestAcademyTrailFocus\}/);
     assert.match(coach, /import \{ requestAcademyTrailFocus \} from "\.\.\/lib\/academy-trail-focus";/);
     // The chip keeps the full coaching line for screen readers.
     assert.match(coach, /coach-trail-chip[\s\S]*?className="coach-guide-sr" aria-live="polite">\{bannerText\}/);

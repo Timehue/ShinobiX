@@ -2746,7 +2746,9 @@
     align-content: start;
     align-items: start;
     gap: 8px;
-    height: clamp(300px, calc(100dvh - 390px), 520px);
+    /* Fill the window below the header. A 520px cap used to leave most of a
+       tall screen empty and the list scrolling inside a small box. */
+    height: max(300px, calc(100dvh - 390px));
     max-height: none;
     overflow: auto;
     padding: 8px;

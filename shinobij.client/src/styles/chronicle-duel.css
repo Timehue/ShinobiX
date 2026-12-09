@@ -3047,6 +3047,14 @@ button.chronicle-card {
   scrollbar-color: #765c42 #09121a;
   scrollbar-width: thin;
 }
+/* The panel floats over the stage, so on windows narrower than ~1280px it
+   covered Monster Zone 1. Step the playmat aside while it is open. The
+   phone/short layouts hide the panel (see the max-width: 900px block). */
+@media (min-width: 961px), (min-width: 901px) and (min-height: 501px) {
+  .chronicle-duel-stage:has(> .chronicle-card-detail-panel.open) > .chronicle-playmat {
+    margin-left: min(256px, calc(30% + 8px));
+  }
+}
 .chronicle-card-detail-panel__header {
   display: flex;
   width: 100%;

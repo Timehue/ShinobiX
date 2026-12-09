@@ -170,6 +170,8 @@ export type CatacombsMemberRow = {
     chestsPaid?: string[];
     /** The Keepers ("<floor>:<tile>") that have healed this member. Each heals a member once in a run. */
     healed?: string[];
+    /** Chakra this Healer has spent healing between fights. It does not come back during the run (_heal.ts). */
+    healChakraSpent?: number;
     /** What this member's boss kills added to the clan's objective in the run, for the summary. */
     clanCredit?: { objective: string; points: number };
 };
@@ -569,7 +571,8 @@ export type CatacombsRunView = {
     status: 'active' | 'settled';
     /** The run closed early because every boss was dead. */
     cleared: boolean;
-    members: Array<CatacombsRunMember & { floor: number; x: number; y: number; left: boolean; points: number }>;
+    /** `hp` is the health a member carries between fights; null at full health. A Healer's screen offers to heal the wounded. */
+    members: Array<CatacombsRunMember & { floor: number; x: number; y: number; left: boolean; points: number; hp: number | null }>;
     /** Tiles any member has stood on, one mask per floor. The fog is drawn from it. */
     visited: Record<string, string>;
     /** The chests the party has opened, each "<floor>:<tile>". Every member's map shows them open. */
@@ -591,6 +594,8 @@ export type CatacombsRunView = {
         withheld: number;
         /** The Keepers ("<floor>:<tile>") that have healed this member, so each is drawn as spent. */
         healed: string[];
+        /** Chakra this member has spent healing between fights (a Healer only). */
+        healChakraSpent: number;
         /** What this member's boss kills added to the clan's objective in the run; null when nothing. */
         clanCredit: { objective: string; points: number } | null;
     } | null;
@@ -639,7 +644,7 @@ export async function catacombsRunView(run: CatacombsRun, viewer: string, deps: 
         cleared: run.settleReason === 'cleared',
         members: run.members.map((member, index) => {
             const row = rows[index];
-            return { ...member, floor: row?.floor ?? 1, x: row?.x ?? 0, y: row?.y ?? 0, left: !row || !!row.leftAt, points: row?.points ?? 0 };
+            return { ...member, floor: row?.floor ?? 1, x: row?.x ?? 0, y: row?.y ?? 0, left: !row || !!row.leftAt, points: row?.points ?? 0, hp: row?.hp ?? null };
         }),
         visited,
         chests: Object.keys(run.chests ?? {}),
@@ -655,6 +660,7 @@ export async function catacombsRunView(run: CatacombsRun, viewer: string, deps: 
             paid: mine.paid ? mine.paid.shards : null,
             withheld: mine.paid?.withheld ?? 0,
             healed: mine.healed ?? [],
+            healChakraSpent: mine.healChakraSpent ?? 0,
             clanCredit: mine.clanCredit ?? null,
         } : null,
         mobs: !run.mobs ? [] : Object.values(run.mobs.specs).flat().filter((mob) => !catacombsMobDead(run.mobs!.state[mob.id], time)).map((mob) => {

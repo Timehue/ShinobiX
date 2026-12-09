@@ -23,6 +23,8 @@ import { undergroundCamera, undergroundRenderWindow, undergroundRooms, undergrou
 import { sectorContestLabel, sectorContestGarrisonReady, sectorEngagementFor, viewerSectorContest, type SectorWarContestView } from '../../lib/sector-war-engagement';
 import { playerGaitTilesPerSecond } from '../../../../shared/sector-gait-rates';
 import './stronghold.css';
+// Painted prop for the War Archives tile (Figma node 17:2, keyed from magenta).
+import patrolLedgerArt from '../../assets/stronghold/patrol-ledger-v1.webp';
 const strongholdVisibilityCache = new WeakMap<object, Map<number, Set<number>>>();
 function visibilityForStrongholdTile(base: ReturnType<typeof buildVaultInterior>, tile: number): Set<number> {
     let byTile = strongholdVisibilityCache.get(base);
@@ -69,13 +71,13 @@ type TileCellProps = {
  */
 const StrongholdTileCell = memo(function StrongholdTileCell({ idx, width, tileSize, avatarSize, overview, known, lit, walkable, movementBlocked,
     wall, boss, door, bloodAltar, intelCache, intelMarker, hushAvatar, hushName, hushCaption, fissure, onClick, onKeyDown }: TileCellProps) {
-    return <div data-tile={idx} role={walkable ? 'button' : undefined} aria-disabled={walkable && movementBlocked ? true : undefined} tabIndex={walkable && !movementBlocked ? 0 : -1} aria-label={walkable ? `${boss ? 'Anbu vault' : bloodAltar ? 'Blood Altar' : door ? 'Passage' : 'Dungeon floor'}, row ${Math.floor(idx / width) + 1}, column ${idx % width + 1}` : undefined}
+    return <div data-tile={idx} role={walkable ? 'button' : undefined} aria-disabled={walkable && movementBlocked ? true : undefined} tabIndex={walkable && !movementBlocked ? 0 : -1} aria-label={walkable ? `${boss ? 'Anbu vault' : bloodAltar ? 'Blood Altar' : known && intelMarker ? 'Patrol ledger' : door ? 'Passage' : 'Dungeon floor'}, row ${Math.floor(idx / width) + 1}, column ${idx % width + 1}` : undefined}
         className={`stronghold-tile ${wall ? 'is-wall' : 'is-floor'}${bloodAltar ? ' is-blood-altar' : ''}${intelCache ? ' is-intel-cache' : ''}`} onClick={onClick}
         onKeyDown={onKeyDown}
         style={{ gridColumn: idx % width + 1, gridRow: Math.floor(idx / width) + 1, width: tileSize, height: tileSize, opacity: lit ? 1 : .3 }}>
         {known && fissure && <HollowGateFissureArt state={fissure} />}
         {known && bloodAltar && <span className="underground-marker" aria-hidden="true">⚔</span>}
-        {known && intelMarker && <span className="underground-marker" aria-hidden="true">▤</span>}
+        {known && intelMarker && <img className="stronghold-ledger-prop" src={patrolLedgerArt} alt="" aria-hidden="true" draggable={false} decoding="async" />}
         {known && boss && <StrongholdDefender portrait={hushAvatar} name={hushName} caption={hushCaption}
             size={avatarSize} tileSize={tileSize} overview={overview} />}
     </div>;

@@ -22,7 +22,7 @@ import { cryptPassageArt, cryptRoomArt } from "../../lib/hollow-gate-presentatio
 import { CATACOMBS_ART_THEME, catacombsFloorRun, catacombsKnown, catacombsSight } from "../../lib/catacombs-floor";
 import { catacombsAtEntrance, catacombsMarkVisited } from "../../../../shared/catacombs";
 import {
-    CatacombsError, fetchCatacombsParty, fetchCatacombsRun, leaveCatacombsRun, postCatacombsBoss, postCatacombsMob, postCatacombsParty, postCatacombsStep,
+    CatacombsError, fetchCatacombsParty, fetchCatacombsRun, leaveCatacombsRun, postCatacombsBoss, postCatacombsHeal, postCatacombsMob, postCatacombsParty, postCatacombsStep,
     startCatacombsRun, type CatacombsEnvelope, type CatacombsMobFight as MobFight, type CatacombsPosition, type CatacombsRunView,
 } from "../../lib/catacombs-api";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
@@ -37,6 +37,7 @@ import type { Character, HollowGateShrineRun } from "../../types/character";
 import type { TileCard } from "../../data/tile-cards";
 import { CATACOMBS_MOB_LOOKS } from "../../../../shared/catacombs-mobs";
 import { CatacombsMobs } from "./CatacombsMobs";
+import { CatacombsHeal } from "./CatacombsHeal";
 import { CacheRewardReveal } from "../../components/CacheRewardReveal";
 import { noteCatacombsRun } from "../../lib/catacombs-return";
 
@@ -479,6 +480,15 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
     const roomHere = hereTile?.roomId;
     const joinable = held || roomHere == null ? undefined : run.mobs?.find((entry) => entry.floor === position.floor && entry.kind === "combat"
         && !!entry.by && entry.by !== mySlug && !entry.fighting && entry.tile !== null && floorRun.tiles[entry.tile]?.roomId === roomHere);
+    // A Healer heals between fights: themselves, or a wounded teammate in the same room.
+    const heal = (target?: string) => {
+        stopWalk();
+        void postCatacombsHeal(me, run.id, target).then((reply) => {
+            setRun(() => reply.run);
+            const who = reply.heal.target === mySlug ? "yourself" : reply.run.members.find((member) => member.slug === reply.heal.target)?.displayName ?? "your teammate";
+            setNote(`You heal ${who} for ${reply.heal.restored.toLocaleString()} HP, for ${reply.heal.cost.toLocaleString()} chakra.`);
+        }).catch(oops);
+    };
     const fightMob = fight?.mob;
     const settleFight = useCallback(async () => { await (fightMob ? mobAct("settle") : bossAct("settle")); return {}; }, [bossAct, mobAct, fightMob]);
     const closeFight = () => { setDismissed(fightOpen); setFight(null); };
@@ -572,6 +582,8 @@ function CatacombsRun({ character, sharedImages, creatorCards, run, setRun, relo
                             <button data-testid="catacombs-boss-call" onClick={() => bossTry("call")}>Call the party</button>
                             <button className="secondary" data-testid="catacombs-boss-solo" onClick={() => bossTry("call", true)}>Fight alone</button>
                         </>}
+                    {character.profession === "healer" && !held && <CatacombsHeal run={run} mySlug={mySlug} floor={position.floor} x={position.x} y={position.y}
+                        width={width} tiles={floorRun.tiles} maxHp={character.maxHp} maxChakra={character.maxChakra} onHeal={heal} />}
                     {confirmLeave
                         ? <><button onClick={onLeave}>Leave the run</button><button className="secondary" onClick={() => setConfirmLeave(false)}>Stay</button></>
                         : <button className="secondary" onClick={() => { stopWalk(); setConfirmLeave(true); }}>Leave</button>}

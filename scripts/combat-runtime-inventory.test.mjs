@@ -166,7 +166,9 @@ describe('executable multi-engine runtime registry', () => {
     // 71 as of 2026-11-25: 'hall-ladder' entered — the Card Hall's Hall Tower,
     // riding the existing card-clash AI routes with a sealed-bout settlement
     // (a conscious addition, built and registered together).
-    assert.equal(ids.length, 71, "The inventory must retain the independently pinned 71-row model including Dungeon command authority, Keeper's Path and the Hall Ladder.");
+    // 72 as of 2026-12-08: 'academy-ambush' entered — the Academy's unloseable
+    // Crystal Bear pet fight on its own /story/academy-ambush route.
+    assert.equal(ids.length, 72, "The inventory must retain the independently pinned 72-row model including Dungeon command authority, Keeper's Path, the Hall Ladder and the Academy ambush.");
     assert.equal(new Set(ids).size, ids.length, 'Runtime mode ids must be unique.');
     assert.equal(new Set(labels).size, labels.length, 'Runtime mode labels must be unique.');
     assert.equal(new Set(expectedIds).size, expectedIds.length, 'Independent expected mode ids must be unique.');
