@@ -8,10 +8,11 @@ Per facing there are two sheets: eight walk frames (4x2) and the standing frame 
 walk sheet that passes its check sets the look for every other walk sheet, and each facing's walk sheet sets the look
 of its own run sheet: 16 paintings for a model when every sheet passes. A vision check looks at each painting for
 detached arms, lone or extra hands (it counts them per frame), fists on the body, smears, markings the portrait does
-not have and dark gaps at the shoulder; a refusal counts only when a second look confirms it. A refused sheet is
+not have and dark gaps at the shoulder; the check votes, up to three looks, two agreeing. A refused sheet is
 painted up to twice more, told why it was refused, within
-the render's allowance; a crashed painting is retried once, and one the painter refuses is never sent again. A facing
-whose sheet is still refused, or whose painting or check failed, keeps the rig's own frames. A sheet that passes is
+the render's allowance; a crashed painting is retried once, and one the painter refuses is never sent again. A last
+try whose only faults the rig's frames share too (SOFT) is kept. A facing whose sheet is still refused, or whose
+painting or check failed, keeps the rig's own frames. A sheet that passes is
 then moderated like a painted costume; a flagged sheet keeps its facing on the rig's frames. Nothing here fails the
 model.
 
@@ -109,6 +110,11 @@ def arms(facing, kind):
     if facing in SIDE:
         text += (f" In this view the near arm is the one on the {SIDE[facing]}-hand side of the picture, the same arm in all "
                  f"nine running frames: never show an arm or a fist on the other side of the body while running.")
+        # 2026-12-08: the rig's own front three-quarter run puts the near fist on the sternum, and three paintings in a
+        # row copied it. The painter is told that pose is wrong.
+        text += (f" Where image 1 puts the near fist on the middle of the chest or belly, that pose is an error in image "
+                 f"1: keep the fist on the {SIDE[facing]}-hand half of the body, swinging past the {SIDE[facing]}-hand "
+                 f"side of the ribs or the hip, never reaching the middle of the body.")
     return text
 
 
@@ -162,8 +168,8 @@ def prompt(facing, kind, styled, note=None):
         "The upper arm and the forearm are each as long as in a real adult; do not shorten the forearm. No bright white "
         "patch at the elbow.",
         "Every hand is a clean, finished hand or fist with readable knuckles, never a smudge, blur or melted shape. No "
-        "hand or fist ever rests on, presses against or crosses in front of the chest or belly: a hand that swings "
-        "forward stays beside the body or out in front of it, clear of the torso. " + hands_line(facing, kind),
+        "hand or fist ever rests on or presses against the chest or belly, and no fist reaches past the middle of the "
+        "body: each hand swings on its own side of the body. " + hands_line(facing, kind),
         "Add no symbol, crest, badge, logo, tattoo or marking that image 2 does not show. A marking that image 2 does "
         "show stays in the same place on the body and the same size in every frame.",
     ]
@@ -458,8 +464,9 @@ arms_joined: in every frame, every arm that shows grows out of the body at its o
 that floats apart from the body, hangs from the waist or hip instead of the shoulder, or is a flat shape laid beside
 the body is false.
 stray_hand: some frame shows a hand, fist or forearm with no visible arm joining it to a shoulder. {hands}
-fist_on_body: some frame shows a hand or fist resting on, pressed against or crossing in front of the chest, belly or
-front of the torso.
+fist_on_body: some frame shows a hand lying flat on the chest or belly, or a fist reaching past the middle of the
+chest or belly toward the other side of the body. A fist swinging in front of its own side of the body is not a
+fault.
 smeared: some frame shows a smeared, blurred, melted or unfinished part: a hand, fist, face or foot that is a shapeless
 smudge instead of a clear painted shape.
 new_marks: {marks}
@@ -478,7 +485,7 @@ NOTES = {
     "whole_figures": "a frame was missing its figure, cut off, or showed a second figure.",
     "arms_joined": "an arm did not grow out of its shoulder: it floated beside the body or hung from the waist.",
     "stray_hand": "a hand, fist or forearm showed with no arm joining it to a shoulder.",
-    "fist_on_body": "a hand or fist rested on the chest or belly.",
+    "fist_on_body": "a hand or fist rested on the chest or belly, or reached past the middle of the body.",
     "smeared": "a hand, face or foot was a smeared, unfinished shape.",
     "new_marks": "the outfit showed a symbol or marking that the portrait does not have.",
     "shoulder_gap": "a dark patch or gap showed around a shoulder, between the arm and the torso.",
@@ -582,10 +589,15 @@ def ask_check(painting_png, facing, kind, api_key, model=CHECK_MODEL, portrait_p
     return check_verdict(json.loads(raw), model)
 
 
-def refusal(answer, facing=None, kind=None):
-    """None when the sheet passes, else what the painter is told on its next try. A hand count that does not match
-    the sheet's frames is ignored rather than trusted (the yes/no answers still stand)."""
-    failed = [NOTES[key] for key in CHECKS if answer[key] != PASS[key]]
+# Faults the rig's own frames share: its front three-quarter runs put the near fist on the sternum, and a marking is
+# only a marking. A last try showing only these is still better than falling back to the rig, so it is kept.
+SOFT = frozenset({"fist_on_body", "new_marks"})
+
+
+def faults(answer, facing=None, kind=None):
+    """{fault: what the painter is told}. A hand count that does not match the sheet's frames is ignored rather than
+    trusted (the yes/no answers still stand)."""
+    found = {key: NOTES[key] for key in CHECKS if answer[key] != PASS[key]}
     counts = answer.get("hands")
     if kind is not None and isinstance(counts, list):
         limits = hand_limits(facing, kind)
@@ -593,8 +605,13 @@ def refusal(answer, facing=None, kind=None):
             over = [str(i + 1) for i, (count, limit) in enumerate(zip(counts, limits)) if count > limit]
             if over:
                 where = "frame " + over[0] if len(over) == 1 else "frames " + ", ".join(over[:-1]) + " and " + over[-1]
-                failed.append(f"{where} showed more hands than the view can show: " + hand_rule(facing, kind))
-    return " ".join(failed) or None
+                found["hands"] = f"{where} showed more hands than the view can show: " + hand_rule(facing, kind)
+    return found
+
+
+def refusal(answer, facing=None, kind=None):
+    """None when the sheet passes, else what the painter is told on its next try."""
+    return " ".join(faults(answer, facing, kind).values()) or None
 
 
 # --- Moderation ------------------------------------------------------------------------------------------------------
@@ -680,20 +697,34 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
                     return None
                 crashed = True
                 continue
-            answer = ask(painting, name, attempt)
-            if answer is None:
-                # A check that cannot answer refuses: the facing keeps the rig's frames, and nothing more is paid for.
+            # The check is a vote of up to three looks, stopping once two agree. Measured 2026-12-08 on 21 saved
+            # sheets, three looks each: one look refused a known-bad sheet about four times in five and a good sheet
+            # about one time in eight, so a single look either lets faults through or pays for needless repaints.
+            looks, found = [], {}
+            refused = clean = 0
+            while refused < 2 and clean < 2:
+                answer = ask(painting, name, attempt)
+                if answer is None:
+                    break
+                looks.append(faults(answer, facing, kind))
+                refused = sum(1 for look in looks if look)
+                clean = len(looks) - refused
+            if refused < 2 and clean < 2:
+                # A check that cannot reach a verdict refuses: the facing keeps the rig's frames, and nothing more is
+                # paid for.
                 report[facing][kind] = "check-unavailable"
                 return None
-            note = refusal(answer, facing, kind)
-            if note:
-                # A refusal is confirmed by a second look before a repaint is paid for. Measured 2026-12-08 on 21
-                # saved sheets: real faults were refused on every look, while a good sheet drew a one-off refusal on
-                # about one look in eight, for a reason the next look did not repeat.
-                second = ask(painting, name, attempt)
-                if second is not None and refusal(second, facing, kind) is None:
-                    log(f"whole-figure {name} attempt {attempt} refusal not confirmed: {note}")
-                    note = None
+            if refused >= 2:
+                for look in looks:
+                    found.update(look)
+            elif refused:
+                log(f"whole-figure {name} attempt {attempt} outvoted refusal: "
+                    + " ".join(next(look for look in looks if look).values()))
+            soft = attempt == ATTEMPTS and found and set(found) <= SOFT
+            note = " ".join(found.values()) or None
+            if soft:
+                log(f"whole-figure {name} attempt {attempt} kept on its last try with only: {note}")
+                note = None
             log(f"whole-figure {name} attempt {attempt} {'refused: ' + note if note else 'passed'}")
             if note is None:
                 try:
@@ -707,7 +738,7 @@ def paint_pool(guides, portrait_png, work, pool, paint, check, moderate, log=pri
                     log(f"whole-figure {name} attempt {attempt} flagged by moderation")
                     report[facing][kind] = "moderation-flagged"
                     return None
-                report[facing][kind] = f"passed-{attempt}"
+                report[facing][kind] = f"kept-{attempt}" if soft else f"passed-{attempt}"
                 return guide_png, layout, painting
             report[facing][kind] = "refused"
         return None

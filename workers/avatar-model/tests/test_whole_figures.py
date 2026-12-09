@@ -311,18 +311,38 @@ class PoolTest(unittest.TestCase):
         self.assertTrue((pool / "e").is_dir())
         self.assertEqual(report["e"]["run"], "passed-2")
 
-    def test_a_refusal_the_second_look_does_not_confirm_is_not_repainted(self):
+    def vote(self, answers):
+        """The looks one ne-run painting gets when the check answers in turn from answers (True = refuse)."""
         looks = []
 
         def verdicts(sheet, attempt):
             if sheet != "ne-run":
                 return {}
             looks.append(attempt)
-            return {"same_character": False} if len(looks) == 1 else {}
+            refuse = answers[len(looks) - 1] if attempt == 1 else False
+            return {"same_character": False} if refuse else {}
         pool, report, painted, attempts = self.run_pool(verdicts)
-        self.assertEqual(looks, [1, 1])
-        self.assertEqual(attempts["ne-run"], 1)
-        self.assertEqual(report["ne"]["run"], "passed-1")
+        return looks, report["ne"]["run"]
+
+    def test_the_check_is_a_vote_of_up_to_three_looks(self):
+        # Two clean looks pass; a lone refusal is outvoted; two refusals refuse (and the next try passes).
+        self.assertEqual(self.vote([False, False]), ([1, 1], "passed-1"))
+        self.assertEqual(self.vote([True, False, False]), ([1, 1, 1], "passed-1"))
+        self.assertEqual(self.vote([False, True, False]), ([1, 1, 1], "passed-1"))
+        self.assertEqual(self.vote([True, True]), ([1, 1, 2, 2], "passed-2"))
+        self.assertEqual(self.vote([False, True, True]), ([1, 1, 1, 2, 2], "passed-2"))
+
+    def test_a_check_that_cannot_reach_a_verdict_refuses(self):
+        def check(painting, facing, kind):
+            raise ValueError("figure-check-provider-503")
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        base = Path(root.name)
+        write_guides(base / "guides", ("se",))
+        report = whole_figures.paint_pool(base / "guides", b"", base / "work", base / "work" / "pool",
+                                          lambda sheet, attempt, body: images_of(body)[0][0], check,
+                                          lambda painting: True, log=lambda _: None, threads=1)
+        self.assertEqual(report["se"]["walk"], "check-unavailable")
 
     def test_a_sheet_refused_on_its_first_two_tries_passes_on_the_third(self):
         pool, report, painted, attempts = self.run_pool(
@@ -331,6 +351,24 @@ class PoolTest(unittest.TestCase):
         self.assertIn("rested on the chest or belly", painted["sw-run"][1])
         self.assertEqual(report["sw"]["run"], "passed-3")
         self.assertTrue((pool / "sw").is_dir())
+
+    def test_a_last_try_with_only_a_fault_the_rig_shares_is_kept(self):
+        pool, report, painted, attempts = self.run_pool(
+            lambda sheet, attempt: {"fist_on_body": True} if sheet == "se-run" else {})
+        self.assertEqual(attempts["se-run"], whole_figures.ATTEMPTS)
+        self.assertEqual(report["se"]["run"], f"kept-{whole_figures.ATTEMPTS}")
+        self.assertTrue((pool / "se").is_dir())
+
+    def test_a_last_try_with_a_hard_fault_too_is_not_kept(self):
+        pool, report, _, _ = self.run_pool(
+            lambda sheet, attempt: {"fist_on_body": True, "stray_hand": True} if sheet == "se-run" else {})
+        self.assertEqual(report["se"]["run"], "refused")
+        self.assertFalse((pool / "se").exists())
+
+    def test_the_front_three_quarter_runs_overrule_the_rigs_fist_on_the_sternum(self):
+        self.assertIn("left-hand half of the body", whole_figures.prompt("se", "run", True))
+        self.assertIn("that pose is an error in image 1", whole_figures.prompt("sw", "run", True))
+        self.assertNotIn("that pose is an error", whole_figures.prompt("e", "run", True))
 
     def test_a_sheet_refused_on_every_try_leaves_its_facing_on_the_rig(self):
         pool, report, _, attempts = self.run_pool(
