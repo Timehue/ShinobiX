@@ -162,7 +162,7 @@ export function questClaimSentence(body: Readonly<Record<string, unknown>>): str
     const count = (key: string) => Math.max(0, Math.floor(Number(body[key]) || 0));
     const parts: string[] = [];
     if (count('ryo')) parts.push(`${count('ryo').toLocaleString('en-US')} ryo`);
-    for (const [key, name] of [['statPoints', 'stat points'], ['fateShards', 'Fate Shard'], ['boneCharms', 'Bone Charms'], ['auraStones', 'Aura Stones']]) {
+    for (const [key, name] of [['statPoints', 'stat points'], ['fateShards', 'Fate Shard'], ['boneCharms', 'Bone Charms'], ['auraStones', 'Aura Stones'], ['tideCoins', 'Tide Coins']]) {
         if (count(key)) parts.push(`${count(key)} ${name}`);
     }
     for (const id of new Set([...(Array.isArray(body.items) ? body.items : []), body.gear])) {

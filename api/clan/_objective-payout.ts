@@ -18,7 +18,7 @@ import { clanPointWeekKey } from '../_clan-points.js';
 /** Server-owned save field: the ISO week a clan objective last paid this member Fate Shards. */
 export const SHARD_WEEK_FIELD = 'clanObjectiveShardWeek';
 import { grantClanBoost } from './_clan-boost.js';
-import { cleanClanBlade, evictClanBladeCache, forgeClanBlade, rotateClanBlade } from './_clan-blade.js';
+import { clanBladePayoffPatch, evictClanBladeCache } from './_clan-blade.js';
 import { evictClanJutsuCache, grantClanJutsu } from './_clan-jutsu.js';
 import { evictClanSpiritsCache, grantClanSpirits } from './_clan-spirits.js';
 import { clanBossWeekId } from '../clan-boss/_storage.js';
@@ -150,6 +150,8 @@ export function rankForBlade(scores: Array<{ slug: string; score: number }>, lev
 async function payClanPayoff(clan: string, runId: string, objectiveId: keyof typeof CLAN_OBJECTIVES, now: number, rival: string | undefined, ranked: Array<{ slug: string; level: number }>, beastTails: number): Promise<void> {
     const def = CLAN_OBJECTIVES[objectiveId];
     const key = clanRecordKey(clan);
+    // A coast rematch decides an Avenge run's banner at its depots (api/coast/_rematch.ts), not here.
+    const rematchDecides = def.payoff.kind === 'rival-banner' && await (await import('../coast/_rematch.js')).coastRematchDecidesBanner(runId);
     const granted = await withKvLock(key, async () => {
         const current = await kv.get<Record<string, unknown>>(key);
         if (!current) return false;
@@ -158,21 +160,22 @@ async function payClanPayoff(clan: string, runId: string, objectiveId: keyof typ
         const notices = Array.isArray(current.notices) ? current.notices.filter((n): n is Record<string, unknown> => !!n && typeof n === 'object') : [];
         const notice = {
             id: `clan-objective:${runId}`, type: 'clan', title: `${def.name} complete`,
-            body: `The clan won its finale. ${def.payoffText}`, author: 'System', authorRole: 'System', createdAt: now, pinned: true,
+            body: rematchDecides
+                ? 'The clan won its finale. Their banner is won or lost at the rematch depots.'
+                : `The clan won its finale. ${def.payoffText}`, author: 'System', authorRole: 'System', createdAt: now, pinned: true,
         };
         // Claim New Ground raises the stored hall one tier, never past what the level allows.
         const hallTierPatch = def.payoff.kind === 'hall-tier'
             ? { hallTier: Math.min(hallTierIndex(current.level), storedHallTier(current) + 1) } : {};
         // Avenge the Clan hangs the rival's banner on the trophy wall (newest first, 12 kept).
         const trophies = Array.isArray(current.trophies) ? current.trophies as Array<Record<string, unknown>> : [];
-        const trophyPatch = def.payoff.kind === 'rival-banner' && rival
+        const trophyPatch = def.payoff.kind === 'rival-banner' && rival && !rematchDecides
             ? { trophies: [{ kind: 'rival-banner', clan: rival, runId, at: now }, ...trophies.filter((t) => t.runId !== runId)].slice(0, 12) } : {};
-        // Forge a Legendary Blade makes the blade on its first win. After that,
-        // a won objective passes it to the top eligible contributor once the
-        // current holder's week is up (one holder per week, ruling D3).
-        const existingBlade = cleanClanBlade(current.clanBlade);
-        const blade = existingBlade ?? (def.payoff.kind === 'clan-blade' ? forgeClanBlade(String(current.name ?? clan), now) : null);
-        const bladePatch = blade && !(blade.holder && blade.holder.until > now) ? { clanBlade: rotateClanBlade(blade, ranked, now) } : {};
+        // Forge a Legendary Blade makes the blade on its first win (and, for an
+        // Iron Sovereigns banner clan, the second blade on its next win). After
+        // that, a won objective passes each blade to the top eligible
+        // contributor once its holder's week is up (one holder per week, ruling D3).
+        const bladePatch = clanBladePayoffPatch(current, def.payoff.kind === 'clan-blade', String(current.name ?? clan), ranked, now);
         // Recover a Forbidden Scroll: four weeks of the clan jutsu, added to any time left.
         const jutsuPatch = def.payoff.kind === 'clan-jutsu' ? { clanJutsu: grantClanJutsu(current.clanJutsu, now) } : {};
         // Summoning Contract: four weeks of all four clan spirits, added to any time left.

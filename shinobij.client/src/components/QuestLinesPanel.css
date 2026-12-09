@@ -10,6 +10,7 @@
 .quest-line-actions button { min-height: 44px; }
 .quest-line-option { display: grid; gap: 2px; text-align: left; flex: 1 1 100%; }
 .quest-line-option span { font-size: .76rem; opacity: .85; }
+.quest-line-credit { min-height: 44px; }
 .quest-line-note { margin: 0; font-size: .82rem; color: var(--red-300, #fca5a5); }
 .quest-line-note.is-good { color: var(--green-300, #86efac); }
 .quest-lines--sage .quest-line-card, .quest-lines--sector .quest-line-card { margin: 0; }

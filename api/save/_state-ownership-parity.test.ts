@@ -114,6 +114,8 @@ const FROZEN = {
         'petBreeding', 'petBreedingMigrationVersion', 'petBreedingReceipts',
         'petBreedingHatchReceipts', 'petBreedingProgressReceipts',
         'ryo', 'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms', 'auraStones', 'mythicSeals', 'auraDust', 'hollowShards',
+        // Reviewed extension 2026-12-06: the Coast of Exiles Tide Coin wallet.
+        'tideCoins',
         // Echoes of War campaign record — non-combat bookkeeping.
         'echoesOfWar', 'keeperPath', 'hallLadder', 'echoesWitnessChoices', 'eraJourneys',
         // First Pact Aura Stone payout stamp (first-pact/state), 2026-10-26.
@@ -141,7 +143,7 @@ const FROZEN = {
         'settledHollowGateEventIds', 'settledHollowGateCombatIds', 'hollowGatePendingOperation',
         'level', 'xp', 'experience', 'ryo', 'bankRyo',
         'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms', 'auraStones', 'auraDust',
-        'mythicSeals', 'hollowShards',
+        'mythicSeals', 'hollowShards', 'tideCoins',
         'stats', 'unspentStats', 'totalStatsTrained', 'maxHp', 'maxChakra', 'maxStamina',
         'rankTitle', 'professionXp', 'professionRank', 'auraSphereLevel',
         'jutsu',
@@ -207,7 +209,7 @@ const FROZEN = {
     ],
     CURRENCY_CAP_FIELDS: [
         'fateShards', 'chroniclePoints', 'boneCharms', 'auraStones', 'auraDust',
-        'mythicSeals', 'honorSeals', 'hollowShards',
+        'mythicSeals', 'honorSeals', 'hollowShards', 'tideCoins',
     ],
     LIFETIME_COUNTER_FIELDS: [
         'totalPvpKills', 'totalAiKills', 'totalVillageRaids', 'warsWon', 'warMvpCount',
@@ -264,6 +266,8 @@ const FROZEN = {
         'activeWandererQuest', 'aiKills', 'battleTowerSpireWeekKey', 'battleTowerSpireWeeklyBest',
         'petRankedWins', 'petRankedLosses', 'ranked2v2Rating', 'ranked2v2Wins', 'ranked2v2Losses',
         'questStandings', 'questTitles', 'riftCooldownUntil', 'robberStreak', 'wandererNemesis',
+        // Reviewed extension 2026-12-06: Coast of Exiles standing and pledge (docs/coast-of-exiles-plan.md).
+        'coastStanding', 'coastPledge', 'coastGoods',
         'warMercs', 'dailyBlackMarketCrates', 'dailyBlackMarketCratesDay',
         // Roster-only display field on the client Character type: never stored.
         'publicBloodline',

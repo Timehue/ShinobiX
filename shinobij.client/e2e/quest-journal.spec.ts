@@ -42,7 +42,8 @@ test("the quest journal lays its cards in columns with whole paintings and a sta
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const tab = page.locator("#mission-tab-wandering"), journal = page.locator(".quest-lines--journal");
-    const card = journal.locator(".quest-line-card");
+    // The quest cards only: the coast records above them (Faction standing, the Tide Run) reuse the card frame.
+    const card = journal.locator(".quest-line-card:not(.coast-record-card)");
     // A level-90 save on a real village is owed story scenes, which open over the hall. Skip them.
     await expect(async () => {
         const skip = page.getByRole("button", { name: /^Skip/ }).first();

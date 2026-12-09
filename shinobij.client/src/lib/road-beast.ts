@@ -46,6 +46,26 @@ export function roadBeastIdentity(wanderer: Wanderer, readyPets: readonly Pet[])
     return { rival, species, name: wandererBeastName(wanderer.name, species.name) };
 }
 
+/**
+ * A wild pet standing in the world: its 3D model's sprite sheet (the same model
+ * it fights with), with the painted pose as the fallback. Used by road beasts
+ * and by the coast's whistle den (CoastWhistleDen).
+ */
+export function petWorldArt(species: Pet, sharedImages: Record<string, string> = {}): NonNullable<Wanderer["roadBeastArt"]> {
+    const model = petCombatModel(species);
+    return {
+        speciesId: species.id,
+        pose: petPoseImage(species, sharedImages),
+        atlas: model && warfrontImpostorAtlasUrl(model.url),
+    };
+}
+
+/** A catalog species by id, as the world draws it, or null when the catalog has no such pet. */
+export function petSpeciesTemplate(speciesId: string): Pet | null {
+    const template = rawPetPool.find(pet => pet.id === speciesId);
+    return template ? { ...template, templateId: template.id } : null;
+}
+
 /** The wanderer as this player meets it: the species' name, portrait and
  *  level (the server levels the beast's lead to its rival), and a greeting
  *  that says which pet it has picked out. Anything that is not a beast with a
@@ -60,17 +80,12 @@ export function withRoadBeastIdentity(
     const species = { ...identity.species, templateId: identity.species.id };
     const portrait = sharedImages[`petcard:${species.id}`] || sharedImages[`pet:${species.id}`]
         || petScenicPortraitImage(species, sharedImages);
-    const model = petCombatModel(species);
     return {
         ...wanderer,
         name: identity.name,
         level: Math.max(1, Math.min(100, Math.round(Number(identity.rival.level) || 1))),
         greeting: `It holds its ground, eyes fixed on ${identity.rival.name}.`,
-        roadBeastArt: {
-            speciesId: species.id,
-            pose: petPoseImage(species, sharedImages),
-            atlas: model && warfrontImpostorAtlasUrl(model.url),
-        },
+        roadBeastArt: petWorldArt(species, sharedImages),
         ...(portrait ? { avatarImage: portrait } : {}),
     };
 }

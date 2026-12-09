@@ -10,6 +10,8 @@ import { applyGatherClaim } from './_gather.js';
 import { rememberHarvestGround } from './_harvest-ground.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
+import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
+import { isCoastSector } from '../../shared/world-maps.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -41,6 +43,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // replay is a find collected earlier, so it credits too; the event id
         // keeps it to once.
         const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character.clan ?? ''), activity: 'gather', eventId: `gather:${id}` });
+        // Coast faction jobs: a find collected on the coast counts once. Never throws.
+        if (isCoastSector(sector)) await noteCoastJobActivity(playerName, 'gather', `gather:${id}`);
         return res.status(200).json({ ok: true, rewards:result.value.rewards,replayed:result.value.replayed, ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}), character: result.character, _saveVersion: result._saveVersion });
     } catch (error) {
         console.error('[world/claim-gather]', safeLogValue(error));

@@ -11,6 +11,7 @@ type ObjectiveState = {
     run: { name: string; status: string; startedAt: number } | null;
     finale: unknown; rival: { clan?: string } | null;
     blade: { name: string | null; holder: { slug: string; until: number } | null } | null;
+    blade2?: { name: string | null; holder: { slug: string; until: number } | null } | null;
     beastSeal: { beastId: string; tails: number; until: number; hosts: string[] } | null;
 };
 const HALLS = ["Camp", "Dojo", "Compound", "Fortress", "Citadel"];
@@ -51,9 +52,9 @@ export function AdminClanObjectiveTools({ adminPw, reason, box }: { adminPw: str
             {s && (
                 <div>
                     <p>{s.clan} · level {s.level} · hall {HALLS[s.hallTier.stored]} (max {HALLS[s.hallTier.allowedByLevel]}) · objective {s.run ? `${s.run.name}, ${s.run.status}, since ${when(s.run.startedAt)}` : "none"}{s.finale ? " · finale open" : ""} · rival {s.rival?.clan ?? "none"}</p>
-                    <p>Blade holder {s.blade?.holder ? `${s.blade.holder.slug} until ${when(s.blade.holder.until)}` : "none"} · beast {s.beastSeal ? `${s.beastSeal.beastId} (${s.beastSeal.tails}) until ${when(s.beastSeal.until)}, hosts ${s.beastSeal.hosts.join(", ") || "none"}` : "none"}</p>
+                    <p>Blade holder {s.blade?.holder ? `${s.blade.holder.slug} until ${when(s.blade.holder.until)}` : "none"}{s.blade2 ? ` · second blade ${s.blade2.holder ? `${s.blade2.holder.slug} until ${when(s.blade2.holder.until)}` : "none"}` : ""} · beast {s.beastSeal ? `${s.beastSeal.beastId} (${s.beastSeal.tails}) until ${when(s.beastSeal.until)}, hosts ${s.beastSeal.hosts.join(", ") || "none"}` : "none"}</p>
                     <button type="button" disabled={!s.run} onClick={() => post("Reset the objective", { action: "reset-clan-objective" })}>Reset objective</button>{" "}
-                    <button type="button" disabled={!s.blade?.holder} onClick={() => post("Clear the blade holder", { repair: "clear-blade-holder" })}>Clear blade holder</button>{" "}
+                    <button type="button" disabled={!s.blade?.holder && !s.blade2?.holder} onClick={() => post("Clear the blade holder", { repair: "clear-blade-holder" })}>Clear blade holder</button>{" "}
                     <button type="button" disabled={!s.beastSeal} onClick={() => post("End the beast seal", { repair: "end-beast-seal" })}>End beast seal</button>{" "}
                     <button type="button" disabled={!s.rival} onClick={() => post("Clear the rival", { repair: "clear-rival" })}>Clear rival</button>{" "}
                     <select value={tier} onChange={(e) => setTier(Number(e.target.value))}>

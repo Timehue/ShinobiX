@@ -10,7 +10,8 @@ import { carriedRegenCursor, settleIdleRecovery, writeVersionedPlayerSave } from
 import { buildSealedBreedingResult, breedingResultKey, deterministicBreedingSessionId, publicPetBreedingSession, type SealedPetBreedingResult } from './_breeding.js';
 import { PET_EGG_GAMEPLAY_MS } from '../../shared/pet-incubation.js';
 import { settlePetBreedingSession, type PetBreedingSession } from './_breeding-requirements.js';
-import { migrateCharacterOwnedPets, PET_BREEDING_RULES_VERSION } from './_owned-pet.js';
+import { migrateCharacterOwnedPets, PET_BREEDING_RULES_VERSION, traitCordCarries } from './_owned-pet.js';
+import { cleanCoastGoods } from '../../shared/coast-broker-catalog.js';
 import { petBreedingEligibility } from './_pet-busy.js';
 import { captureServerProductEvent } from '../_product-analytics.js';
 import { activeCarriedPetIds } from '../_entitlements.js';
@@ -38,6 +39,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const parent2Id = String(body.parent2Id ?? '').slice(0, 96);
         const requestId = String(body.requestId ?? '');
         if (!playerName || !parent1Id || !parent2Id || !REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'invalid-breeding-request' });
+        // A coast Trait Cord (Wild Ascendants good): which parent's ordinary trait the egg takes.
+        const traitCord = body.traitCord === 'parent1' || body.traitCord === 'parent2' ? body.traitCord as 'parent1' | 'parent2' : undefined;
+        if (body.traitCord !== undefined && body.traitCord !== null && !traitCord) return res.status(400).json({ error: 'invalid-trait-cord' });
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Can only use your own Shinobi Hatchery.' });
@@ -95,16 +99,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const eligible2 = petBreedingEligibility(character, parent2, now, { assignmentIds });
             if (!eligible2.ok) return { ok: false, status: 409, error: eligible2.code, message: eligible2.message };
             if (eligible1.element !== eligible2.element) return { ok: false, status: 409, error: 'element-mismatch' };
+            // Every Trait Cord check happens before the roll, so no refusal can depend on the egg.
+            const kept = cleanCoastGoods(character.coastGoods);
+            if (traitCord && !kept['trait-cord']) return { ok: false, status: 409, error: 'trait-cord-missing', message: 'You do not have a Trait Cord.' };
+            if (traitCord && !traitCordCarries(traitCord === 'parent1' ? parent1 : parent2)) {
+                return { ok: false, status: 409, error: 'trait-cord-no-trait', message: 'That parent has no ordinary trait the cord can carry. Guardian passes only to a mythic egg.' };
+            }
 
             const sessionId = deterministicBreedingSessionId(playerName, requestId);
             const sealedKey = breedingResultKey(playerName, sessionId);
             const recovered = await kv.get<SealedPetBreedingResult>(sealedKey);
             if (recovered && (recovered.requestId !== requestId
                 || recovered.parentIds[0] !== parent1Id
-                || recovered.parentIds[1] !== parent2Id)) {
+                || recovered.parentIds[1] !== parent2Id
+                || recovered.traitCord !== traitCord)) {
                 return { ok: false, status: 409, error: 'breeding-request-conflict' };
             }
-            const sealed = recovered ?? buildSealedBreedingResult({ playerName, requestId, parent1, parent2, now });
+            const sealed = recovered ?? buildSealedBreedingResult({ playerName, requestId, parent1, parent2, now, traitCord });
             if (!recovered) await kv.set(sealedKey, sealed);
             const session: PetBreedingSession = {
                 sessionId: sealed.sessionId,
@@ -130,6 +141,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 pets: nextPets,
                 petBreeding: sealed.eggProduced === false ? null : session,
                 petBreedingReceipts: [...receipts, `start:${requestId}`],
+                // One cord, in this same write, only when it set the trait (not when the apex roll won or no egg came).
+                // Written as a count, never deleted: the save writer merges object keys.
+                ...(sealed.traitCordApplied ? { coastGoods: { ...kept, 'trait-cord': kept['trait-cord']! - 1 } } : {}),
             };
             const written = await writeVersionedPlayerSave(`save:${playerName}`, record, nextCharacter, {}, {
                 regenAt: carriedRegenCursor(recovery.character, nextCharacter, recovery.regen),

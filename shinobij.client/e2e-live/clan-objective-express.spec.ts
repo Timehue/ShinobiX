@@ -3,6 +3,10 @@ import {test} from './helpers/reconnecting-request';
 import {uniquePlayerName} from './helpers/player-names';
 import {LATEST_PATCH_NOTE} from '../src/data/patch-notes';
 import {quietRoadCooldowns} from './helpers/quiet-road';
+import {openWorld,seedWorldActor} from './helpers/world-actor';
+import {uiAuditSave} from '../e2e/helpers/ui-audit-runtime';
+import {sectorPositionModel} from '../../api/_coast-walk-space';
+import {resourceNode} from '../../shared/resource-nodes';
 // This journey reads the real save and objective response families; fields are asserted at use.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json=Record<string,any>;
@@ -111,4 +115,64 @@ test('a clan picks an objective, members donate into its bars, a leaver drops of
     await page.reload();await hall(page);
     await expect(card.getByRole('heading',{name:/Contributors · 2/})).toBeVisible();
     await capture(page,info,'objective-contributors');
+});
+
+// Coast of Exiles, Phase 1: Hidden Training Grounds is played on the coast. The
+// whole run (two shifts, caps, the finale once, the boost for a member who
+// missed the fight, the seven-day end) is proven in
+// api/clan/_objective-coast.integration.test.ts; this journey shows the coast
+// feeding it in the real game.
+const coastCharter={v:1,active:{},done:{'shuttered-boat':{at:1,marks:1,opensRegion:1,unlocks:['boat']},
+    'crossing-war-1':{at:3,marks:2,opensRegion:2,unlocks:['contest-land']},'crossing-war-2':{at:4,marks:2,opensRegion:3},
+    'crossing-war-3':{at:5,marks:3,opensRegion:4},'crossing-war-4':{at:12,marks:3,opensRegion:5},'crossing-war-5':{at:14,marks:4,unlocks:['last-garrison']}}};
+test('a clan member mining on the coast fills the Hidden Training Grounds dojo bar',async({page,context,request,browser},info)=>{
+    // Each test seeds two clans of four fresh accounts, and the server allows 25 registrations per 15 minutes from one
+    // address: two tests on two projects would need 32. The donation journey covers the mobile project; this one runs on desktop.
+    test.skip(/mobile/.test(info.project.name),'the registration limit allows this journey on one project per run');
+    test.setTimeout(300_000);
+    const seam=resourceNode('coast-resource-glasswake-iron')!,model=sectorPositionModel(101),position=model.fallback(seam.sector,seam.approach)!;
+    const coastSave={questLines:coastCharter,triggeredEvents:[...uiAuditSave().triggeredEvents as string[],'story-interlude-ashen-leaf-village-88','story-interlude-ashen-leaf-village-92'],
+        // Top mining skill: extraction succeeds 95% of the time rather than 60%, and a miss mines again below.
+        character:{level:100,equipment:{pickaxe:'tool-basic-pickaxe'},gatheringToolUses:{'tool-basic-pickaxe':0},resourceGathering:{miningXp:3200}}};
+    // Only the miner plays in this browser; the other members exist so the clan is real.
+    const scratch=await browser.newContext();
+    const a:Player[]=[];
+    try{
+        for(let index=0;index<3;index++){const actor=await seedWorldActor(request,scratch,position,model.location(position),coastSave);a.push({...actor,token:actor.headers['x-player-token']});}
+    }finally{await scratch.close();}
+    const miner=await seedWorldActor(request,context,position,model.location(position),coastSave);
+    a.push({...miner,token:miner.headers['x-player-token']});
+    const b:Player[]=[];for(let index=0;index<4;index++)b.push(await seed(request,`k${index}`));
+    const clanA=uniquePlayerName(value=>`qatestbrack${value}`),clanB=uniquePlayerName(value=>`qatestreed${value}`);
+    await post(request,'/api/_qa/clan-campaign',admin,{action:'seed-clans',clans:[{name:clanA,members:a.map(p=>p.name)},{name:clanB,members:b.map(p=>p.name)}]});
+
+    // Leadership posts Hidden Training Grounds.
+    const picked=await post(request,'/api/clan/objective',a[0].headers,{action:'pick',objectiveId:'training-grounds'});
+    expect(picked.view.run.objectiveId).toBe('training-grounds');
+    const dojo=(v:Json)=>v.run.bars.find((bar:Json)=>bar.key==='dojo');
+    const before=Number(dojo(await view(request,miner)).total??0);
+
+    // The miner works the Glasswake Shelf seam on the coast through the real world screen.
+    await openWorld(page);
+    await page.getByRole('button',{name:seam.name,exact:true}).press('Enter');
+    const job=page.getByRole('dialog',{name:seam.name});
+    // Extraction is a skill roll, and only ore that comes out counts for the clan; a miss mines again.
+    const report=job.getByRole('region',{name:'Mining result'});
+    for(let attempt=0;;attempt++){
+        await job.getByRole('radio',{name:/Watch animation/}).check();
+        await job.getByRole('button',{name:/Begin mining/}).click();
+        await job.getByRole('button',{name:'Collect result'}).click();
+        await expect(report).toBeVisible();
+        if(await report.evaluate(node=>node.classList.contains('gather-report--success')))break;
+        expect(attempt,'three extraction misses at 95%').toBeLessThan(2);
+        await job.getByRole('button',{name:/^Mine again/}).click();
+    }
+    await capture(page,info,'coast-mining-for-the-clan');
+
+    // The dojo bar moved by exactly one gather, and the miner is on the board.
+    const slug=miner.name.toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    await expect.poll(async()=>Number(dojo(await view(request,miner)).total??0),{timeout:30_000}).toBe(before+1);
+    const after=await view(request,miner);
+    expect(after.run.contributors.map((c:Json)=>c.name)).toContain(slug);
+    expect(after.run.finaleOpen).toBe(false);
 });

@@ -78,10 +78,16 @@ export function shuffled<T>(values: readonly T[]): T[] {
 // odds, and every other tag's roll are untouched.
 const forgedTag = (name: string, percent: number) => ({ name, percent: name === 'Poison' ? Math.min(percent, WEAPON_POISON_TAG_CAP) : percent });
 
-export function rollNamedForge(kind: 'weapon' | 'armor', slotRaw?: unknown): NamedRoll {
+/**
+ * `tagCount` is the Fate Cord's choice (docs/coast-of-exiles-plan.md section 7):
+ * it fixes how many tags a weapon rolls, one of the counts forging can already
+ * roll. Which tags, and every percentage, are still rolled as normal.
+ */
+export function rollNamedForge(kind: 'weapon' | 'armor', slotRaw?: unknown, options: { tagCount?: number } = {}): NamedRoll {
     if (kind === 'weapon') {
         const tags = shuffled(WEAPON_TAGS);
-        const tagCount = pick(NAMED_WEAPON_TAG_COUNTS);
+        const chosen = NAMED_WEAPON_TAG_COUNTS.find((count) => count === options.tagCount);
+        const tagCount = chosen ?? pick(NAMED_WEAPON_TAG_COUNTS);
         // 24-27 EP (owner ruling 2026-09-25): around the mythic tier's 25, so a
         // named blade lands 73-80% of a fully maxed 60-AP jutsu. Rolled in
         // half-point steps (owner ruling 2026-10-06), 7 values. Named weapons

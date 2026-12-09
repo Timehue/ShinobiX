@@ -18,18 +18,21 @@ import { settleExpiredTerritoryBreach, type TerritoryLifecycleRow } from '../_te
 
 export const RIVAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const clanRivalKey = (clan: string) => `clan-rival:${clanBareSlug(clan)}`;
-export type ClanRivalRow = { clan: string; at: number; reason: 'war' | 'land' };
+/** `coastSector`: the coast sector the rival took, when the loss was coast land (the rematch is held there). */
+export type ClanRivalRow = { clan: string; at: number; reason: 'war' | 'land'; coastSector?: number };
 
 function cleanRivalRow(value: unknown): ClanRivalRow | null {
     const row = value as ClanRivalRow | null;
     if (!row || typeof row !== 'object' || typeof row.clan !== 'string' || !row.clan.trim()) return null;
     const at = Number(row.at);
     if (!Number.isFinite(at) || at <= 0) return null;
-    return { clan: row.clan, at, reason: row.reason === 'land' ? 'land' : 'war' };
+    const reason = row.reason === 'land' ? 'land' : 'war';
+    const coastSector = reason === 'land' && Number.isInteger(row.coastSector) ? row.coastSector : undefined;
+    return { clan: row.clan, at, reason, ...(coastSector ? { coastSector } : {}) };
 }
 
 /** Record that `winner` beat `loser` at `at`. Never throws: it must never fail the war or raid it rides on. */
-export async function recordClanBeatenBy(loser: string, winner: string, at: number, reason: ClanRivalRow['reason'], now = Date.now()): Promise<boolean> {
+export async function recordClanBeatenBy(loser: string, winner: string, at: number, reason: ClanRivalRow['reason'], now = Date.now(), coastSector?: number): Promise<boolean> {
     const loserSlug = clanBareSlug(String(loser ?? ''));
     const winnerName = String(winner ?? '').trim().slice(0, 64);
     if (!loserSlug || !winnerName || clanBareSlug(winnerName) === loserSlug || !Number.isFinite(at) || at <= 0) return false;
@@ -41,7 +44,7 @@ export async function recordClanBeatenBy(loser: string, winner: string, at: numb
             const current = cleanRivalRow(await kv.get(key));
             // Only a newer loss replaces the row, so a repeated hook is a no-op.
             if (current && current.at >= at) return false;
-            await kv.set(key, { clan: winnerName, at, reason }, { ex: ttl });
+            await kv.set(key, { clan: winnerName, at, reason, ...(reason === 'land' && Number.isInteger(coastSector) ? { coastSector } : {}) }, { ex: ttl });
             return true;
         }, { failClosed: true });
     } catch (error) {
@@ -52,11 +55,16 @@ export async function recordClanBeatenBy(loser: string, winner: string, at: numb
 
 /** The clan that most recently beat this one, within the window, or null. */
 export async function readClanRival(clan: string, now: number): Promise<string | null> {
+    return (await readClanRivalRow(clan, now))?.clan ?? null;
+}
+
+/** The whole rival row, within the window, or null. */
+export async function readClanRivalRow(clan: string, now: number): Promise<ClanRivalRow | null> {
     const slug = clanBareSlug(String(clan ?? ''));
     if (!slug) return null;
     const row = cleanRivalRow(await kv.get(clanRivalKey(slug)));
     if (!row || row.at > now + 60_000 || now - row.at > RIVAL_WINDOW_MS) return null;
-    return row.clan;
+    return row;
 }
 
 type EndedWar = { endedAt?: number; winnerClan?: string; clans?: unknown };

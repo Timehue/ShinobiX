@@ -385,6 +385,13 @@ export type TowerSession = {
         /** What a pending signature move chose at round start, and the toll count. */
         signatureState?: CatacombsSignatureState;
     };
+
+    /**
+     * A coast expedition fight (api/coast/_expedition-fight.ts). Such a fight
+     * also carries the `catacombs` marker above, which is how the engine knows
+     * an outer run owns a party fight's outcome; this field names that run.
+     */
+    coastExpedition?: { runId: string; foeKey: string };
 };
 
 /**

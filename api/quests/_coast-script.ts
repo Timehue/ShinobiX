@@ -77,6 +77,8 @@ const hazeru = line('keel-reaver');
 const kuiuchi = line('plot-reeve');
 const tsuketa = line('hall-burner');
 const semeguchi = line('raid-captain');
+const kakeya = line('veil-gambler');
+const kagitori = line('seizure-captain');
 const seen = line('narrator');
 
 export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
@@ -141,6 +143,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ],
         },
         done: [
+            iwao('The seal is real, so the order stands. I’m standing down. I’ll answer to the commander for it myself, and you’ll go through my grandmother’s gate.'),
             urabe('He read it twice and stood aside. A man like that will hold a gate against an army and open it for a sheet of cord.'),
             urabe('You have a footing here now. Keep it quiet a while. There are people on this coast who have waited a long time for a door to open, and I’ll send you to them.'),
         ],
@@ -177,6 +180,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             orito('He’s alive. I asked, because I write down deaths and I didn’t want to write his. The landing stays open, and the fields beyond it are yours to walk.'),
             orito('I’ve written the cut families back in, every one. He walked away from being counted, and then he kept a count of his own and cut people out of it. Remember that when you meet the rest of them.', { chose: ['tallies', 'carry'] }),
             orito('Those cut bundles are still on his table. They’re families he took off the roll. He walked away from being counted, and then he kept a count of his own. Remember that when you meet the rest of them.', { chose: ['tallies', 'leave'] }),
+            orito('He isn’t the only one keeping a count. Five houses on this coast keep their own, and each of them will want your name on it. Come to my counter, if you haven’t yet, and I’ll tell you who they are.', { unfinished: 'standing-record' }),
         ],
     },
 
@@ -397,6 +401,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             urabe('Every iron, and he had even kept them oiled. A man who strips boats for a living knows good tools when he steals them.'),
             urabe('The strand and the seam are yours to work whenever you like. I’ve told the gatherers so. A clan that means to build on this coast will want both, and you’ll know where to send them.'),
+            urabe('I’m also master of the Forge Hall, for my sins. The Iron Sovereigns build things and keep them, and that’s all I’ve ever wanted from this coast. If you want a house behind you, ours has room.'),
         ],
     },
     'boatwright-tools-2': {
@@ -468,6 +473,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             ukishi('He read it, folded it and stood aside. Eleven people went down those steps tonight who didn’t exist this morning. One of them was my mother.'),
             ukishi('The quay is a second dock now, for you and for anyone you vouch for. I’ll be here. I have a list of names, and it’s the only list on this coast that I trust.'),
+            ukishi('The people on that list have a house of their own in Brackwater. Folk call us the Nameless. We look after each other because nobody else ever has, and you’d be welcome there.'),
         ],
     },
     'uncounted-2': {
@@ -530,6 +536,100 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             ukishi('He counted them. Every one. Then he wrote sixty in his book in his own hand and let them through. They’re on a roll now. It’s his, and it’s the first one that has ever said they were here.'),
             ukishi('I’m the last name on my list, and I’ve crossed it off. I don’t know what I do now that there’s nobody left to bring over. I expect I’ll find out.'),
+        ],
+    },
+
+    // ── The Folded Cut ───────────────────────────────────────────────────────
+    // Kakeya wants her road open and her people out of the Watch's books. Kagitori
+    // thinks a coast where nothing is counted belongs to whoever has the fastest boat.
+    'folded-cut-1': {
+        offer: [
+            kakeya('Sit down, you’re making the dice nervous. I’m Kakeya. I move what the Watch would rather nobody moved, and until this month I did it without much trouble.'),
+            kakeya('Then they built a checkpoint on Reedwatch Rise, right across my road. I have a load that has to go past it this week, and I’d like you to be the one walking beside it.'),
+        ],
+        stages: {
+            den: [kakeya('The captain at that gate is called Kagitori. He carries a hook as long as a boat pole, and he uses it. Go and watch him work before you decide anything.')],
+            checkpoint: [
+                seen('The checkpoint is a toll bar, a shed and a brazier. A tall officer walks the line of carts with a long hooked staff, rapping each crate and listening to it.'),
+                kagitori('Open it. I don’t care what the paper says. A crate that sounds full and weighs light is a crate somebody has been clever with.'),
+            ],
+            seal: [kakeya('His papers carry the Watch seal. His night guard carries a spare, because nobody trusts the day guard. Lift it off them quietly if you can, and loudly if you can’t.')],
+            pitch: [kakeya('The Watch melts pitch for its sealing wax, and a seal in the wrong wax gets looked at twice. Four spars from the drift at Pitchwrack Strand will do.')],
+            eel: [kakeya('The load goes out packed in eel oil. It keeps the cargo dry, and nobody at a checkpoint wants to put a hand in it. Four caulk eel from the Sounding Pool should do.')],
+            pack: [kakeya('Hand them over. I’ll render them down myself. You don’t want to be in the room, and I can’t say I blame you.')],
+            manifest: [seen('The freight counter has a cracked inkstone, a stack of blank manifests and a dice cup nobody has put away. Kakeya watches the door while you press the seal.')],
+            route: [
+                kakeya('There are two ways past him. Straight through the bar with the papers in his face is quicker and pays better, but he reads every paper twice. Or round through the reeds at night, wet to the waist, where nobody counts anything.'),
+                kakeya('I’d take the bet myself. It’s your neck, though, so you call it.'),
+            ],
+            captain: [
+                kagitori('I hauled cargo off boats for twelve years before the Watch gave me this bar. Every smuggler I caught thought he was the first clever one. A coast where nothing’s counted belongs to whoever has the fastest boat.'),
+                kagitori('Your papers are good. They’re too good. Nobody honest has a manifest that clean.', { chose: ['route', 'gate'] }),
+                kagitori('You came through my reeds. You’re wet to the waist and you still smell of eel oil. The hook doesn’t mind either way.', { chose: ['route', 'reeds'] }),
+            ],
+        },
+        done: [
+            kakeya('The load is in the hold of a boat that doesn’t exist, going somewhere I won’t tell you. That’s the nicest thing I can say about anyone’s work.'),
+            kakeya('Straight through his bar on forged paper. The guards were talking about it in my Den an hour later. You’ve made a name, which isn’t always a good thing here.', { chose: ['route', 'gate'] }),
+            kakeya('Through the reeds, and he never saw a crate. He knows something went past him, and it’ll eat at him all week. I like that better than the money.', { chose: ['route', 'reeds'] }),
+            kakeya('The Black Veil carry what the other houses won’t touch, and we remember who carried it with us. You’re in my book now. It’s a short book.'),
+        ],
+    },
+    'folded-cut-2': {
+        offer: [
+            kakeya('You’ve been inside the Chronicle Ruin before, on Ukishi’s business. Kazoe still keeps it, and she remembers faces.', { finished: 'uncounted-2' }),
+            kakeya('The Watch keeps a register of every boat it has ever searched, and every name it found aboard. The old copy sits in the Chronicle Ruin, where the damp can’t reach it.'),
+            kakeya('I have a buyer who’ll pay a great deal to know which boats are watched. I’d pay something myself. Bring me that book.'),
+        ],
+        stages: {
+            den: [kakeya('The keeper is Kazoe. She copies everything she’s shown. Throw a jutsu at her and she throws it straight back, as neat as a clerk’s copy. Ink spoils a copy, so bring ink.')],
+            ruin: [
+                seen('The register lies on a stone lectern under a dry arch, chained by one corner. A woman at a writing slope copies from it without once looking down at her hand.'),
+                kazoe('If you’ve come to read, then read. If you’ve come to carry something out, I’d think again.'),
+            ],
+            root: [kakeya('The best ink on this coast is keelroot bark boiled with a little iron. Six lengths from Keelroot Fall. Cut along the curve so the bark comes away whole.')],
+            links: [kakeya('The iron is the old tether at the Broken Collar. Two links, scraped for their rust. It turns the bark black, and black doesn’t come out.')],
+            ink: [seen('The ink comes off the fire brown and turns black in the air. A drop on the shrine’s own register would never come out, so you work well away from it.')],
+            path: [seen('Runner’s Hollow is empty tonight. A shelf of rock above the path hides anyone sitting on it, and the Watch patrol below never once looks up.')],
+            swap: [
+                kakeya('When you lift that book the lectern will be empty, and she’ll know by morning. Or you leave her a copy with the last pages changed, and the Watch spends the season turning over the wrong boats.'),
+                kakeya('Somebody’s fishing boat gets searched for nothing either way. It’s only a question of whose.'),
+            ],
+            keeper: [
+                kazoe('I keep every book in this ruin the same way. Nobody outside reads them, and nothing written here walks out of the door.'),
+                kazoe('The last stranger who came in here changed a line in my roll. I’ve been copying more carefully since.', { finished: 'uncounted-2' }),
+            ],
+        },
+        done: [
+            kakeya('Every boat the Watch has ever turned over, by name and by date. My buyer nearly wept. I didn’t, but I thought about it.'),
+            kakeya('Your copy is on her lectern now and the Watch is reading from it. They’ll spend the season searching boats that were never in it. If a fisherman gets his nets cut for it, I’ll send him new ones.', { chose: ['swap', 'copy'] }),
+            kakeya('An empty lectern, and she knew by the first bell. The Watch knows what it lost, and so does every smuggler on the coast. That’s worth something too.', { chose: ['swap', 'empty'] }),
+        ],
+    },
+    'folded-cut-3': {
+        offer: [
+            kakeya('Kagitori took my last load at the bar, and he took the boy walking beside it. He has the boy in the checkpoint shed and the name of my Den in his docket.'),
+            kakeya('The docket goes up to the Pass Record House to be counted. If it’s counted, the Watch comes for the Den. I’d like you to stop that, and I’d like the boy back.'),
+        ],
+        stages: {
+            den: [kakeya('He’s kept a hound at the gate since you went through. It’s a big grey thing that can smell eel oil through a hull, and he sleeps beside it.')],
+            house: [seen('The seizure dockets hang on a peg by the toll counter, each one stamped with a hook drawn in red. The Den is written on the newest in a tidy hand.')],
+            seal: [kakeya('His couriers carry the Watch seal up and down the passes. You know how this part goes by now.')],
+            glass: [kakeya('Up here a release writ is cut, not written, the same as a pass. Emberglass holds an edge. Three pieces will do it.')],
+            writ: [seen('You cut the writ on the toll counter while the clerk eats his supper in the back. It orders the boy and the load released to the bearer, under the captain’s own hook.')],
+            thorn: [kakeya('Now the dog. I don’t want it hurt, I want it off him. A snare that cuts a beast’s bond takes six canes of thorn from Briar Spindle.')],
+            links: [seen('The old tether gives up two more links. Its iron has been scraped bright in places, where somebody took the rust for ink.')],
+            snare: [seen('You tie the snare on the old post. It is made to cut the bond between a beast and its keeper, and leave both of them standing.')],
+            rise: [seen('The brazier at the checkpoint burns low. A grey hound lies across the shed door, and the captain sits on a crate beside it, counting tallies by the light.')],
+            captain: [
+                kagitori('Everything that crosses this rise is counted. It’s what keeps this coast from being robbed blind by whoever has the fastest boat.'),
+                kagitori('You’ve been past me twice. You won’t do it a third time.'),
+            ],
+        },
+        done: [
+            kakeya('The boy’s asleep in the back with his boots still on. The load came in an hour behind him, and the docket went into my stove.'),
+            kakeya('The hound followed you home, by the way. It’s lying under the dice table. Kagitori fed it once a day and never by hand, so I think we’ll keep it.'),
+            kakeya('You’ve carried for the Black Veil three times and never once asked what was in the crates. I don’t say this often. Sit at my table whenever you like.'),
         ],
     },
 
@@ -618,6 +718,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             ashigara('It let your companion come within a length of it. Then it went back into the smoke on its own. That’s all I wanted. Nobody will hunt a beast that has been seen to stand still.'),
             ashigara('I’m keeper of a trace, which means I look at the ground for a living. You’ve given me something to look up at. Come back. There’s a pack in the Briarwood I worry about.'),
+            ashigara('Those of us who follow the packs are called the Wild Ascendants. We don’t keep a hall, and we don’t keep a pen. If you ever want to run with us, ask for me at the trace.'),
         ],
     },
     'untamed-coast-2': {
@@ -666,6 +767,23 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
     },
 
     // ── Side tales ───────────────────────────────────────────────────────────
+    'standing-record': {
+        offer: [
+            orito('Five houses on this coast keep a count of their own, apart from mine. They write down who stood with them, who worked for them and who let them down.'),
+            orito('You’ll be asked to stand with one of them before long. I’d rather you met them first, so the choice is your own and not just the loudest offer.'),
+        ],
+        stages: {
+            ask: [
+                orito('The Iron Sovereigns keep the Forge Hall and want the coast built and held. The Broken Banner are soldiers who lost their village and kept their ranks. The Wild Ascendants run with the beasts and answer to no wall.'),
+                orito('The Nameless are the ones who were struck off a record somewhere, and they don’t forgive it. The Black Veil carry what the others won’t touch. Those two keep their houses in Brackwater, so you’ll meet them later.'),
+            ],
+            forge: [urabe('I build boats, and I’m also master of the Forge Hall, which surprises people. The Iron Sovereigns think the coast should be built on and held. Bring us iron and finished work and you’ll find us fair.')],
+            barracks: [iwao('I don’t keep the gate any more. I keep quarters here for the Broken Banner, and some of us were soldiers a long time before we were exiles. We hold a line. If you’ll hold it with us, we’ll remember.')],
+            trace: [ashigara('The Wild Ascendants don’t sit in halls. We follow the packs and keep the old trails open. If you’d rather your companion ran free than sat in a pen, you’ll get on with us.')],
+            record: [orito('Then you’ve heard three of them in their own words. Each house keeps its own standing for you, and I keep all five of them on one page. Here’s your first purse of their coin, so you know what they trade in.')],
+        },
+        done: [orito('Whichever house you choose, I’ll write it down. You can stand with only one at a time, so take your time choosing.')],
+    },
     'tale-unsent-letter': {
         offer: [
             orito('I have a letter in my keeping that is older than my time at this counter. A woman left it here to be sent to a village across the water. No courier of the Unmoored would carry it.'),

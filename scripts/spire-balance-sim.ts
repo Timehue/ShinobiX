@@ -33,6 +33,7 @@ import type { TowerFloor } from '../api/towers/_floor-catalog.js';
 import { pathToFileURL } from 'node:url';
 import { BASIC_CLEAR_RANGE } from '../shared/combat-basic-actions.js';
 import { activeCombatStatuses } from '../api/combat-core/statuses.js';
+import { pveAiFillerItems } from '../api/combat-core/ai-items.js';
 
 // POWER env multiplier scales squad damage (EP + bloodline + item%) for A/B diagnostics —
 // e.g. POWER=1.4 models a stronger team. Distinguishes HP-walls (yield to more power) from
@@ -115,7 +116,74 @@ function priorityTarget(session: TowerSession, actor: TowerActor, catalogUtility
     }
     return pool.slice().sort((a, b) => (a.hp - b.hp) || (a.id < b.id ? -1 : 1))[0]; // concentrate fire on the softest
 }
-export function smartSquadAction(session: TowerSession, actor: TowerActor, catalogUtility = false): TowerAction {
+/** A prepared player's pouch use. Opt-in, so the pinned sims keep their numbers.
+ * At the start of a turn (room left for a pill and a 60-AP hit) the player drinks a
+ * potion when chakra or stamina runs low, takes a defence pill when hurt, and an
+ * attack pill when none is active. AP left over after the hit goes to the same
+ * shortlist the PvE AI uses (shuriken in range, then pills). The engine still
+ * checks equipment, charges, AP and cooldowns for every one. */
+function squadItemAction(session: TowerSession, actor: TowerActor, target: TowerActor | undefined): TowerAction | undefined {
+    if (session.actionsThisTurn >= MAX_ACTIONS) return;
+    const equipment = (actor.character.equipment as Record<string, string> | undefined) ?? {};
+    const items = (actor.character.pvpItems as Array<{ id: string; slot?: string; apCost?: number; weaponCooldown?: number }> | undefined) ?? [];
+    const ready = (id: string | undefined): { id: string; slot?: string; apCost?: number } | undefined => {
+        if (!id || (actor.itemCharges?.[id] ?? 0) <= 0) return;
+        const item = items.find(entry => entry.id === id && Object.values(equipment).includes(id));
+        if (!item) return;
+        const key = `${item.slot === 'thrown' ? 'weapon' : 'item'}:${id}`;
+        if ((actor.cooldowns[key] ?? 0) > 0) return;
+        if (session.activeAp < towerAdjustedApCost(session, actor, Number(item.apCost ?? 20))) return;
+        return item;
+    };
+    const statuses = activeCombatStatuses(actor.statuses, session.round);
+    const has = (name: string) => statuses.some(status => status.name === name && Number(status.percent ?? 0) >= 15);
+    const use = (item: { id: string; slot?: string }) => item.slot === 'thrown'
+        ? (target ? { actorId: actor.id, type: 'weapon', itemId: item.id, targetId: target.id } as TowerAction : undefined)
+        : { actorId: actor.id, type: 'item', itemId: item.id } as TowerAction;
+    const opening = session.activeAp >= towerAdjustedApCost(session, actor, 20) + towerAdjustedApCost(session, actor, 60);
+    if (opening) {
+        const potion = ready(equipment.potion);
+        if (potion && (actor.chakra < .3 * Number(actor.maxChakra ?? actor.chakra) || actor.stamina < .3 * Number(actor.maxStamina ?? actor.stamina))) return use(potion);
+        const defence = ready('item-defense-pill');
+        if (defence && actor.hp <= .6 * actor.maxHp && !has('Decrease Damage Taken')) return use(defence);
+        const attack = ready('item-attack-pill');
+        if (attack && target && !has('Increase Damage Given')) return use(attack);
+        return;
+    }
+    if (session.activeAp >= towerAdjustedApCost(session, actor, 40) || !target) return;
+    for (const id of pveAiFillerItems({ ap: Math.min(session.activeAp, 39), round: session.round, canRecoverSoon: false,
+        distance: hexDistance(actor.pos, target.pos, session.map.width), self: actor, foe: target })) {
+        if (id === 'item-smoke-bomb') continue; // A party does not blind its own fight.
+        const item = ready(id);
+        if (item) return use(item);
+    }
+}
+
+/** A prepared player's 40-AP utility, chosen for the moment rather than by id:
+ * healing and guards when hurt, damage boosts when healthy, and never a tag that
+ * is already running on the caster or the target. Self-target utilities count.
+ * Only the prepared player (useItems) uses this, so the pinned sims are unchanged. */
+const UTILITY_SUSTAIN = ['Lifesteal', 'Drain', 'Siphon', 'Heal', 'Increase Heal', 'Shield', 'Absorb'];
+const UTILITY_BOOST = ['Increase Damage Given', 'Increase Generals', 'Increase Damage Taken', 'Ignition', 'Poison'];
+const UTILITY_GUARD = ['Decrease Damage Taken', 'Decrease Damage Given', 'Reflect'];
+function preparedUtility(session: TowerSession, actor: TowerActor, dist: number, target: TowerActor): (J & { tags?: Array<{ name: string }> }) | undefined {
+    const list = (Array.isArray(actor.character.jutsu) ? actor.character.jutsu : []) as Array<J & { tags?: Array<{ name: string }> }>;
+    const running = new Set([...activeCombatStatuses(actor.statuses, session.round), ...activeCombatStatuses(target.statuses, session.round)].map(status => status.name));
+    const hurt = actor.hp < .7 * actor.maxHp;
+    let best: { jutsu: J & { tags?: Array<{ name: string }> }; score: number } | undefined;
+    for (const jutsu of list) {
+        if (typeof jutsu.id !== 'string' || Number(jutsu.ap) !== 40 || Number(jutsu.effectPower ?? 0) !== 0 || jutsu.target === 'EMPTY_GROUND') continue;
+        if (jutsu.target !== 'SELF' && Math.max(1, Number(jutsu.range ?? 1)) < dist) continue;
+        if ((actor.cooldowns[jutsu.id] ?? 0) > 0 || isElementallySealed(session, actor, jutsu)) continue;
+        if (actor.chakra < Math.max(0, Number(jutsu.chakraCost ?? 0)) || actor.stamina < Math.max(0, Number(jutsu.staminaCost ?? 0))) continue;
+        const score = (jutsu.tags ?? []).reduce((sum, tag) => running.has(tag.name) ? sum
+            : sum + (UTILITY_SUSTAIN.includes(tag.name) ? (hurt ? 3 : 1) : UTILITY_BOOST.includes(tag.name) ? 2 : UTILITY_GUARD.includes(tag.name) ? (hurt ? 2 : 1) : 0), 0);
+        if (score > 0 && (!best || score > best.score)) best = { jutsu, score };
+    }
+    return best?.jutsu;
+}
+
+export function smartSquadAction(session: TowerSession, actor: TowerActor, catalogUtility = false, useItems = false): TowerAction {
     const w = session.map.width, h = session.map.height;
     // A competent squad responds to the same visible hazards/counters as players.
     // Standing in a sealed signature while spamming damage no longer models play.
@@ -148,6 +216,10 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
     }
     const target = priorityTarget(session, actor, catalogUtility);
     if (!target) return { actorId: actor.id, type: 'wait' };
+    if (useItems) {
+        const item = squadItemAction(session, actor, target);
+        if (item) return item;
+    }
     const dist = hexDistance(actor.pos, target.pos, w);
     if (catalogUtility && session.activeAp >= towerAdjustedApCost(session, actor, CLEAR_AP) && session.actionsThisTurn < MAX_ACTIONS
         && (actor.cooldowns.clear ?? 0) <= 0 && dist <= BASIC_CLEAR_RANGE
@@ -168,8 +240,12 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
     }
     // Catalog Story kits pair a zero-damage 40-AP utility with a 60-AP hit.
     // Model that legal two-action rotation; never turn utility into damage.
-    const utility = catalogUtility && session.activeAp >= towerAdjustedApCost(session, actor, 40) + towerAdjustedApCost(session, actor, 60)
-        ? bestJutsu(session, actor, dist, true) : undefined;
+    const room = session.activeAp >= towerAdjustedApCost(session, actor, 40) + towerAdjustedApCost(session, actor, 60);
+    if (useItems && room) {
+        const chosen = preparedUtility(session, actor, dist, target);
+        if (chosen?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: chosen.id, targetId: chosen.target === 'SELF' ? actor.id : target.id };
+    }
+    const utility = catalogUtility && !useItems && room ? bestJutsu(session, actor, dist, true) : undefined;
     if (utility?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: utility.id, targetId: target.id };
     const j = bestJutsu(session, actor, dist);
     if (j?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: j.id, targetId: target.id };
@@ -194,7 +270,7 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
     }
     return { actorId: actor.id, type: 'wait' };
 }
-export function runFloorSmart(session: TowerSession, floor: TowerFloor, rng: () => number, options: { catalogUtility?: boolean } = {}): void {
+export function runFloorSmart(session: TowerSession, floor: TowerFloor, rng: () => number, options: { catalogUtility?: boolean; useItems?: boolean } = {}): void {
     if (session.turnQueue.length === 0) startRound(session);
     const GUARD = (MAX_ROUNDS + 2) * (session.actors.length + 2) * (MAX_ACTIONS + 2) + 256;
     let guard = 0;
@@ -203,7 +279,7 @@ export function runFloorSmart(session: TowerSession, floor: TowerFloor, rng: () 
         if (!actor || actor.hp <= 0 || actor.side === 'npc') { endTurn(session, floor); continue; }
         let safety = 0;
         while (session.status === 'active' && safety++ <= MAX_ACTIONS) {
-            const action = actor.side === 'squad' ? smartSquadAction(session, actor, options.catalogUtility) : pickAiAction(session, actor, rng);
+            const action = actor.side === 'squad' ? smartSquadAction(session, actor, options.catalogUtility, options.useItems) : pickAiAction(session, actor, rng);
             if (action.type === 'wait') break;
             if (!applyAction(session, floor, action, rng).applied) break;
         }

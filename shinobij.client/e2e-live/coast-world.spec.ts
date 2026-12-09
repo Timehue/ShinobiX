@@ -757,6 +757,83 @@ test.describe('coastal work on arrival', () => {
         await page.reload();
         await expect(page.getByRole('button', { name: /Net mender · Checking the fisher/ })).toBeVisible();
     });
+    test('a whistle blown toward Saltstair names its beast only at the den, and the capture meets that beast', async ({ page, request, context }, info) => {
+        test.setTimeout(240_000);
+        const ADMIN = { 'x-admin-password': 'live-express-e2e-admin' };
+        type Save = Record<string, unknown> & { character: Record<string, unknown> };
+        // A Wild Ascendants hunter at the slip, Trusted, with Untamed Coast III behind them.
+        const start = model.fallback(101, 78)!;
+        const hunter = await seedWorldActor(request, context, start, model.location(start), {
+            questLines: { ...charter, done: { ...charter.done, 'untamed-coast-3': { at: 2, marks: 2 } } },
+            character: { level: 85, tideCoins: 500, coastStanding: { wild: 400 } },
+        });
+        const read = async () => (await (await request.get(`/api/save/${hunter.name}`, { headers: hunter.headers })).json()) as Save;
+        const rewrite = async (patch: Record<string, unknown>, character: Record<string, unknown> = {}) => {
+            const { _saveVersion: _version, ...save } = await read();
+            void _version;
+            const written = await request.post(`/api/save/${hunter.name}?signal=1`, { headers: ADMIN, data: { ...save, ...patch, character: { ...save.character, ...character } } });
+            expect(written.status(), await written.text()).toBe(200);
+            await request.post(`/api/save/${hunter.name}?ack=1`, { headers: hunter.headers });
+        };
+        const faction = async (body: Record<string, unknown>) => {
+            const reply = await request.post('/api/coast/faction', { headers: hunter.headers, data: { playerName: hunter.name, ...body } });
+            const text = await reply.text();
+            expect(reply.status(), `${body.action}: ${text}`).toBe(200);
+            return JSON.parse(text);
+        };
+        // Their clan, founded by them, with its Hall at Fortified Dojo.
+        const clan = `wild${hunter.name.replace(/[^a-z0-9]/gi, '').slice(-10)}`;
+        const now = Date.now() - 86_400_000;
+        const founded = await request.post(`/api/save/clan-${clan}?signal=1`, { headers: ADMIN, data: {
+            name: clan, village: 'Ashen Leaf Village', founderName: hunter.name, createdAt: now, serverCreatedAt: now,
+            members: [{ name: hunter.name, level: 85 }], memberJoinedAt: { [hunter.name]: now },
+            xp: 0, level: 7, hallTier: 1, treasury: { ryo: 0, items: [] }, upgrades: {}, notices: [], joinRequests: [],
+        } });
+        expect(founded.status(), await founded.text()).toBe(200);
+        await rewrite({}, { clan, clanFounder: true });
+        await faction({ action: 'pledge', faction: 'wild' });
+        await faction({ action: 'banner', faction: 'wild' });
+        await faction({ action: 'buy', good: 'wild:tracked-whistle', requestId: `live-whistle-buy-${Date.now()}` });
+        const trail = (await faction({ action: 'blow-whistle', region: 1, requestId: `live-whistle-blow-${Date.now()}` })).whistle.trail;
+        expect(trail).toMatchObject({ region: 1, found: false });
+        info.annotations.push({ type: 'whistle', description: `${trail.name} (${trail.species}) in a den at ${trail.sector}` });
+
+        // Standing in the den, the beast that answered is named and met. (The server's
+        // refusal anywhere else is proven in api/coast/whistle.integration.test.ts; the
+        // world is opened only here, because a live session keeps its own position.)
+        const den = model.fallback(trail.sector, 78)!;
+        await rewrite({ currentSector: trail.sector, currentTile: model.location(den)?.tile, worldPosition: den });
+        const canonical = await read();
+        await context.addInitScript(({ name, canonical }) => {
+            localStorage.setItem(`ninjav-save-preview-v1:${name.toLowerCase()}`, JSON.stringify(canonical));
+        }, { name: hunter.name, canonical });
+        await openWorld(page);
+        const capture = page.getByRole('button', { name: new RegExp(`^Capture the ${trail.name}`) });
+        await expect(capture).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('status').filter({ hasText: `A ${trail.name} answered your whistle` })).toBeVisible();
+        // The beast itself stands on the den's ground, drawn from that species' own art.
+        const beast = page.getByRole('button', { name: `${trail.name} · Capture`, exact: true });
+        await expect(beast).toBeVisible();
+        await expect(beast).toHaveAttribute('data-species', trail.species);
+        const drawn = beast.locator('img');
+        await expect.poll(() => drawn.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 20_000 }).toBe(true);
+        expect(await drawn.getAttribute('src')).toContain(trail.species);
+        await page.screenshot({ path: info.outputPath('whistle-den.png') });
+        // Choosing the beast on the ground starts the capture.
+        await beast.click();
+        const encounter = page.getByRole('region', { name: 'Wild companion encounter' });
+        await expect(encounter.getByRole('heading', { name: trail.name, exact: true })).toBeVisible({ timeout: 30_000 });
+        const art = encounter.getByRole('img', { name: trail.name, exact: true });
+        await expect(art).toBeVisible();
+        await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+        // The encounter takes the screen, as on the main world map, not a strip of the sector panel.
+        const box = (await encounter.boundingBox())!, width = page.viewportSize()!.width;
+        expect(box.width, `encounter ${Math.round(box.width)}px of a ${width}px window`).toBeGreaterThan(width * 0.6);
+        await expect(page.locator('.sector-hud-controls')).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath('whistle-den-encounter.png') });
+        // The server minted that species, not another.
+        expect((await faction({ action: 'whistle' })).whistle.trail).toMatchObject({ species: trail.species, found: true });
+    });
     test('a completed net rack order reaches the other visitor and a retry counts once', async ({ browser, page, request, context }) => {
         const position = model.fallback(101, 102)!;
         const materials = ['gather-iron-sand','hunt-torn-hide','gather-river-fish','gather-binding-fiber'];

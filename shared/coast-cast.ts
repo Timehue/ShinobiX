@@ -23,7 +23,7 @@
 
 import { COAST_CAST_NAMES } from './coast-cast-portraits.js';
 
-export { COAST_CAST_PORTRAITS, coastCastPortrait } from './coast-cast-portraits.js';
+export { COAST_CAST_PORTRAITS, coastBrokerPortrait, coastCastPortrait } from './coast-cast-portraits.js';
 
 export type CoastCastRole = 'giver' | 'keeper' | 'foe' | 'boss';
 
@@ -87,6 +87,10 @@ export const COAST_CAST: Readonly<Record<string, CoastCastMember>> = Object.from
     member('brinejaw', 'The hound that goes to ground in the sea smoke', 'boss', 'hollow-hound'),
     member('thornmother', 'She runs the Briarwood pack', 'boss', 'riftspawn'),
     member('whitemane', 'The rime-plated fox of the Listening Saddle', 'boss', 'ember-fox'),
+    // The Folded Cut: the Black Veil's broker, and the Watch officer who seizes what she moves.
+    // Kakeya's face is the adept's, who is only ever met at Glasswake Shelf (114), never in the Folded Cut.
+    member('veil-gambler', 'Black Veil broker at the Smugglers’ Den', 'keeper', 'gambler'),
+    member('seizure-captain', 'Seizure captain of the Watch checkpoint', 'boss', 'patrol'),
 ].map(entry => [entry.id, entry]));
 
 export function coastCastMember(id: unknown): CoastCastMember | undefined {

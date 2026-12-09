@@ -181,6 +181,8 @@ export interface QuestLineRewards {
     fateShards?: number;
     boneCharms?: number;
     auraStones?: number;
+    /** Coast Tide Coins, paid in the claim's own write (logged as 'quest.tide-coins'). */
+    tideCoins?: number;
     /** A server-credited title. */
     title?: string;
     /** Item ids granted once at claim (gear, cosmetics). */

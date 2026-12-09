@@ -38,5 +38,25 @@
     "id": "coast-tales-v1",
     "name": "Ten Small Things",
     "goal": "all ten coast side tales"
+  },
+  {
+    "id": "coast-trial-shattered-standard-v1",
+    "name": "Standard Sunderer",
+    "goal": "The Shattered Standard"
+  },
+  {
+    "id": "coast-trial-nameless-hunt-v1",
+    "name": "Bellward Hunter",
+    "goal": "The Nameless Hunt"
+  },
+  {
+    "id": "coast-trial-black-covenant-v1",
+    "name": "Oathless",
+    "goal": "The Black Covenant"
+  },
+  {
+    "id": "coast-throne-v1",
+    "name": "Conqueror of Exiles",
+    "goal": "the Throne of Exiles"
   }
 ]

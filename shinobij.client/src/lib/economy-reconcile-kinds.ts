@@ -21,6 +21,7 @@ export const RECONCILABLE_SAGA_KINDS = [
     'clan-project-fund',
     'clan-objective-donate',
     'coast-landing-contribute',
+    'coast-rematch-supply',
     'village-treasury-donate',
     'village-tax',
     'village-hollow-gate-unlock',

@@ -12,6 +12,7 @@ import { buildNamedItem, debitNamedForge, makeNamedForgeReceipt, namedForgeCostE
 import { recordForgedItem } from '../_forged-item-registry.js';
 import { NAMED_ITEM_LEVEL_REQ } from '../../shared/item-level-gate.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
+import { cleanCoastGoods } from '../../shared/coast-broker-catalog.js';
 
 /**
  * The save sanitizer keeps up to 500 creatorItems (_sanitize-creator-items.ts,
@@ -90,9 +91,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 }
                 const costError = namedForgeCostError(character, kind);
                 if (costError) return { ok: false as const, status: 409, error: costError };
-                const paid = debitNamedForge(character, kind);
+                // The Fate Cord (coast Iron Sovereigns good): the player picks 1 or 2 tags,
+                // and one cord leaves the save in this same write as the roll.
+                const fateCord = kind === 'weapon' && (body.fateCord === 1 || body.fateCord === 2) ? body.fateCord as 1 | 2 : null;
+                if (body.fateCord !== undefined && body.fateCord !== null && !fateCord) {
+                    return { ok: false as const, status: 400, error: 'A Fate Cord sets a named weapon to 1 or 2 tags.' };
+                }
+                const kept = cleanCoastGoods(character.coastGoods);
+                if (fateCord && !kept['fate-cord']) return { ok: false as const, status: 409, error: 'You do not have a Fate Cord.' };
+                const debited = debitNamedForge(character, kind);
+                // Written as 0, never deleted: the save writer merges object keys.
+                const paid = debited && fateCord ? { ...debited, coastGoods: { ...kept, 'fate-cord': kept['fate-cord']! - 1 } } : debited;
                 if (!paid) return { ok: false as const, status: 409, error: `You can't afford a named ${kind} roll.` };
-                const roll = rollNamedForge(kind, body.slot);
+                const roll = rollNamedForge(kind, body.slot, fateCord ? { tagCount: fateCord } : {});
                 const item = buildNamedItem(roll, name, flavorText);
                 const inventory = Array.isArray(paid.inventory) ? paid.inventory as string[] : [];
                 const forgedCharacter = { ...paid, inventory: [...inventory, item.id], redeemedNamedForges: [...receipts.slice(-49), makeNamedForgeReceipt(requestId, item.id)] };

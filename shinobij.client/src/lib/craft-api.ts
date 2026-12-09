@@ -42,12 +42,14 @@ export function hasPendingNamedForgeRoll(playerName: string, kind: 'weapon' | 'a
  * name and flavor text are chosen before rolling. The request id survives a
  * retry, so a lost response returns the same item instead of charging twice.
  */
-export async function rollNamedForgeServer<T>(playerName: string, kind: 'weapon' | 'armor', options: { slot?: string; name: string; flavorText: string }): Promise<NamedRollResult<T>> {
+export async function rollNamedForgeServer<T>(playerName: string, kind: 'weapon' | 'armor', options: { slot?: string; name: string; flavorText: string; fateCord?: 1 | 2 }): Promise<NamedRollResult<T>> {
     const intent = pendingEconomyIntent('named-roll', namedRollIntentParts(playerName, kind, options.slot));
     try {
         const response = await fetch('/api/craft/named', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerName, action: 'roll', kind, slot: options.slot, name: options.name, flavorText: options.flavorText, requestId: intent.requestId.replace(/-/g, '') }),
+            body: JSON.stringify({ playerName, action: 'roll', kind, slot: options.slot, name: options.name, flavorText: options.flavorText,
+                // A coast Fate Cord: the weapon rolls exactly this many tags, and one cord is spent with the roll.
+                ...(options.fateCord ? { fateCord: options.fateCord } : {}), requestId: intent.requestId.replace(/-/g, '') }),
         });
         const data = await response.json().catch(() => null) as NamedRollResult<T> | null;
         if (economyIntentSettled(response.status, data) && (!response.ok || (data?.character && Number.isSafeInteger(data._saveVersion)))) intent.complete();

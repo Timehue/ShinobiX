@@ -17,7 +17,7 @@ export const FIRST_SAVE_INVENTORY = ['rustfang-kunai', 'shinobi-vest'] as const;
 
 const ZERO_CURRENCIES = [
     'bankRyo', 'honorSeals', 'fateShards', 'boneCharms', 'auraStones',
-    'auraDust', 'mythicSeals', 'hollowShards',
+    'auraDust', 'mythicSeals', 'hollowShards', 'tideCoins',
 ] as const;
 
 const ZERO_PROGRESS_COUNTERS = [

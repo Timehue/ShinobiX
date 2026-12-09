@@ -6,6 +6,7 @@ process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'coast-land-test-secret';
 
 import { clanRecordKey } from '../_utils.js';
+import { readClanRival } from '../clan/_clan-rival.js';
 import { NPC_BLOCKED_ROUTES } from '../_npc-guard.js';
 import { buildWorldAiFightSpec, cleanWorldAiFightRequest } from '../missions/_world-ai-fight.js';
 import type { PvpSession } from '../pvp/session.js';
@@ -33,7 +34,7 @@ const RIVALS = ['rival', 'r2', 'r3', 'r4', 'r5'];
 let kv: typeof import('../_storage.js').kv;
 before(async () => { ({ kv } = await import('../_storage.js')); });
 beforeEach(async () => {
-    for (const pattern of ['coast:*', 'save:*', 'lock:*', 'audit:*', 'ratelimit:*', 'player-fp:*', 'player-ip:*', 'game:announcements*', 'announce*']) {
+    for (const pattern of ['coast:*', 'clan-rival:*', 'save:*', 'lock:*', 'audit:*', 'ratelimit:*', 'player-fp:*', 'player-ip:*', 'game:announcements*', 'announce*']) {
         const keys = await kv.keys(pattern);
         if (keys.length) await kv.del(...keys);
     }
@@ -302,6 +303,9 @@ describe('taking a sector from another clan', () => {
         assert.deepEqual([result.outcome, result.score, result.defender, result.defense], ['won', 20, 'Tidewatch', 1]);
         const claim = (await readCoastClaim(STRAND))!;
         assert.deepEqual([claim.clan, claim.landingEpoch, claim.immuneUntil - claim.since], ['Saltborn', before.landingEpoch + 1, 72 * HOUR]);
+        // The clan that lost the ground may now Avenge the Clan against the clan that took it.
+        assert.equal(await readClanRival('Tidewatch', contest.closesAt), 'Saltborn');
+        assert.equal(await readClanRival('Saltborn', contest.closesAt), null, 'the winner records nothing');
     });
 
     it('is seen off when the defence scores as much as the attack, or the target is missed', async () => {
@@ -313,6 +317,7 @@ describe('taking a sector from another clan', () => {
         const kept = (await readCoastClaim(STRAND))!;
         assert.deepEqual([kept.clan, kept.landingEpoch], ['Tidewatch', before.landingEpoch]);
         assert.equal(kept.immuneUntil, contest.closesAt + 72 * HOUR, 'a holder that saw it off is protected again');
+        assert.equal(await readClanRival('Tidewatch', contest.closesAt), null, 'a sector held off is not a loss');
         assert.match(String((await declare('rival', STRAND, contest.closesAt + 30 * HOUR) as { error: string }).error), /protected for now/);
 
         // Target met, but the defence matched it point for point: the holder keeps the ground.

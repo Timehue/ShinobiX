@@ -1,0 +1,28 @@
+/* The coast records: faction standing, the Tide Run, the Warlord trials, the
+   brokers, the hill and the expedition. They are shown in two places, the World
+   Quests journal (inside its own card, .mh-fetch-card) and a coast site sheet
+   (.coast-site-body), so only what both lack is styled here. Veiled Steel
+   tokens (styles/tokens.css). */
+.coast-record-card { grid-column: 1 / -1; }
+.coast-record-card h4, .coast-site-body h4 { margin: 0; color: var(--sj-gold-bright); font: 500 1.15rem/1.2 Georgia, serif; }
+.coast-record-card p { margin: 0; line-height: 1.5; color: var(--sj-text-secondary); }
+.coast-record-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.coast-record-list > li { padding: 8px 0; border-bottom: 1px solid var(--sj-border-soft); line-height: 1.5; color: var(--sj-text-secondary); }
+.coast-record-list > li:last-child { border-bottom: 0; }
+.coast-record-list strong { color: var(--sj-text-primary); }
+.coast-record-list > li.has-art { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 10px; align-items: start; }
+.coast-record-list > li.has-art > img { width: 44px; height: 44px; object-fit: contain; }
+.coast-record-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.coast-record-actions button, .coast-record-card select, .coast-site-body select, .coast-record-form input { min-height: 44px; }
+.coast-record-actions:empty { display: none; }
+/* A row with one action: the button sits beside its line where there is room, and under it on a phone. */
+.coast-record-list > li.has-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.coast-record-list > li.has-action > span { flex: 1 1 14rem; min-width: 0; }
+.coast-record-list > li.has-action > .coast-record-actions { margin-top: 0; flex: none; }
+.coast-record-checks { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.coast-record-checks legend { padding: 0; margin-bottom: 4px; color: var(--sj-gold-bright); }
+.coast-record-checks label { display: flex; gap: .6rem; align-items: center; min-height: 44px; color: var(--sj-text-secondary); }
+.coast-record-checks input { flex: none; width: 20px; height: 20px; }
+.coast-record-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.coast-record-form label { display: grid; gap: 4px; flex: 1 1 12rem; color: var(--sj-text-secondary); }
+.coast-record-part { display: grid; gap: 10px; min-width: 0; }

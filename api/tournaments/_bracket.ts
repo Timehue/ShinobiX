@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
-import { tournamentEntryReady, type Tournament, type TournamentMatch } from '../../shared/tournaments.js';
+import { tournamentEntryReady, tournamentMinEntries, type Tournament, type TournamentMatch } from '../../shared/tournaments.js';
 
 export function shuffled<T>(values: readonly T[], pick = randomInt): T[] {
     const result = [...values];
@@ -26,7 +26,7 @@ export function addRound(event: Tournament, slots: (string | null)[], now: numbe
 export function openBracket(event: Tournament, now: number, pick = randomInt) {
     if (event.status !== 'signup' || now < event.signupEndsAt) return;
     const entrants = shuffled(event.entries.filter(e => tournamentEntryReady(e, event.mode)).map(e => e.id), pick);
-    if (entrants.length < 2) {
+    if (entrants.length < tournamentMinEntries(event)) {
         event.status = 'cancelled'; event.message = 'Not enough confirmed entrants at signup close.'; return;
     }
     event.rounds = Math.ceil(Math.log2(entrants.length));

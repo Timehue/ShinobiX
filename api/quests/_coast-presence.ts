@@ -48,6 +48,11 @@ const GRID = 12;
 /** The middle of a site's front edge: where someone standing in its doorway would be. */
 function doorway(site: CoastSiteRef): number {
     const [x, y, size] = site.footprint;
+    // Straight behind the tile a visitor stands on, when that is on the site's front row. For every
+    // building that was the middle of the front edge already; a hideout's cave mouth (Wave 2) can sit
+    // off centre of its footprint, and the keeper still faces whoever walks up to it.
+    const behind = site.approach - GRID, column = behind % GRID;
+    if (Math.floor(behind / GRID) === y + size - 1 && column >= x && column < x + size) return behind;
     return (y + size - 1) * GRID + x + Math.floor(size / 2);
 }
 

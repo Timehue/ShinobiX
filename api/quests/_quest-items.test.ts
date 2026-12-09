@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { QUEST_ITEMS, QUEST_ITEM_ICON_STAND_INS, isQuestOnlyItem, questItem } from '../../shared/quest-items.js';
 import { QUEST_SITES } from '../../shared/quest-sites.js';
-import { RELIC_ROSTER, isQuestRewardRelic } from '../../shared/relics.js';
+import { RELIC_ROSTER, WARLORDS_REGALIA_IDS, isQuestRewardRelic } from '../../shared/relics.js';
 import { coastSite } from '../../shared/coast-world.js';
 
 /** Tests run from the repo root (scripts/run-tests.mjs). */
@@ -146,8 +146,8 @@ describe('a relic a quest gives stays with whoever earned it', () => {
     const DROPPED = 'relic-zenith-lotus';
     const catalogs: SettlementCatalogs = { items: new Map(Object.entries(ITEM_CATALOG) as Array<[string, SettlementItem]>), cards: new Map() };
 
-    it('names the two coast relics, and no relic that drops in the world', () => {
-        assert.deepEqual(CAPSTONES, ['coast-quiet-crown-mantle', 'coast-ridgewarden-bracer']);
+    it('names the two coast relics and the five Regalia, and no relic that drops in the world', () => {
+        assert.deepEqual(CAPSTONES, ['coast-quiet-crown-mantle', 'coast-ridgewarden-bracer', ...WARLORDS_REGALIA_IDS]);
         for (const id of CAPSTONES) assert.deepEqual([isQuestRewardRelic(id), isQuestOnlyItem(id)], [true, false], id);
         for (const relic of RELIC_ROSTER.filter(entry => entry.source.kind !== 'quest')) assert.equal(isQuestRewardRelic(relic.id), false, relic.id);
         assert.deepEqual([isQuestRewardRelic('no-such-item'), isQuestRewardRelic(undefined)], [false, false]);
@@ -161,7 +161,7 @@ describe('a relic a quest gives stays with whoever earned it', () => {
             const outcome = applyTreasuryDonation({}, holder.character, { kind: 'item', itemId: id, count: 1 }, { currencyCap: 1_000, itemCountCap: 100 } as never);
             assert.deepEqual([outcome.ok, /earned from a quest cannot be donated/.test((outcome as { error?: string }).error ?? '')], [false, true], id);
         }
-        // The door is shut for these two only: a relic found in the world still passes it.
+        // The door is shut for these only: a relic found in the world still passes it.
         const finder = { character: { name: 'Finder', level: 100, inventory: [DROPPED], itemStacks: [] } };
         assert.doesNotThrow(() => sealAsset(finder, catalogs, 'item', DROPPED));
     });

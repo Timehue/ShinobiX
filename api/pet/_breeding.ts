@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'node:crypto';
 import { PET_CATALOG } from './_catalog.js';
-import { BRED_APEX_TRAIT_CHANCE_PERCENT } from '../../shared/shrines.js';
-import { PET_BREEDING_RULES_VERSION, resolvePetTemplateId, rollBredOwnedPetTrait, type SecureInt } from './_owned-pet.js';
+import { BRED_APEX_TRAIT_CHANCE_PERCENT, ULTRA_PET_TRAITS } from '../../shared/shrines.js';
+import { PET_BREEDING_RULES_VERSION, resolvePetTemplateId, rollBredOwnedPetTrait, traitCordCarries, type SecureInt } from './_owned-pet.js';
 import type { PetBreedingSession } from './_breeding-requirements.js';
 import { PET_EGG_CHANCE_PERCENT, PET_EGG_GAMEPLAY_MS } from '../../shared/pet-incubation.js';
 
@@ -30,6 +30,12 @@ export type SealedPetBreedingResult = {
     paletteVariantId?: typeof PET_CHROMATIC_VARIANT_ID;
     /** Optional only for recovery of pre-apex sealed eggs. New sessions always seal it. */
     trait?: string;
+    /**
+     * A coast Trait Cord asked for this parent's ordinary trait. `traitCordApplied`
+     * is false when the apex roll won instead (or no egg came), and then no cord is spent.
+     */
+    traitCord?: 'parent1' | 'parent2';
+    traitCordApplied?: boolean;
     parentIds: [string, string];
     parentTemplateIds: [string, string];
     parentGenerations: [number, number];
@@ -128,6 +134,8 @@ export function buildSealedBreedingResult(args: {
     parent2: ParentPet;
     now?: number;
     secureInt?: SecureInt;
+    /** A Trait Cord: the egg takes this parent's ordinary trait (traitCordCarries) unless the apex roll wins. */
+    traitCord?: 'parent1' | 'parent2';
 }): SealedPetBreedingResult {
     const secureInt = args.secureInt ?? randomInt;
     const parent1TemplateId = resolvePetTemplateId(args.parent1);
@@ -136,8 +144,14 @@ export function buildSealedBreedingResult(args: {
     const speciesRoll = secureInt(0, 10_000);
     const selection = selectOffspringTemplate(args.parent1, args.parent2, speciesRoll, secureInt);
     const chromatic = rollChromatic(secureInt(0, PET_CHROMATIC_DENOMINATOR));
-    const trait = rollBredOwnedPetTrait(PET_CATALOG[selection.templateId]?.rarity, secureInt);
+    // The same draws in the same order with or without a cord: the cord changes only
+    // the ordinary trait, never the species, chromatic, apex or egg odds.
+    const rolled = rollBredOwnedPetTrait(PET_CATALOG[selection.templateId]?.rarity, secureInt);
     const eggProduced = rollBreedingEgg(secureInt(0, 100));
+    const carried = args.traitCord ? traitCordCarries(args.traitCord === 'parent1' ? args.parent1 : args.parent2) : null;
+    const apex = (ULTRA_PET_TRAITS as readonly string[]).includes(rolled);
+    const traitCordApplied = !!carried && !apex && eggProduced;
+    const trait = traitCordApplied ? carried! : rolled;
     const sessionId = deterministicBreedingSessionId(args.playerName, args.requestId);
     return {
         sessionId,
@@ -148,6 +162,7 @@ export function buildSealedBreedingResult(args: {
         eggProduced,
         ...(chromatic ? { paletteVariantId: PET_CHROMATIC_VARIANT_ID } : {}),
         trait,
+        ...(args.traitCord ? { traitCord: args.traitCord, traitCordApplied } : {}),
         parentIds: [String(args.parent1.id), String(args.parent2.id)],
         parentTemplateIds: [parent1TemplateId, parent2TemplateId],
         parentGenerations: [Math.max(0, Math.floor(Number(args.parent1.generation ?? 0))), Math.max(0, Math.floor(Number(args.parent2.generation ?? 0)))],

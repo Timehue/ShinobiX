@@ -1792,6 +1792,23 @@ const CATACOMBS_JS_CSS_FAIL_BYTES = CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES + 20 * 102
 // a local build does not show. The ambush allowance becomes 14 KiB, leaving ~1.4 KB in the
 // production image, still under the owner's ruling for the opening.
 const INTRO_FILM_JS_CSS_FAIL_BYTES = CATACOMBS_JS_CSS_FAIL_BYTES + 4 * 1024 + 14 * 1024;
+// 2026-12-06 COAST OF EXILES PHASE 1 (docs/coast-of-exiles-plan.md): the Relay Ford
+// expedition screen (screens/world-map/CoastExpedition.tsx, a lazy chunk of about 7.5 KB,
+// 2 KB of it the shared fight screen's dependency list) and its entry in the coast site
+// sheet. Locally that read 10,116,956 B, 993 B over, before the client's unused error class
+// was cut. CI has read up to 5.1 KB above a local build, so the step is 8 KiB. Nothing
+// reaches the startup graph. The owner said "you can raise if there's nothing left to
+// trim" (COAST_EXILES_PHASE_1). Revert to drop it.
+// Merged 2026-12-08 after the intro film: the coast steps stack on that allowance.
+const COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES = INTRO_FILM_JS_CSS_FAIL_BYTES + 8 * 1024;
+// 2026-12-07 COAST OF EXILES, THE REST (docs/coast-of-exiles-plan.md): the faction
+// brokers, faction jobs and standing record, the Tide Run, King of the Hill, the rematch
+// depots, the Tracked Whistle, the Warlord trials record and the expedition ready room.
+// All of it is lazy; the startup graph read 399,520 B gzip against its 400,000 gate.
+// A bare local build read 10,191,580 B, 67,425 B over. CI has read up to 5.1 KB above a
+// local build, so the step is 80 KiB (about 9 KB to spare in CI). The owner said "raise
+// the cap and continue" (COAST_EXILES_FULL). Revert to drop it.
+const COAST_EXILES_FULL_JS_CSS_FAIL_BYTES = COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES + 80 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     TOTAL_JS_CSS_FAIL_BYTES, CHRONICLE_JS_CSS_FAIL_BYTES, HARVESTING_JS_CSS_FAIL_BYTES,
     BOSS_FORMS_JS_CSS_FAIL_BYTES, NPC_ROSTER_JS_CSS_FAIL_BYTES, INTERIOR_AVATAR_JS_CSS_FAIL_BYTES,
@@ -1805,6 +1822,7 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES, CATACOMBS_JS_CSS_FAIL_BYTES, INTRO_FILM_JS_CSS_FAIL_BYTES,
+    COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES, COAST_EXILES_FULL_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

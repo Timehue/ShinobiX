@@ -24,6 +24,8 @@ import { COAST_MIN_LEVEL, COAST_REGION_LEVELS, coastRegionOf, isCoastSector } fr
 import { applyQuestFightWin, questFightStart } from '../quests/_fight.js';
 import { assertQuestClanStanding } from '../quests/_clan-facts.js';
 import { coastGarrisonFightStart, coastGarrisonGuard } from '../coast/_land.js';
+import { coastRematchFightStart } from '../coast/_rematch.js';
+import { tideRunFightStart } from '../coast/_tide-run.js';
 import { coastPatrolFightStart, coastPatrolName, coastPatrolStanding } from '../coast/_patrols.js';
 import { ordinaryWandererEncounter, parseWandererId, WANDERER_MAX_INDEX, WANDERER_NIGHT_INDEX } from '../../shared/wanderer-roster.js';
 import { ROAD_NEMESIS_NAME, roadNemesisPresentAt, roadNemesisTier, roadNemesisTitle } from '../../shared/road-nemesis.js';
@@ -147,7 +149,7 @@ export function cleanWorldAiFightRequest(raw: unknown): WorldAiFightRequest | nu
     // the home bound, so no home encounter can be started from the coast.
     // A land contest's garrison fight is the other; it exists only on the coast.
     const onCoast = isCoastSector(Math.floor(Number(value.sector)));
-    const coastOnly = value.kind === 'coast-garrison' || value.kind === 'coast-patrol';
+    const coastOnly = value.kind === 'coast-garrison' || value.kind === 'coast-patrol' || value.kind === 'coast-rematch' || value.kind === 'tide-run';
     if (coastOnly && !onCoast) return null;
     const coastSector = (value.kind === 'quest-line' || coastOnly) && onCoast ? Math.floor(Number(value.sector)) : null;
     const sector = coastSector ?? finiteInt(value.sector, crisis ? 0 : 1, MAX_WORLD_SECTOR);
@@ -629,6 +631,29 @@ export async function buildWorldAiFightSpec(params: {
             profile: runtimeProfile(`world-coast-garrison-${request.sector}`, guard.name, Math.min(100, Math.max(level, floor)), guard.statBonus, 'defender', false),
             environment,
             context: { kind: request.kind, sourceId: contest.id, sector: request.sector, stage: 0, displayName: guard.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'coast-rematch') {
+        // A rematch depot: the raiders face the holders' guard, the holders the raiders' ambush.
+        // Who may fight is read from the rematch row: its window, the clans, the depot's marks.
+        const depot = await coastRematchFightStart(params.playerName, params.save, request.sector, request.sourceId, now);
+        const floor = COAST_GARRISON_LEVEL_FLOOR[coastRegionOf(request.sector) - 1] ?? COAST_MIN_LEVEL;
+        return {
+            profile: runtimeProfile(`world-coast-rematch-${depot.side}`, depot.name, Math.min(100, Math.max(level, floor)), depot.statBonus, depot.side === 'raiders' ? 'defender' : 'bruiser', false),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: depot.name, finalStage: true },
+        };
+    }
+
+    if (request.kind === 'tide-run') {
+        // A Tide Run chest fight: whether this player may fight it is read from the week's row.
+        const fight = await tideRunFightStart(params.save, request.sector, request.sourceId, now);
+        const floor = COAST_GARRISON_LEVEL_FLOOR[coastRegionOf(request.sector) - 1] ?? COAST_MIN_LEVEL;
+        return {
+            profile: runtimeProfile(`world-coast-tide-${request.sector}`, fight.name, Math.min(100, Math.max(level, floor)), fight.statBonus, 'defender', false),
+            environment,
+            context: { kind: request.kind, sourceId: request.sourceId, sector: request.sector, stage: 0, displayName: fight.name, finalStage: true },
         };
     }
 

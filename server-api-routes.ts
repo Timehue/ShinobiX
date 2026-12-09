@@ -104,6 +104,7 @@ import villageWarTerrainHandler from './api/village/war-terrain.js';
 import villageSectorWarHandler from './api/village/sector-war.js';
 import sectorWarQaHandler from './api/_qa-sector-war.js';
 import clanCampaignQaHandler,{clanCampaignQaEnabled} from './api/_qa-clan-campaign.js';
+import coastWarlordQaHandler, { coastWarlordQaEnabled } from './api/_qa-coast-warlord.js';
 import villageWarMercHandler from './api/village/war-merc.js';
 import villageSectorCardHandler from './api/village/sector-card.js';
 import villageSectorPetHandler  from './api/village/sector-pet.js';
@@ -293,6 +294,12 @@ import coastLandHandler               from './api/coast/land.js';
 import coastLandingHandler            from './api/coast/landing.js';
 import coastPatrolsHandler            from './api/coast/patrols.js';
 import coastAdminHandler              from './api/coast/admin.js';
+import coastExpeditionHandler         from './api/coast/expedition.js';
+import coastExpeditionPartyHandler    from './api/coast/expedition-party.js';
+import coastTideRunHandler             from './api/coast/tide-run.js';
+import coastHillHandler                from './api/coast/hill.js';
+import coastFactionHandler            from './api/coast/faction.js';
+import coastRematchHandler            from './api/coast/rematch.js';
 import sectorStoryReckoningHandler    from './api/sector/story-reckoning.js';
 import sectorMercRoamHandler          from './api/sector/merc-roam.js';
 import sectorTracesHandler            from './api/sector/traces.js';
@@ -589,6 +596,8 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     if (process.env.NODE_ENV === 'test' && process.env.SHINOBIX_QA_MEMORY_KV === '1') {
         route('/_qa/sector-war', sectorWarQaHandler);
         if(clanCampaignQaEnabled())route('/_qa/clan-campaign',clanCampaignQaHandler);
+        // Test-only: the road-to-the-Warlord row for a QA account (the trials journey).
+        if (coastWarlordQaEnabled()) route('/_qa/coast-warlord', coastWarlordQaHandler);
     }
     // Village War Map — sector-war "Card" win-condition (Phase 4c-2): an interactive
     // 6-turn Card Clash between an attacker- and defender-village member, scoring
@@ -814,6 +823,15 @@ export function registerApiRoutes(registerRoute: (path: string, handler: AnyHand
     route('/coast/land',                coastLandHandler);
     route('/coast/landing',             coastLandingHandler);
     route('/coast/patrols',             coastPatrolsHandler);
+// Coast expeditions: three acts, Infamy, shrine, bank or continue (api/coast/expedition.ts)
+route('/coast/expedition',          coastExpeditionHandler);
+// Its ready room: invites, join codes, readiness and the Broken Banner's Rally Standard (api/coast/expedition-party.ts)
+route('/coast/expedition-party',    coastExpeditionPartyHandler);
+route('/coast/tide-run',            coastTideRunHandler);
+route('/coast/hill',                coastHillHandler);
+route('/coast/faction',             coastFactionHandler);
+// The coast rematch: Avenge the Clan's depots and Hold Your Ground (api/coast/rematch.ts)
+route('/coast/rematch',             coastRematchHandler);
     // Full admin only: the owner's tools for land contests and Landings (api/coast/admin.ts)
     route('/coast/admin',               coastAdminHandler);
     route('/sector/story-reckoning',    sectorStoryReckoningHandler);

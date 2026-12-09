@@ -1685,6 +1685,28 @@ jobs:
       - name: Live Express Catacombs party run on desktop and mobile
         if: ${{ matrix.shard == 3 }}
         run: npm run test:e2e:live --prefix shinobij.client -- catacombs-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/catacombs-ci 2>&1 | tee .ci-evidence/e2e-village-stores/catacombs.log
+      # Coast of Exiles on the real handlers, all through the API. Expedition:
+      # the gates, a real Tower fight, a forfeit lost and unpaid, the day cap,
+      # and a party of two meeting the party's extra foe health. Factions: the
+      # pledge and its weekly wait, the broker's standing and pledge rules, a
+      # retried purchase charged once, and the job board's hand-in and daily
+      # limit. The Tide Run journey checks its gates: no fights unpledged, each
+      # side's own and raid fights, a chest fight only where the chest is, and
+      # freight only for the Black Veil. Its own server: together they register
+      # nine accounts per project.
+      - name: Live Express coast expedition and factions on desktop and mobile
+        if: ${{ matrix.shard == 2 }}
+        run: npm run test:e2e:live --prefix shinobij.client -- coast-expedition-express.spec.ts coast-faction-express.spec.ts coast-tide-run-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/coast-expedition-ci 2>&1 | tee .ci-evidence/e2e-village-stores/coast-expedition.log
+      # King of the Hill between two QA fixture clans: who may challenge and
+      # answer, one open challenge a clan, both rosters on the scheduled match;
+      # and the rematch gates when no rival took coast land. The Warlord trials:
+      # shut without five stamps, a lost trial pays nothing and spends no day,
+      # the Throne shut until all three trials (the row is seeded by the
+      # test-only /_qa/coast-warlord route). Its own server: together they
+      # register ten accounts per project.
+      - name: Live Express coast hill, rematch and trials on desktop and mobile
+        if: ${{ matrix.shard == 1 }}
+        run: npm run test:e2e:live --prefix shinobij.client -- coast-hill-express.spec.ts coast-trials-express.spec.ts --project=chromium-desktop-live --project=chromium-mobile-live --workers=1 --retries=0 --forbid-only --output=test-results/coast-hill-ci 2>&1 | tee .ci-evidence/e2e-village-stores/coast-hill.log
       - name: Retain Village Stores browser evidence
         if: always()
         continue-on-error: true

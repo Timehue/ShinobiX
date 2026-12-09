@@ -26,6 +26,7 @@ import { withKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
 import { COAST_LANDING_SECTOR, COAST_REGION_LEVELS, coastRegionOf, isCoastSector } from '../../shared/world-maps.js';
 import { coastExits, coastLayout, isCoastSectorOpen } from '../../shared/coast-world.js';
+import { coastActorMask } from './_actor-mask.js';
 import { COAST_GRID } from '../../shared/coast-world-rules.js';
 import type { OrdinaryPveArchetype } from '../../shared/ordinary-pve-encounter.js';
 import { parseQuestLines } from '../quests/_record.js';
@@ -76,7 +77,61 @@ export const COAST_AMBUSH_NAMES: Readonly<Record<OrdinaryPveArchetype, string>> 
     defender: 'Unmoored Shieldbearer',
 });
 
+// Closed foot patrols indexed by sector and encounter slot. Each step crosses one open cell.
+const rounds: Partial<Record<number, number[][]>> = {
+    102: [[50, 38, 26, 14, 2, 14, 26, 38, 50]],
+    103: [[125, 137, 125, 124, 123, 122, 121, 120, 121, 122, 123, 124, 125]],
+    104: [[65, 66, 67, 68, 80, 92, 93, 94, 93, 92, 80, 68, 69, 70, 69, 68, 67, 66, 65]],
+    105: [[53, 65, 64, 63, 62, 61, 73, 85, 84, 85, 73, 61, 60, 61, 62, 63, 64, 65, 53]],
+    106: [[69, 81, 93, 94, 106, 94, 95, 94, 93, 81, 69]],
+    107: [[66, 67, 68, 69, 70, 58, 46, 34, 22, 21, 20, 32, 31, 30, 42, 54, 66]],
+    108: [[17, 16, 15, 14, 2, 1, 0, 12, 13, 25, 37, 38, 26, 14, 15, 16, 17]],
+    109: [[45, 44, 43, 42, 30, 18, 17, 16, 15, 27, 39, 40, 41, 42, 43, 44, 45]],
+    110: [[88, 87, 86, 85, 97, 85, 84, 85, 86, 87, 88]],
+    111: [[70, 58, 46, 47, 46, 58, 70]],
+    112: [[49, 37, 36, 37, 49]],
+    113: [[52, 51, 39, 27, 28, 29, 30, 31, 43, 55, 54, 53, 52]],
+    114: [[31, 30, 29, 28, 27, 15, 3, 4, 3, 15, 27, 28, 29, 30, 31]],
+    115: [[15, 27, 28, 27, 15, 3, 4, 3, 15]],
+    116: [[45, 57, 69, 81, 93, 94, 93, 81, 69, 70, 71, 83, 71, 70, 69, 57, 45]],
+    117: [[32, 31, 30, 29, 17, 5, 17, 29, 30, 31, 32]],
+    118: [[65, 64, 63, 64, 65, 53, 41, 29, 28, 27, 28, 29, 41, 53, 65]],
+    119: [[58, 59, 58, 46, 34, 22, 23, 22, 34, 46, 58]],
+    120: [[17, 29, 28, 29, 17, 5, 4, 5, 17]],
+    121: [[67, 68, 69, 68, 80, 92, 93, 92, 80, 68, 67]],
+    122: [[78, 77, 76, 75, 63, 62, 61, 49, 37, 38, 26, 27, 28, 40, 28, 27, 26, 38, 37, 49, 61, 62, 63, 75, 76, 77, 78]],
+    123: [[52, 64, 76, 88, 100, 99, 98, 97, 98, 99, 100, 112, 124, 112, 100, 88, 76, 64, 52]],
+    124: [[77, 76, 64, 52, 40, 41, 42, 41, 40, 52, 64, 76, 77, 78, 77]],
+    125: [[89, 101, 100, 99, 87, 75, 63, 51, 52, 53, 65, 64, 76, 88, 89]],
+    126: [[77, 89, 88, 87, 75, 63, 51, 39, 27, 28, 29, 41, 40, 52, 64, 76, 77]],
+    127: [[80, 92, 104, 116, 115, 103, 91, 92, 93, 105, 104, 116, 104, 92, 80]],
+    128: [[124, 123, 135, 136, 124], [53, 41, 53, 52, 53]],
+    129: [[64, 65, 53, 41, 40, 39, 51, 63, 64]],
+    130: [[90, 91, 92, 80, 68, 67, 68, 80, 92, 91, 90]],
+    131: [[66, 65, 64, 65, 66, 54, 42, 30, 29, 28, 40, 28, 29, 30, 42, 54, 66]],
+    132: [[65, 53, 41, 40, 39, 38, 37, 49, 61, 62, 63, 64, 65]],
+    133: [[55, 54, 53, 52, 40, 28, 29, 30, 31, 43, 55]],
+    134: [[79, 78, 77, 76, 75, 63, 51, 39, 40, 41, 42, 43, 55, 67, 79]],
+    135: [[78, 77, 76, 64, 52, 40, 41, 42, 54, 55, 56, 68, 80, 79, 78]],
+    136: [[66, 65, 64, 63, 51, 39, 40, 41, 42, 54, 66]],
+    137: [[76, 75, 76]],
+    138: [[66, 67, 79, 67, 66]],
+    139: [[52, 64, 76, 77, 78, 79, 67, 55, 54, 53, 52]],
+    140: [[53, 52, 53]],
+    141: [[76, 88, 100, 101, 102, 90, 102, 101, 100, 88, 76, 77, 65, 66, 65, 77, 76]],
+    142: [[67, 55, 43, 31, 19, 18, 19, 31, 43, 55, 67]],
+    143: [[67, 68, 67, 55, 43, 44, 43, 55, 67]],
+    144: [[91, 103, 115, 116, 117, 116, 115, 103, 91, 92, 80, 81, 80, 92, 91]],
+    145: [[76, 88, 100, 112, 100, 101, 100, 88, 76]],
+    146: [[116, 115, 114, 113, 125, 124, 136, 124, 125, 113, 114, 115, 116]],
+    147: [[54, 53, 52, 64, 63, 75, 87, 99, 98, 99, 87, 75, 63, 62, 63, 64, 52, 53, 54]],
+    148: [[64, 76, 88, 89, 101, 113, 112, 113, 101, 89, 88, 76, 64]],
+    149: [[52, 53, 54, 66, 78, 90, 89, 88, 89, 90, 78, 66, 54, 53, 52, 64, 52]],
+    150: [[43, 55, 67, 79, 78, 77, 78, 79, 67, 55, 43, 42, 41, 42, 43]],
+};
+
 export interface CoastPatrol {
+    round?: number[];
     /** `<sector>:<slot>:<day>`: what a fight request names. */
     id: string;
     sector: number;
@@ -127,7 +182,7 @@ function standingTiles(sector: number): number[] {
     if (!layout) return [];
     const taken = new Set<number>([...Object.values(layout.sites).map(site => site.approach), ...coastExits(sector).map(exit => exit.tile)]);
     const tiles: number[] = [];
-    layout.mask.forEach((row, y) => [...row].forEach((cell, x) => {
+    coastActorMask(sector).forEach((row, y) => [...row].forEach((cell, x) => {
         const tile = y * COAST_GRID + x;
         if (cell === '=' && !taken.has(tile)) tiles.push(tile);
     }));
@@ -146,10 +201,12 @@ export function coastPatrolsIn(sector: number, now: number): CoastPatrol[] {
         // The first slot is always the Unmoored; the second is the region's beast two days in three.
         const beast = slot === 1 && roll % 3 !== 0 ? COAST_BEASTS[coastRegionOf(sector) - 1] : undefined;
         const kind = beast ?? COAST_UNMOORED_PATROLS[roll % COAST_UNMOORED_PATROLS.length];
-        let pick = roll % tiles.length;
+        const round = rounds[sector]?.[slot];
+        let pick = round ? tiles.indexOf(round[0]) : roll % tiles.length;
+        if (pick < 0) throw new Error('Patrol round must start on open trail');
         while (used.has(tiles[pick]) && used.size < tiles.length) pick = (pick + 1) % tiles.length;
         used.add(tiles[pick]);
-        patrols.push({ id: `${sector}:${slot}:${day}`, sector, slot, kind, level, tile: tiles[pick] });
+        patrols.push({ id: `${sector}:${slot}:${day}`, sector, slot, kind, level, round, tile: tiles[pick] });
     }
     return patrols;
 }
@@ -192,7 +249,7 @@ export async function recordCoastPatrolWin(playerName: string, patrolId: string)
         await kv.set(key, [...beaten, patrolId].slice(-200), { ex: BEATEN_TTL_SEC });
     });
 }
-export interface CoastPatrolView { id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean }
+export interface CoastPatrolView { round?: number[]; id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean }
 
 /**
  * What a player's finished quests have made of the Unmoored they meet.
@@ -239,7 +296,7 @@ export async function coastPatrolViews(playerName: string, sector: number, now: 
     const [beaten, save] = await Promise.all([beatenToday(player, now), savedQuests(player)]);
     const standing = coastPatrolStanding(sector, save);
     return patrols.map(patrol => ({
-        id: patrol.id, name: coastPatrolName(patrol.kind, standing), model: patrol.kind.model, level: patrol.level, tile: patrol.tile,
+        id: patrol.id, round: patrol.round, name: coastPatrolName(patrol.kind, standing), model: patrol.kind.model, level: patrol.level, tile: patrol.tile,
         beast: patrol.kind.beast === true, beaten: beaten.includes(patrol.id),
     }));
 }

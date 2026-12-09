@@ -10,7 +10,8 @@ test("other players never swap in front of each other between polls", () => {
     // on every 2s poll. They now mount by name and layer by foot y.
     const continuous = read("../components/ContinuousWorldPeers.tsx");
     assert.match(continuous, /const figures = \[\.\.\.peers\]\.sort\(\(a, b\) => a\.name < b\.name/u);
-    assert.match(continuous, /element\.style\.zIndex = String\(Math\.round\(y\)\)/u);
+    // On a foot-sorted sector (shared actor depth) peers take the scenery's foot order; elsewhere, their foot y.
+    assert.match(continuous, /element\.style\.zIndex = String\(parent\?\.hasAttribute\('data-foot-sort'\)\s*\? worldFootOrder\(.+\) : Math\.round\(y\)\)/u);
     assert.match(read("../components/continuous-world.css"), /\.continuous-world-peers\{[^}]*isolation:isolate/u,
         "the foot-y z-index orders peers only among themselves");
     const classic = read("../components/SectorPeers.tsx");

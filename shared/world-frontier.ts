@@ -67,23 +67,32 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
     }
     const cells: number[] = [];
     const claim = (i: number) => { if (i >= 0 && !land[i] && !painted[i] && slot[i]! < 0) { land[i] = 1; cells.push(i); } };
-    for (const chunk of space.chunks) {
-        for (let y = chunk.y - APRON - 2; y < chunk.y + chunk.size + APRON + 2; y++) for (let x = chunk.x - APRON - 2; x < chunk.x + chunk.size + APRON + 2; x++) {
-            const dx = Math.max(chunk.x - x - .5, 0, x + .5 - chunk.x - chunk.size), dy = Math.max(chunk.y - y - .5, 0, y + .5 - chunk.y - chunk.size);
-            const r = APRON + wobble(x, y);
-            if (r > 0 && dx * dx + dy * dy <= r * r) claim(at(x, y));
+    if (space.marginGround) {
+        for (const [y, ...spans] of space.marginGround) {
+            for (let k = 0; k < spans.length; k += 2) {
+                for (let x = spans[k]!; x < spans[k + 1]!; x++) claim(at(x, y!));
+            }
+            yield;
         }
-        yield;
-    }
-    for (const node of nodes.values()) {
-        if (node.road) for (let dy = -VERGE; dy <= VERGE; dy++) for (let dx = -VERGE; dx <= VERGE; dx++) claim(at(Math.floor(node.x) + dx, Math.floor(node.y) + dy));
-        if (++work % SLICE === 0) yield;
+    } else {
+        for (const chunk of space.chunks) {
+            for (let y = chunk.y - APRON - 2; y < chunk.y + chunk.size + APRON + 2; y++) for (let x = chunk.x - APRON - 2; x < chunk.x + chunk.size + APRON + 2; x++) {
+                const dx = Math.max(chunk.x - x - .5, 0, x + .5 - chunk.x - chunk.size), dy = Math.max(chunk.y - y - .5, 0, y + .5 - chunk.y - chunk.size);
+                const r = APRON + wobble(x, y);
+                if (r > 0 && dx * dx + dy * dy <= r * r) claim(at(x, y));
+            }
+            yield;
+        }
+        for (const node of nodes.values()) {
+            if (node.road) for (let dy = -VERGE; dy <= VERGE; dy++) for (let dx = -VERGE; dx <= VERGE; dx++) claim(at(Math.floor(node.x) + dx, Math.floor(node.y) + dy));
+            if (++work % SLICE === 0) yield;
+        }
     }
     const xOf = (i: number) => i % w + x0, yOf = (i: number) => Math.floor(i / w) + y0;
     for (const i of cells) {
         // Overpasses stay grade-separated, and a painted obstacle on a sector's
         // edge continues one step outward instead of ending in open grass.
-        if (cleared[i] || STEPS.some(([dx, dy]) => { const j = at(xOf(i) + dx, yOf(i) + dy); return j >= 0 && painted[j] === 1 && slot[j]! < 0; })) land[i] = 0;
+        if (cleared[i] || (!space.marginGround && STEPS.some(([dx, dy]) => { const j = at(xOf(i) + dx, yOf(i) + dy); return j >= 0 && painted[j] === 1 && slot[j]! < 0; }))) land[i] = 0;
         if (++work % SLICE === 0) yield;
     }
     // Nearest owner by breadth-first growth from every sector tile and road half.

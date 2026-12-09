@@ -6,15 +6,21 @@ import { starterItems } from '../shinobij.client/src/data/starter-items.js';
 import { eventItems } from '../shinobij.client/src/data/event-items.js';
 import { STORY_RECKONINGS } from '../api/sector/_story-reckoning.js';
 
-test('exactly 22 equippable relics, one equal story reward per village, all art present', () => {
+test('exactly 27 equippable relics, one equal story reward per village, all art present', () => {
     const equipped = [...starterItems, ...eventItems].filter(item => item.slot === 'relic');
-    assert.equal(equipped.length, 22);
-    assert.equal(new Set(equipped.map(item => item.id)).size, 22);
+    assert.equal(equipped.length, 27);
+    assert.equal(new Set(equipped.map(item => item.id)).size, 27);
     // The coast finale gives one of two equal relics, by the choice sealed in it.
+    // Each Throne of Exiles win gives one Warlord's Regalia, +15% of one element (OWNER 2026-12-08).
     const capstones = RELIC_ROSTER.filter(item => item.source.kind === 'quest');
     assert.deepEqual(capstones.map(item => [item.id, item.levelReq, item.bonuses]), [
         ['coast-quiet-crown-mantle', 95, { pveDamagePercent: 9 }],
         ['coast-ridgewarden-bracer', 95, { pveDamagePercent: 9 }],
+        ['warlords-regalia-fire', 100, { pveFireDamagePercent: 15 }],
+        ['warlords-regalia-water', 100, { pveWaterDamagePercent: 15 }],
+        ['warlords-regalia-wind', 100, { pveWindDamagePercent: 15 }],
+        ['warlords-regalia-earth', 100, { pveEarthDamagePercent: 15 }],
+        ['warlords-regalia-lightning', 100, { pveLightningDamagePercent: 15 }],
     ]);
     assert.deepEqual(equipped.map(item => item.id).sort(), RELIC_ROSTER.map(item => item.id).sort());
     assert.equal(Object.keys(VILLAGE_RELICS).length, 4);

@@ -416,6 +416,11 @@ export const ITEM_CATALOG: Record<string, CatalogItem> = {
     "war-resource-cache": {"id":"war-resource-cache","name":"War Resource Cache","slot":"item","rarity":"rare","cost":0,"stackable":true,"bonuses":{}},
     "war-supply-cache": {"id":"war-supply-cache","name":"War Supply Cache","slot":"item","rarity":"rare","cost":0,"stackable":true,"bonuses":{}},
     "warforged-relic": {"id":"warforged-relic","name":"Warforged Relic","slot":"item","rarity":"legendary","cost":0,"stackable":true,"bonuses":{}},
+    "warlords-regalia-earth": {"id":"warlords-regalia-earth","name":"Warlord's Regalia of Earth","slot":"relic","rarity":"legendary","cost":0,"levelReq":100,"bonuses":{"pveEarthDamagePercent":15}},
+    "warlords-regalia-fire": {"id":"warlords-regalia-fire","name":"Warlord's Regalia of Fire","slot":"relic","rarity":"legendary","cost":0,"levelReq":100,"bonuses":{"pveFireDamagePercent":15}},
+    "warlords-regalia-lightning": {"id":"warlords-regalia-lightning","name":"Warlord's Regalia of Lightning","slot":"relic","rarity":"legendary","cost":0,"levelReq":100,"bonuses":{"pveLightningDamagePercent":15}},
+    "warlords-regalia-water": {"id":"warlords-regalia-water","name":"Warlord's Regalia of Water","slot":"relic","rarity":"legendary","cost":0,"levelReq":100,"bonuses":{"pveWaterDamagePercent":15}},
+    "warlords-regalia-wind": {"id":"warlords-regalia-wind","name":"Warlord's Regalia of Wind","slot":"relic","rarity":"legendary","cost":0,"levelReq":100,"bonuses":{"pveWindDamagePercent":15}},
     "weekly-boss-core": {"id":"weekly-boss-core","name":"Weekly Boss Core","slot":"item","rarity":"legendary","cost":0,"stackable":true,"bonuses":{}},
     "worldsplitter-katana": {"id":"worldsplitter-katana","name":"Worldsplitter Katana","slot":"hand","rarity":"mythic","cost":100,"levelReq":55,"weaponRange":4,"weaponCooldown":5,"weaponEp":25,"weaponEffect":"Reflect","weaponEffectValue":35,"bonuses":{"bukijutsuOffense":160}},
 };

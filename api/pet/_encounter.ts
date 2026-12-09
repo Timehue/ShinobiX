@@ -80,6 +80,20 @@ export function rollWildPet(random: () => number, now = Date.now(), condition?: 
     return { ...structuredClone(template), id: `${template.id}-${now}`, trait };
 }
 
+/**
+ * A Tracked Whistle trail's beast (api/coast/_whistle.ts): the species the
+ * server rolled when the whistle was blown, with its trait rolled the ordinary
+ * way. Standard, rare, or (0.05% of whistles, owner 2026-12-08) legendary;
+ * never a mythic.
+ */
+export function wildPetOfSpecies(templateId: string, random: () => number, now = Date.now()): Record<string, unknown> | null {
+    const template = PET_CATALOG[templateId];
+    if (!template || !['standard', 'rare', 'legendary'].includes(String(template.rarity)) || template.wildSpawnable === false) return null;
+    const secureInt = (min: number, max: number) => min + Math.floor(Math.max(0, Math.min(0.999999999, random())) * (max - min));
+    const trait = rollOwnedPetTrait(template.rarity, secureInt) as WildPetTrait;
+    return { ...structuredClone(template), id: `${template.id}-${now}`, trait };
+}
+
 export function grantWildPet(character: Record<string, unknown>, pet: Record<string, unknown>, random: () => number) {
     const pets = Array.isArray(character.pets) ? character.pets as Array<Record<string, unknown>> : [];
     const templateId = resolvePetTemplateId(pet);

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Character } from "../../types/character";
 import type { WeatherType } from "../../types/core";
 
-export type Patrol = { id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean };
+export type Patrol = { round?: number[]; id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean };
 export type Patrols = { sector: number; patrols: Patrol[] };
 export type CoastLand = {
     sector: number; name: string;
@@ -29,7 +29,7 @@ export type Landing = {
         works?: LandingWork[]; thisWeek: Record<string, number>; yours: { used: number; cap: number } } | null;
 };
 export type Mutation = { character?: Character; _saveVersion?: number };
-type Service = "patrols" | "land" | "landing";
+type Service = "patrols" | "land" | "landing" | "rematch";
 export class CoastError extends Error {
     readonly status: number;
     constructor(message: string, status = 0) { super(message); this.status = status; }
