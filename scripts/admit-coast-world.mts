@@ -131,6 +131,8 @@ const data: CoastWorldData = {
     }))])),
     layouts,
     space: {
+        marginGround: space.marginGround ?? (existsSync(OUT)
+            ? (JSON.parse(readFileSync(OUT, 'utf8')) as CoastWorldData).space.marginGround : undefined),
         chunks: space.chunks.map((chunk: any) => ({ sector: chunk.sector, x: chunk.x, y: chunk.y, size: chunk.size })),
         roads: space.roads.map((road: any) => ({ a: road.a, b: road.b, points: road.points, length: road.length })),
     },

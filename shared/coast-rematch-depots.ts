@@ -8,5 +8,5 @@ export const COAST_REMATCH_DEPOT_TILES: Readonly<Partial<Record<number, readonly
     106: [15, 104, 100],
     108: [30, 104, 111],
     109: [26, 78, 127],
-    146: [15, 91, 111],
+    146: [15, 91, 87],
 };

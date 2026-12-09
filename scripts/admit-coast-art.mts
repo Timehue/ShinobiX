@@ -166,7 +166,7 @@ for (const [sector, floor] of Object.entries(floors)) {
         problems.push(`sector ${sector}: edge samples must be open ground tiles`);
     }
     const crops = floor.foreground ?? [];
-    for (const piece of crops.flatMap(crop => crop.pieces ?? [])) {
+    for (const piece of crops.flatMap(crop => [crop, ...(crop.pieces ?? [])])) {
         if (/^\/coast-map\/foreground\/[a-z0-9-]+\.webp$/.test(piece.image)) {
             const ref = piece.image.slice('/coast-map/'.length);
             await admit(ref, join(PUBLIC_DIR, ref));

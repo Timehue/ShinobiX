@@ -594,7 +594,16 @@
   },
   "128": {
    "bytes": 176976,
-   "sha256": "e0894934c3acbea1a321b4fb03d7ad60f466513622f3f5730cdc25786ceed6b9"
+   "sha256": "e0894934c3acbea1a321b4fb03d7ad60f466513622f3f5730cdc25786ceed6b9",
+   "foreground": [
+    {
+     "image": "/coast-map/foreground/s128-south-pine.webp",
+     "left": 0.1884765625,
+     "top": 0.8017578125,
+     "width": 0.11328125,
+     "feet": 0.900390625
+    }
+   ]
   },
   "129": {
    "bytes": 193654,
@@ -802,7 +811,7 @@
    ]
   }
  },
- "siteBytes": 112963876,
+ "siteBytes": 112966844,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -8303,6 +8312,10 @@
   "foreground/s131-gate-v1-east.webp": {
    "bytes": 8742,
    "sha256": "856342b73469b8e676fef6850fc26650c8768a9b231f123b0104c80d1c2ac77f"
+  },
+  "foreground/s128-south-pine.webp": {
+   "bytes": 2968,
+   "sha256": "4f098d0bfe8bb9fc7c131a48e29fb63c70f50ffd229c0d4e2d026a72471938c1"
   }
  }
 }
