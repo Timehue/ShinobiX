@@ -170,7 +170,8 @@ const maxCoastSettlementArtBytes = 629_270;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
-const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 32_260 + 117_224;
+// 2026-12-09: the old starters' room close-ups (41,910 B) were deleted with the remade starters, so the last term drops by that much.
+const maxCoastStreetAndHallsArtBytes = 364_914 + 295_454 + 131_860 + 32_260 + 75_314;
 // The owner saw the exact production partition increase of 641,986 B and delegated the decision:
 // "do what is best for the game" (2026-11-21). Only these three backdrop files count as town art.
 const maxCoastTownArtBytes = 576_374;

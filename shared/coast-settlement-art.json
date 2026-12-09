@@ -67,14 +67,6 @@
     "bytes": 4730,
     "sha256": "5435d6bcbda84113c97eb922a42bcfb24351891810699ffc726497e9c7b90fe3"
   },
-  "residents/starter-one-room-v1.webp": {
-    "bytes": 21618,
-    "sha256": "f2cbc9211dcfc9e3f12ec0ad6ba9dff867ef8982a3d317c9a93b9c0adc53e23f"
-  },
-  "residents/starter-two-room-v1.webp": {
-    "bytes": 20292,
-    "sha256": "bad7b927d2a4c408947cb06a9eede2ba8487e80a02fea834e28445291e81ca56"
-  },
   "residents/tracker.webp": {
     "bytes": 3802,
     "sha256": "d5161f1399468e38e298d60bfa35109bd86124be29ebf70a795c1f170e2ada9a"
