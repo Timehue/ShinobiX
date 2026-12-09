@@ -1,23 +1,22 @@
 /*
  * Plays the coast expeditions and the Warlord trials through the real Tower
- * engine, with the Tower story reference builds (scripts/tower-story-balance-sim.ts),
- * and reports how often a reference party wins.
+ * engine and reports how often Rill wins.
+ *
+ * THE FIGHTER IS RILL, the owner's own character (scripts/maxed-fighter-fixture.ts):
+ * real stats, jutsu, bloodline and gear. Owner ruling 2026-12-09: balance sims
+ * are run from that character. An offense school is flavour, so a sim never
+ * builds a fighter from a school and never reports results by school.
  *
  * Each case is played two ways, which bracket a real run:
- *   - fresh:  the champion (or trial boss) alone, the party at full health.
- *             The player's best case.
+ *   - fresh:  the champion (or trial boss) alone, at full health.
  *   - run:    every fight of the run in order on the Intercept route, health
  *             carried from fight to fight, with no shrine boon and nothing
- *             bought from Hagino's pack. The player's worst case.
- * A real run sits between the two: the shrine gives a boon, the pack sells
- * recovery, and a party may bank and stop.
- *
- * The squad is the Tower story fixture (legal gear and earned stats for the
- * level, rank caps obeyed), not a measurement of live players.
+ *             bought from Hagino's pack.
+ * scripts/coast-maxed-sim.ts plays the careful run (best boon, dressings).
  *
  * Run it for a table:
  *   node --import tsx scripts/coast-expedition-balance-sim.ts [seeds]
- * It changes nothing. Every number it reads is DRAFT and waits for the owner.
+ * It changes nothing.
  */
 import { pathToFileURL } from 'node:url';
 import { buildCoastExpeditionEncounter } from '../api/coast/_expedition-fight.js';
@@ -25,27 +24,23 @@ import { makeRng } from '../api/towers/_sim.js';
 import type { TowerSession } from '../api/towers/_tower-session.js';
 import { COAST_EXPEDITIONS, COAST_INFAMY, coastExpeditionFoes, type CoastExpeditionDef, type CoastExpeditionFoe, type CoastExpeditionStage, type CoastInfamyId } from '../shared/coast-expeditions.js';
 import { COAST_TRIAL_LEVEL, COAST_WARLORD_RUNS } from '../shared/coast-warlord-trials.js';
-import { COAST_REGION_LEVELS } from '../shared/world-maps.js';
 import { runFloorSmart } from './spire-balance-sim.js';
-import { storySquad, type StoryComposition } from './tower-story-balance-sim.js';
+import { maxedSquad } from './maxed-fighter-fixture.js';
 
 export const ALL_INFAMY: readonly CoastInfamyId[] = COAST_INFAMY.map((option) => option.id);
 const RUN_STAGES: readonly CoastExpeditionStage[] = ['act1', 'act2', 'act3', 'champion'];
 
-export type CoastSimCase = { def: CoastExpeditionDef; level: number; size: number; composition: StoryComposition; infamy: readonly CoastInfamyId[] };
+export type CoastSimCase = { def: CoastExpeditionDef; level: number; size: number; infamy: readonly CoastInfamyId[] };
 export type CoastSimResult = { wins: number; seeds: number; winRate: number; rounds: number; hpLeft: number };
 
-/** The level a run is sealed at when every member is at the bottom of the region. */
-export const regionLowLevel = (def: CoastExpeditionDef) => COAST_REGION_LEVELS[def.region - 1]?.[0] ?? 100;
-
 function fight(c: CoastSimCase, foe: CoastExpeditionFoe, hpPct: Record<string, number>, seed: number, index: number): TowerSession {
-    const squad = storySquad(c.level, c.size, c.composition);
+    const squad = maxedSquad(c.size);
     const session = buildCoastExpeditionEncounter({
         foe, expeditionName: c.def.name, stageTitle: foe.name, level: c.level, infamyIds: c.infamy, boons: [],
         expeditionRunId: `sim-${c.def.id}`, squad, entryHpPct: hpPct, runId: `sim-${c.def.id}-${seed}-${index}`,
         seed, now: 0, admin: null, gapClosingJutsu: [],
     });
-    runFloorSmart(session, session.encounterFloor!, makeRng(seed), { catalogUtility: true });
+    runFloorSmart(session, session.encounterFloor!, makeRng(seed), { catalogUtility: true, useItems: true });
     if (session.status !== 'done') throw new Error(`${c.def.id}/${foe.key} stalled`);
     return session;
 }
@@ -76,19 +71,16 @@ export function simulateCoastCase(c: CoastSimCase, seeds: number, whole: boolean
     return { wins, seeds, winRate: wins / seeds, rounds: rounds / seeds, hpLeft: wins ? hpLeft / wins : 0 };
 }
 
-/** The cases the table reports: each expedition at its region's floor and at the Warlord bar, then each trial. */
+/** The cases the table reports: each expedition at Infamy 0 and 8, then each trial, for Rill alone and three of Rill. */
 export function coastSimCases(): Array<{ label: string; case: CoastSimCase }> {
     const out: Array<{ label: string; case: CoastSimCase }> = [];
-    const parties: Array<[number, StoryComposition]> = [[1, 'ninjutsu'], [1, 'taijutsu'], [3, 'mixed']];
-    for (const def of Object.values(COAST_EXPEDITIONS).sort((a, b) => a.region - b.region)) {
-        for (const [size, composition] of parties) {
-            out.push({ label: `${def.id} L${regionLowLevel(def)} I0 ${size}x${composition}`, case: { def, level: regionLowLevel(def), size, composition, infamy: [] } });
-            out.push({ label: `${def.id} L100 I8 ${size}x${composition}`, case: { def, level: 100, size, composition, infamy: ALL_INFAMY } });
+    for (const size of [1, 3]) {
+        for (const def of Object.values(COAST_EXPEDITIONS).sort((a, b) => a.region - b.region)) {
+            out.push({ label: `${def.id} L100 I0 x${size}`, case: { def, level: 100, size, infamy: [] } });
+            out.push({ label: `${def.id} L100 I8 x${size}`, case: { def, level: 100, size, infamy: ALL_INFAMY } });
         }
-    }
-    for (const def of Object.values(COAST_WARLORD_RUNS)) {
-        for (const [size, composition] of parties) {
-            out.push({ label: `${def.id} L${COAST_TRIAL_LEVEL} ${size}x${composition}`, case: { def, level: COAST_TRIAL_LEVEL, size, composition, infamy: [] } });
+        for (const def of Object.values(COAST_WARLORD_RUNS)) {
+            out.push({ label: `${def.id} L${COAST_TRIAL_LEVEL} x${size}`, case: { def, level: COAST_TRIAL_LEVEL, size, infamy: [] } });
         }
     }
     return out;

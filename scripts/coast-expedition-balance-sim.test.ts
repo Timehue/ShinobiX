@@ -4,16 +4,16 @@ import { buildCoastExpeditionEncounter } from '../api/coast/_expedition-fight.js
 import {
     COAST_EXPEDITIONS, COAST_REINFORCEMENT_HP_PCT, coastPartyHpPct, type CoastInfamyId,
 } from '../shared/coast-expeditions.js';
-import { storySquad } from './tower-story-balance-sim.js';
+import { maxedSquad } from './maxed-fighter-fixture.js';
 import { COAST_TRIAL_IDS, COAST_WARLORD_RUNS } from '../shared/coast-warlord-trials.js';
-import { coastSimCases, regionLowLevel, simulateCoastCase } from './coast-expedition-balance-sim.js';
+import { coastSimCases, simulateCoastCase } from './coast-expedition-balance-sim.js';
 
 // The sim reports; it does not gate the DRAFT numbers. This keeps it running.
 
 test('the table covers every expedition at both bars and every trial', () => {
     const labels = coastSimCases().map((entry) => entry.label);
     for (const def of Object.values(COAST_EXPEDITIONS)) {
-        assert.ok(labels.some((label) => label.startsWith(`${def.id} L${regionLowLevel(def)} I0`)), def.id);
+        assert.ok(labels.some((label) => label.startsWith(`${def.id} L100 I0`)), def.id);
         assert.ok(labels.some((label) => label.startsWith(`${def.id} L100 I8`)), def.id);
     }
     for (const id of [...COAST_TRIAL_IDS, 'throne-of-exiles']) assert.ok(labels.some((label) => label.startsWith(`${id} L100`)), id);
@@ -23,7 +23,7 @@ const warlordBoss = (size: number, infamyIds: CoastInfamyId[] = []) => {
     const def = COAST_WARLORD_RUNS['shattered-standard']!;
     const session = buildCoastExpeditionEncounter({
         foe: def.champion, expeditionName: def.name, stageTitle: 'test', level: 100, infamyIds, boons: [],
-        expeditionRunId: 'sim-party', squad: storySquad(100, size, 'mixed'), entryHpPct: {}, runId: `sim-party-${size}-${infamyIds.join('-')}`,
+        expeditionRunId: 'sim-party', squad: maxedSquad(size), entryHpPct: {}, runId: `sim-party-${size}-${infamyIds.join('-')}`,
         seed: 7, now: 0, admin: null, gapClosingJutsu: [],
     });
     return session.actors.find((actor) => actor.side === 'enemy')!;
@@ -43,7 +43,7 @@ test('Reinforcements add one lighter fighter, never a second champion, and never
     const def = COAST_EXPEDITIONS['relay-ford']!;
     const enemies = (foe: typeof def.champion, infamyIds: Array<'reinforcements'>) => buildCoastExpeditionEncounter({
         foe, expeditionName: def.name, stageTitle: 'test', level: 100, infamyIds, boons: [],
-        expeditionRunId: 'sim-reinf', squad: storySquad(100, 2, 'mixed'), entryHpPct: {}, runId: `sim-reinf-${foe.key}-${infamyIds.length}`,
+        expeditionRunId: 'sim-reinf', squad: maxedSquad(2), entryHpPct: {}, runId: `sim-reinf-${foe.key}-${infamyIds.length}`,
         seed: 7, now: 0, admin: null, gapClosingJutsu: [],
     }).actors.filter((actor) => actor.side === 'enemy');
     const alone = enemies(def.champion, []);
@@ -64,7 +64,7 @@ test('Reinforcements add one lighter fighter, never a second champion, and never
 
 test('a champion fight plays to an end through the real engine', () => {
     const def = COAST_WARLORD_RUNS['shattered-standard']!;
-    const result = simulateCoastCase({ def, level: 100, size: 3, composition: 'mixed', infamy: [] }, 1, false);
+    const result = simulateCoastCase({ def, level: 100, size: 3, infamy: [] }, 1, false);
     assert.equal(result.seeds, 1);
     assert.ok(result.rounds > 0);
     assert.ok(result.winRate === 0 || result.winRate === 1);
