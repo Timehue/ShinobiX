@@ -67,6 +67,7 @@ import {
     type CoastExpeditionDeps,
     type CoastExpeditionRun,
 } from './_expedition.js';
+import { sealCoastWarlordForms, sealCoastWarlordKit } from './_warlord-forms.js';
 
 /** Reserved beside the Catacombs (9600+). Never in the public catalog. */
 export const COAST_EXPEDITION_FLOOR_ID = 9_700;
@@ -188,11 +189,13 @@ export function buildCoastExpeditionEncounter(input: {
     });
     initializeTowerTactics(session);
     delete session.towerTactics!.signature;
+    const fighters = input.squad.filter((member) => !member.ai).length;
+    sealCoastWarlordKit(session, foe.visual, foe.name, fighters);
     const snare = input.infamyIds.includes('snares') ? COAST_SNARE_HP_PCT : 100;
     for (const actor of session.actors) {
         if (actor.side === 'enemy') {
             applyAiMasteryToActor(actor);
-            actor.itemCharges = pveAiItemCharges(actor.character);
+            actor.itemCharges = session.phaseState.bossId === actor.id ? {} : pveAiItemCharges(actor.character);
             continue;
         }
         if (actor.ai || !actor.ownerSlug) continue;
@@ -209,6 +212,8 @@ export function buildCoastExpeditionEncounter(input: {
     sealPveDifficultyBand(session, { mode: 'TOWER', scaleHp: false, scaleStats: false });
     session.catacombs = { runId: input.expeditionRunId, floor: 0, mobId: `coast-exp:${foe.key}` };
     session.coastExpedition = { runId: input.expeditionRunId, foeKey: foe.key };
+    // A Warlord boss changes as its health falls (_warlord-forms.ts); sealed after the tactics, so it gains no Tower signature.
+    sealCoastWarlordForms(session, foe.visual, foe.name, fighters);
     return session;
 }
 

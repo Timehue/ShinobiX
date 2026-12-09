@@ -67,6 +67,7 @@ test('the trials open on five stamps, each clear writes its title once, and thre
     assert.deepEqual(save!.character.serverTitles, [trials.SHATTERED_STANDARD.title]);
     assert.deepEqual(save!.character.earnedTitles, [trials.SHATTERED_STANDARD.title]);
     assert.deepEqual((save!.character as { coastBadges?: string[] }).coastBadges, [trials.SHATTERED_STANDARD.badge]);
+    assert.equal((save!.character as { ryo?: number }).ryo, trials.COAST_TRIAL_CLEAR_RYO, 'the first clear pays its ryo once');
 
     // A lost run records nothing.
     await payCoastExpMember({ ...(won('nameless-hunt', 'cexp-t3') as object), beaten: [] } as never, slug);
@@ -129,4 +130,39 @@ test('a Regalia the save already holds is recorded, never given twice', async ()
     const save = await kv.get<{ character: { inventory: string[] } }>(`save:${slug}`);
     assert.deepEqual(save!.character.inventory, ['warlords-regalia-wind']);
     assert.equal((await warlord.coastWarlordView(slug)).regalia.picks, 0);
+});
+
+test('a trial badge pays its ryo once: the clear, then the achievement sync, then a replayed clear', async () => {
+    const { kv } = await import('../_storage.js');
+    const trials = await import('../../shared/coast-warlord-trials.js');
+    const { applyAchievementSync } = await import('../achievements/_sync.js');
+    const badge = trials.SHATTERED_STANDARD.badge;
+    // A save whose claim list is already set up, one with no list yet but earlier unlocks, and a brand new one.
+    const saves = {
+        'badge-pay-claims': { unlockedAchievements: [], claimedAchievementRewards: [] },
+        'badge-pay-legacy': { unlockedAchievements: ['level-10'] },
+        'badge-pay-fresh': {},
+    };
+    for (const [slug, achievements] of Object.entries(saves)) {
+        await kv.set(`save:${slug}`, { _saveVersion: 1, character: { name: slug, displayName: slug, level: 100, ryo: 0, ...achievements } });
+        const read = async () => (await kv.get<{ character: Record<string, unknown> }>(`save:${slug}`))!.character;
+        // A set-up save first settles what its level alone has earned, so only the badge is left to pay.
+        const start = slug === 'badge-pay-claims' ? applyAchievementSync(await read()).character : await read();
+        await kv.set(`save:${slug}`, { _saveVersion: 2, character: start });
+
+        await warlord.recordWarlordTrialClear(slug, 'shattered-standard', `cexp-${slug}-1`);
+        assert.equal((await read()).ryo, trials.COAST_TRIAL_CLEAR_RYO + Number(start.ryo), `${slug}: the clear pays`);
+        let version = 10;
+        const sync = async () => {
+            const synced = applyAchievementSync(await read());
+            assert.ok(!(synced.newlyRewarded as string[]).includes(badge), `${slug}: the sync never pays the badge again`);
+            await kv.set(`save:${slug}`, { _saveVersion: version++, character: synced.character });
+            return synced;
+        };
+        assert.ok(((await sync()).eligible as string[]).includes(badge), `${slug}: the badge is an achievement`);
+        await sync();
+        await warlord.recordWarlordTrialClear(slug, 'shattered-standard', `cexp-${slug}-2`);
+        await sync();
+        if (slug === 'badge-pay-claims') assert.equal((await read()).ryo, Number(start.ryo) + trials.COAST_TRIAL_CLEAR_RYO);
+    }
 });

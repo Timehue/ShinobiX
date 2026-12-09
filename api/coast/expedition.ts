@@ -122,6 +122,7 @@ function viewOf(run: CoastExpeditionRun, viewer: string, now: number) {
         end: run.end ?? null,
         stage: run.stage,
         route: run.route ?? null,
+        fightIndex: run.fightIndex,
         level: run.level,
         infamy: run.infamy,
         infamyIds: run.infamyIds,

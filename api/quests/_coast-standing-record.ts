@@ -11,7 +11,7 @@
  *
  * It is a tale in its own series: worth no marks, with no tool and no fight,
  * so the main line never waits on it. It pays ryo at the tales' low weight and
- * a first purse of Tide Coins, the coast's own currency (DRAFT: 50), so a new
+ * a first purse of Tide Coins, the coast's own currency (50, owner-approved 2026-12-09), so a new
  * arrival can see what the houses trade in.
  *
  * Every step is at a place the coast's art already painted. The hideouts
@@ -26,7 +26,7 @@ const SLIP = 'saltstair-dock-101';
 const RECORD_HOUSE = 'saltstair-counter-105';
 const HOUND_TRACE = 'saltstair-tracks-109';
 
-/** DRAFT, not yet approved: the Tide Coins the Standing Record pays. */
+/** The Tide Coins the Standing Record pays. Owner-approved 2026-12-09. */
 export const STANDING_RECORD_TIDE_COINS = 50;
 
 const STANDING_RECORD: QuestLine = {

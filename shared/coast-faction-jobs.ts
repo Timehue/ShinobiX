@@ -23,18 +23,18 @@ export interface CoastJobKindDef {
     detail: string;
 }
 
-/** DRAFT (owner to confirm): what each kind of job asks for. */
+/** What each kind of job asks for. Owner ruling 2026-12-09: about double the first draft. */
 export const COAST_JOB_KINDS: Readonly<Record<CoastJobKind, CoastJobKindDef>> = {
-    explore: { kind: 'explore', need: 5, title: 'Scout the coast', detail: 'Explore coast sectors 5 times.' },
-    gather: { kind: 'gather', need: 3, title: 'Bring in supplies', detail: 'Gather or fish at coast sites 3 times.' },
-    patrol: { kind: 'patrol', need: 1, title: 'Drive off a patrol', detail: 'Beat one patrol on a coast road.' },
-    garrison: { kind: 'garrison', need: 2, title: 'Hold the line', detail: 'Win 2 garrison fights in a coast land contest.' },
-    deliver: { kind: 'deliver', need: 5, title: 'Stock the hideout', detail: 'Hand 5 coast materials in at the broker.' },
+    explore: { kind: 'explore', need: 10, title: 'Scout the coast', detail: 'Explore coast sectors 10 times.' },
+    gather: { kind: 'gather', need: 6, title: 'Bring in supplies', detail: 'Gather or fish at coast sites 6 times.' },
+    patrol: { kind: 'patrol', need: 2, title: 'Drive off patrols', detail: 'Beat 2 patrols on coast roads.' },
+    garrison: { kind: 'garrison', need: 3, title: 'Hold the line', detail: 'Win 3 garrison fights in a coast land contest.' },
+    deliver: { kind: 'deliver', need: 10, title: 'Stock the hideout', detail: 'Hand 10 coast materials in at the broker.' },
 };
 const KIND_ORDER: readonly CoastJobKind[] = ['explore', 'gather', 'patrol', 'garrison', 'deliver'];
 
 /**
- * DRAFT (owner to confirm): what each broker wants handed in for a delivery
+ * What each broker wants handed in for a delivery
  * job. All are ordinary coast gathering materials. A delivery job has no
  * progress to count: handing the materials in at the broker is the claim.
  */
@@ -50,7 +50,7 @@ export const COAST_JOB_DELIVERY: Readonly<Record<CoastFaction, string>> = {
 export const COAST_JOBS_PER_BROKER = 3;
 /** Jobs a player may take a day, across all five brokers (plan 6). */
 export const COAST_JOBS_PER_DAY = 6;
-/** DRAFT (owner to confirm): the fixed pay of every job. */
+/** The fixed pay of every job. Owner-approved 2026-12-09. */
 export const COAST_JOB_TIDE_COINS = 40;
 export const COAST_JOB_STANDING = 15;
 
