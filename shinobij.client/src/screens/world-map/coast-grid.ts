@@ -36,6 +36,10 @@ export function coastRoutine(mask: readonly string[], tile: number, patrol: bool
         return { start: 0, frames: [[0, start] as const] };
     }
     const circuit = [...path, ...path.toReversed(), start];
+    return patrolCircuit(tile, circuit);
+}
+
+export function patrolCircuit(tile: number, circuit: readonly number[]) {
     const step = 1000 / sectorGaitTilesPerSecond.walk;
     return { start: tile * 1000, repeat: (circuit.length - 1) * step,
         frames: circuit.map((at, i) => [i * step, at] as const) };

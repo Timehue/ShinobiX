@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { worldFootOrder } from '../lib/world-foot-order';
 import { useLiveSectorPlayers } from '../lib/presence-store';
 import { loadContinuousWorld, worldMovementRequest } from '../lib/continuous-world-client';
 import { peerWorldPath, advanceTimedPeerPath, peerPoseInMotion, type PeerWaypoint } from '../lib/world-peer-motion';
@@ -207,9 +208,8 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                     // A standing peer would be handed the very same transform string again.
                     if (element === item.element && x === item.x && y === item.y) continue;
                     element.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
-                    // Nearer the bottom draws in front; the peer layer is isolated, so this
-                    // orders peers only among themselves.
-                    element.style.zIndex = String(Math.round(y));
+                    element.style.zIndex = String(parent?.hasAttribute('data-foot-sort')
+                        ? worldFootOrder((item.point.y - chunk.y) / 12) : Math.round(y));
                     item.element = element; item.x = x; item.y = y;
                 }
                 for (const name of motion.keys()) if (!present.has(name)) motion.delete(name);

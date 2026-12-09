@@ -6,7 +6,7 @@
 /* A stronghold covers the paused world. It stays mounted so leaving costs no reconnect, but out of sight, focus and hit-tests.
    The sky and the self marker leave layout too, so the marker's idle animation stops restyling under the stronghold. */
 .continuous-world-map[data-suspended]>canvas{visibility:hidden}
-.continuous-world-map[data-suspended]>.day-night-sky,.continuous-world-map[data-suspended]>.continuous-world-self{display:none}
+.continuous-world-map[data-suspended]>.day-night-sky,.continuous-world-map[data-suspended] .continuous-world-self{display:none}
 /* Day/night washes the terrain canvas (z1) under the tiles and players (z5). Kept more specific than the shared
    `.day-night-sky.on-floor{z-index:-1}`, so it never depends on this lazy sheet loading after the main one. */
 .pixel-map.continuous-world-map>.day-night-sky{z-index:2;pointer-events:none}
@@ -39,3 +39,10 @@
     background-color: rgba(0,0,0,.34);
     background-blend-mode: multiply;
 }
+
+/* Coast figures share the painting's coordinates, including during a camera lean. */
+.continuous-world-chunk > .continuous-world-self { translate: none !important; }
+[data-foot-sort] > [data-site]:has(.coast-door-label) { z-index: 15000; }
+[data-foot-sort] > .continuous-world-peers { isolation: auto; }
+[data-foot-sort] > .coast-patrol { transform: translate(-50%, -100%); }
+.world-upright { position: absolute; height: auto; pointer-events: none; }

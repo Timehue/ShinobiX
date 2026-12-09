@@ -77,7 +77,14 @@ export const COAST_AMBUSH_NAMES: Readonly<Record<OrdinaryPveArchetype, string>> 
     defender: 'Unmoored Shieldbearer',
 });
 
+// Foot patrols around the Relay House and southern pine. The final step closes the round.
+const rounds: Partial<Record<number, number[]>> = {
+    113: [52, 51, 39, 27, 28, 29, 30, 31, 43, 55, 54, 53, 52],
+    128: [124, 123, 135, 136, 124],
+};
+
 export interface CoastPatrol {
+    round?: number[];
     /** `<sector>:<slot>:<day>`: what a fight request names. */
     id: string;
     sector: number;
@@ -147,10 +154,12 @@ export function coastPatrolsIn(sector: number, now: number): CoastPatrol[] {
         // The first slot is always the Unmoored; the second is the region's beast two days in three.
         const beast = slot === 1 && roll % 3 !== 0 ? COAST_BEASTS[coastRegionOf(sector) - 1] : undefined;
         const kind = beast ?? COAST_UNMOORED_PATROLS[roll % COAST_UNMOORED_PATROLS.length];
-        let pick = roll % tiles.length;
+        const round = slot === 0 ? rounds[sector] : undefined;
+        let pick = round ? tiles.indexOf(round[0]) : roll % tiles.length;
+        if (pick < 0) throw new Error('Patrol round must start on open trail');
         while (used.has(tiles[pick]) && used.size < tiles.length) pick = (pick + 1) % tiles.length;
         used.add(tiles[pick]);
-        patrols.push({ id: `${sector}:${slot}:${day}`, sector, slot, kind, level, tile: tiles[pick] });
+        patrols.push({ id: `${sector}:${slot}:${day}`, sector, slot, kind, level, round, tile: tiles[pick] });
     }
     return patrols;
 }
@@ -193,7 +202,7 @@ export async function recordCoastPatrolWin(playerName: string, patrolId: string)
         await kv.set(key, [...beaten, patrolId].slice(-200), { ex: BEATEN_TTL_SEC });
     });
 }
-export interface CoastPatrolView { id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean }
+export interface CoastPatrolView { round?: number[]; id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean }
 
 /**
  * What a player's finished quests have made of the Unmoored they meet.
@@ -240,7 +249,7 @@ export async function coastPatrolViews(playerName: string, sector: number, now: 
     const [beaten, save] = await Promise.all([beatenToday(player, now), savedQuests(player)]);
     const standing = coastPatrolStanding(sector, save);
     return patrols.map(patrol => ({
-        id: patrol.id, name: coastPatrolName(patrol.kind, standing), model: patrol.kind.model, level: patrol.level, tile: patrol.tile,
+        id: patrol.id, round: patrol.round, name: coastPatrolName(patrol.kind, standing), model: patrol.kind.model, level: patrol.level, tile: patrol.tile,
         beast: patrol.kind.beast === true, beaten: beaten.includes(patrol.id),
     }));
 }

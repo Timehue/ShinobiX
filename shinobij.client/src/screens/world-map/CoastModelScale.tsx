@@ -1,3 +1,4 @@
+import { worldFootOrder } from '../../lib/world-foot-order';
 import { worldStandingFigureUrl } from '../../../../shared/world-standing-figure';
 import { useLayoutEffect, useRef } from "react";
 import { SectorModelFigure, type SectorModelHandle } from "../../components/SectorModelFigure";
@@ -46,6 +47,7 @@ export function useCoastFigure<T extends HTMLElement>(scale: number, tile: numbe
                 element.style.top = (y + .5) / 12 * 100 + '%';
             }
             last.current = { x, y };
+            if (floor.hasAttribute('data-foot-sort')) element.style.zIndex = String(worldFootOrder((y + .5) / 12));
             if (street) {
                 const depth = (y + .5) / 12;
                 element.style.zIndex = String(Math.round(depth * 100));

@@ -321,6 +321,7 @@
      "pieces": [
       {
        "image": "/coast-map/foreground/s113-site-v1-west.webp",
+       "sortActors": true,
        "left": 0.31699562072753906,
        "top": 0.10310173034667969,
        "width": 0.09950828552246094,
@@ -328,6 +329,7 @@
       },
       {
        "image": "/coast-map/foreground/s113-site-v1-east.webp",
+       "sortActors": true,
        "left": 0.41650390625,
        "top": 0.10310173034667969,
        "width": 0.09852790832519531,
@@ -598,6 +600,7 @@
    "foreground": [
     {
      "image": "/coast-map/foreground/s128-south-pine.webp",
+     "sortActors": true,
      "left": 0.1884765625,
      "top": 0.8017578125,
      "width": 0.11328125,

@@ -77,6 +77,23 @@ describe('the roster', () => {
         }
     });
 
+    it('walks around each painted base, reaching the back and the front on adjacent open cells', () => {
+        for (const [sector, rear, front, base] of [[113, 28, 52, 40], [128, 123, 135, 122]]) {
+            const patrol = coastPatrolsIn(sector, T0)[0];
+            const route = patrol.round!;
+            const mask = coastActorMask(sector);
+            assert.equal(route[0], patrol.tile);
+            assert.equal(route.at(-1), patrol.tile);
+            assert.ok(route.includes(rear) && route.includes(front));
+            assert.equal(coastTileWalkable(mask, base), false);
+            for (const [i, tile] of route.entries()) {
+                assert.ok(coastTileWalkable(mask, tile));
+                if (i) assert.equal(Math.abs(tile % 12 - route[i-1] % 12) +
+                    Math.abs(Math.floor(tile / 12) - Math.floor(route[i-1] / 12)), 1);
+            }
+        }
+    });
+
     it('keeps the gathering approaches on the visible side of the scenery', () => {
         for (const node of COAST_RESOURCE_NODES) {
             assert.ok(coastTileWalkable(coastActorMask(node.sector), node.approach), node.id);

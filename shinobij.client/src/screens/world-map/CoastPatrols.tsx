@@ -11,7 +11,7 @@ import type { NpcMarker } from "../../lib/npc-quest-marker";
 import bandit from "../../assets/wanderers/bandit-3.webp";
 import fox from "../../assets/coliseum/demo-emberfox.webp";
 import shade from "../../assets/wanderers/riftspawn.webp";
-import { centre, coastRoutine } from "./coast-grid";
+import { centre, coastRoutine, patrolCircuit } from "./coast-grid";
 import { useCoastRead, type Patrol, type Patrols } from "./coast-service";
 
 const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fox": fox, riftspawn: shade,
@@ -23,8 +23,8 @@ const portraits: Record<string, string> = { "ambush-bandit-3": bandit, "ember-fo
  * a keeper or boss the player's quests put there (`coast.figures` in the quest
  * list, api/quests/_coast-presence.ts). What choosing it does is the caller's.
  */
-export function CoastFigure({ tile, feet, seatedArt, mask, patrol = false, scale = 1, model, label, disabled, pick, image, speakingTile, marker, prop }: { prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
-    const motion = useMemo(() => mask && !seatedArt ? coastRoutine(mask, tile, patrol, speakingTile) : undefined, [mask, tile, patrol, seatedArt, speakingTile]);
+export function CoastFigure({ tile, feet, seatedArt, mask, round, patrol = false, scale = 1, model, label, disabled, pick, image, speakingTile, marker, prop }: { round?: number[]; prop?: { kind: string; done: boolean }; marker?: NpcMarker; tile: number; mask?: readonly string[]; patrol?: boolean; feet?: [number, number]; seatedArt?: string; scale?: number; model: string; label: string; disabled: boolean; pick: () => void; image?: string; speakingTile?: number }) {
+    const motion = useMemo(() => round ? patrolCircuit(tile, round) : mask && !seatedArt ? coastRoutine(mask, tile, patrol, speakingTile) : undefined, [mask, tile, patrol, seatedArt, speakingTile, round]);
     const { anchor: button, figure, base } = useCoastFigure<HTMLButtonElement>(scale, tile, motion);
     const detail = !seatedArt && feet && scale === ROOM_MODEL_SCALE ? roomModelDetail(model) : undefined;
     return <button type="button" ref={button} className={"coast-site coast-patrol" + (feet ? " stairs-person" : "") + (seatedArt ? " stairs-seated" : "")} style={feet ? { left: feet[0] + "%", top: feet[1] + "%" } : centre(tile)} disabled={disabled}
@@ -61,7 +61,7 @@ function PatrolFigure({ patrol, sector, mask, disabled, notify }: { mask: readon
         });
         if (!started) notify("The fight could not start. Try again.");
     }
-    return <><CoastFigure patrol mask={mask} tile={patrol.tile} model={patrol.model} label={"Inspect " + patrol.name + " · Level " + patrol.level} disabled={disabled} pick={() => setInspection("look")} />
+    return <><CoastFigure patrol round={patrol.round} mask={mask} tile={patrol.tile} model={patrol.model} label={"Inspect " + patrol.name + " · Level " + patrol.level} disabled={disabled} pick={() => setInspection("look")} />
         <Modal open={inspection !== null} title={patrol.name} onClose={() => setInspection(null)}>
             <p>Level {patrol.level} · {patrol.beast ? "Following a scent along the trail." : patrol.name.startsWith("Masterless") ? "Waiting at a post with no orders." : patrol.name.startsWith("Holdout") ? "Watching the trail from cover." : "Checking the trail for travelers."}</p>
             {inspection === "observed" && <p role="status">{clue}</p>}

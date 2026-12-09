@@ -8,7 +8,7 @@
 import { COAST_SECTOR_IDS, coastRegionOf, isCoastSector } from './world-maps.js';
 
 export type CoastDirection = 'north' | 'south' | 'east' | 'west';
-export type CoastPropPiece = { image: string; left: number; top: number; width: number; feet: number };
+export type CoastPropPiece = { image: string; left: number; top: number; width: number; feet: number; sortActors?: boolean };
 export type CoastForegroundCrop = CoastPropPiece & { pieces?: readonly CoastPropPiece[] };
 /** The parent rectangle still locates the roof plate when a landmark has several foot lines. */
 export function coastPropPieces(crops: readonly CoastForegroundCrop[]) {
