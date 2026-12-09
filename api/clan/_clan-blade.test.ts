@@ -64,8 +64,13 @@ async function seed(holder: string | null, level = 95) {
     return { clanBlade, save };
 }
 
+/** Projection reads the real clock; pin it inside the seeded week so these tests never age out. */
+function pinClock(t: { mock: { timers: { enable(options: { apis: ['Date']; now: number }): void } } }) {
+    t.mock.timers.enable({ apis: ['Date'], now: NOW + DAY });
+}
+
 test('the holder wields the blade in every fight: hand slot and definition are projected', async (t) => {
-    t.mock.method(Date, 'now', () => NOW);
+    pinClock(t);
     const { clanBlade, save } = await seed('akira');
     const out = await augment(save as Json) as Json;
     assert.equal(out.character.equipment.hand, clanBlade.def.id);
@@ -77,7 +82,8 @@ test('the holder wields the blade in every fight: hand slot and definition are p
     assert.equal(save.creatorItems.length, 0);
 });
 
-test('no projection for non-holders, an expired hold or a holder below level 90', async () => {
+test('no projection for non-holders, an expired hold or a holder below level 90', async (t) => {
+    pinClock(t);
     const { save } = await seed('rei');
     assert.equal(await augment(save as Json), save);
     blade.evictClanBladeCache();
@@ -130,7 +136,7 @@ test('Clan blade twice: other banners, or a hall below the Dojo, field one blade
 });
 
 test('the second blade fights only while the clan flies the Iron Sovereigns banner at a Dojo', async (t) => {
-    t.mock.method(Date, 'now', () => NOW);
+    pinClock(t);
     const first = blade.rotateClanBlade(blade.forgeClanBlade('Azure', NOW), [{ slug: 'rei', level: 95 }], NOW);
     const twin = blade.rotateClanBlade(blade.forgeClanBlade('Azure', NOW, 2), [{ slug: 'akira', level: 95 }], NOW);
     const base = { name: 'Azure', founderName: 'akira', members: [{ name: 'akira' }, { name: 'rei' }], clanBlade: first, clanBlade2: twin };
