@@ -75,8 +75,8 @@ test('regional road workers meet a real adjacent partner, wait for them, and ret
 
 test('Ashen Leaf scouts practise together on four grass cells and resume their actual road posts',()=>{
     const now=8*WORLD_HOUR_MS,crew=lifeActorsAt(9,now,'clear').filter(actor=>actor.id.startsWith('crew:'));
-    assert.deepEqual(crew.map(actor=>actor.restTile),[129,128]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[117,116]);
-    const masks=[129,128,117,116];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
+    assert.deepEqual(crew.map(actor=>actor.restTile),[130,131]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[118,119]);
+    const masks=[130,131,118,119];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
     const motion=crew[0].motion!,training=crew[0].cyclePhases!.find(phase=>phase.activity==='Practising footwork')!.at;
     const start=motion.start+Math.ceil((now-motion.start)/motion.repeat!)*motion.repeat!;
     for(const offset of [3500,6500,9500,12500,15500,18500,21500]){

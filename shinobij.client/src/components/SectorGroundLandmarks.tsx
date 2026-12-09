@@ -35,7 +35,9 @@ export function SectorGroundLandmarks({ sector, rift, vault, shrine, onOpenShrin
                 restriction: entry.onOpen ? undefined : entry.kind === 'stronghold' ? 'The public counter is open. Interior admission depends on your level, current war duty and stronghold availability.' : 'The keeper’s register is open. Offerings are currently unavailable.',
             })}>
             {(!layout.bakedLandmarks || entry.kind === "rift") && <img src={sectorSiteImage(sector, entry.kind)} alt="" draggable={false} />}
-            <span className="sector-ground-landmark-label">{entry.name}</span>
+            <span className="sector-place-plate" data-place-plate={entry.kind} data-approach={site.approach}>
+                <span className="sector-ground-landmark-label">{entry.name}</span>
+            </span>
         </button>;
     })}{!layout.bakedLandmarks && layout.sites.cairn && fieldPointId !== layout.cairnId && <img
         className="sector-ground-cairn" src="/landmarks/signal-cairn-v1.webp" alt="Signal cairn"

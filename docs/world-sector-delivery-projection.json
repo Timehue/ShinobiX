@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-09",
+  "sectorsPainted": 73,
+  "playable": 73,
+  "generalClientMeasuredBytes": 545262243,
+  "previousGeneralClientCeilingBytes": 535540183,
+  "newGeneralClientCeilingBytes": 545736297,
+  "budgetedJsCss": {
+    "priorMeasuredBytes": 10186270,
+    "priorCeilingBytes": 10261579,
+    "measuredBytes": 10260309,
+    "ceilingBytes": 10261579
+  },
+  "retiredFullBoards": {
+    "count": 73,
+    "bytes": 14755810
+  },
+  "retiredThumbnails": {
+    "count": 62,
+    "bytes": 1331574
+  },
+  "retiredVillageOutskirtsBoards": {
+    "count": 3,
+    "bytes": 546114
+  },
+  "paintedPreviews": {
+    "count": 73,
+    "bytes": 3037316
+  },
+  "commonFallbackBytes": 2126,
+  "netImageBytesSaved": 13594056,
+  "projection": {
+    "remainingSectors": 0,
+    "remainingOriginalFloorBytes": 0,
+    "remainingRetirableThumbnailBytes": 0,
+    "at73GeneralClientBytes": 545262243,
+    "assumptions": "All playable sectors have a painted floor and a shipped atlas preview. The total is measured from the production build."
+  }
+}

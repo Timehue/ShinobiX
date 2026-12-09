@@ -1,5 +1,6 @@
 import { sectorExits } from './sector-links.js';
-import { walkPath,sectorWalkMask,tileNeighbors } from './sector-walk-mask.js';
+import { sectorWalkMask,tileNeighbors } from './sector-walk-mask.js';
+import { lifeWalkPath as walkPath } from './sector-life-path.js';
 import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
 import type { LifeActor,LifeEventView } from './sector-life.js';
 
@@ -22,7 +23,9 @@ function buildRoute(sector:number,stop:number,reserved:readonly number[]) {
         .filter(({tile,path})=>path&&path.length>=5&&!reserved.includes(tile)&&!exits.some(exit=>exit.tile===tile));
     candidates.sort((a,b)=>Number(mask?.[Math.floor(b.tile/12)]?.[b.tile%12]==='.')-Number(mask?.[Math.floor(a.tile/12)]?.[a.tile%12]==='.')
         ||Math.abs(a.path!.length-8)-Math.abs(b.path!.length-8)||a.tile-b.tile);
-    const stranded=candidates[0]?.tile??stop,incoming=exits[0]?.tile??stop,outgoing=exits[1]?.tile??incoming;
+    // The Waymarker search follows the tracks from the east road to its clearing.
+    const clearing = sector === 55 ? candidates.find(c => c.tile === 20) : undefined;
+    const stranded=clearing?.tile??candidates[0]?.tile??stop,incoming=exits[0]?.tile??stop,outgoing=exits[1]?.tile??incoming;
     const trail=walkPath(sector,incoming,stranded)??[stranded],back=walkPath(sector,stranded,stop)??[stranded],onward=walkPath(sector,stop,outgoing)??[stop];
     const search=trail[Math.max(0,trail.length-4)];
     const adjacent=tileNeighbors(stop).filter(tile=>walkPath(sector,stop,tile)?.length===2),meet=adjacent.find(tile=>!reserved.includes(tile))??adjacent[0]??stop;

@@ -1,7 +1,8 @@
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
 import { openBuildingCounter } from '../lib/sector-building-counter';
 import { isNpcVillage } from "../../../shared/npc-village";
-import { SECTOR_GRID_WIDTH, sectorWalkMask, tileNeighbors, walkableInMask } from "../../../shared/sector-walk-mask";
+import { SECTOR_GRID_WIDTH } from "../../../shared/sector-walk-mask";
+import { villageEntranceTiles } from "../../../shared/sector-floor-layouts";
 
 /** The existing town admission flow remains owned by WorldMap. */
 export function SectorVillageEntrance({ sector, village, present, onEnter }: {
@@ -19,13 +20,7 @@ export function SectorVillageEntrance({ sector, village, present, onEnter }: {
     const gateRow = Math.floor(entrance.approach / SECTOR_GRID_WIDTH);
     // Canvas taps on painted roofs still find the village. The DOM button
     // occupies just the gate so residents in the surrounding streets can be tapped.
-    const outside = sectorWalkMask(sector)!;
-    const footprint = outside.flatMap((row, y) => [...row].flatMap((cell, x) => {
-        const tile = y * SECTOR_GRID_WIDTH + x;
-        const gate = walkableInMask(outside, tile) && tileNeighbors(tile).some(next =>
-            walkableInMask(layout.mask, next) && !walkableInMask(outside, next));
-        return cell === 'B' || cell === 'P' || gate ? [tile] : [];
-    })).join(' ');
+    const footprint = villageEntranceTiles(layout).join(' ');
     return <button type="button" className="sector-village-entrance"
         data-footprint={footprint}
         style={{ left: `${(gateCol + 0.5) * tileWidth}%`, top: `${(gateRow + 0.5) * tileWidth}%`, width: `${tileWidth}%` }}
@@ -35,7 +30,9 @@ export function SectorVillageEntrance({ sector, village, present, onEnter }: {
             ? openBuildingCounter({buildingId:`village-${sector}`,entrance:{sector,tile:entrance.approach},interior:()=>onEnter(entrance.name),interiorLabel:`Enter ${entrance.name}`})
             : onEnter(entrance.name)}
         aria-label={closed || home ? `Visit ${entrance.name} gate counter` : `View ${entrance.name} raid options`}>
-        <span className="sector-village-entrance-name">{entrance.name}</span>
-        <span className="sector-village-entrance-action">{closed ? 'Gate counter' : home ? 'Public counter' : 'Raid village'}</span>
+        <span className="sector-place-plate" data-place-plate="village" data-approach={entrance.approach}>
+            <span className="sector-village-entrance-name">{entrance.name}</span>
+            <span className="sector-village-entrance-action">{closed ? 'Gate counter' : home ? 'Public counter' : 'Raid village'}</span>
+        </span>
     </button>;
 }

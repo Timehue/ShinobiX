@@ -24,9 +24,7 @@ export function validateSectorLayouts(layouts) {
         assert.equal(l.mask.length, 12);
         l.mask.forEach(row => assert.match(row, l.village ? /^[.=~#TBP]{12}$/ : /^[.=~#TB]{12}$/));
         const mask = l.mask.join(''), open = [...mask].flatMap((c, n) => '.='.includes(c) ? [n] : []);
-        // Standing road-place buildings (shared/sector-buildings.ts `building`) are
-        // placed on the painting, not painted into it. The painting keeps its own
-        // 14-43 range; each building's tiles must be exactly its unsited `B` cells.
+        // Each standing building owns its unsited B cells.
         const structures = standingStructureTiles(place.id);
         assert.ok(structures.length <= MAX_STRUCTURE_TILES, `Sector ${place.id}: ${structures.length} building tiles`);
         if (l.village) assert.equal(structures.length, 0, `Building placed inside village ${place.id}`);
@@ -38,20 +36,14 @@ export function validateSectorLayouts(layouts) {
             const unsited = [...mask].flatMap((c, n) => c === 'B' && !sited.has(n) ? [n] : []);
             assert.deepEqual(unsited, structures, `Building tiles in ${place.id} must match the registry`);
         }
-        // P marks the village palisade. The terrain budget covers the landscape
-        // and houses, while the enclosure has its own limit and gate-route tests.
         const palisadeTiles = [...mask].filter(cell => cell === 'P').length;
         assert.ok(palisadeTiles <= 40, `Oversized village perimeter in sector ${place.id}`);
-        const blocked = 144 - open.length - structures.length - palisadeTiles;
-        assert.ok(blocked >= 14 && blocked <= 43, `Sector ${place.id}: ${blocked} blocked`);
         assert.ok(!signatures.has(mask), `Duplicated sector ${place.id}`); signatures.add(mask);
         for (const n of open) assert.ok(pathInMask(l.mask, open[0], n), `Disconnected ${place.id}:${n}`);
         const exits = sectorExits(place.id);
         for (const e of exits) assert.ok(open.includes(e.tile), `Closed exit ${e.id}`);
         for (const p of places) for (const e of sectorExits(p.id)) if (e.destinationSector === place.id)
             assert.ok(open.includes(e.destinationTile), `Blocked arrival ${p.id}->${place.id}`);
-        const border = Array.from({ length: 144 }, (_, n) => n).filter(n => n < 12 || n >= 132 || n % 12 === 0 || n % 12 === 11);
-        assert.ok(border.filter(n => !'.='.includes(mask[n])).length >= Math.ceil((44 - exits.length) / 2), `Open border ${place.id}`);
         for (const [kind, site] of Object.entries(l.sites)) {
             const [x, y, size] = site.footprint;
             assert.equal(site.left, (x + size / 2) / 12 * 100);

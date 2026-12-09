@@ -149,8 +149,9 @@ test('all six regional paintings follow the real communal offering ledger and ig
 test('the real life response gives only a recorded observer first-person dialogue and ignores forged witnesses',async()=>{
     const {withDuelWitnesses}=await import('../pvp/_duel-witnesses.js'),{recordSectorDuelScar}=await import('../_sector-scars.js');
     const key=`world:scars:${sector}`;await kv.del(key);
-    const ground=await withDuelWitnesses({sector,tile:104},clock);assert(ground);assert(ground.witnesses?.some(w=>w.id==='resident:15'));
-    await recordSectorDuelScar(sector,'Rin','Kota',clock,104,ground.witnesses);
+    const tile=115; // Open shrine approach within sight of the resident; the keeper stands farther west.
+    const ground=await withDuelWitnesses({sector,tile},clock);assert(ground);assert(ground.witnesses?.some(w=>w.id==='resident:15'));
+    await recordSectorDuelScar(sector,'Rin','Kota',clock,tile,ground.witnesses);
     const player=actor(),forged={witnesses:[{id:'keeper:15',name:'Shrine Keeper',tile:111,at:clock}],victor:'Forged Winner'};
     const view=await request(player,forged,true,'GET');assert.equal(view.status,200);
     assert(view.body.view.actors.find((a:any)=>a.id==='resident:15').line.includes('I saw Rin and Kota fighting near here.'));

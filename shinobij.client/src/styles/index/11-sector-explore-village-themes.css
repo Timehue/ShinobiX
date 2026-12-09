@@ -765,6 +765,9 @@
     pointer-events: none;          /* tile click-to-move still works underneath */
     z-index: 6;
 }
+.sector-weekly-boss .sector-avatar-figure > :is(.sector-avatar-sprite, .sector-model-figure) {
+    filter: drop-shadow(0 0 10px rgba(236,91,56,.85));
+}
 .sector-wanderer-figure {
     position: absolute;
     left: 0;

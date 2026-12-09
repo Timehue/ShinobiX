@@ -22,6 +22,13 @@
 .resource-node-layer .resource-world-node:focus-visible{outline:2px solid #eed6a5;outline-offset:3px}
 .resource-world-node:active .resource-node-medallion{box-shadow:inset 0 0 0 2px #151413,inset 0 0 8px #000b,0 1px 3px #000b}
 .resource-node-layer .resource-world-node.depleted{--node-bronze:#6c6250;filter:saturate(.15);opacity:.75}
+
+/* Keep the worked mineral face visible around the ordinary mining control. */
+.continuous-world-chunk:is([data-world-chunk="15"],[data-world-chunk="44"]) .resource-world-node--mining:not(.resource-world-node--world-boss-crystal){
+    .resource-node-medallion{inset:50% auto auto 50%;width:26px;height:26px;transform:translate(-50%,-65%)}
+    .resource-node-art{width:23px;height:23px;transform:none}
+    .resource-node-charges{bottom:4px}
+}
 .resource-world-node.depleted .resource-node-charges{color:#c3b9a7;border-color:#6c6250}
 .resource-node-layer .resource-world-node--world-boss-crystal{--node-bronze:#db6b55;z-index:4}
 .resource-world-node--world-boss-crystal .resource-node-medallion{border-color:#f68c70;box-shadow:inset 0 0 0 2px #151413,inset 0 0 0 3px #f4877a75,0 0 14px #ed5f4f99}

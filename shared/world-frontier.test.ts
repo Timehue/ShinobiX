@@ -10,6 +10,52 @@ const navigation = buildWorldNavigation(CONTINUOUS_WORLD_SPACE);
 const nodes = new Map(navigation.nodes.map(n => [n.id, n]));
 const at = (x: number, y: number) => navigation.nodes.filter(n => Math.abs(n.x - x) < .01 && Math.abs(n.y - y) < .01);
 
+test('painted obstacles outside a sector block both generated land and through roads', () => {
+    for (const chunk of CONTINUOUS_WORLD_SPACE.chunks) for (const cell of chunk.blockedMargin ?? []) {
+        const x = chunk.x + cell.x + .5, y = chunk.y + cell.y + .5;
+        assert(Number.isInteger(cell.x) && Number.isInteger(cell.y));
+        assert(!CONTINUOUS_WORLD_SPACE.chunks.some(c => x >= c.x && x < c.x + c.size && y >= c.y && y < c.y + c.size));
+        assert.equal(at(x, y).length, 0, `solid margin ${chunk.sector} at ${cell.x},${cell.y}`);
+    }
+});
+
+test('the glacier channel blocks crossing above and below the map, while the bridge deck stays open', () => {
+    const glacier = CONTINUOUS_WORLD_SPACE.chunks.find(chunk => chunk.sector === 35)!;
+    for (let row = -8; row <= 14; row++) {
+        const here = at(glacier.x + 2.5, glacier.y + row + .5);
+        if (row === 5) assert(here.some(cell => cell.id === '35:62'));
+        else assert.equal(here.length, 0, `walkable ice channel at row ${row}`);
+    }
+});
+
+test('the road north of the Grand Esplanade crosses the wall through its opening', () => {
+    const court = CONTINUOUS_WORLD_SPACE.chunks.find(chunk => chunk.sector === 50)!;
+    const roadAt = (col: number, row: number) => at(court.x + col + .5, court.y + row + .5).find(n => n.road === '48-50');
+    assert(nodes.get('50:5')!.neighbors.includes(roadAt(5, -1)!.id));
+    assert(roadAt(5, -1)!.neighbors.includes(roadAt(5, -2)!.id));
+    for (const col of [0, 1, 2, 3, 7, 8, 9, 10, 11]) {
+        assert.equal(at(court.x + col + .5, court.y - .5).length, 0, `walks through the court wall at column ${col}`);
+    }
+});
+
+test('Slagwater travelers follow the ash road around the channel on either side of the map edge', () => {
+    const chunk = CONTINUOUS_WORLD_SPACE.chunks.find(c => c.sector === 74)!;
+    const local = (x: number, y: number) => at(chunk.x + x + .5, chunk.y + y + .5);
+    for (const y of [-3, -2, -1, 0, 1, 12, 13]) assert.equal(local(9, y).length, 0, `slag channel at row ${y}`);
+    const northTrack = [[5,-1], [5,-2], [6,-2], [6,-3], [7,-3], [8,-3], [8,-4], [9,-4]];
+    const eastTrack = [[12,5], [12,4], [13,4], [13,3], [14,3]];
+    const checkTrack = (mouth: number, cells: number[][], roadId: string) => {
+        let last = nodes.get(`74:${mouth}`)!;
+        for (const [x,y] of cells) {
+            const next = local(x!, y!).find(n => n.road === roadId);
+            assert(next && last.neighbors.includes(next.id) && next.neighbors.includes(last.id), `lost ${roadId} at ${x},${y}`);
+            last = next;
+        }
+    };
+    checkTrack(5, northTrack, '71-74');
+    checkTrack(71, eastTrack, '66-74');
+});
+
 test('open land surrounds sectors and roads, and every step is one cardinal or grid-diagonal move', () => {
     const land = navigation.nodes.filter(n => n.land);
     assert(land.length > 15_000, `${land.length} land cells`);
@@ -42,14 +88,21 @@ test('a step into another sector only exists where a road already links the two'
 });
 
 test('painting edges open onto land instead of invisible walls', () => {
+    const solidGround = new Set(CONTINUOUS_WORLD_SPACE.chunks.flatMap(chunk =>
+        (chunk.blockedMargin ?? []).map(cell => `${chunk.x + cell.x}:${chunk.y + cell.y}`)));
     let outward = 0, open = 0;
     for (const chunk of CONTINUOUS_WORLD_SPACE.chunks) for (const tile of walkableTiles(chunk.sector)) {
         const col = tile % 12, row = Math.floor(tile / 12), node = nodes.get(`${chunk.sector}:${tile}`)!;
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
             if (col + dc >= 0 && col + dc < 12 && row + dr >= 0 && row + dr < 12) continue;
-            outward++;
             const x = chunk.x + col + dc + .5, y = chunk.y + row + dr + .5;
-            if (node.neighbors.some(id => { const next = nodes.get(id)!; return Math.abs(next.x - x) < .01 && Math.abs(next.y - y) < .01; })) open++;
+            const canStep = node.neighbors.some(id => { const next = nodes.get(id)!; return Math.abs(next.x - x) < .01 && Math.abs(next.y - y) < .01; });
+            if (solidGround.has(`${Math.floor(x)}:${Math.floor(y)}`)) {
+                assert(!canStep, `walks into painted obstacle from ${node.id}`);
+                continue;
+            }
+            outward++;
+            if (canStep) open++;
         }
     }
     assert(open / outward > .97, `${open}/${outward} outward steps open`);
@@ -94,6 +147,12 @@ test('no invisible walls: walkable ground either steps across or shows a rock li
             if (!there || onDeck(x, y) || onDeck(x + dx, y + dy) || here.some(a => there.some(b => a.neighbors.includes(b.id)))) continue;
             seams++;
             assert(drawn.has(`${x + .5 + dx / 2}:${y + .5 + dy / 2}`), `invisible wall between ${here[0]!.id} and ${there[0]!.id}`);
+            for (const a of here) for (const b of there) {
+                const separateSectors = a.sector !== b.sector && !sectorExits(a.sector).some(e => e.destinationSector === b.sector);
+                const bridgeApproach = a.road && b.road && a.road !== b.road && decks.some(c =>
+                    Math.abs(c.x - (a.x + b.x) / 2) <= 3 && Math.abs(c.y - (a.y + b.y) / 2) <= 3);
+                assert(separateSectors || bridgeApproach, `unexplained barrier between ${a.id} and ${b.id}`);
+            }
         }
     }
     assert.equal(navigation.walls.length, seams);

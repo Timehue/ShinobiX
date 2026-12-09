@@ -1,5 +1,5 @@
-import { sectorArtKey, VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
-import { sectorFloorImage, sectorFloorLayout } from "./sector-floor-layout";
+import { VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
+import { sectorFloorImage } from "./sector-floor-layout";
 
 /** Presentation board only; callers keep their existing gameplay sector. */
 export function villageOuterTerritoryMapSector(villageName: string, virtualSector: number): number {
@@ -10,7 +10,5 @@ export function villageOuterTerritoryMapSector(villageName: string, virtualSecto
  * sector retained by exploration and raid gameplay. */
 export function villageOuterTerritoryMapUrl(villageName: string, virtualSector: number): string {
     const boardSector = villageOuterTerritoryMapSector(villageName, virtualSector);
-    if (boardSector !== virtualSector) return sectorFloorImage(boardSector);
-    if (sectorFloorLayout(virtualSector)) return sectorFloorImage(virtualSector);
-    return `/sector-map/s${sectorArtKey(virtualSector)}.webp`;
+    return sectorFloorImage(boardSector);
 }

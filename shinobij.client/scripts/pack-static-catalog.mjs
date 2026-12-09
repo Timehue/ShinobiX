@@ -50,6 +50,10 @@ export function staticCatalogValue(source, name) {
         if (node.kind === ts.SyntaxKind.NullKeyword) return null;
         if (ts.isIdentifier(node) && scalars.has(node.text)) return scalars.get(node.text);
         if (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand) && [ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(node.operator)) return (node.operator === ts.SyntaxKind.MinusToken ? -1 : 1) * Number(node.operand.text);
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+            const left = value(node.left), right = value(node.right);
+            if (typeof left === 'string' && typeof right === 'string') return left + right;
+        }
         if (ts.isArrayLiteralExpression(node)) return node.elements.map(value);
         if (ts.isObjectLiteralExpression(node)) return Object.fromEntries(node.properties.map(property => {
             if (!ts.isPropertyAssignment(property) || ![ts.isIdentifier, ts.isStringLiteral, ts.isNumericLiteral].some(check => check(property.name))) throw new Error(`Non-literal property in static catalog: ${name}`);

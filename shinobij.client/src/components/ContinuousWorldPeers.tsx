@@ -11,6 +11,7 @@ import { WorldStandingFigure } from './WorldStandingFigure';
 import type { WorldPosition } from '../../../shared/world-position';
 import type { PlayerRecord } from '../types/character';
 import { worldPeerRoster, sameContinuousWorldPeersProps, type ContinuousWorldPeersProps } from '../lib/world-peer-roster';
+import { publishFigureGroundPosition } from '../lib/figure-ground-position';
 import { sharedAvatarFor } from '../lib/shared-avatar';
 import { GameIcon } from './icons/GameIcon';
 import { applySeamMove, dropSeamPeer, getLocalWorldPosition, onSeamMove, onSeamSocketLive, SEAM_VIEW_RADIUS, startSeamPoller } from '../lib/world-seam-peers';
@@ -207,6 +208,7 @@ export const ContinuousWorldPeers = memo(function ContinuousWorldPeers({ space, 
                     // A standing peer would be handed the very same transform string again.
                     if (element === item.element && x === item.x && y === item.y) continue;
                     element.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+                    publishFigureGroundPosition(element, {col:item.point.x-chunk.x-.5, row:item.point.y-chunk.y-.5});
                     // Nearer the bottom draws in front; the peer layer is isolated, so this
                     // orders peers only among themselves.
                     element.style.zIndex = String(Math.round(y));

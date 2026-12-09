@@ -32,7 +32,7 @@ for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the c
     test.setTimeout(120_000);
     const exit = [...sectorExits(31), ...SECTOR_POINTS.flatMap(p => sectorExits(p.id))].find(e => e.direction === direction)!;
     await boot(page, exit.sector, nearestWalkableTile(exit.sector, 78));
-    const canvas = page.locator('.continuous-world-map > canvas');
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
     await expect(canvas).toHaveAttribute('data-world-sector', String(exit.sector));
     const road = page.getByRole('button', { name: `Cross to ${sectorName(exit.destinationSector)}`, exact: true });
     await road.focus(); await road.press('Enter');
@@ -47,7 +47,7 @@ for (const direction of ['north', 'east', 'south', 'west'] as const) test(`the c
 test('the Shrinefall cliff stops northward movement and the road still leads to Far Glacier Shelf', async ({ page }, info) => {
     test.setTimeout(120_000);
     await boot(page, 31, 20, 'Frostfang Village');
-    const canvas = page.locator('.continuous-world-map > canvas');
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]');
     await expect(canvas).toHaveAttribute('data-world-sector', '31');
     await expect.poll(async () => Number(await canvas.getAttribute('data-decoded-maps'))).toBeGreaterThan(0);
     await canvas.focus();
@@ -114,7 +114,7 @@ test('the 2D/3D avatar setting swaps the live world model for the standing figur
 
 test('holding a key moves continuously and Escape cancels a route', async ({ page }) => {
     await boot(page, 9, 102, 'Ashen Leaf Village');
-    const canvas = page.locator('.continuous-world-map > canvas'); await canvas.focus();
+    const canvas = page.locator('.continuous-world-map > canvas[data-world-sector]'); await canvas.focus();
     const x = Number(await canvas.getAttribute('data-world-x'));
     await page.keyboard.down('d');
     await expect.poll(async () => Number(await canvas.getAttribute('data-world-x'))).toBeGreaterThan(x + .4);
@@ -128,7 +128,7 @@ test('holding a key moves continuously and Escape cancels a route', async ({ pag
 test('semantic tile reveal and focus cannot scroll the camera viewport on either axis', async ({ page }, info) => {
     await boot(page, 1, nearestWalkableTile(1, 13));
     const viewport = page.locator('.continuous-world-map');
-    const canvas = viewport.locator(':scope > canvas');
+    const canvas = viewport.locator(':scope > canvas[data-world-sector]');
     for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1366, height: 768 }]) {
         await page.setViewportSize(size);
         expect(await viewport.evaluate(element => {
@@ -152,7 +152,7 @@ test('semantic tile reveal and focus cannot scroll the camera viewport on either
             // the viewport's previous size (a 118px resize looked 59px off).
             const { bounds, floor, avatar } = await viewport.evaluate(element => ({
                 bounds: element.getBoundingClientRect().toJSON(),
-                floor: element.querySelector(':scope > canvas')!.getBoundingClientRect().toJSON(),
+                floor: element.querySelector(':scope > canvas[data-world-sector]')!.getBoundingClientRect().toJSON(),
                 avatar: element.querySelector('[data-world-self]')!.getBoundingClientRect().toJSON(),
             }));
             expect(floor.x).toBeCloseTo(bounds.x, 0);
@@ -173,7 +173,8 @@ test('semantic tile reveal and focus cannot scroll the camera viewport on either
 });
 test('an old saved position inside a building initializes on accessible ground', async ({ page }) => {
     await boot(page, 31, 86);
-    await expect(page.getByRole('button', { name: 'Current tile row 7 column 3', exact: true })).toBeVisible();
+    // The Frostfang post occupies 86. Its nearest clear ground is 85, west of the foundation.
+    await expect(page.getByRole('button', { name: 'Current tile row 8 column 2', exact: true })).toBeVisible();
 });
 test('members can enter the centered village', async ({ page }) => {
     await boot(page, 9, 102, 'Ashen Leaf Village');

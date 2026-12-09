@@ -14,6 +14,8 @@
 .continuous-world-tile{border:0;padding:0;background:none;box-shadow:none;pointer-events:none;min-width:0;min-height:0}
 .continuous-world-chunk button:not(.continuous-world-tile),.continuous-world-chunk [role=button]{pointer-events:auto}
 .continuous-world-tile:focus-visible{outline:2px solid #e5d39a;outline-offset:-3px;background:#ffeeb51a}
+.continuous-world-map{filter:var(--heartwood-grade,none)}
+.continuous-world-chunk[data-world-chunk="21"] [data-building-id="old-toll-booth"] .sector-building-road-sign{filter:grayscale(.94) sepia(.17) hue-rotate(172deg) brightness(.82)}
 .continuous-world-peers{position:absolute;inset:0;pointer-events:none;overflow:visible;isolation:isolate}
 .continuous-world-peer{position:absolute;left:0;top:0;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);--marker-ring:#7dd3fc;pointer-events:none}
 .continuous-world-map .continuous-world-self{position:absolute;left:50%;top:50%;width:calc(var(--world-tile-px,30px)*.72);height:calc(var(--world-tile-px,30px)*.936);transform:translate(-50%,-100%);z-index:12;pointer-events:none;--marker-ring:rgba(230, 196, 119, .95)}
@@ -23,6 +25,8 @@
 /* The arriving ground is already painted; a routine connect (two round trips) shows no banner, a slow one still does. */
 .continuous-world-status[data-connecting]{animation:cw-status-late 0s 1.2s both}@keyframes cw-status-late{from{visibility:hidden}to{visibility:visible}}
 .continuous-world-map>canvas:focus-visible{outline:2px solid #e5d39a;outline-offset:-3px}
+.continuous-world-map .world-actor-cover{position:absolute;z-index:2;pointer-events:none;max-width:none;max-height:none}
+.continuous-world-map :is(.sector-wanderer-label,.sector-peer-label,.sector-wanderer-bubble){z-index:3}
 /* Reserve the bottom-left control's 44px target and focus clearance when the journal expands. */
 .continuous-world-map>.world-run-toggle~.story-field-journal{max-height:min(360px,calc(100% - 68px))}
 @media(prefers-reduced-motion:reduce){.continuous-world-map .sector-avatar-body{animation:none}}

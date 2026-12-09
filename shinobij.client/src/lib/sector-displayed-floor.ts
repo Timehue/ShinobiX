@@ -1,11 +1,12 @@
 /** The decoded floor last fully drawn by a world renderer, including image
  * fallbacks. Cosmetic habitat cues follow visible terrain, not an API promise. */
-const floors=new Map<number,{owner:object;source:string}>();
+const floors=new Map<number,{owner:object;source:string;workPainting?:string}>();
 const listeners=new Map<number,Set<()=>void>>();
 export const displayedSectorFloor=(sector:number)=>floors.get(sector)?.source;
-export function recordDisplayedSectorFloor(owner:object,sector:number,source:string){
-    const old=floors.get(sector);if(old?.owner===owner&&old.source===source)return;
-    floors.set(sector,{owner,source});for(const notify of listeners.get(sector)??[])notify();
+export const displayedWorkPainting=(sector:number)=>floors.get(sector)?.workPainting;
+export function recordDisplayedSectorFloor(owner:object,sector:number,source:string,workPainting?:string){
+    const old=floors.get(sector);if(old?.owner===owner&&old.source===source&&old.workPainting===workPainting)return;
+    floors.set(sector,{owner,source,workPainting});for(const notify of listeners.get(sector)??[])notify();
 }
 export function forgetDisplayedSectorFloor(owner:object,sector:number){
     if(floors.get(sector)?.owner!==owner)return;

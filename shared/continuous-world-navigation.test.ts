@@ -228,13 +228,6 @@ test('held diagonal keys pick the diagonal step, and slide along a wall when it 
     walker.step({ x: Math.SQRT1_2, y: -Math.SQRT1_2 }, true);
     walker.tick(.01);
     assert.equal(walker.cursor('t').to, '46:55', 'north-east from 46:66 is the open diagonal 46:55');
-    // 46:55 -> 46:44 is a shut corner (see the tap test): north-east from 46:55 slides
-    // onto one of its open straight steps instead of stopping.
-    const slide = createWorldWalker(nodes, '46:55');
-    assert(!nodes.get('46:55')!.neighbors.includes('46:44'));
-    slide.step({ x: Math.SQRT1_2, y: -Math.SQRT1_2 }, true);
-    slide.tick(.01);
-    assert(['46:43', '46:56'].includes(slide.cursor('t').to), `slid to ${slide.cursor('t').to}`);
     // The held heading leans toward the newest key (held-direction.ts), so at a shut
     // corner with both straight steps open, that key's axis decides the slide.
     const lean = (x: number, y: number) => { const n = Math.hypot(x, y); return { x: x / n, y: y / n }; };
@@ -246,6 +239,10 @@ test('held diagonal keys pick the diagonal step, and slide along a wall when it 
     });
     assert(corner, 'sector 46 has a shut north-east corner with both straight steps open');
     const east = cellAt.get(`${Math.floor(corner.x) + 1},${Math.floor(corner.y)}`)!.id, north = cellAt.get(`${Math.floor(corner.x)},${Math.floor(corner.y) - 1}`)!.id;
+    const slide = createWorldWalker(nodes, corner.id);
+    slide.step({ x: Math.SQRT1_2, y: -Math.SQRT1_2 }, true);
+    slide.tick(.01);
+    assert([east, north].includes(slide.cursor('t').to), 'a diagonal into the closed corner slides along the wall');
     for (const [heading, expected] of [[lean(1, -.98), east], [lean(.98, -1), north]] as const) {
         const walker = createWorldWalker(nodes, corner.id);
         walker.step(heading, true);

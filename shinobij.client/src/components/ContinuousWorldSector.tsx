@@ -17,6 +17,10 @@ import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { usePlayerGaits, useWorldModelArtBase } from '../lib/sector-obstacles';
 import { useSprintStyle, isPlayerModel, starterModel } from '../lib/player-model';
 import { WorldRunButton, useWorldRun } from './WorldRunButton';
+import { HEARTWOOD } from '../lib/heartwood-trial-assets';
+import { bindPaintedPlaceLabels } from '../lib/painted-place-labels';
+import { districtPaintings } from '../lib/painted-districts';
+import { insideVillageWall } from '../../../shared/village-wall-outline';
 
 /** Current normal-world view. Existing HUD/encounter components retain their owners. */
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
@@ -43,6 +47,9 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     // Off the painting, the server's tile is only the nearest painted anchor; don't mark it as underfoot.
     const [onPainting, setOnPainting] = useState(true);
     useLayoutEffect(() => { latest.current = props; });
+    useLayoutEffect(() => {
+        if (!space && !props.suspended && chunk.current) return bindPaintedPlaceLabels(chunk.current, props.sector);
+    }, [space, props.suspended, props.sector]);
     useEffect(() => {
         const abort = new AbortController(); let alive = true;
         lastRunResponseRef.current = 0;
@@ -69,7 +76,11 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 setOnPainting(col > -.5 && col < 11.5 && row > -.5 && row < 11.5);
             },
             // The painted building is the landmark, even where its overlay button is not under the tap.
-            onTapTile: tile => {
+            onTapTile: (tile, localX, localY) => {
+                if (!space && insideVillageWall(latest.current.sector, localX, localY)) {
+                    const gate = chunk.current?.querySelector<HTMLButtonElement>('.sector-village-entrance:not(:disabled)');
+                    if (gate) { gate.click(); return true; }
+                }
                 const landmark = chunk.current?.querySelector<HTMLButtonElement>(`[data-footprint~="${tile}"]:not(:disabled)`);
                 landmark?.click(); return Boolean(landmark);
             },
@@ -89,7 +100,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             <canvas ref={canvas} onKeyDown={event => { if (showLandmarks && event.key === 'Enter') props.inspectTile?.(props.playerTile); }} className={props.suspended ? undefined : "world-terrain-visible"} tabIndex={0}
                 aria-label="World terrain. Hold WASD or arrows, tap, drag or hold to walk. Scroll or pinch to zoom." />
             <DayNightSky className="on-floor" />
-            {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome} />}
+            {!props.suspended && !props.paused && props.ambienceBiome && props.weather && <SceneAmbience biome={props.ambienceBiome} weather={props.weather} weatherSector={props.sector} weatherBiome={props.biome}
+                weatherOnly={!space && (props.sector===HEARTWOOD || districtPaintings.some(p => p.sector===props.sector))} />}
             {props.regionSplash && props.onRegionSplashDone && <RegionSplash {...props.regionSplash} onDone={props.onRegionSplashDone} />}
             <div className="pixel-map continuous-world-chunk" ref={chunk} data-world-chunk={props.sector}>
                 {/* A stronghold covers a suspended world: its tiles would only re-render, unseen, on every map update. */}
@@ -101,7 +113,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                         appear once the world can be walked and tapped, not during the first-frame preview. */}
                     {!space && !props.suspended && ready && <SectorLife key={`${props.playerName}:${props.sector}`} sector={props.sector} player={props.playerName} tile={props.playerTile} biome={props.biome}
                         traces={props.lifeTraces} openReports={props.onOpenLifeTraces} onTrack={props.onLifeTrack} commit={props.onGatheringCommit} walk={(sector, tile) => engine.current?.go(sector, tile)} />}
-                    {!props.suspended && ready && props.gatheringCharacter && props.onGatheringCommit && <SectorBuildings key={props.gatheringCharacter.name} character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} onAtlas={props.onOpenAtlas} walk={(sector,tile)=>engine.current?.go(sector,tile)} />}
+                    {!props.suspended && ready && props.gatheringCharacter && props.onGatheringCommit && <SectorBuildings key={props.gatheringCharacter.name} character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} onAtlas={props.onOpenAtlas} paintedRoadPlaces={!space} walk={(sector,tile)=>engine.current?.go(sector,tile)} />}
                 </WorldPlayerPosition.Provider>
                 </SectorNpcLayerHost>
                 {!props.suspended && props.gatheringCharacter && props.onGatheringCommit && <ResourceWorld character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} walk={(sector, tile) => { engine.current?.go(sector, tile); }} worldBossCrystals={props.worldBossCrystals} onContest={props.onContestResource} />}

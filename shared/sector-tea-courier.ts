@@ -6,9 +6,9 @@ import type { LifeActor } from './sector-life.js';
  * reciprocal roads. Heartwood is a staffed rest stop on both legs. */
 export const TETSU_ROUTE = [1,8,2,62,61,16,14,15,9,10,11,15,14,16,61,62,2,8] as const;
 export const TEA_COURIER_SECTOR = 15;
-export const TEA_COURIER_SEAT = 105;
+export const TEA_COURIER_SEAT = 117;
 // The lower mat is reached around the kettle and the seller, never across them.
-export const TEA_TABLE_CLEARANCE = [92,93,104] as const;
+export const TEA_TABLE_CLEARANCE = [104,105,116] as const;
 export const TEA_COURIER_LINES = {
     arriving: "I'm stopping at the tea table before I take these letters onward.",
     resting: "I'm taking a short break by the tea table before I go on with the letters.",

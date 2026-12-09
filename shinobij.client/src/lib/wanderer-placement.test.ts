@@ -13,6 +13,7 @@ import { hollowRifts } from "../data/hollow-rifts";
 import { storyReckonings } from "../data/story-reckonings";
 import { storyRoadEvents } from "../data/story-road-events";
 import { lifeStandingTiles } from "../../../shared/sector-life-standing";
+import { lifeForegroundTiles } from "../../../shared/sector-life-path";
 import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { PLAYABLE_WILD_SECTOR_IDS, WILD_SECTOR_IDS } from "../../../shared/sector-geo";
 import { wandererDayBucketFromMs } from "../../../shared/wanderer-roster";
@@ -37,6 +38,14 @@ function walkGap(id: string, sector: number, home: number) {
 }
 const besideResidents = (sector: number) => Array.from({ length: 144 }, (_, tile) => tile).filter((tile) => residentGap(sector, tile) <= 1);
 const INTERIOR = Array.from({ length: 64 }, (_, i) => (2 + Math.floor(i / 8)) * 12 + 2 + i % 8);
+
+it("keeps each story wanderer's whole walking loop clear of the loft, mill, farmhouse and inn", () => {
+    for (const sector of [7, 43, 45]) for (const event of storyRoadEvents) {
+        const home = sectorWandererHomeTile(event.id, sector);
+        assert(loiterRouteClearsTiles(event.id, home, t => isWalkableTile(sector, t), lifeForegroundTiles(sector)),
+            `${sector}:${home} hides ${event.id}`);
+    }
+});
 
 /** The actor never stands on or beside a resident's standing tile, and never walks
  *  onto one. Wherever the sector has room for it, the whole walk keeps a free tile
@@ -91,10 +100,11 @@ describe("recurring wanderer placement", () => {
         }
     });
 
-    it("keeps the stride tile wherever no resident is near it", () => {
+    it("keeps the stride tile when the whole walk clears residents and foreground scenery", () => {
         for (const sector of WILD_SECTOR_IDS) for (const id of ["chronicle-scribe", "legacy-sage", ...storyRoadEvents.map((event) => event.id)]) {
             const stride = nearestWalkableTile(sector, sectorStrideTile(id, sector));
-            if (walkGap(id, sector, stride) >= 2) assert.equal(sectorWandererHomeTile(id, sector), stride, `${id} in sector ${sector}`);
+            const visible = loiterRouteClearsTiles(id, stride, tile => isWalkableTile(sector, tile), lifeForegroundTiles(sector));
+            if (visible && walkGap(id, sector, stride) >= 2) assert.equal(sectorWandererHomeTile(id, sector), stride, `${id} in sector ${sector}`);
         }
     });
 });

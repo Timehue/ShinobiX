@@ -15,10 +15,13 @@
  * back to the old SectorScene vista). All layers pointer-events:none + behind the
  * tiles, so click-to-move and the avatar/markers overlays are untouched.
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { SectorDirection } from "../../../shared/sector-links";
 import { RUIN_RESTORATION_BOUNDS } from "../../../shared/sector-ruin-restoration-bounds";
 import { sectorRestorationPhases, standingStructureArt } from "../lib/sector-restoration-art";
+import { hasPaintedBoardStates, paintedBoardPreview, recoverBoardImage } from "../lib/sector-floor-layout";
+
+const PaintedBoardStates = lazy(() => import("./PaintedBoardStates"));
 
 // isSectorMapEnabled moved to ./sector-map-flag so this file only exports
 // components (keeps react-refresh fast-refresh clean). Importers read it there.
@@ -32,9 +35,16 @@ function RestoredRuins({ sector }: { sector: number }) {
     return <>{art.map(({ sprite, box: b }) => <img key={sprite} src={`/sector-buildings/${sprite}-v1.webp`} alt="" style={{ position: "absolute", left: pct(b[0]), top: pct(b[1]), width: pct(b[2]), height: pct(b[3]) }} />)}</>;
 }
 export function SectorMap({ image, sector }: { image?: string; enterDirection?: SectorDirection | null; sector?: number }) {
+    const painted = sector !== undefined && !!image && image === paintedBoardPreview(sector);
     return (
         <>
-            <div className="sector-floor-pan" aria-hidden="true"><div className="sector-map-backdrop" style={{ backgroundImage: image ? `url("${image}")` : undefined }} />{sector ? <RestoredRuins sector={sector} /> : null}</div>
+            <div className="sector-floor-pan" aria-hidden="true">
+                {painted ? <img className="sector-map-backdrop" src={image} alt="" width="480" height="480"
+                    style={{width: '100%', height: '100%', objectFit: 'cover'}} onError={e => recoverBoardImage(e.currentTarget)} />
+                    : <div className="sector-map-backdrop" style={{backgroundImage: image ? `url("${image}")` : undefined}} />}
+                {painted && hasPaintedBoardStates(sector) && <Suspense fallback={null}><PaintedBoardStates sector={sector} /></Suspense>}
+                {!painted && !!sector && <RestoredRuins sector={sector} />}
+            </div>
             <div className="sector-map-vignette" aria-hidden="true" />
         </>
     );

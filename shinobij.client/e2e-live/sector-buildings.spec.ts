@@ -333,7 +333,15 @@ test('a physical ruin investigation keeps its evidence, testimony and unanswered
 
 test('tea completes existing recovery and the road book keeps its receipt after reconnect',async({page,request,context},info)=>{
     const owner=await player(request,context,'midlands-tea-house',85,0,{pets:[],activePetId:null,hp:10,maxHp:100,chakra:10,maxChakra:100,stamina:10,maxStamina:100});
-    await enterWorld(page,owner.building.sector);const counter=await openCounter(page,owner.building.id);await expect(counter).toContainText('A quiet rest mat stands beside the kettle.');
+    await enterWorld(page,owner.building.sector);
+    const mako=page.getByRole('button',{name:/^Tea Seller Mako:.*Talk$/});
+    await walkUntilOnMap(page,mako);
+    if(info.project.use.hasTouch) await mako.tap();
+    else await mako.click();
+    const conversation=page.getByRole('dialog',{name:'Tea Seller Mako',exact:true});
+    await expect(conversation).toBeVisible();
+    await conversation.getByRole('button',{name:'Close',exact:true}).click();
+    const counter=await openCounter(page,owner.building.id);await expect(counter).toContainText('A quiet rest mat stands beside the kettle.');
     await counter.getByRole('button',{name:'Tea stop',exact:true}).click();await counter.getByRole('button',{name:'Order tea and rest',exact:true}).click();
     const finish=counter.getByRole('button',{name:'Thank the host and finish your rest',exact:true});await expect(finish).toBeEnabled({timeout:20_000});await finish.click();
     await expect(counter).toContainText('No building order is active');

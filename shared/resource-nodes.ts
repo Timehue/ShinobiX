@@ -71,7 +71,7 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     [26, 'mining', 126, 138, 4, 'Rime crystal seam'],
     [28, 'mining', 66, 54, 4, 'Rime crystal seam'],
     [30, 'mining', 65, 77, 4, 'Rime crystal seam'],
-    [31, 'mining', 18, 6, 4, 'Rime crystal seam'],
+    [31, 'mining', 5, 6, 4, 'Rime crystal seam'],
     [32, 'mining', 54, 53, 4, 'Rime crystal seam'],
     [33, 'mining', 83, 95, 4, 'Ember seam'],
     [34, 'fishing', 43, 31, 4, 'Floe-edge pool'],
@@ -88,7 +88,7 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     [44, 'mining', 41, 53, 4, 'Quarry stormglass seam'],
     [45, 'mining', 82, 83, 7, 'Stormglass heart'],
     [46, 'mining', 68, 80, 7, 'Stormglass heart'],
-    [47, 'mining', 126, 138, 7, 'Stormglass heart'],
+    [47, 'mining', 137, 138, 7, 'Stormglass heart'],
     [48, 'mining', 42, 43, 7, 'Stormglass heart'],
     [49, 'mining', 5, 6, 7, 'Stormglass heart'],
     [50, 'mining', 68, 80, 7, 'Stormglass heart'],
@@ -96,7 +96,7 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     [52, 'mining', 73, 74, 7, 'Stormglass heart'],
     [53, 'mining', 126, 138, 7, 'Stormglass heart'],
     [55, 'mining', 18, 6, 7, 'Duskstone heart'],
-    [56, 'mining', 87, 75, 7, 'Duskstone heart'],
+    [56, 'mining', 76, 75, 7, 'Duskstone heart'],
     [57, 'mining', 82, 83, 7, 'Duskstone heart'],
     [59, 'mining', 126, 138, 7, 'Magma heart'],
     [61, 'mining', 73, 72, 7, 'Stormglass heart'],
@@ -112,7 +112,7 @@ const placements: readonly [number, ResourceActivity, number, number, 1 | 4 | 7,
     // Moved again 2026-11-11 with the hand-authored floors (Cinderhold is not
     // live yet, so no saved attempt points at the old cells).
     [67, 'mining', 14, 2, 4, 'Ember seam'],
-    [68, 'mining', 97, 96, 4, 'Ember seam'],
+    [68, 'mining', 84, 96, 4, 'Ember seam'],
     [69, 'mining', 38, 26, 7, 'Magma heart'],
     [70, 'mining', 13, 12, 7, 'Magma heart'],
     [71, 'mining', 38, 50, 4, 'Ember seam'],
@@ -168,7 +168,7 @@ export const RESOURCE_NODES:readonly ResourceNode[]=historicalNodes.filter(node=
 // harvest-51/52 (2026-11-11): Northroad Saddle (59) and Ashbrook Hills (60)
 // became Midlands ground, so each gained the central meadow every Midlands
 // sector has.
-const HARVEST_PLACEMENTS = '012ya1022ua1032va1043aa1051ma1062ka1072va1081rb1093aa40a2sa40b2va40c39a40d2ua40e2ua40f1va40g2pa40h2ya70i3ia70j31a70k2ka70l2fa70m34a70n22c70o2pa70p2fa7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b2ta11c2sa11d2ia11e3ua11f2ua11g2ia11h2pa11j36a71k2va71l38a71p2ua11q19a11r3ta11s1ta71n18a11o2xa1';
+const HARVEST_PLACEMENTS = '012ya1022ua1032va1043aa1051ma1062ka1072va1081la1093aa40a2sa40b2va40c39a40d2ua40e2ua40f1va40g2pa40h2ya70i3ia70j31a70k27c70l2fa70m34a70n22c70o2pa70p2fa7102hc1112ta1122ua1132ra11431a11532a1162ga11735a1182ra1192ta11a2sa11b2ta11c2sa11d3ua11e3ua11f2ua11g2ia11h2pa11j36a71k2va71l38a71p2ua11q19a11r3ta11s1ta71n18a11o2xa1';
 export const HARVEST_NODES: readonly ResourceNode[] = Array.from({ length: HARVEST_PLACEMENTS.length / 6 }, (_, index) => {
     const row = HARVEST_PLACEMENTS.slice(index * 6, index * 6 + 6), sector = parseInt(row.slice(0, 2), 36), approach = parseInt(row.slice(2, 4), 36);
     const target = approach + { a: -12, b: 12, c: 1 }[row[4] as 'a' | 'b' | 'c'], difficulty = Number(row[5]) as ResourceNodeLevel;

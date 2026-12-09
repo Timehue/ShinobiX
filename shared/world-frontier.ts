@@ -11,7 +11,7 @@ import { worldRoadCrossings } from './world-road-crossings';
  * neighbours keep a closed cliff line. Basic arithmetic only (no Math.hypot or
  * trigonometry), so Node and every browser derive the identical graph.
  */
-export const WORLD_FRONTIER_VERSION = 'f1';
+export const WORLD_FRONTIER_VERSION = 'f2';
 const APRON = 4, VERGE = 2, CLEAR = 3;
 const STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 const AROUND = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => [dx, dy] as const));
@@ -53,6 +53,10 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
     for (const chunk of space.chunks) {
         for (let y = chunk.y; y < chunk.y + chunk.size; y++) for (let x = chunk.x; x < chunk.x + chunk.size; x++) painted[at(x, y)] = 1;
     }
+    const solidMargin = new Set<number>();
+    for (const chunk of space.chunks) for (const cell of chunk.blockedMargin ?? []) {
+        solidMargin.add(at(chunk.x + cell.x, chunk.y + cell.y));
+    }
     const linked = (a: number, b: number) => a === b || links.has(a * 256 + b);
     for (const node of nodes.values()) {
         const i = at(Math.floor(node.x), Math.floor(node.y));
@@ -66,7 +70,7 @@ export function* frontierSteps(space: ContinuousWorldSpace, nodes: Map<string, W
         if (i >= 0) cleared[i] = Math.max(cleared[i]!, Math.max(dx, -dx, dy, -dy) <= 1 ? 2 : 1);
     }
     const cells: number[] = [];
-    const claim = (i: number) => { if (i >= 0 && !land[i] && !painted[i] && slot[i]! < 0) { land[i] = 1; cells.push(i); } };
+    const claim = (i: number) => { if (i >= 0 && !land[i] && !painted[i] && slot[i]! < 0 && !solidMargin.has(i)) { land[i] = 1; cells.push(i); } };
     for (const chunk of space.chunks) {
         for (let y = chunk.y - APRON - 2; y < chunk.y + chunk.size + APRON + 2; y++) for (let x = chunk.x - APRON - 2; x < chunk.x + chunk.size + APRON + 2; x++) {
             const dx = Math.max(chunk.x - x - .5, 0, x + .5 - chunk.x - chunk.size), dy = Math.max(chunk.y - y - .5, 0, y + .5 - chunk.y - chunk.size);

@@ -30,7 +30,7 @@ import type { WildlifeDiscovery } from '../../../shared/sector-life-discovery';
 import {serverNow} from '../lib/server-clock';
 import {GROUND_HABITATS,GroundWildlifeSession,advanceGroundAnimal,type GroundAnimal} from '../lib/sector-ground-wildlife';
 import {drawGroundWildlife,loadGroundWildlifeAtlas} from '../lib/sector-ground-wildlife-render';
-import {displayedSectorFloor,subscribeDisplayedSectorFloor} from '../lib/sector-displayed-floor';
+import {displayedSectorFloor,displayedWorkPainting,subscribeDisplayedSectorFloor} from '../lib/sector-displayed-floor';
 import {moonwellLampsLit,lampMothPoint,harborGullPoint,HARBOR_GULL_ROUTE,LOCAL_FAUNA_LIMITS} from '../lib/sector-local-fauna';
 
 const groundVisits=new GroundWildlifeSession();
@@ -211,7 +211,7 @@ export function SceneCritters({
             const region = sector === undefined ? undefined : sectorRegionKey(sector);
             const coastal=sector===2&&!night&&mode==='scene'&&HARBOR_GULL_ROUTE.every(tile=>water?.includes(tile));
             const moonwell=sector===23&&night&&mode==='scene';
-            const regionalCast = coastal?['gull']:moonwell?['firefly',...(moonwellLampsLit(sector,night,displayedSectorFloor(sector))?['lamp-moth']:[])]:!night && region === 'midlands' ? ['bird','butterfly']
+            const regionalCast = coastal?['gull']:moonwell?['firefly',...(moonwellLampsLit(sector,night,displayedSectorFloor(sector),displayedWorkPainting(sector))?['lamp-moth']:[])]:!night && region === 'midlands' ? ['bird','butterfly']
                 : region === 'castle' ? ['bird'] : region === 'festival' && !night ? ['bird','butterfly'] : castFor(biome, night, mode);
             const cast = regionalCast.filter(kind => kind !== 'ripple' || sector === undefined || Boolean(water?.length));
             const widthScale = Math.max(0.5, w / 1000);
@@ -221,7 +221,7 @@ export function SceneCritters({
                 for (let i = 0; i < n; i++) {
                     const critter = makeOne(kind,i);
                     if(kind==='gull'){const p=harborGullPoint(i,critter.phase,{x:0,y:0});critter.x=p.x*w;critter.y=p.y*h;}
-                    if(kind==='lamp-moth'){const p=lampMothPoint(i,critter.phase);critter.x=p.x*w;critter.y=p.y*h;}
+                    if(kind==='lamp-moth'){const p=lampMothPoint(i,critter.phase,!!displayedWorkPainting(23));critter.x=p.x*w;critter.y=p.y*h;}
                     if (kind === 'ripple' && water?.length) {
                         const tile = water[i % water.length];
                         critter.x = (tile % 12 + .5) / 12 * w;
@@ -383,7 +383,7 @@ export function SceneCritters({
             p.blink += p.blinkSpeed * dt;
             p.phase += dt;
             if(p.kind==='lamp-moth'){
-                const point=lampMothPoint(p.slot,p.phase);p.vx=(point.x*w-p.x)/Math.max(dt,.001);p.vy=(point.y*h-p.y)/Math.max(dt,.001);
+                const point=lampMothPoint(p.slot,p.phase,!!displayedWorkPainting(23));p.vx=(point.x*w-p.x)/Math.max(dt,.001);p.vy=(point.y*h-p.y)/Math.max(dt,.001);
                 p.x=point.x*w;p.y=point.y*h;return;
             }
             if(p.kind==='gull'){

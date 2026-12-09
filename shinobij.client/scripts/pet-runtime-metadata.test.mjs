@@ -13,7 +13,8 @@ test('every certified source, battle model and atlas survives production public-
     const config = readFileSync(resolve(client, 'vite.config.ts'), 'utf8');
     const block = config.match(/const PUBLIC_LOCAL_ONLY_ASSETS = new Set\(\[([\s\S]*?)\]\);/);
     assert.ok(block, 'Read the production asset exclusion set');
-    const excluded = new Function(`return new Set([${block[1]}]);`)();
+    const retired = JSON.parse(readFileSync(resolve(client, 'scripts/retired-sector-art.json'), 'utf8'));
+    const excluded = new Function('retiredSectorArt', `return new Set([${block[1]}]);`)(retired);
     const paths = new Set([...lodCertified.entries.flatMap(e => [e.sourceUrl,e.lodUrl]), ...certified.entries.map(e => e.atlasUrl)].map(p => p.split('?')[0].replace(/^\//,'')));
     assert.equal(paths.size,483);
     for (const path of paths) assert.equal(excluded.has(path),false,`${path} is requested by the runtime but excluded from shipping`);

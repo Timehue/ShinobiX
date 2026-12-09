@@ -983,7 +983,7 @@
     {
       "id": "resource-56",
       "sector": 31,
-      "approach": 18,
+      "approach": 5,
       "target": 6,
       "difficulty": 4,
       "ceiling": 2,
@@ -1196,7 +1196,7 @@
     {
       "id": "resource-73",
       "sector": 47,
-      "approach": 126,
+      "approach": 137,
       "target": 138,
       "difficulty": 7,
       "ceiling": 3,
@@ -1275,7 +1275,7 @@
     {
       "id": "resource-81",
       "sector": 56,
-      "approach": 87,
+      "approach": 76,
       "target": 75,
       "difficulty": 7,
       "ceiling": 3,

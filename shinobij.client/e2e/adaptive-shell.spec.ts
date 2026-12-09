@@ -1071,6 +1071,7 @@ test("selected-sector projection keeps controls, receipts, traces, and responsiv
         "the canonical desktop and mobile projects exercise the selected-sector projection",
     );
 
+    await page.clock.install();
     const severeRuntimeErrors: string[] = [];
     page.on("pageerror", (error) => severeRuntimeErrors.push(error.stack ?? error.message));
     page.on("console", (message) => {
@@ -1254,7 +1255,8 @@ test("selected-sector projection keeps controls, receipts, traces, and responsiv
     await expect(hud.getByRole("button", { name: /^(Recover|Leave|Actions|Players Here)$/ })).toHaveCount(0);
 
     const tiles = stage.locator("button.scene-tile");
-    await expect(stage.locator('.continuous-world-map > canvas')).toHaveAttribute('data-world-sector', '44');
+    const terrain = stage.locator(".continuous-world-map > canvas[data-world-sector]");
+    await expect(terrain).toHaveAttribute("data-world-sector", "44");
     await expect(tiles).toHaveCount(144);
     const tileLabels = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
     expect(tileLabels.every((label) => typeof label === "string" && label.length > 0)).toBe(true);
@@ -1291,26 +1293,27 @@ test("selected-sector projection keeps controls, receipts, traces, and responsiv
     const destination = stage.getByRole("button", { name: "Move to tile row 2 column 10" });
     await destination.focus(); await destination.press('Enter');
     await expect(stage.getByRole("button", { name: "Current tile row 2 column 10" })).toHaveCount(1);
-    await page.keyboard.down("d");
-    await expect(stage.getByRole("button", { name: "Current tile row 2 column 11" })).toHaveCount(1);
-    await page.keyboard.up("d"); await page.keyboard.press('Escape');
-    // Take exactly one step west: holding would keep going, because open land continues
-    // past the painting's west edge into sector 51. Start from a tile centre (Escape can
-    // stop mid-step) and release as soon as the walk begins; the step then completes.
-    const terrain = page.locator(".continuous-world-map > canvas");
-    const resting = () => terrain.evaluate((canvas) => {
+    const atTileCentre = () => terrain.evaluate((canvas) => {
         const { worldX, worldY } = (canvas as HTMLCanvasElement).dataset;
         return Number.isInteger(Number(worldX) - .5) && Number.isInteger(Number(worldY) - .5);
     });
-    if (!await resting()) {
-        await page.keyboard.down("d"); await expect.poll(resting, { intervals: [16] }).toBe(true); await page.keyboard.up("d");
+    for (const [key, column] of [["d", 11], ["a", 10]] as const) {
+        await expect.poll(atTileCentre).toBe(true);
+        // One movement frame starts one step. A slow driver must not hold the key for a second step.
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+        const startX = await terrain.getAttribute("data-world-x");
+        try {
+            await page.keyboard.down(key);
+            await expect.poll(async () => {
+                await page.clock.runFor(16);
+                return terrain.getAttribute("data-world-x");
+            }, { intervals: [0] }).not.toBe(startX);
+        } finally {
+            await page.keyboard.up(key);
+            await page.clock.resume();
+        }
+        await expect(stage.getByRole("button", { name: `Current tile row 2 column ${column}` })).toHaveCount(1);
     }
-    await expect(stage.getByRole("button", { name: "Current tile row 2 column 11" })).toHaveCount(1);
-    const startX = await terrain.getAttribute("data-world-x");
-    await page.keyboard.down("a");
-    await expect.poll(() => terrain.getAttribute("data-world-x"), { intervals: [16] }).not.toBe(startX);
-    await page.keyboard.up("a");
-    await expect(stage.getByRole("button", { name: "Current tile row 2 column 10" })).toHaveCount(1);
     await page.keyboard.press('Escape');
 
     await page.keyboard.press("e");

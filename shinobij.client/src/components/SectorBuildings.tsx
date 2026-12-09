@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { sectorFloorImage } from '../lib/sector-floor-layout';
+import { recoverBoardImage, sectorFloorImage } from '../lib/sector-floor-layout';
 import { buildingRepairStageName, BUILDING_RESTORATION_TARGETS, BUILDING_REPAIR_REWARDS } from '../../../shared/sector-building-rules';
 import type { BuildingAction, BuildingDetailView, BuildingMaterialRow, BuildingPoint, BuildingService, BuildingWorkOrder } from '../../../shared/sector-building-types';
 import type { Character, VersionedCharacterCommit } from '../types/character';
@@ -8,12 +8,13 @@ import { WorldPlayerPosition } from '../lib/world-player-position';
 import { subscribeBuildingCounter, type BuildingCounterRequest } from '../lib/sector-building-counter';
 import { useSectorBuildings } from '../lib/use-sector-buildings';
 import { serverNow } from '../lib/server-clock';
-import { clearSectorRestorations, setSectorRestorations } from '../lib/sector-restoration-art';
+import { clearSectorRestorations, setSectorRestorations, RUIN_WEATHERING_MS } from '../lib/sector-restoration-art';
 import { Modal } from './ui/Modal';
 import { BuildingMaterialSelection } from './BuildingMaterialSelection';
 import { BuildingActivities } from './BuildingActivities';
 import { BuildingWorkHistory } from './BuildingWorkHistory';
 import { CraftIngredientChecklist } from './CraftIngredientChecklist';
+import { paintedPlaceRoofs } from '../lib/painted-place-roofs';
 import { buildingIngredientChecklist } from '../lib/craft-ingredient-checklist';
 import './sector-buildings.css';
 
@@ -22,7 +23,7 @@ type BuildingRecipe = BuildingDetailView['recipes'][number];
 const rackStageNames = ['Testing the posts', 'Braced posts', 'First nets hung', 'Working net rack'];
 type Tab='welcome'|BuildingService|'work';
 const tabNames:Partial<Record<Tab,string>>={welcome:'Welcome',work:'Work book',tea:'Tea stop',survey:'Field notes',repair:'Repairs',courier:'Letters',watch:'Watch',workshop:'Workshop',intelligence:'Contact',register:'Register',festival:'Festival'};
-export function SectorBuildings({character,sector,tile,commit,walk,directRoadWalking=true,onAtlas}:{character:Character;sector:number;tile:number;commit:VersionedCharacterCommit;walk:(sector:number,tile:number)=>void;directRoadWalking?:boolean;onAtlas?:()=>void}){
+export function SectorBuildings({character,sector,tile,commit,walk,directRoadWalking=true,paintedRoadPlaces=false,onAtlas}:{character:Character;sector:number;tile:number;commit:VersionedCharacterCommit;walk:(sector:number,tile:number)=>void;directRoadWalking?:boolean;paintedRoadPlaces?:boolean;onAtlas?:()=>void}){
     const api=useSectorBuildings(character.name,sector,commit),position=useContext(WorldPlayerPosition);
     // The server projects only the visible sector and the issuing counter for
     // active work. The browser does not ship authoring catalogs or private-state parsers.
@@ -52,6 +53,17 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
             .map(detail=>({id:detail.building.id,intactUntil:detail.shared.intactUntil!})));
         return()=>clearSectorRestorations(sector);
     },[api.details,sector]);
+    function condition(building: BuildingDetailView['building']) {
+        const state = api.details[building.id]?.shared;
+        if (!state) return;
+        if (building.id === 'saltstair-net-rack') return rackStageNames[state.stage];
+        if (paintedPlaceRoofs[sector]?.[building.id] && building.kind === 'ruin') {
+            const remaining = (state.intactUntil ?? 0) - serverNow();
+            if (!state.stage || (state.stage === 3 && remaining <= 0)) return 'Ruined';
+            if (state.stage === 3 && remaining <= RUIN_WEATHERING_MS) return 'Weathered';
+        }
+        if (state.stage || (building.kind === 'workplace' && paintedPlaceRoofs[sector]?.[building.id])) return buildingRepairStageName(state.stage, building.kind);
+    }
     const savedProgress=api.progress??character.sectorBuildings;
     const progress=savedProgress??{active:undefined,repairs:0,repairsToday:0},order=progress.active,work=api.work;
     const selected=opened?sectorBuilding(opened.buildingId):undefined,detail=selected?api.details[selected.id]:undefined;
@@ -99,16 +111,27 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
         {buildingsInSector(sector).map(building=>{const stage=api.details[building.id]?.shared.stage,site=building.restorationSite;
             // A ruin's frame and cover mark work in progress; once restored, its painting is part of the floor.
             return stage&&site&&!(building.kind==='ruin'&&stage>=3)?<img key={`restoration:${building.id}`} className="sector-building-restoration-art" data-building-restoration={building.id} data-stage={stage} src={`/sector-buildings/restoration-stage-${stage}-v1.webp`} alt="" style={{left:`${site.left}%`,top:`${site.top}%`,width:`${site.width}%`,height:`${site.height}%`}}/>:null;})}
-        {buildingsInSector(sector).filter(b=>!['stronghold','village','shrine'].includes(b.kind)).map(building=><button type="button" key={building.id}
+        {buildingsInSector(sector).filter(b=>!['stronghold','village','shrine'].includes(b.kind)).map(building=>{
+            const roadSign = building.kind === 'road-place' && !building.structure;
+            const festivalRuin = sector === 52 && building.kind === 'ruin';
+            const roof = paintedRoadPlaces && (roadSign || festivalRuin) ? paintedPlaceRoofs[sector]?.[building.id] : undefined;
+            const bounds = roof ? {
+                left: roof[0] * 100 / 12, top: roof[2] * 100 / 12,
+                width: roof[3] * 100 / 12, height: (roof[2] - roof[1]) * 100 / 12,
+            } : building;
+            return <button type="button" key={building.id}
+            data-painted-approach={roof ? building.approach : undefined}
             className={`sector-building-threshold building-${building.kind}${Math.abs((point.col+.5)/12*100-building.left)<14&&Math.abs((point.row+.5)/12*100-building.top)<6?' is-player-at-label':''}`} data-building-id={building.id} data-footprint={building.footprint.join(' ')}
-            style={{left:`${building.left}%`,top:`${building.top}%`,width:`${building.width}%`,height:`${building.height}%`}}
+            style={{left:`${bounds.left}%`,top:`${bounds.top}%`,width:`${bounds.width}%`,height:`${bounds.height}%`}}
             title={api.details[building.id]?.purpose ?? `Visit ${building.name}`} aria-label={`Visit ${building.name}${api.details[building.id]?.purpose ? ' · ' + api.details[building.id].purpose : ''}`} onClick={()=>{setOpened({buildingId:building.id});setTab('welcome');setMaterials(null);}}>
             {building.id==='saltstair-net-rack' && <span aria-hidden="true" className={'coast-net-rack stage-'+(api.details[building.id]?.shared.stage??0)} />}
-            {building.kind==='road-place'&&!building.structure&&<img className="sector-building-road-sign" src="/landmarks/trail-sign.webp" alt=""/>}
+            {roadSign && !roof && <img className="sector-building-road-sign" src="/landmarks/trail-sign.webp" alt=""/>}
             {building.kind==='road-place'&&!building.restorationSite&&!!api.details[building.id]?.shared.stage&&<span className={`sector-building-maintenance-seal maintenance-${api.details[building.id].shared.stage}`} aria-hidden="true">{['','I','II','III'][api.details[building.id].shared.stage]}</span>}
-            <span className="sector-building-name">{building.name}{building.sector === 50 && api.details[building.id]?.purpose && <small>{api.details[building.id].purpose}</small>}</span>
-            {building.id==='saltstair-net-rack'? <span className="sector-building-condition">{rackStageNames[api.details[building.id]?.shared.stage??0]}</span> : api.details[building.id]?.shared.stage? <span className="sector-building-condition">{buildingRepairStageName(api.details[building.id].shared.stage,building.kind)}</span>:null}
-        </button>)}
+            <span className="sector-place-plate" data-place-plate={building.id} data-approach={building.approach}>
+                <span className="sector-building-name">{building.name}{building.sector === 50 && api.details[building.id]?.purpose && <small>{api.details[building.id].purpose}</small>}</span>
+                <span className="sector-building-condition">{condition(building)}</span>
+            </span>
+        </button>;})}
         {hudHost&&createPortal(<button className="sector-building-work-chip" type="button" onClick={()=>{setOpened({buildingId:order?.buildingId??'road-book'});setTab('work');setMaterials(null);}}>
             <span>Work book</span> {order&&work?`${work.target.label} · S${work.target.sector}`:'Your saved road record'}
         </button>,hudHost)}
@@ -126,6 +149,7 @@ export function SectorBuildings({character,sector,tile,commit,walk,directRoadWal
                 <img className="building-counter-art" src={selected.kind === 'village'
                     ? sectorFloorImage(selected.sector) : `/sector-buildings/${selected.art}-v1.webp`}
                     alt={selected.kind === 'village' ? selected.name : ''}
+                    onError={selected.kind === 'village' ? e => recoverBoardImage(e.currentTarget) : undefined}
                     width={selected.kind === 'village' ? 1024 : 800} height={selected.kind === 'village' ? 1024 : 450}/>
                 <header className="building-counter-heading"><div><small>{selected.role} · Sector {selected.sector}</small><p>{selected.keeper}</p></div><span>{detail?.standing.trust??0} trust</span></header>
                 <nav className="building-counter-tabs" aria-label="Building services">{(['welcome',...(selected.services.filter(s=>s!=='reception')), 'work'] as Tab[]).map(name=><button type="button" key={name} aria-pressed={tab===name} onClick={()=>{setTab(name);setMaterials(null);}}>{tabNames[name]??name}</button>)}</nav>

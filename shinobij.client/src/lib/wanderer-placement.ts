@@ -1,5 +1,6 @@
 import { isWalkableTile, nearestWalkableTile } from "../../../shared/sector-walk-mask";
 import { lifeStandingTiles } from "../../../shared/sector-life-standing";
+import { lifeForegroundTiles } from "../../../shared/sector-life-path";
 import { loiterRouteClearsTiles } from "./wanderer-loiter";
 
 const GRID = 12;
@@ -26,7 +27,9 @@ export function sectorStrideTile(id: string, sector: number): number {
  *  sector's residents when it would stand on or beside one. `walkerId` is the
  *  wanderer id its loiter walk follows, when that differs from the placement key. */
 export function sectorWandererHomeTile(id: string, sector: number, walkerId = id): number {
-    return clearOfSectorResidents(walkerId, sector, sectorStrideTile(id, sector));
+    // The open verge below the Waymarker shelter clears the pack inspector and both cedar crowns.
+    const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111 : sectorStrideTile(id, sector);
+    return clearOfSectorResidents(walkerId, sector, preferred);
 }
 
 const tileGap = (a: number, b: number) =>
@@ -47,6 +50,7 @@ const tileGap = (a: number, b: number) =>
 export function clearOfSectorResidents(id: string, sector: number, preferred: number): number {
     const standing = lifeStandingTiles(sector);
     const walkable = (tile: number) => isWalkableTile(sector, tile);
+    const foreground = lifeForegroundTiles(sector);
     const gap = (tile: number) => standing.reduce((least, other) => Math.min(least, tileGap(tile, other)), Infinity);
     // A walk that clears every tile on or beside a resident by a full tile
     // keeps two tiles between the actor and that resident.
@@ -55,6 +59,7 @@ export function clearOfSectorResidents(id: string, sector: number, preferred: nu
     // steps onto one and the home tile is not beside one. 2: home is not on one.
     const rank = (home: number) => {
         if (!walkable(home)) return 4;
+        if (foreground.length && !loiterRouteClearsTiles(id, home, walkable, foreground)) return 4;
         if (loiterRouteClearsTiles(id, home, walkable, besideStanding)) return 0;
         return loiterRouteClearsTiles(id, home, walkable, standing) && gap(home) >= 2 ? 1 : gap(home) >= 1 ? 2 : 3;
     };

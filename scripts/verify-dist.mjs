@@ -270,7 +270,11 @@ const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
 // the burial chest closed and open (docs/catacombs-mob-art-brief.md), 125,418 B as delivered.
 const maxCatacombsArtBytes = 5611820 + 125418;
 const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsArtBytes;
-const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + maxIntroCutsceneArtBytes;
+// Owner approved 2026-12-07. The previous ceiling was 525,801,080 B.
+// The 46-sector build measured 530,237,804 B after trimming boards and thumbnails.
+// A 1% margin brought the ceiling to 535,540,183 B, a world-art increase of 9,739,103 B.
+const maxPaintedWorldGrowthBytes = 9_739_103;
+const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
@@ -290,7 +294,8 @@ const maxPetPortraitBytes = 16 * 1024 * 1024;
 // ruins' restorations were re-baked to clear their plots to its new grass.
 // The Clan Landing adds three entry paintings and their three map standees.
 const sectorBuildingArtCount = 45;
-const maxSectorBuildingArtBytes = 3_211_134;
+// Festival Grounds' two repaired houses now leave the public lane clear.
+const maxSectorBuildingArtBytes = 3_211_096;
 // 2026-11-04 (owner approved): the painted Hollow Gate cave set (five chamber
 // floors, the passage floor and three decals; shinobij.client/art-source/hollow-gate-cavern-chambers.json)
 // gets the same exact-byte partition, so it neither consumes nor relaxes the
@@ -638,6 +643,17 @@ const leakedAuthoringManifest = forbiddenClientPaths.find((file) => clientRelati
 if (leakedAuthoringManifest) fail(`client dist contains an authoring manifest: ${leakedAuthoringManifest}`);
 const leakedSectorReceipt = clientRelativeFiles.find((file) => /^sector-life\/[^/]+\.json$/.test(file));
 if (leakedSectorReceipt) fail(`client dist contains a painted-sector authoring receipt: ${leakedSectorReceipt}`);
+const retiredSectorArt = JSON.parse(readFileSync(join(root, 'shinobij.client/scripts/retired-sector-art.json'), 'utf8'));
+const leakedSectorArt = retiredSectorArt.find(file => clientRelativeFileSet.has(file));
+if (leakedSectorArt) fail(`client dist still ships retired sector art: ${leakedSectorArt}`);
+const paintedBoards = JSON.parse(readFileSync(join(root, 'shinobij.client/src/data/painted-sector-previews.json'), 'utf8'));
+for (const [id, version] of Object.entries(paintedBoards.versions)) {
+    const file = `sector-map/previews/p${id}.webp`;
+    if (!clientRelativeFileSet.has(file)) fail(`missing painted sector preview: ${file}`);
+    const hash = createHash('sha256').update(readFileSync(join(clientDist, file))).digest('hex');
+    if (hash.slice(0, 8) !== version) fail(`painted sector preview has the wrong version: ${file}`);
+}
+if (!clientRelativeFileSet.has('sector-map/previews/terrain.webp')) fail('missing sector preview terrain fallback');
 const leakedSourceFile = clientRelativeFiles.find((file) => {
     const dot = file.lastIndexOf('.');
     return dot >= 0 && forbiddenClientExtensions.has(file.slice(dot).toLowerCase());

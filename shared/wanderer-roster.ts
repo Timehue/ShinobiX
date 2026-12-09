@@ -25,7 +25,7 @@
  * the world is dark. The daytime cast is untouched by it.
  */
 import { CINDERHOLD_SECTORS, MAX_WILD_SECTOR, isPlayableWildSector, sectorRewardTier } from "./sector-geo.js";
-import { nearestWalkableTile } from "./sector-walk-mask.js";
+import { nearestInMask, sectorWalkMask } from "./sector-walk-mask.js";
 import { isWorldNight } from "./world-phase.js";
 import { WORLD_DAY_MS, WORLD_HOUR_MS } from "./world-clock.js";
 import { ordinaryPveHash, ordinaryPveLevel, rollOrdinaryPveEncounter, type OrdinaryPveEncounter } from './ordinary-pve-encounter.js';
@@ -564,12 +564,19 @@ export function worldNightIndexFromMs(nowMs: number): number | null {
  * returning under a new id with its cooldown forgotten.
  */
 export function rollWanderers(sector: number, dayBucket: number): Wanderer[] {
-    return rollRawWanderers(sector, dayBucket).map(w => placeWanderer(w, sector));
+    const occupied = new Set<number>();
+    return rollRawWanderers(sector, dayBucket).map(w => {
+        const placed = placeWanderer(w, sector, occupied);
+        occupied.add(placed.homeTile);
+        return placed;
+    });
 }
 
-export function placeWanderer(w: Wanderer, sector: number): Wanderer {
-    return { ...w, homeTile: nearestWalkableTile(sector, w.homeTile),
-        waypoints: Array.from(new Set(w.waypoints.map(tile => nearestWalkableTile(sector, tile)))) };
+export function placeWanderer(w: Wanderer, sector: number, occupied?: ReadonlySet<number>): Wanderer {
+    const mask = sectorWalkMask(sector);
+    const homeTile = nearestInMask(mask, w.homeTile, occupied);
+    return { ...w, homeTile,
+        waypoints: Array.from(new Set(w.waypoints.map(tile => tile === w.homeTile ? homeTile : nearestInMask(mask, tile)))) };
 }
 
 function rollRawNightWanderer(sector: number, nightIndex: number, dayBucket: number): Wanderer | null {
@@ -606,7 +613,9 @@ function rollRawNightWanderer(sector: number, nightIndex: number, dayBucket: num
  *  ninja in this sector tonight). Strict: gone at dawn. */
 export function rollNightWanderer(sector: number, nightIndex: number, dayBucket: number): Wanderer | null {
     const w = rollRawNightWanderer(sector, nightIndex, dayBucket);
-    return w ? placeWanderer(w, sector) : null;
+    if (!w) return null;
+    const occupied = new Set(rollWanderers(sector, dayBucket).map(day => day.homeTile));
+    return placeWanderer(w, sector, occupied);
 }
 
 export function nightWandererAt(sector: number, dayBucket: number, nowMs: number): Wanderer | null {

@@ -4,6 +4,28 @@ import { quietRoadCooldowns } from '../e2e-live/helpers/quiet-road';
 import { nearestWalkableTile, isWalkableTile } from '../../shared/sector-walk-mask';
 import { wandererDayBucketFromMs, wandererPresenceGate } from '../../shared/wanderer-roster';
 
+test('an origin autosave and stale heartbeat preserve an accepted arrival', async ({ page }) => {
+    const save = uiAuditSave();
+    save.currentSector = 2;
+    save.currentTile = 78;
+    await installUiAuditRuntime(page, save);
+    await page.route('**/handoff-fixture', route => route.fulfill({ contentType: 'text/html', body: '<title>Travel fixture</title>' }));
+    await page.goto('/handoff-fixture');
+    const result = await page.evaluate(async initialSave => {
+        async function post(path: string, body: unknown) {
+            return fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        }
+        const origin = await (await fetch('/api/player/world-move')).json();
+        const accepted = await post('player/travel', { destinationSector: 57 });
+        const saved = await post('save/auditninja', { ...initialSave, _baseSaveVersion: 1 });
+        const arrival = await (await fetch('/api/player/world-move')).json();
+        const heartbeat = await post('player/world-move', { expectedSequence: arrival.sequence, worldPosition: origin.worldPosition });
+        const final = await (await fetch('/api/player/world-move')).json();
+        return { accepted: accepted.status, saved: saved.status, arrival: arrival.sector, stale: heartbeat.status, final: final.sector };
+    }, save);
+    expect(result).toEqual({ accepted: 200, saved: 200, arrival: 57, stale: 409, final: 57 });
+});
+
 async function assertArrivalAndWalk(page: Page, sector: number, touch: boolean) {
     await expect(page.locator('.map-instance')).toHaveAttribute('data-gamepad-mode', 'sector');
     const floor = page.locator('.sector-image-map').first();

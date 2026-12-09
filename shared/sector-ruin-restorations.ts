@@ -30,13 +30,12 @@ const hillGround = [600, 500, 940, 840] as const, gorgeGround = [700, 600, 900, 
 const hedge = 'meadow-hedge-prop', lantern = 'meadow-stone-lantern-prop', wall = 'obsidian-wall', brazier = 'obsidian-brazier-prop';
 
 export const RUIN_RESTORATIONS: readonly RuinRestoration[] = [
-    // The western plot includes the collapsed long house between the Welcome and Performers' houses.
+    // The western path stays open through the stall frame, including after repairs.
     { buildingId: 'festival-welcome', artKey: 14, ground: festivalGround, clear: [[62, 78, 345, 345], [30, 340, 400, 600]],
-        pieces: [{ source: 'festival-welcome', tile: [1, 1, 2, 3] }, { source: 'festival-storage-prop', tile: [3, 1, 1, 1] },
-            { source: 'festival-storage-prop', tile: [2, 4, 1, 1] }, { source: 'festival-long-house', tile: [1, 5, 3, 1] },
-            { source: 'festival-lantern-rack', tile: [2, 6, 1, 1] }] },
+        pieces: [{ source: 'festival-welcome', tile: [1, 1, 2, 2] }, { source: 'festival-storage-prop', tile: [3, 1, 1, 1] },
+            { source: 'festival-lantern-rack', tile: [1, 5, 1, 1] }, { source: 'festival-lantern-rack', tile: [3, 5, 1, 1] }] },
     { buildingId: 'festival-steps-house', artKey: 14, ground: festivalGround, clear: [[30, 640, 341, 853], [341, 640, 427, 768], [30, 853, 256, 885]],
-        pieces: [{ source: 'festival-performers', tile: [1, 8, 3, 2] }] },
+        pieces: [{ source: 'festival-performers', tile: [1, 7, 2, 2] }, { source: 'festival-lantern-rack', tile: [3, 9, 1, 1] }] },
     // "The southern row of houses": the lantern booth plus the rebuilt south row.
     { buildingId: 'festival-lantern-house', artKey: 14, ground: festivalGround, clear: [[341, 760, 560, 938], [256, 853, 341, 938], [85, 925, 768, 1024]],
         pieces: [{ source: 'festival-lantern-kiosk', tile: [4, 9, 1, 1] }, { source: 'festival-lantern-rack', tile: [3, 10, 1, 1] },
