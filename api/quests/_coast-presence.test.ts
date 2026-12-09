@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { COAST_CAST } from '../../shared/coast-cast.js';
 import { coastLayout, coastSite } from '../../shared/coast-world.js';
+import { isCoastActivitySite } from '../../shared/coast-world-rules.js';
 import { QUEST_LINE_CATALOGUE, QUEST_LINES } from './_catalog.js';
 import { KEEPER_POSTS, coastKeeperSites, coastQuestPresence, keeperPost } from './_coast-presence.js';
 import { parseQuestLines } from './_record.js';
@@ -28,7 +29,12 @@ test('every keeper who gives a quest on the coast stands in the doorway of the c
     for (const figure of figures) {
         const site = coastSite(figure.site)!;
         assert.equal(figure.sector, site.sector);
-        assert.equal(cell(figure.sector, figure.tile), 'B', `${figure.label} stands on the building's own ground`);
+        // A building is solid ground in the sector mask. A hideout or a checkpoint (an activity site) is a
+        // landmark painted over open ground, so its keeper stands inside its footprint instead.
+        if (isCoastActivitySite(site.role)) {
+            const [x, y, size] = site.footprint, column = figure.tile % 12, row = Math.floor(figure.tile / 12);
+            assert.ok(column >= x && column < x + size && row >= y && row < y + size, `${figure.label} stands inside the landmark`);
+        } else assert.equal(cell(figure.sector, figure.tile), 'B', `${figure.label} stands on the building's own ground`);
         // One tile in front of them is where the player walks up to: the two never share a tile.
         assert.equal(site.approach, figure.tile + 12, `${figure.label} faces the tile a visitor stands on`);
         assert.equal(stood.has(`${figure.sector}:${figure.tile}`), false, 'no two figures share a tile');

@@ -451,7 +451,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     // ── Titles / legacy / server vaults ─────────────────────────────────────
     f('eraJourneys', 'character', 'server-owned', 'eras', ['server-mirror-char', 'combat-strip-char'], 'Permanent campaigns and chapters; journey admission/completion and mission, Gate, Tower settlements write server proof.'),
     f('serverTitles', 'character', 'server-owned', 'titles', [], 'era grants; stored copy always wins'),
-    f('coastBadges', 'character', 'server-owned', 'quest-lines', [], 'achievement ids earned by finishing a Rounds tier; written only at the quest-line claim (api/quests/_engine.ts); the coast achievement rules read nothing else'),
+    f('coastBadges', 'character', 'server-owned', 'quest-lines', [], 'achievement ids earned by finishing a Rounds tier; written at the quest-line claim (api/quests/_engine.ts) and with a Warlord trial title (api/coast/_warlord.ts); the coast achievement rules read nothing else'),
     f('firstPactAuraPaid', 'character', 'server-payout-stamp', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'which First Pact Aura Stone parts (crossing, every writ, Vale Stable) first-pact/state has paid; written with the payout'),
     f('firstPactJourneyTraining', 'character', 'server-payout-stamp', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Winning owned companions, deferred Sanctuary training, and settled per-pet level receipts.'),
     f('firstPactHospitalReturn', 'character', 'server-owned', 'first-pact', ['server-mirror-char', 'combat-strip-char'], 'Admitting road battle and its matching hospital discharge.'),

@@ -36,7 +36,7 @@ const STANDING_RECORD: QuestLine = {
     stages: [
         { key: 'ask', kind: 'enter', buildingId: RECORD_HOUSE, text: 'Ask the Record House keeper about the houses that keep their own count.' },
         { key: 'forge', kind: 'enter', buildingId: SLIP, text: 'Meet the master of the Forge Hall at the Saltstair slip.' },
-        { key: 'barracks', kind: 'reach', place: { sector: 104 }, text: 'Find the old gate captain at Needle Shoal.' },
+        { key: 'barracks', kind: 'reach', place: { sector: 104 }, text: 'Find the old gate captain at the Harbor Barracks on Needle Shoal.' },
         { key: 'trace', kind: 'enter', buildingId: HOUND_TRACE, text: 'Meet the keeper of the Hound Trace.' },
         { key: 'record', kind: 'enter', buildingId: RECORD_HOUSE, text: 'Tell the Record House keeper what each house asked of you.' },
     ],

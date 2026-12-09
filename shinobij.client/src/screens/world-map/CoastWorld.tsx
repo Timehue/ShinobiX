@@ -27,7 +27,7 @@ import {
     type CoastSector, type CoastSite, type CoastWorld as CoastWorldData, type QuestLinesList,
 } from "../../lib/quest-lines-api";
 import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
-import { COAST_HIDEOUT_SITES, coastFactionAtSite, coastFactionBareName } from "../../../../shared/coast-factions";
+import { COAST_HIDEOUT_SITES, coastFactionAtSite } from "../../../../shared/coast-factions";
 import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
 import { HILLS } from "../../../../shared/coast-hill";
 import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from "../../../../shared/coast-rematch-depots";
@@ -70,52 +70,28 @@ const CoastLandingPlans = lazy(() => import("./CoastLandingPlans"));
 const CoastExpedition = lazy(() => import("./CoastExpedition"));
 const CoastTideRun = lazy(() => import("../../components/CoastTideRun"));
 const CoastHill = lazy(() => import("../../components/CoastHill"));
-/**
- * The hideouts, the Tide Run camp and slip, and the hills are opened from a site already in
- * their sector until their own sites are painted (docs/coast-world-rebuild-waves-brief.md,
- * Waves 2 and 4), then from those too. The server judges by sector, never by site. Each stand-in's
- * entry sheet says what else it is (standInNote).
- */
-const STANDS_FOR: Readonly<Record<string, string>> = {
-    "saltstair-dock-101": "saltstair-hideout-101", "saltstair-fish-104": "saltstair-hideout-104",
-    "saltstair-tracks-109": "saltstair-hideout-109", "brackwater-dock-116": "brackwater-hideout-116",
-    "brackwater-tracks-119": "brackwater-hideout-119",
-    "brackwater-fish-117": "brackwater-camp-117", "brackwater-landing-111": "brackwater-slip-111",
-    "saltstair-outcrop-110": "saltstair-hill-110-a",
-};
-const actsAs = (siteId: string) => STANDS_FOR[siteId] ?? siteId;
-/** What a stand-in site also is, said on its entry sheet so the extra action does not come from nowhere. */
-function standInNote(siteId: string): string | null {
-    const target = STANDS_FOR[siteId];
-    if (!target) return null;
-    const faction = coastFactionAtSite(target);
-    if (faction) return `The ${coastFactionBareName(faction)} broker does business here until the faction's hideout is raised.`;
-    if (target === "brackwater-camp-117") return "The stranded crew of the Tide Run has made its Wreck Camp here.";
-    if (target === "brackwater-slip-111") return "The boats of the Tide Run are refitted here, at the Refit Slip.";
-    // The High Sill is also the Untamed Coast companion trial's site, and its own text says so.
-    return "Clans also meet here to fight for the three hills of the High Sill.";
-}
-const isHill = (siteId: string) => HILLS.some(hill => hill.id === actsAs(siteId));
-const brokerAt = (siteId: string) => coastFactionAtSite(actsAs(siteId));
-const isTideSite = (siteId: string) => TIDE_RUN_SITES[actsAs(siteId)] !== undefined;
+/** The hideouts, the Tide Run camp and slip, and the hills are painted sites of their own (Waves 2 and 4). */
+const isHill = (siteId: string) => HILLS.some(hill => hill.id === siteId);
+const brokerAt = (siteId: string) => coastFactionAtSite(siteId);
+const isTideSite = (siteId: string) => TIDE_RUN_SITES[siteId] !== undefined;
 /** Where Tide Run fights happen: the camp, the slip, and the hideouts a raided chest is carried to. */
-const tideRunSectorAt = (siteId: string): number | undefined => TIDE_RUN_SITES[actsAs(siteId)] ?? (Object.values(COAST_HIDEOUT_SITES).includes(actsAs(siteId)) ? Number(actsAs(siteId).split("-").pop()) : undefined);
+const tideRunSectorAt = (siteId: string): number | undefined => TIDE_RUN_SITES[siteId] ?? (Object.values(COAST_HIDEOUT_SITES).includes(siteId) ? Number(siteId.split("-").pop()) : undefined);
 const CoastBroker = lazy(() => import("./CoastBroker"));
 /**
- * The building an expedition is entered from, by site id (shared/coast-expeditions.ts). Each sets out
- * from a site already in its sector until its own gate is painted (plan 4a), then from that gate too.
+ * The building an expedition is entered from, by site id (shared/coast-expeditions.ts): its own
+ * painted gate (plan 4a). The sites that stood in before the gates were painted are ordinary again.
  */
 const EXPEDITION_AT: Readonly<Record<string, string>> = {
-    "saltstair-fort-107": "emptied-garrison", "saltstair-gate-107": "emptied-garrison",
-    "brackwater-counter-113": "relay-ford", "brackwater-gate-113": "relay-ford",
-    "briarwood-tracks-121": "antler-run", "briarwood-gate-121": "antler-run",
-    "whitecrown-tracks-131": "horned-rim-climb", "whitecrown-gate-131": "horned-rim-climb",
-    "hushcrown-tracks-147": "keelroot-descent", "hushcrown-gate-147": "keelroot-descent",
+    "saltstair-gate-107": "emptied-garrison",
+    "brackwater-gate-113": "relay-ford",
+    "briarwood-gate-121": "antler-run",
+    "whitecrown-gate-131": "horned-rim-climb",
+    "hushcrown-gate-147": "keelroot-descent",
     // The Warlord trials and the Throne (shared/coast-warlord-trials.ts), on the same engine.
-    "hushcrown-mine-143": "shattered-standard", "hushcrown-trial-143": "shattered-standard",
-    "hushcrown-shrine-141": "nameless-hunt", "hushcrown-trial-141": "nameless-hunt",
-    "hushcrown-fish-145": "black-covenant", "hushcrown-trial-145": "black-covenant",
-    "hushcrown-fort-150": "throne-of-exiles", "hushcrown-throne-150": "throne-of-exiles",
+    "hushcrown-trial-143": "shattered-standard",
+    "hushcrown-trial-141": "nameless-hunt",
+    "hushcrown-trial-145": "black-covenant",
+    "hushcrown-throne-150": "throne-of-exiles",
 };
 const entering = <p role="status">Entering…</p>;
 
@@ -644,7 +620,6 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             <p className="coast-world-eyebrow">{site.role}</p>
                             <h3>{site.name}</h3>
                             <p>{site.description}</p>
-                            {standInNote(site.id) && <p>{standInNote(site.id)}</p>}
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
                             {entryLocked && <p>{entryQuest ? `Complete ${entryQuest.title} to enter.` : "The breach opens after the first Crossing War quest."}</p>}

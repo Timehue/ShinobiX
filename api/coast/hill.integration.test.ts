@@ -96,6 +96,10 @@ test('a challenge is answered, starts ten minutes later and is scored from where
     assert.equal((again as { replayed: boolean }).replayed, true, 'a second harvest is the first one again');
     const save = await kv.get<{ character: { itemStacks?: Array<{ itemId: string; count?: number }>; inventory?: unknown[] } }>('save:rc1');
     assert.ok(JSON.stringify(save).includes(rules.HILL_DEPOSIT_ITEM));
+    // The save keeps only so many receipts. Once this one rolls off, the match row still refuses a second harvest.
+    const stored = await kv.get<{ _saveVersion: number; character: Record<string, unknown> }>('save:rc1');
+    await kv.set('save:rc1', { ...stored!, character: { ...stored!.character, serverSettlementReceipts: [] } });
+    assert.equal((await hill.harvestCoastHillDeposit('rc1', id, row.endedAt! + 3, ledge) as { code?: string }).code, 'already-harvested');
     assert.equal((await hill.harvestCoastHillDeposit('rc2', id, row.endedAt! + rules.HILL_DEPOSIT_WINDOW_MS + 1, ledge) as { code?: string }).code, 'lapsed');
 
     const view = await hill.coastHillView('rc1', row.endedAt! + 5);

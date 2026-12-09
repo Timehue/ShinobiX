@@ -66,6 +66,7 @@ test('the trials open on five stamps, each clear writes its title once, and thre
     assert.equal(save!.character.tideCoins, 5, 'a trial pays no Tide Coins');
     assert.deepEqual(save!.character.serverTitles, [trials.SHATTERED_STANDARD.title]);
     assert.deepEqual(save!.character.earnedTitles, [trials.SHATTERED_STANDARD.title]);
+    assert.deepEqual((save!.character as { coastBadges?: string[] }).coastBadges, [trials.SHATTERED_STANDARD.badge]);
 
     // A lost run records nothing.
     await payCoastExpMember({ ...(won('nameless-hunt', 'cexp-t3') as object), beaten: [] } as never, slug);
@@ -88,4 +89,44 @@ test('the trials open on five stamps, each clear writes its title once, and thre
     const live = { id: 'cexp-t7', expedition: 'black-covenant', status: 'active', stage: 'check1', endsAt: Date.now() + 60_000, spoils: 40, members: [], hpPct: {}, shop: {}, boons: [], favours: {}, beaten: [], recentRequests: [] } as never;
     const banked = applyCoastExpChoice(live, { kind: 'bank' }, 'req-bank-1', Date.now());
     assert.equal((banked as { code?: string }).code, 'trial-no-bank');
+});
+
+test('each Throne win is one Regalia pick, each Regalia is given once, and a sixth win gives nothing more', async () => {
+    const { kv } = await import('../_storage.js');
+    const { WARLORDS_REGALIA_IDS } = await import('../../shared/relics.js');
+    const slug = 'warlord-regalia';
+    await kv.set(`save:${slug}`, { _saveVersion: 1, character: { name: slug, displayName: slug, level: 100, inventory: [], serverTitles: [], earnedTitles: [] } });
+    const inventory = async () => (await kv.get<{ character: { inventory: string[] } }>(`save:${slug}`))!.character.inventory;
+
+    assert.equal((await warlord.claimWarlordRegalia(slug, WARLORDS_REGALIA_IDS[0]!) as { code?: string }).code, 'no-regalia-pick');
+    await warlord.recordWarlordTrialClear(slug, 'throne-of-exiles', 'throne-1');
+    await warlord.recordWarlordTrialClear(slug, 'throne-of-exiles', 'throne-1');
+    assert.equal((await warlord.coastWarlordView(slug)).regalia.picks, 1, 'one run counts once');
+    assert.equal((await warlord.claimWarlordRegalia(slug, 'not-a-regalia') as { code?: string }).code, 'invalid-regalia');
+
+    const fire = await warlord.claimWarlordRegalia(slug, 'warlords-regalia-fire');
+    assert.equal(fire.ok, true);
+    assert.deepEqual(await inventory(), ['warlords-regalia-fire']);
+    assert.equal((await warlord.claimWarlordRegalia(slug, 'warlords-regalia-fire') as { code?: string }).code, 'regalia-owned');
+    assert.equal((await warlord.claimWarlordRegalia(slug, 'warlords-regalia-water') as { code?: string }).code, 'no-regalia-pick');
+
+    // A later win (the clear is already recorded) still earns a pick, up to all five.
+    for (const run of ['throne-2', 'throne-3', 'throne-4', 'throne-5', 'throne-6']) await warlord.recordWarlordTrialClear(slug, 'throne-of-exiles', run);
+    assert.equal((await warlord.coastWarlordView(slug)).regalia.picks, 4, 'six wins choose all five and no more');
+    for (const id of WARLORDS_REGALIA_IDS.slice(1)) assert.equal((await warlord.claimWarlordRegalia(slug, id)).ok, true, id);
+    assert.deepEqual([...await inventory()].sort(), [...WARLORDS_REGALIA_IDS].sort());
+    const view = await warlord.coastWarlordView(slug);
+    assert.deepEqual([view.regalia.picks, view.regalia.choices.every(choice => choice.taken)], [0, true]);
+});
+
+test('a Regalia the save already holds is recorded, never given twice', async () => {
+    const { kv } = await import('../_storage.js');
+    const slug = 'warlord-regalia-held';
+    // A row write lost after the save write: the save holds it, the row does not.
+    await kv.set(`save:${slug}`, { _saveVersion: 1, character: { name: slug, displayName: slug, level: 100, inventory: ['warlords-regalia-wind'] } });
+    await warlord.recordWarlordTrialClear(slug, 'throne-of-exiles', 'held-1');
+    assert.equal((await warlord.claimWarlordRegalia(slug, 'warlords-regalia-wind')).ok, true);
+    const save = await kv.get<{ character: { inventory: string[] } }>(`save:${slug}`);
+    assert.deepEqual(save!.character.inventory, ['warlords-regalia-wind']);
+    assert.equal((await warlord.coastWarlordView(slug)).regalia.picks, 0);
 });

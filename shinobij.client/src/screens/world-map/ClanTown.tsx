@@ -5,6 +5,8 @@ import { ClanImageMark } from "../../components/Marks";
 import { DayNightSky } from "../../components/DayNightSky";
 import { SceneAmbience } from "../../components/SceneAmbience";
 import { fetchClanData } from "../../lib/clan-api";
+import { coastCrestArt } from "../../lib/coast-faction-art";
+import { COAST_FACTION_NAMES, type CoastFaction } from "../../../../shared/coast-factions";
 import { FACILITY_PRESENTATION, type FacilityId } from "../../lib/facility-presentation";
 import { VillageFacilityTile } from "../../components/VillageFacilityTile";
 import { coastMessage, coastPost, type Landing } from "./coast-service";
@@ -25,6 +27,8 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
     const [town, setTown] = useState<Town | null>(null);
     const [clan, setClan] = useState("");
     const [image, setImage] = useState("");
+    /** The coast faction the clan flies (api/coast/_banner.ts), shown as its crest on the town standard. */
+    const [faction, setFaction] = useState<CoastFaction | null>(null);
     const [error, setError] = useState("");
     const [attempt, retry] = useState(0);
     const [room, setRoom] = useState(false);
@@ -52,6 +56,11 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
                 setTown(state.landing);
                 const record = await fetchClanData(state.clan);
                 if (active) setImage(record?.image ?? "");
+                // The banner the clan flies is server-owned; the faction record reads it for this player's clan.
+                const faction = await fetch("/api/coast/faction", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerName: character.name, action: "state" }), signal: AbortSignal.timeout(12_000) })
+                    .then(response => response.json()).catch(() => null) as { banner?: { banner?: unknown } } | null;
+                const flown = faction?.banner?.banner;
+                if (active) setFaction(typeof flown === "string" && Object.hasOwn(COAST_FACTION_NAMES, flown) ? flown as CoastFaction : null);
             } catch (cause) { if (active) setError(coastMessage(cause)); }
         }
         void arrive();
@@ -88,7 +97,8 @@ export default function ClanTown({ character, sector, leave, open }: Props) {
             <div className="clan-town-map">
                 <div className="clan-town-paint" style={{ backgroundImage: "url(/coast-map/town/tier-" + town.tier + ".webp)" }}>
                     <DayNightSky className="amb-under" /><SceneAmbience className="amb-under" biome="forest" />
-                    <span className="clan-town-standard" aria-hidden="true">{mark}</span>
+                    <span className="clan-town-standard" aria-hidden="true">{mark}
+                        {faction && <img src={coastCrestArt(faction)} alt="" width={34} height={34} style={{ display: "block", width: "clamp(20px,3vw,34px)", height: "auto", marginTop: 3 }} />}</span>
                 </div>
                 <nav className="clan-town-tiles" aria-label="Town facilities">{town.town.map((id, index) => {
                     if (!Object.hasOwn(FACILITY_PRESENTATION, id)) return null;

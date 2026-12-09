@@ -33,7 +33,7 @@ const atHealth = (session: SoloPveSession, pct: number): SoloPveSession =>
 const said = (session: SoloPveSession, pattern: RegExp): string[] => session.log.filter(line => pattern.test(line));
 
 test('every coast boss fight seals its Hold and its forms together', () => {
-    assert.equal(entries.length, 23, 'twenty bosses and the three harder papers');
+    assert.equal(entries.length, 27, 'twenty bosses and the three harder papers, and The Folded Cut\'s three bosses and its harder route');
     for (const row of entries) {
         const session = coastBossSession(row, 'Taijutsu', false);
         assert.ok(session.bossHold && !session.bossHold.broken, `${row.fight.id}: the Hold stands`);

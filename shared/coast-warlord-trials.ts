@@ -31,8 +31,8 @@ export interface CoastWarlordRunDef extends CoastExpeditionDef {
     id: CoastWarlordRunId;
     /** The title its first clear writes to the title vault. */
     title: string;
-    /** The site the run is entered from until its own trial site is painted. */
-    standInSite: string;
+    /** The achievement its clear earns (shared/coast-quest-badges.json), painted in public/badges. */
+    badge: string;
 }
 
 const foe = (value: CoastExpeditionFoe) => value;
@@ -45,7 +45,7 @@ export const SHATTERED_STANDARD: CoastWarlordRunDef = {
     sector: 143,
     region: 5,
     gateSite: 'hushcrown-trial-143',
-    standInSite: 'hushcrown-mine-143',
+    badge: 'coast-trial-shattered-standard-v1',
     keeper: 'Hagino',
     routes: {
         intercept: {
@@ -78,7 +78,7 @@ export const SHATTERED_STANDARD: CoastWarlordRunDef = {
             foe({ key: 'muster-blades', name: 'Marshal\'s Blade', profile: 'builtin-ai-shadow-weaver', visual: 'nightblade', role: 'skirmisher', count: 2, hpPct: 95, statPct: 105, spoils: 35, situation: 'The marshal\'s own blades step forward.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'The Iron Marshal', profile: 'builtin-ai-ember-duelist', visual: 'warden', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Iron Marshal led an army off this coast once. He has kept its standard, and every man still under it.' }),
+    champion: foe({ key: 'champion', name: 'The Iron Marshal', profile: 'builtin-ai-ember-duelist', visual: 'coast-boss-shattered-standard', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Iron Marshal led an army off this coast once. He has kept its standard, and every man still under it.' }),
     freightEscort: OUTRIDER,
 };
 
@@ -89,7 +89,7 @@ export const NAMELESS_HUNT: CoastWarlordRunDef = {
     sector: 141,
     region: 5,
     gateSite: 'hushcrown-trial-141',
-    standInSite: 'hushcrown-shrine-141',
+    badge: 'coast-trial-nameless-hunt-v1',
     keeper: 'Hagino',
     routes: {
         intercept: {
@@ -122,7 +122,7 @@ export const NAMELESS_HUNT: CoastWarlordRunDef = {
             foe({ key: 'den-hounds', name: 'Fang\'s Hound Master', profile: 'builtin-ai-rogue-ninja', visual: 'ravager', role: 'bruiser', count: 2, hpPct: 95, statPct: 105, spoils: 35, situation: 'The hound masters loose everything they have.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'The Phantom Fang', profile: 'builtin-ai-shadow-weaver', visual: 'revenant', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Phantom Fang hunts whatever the bell names. Tonight it named you.' }),
+    champion: foe({ key: 'champion', name: 'The Phantom Fang', profile: 'builtin-ai-shadow-weaver', visual: 'coast-boss-nameless-hunt', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Phantom Fang hunts whatever the bell names. Tonight it named you.' }),
     freightEscort: OUTRIDER,
 };
 
@@ -133,7 +133,7 @@ export const BLACK_COVENANT: CoastWarlordRunDef = {
     sector: 145,
     region: 5,
     gateSite: 'hushcrown-trial-145',
-    standInSite: 'hushcrown-fish-145',
+    badge: 'coast-trial-black-covenant-v1',
     keeper: 'Hagino',
     routes: {
         intercept: {
@@ -166,7 +166,7 @@ export const BLACK_COVENANT: CoastWarlordRunDef = {
             foe({ key: 'sky-guard', name: 'Arbiter\'s Guard', profile: 'builtin-ai-ember-duelist', visual: 'blocker', role: 'vanguard', count: 2, hpPct: 95, statPct: 105, spoils: 35, situation: 'The arbiter\'s own guard bar the way.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'The Dusk Arbiter', profile: 'builtin-ai-frost-sealer', visual: 'stormcaller', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Dusk Arbiter judges every oath sworn at the pool. You have sworn none.' }),
+    champion: foe({ key: 'champion', name: 'The Dusk Arbiter', profile: 'builtin-ai-frost-sealer', visual: 'coast-boss-black-covenant', role: 'boss', count: 1, hpPct: 230, statPct: 120, spoils: 0, situation: 'The Dusk Arbiter judges every oath sworn at the pool. You have sworn none.' }),
     freightEscort: OUTRIDER,
 };
 
@@ -178,7 +178,7 @@ export const THRONE_OF_EXILES: CoastWarlordRunDef = {
     sector: 150,
     region: 5,
     gateSite: 'hushcrown-throne-150',
-    standInSite: 'hushcrown-fort-150',
+    badge: 'coast-throne-v1',
     keeper: 'Hagino',
     requiresQuest: { id: 'crossing-war-5', name: 'The Crossing War V' },
     routes: {
@@ -212,7 +212,7 @@ export const THRONE_OF_EXILES: CoastWarlordRunDef = {
             foe({ key: 'hall-champions', name: 'Warlord\'s Sworn', profile: 'builtin-ai-ember-duelist', visual: 'warden', role: 'vanguard', count: 2, hpPct: 100, statPct: 110, spoils: 35, situation: 'The warlord\'s sworn stand before the throne.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'The Warlord\'s Champion', profile: 'builtin-ai-ember-duelist', visual: 'warden', role: 'boss', count: 1, hpPct: 280, statPct: 125, spoils: 0, situation: 'The Warlord\'s Champion has sat in the throne so long that the exiles think he is the warlord. He means to keep it that way.' }),
+    champion: foe({ key: 'champion', name: 'The Warlord\'s Champion', profile: 'builtin-ai-ember-duelist', visual: 'coast-boss-throne-of-exiles', role: 'boss', count: 1, hpPct: 280, statPct: 125, spoils: 0, situation: 'The Warlord\'s Champion has sat in the throne so long that the exiles think he is the warlord. He means to keep it that way.' }),
     freightEscort: OUTRIDER,
 };
 

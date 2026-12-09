@@ -134,6 +134,10 @@ export const COAST_QUEST_CREDITS: Readonly<Record<string, CoastCredit>> = {
     'uncounted-1': { faction: 'nameless', amount: 50 },
     'uncounted-2': { faction: 'nameless', amount: 75 },
     'uncounted-3': { faction: 'nameless', amount: 100 },
+    // The Black Veil's own series (2026-12-08), on the same 50, 75, 100 as the other houses' series.
+    'folded-cut-1': { faction: 'veil', amount: 50 },
+    'folded-cut-2': { faction: 'veil', amount: 75 },
+    'folded-cut-3': { faction: 'veil', amount: 100 },
     'crossing-war-1': { faction: 'banner', amount: 50 },
     'crossing-war-2': { faction: 'banner', amount: 50 },
     'crossing-war-3': { faction: 'banner', amount: 50 },

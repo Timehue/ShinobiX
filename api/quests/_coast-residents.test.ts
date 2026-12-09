@@ -80,6 +80,7 @@ test('everyone stands on open ground beside their place: never a road, a doorway
         ...seen({}),
         ...seen({ active: { 'uncounted-3': { stage: stepOf('uncounted-3', 'cairn'), at: 1 } } }).filter(person => person.sector === 140),
         ...seen({ active: { 'crossing-war-4': { stage: stepOf('crossing-war-4', 'sentry'), at: 1 } } }).filter(person => person.sector === 137),
+        ...seen({ done: done('first-footing') }).filter(person => person.label.startsWith('Iwao')),
     ];
     assert.equal(everyone.length, COAST_RESIDENT_GROUPS.reduce((sum, group) => sum + group.people.length, 0), 'every sector has room for its whole group');
     const keepers = coastQuestPresence(deps as never, parseQuestLines({}), []).figures;
@@ -97,12 +98,23 @@ test('everyone stands on open ground beside their place: never a road, a doorway
             assert.ok(apart > 1, `${person.label} and ${other.label} do not stand side by side`);
         }
         // Near enough to their place to belong to it.
-        const group = COAST_RESIDENT_GROUPS.find(entry => entry.sector === person.sector)!;
+        const group = COAST_RESIDENT_GROUPS.find(entry => entry.sector === person.sector && entry.people.some(member => member.label === person.label))!;
         const site = coastSite(group.site(person.sector)!)!;
         assert.ok(Math.max(Math.abs((site.approach % 12) - (person.tile % 12)), Math.abs(Math.floor(site.approach / 12) - Math.floor(person.tile / 12))) <= 5, `${person.label} is near ${site.name}`);
     }
     assert.deepEqual(residentTiles(104, 'no-such-site', 3), []);
     assert.deepEqual(residentTiles(105, coastSite('hushcrown-counter-144')!.id, 3), [], 'a site in another sector places nobody');
+});
+
+test('Iwao keeps the Harbor Barracks once First Footing is finished, and not before', () => {
+    const iwao = (record: unknown) => seen(record).find(person => person.label.startsWith('Iwao'));
+    assert.equal(iwao({}), undefined, 'he still keeps the gate');
+    const there = iwao({ done: done('first-footing') })!;
+    assert.equal(there.sector, 104);
+    const barracks = coastSite('saltstair-hideout-104')!;
+    assert.ok(Math.max(Math.abs((barracks.approach % 12) - (there.tile % 12)), Math.abs(Math.floor(barracks.approach / 12) - Math.floor(there.tile / 12))) <= 5);
+    assert.match(there.say, /Broken Banner/);
+    assert.match(iwao({ done: done('first-footing', 'standing-record') })!.say, /My table’s inside/);
 });
 
 test('every figure wears a model the game has, with the painted face that goes with it', () => {

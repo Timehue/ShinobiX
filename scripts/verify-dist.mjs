@@ -295,7 +295,12 @@ const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsA
 // 2026-12-08. Owner approved measured growth on 2026-12-07. Saltstair: 603,921,765 to 623,085,302 B, ceiling 609,713,436 to 628,876,973 B.
 // 2026-12-08. Owner approved 2026-12-07. Painted edge assets measure 623,974,865 B including the existing coast, formerly 623,085,855 B. Ceiling 628,876,973 to 629,765,983 B.
 const coastReleaseMarginBytes = 5_660_861;
-const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes;
+// 2026-12-08 (owner: "now that you have the artwork needed can you finish to build"): the Coast
+// characters, bosses, crests, trial badges and Regalia (docs/coast-character-art-brief.md), 39 files
+// listed with size and hash in shinobij.client/art-source/coast-character-art.json, and the seven
+// broker goods icons in public/items/coast (128,606 B). Credit exactly the bytes delivered.
+const maxCoastCharacterArtBytes = 1_868_170 + 128_606;
+const maxOtherClientBytes = maxCoastCharacterArtBytes +maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

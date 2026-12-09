@@ -228,6 +228,8 @@ export function battlefieldAiSprite(
     if (portraitKey && Object.hasOwn(ORDINARY_PVE_SPRITES, portraitKey)) return ORDINARY_PVE_SPRITES[portraitKey];
     if (/^Tsukika\b/i.test(identity?.name ?? '') && (id === 'nightblade' || identity?.archetype === 'assassin')) return tsukikaSprite;
     if (/^Kagero\b/i.test(identity?.name ?? '')) return kageroSprite;
+    // The Coast expedition champions and Warlord trial bosses (docs/coast-character-art-brief.md).
+    if (id.startsWith("coast-boss-")) return `/coast/bosses/${id}-idle.webp`;
     return worldBossDefinitionForVisual(id)?.battleSprite
         || worldBossDefinitionForGuardVisual(id)?.battleSprite
         || BUNDLED_AI_BATTLE_SPRITES[id]

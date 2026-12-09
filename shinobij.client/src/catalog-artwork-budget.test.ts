@@ -103,7 +103,11 @@ test('badge art ships as WebP, never PNG', () => {
     // one for each coast quest achievement ("raise the badge limit and give codex the
     // handoff for achievements/art"): the eight delivered WebPs total 208,432 bytes.
     const COAST_QUEST_BADGE_BYTES = 208_432;
-    const budget = 4 * 1024 * 1024 + COAST_QUEST_BADGE_BYTES;
+    // 2026-12-08 (owner: "now that you have the artwork needed can you finish to build"):
+    // the three Warlord trial badges and the Throne's, as delivered, 100,948 bytes
+    // (shinobij.client/art-source/coast-character-art.json).
+    const COAST_TRIAL_BADGE_BYTES = 100_948;
+    const budget = 4 * 1024 * 1024 + COAST_QUEST_BADGE_BYTES + COAST_TRIAL_BADGE_BYTES;
     assert.ok(
         totalBytes <= budget,
         `badge art totals ${(totalBytes / 1048576).toFixed(2)} MB, over the ${(budget / 1048576).toFixed(2)} MB budget`,

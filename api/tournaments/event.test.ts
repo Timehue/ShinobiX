@@ -316,6 +316,11 @@ test('a coast bracket pays its champion, runner-up and faction once', async cont
     const again = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-1' });
     assert.ok(again.ok && again.replayed, 'the same request does not grant twice');
     assert.ok(JSON.stringify((await kv.get<any>(`save:${runnerUp.id}`))!.character).includes(good.itemId), 'the good is in the save');
+    // The save keeps only so many receipts. Once this one rolls off, the prize row still refuses the spent request.
+    const stored = (await kv.get<any>(`save:${runnerUp.id}`))!;
+    await kv.set(`save:${runnerUp.id}`, { ...stored, character: { ...stored.character, serverSettlementReceipts: [] } });
+    const rolledOff = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-1' });
+    assert.equal(!rolledOff.ok && rolledOff.code, 'already-claimed');
     const none = await prizes.claimCoastBracketPick({ slug: runnerUp.id, goodId: good.id, requestId: 'pick-request-2' });
     assert.equal(!none.ok && none.code, 'no-picks');
     const bogus = await prizes.claimCoastBracketPick({ slug: champion.id, goodId: 'not-a-good', requestId: 'pick-request-3' });

@@ -314,10 +314,13 @@ export async function harvestCoastHillDeposit(slug: string, idRaw: unknown, now 
     return withKvLock(coastHillKey(id), async () => {
         const out: { refused: Refusal | null } = { refused: null };
         const stop = (why: Refusal): PlayerSaveMutation<never> => { out.refused = why; return { ok: false, status: why.status, error: why.error }; };
+        const taken = (await readMatch(id))?.harvested.includes(slug) ?? false;
         const saved = await mutatePlayerSave<{ replayed: boolean }>(slug, ({ character }) => {
             const seen = inspectSettlementReceipt(character, receiptId, fingerprint);
             if (seen.status === 'replay') return { ok: true, character, write: false, value: { replayed: true } };
             if (seen.status !== 'fresh') return stop(refuse(409, 'request-conflict', 'The harvest receipt could not be read.'));
+            // The match row says it was taken, but the save's receipt has rolled off: never grant it twice.
+            if (taken) return stop(refuse(409, 'already-harvested', 'You already took this harvest.'));
             const granted = grantCoastBrokerItem(character, HILL_DEPOSIT_ITEM, HILL_DEPOSIT_COUNT);
             if (!granted.ok) return stop(refuse(granted.status, granted.errorCode, granted.error));
             const grew = inventoryGrowthBlock(character, granted.character);

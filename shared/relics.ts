@@ -1,4 +1,4 @@
-/** Canonical relic roster: 20 found in the world and 2 given by a quest. All bonuses are PvE-only percentages. */
+/** Canonical relic roster: 20 found in the world, 2 given by the coast finale and the 5 Warlord's Regalia. All bonuses are PvE-only percentages. */
 export const RELIC_OFFENSES = ['Ninjutsu', 'Taijutsu', 'Bukijutsu', 'Genjutsu'] as const;
 export const RELIC_ELEMENTS = ['Fire', 'Water', 'Wind', 'Earth', 'Lightning'] as const;
 export const PVE_SPECIALIST_FIELDS = [
@@ -66,7 +66,15 @@ export const RELIC_ROSTER: readonly RelicDef[] = [
     // quest line that ends in it is weeks long.
     relic('coast-quiet-crown-mantle', 'Quiet Crown Mantle', 95, 5, { pveDamagePercent: 9 }, { kind: 'quest', quest: 'the-unmoored' }, '/items/coast-mantle-v1.webp'),
     relic('coast-ridgewarden-bracer', 'Ridgewarden Bracer', 95, 5, { pveDamagePercent: 9 }, { kind: 'quest', quest: 'the-unmoored' }, '/items/coast-bracer-v1.webp'),
+    // The Warlord's Regalia (OWNER 2026-12-08): one for each element, +15% damage
+    // of that element against PvE enemies. Each Throne of Exiles win gives one the
+    // player does not own yet, of their choice (api/coast/_warlord.ts), so all five
+    // can be earned. Bound like the other quest relics: never traded or donated.
+    ...RELIC_ELEMENTS.map(element => relic(`warlords-regalia-${element.toLowerCase()}`, `Warlord's Regalia of ${element}`, 100, 6,
+        { [`pve${element}DamagePercent`]: 15 }, { kind: 'quest', quest: 'throne-of-exiles' }, `/items/warlords-regalia-${element.toLowerCase()}-v1.webp`)),
 ];
+/** The five Warlord's Regalia, one per element, in RELIC_ELEMENTS order. */
+export const WARLORDS_REGALIA_IDS: readonly string[] = RELIC_ELEMENTS.map(element => `warlords-regalia-${element.toLowerCase()}`);
 export const RELICS_BY_ID = new Map(RELIC_ROSTER.map(item => [item.id, item]));
 /**
  * True for a relic a quest line gives once. It is bound to whoever earned it:

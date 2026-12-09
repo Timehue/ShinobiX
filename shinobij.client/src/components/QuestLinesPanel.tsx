@@ -233,7 +233,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     return (
         <div className={`quest-lines quest-lines--${mode}`}>
             {mode === "journal" && list.marks > 0 && <p className="hint">Coast Record: <strong>{list.marks}</strong> {list.marks === 1 ? "mark" : "marks"}.</p>}
-            {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord playerName={playerName} level={list.coast.level} />}</Suspense>}
+            {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord playerName={playerName} level={list.coast.level} onVersionedCharacter={onVersionedCharacter} />}</Suspense>}
             {groups.map(({ title, rows }) => <section key={title} aria-label={title || undefined} className="quest-line-group">
                 {title && <h3>{title}</h3>}
                 {rows.map(line => {

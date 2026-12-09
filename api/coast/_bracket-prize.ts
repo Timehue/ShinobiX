@@ -144,6 +144,8 @@ export async function claimCoastBracketPick(input: { slug: string; goodId: unkno
             const seen = inspectSettlementReceipt(character, receiptId, fingerprint);
             if (seen.status === 'replay') return { ok: true, character, write: false, value: { replayed: true } };
             if (seen.status !== 'fresh') return stop(refuse(409, 'request-conflict', 'That request was already used for a different pick.'));
+            // The prize row says this request was spent, but the save's receipt has rolled off: never grant it twice.
+            if (already) return stop(refuse(409, 'already-claimed', 'That pick was already taken.'));
             const granted = grantCoastBrokerItem(character, good.itemId, good.count);
             if (!granted.ok) return stop(refuse(granted.status, granted.errorCode, granted.error));
             const grew = inventoryGrowthBlock(character, granted.character);

@@ -29,11 +29,13 @@ test('every trial foe fights with a kit the game has, keys are unique, and the m
     }
 });
 
-test('each is entered from a site in its sector now, and its own painted site once it lands', () => {
+test('every trial, the Throne and every expedition is entered only from its own painted site in its sector', () => {
     const coastWorld = readFileSync(resolve('shinobij.client/src/screens/world-map/CoastWorld.tsx'), 'utf8');
-    for (const def of Object.values(COAST_WARLORD_RUNS)) {
+    for (const def of [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)]) {
         const entries = [...coastWorld.matchAll(/"([a-z0-9-]+)": "([a-z0-9-]+)"/g)].filter((match) => match[2] === def.id).map((match) => match[1]!);
-        assert.ok(coastSitesInSector(def.sector).some((site) => site.id === def.standInSite), `${def.id}: ${def.standInSite} is in sector ${def.sector}`);
-        assert.deepEqual(entries.sort(), [def.gateSite, def.standInSite].sort(), def.id);
+        const gate = coastSitesInSector(def.sector).find((site) => site.id === def.gateSite);
+        assert.ok(gate, `${def.id}: ${def.gateSite} is in sector ${def.sector}`);
+        assert.ok(gate.sprite && gate.scene, `${def.id}: ${def.gateSite} is painted`);
+        assert.deepEqual(entries, [def.gateSite], def.id);
     }
 });

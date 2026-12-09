@@ -8,6 +8,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import type { Character } from "../../types/character";
 import { starterItemArtworkFor } from "../../data/starter-items";
 import { COAST_FACTION_NAMES, COAST_STANDING_RANKS, type CoastFaction } from "../../../../shared/coast-factions";
+import { coastBrokerPortrait } from "../../../../shared/coast-cast-portraits";
+import { COAST_TIDE_COIN_ART, coastCrestArt, coastGoodArt } from "../../lib/coast-faction-art";
 import "../../components/coast-records.css";
 
 const CoastWhistle = lazy(() => import("./CoastWhistle"));
@@ -49,7 +51,7 @@ const ask = (playerName: string, body: Record<string, unknown>) =>
 const newRequestId = () => `buy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 function Good({ good, children }: { good: Shelf; children: ReactNode }) {
-    const art = good.itemId ? starterItemArtworkFor(good.itemId) : "";
+    const art = (good.itemId ? starterItemArtworkFor(good.itemId) : "") || coastGoodArt(good.id);
     return <li className={art ? "has-art" : undefined}>
         {art && <img src={art} alt="" width={44} height={44} loading="lazy" />}
         <div>{children}</div>
@@ -65,6 +67,7 @@ export default function CoastBroker({ character, faction, commit, leave, sharedI
 }) {
     const playerName = character.name;
     const name = COAST_FACTION_NAMES[faction];
+    const portrait = coastBrokerPortrait(faction);
     const [view, setView] = useState<View | null>(null);
     const [brokers, setBrokers] = useState<Brokers | null>(null);
     /** Coast bracket prizes (api/coast/_bracket-prize.ts): free picks and the champion faction's restock. */
@@ -152,9 +155,14 @@ export default function CoastBroker({ character, faction, commit, leave, sharedI
     const carried = Object.entries(brokers.kept).filter(([id, count]) => count > 0 && KEPT_NAMES[id]);
 
     return <section className="coast-record-part" aria-label={`${name} broker`}>
-        <p className="coast-world-eyebrow">Broker</p>
-        <h3>{name}</h3>
-        <p>You hold <strong>{coins(brokers.tideCoins)}</strong> Tide Coins.</p>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 12 }}>
+            {portrait && <img src={portrait} alt="" width={107} height={160} style={{ flex: "none", objectFit: "contain" }} />}
+            <div>
+                <p className="coast-world-eyebrow">Broker</p>
+                <h3><img src={coastCrestArt(faction)} alt="" width={32} height={32} style={{ verticalAlign: "middle", marginRight: 8 }} />{name}</h3>
+            </div>
+        </div>
+        <p><img src={COAST_TIDE_COIN_ART} alt="" width={24} height={24} style={{ verticalAlign: "middle", marginRight: 6 }} />You hold <strong>{coins(brokers.tideCoins)}</strong> Tide Coins.</p>
         {standing && <p>Your standing here is {standing.rankName}, {coins(standing.standing)}{standing.next ? ` (${standing.next.name} at ${coins(standing.next.at)})` : ""}.</p>}
         {pledged ? <p>You are pledged to {name}.</p>
             : standing?.invited ? <>

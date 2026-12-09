@@ -8,7 +8,7 @@ import { buyCoastBrokerGood, listCoastBrokers } from './_broker-shop.js';
 import { readCoastBanner, setCoastBanner } from './_banner.js';
 import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
 import { blowCoastWhistle, coastWhistleView } from './_whistle.js';
-import { coastWarlordView } from './_warlord.js';
+import { claimWarlordRegalia, coastWarlordView } from './_warlord.js';
 import { claimCoastBracketPick, coastBracketPrizeView, useCoastBracketRestock } from './_bracket-prize.js';
 import { cleanCoastPledge } from '../../shared/coast-factions.js';
 
@@ -89,6 +89,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 character: result.character, _saveVersion: result._saveVersion, brokers: await listCoastBrokers(slug) });
         }
         if (action === 'warlord') return res.status(200).json({ ok: true, warlord: await coastWarlordView(slug) });
+        if (action === 'claim-regalia') {
+            const claimed = await claimWarlordRegalia(slug, String(input.regalia ?? ''));
+            if (!claimed.ok) return res.status(claimed.status).json({ ok: false, code: claimed.code, error: claimed.error });
+            return res.status(200).json({ ok: true, regalia: claimed.regalia, character: claimed.character, _saveVersion: claimed._saveVersion, warlord: await coastWarlordView(slug) });
+        }
         if (action === 'whistle') return res.status(200).json({ ok: true, whistle: await coastWhistleView(slug) });
         if (action === 'blow-whistle') {
             const result = await blowCoastWhistle({ slug, region: input.region, order: input.requestId });

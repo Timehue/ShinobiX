@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import type { CoastExpPartyState } from "../../lib/coast-expedition-api";
+import { COAST_RALLY_STANDARD_ART } from "../../lib/coast-faction-art";
 
 type Props = {
     /** The player's slug, as the server names the host and members. */
@@ -38,7 +39,7 @@ export default function CoastExpeditionParty({ me, state, busy, act }: Props) {
                 </div>
             </div>)}
             {rallies.map((call) => <div key={call.partyId}>
-                <p>{call.byName} planted a Rally Standard: {call.hostName}'s party ({call.members.length} of {call.max}).</p>
+                <p><img src={COAST_RALLY_STANDARD_ART} alt="" width={32} height={32} style={{ verticalAlign: "middle", marginRight: 6 }} />{call.byName} planted a Rally Standard: {call.hostName}'s party ({call.members.length} of {call.max}).</p>
                 <div className="coast-record-actions">
                     <button type="button" disabled={busy} onClick={() => act("answer", { partyId: call.partyId })}>Answer the rally</button>
                 </div>
@@ -71,9 +72,9 @@ export default function CoastExpeditionParty({ me, state, busy, act }: Props) {
             <button type="submit" disabled={busy || !target.trim()}>Invite</button>
         </form>}
         {party.rally
-            ? <p className="hint">{party.rally.byName} planted the Rally Standard. Broken Banner allies can join without an invitation while there is room.</p>
+            ? <p className="hint"><img src={COAST_RALLY_STANDARD_ART} alt="" width={32} height={32} style={{ verticalAlign: "middle", marginRight: 6 }} />{party.rally.byName} planted the Rally Standard. Broken Banner allies can join without an invitation while there is room.</p>
             : bannerPledged && party.members.length < party.max && <>
-                <p className="hint">Plant the Rally Standard and Broken Banner allies can join without an invitation. It needs your clan to fly the Broken Banner over a Fortified Dojo.</p>
+                <p className="hint"><img src={COAST_RALLY_STANDARD_ART} alt="" width={32} height={32} style={{ verticalAlign: "middle", marginRight: 6 }} />Plant the Rally Standard and Broken Banner allies can join without an invitation. It needs your clan to fly the Broken Banner over a Fortified Dojo.</p>
                 <div className="coast-record-actions"><button type="button" disabled={busy} onClick={() => act("rally", { partyId: party.id })}>Plant the Rally Standard</button></div>
             </>}
         <div className="coast-work-actions">

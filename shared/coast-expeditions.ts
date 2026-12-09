@@ -187,7 +187,7 @@ export const RELAY_FORD: CoastExpeditionDef = {
             foe({ key: 'ford-wardens', name: 'Ford Warden', profile: 'builtin-ai-rogue-ninja', visual: 'bandit', role: 'bruiser', count: 2, hpPct: 85, statPct: 95, spoils: 35, situation: 'The wardens hold the crossing.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'Sabaki of the Ford', profile: 'builtin-ai-shadow-weaver', visual: 'nightblade', role: 'skirmisher', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Sabaki keeps the ford for whoever pays. Today nobody has paid him to let you across.' }),
+    champion: foe({ key: 'champion', name: 'Sabaki of the Ford', profile: 'builtin-ai-shadow-weaver', visual: 'coast-boss-relay-ford', role: 'skirmisher', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Sabaki keeps the ford for whoever pays. Today nobody has paid him to let you across.' }),
     freightEscort: foe({ key: 'freight-escort', name: 'Watch Outrider', profile: 'builtin-ai-mist-sentinel', visual: 'archer', role: 'controller', count: 2, hpPct: 80, statPct: 90, spoils: 0, situation: 'Two Watch outriders ride the back road for anyone who would skip the checkpoint.' }),
 };
 
@@ -236,7 +236,7 @@ export const EMPTIED_GARRISON: CoastExpeditionDef = {
             foe({ key: 'keep-guard', name: 'Keep Guard', profile: 'builtin-ai-ember-duelist', visual: 'brute', role: 'bruiser', count: 2, hpPct: 85, statPct: 95, spoils: 35, situation: 'The keep guard bar the last door.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'Commander Tsurugi', profile: 'builtin-ai-ember-duelist', visual: 'warden', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Tsurugi held this garrison when the war emptied it. He has not stopped holding it.' }),
+    champion: foe({ key: 'champion', name: 'Commander Tsurugi', profile: 'builtin-ai-ember-duelist', visual: 'coast-boss-emptied-garrison', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Tsurugi held this garrison when the war emptied it. He has not stopped holding it.' }),
     freightEscort: foe({ key: 'freight-escort', name: 'Watch Outrider', profile: 'builtin-ai-mist-sentinel', visual: 'archer', role: 'controller', count: 2, hpPct: 80, statPct: 90, spoils: 0, situation: 'Two Watch outriders ride the back road for anyone who would skip the checkpoint.' }),
 };
 
@@ -279,7 +279,7 @@ export const ANTLER_RUN: CoastExpeditionDef = {
             foe({ key: 'wash-wardens', name: 'Wash Warden', profile: 'builtin-ai-mist-sentinel', visual: 'blocker', role: 'vanguard', count: 2, hpPct: 85, statPct: 95, spoils: 35, situation: 'The wardens hold the stones of the ford.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'Kojika the Stag Mask', profile: 'builtin-ai-rogue-ninja', visual: 'ravager', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Kojika wears the shrine\'s antlers as a crown and calls the whole forest his.' }),
+    champion: foe({ key: 'champion', name: 'Kojika the Stag Mask', profile: 'builtin-ai-rogue-ninja', visual: 'coast-boss-antler-run', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Kojika wears the shrine\'s antlers as a crown and calls the whole forest his.' }),
     freightEscort: foe({ key: 'freight-escort', name: 'Watch Outrider', profile: 'builtin-ai-mist-sentinel', visual: 'archer', role: 'controller', count: 2, hpPct: 80, statPct: 90, spoils: 0, situation: 'Two Watch outriders ride the back road for anyone who would skip the checkpoint.' }),
 };
 
@@ -322,7 +322,7 @@ export const HORNED_RIM_CLIMB: CoastExpeditionDef = {
             foe({ key: 'rim-guard', name: 'Horned Guard', profile: 'builtin-ai-ember-duelist', visual: 'brute', role: 'bruiser', count: 2, hpPct: 85, statPct: 95, spoils: 35, situation: 'The horned guard close the last of the pass.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'Iwakaze of the Rim', profile: 'builtin-ai-frost-sealer', visual: 'stormcaller', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Iwakaze charges a toll for the pass, and he has never let anyone pay it twice.' }),
+    champion: foe({ key: 'champion', name: 'Iwakaze of the Rim', profile: 'builtin-ai-frost-sealer', visual: 'coast-boss-horned-rim-climb', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Iwakaze charges a toll for the pass, and he has never let anyone pay it twice.' }),
     freightEscort: foe({ key: 'freight-escort', name: 'Watch Outrider', profile: 'builtin-ai-mist-sentinel', visual: 'archer', role: 'controller', count: 2, hpPct: 80, statPct: 90, spoils: 0, situation: 'Two Watch outriders ride the back road for anyone who would skip the checkpoint.' }),
 };
 
@@ -365,13 +365,19 @@ export const KEELROOT_DESCENT: CoastExpeditionDef = {
             foe({ key: 'saddle-guard', name: 'Keelroot Guard', profile: 'builtin-ai-ember-duelist', visual: 'blocker', role: 'vanguard', count: 2, hpPct: 85, statPct: 95, spoils: 35, situation: 'The guard holds the narrow ground of the saddle.' }),
         ] },
     ],
-    champion: foe({ key: 'champion', name: 'Mother Nekko', profile: 'builtin-ai-shadow-weaver', visual: 'revenant', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Mother Nekko has lived under the keelroot so long she says the tree answers her.' }),
+    champion: foe({ key: 'champion', name: 'Mother Nekko', profile: 'builtin-ai-shadow-weaver', visual: 'coast-boss-keelroot-descent', role: 'boss', count: 1, hpPct: 180, statPct: 110, spoils: 90, situation: 'Mother Nekko has lived under the keelroot so long she says the tree answers her.' }),
     freightEscort: foe({ key: 'freight-escort', name: 'Watch Outrider', profile: 'builtin-ai-mist-sentinel', visual: 'archer', role: 'controller', count: 2, hpPct: 80, statPct: 90, spoils: 0, situation: 'Two Watch outriders ride the back road for anyone who would skip the checkpoint.' }),
 };
 
-export const COAST_EXPEDITIONS: Readonly<Record<string, CoastExpeditionDef>> = Object.fromEntries(
-    [EMPTIED_GARRISON, RELAY_FORD, ANTLER_RUN, HORNED_RIM_CLIMB, KEELROOT_DESCENT].map((def) => [def.id, def]),
-);
+// A plain object, not a built one: the client imports only constants from this file,
+// and with no call here the bundler drops the whole table and its text from the client.
+export const COAST_EXPEDITIONS: Readonly<Record<string, CoastExpeditionDef>> = {
+    [EMPTIED_GARRISON.id]: EMPTIED_GARRISON,
+    [RELAY_FORD.id]: RELAY_FORD,
+    [ANTLER_RUN.id]: ANTLER_RUN,
+    [HORNED_RIM_CLIMB.id]: HORNED_RIM_CLIMB,
+    [KEELROOT_DESCENT.id]: KEELROOT_DESCENT,
+};
 
 /**
  * Where a run is. `route` and act I come first; a checkpoint follows each act;

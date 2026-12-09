@@ -4,6 +4,8 @@
  * posts the jobs, counts their progress and pays them; this only shows them.
  */
 import { useEffect, useRef, useState } from "react";
+import { coastCrestArt } from "../lib/coast-faction-art";
+import type { CoastFaction } from "../../../shared/coast-factions";
 import "./coast-records.css";
 
 type Faction = { id: string; name: string; standing: number; rankName: string; next: { name: string; at: number } | null; invited: boolean };
@@ -71,9 +73,10 @@ export default function CoastFactionRecord({ playerName }: { playerName: string 
         <h3>Faction standing</h3>
         <div className="mh-fetch-card quest-line-card coast-record-card">
             <ul className="coast-record-list">
-                {view.factions.map(f => <li key={f.id}>
-                    <strong>{f.name}</strong>: {f.rankName}, {coins(f.standing)}{f.next ? ` (${f.next.name} at ${coins(f.next.at)})` : ""}
-                    {view.pledge?.faction === f.id ? ". You are pledged to them." : f.invited ? ". They have invited you." : "."}
+                {view.factions.map(f => <li key={f.id} className="has-art">
+                    <img src={coastCrestArt(f.id as CoastFaction)} alt="" width={44} height={44} loading="lazy" />
+                    <div><strong>{f.name}</strong>: {f.rankName}, {coins(f.standing)}{f.next ? ` (${f.next.name} at ${coins(f.next.at)})` : ""}
+                    {view.pledge?.faction === f.id ? ". You are pledged to them." : f.invited ? ". They have invited you." : "."}</div>
                 </li>)}
             </ul>
             {banner && <>
