@@ -17,7 +17,8 @@
  * could say them, plain words, contractions, 55 words or fewer, no dash used
  * as a pause. A line that is not speech is what the shinobi sees.
  */
-import { coastExits, coastLayout, coastSite } from '../../shared/coast-world.js';
+import { coastExits, coastLayout, coastSite, coastSitesInSector } from '../../shared/coast-world.js';
+import { coastActorMask } from '../coast/_actor-mask.js';
 import type { QuestEngineDeps } from './_engine.js';
 import type { QuestLinesRecord } from './_record.js';
 
@@ -174,7 +175,7 @@ export function residentTiles(sector: number, siteId: string, count: number, tak
     const col = (tile: number) => tile % GRID, row = (tile: number) => Math.floor(tile / GRID);
     const reach = (tile: number) => Math.max(Math.abs(col(tile) - col(site.approach)), Math.abs(row(tile) - row(site.approach)));
     const open: number[] = [];
-    layout.mask.forEach((cells, y) => [...cells].forEach((cell, x) => {
+    coastActorMask(sector).forEach((cells, y) => [...cells].forEach((cell, x) => {
         const tile = y * GRID + x;
         if (cell === '.' && !blocked.has(tile)) open.push(tile);
     }));

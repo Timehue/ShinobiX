@@ -177,7 +177,13 @@ const maxCoastFloorArtBytes = 10_941_908;
 // Owner approved 2026-12-07. Brackwater native crossings move this measured ledger from 77,425,756 B to 92,124,316 B.
 // Owner approved 2026-12-07. Saltstair native crossings move this measured ledger from 92,124,316 B to 111,325,186 B.
 // 2026-12-08. Owner approved 2026-12-07. Hushcrown painted edges take the measured ledger from 111,325,186 to 112,218,774 B.
-const maxCoastSiteArtBytes = 112_218_774;
+// 2026-12-08. Registered prop pieces add 121,940 B to the measured Coast art ledger.
+// 2026-12-08. Briarwood foregrounds add 857,884 B, from 112,340,714 to 113,198,598 B.
+// 2026-12-08. Sectors 101–110 add 265,290 B of painted foregrounds (113,198,598 to 113,463,888 B).
+// 2026-12-08. Sectors 111–120 add 308,000 B of painted foregrounds (113,463,888 to 113,771,888 B).
+// 2026-12-08. Sectors 131–140 add 111,988 B of painted foregrounds (113,771,888 to 113,883,876 B).
+// 2026-12-08. Sectors 141–150 add 1,258,962 B of painted foregrounds (113,883,876 to 115,142,838 B).
+const maxCoastSiteArtBytes = 115_142_838;
 // Four approved Stair Houses paintings, including the versioned floor.
 // 2026-12-08. Owner approved 2026-12-07. The admitted Stair Houses sector floor takes settlement art from 626,550 B to 626,130 B.
 const maxCoastSettlementArtBytes = 626_130;

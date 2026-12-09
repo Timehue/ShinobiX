@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coastWalkSpace } from '../../../api/_coast-walk-space';
+import coastBorders from '../../../shared/coast-border-bands.json';
 import { CONTINUOUS_WORLD_SPACE } from '../../../shared/continuous-world-layout';
 import { buildWorldNavigation } from '../../../shared/continuous-world-navigation';
 import { approachPaintings } from './world-approach-paintings';
@@ -13,16 +14,24 @@ test('Hollow Temple timber deck covers the crossing on the lower approach', () =
     assert.ok(worldRoadCrossings(roads).some(c => c.horizontal && c.x === painting.x + 1 && c.y === painting.y));
 });
 
-for (const [space, name, x, y, exits] of [
-    [CONTINUOUS_WORLD_SPACE, 'obsidian-drill-approach', 263.5, 38.5, [[-4, 0], [0, 4]]],
-    [coastWalkSpace, 'low-water-quay', 274.5, 323.5, [[-4, 1], [0, -4]]],
-] as const) {
-    test(name + ' lines up with both walking lanes and keeps the eastern bank closed', () => {
-        assert.deepEqual(approachPaintings(space.roads).find(p => p.name === name), { name, x, y });
-        const { terrain } = buildWorldNavigation(space);
-        for (const [dx, dy] of [[0, 0], ...exits]) {
-            assert.ok(terrain.kind(Math.floor(x + dx), Math.floor(y + dy)), 'painted lane must be traversable');
-        }
-        assert.equal(terrain.kind(Math.floor(x + 3), Math.floor(y)), 0);
-    });
-}
+test('obsidian-drill-approach lines up with both walking lanes and keeps the eastern bank closed', () => {
+    const name = 'obsidian-drill-approach';
+    assert.deepEqual(approachPaintings(CONTINUOUS_WORLD_SPACE.roads).find(p => p.name === name),
+        { name, x: 263.5, y: 38.5 });
+    const { terrain } = buildWorldNavigation(CONTINUOUS_WORLD_SPACE);
+    for (const [x, y] of [[263, 38], [259, 38], [263, 42]]) {
+        assert.ok(terrain.kind(x, y), 'painted lane must be traversable');
+    }
+    assert.equal(terrain.kind(266, 38), 0);
+});
+
+test('the painted 112–116 crossing opens both lanes and the meadow up to the eastern rock', () => {
+    // A registered border painting replaces the original Low-Water Quay approach.
+    assert.ok(coastBorders.exits.includes('112:south:116'));
+    const { terrain } = buildWorldNavigation(coastWalkSpace);
+    for (const [x, y] of [[274, 323], [270, 324], [274, 319]]) {
+        assert.ok(terrain.kind(x, y), 'painted lane must be traversable');
+    }
+    assert.equal(terrain.kind(277, 323), 1, 'grass and wildflowers are open ground');
+    assert.equal(terrain.kind(279, 323), 0, 'the rock at the eastern edge blocks movement');
+});

@@ -133,7 +133,9 @@ test('the Stair Houses occupy their painted terrace and open onto the southern l
     const houses = layout.sites['saltstair-houses-105'];
     assert.deepEqual(houses.footprint, [2, 5, 4]);
     const [x, y, size] = houses.footprint;
-    for (const row of layout.mask.slice(y, y + size)) {
+    // The rear row runs along the back of the terrace, underneath the upper roofline.
+    assert.equal(layout.mask[y].slice(x, x + size), '.'.repeat(size));
+    for (const row of layout.mask.slice(y + 1, y + size)) {
         assert.equal(row.slice(x, x + size), 'B'.repeat(size));
     }
     assert.equal(houses.approach, 111);

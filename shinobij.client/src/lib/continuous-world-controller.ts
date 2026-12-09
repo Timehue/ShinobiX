@@ -1,3 +1,4 @@
+import { worldFootOrder } from './world-foot-order';
 import { createWorldWalker } from '../../../shared/continuous-world-navigation';
 import type { WorldPoint } from '../../../shared/continuous-world-space';
 import { createFishingCameraLimit } from './world-fishing-camera';
@@ -37,6 +38,7 @@ export const STALE_WORLD_STATUS = 'The world map was updated. Reload to keep exp
 const staleReply = (reply: WorldMovementReply, version: string) => Boolean(reply.worldPosition && reply.worldPosition.layoutVersion !== version);
 const directions = MOVEMENT_KEYS;
 export async function mountContinuousWorld(host: Host) {
+    const { chunk, marker } = host;
     // One round trip: the server adopts its own cursor for this player and answers with it.
     const asked = worldAdoptRequest(host.signal);
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
@@ -47,10 +49,16 @@ export async function mountContinuousWorld(host: Host) {
     const place = (view: ReturnType<typeof renderer.draw>, at: WorldPoint, moving = false, gait?: 'walk' | 'run') => {
         const size = view.tilePx * 12;
         host.onFigure?.(at.x * view.tilePx, at.y * view.tilePx, size, moving, gait);
-        host.chunk.style.width = host.chunk.style.height = `${size}px`;
-        host.chunk.style.setProperty('--world-tile-px', `${view.tilePx}px`);
-        host.chunk.style.transform = `translate3d(${view.x}px,${view.y}px,0)`;
-        host.marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
+        chunk.style.width = chunk.style.height = `${size}px`;
+        chunk.style.setProperty('--world-tile-px', `${view.tilePx}px`);
+        chunk.style.transform = `translate3d(${view.x}px,${view.y}px,0)`;
+        if (host.space) {
+            const feet = (at.y - view.chunk.y) / 12;
+            marker.style.left = (at.x - view.chunk.x) * view.tilePx + 'px';
+            marker.style.top = feet * size + 'px';
+            marker.style.zIndex = chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '';
+        }
+        marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
     };
     // The arrival tile's ground is on screen while the server's position is on its way (one
     // round trip), instead of an empty canvas. Nothing moves or sends until it answers.
@@ -64,7 +72,7 @@ export async function mountContinuousWorld(host: Host) {
             // The saved zoom is already on a step; the renderer holds it inside this view's range.
             place(renderer.draw(at, host.provisional!.sector, zoomWanted), at);
             // The player stands on the arrival tile from the first frame (the busy world otherwise hides them).
-            host.marker.style.visibility = 'visible';
+            marker.style.visibility = 'visible';
         }
         preview = requestAnimationFrame(previewFrame);
     };
@@ -83,7 +91,7 @@ export async function mountContinuousWorld(host: Host) {
         initialPosition = read;
     } catch (error) {
         renderer.dispose();
-        host.marker.style.visibility = '';
+        marker.style.visibility = '';
         throw error;
     } finally {
         cancelAnimationFrame(preview);
@@ -119,11 +127,11 @@ export async function mountContinuousWorld(host: Host) {
     // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
     let shift = [0, 0];
     const leanTargets = (across: number, down: number) => {
-        const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
+        const me = marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
         const near = (b: LeanBox, d: number) => b[0] < d && b[2] > -d && b[1] < d && b[3] > -d;
         const spots: LeanBox[] = [], speakers: LeanBox[] = [], landmarks: LeanBox[] = [], residents: LeanBox[] = [];
-        for (const figure of host.chunk.querySelectorAll<HTMLElement>('.sector-wanderer-figure')) {
+        for (const figure of chunk.querySelectorAll<HTMLElement>('.sector-wanderer-figure')) {
             const r = figure.getBoundingClientRect(), bubble = figure.querySelector<HTMLElement>('.sector-wanderer-bubble'), half = (bubble?.offsetWidth ?? 0) / 2;
             if (!r.width || figure.style.visibility === 'hidden') continue;
             if (bubble) { const b = box(r, r.top - bubble.offsetHeight - 10, Math.min(r.left, r.x + r.width / 2 - half), Math.max(r.right, r.x + r.width / 2 + half)); if (near(b, 4.5)) speakers.push(b); }
@@ -131,8 +139,8 @@ export async function mountContinuousWorld(host: Host) {
         }
         // A work point or gathering node beside the player is what they are about to use: it comes first,
         // whole, ahead of anyone talking. A landmark at hand comes after the speaker.
-        for (const mark of host.chunk.querySelectorAll('.sector-life-point, .resource-world-node')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) spots.push(b); }
-        for (const mark of host.chunk.querySelectorAll('[data-footprint]')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) landmarks.push(b); }
+        for (const mark of chunk.querySelectorAll('.sector-life-point, .resource-world-node')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) spots.push(b); }
+        for (const mark of chunk.querySelectorAll('[data-footprint]')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) landmarks.push(b); }
         residents.sort((a, b) => Math.hypot(a[0] + a[2], a[1] + a[3]) - Math.hypot(b[0] + b[2], b[1] + b[3]));
         const goal = across >= 12 ? [0, 0] : cameraLean([...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)], across, down);
         if (!host.space) return goal;
@@ -140,7 +148,7 @@ export async function mountContinuousWorld(host: Host) {
         // Keep the roof plate of a visible coast entrance in frame. The nearer
         // doorway takes priority when two names and the player cannot fit together.
         const doors = [];
-        for (const plate of host.chunk.querySelectorAll('.coast-door-label')) {
+        for (const plate of chunk.querySelectorAll('.coast-door-label')) {
             const door = box(plate.parentElement!.getBoundingClientRect());
             if (door[2] < goal[0] - across / 2 || door[0] > goal[0] + across / 2 ||
                 door[3] < goal[1] - down / 2 || door[1] > goal[1] + down / 2) continue;
@@ -227,7 +235,7 @@ export async function mountContinuousWorld(host: Host) {
         });
         adopted = await send(true);
     }
-    if (!adopted || host.signal.aborted) { renderer.dispose(); host.marker.style.visibility = ''; }
+    if (!adopted || host.signal.aborted) { renderer.dispose(); marker.style.visibility = ''; }
     if (!adopted) throw new Error('World presence is not ready. Try again.');
     if (host.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const chooseDestination = (destination: string, arrived?: () => void) => {
@@ -328,7 +336,7 @@ export async function mountContinuousWorld(host: Host) {
     // The terrain and everything painted on it: a pinch or a scroll there zooms, even over a
     // landmark, a resident or a peer. The HUD (its scrolling journal included) keeps its own gestures.
     const surface = scene ?? host.canvas;
-    const onWorld = (target: EventTarget | null) => target === host.canvas || host.chunk.contains(target as Node) || host.marker.contains(target as Node);
+    const onWorld = (target: EventTarget | null) => target === host.canvas || chunk.contains(target as Node) || marker.contains(target as Node);
     // A pinch that ends on a landmark button must not also press it.
     let swallowClicksUntil = 0;
     const click = (event: MouseEvent) => { if (performance.now() < swallowClicksUntil) { event.preventDefault(); event.stopPropagation(); } };
@@ -555,11 +563,11 @@ export async function mountContinuousWorld(host: Host) {
         place(view, walker.position, walker.travelled > before, figureGait);
         host.onPosition?.(sector, walker.position.x - view.chunk.x - .5, walker.position.y - view.chunk.y - .5);
         const under = view.crossings.some(c => walker.node.road === c.under && Math.abs(walker.position.x - c.x) < .7 && Math.abs(walker.position.y - c.y) < .7);
-        host.marker.classList.toggle('is-walking', walker.moving && !blocked);
+        marker.classList.toggle('is-walking', walker.moving && !blocked);
         const shown = [`${-shift[0] * tilePx}px ${-shift[1] * tilePx}px`, under ? '.25' : '1', walker.position.x, walker.position.y, sector, renderer.imageCount];
         if (shown.join() !== lastShown) {
             lastShown = shown.join();
-            [host.marker.style.translate, host.marker.style.opacity] = shown as string[];
+            [marker.style.translate, marker.style.opacity] = shown as string[];
             const data = host.canvas.dataset;
             [data.worldX, data.worldY, data.worldSector, data.decodedMaps] = shown.slice(2).map(String);
         }

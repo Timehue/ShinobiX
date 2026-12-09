@@ -161,6 +161,7 @@ export async function questSiteGather(body: { action: "start" | "resolve"; reque
     }
 }
 export type CoastSector = {
+    actorMask?: readonly string[];
     foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     resources?: import('../../../shared/coast-resource-nodes').CoastResourceNode[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
 export type CoastWorld = {

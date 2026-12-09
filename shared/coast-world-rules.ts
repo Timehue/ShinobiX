@@ -8,7 +8,12 @@
 import { COAST_SECTOR_IDS, coastRegionOf, isCoastSector } from './world-maps.js';
 
 export type CoastDirection = 'north' | 'south' | 'east' | 'west';
-export type CoastForegroundCrop = { image: string; left: number; top: number; width: number; feet: number };
+export type CoastPropPiece = { image: string; left: number; top: number; width: number; feet: number; sortActors?: boolean };
+export type CoastForegroundCrop = CoastPropPiece & { pieces?: readonly CoastPropPiece[] };
+/** The parent rectangle still locates the roof plate when a landmark has several foot lines. */
+export function coastPropPieces(crops: readonly CoastForegroundCrop[]) {
+    return crops.flatMap(crop => crop.pieces ?? [crop]);
+}
 
 export interface CoastExit {
     /** `<sector>:<direction>:<destination>`, the same form home exits use. */
@@ -92,6 +97,7 @@ export interface CoastWorldData {
     /** Present only for sectors whose floor has been painted and admitted. */
     layouts: Record<string, CoastLayout>;
     space: {
+        marginGround?: number[][];
         chunks: { sector: number; x: number; y: number; size: number }[];
         roads: { a: string; b: string; points: { x: number; y: number }[]; length: number }[];
     };
@@ -240,6 +246,15 @@ export function coastWorldProblems(data: CoastWorldData): string[] {
     }
 
     // Walk space: one chunk per sector, one corridor per road.
+    let previousY = -Infinity;
+    for (const row of data.space.marginGround ?? []) {
+        const [y, ...spans] = row;
+        if (!row.every(Number.isSafeInteger) || y <= previousY || !spans.length || spans.length % 2
+            || spans.some((x, i) => i > 0 && x <= spans[i - 1])) {
+            problems.push(`invalid painted margin spans at row ${y}`);
+        }
+        previousY = y;
+    }
     if (data.space.chunks.length !== COAST_SECTOR_IDS.length) problems.push(`walk space has ${data.space.chunks.length} chunks, expected 50`);
     if (data.space.roads.length !== data.roads.length) problems.push(`walk space has ${data.space.roads.length} corridors for ${data.roads.length} roads`);
     for (const corridor of data.space.roads) {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Character } from "../../types/character";
 import type { WeatherType } from "../../types/core";
 
-export type Patrol = { id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean };
+export type Patrol = { round?: number[]; id: string; name: string; model: string; level: number; tile: number; beast: boolean; beaten: boolean };
 export type Patrols = { sector: number; patrols: Patrol[] };
 export type CoastLand = {
     sector: number; name: string;

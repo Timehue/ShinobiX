@@ -46,6 +46,17 @@ test('every open coast sector has exactly one admitted floor painting', () => {
     assert.deepEqual(Object.keys(manifest.floors).map(Number).sort((a, b) => a - b), [...OPEN_COAST_SECTOR_IDS]);
 });
 
+test('the rear of the Stair Houses is screened by registered roof pieces', () => {
+    const houses = COAST_WORLD.layouts['105'].sites['saltstair-houses-105'];
+    const roof = manifest.floors['105'].foreground?.find(crop => crop.image === '/coast-map/' + houses.sprite);
+    const pieces = roof?.pieces ?? [];
+    assert.ok(pieces.length >= 2);
+    for (const piece of pieces) {
+        assert.equal(piece.sortActors, true);
+        assert.ok(manifest.files[piece.image.slice('/coast-map/'.length)]);
+    }
+});
+
 test('authored terrain samples use open ground clear of walk-behind paintings', () => {
     for (const [id, floor] of Object.entries(manifest.floors)) {
         for (const tile of floor.groundSamples ?? []) {
@@ -150,7 +161,7 @@ test('each file on disk is the one that was admitted, within its size limit', ()
     }
     assert.equal(floorTotal, manifest.floorBytes);
 
-    const limits: Record<string, number> = { approaches: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
+    const limits: Record<string, number> = { approaches: 128_000, foreground: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
     let siteTotal = 0;
     for (const [path, entry] of Object.entries(manifest.files)) {
         const kind = path.split('/').at(-2) ?? '';
