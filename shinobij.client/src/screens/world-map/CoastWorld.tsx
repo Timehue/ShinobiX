@@ -30,7 +30,6 @@ import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps
 import { COAST_HIDEOUT_SITES, coastFactionAtSite } from "../../../../shared/coast-factions";
 import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
 import { HILLS } from "../../../../shared/coast-hill";
-import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from "../../../../shared/coast-rematch-depots";
 import { coastPropPieces, isCoastActivitySite } from "../../../../shared/coast-world-rules";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
 import { visiblePoll } from "../../lib/poll";
@@ -417,10 +416,6 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     </Suspense>;
     // Built once per CoastWorld render: a tile change re-renders the sector view, not these.
     const overlay = <>
-        {quests?.coast.rematchSector === sector && COAST_REMATCH_DEPOT_TILES[sector]?.map((tile, index) => (
-            <img key={tile} className="coast-depot-plate" src={ART + COAST_REMATCH_DEPOT_ART} alt={`Rematch depot ${index + 1}`}
-                draggable={false} style={footprintStyle(tile % 12, Math.floor(tile / 12), 1)} />
-        ))}
         {!site && <CoastWatch key={sector} sector={sector} inspect={setStatus} />}
         {layout.exits.map(({ id, tile, direction, destinationSector, destinationTile }) => {
             const destination = world.sectors[destinationSector];
@@ -626,7 +621,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             {!!site.floors?.length && <button type="button" disabled={entryLocked} onClick={() => setView("room")}>{roomLabel(site)}</button>}
                             {isPlot(site.id) && clanPanel}
                             {site.id === "saltstair-plot-108" && <button type="button" onClick={() => setView("plans")}>View building plans</button>}
-                            {EXPEDITION_AT[site.id] && <button type="button" onClick={() => setView("expedition")}>Set out on an expedition</button>}
+                            {EXPEDITION_AT[site.id] && <button type="button" disabled={entryLocked} onClick={() => setView("expedition")}>Set out on an expedition</button>}
                             {brokerAt(site.id) && <button type="button" onClick={() => setView("broker")}>Speak with the broker</button>}
                             {tideRunSectorAt(site.id) !== undefined && <button type="button" onClick={() => setView("tide")}>{isTideSite(site.id) ?"The Tide Run" : "The Tide Run: a raided chest"}</button>}
                             {isHill(site.id) && <button type="button" onClick={() => setView("hill")}>King of the Hill</button>}
