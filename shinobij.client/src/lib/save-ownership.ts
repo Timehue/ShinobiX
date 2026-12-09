@@ -37,7 +37,7 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     'customTitle', 'profession', 'professionRank', 'professionXp', 'professionRespecUsed',
     // Wallet & currencies
     'ryo', 'bankRyo', 'lastBankInterestAt', 'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms',
-    'boneCharmClaimDays', 'petTrainingDustBoosts', 'storyTitle', 'academyIncidentSeen', 'academySectorVisited', 'academyFieldSeal',
+    'boneCharmClaimDays', 'petTrainingDustBoosts', 'storyTitle', 'academyIncidentSeen', 'academySectorVisited', 'academyFieldSeal', 'academyAmbushCleared',
     'auraStones', 'auraDust', 'mythicSeals', 'hollowShards', 'tideCoins',
     // Coast of Exiles faction standing and pledge (server-owned).
     'coastStanding', 'coastPledge', 'coastGoods',

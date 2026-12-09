@@ -52,8 +52,9 @@ export function chooseStarterPet(character: Record<string, unknown>, rawPet: unk
             pets: [pet],
             activePetId: pet.id,
             // The current cinematic has a companion-introduction pass after
-            // the summon. The legacy picker still advances straight to training.
-            onboardingStep: onboardingStep === 'starter' ? 'training' : 'companionIntro',
+            // the summon. The legacy picker skips it and goes straight to the
+            // first coach beat (starter gear, then the first fight).
+            onboardingStep: onboardingStep === 'starter' ? 'inventory' : 'companionIntro',
             starterPetClaimed: true,
         },
     };

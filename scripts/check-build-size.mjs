@@ -1778,6 +1778,20 @@ const CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES = CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTE
 // Merged with main 2026-12-05 (Tempest Crown through the clan chain): the same five
 // owner-approved terms now stack on CLAN_MAIN_MERGE, the last step main landed.
 const CATACOMBS_JS_CSS_FAIL_BYTES = CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES + 20 * 1024 + 12 * 1024 + 2 * 1024 + 1024 + 10_000;
+// 2026-12-07 INTRO FILM: the opening cutscene rewrite (docs/intro-cutscene-plan.md), with
+// clearer story lines, a painted "taken" shot per village and a "hold" shot. After a CSS trim
+// the local build read 10,117,126 B, 1,163 B over. The owner said "dont worry about size for
+// this we need it to open up and hook players". Allow 4 KiB, which leaves room for the
+// production image's ~2 KB of VITE_* env. The startup gzip gate is unchanged. Revert to drop it.
+// Same day, same opening: the owner's Crystal Bear ambush on the first trip out ("a 1v1 pet
+// battle that the player cannot lose", AcademyAmbush + its coaching bubble) read 10,125,171 B,
+// 5,112 B over. It loads lazily, so it costs no startup bytes. Allow 8 KiB more.
+// 2026-12-08: merged with main after #216 (pet capture + crisis popup) the build read
+// 10,130,318 B, 2,067 B over, because the 8 KiB was sized against the older base. CI then
+// read 10,132,808 B and the production image 10,132,929 B: the VITE_* env adds ~2.5 KB that
+// a local build does not show. The ambush allowance becomes 14 KiB, leaving ~1.4 KB in the
+// production image, still under the owner's ruling for the opening.
+const INTRO_FILM_JS_CSS_FAIL_BYTES = CATACOMBS_JS_CSS_FAIL_BYTES + 4 * 1024 + 14 * 1024;
 // 2026-12-06 COAST OF EXILES PHASE 1 (docs/coast-of-exiles-plan.md): the Relay Ford
 // expedition screen (screens/world-map/CoastExpedition.tsx, a lazy chunk of about 7.5 KB,
 // 2 KB of it the shared fight screen's dependency list) and its entry in the coast site
@@ -1785,7 +1799,8 @@ const CATACOMBS_JS_CSS_FAIL_BYTES = CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES + 20 * 102
 // was cut. CI has read up to 5.1 KB above a local build, so the step is 8 KiB. Nothing
 // reaches the startup graph. The owner said "you can raise if there's nothing left to
 // trim" (COAST_EXILES_PHASE_1). Revert to drop it.
-const COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES = CATACOMBS_JS_CSS_FAIL_BYTES + 8 * 1024;
+// Merged 2026-12-08 after the intro film: the coast steps stack on that allowance.
+const COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES = INTRO_FILM_JS_CSS_FAIL_BYTES + 8 * 1024;
 // 2026-12-07 COAST OF EXILES, THE REST (docs/coast-of-exiles-plan.md): the faction
 // brokers, faction jobs and standing record, the Tide Run, King of the Hill, the rematch
 // depots, the Tracked Whistle, the Warlord trials record and the expedition ready room.
@@ -1806,8 +1821,8 @@ const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(
     KEEPER_PATH_MODE_JS_CSS_FAIL_BYTES, TEMPEST_CROWN_JS_CSS_FAIL_BYTES, FIRST_SESSION_JS_CSS_FAIL_BYTES,
     ELEMENTAL_DUNGEONS_JS_CSS_FAIL_BYTES, HOLLOW_GATE_DEPTH_JS_CSS_FAIL_BYTES,
     CLAN_OBJECTIVES_JS_CSS_FAIL_BYTES, CLAN_PHASE_3_JS_CSS_FAIL_BYTES, CLAN_BEAST_MAP_JS_CSS_FAIL_BYTES, CLAN_SPIRITS_JS_CSS_FAIL_BYTES, CLAN_OBJECTIVE_FIXES_JS_CSS_FAIL_BYTES,
-    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES, CATACOMBS_JS_CSS_FAIL_BYTES, COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES,
-    COAST_EXILES_FULL_JS_CSS_FAIL_BYTES,
+    CLAN_OBJECTIVE_TIE_IN_JS_CSS_FAIL_BYTES, CLAN_MAIN_MERGE_JS_CSS_FAIL_BYTES, CATACOMBS_JS_CSS_FAIL_BYTES, INTRO_FILM_JS_CSS_FAIL_BYTES,
+    COAST_EXILES_PHASE_1_JS_CSS_FAIL_BYTES, COAST_EXILES_FULL_JS_CSS_FAIL_BYTES,
 ) - HEADROOM_PASS_TRIM_BYTES;
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);

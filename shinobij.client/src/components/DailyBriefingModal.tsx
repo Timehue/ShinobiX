@@ -30,6 +30,8 @@ import { claimDailyLoginOutcome, type DailyLoginResult, type DailyLoginCommitFac
 import { fetchAnnouncements, fetchEras, fetchLegacyStatus, useLegacyAvailability, type AnnouncementView, type EraView } from "../lib/legacy";
 import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
 import { briefingWarPriorities, worldReport } from "../lib/daily-briefing";
+import { subscribeLiveCrisisFeed } from "../lib/live-crisis-feed";
+import { activeWorldCrises, type ActiveWorldCrisis } from "../lib/world-crisis-herald";
 import { dailyLoginRyo, loginShardsForClaimDay, STREAK_EARLY_SHARD_DAYS, STREAK_SHARD_INTERVAL, STREAK_SHARD_REWARD } from "../lib/daily-login-preview";
 import briefingBg from "../assets/daily-briefing.webp";
 import { Modal } from "./ui/Modal";
@@ -117,6 +119,14 @@ export function DailyBriefingModal({
         });
         return () => { alive = false; };
     }, [shouldShow, legacyAvailable]);
+
+    // Active world crises. The one-time popup (LiveServiceNotice) points here,
+    // so this lists them for as long as they run.
+    const [crises, setCrises] = useState<ActiveWorldCrisis[]>([]);
+    useEffect(() => {
+        if (!shouldShow) return;
+        return subscribeLiveCrisisFeed((frame) => setCrises(activeWorldCrises(frame.crisis, frame.reckoning)));
+    }, [shouldShow]);
 
     // Pre-50 rumor: a map-avoider might never open the world map, so the Legacy
     // discovery arc would never reach them. Surface the next unheard milestone
@@ -247,6 +257,30 @@ export function DailyBriefingModal({
                             </div>
 
                             <ActivitySpine character={character} onNavigate={go} trainingState={JSON.stringify([activeTraining?.endsAt, !!activeTraining && now >= activeTraining.endsAt, activeJutsuTraining?.endsAt, !!activeJutsuTraining && now >= activeJutsuTraining.endsAt])} />
+
+                            {/* ── World crisis (announced once by popup, kept here) ── */}
+                            {crises.length > 0 && (
+                                <section className="db-section">
+                                    <h3>World crisis</h3>
+                                    <ul className="db-wars">
+                                        {crises.map((entry) => (
+                                            <li key={entry.runId}>
+                                                <button
+                                                    type="button" className="db-war"
+                                                    onClick={() => {
+                                                        try { window.sessionStorage?.setItem("hall.initialTab", "news"); } catch { /* best-effort */ }
+                                                        go("hallOfLegends");
+                                                    }}
+                                                >
+                                                    <span className="db-war-tag db-war-village">Lv {entry.level}</span>
+                                                    <span className="db-war-vs">{entry.title}</span>
+                                                    <span className="db-war-note">Awakened by {entry.awakenedBy}. {entry.summary}</span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            )}
 
                             {/* ── Era effort strip (server-wide progress at a glance) ── */}
                             {legacyAvailable && activeEra && (() => {

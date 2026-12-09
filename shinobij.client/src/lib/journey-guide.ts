@@ -39,17 +39,17 @@ const COMPANION_PHASES: Record<CompanionPhaseId, Omit<CompanionPhase, "index" | 
     prepare: {
         id: "prepare",
         title: "Answer the Call",
-        summary: "Turn Shiranui's warning into a battle-ready shinobi and companion team.",
+        summary: "Gear up and win your first fight.",
     },
     prove: {
         id: "prove",
-        title: "The Gate Stirs",
-        summary: "Test your kit, survive the first resonance, and claim the Academy record.",
+        title: "Grow Stronger",
+        summary: "Train, learn a jutsu and claim the Academy Trial.",
     },
     direction: {
         id: "direction",
         title: "First Field Assignment",
-        summary: "Follow Shiranui's foxfire beyond the walls and return with evidence.",
+        summary: "Follow the foxfire beyond the walls.",
     },
 };
 
@@ -63,13 +63,13 @@ type CompanionStepDefinition = {
 };
 
 const COMPANION_STEP_DEFINITIONS: CompanionStepDefinition[] = [
-    { id: "training", title: "Start your first stat training", detail: "Start a timer that keeps building your shinobi while you play.", phaseId: "prepare" },
-    { id: "jutsu", title: "Train a new jutsu", detail: "Learn one technique beyond your four inherited bloodline jutsu.", phaseId: "prepare" },
-    { id: "jutsuLoadout", title: "Equip your jutsu loadout", detail: "Put four techniques on the action bar you will use in battle.", phaseId: "prepare" },
-    { id: "inventory", title: "Equip your starter gear", detail: "Ready both Academy items so their combat stats apply.", phaseId: "prepare" },
-    { id: "academySpar", title: "Complete the Resonance Trial", detail: "Practice AP, targeting, jutsu, and Wait while watching for the Gate's response.", phaseId: "prove" },
-    { id: "cafeteria", title: "Recover in the Noodle Den", detail: "Learn where to restore HP after a fight.", phaseId: "prove" },
-    { id: "firstMission", title: "Claim the Academy Trial", detail: "Complete the fight-to-claim reward loop at the Mission Hall.", phaseId: "prove" },
+    { id: "inventory", title: "Equip your starter gear", detail: "Put on your kunai and vest.", phaseId: "prepare" },
+    { id: "academySpar", title: "Win your first fight", detail: "Beat the training dummy.", phaseId: "prepare" },
+    { id: "cafeteria", title: "Heal in the Noodle Den", detail: "Eat to get your HP back.", phaseId: "prepare" },
+    { id: "training", title: "Start stat training", detail: "Start a timer that makes you stronger while you play.", phaseId: "prove" },
+    { id: "jutsu", title: "Learn a new jutsu", detail: "Train one new technique.", phaseId: "prove" },
+    { id: "jutsuLoadout", title: "Set your jutsu", detail: "Put four jutsu on your battle bar.", phaseId: "prove" },
+    { id: "firstMission", title: "Claim the Academy Trial", detail: "Collect your reward at the Mission Hall.", phaseId: "prove" },
     { id: "logbook", title: "Read the field assignment", detail: "Use the Logbook to find the foxfire route and your persistent goals.", phaseId: "direction" },
     { id: "sectorReturn", title: "Trace the signal and return", detail: "Inspect the Hollow Gate trace beyond the walls, then bring the evidence home.", phaseId: "direction" },
 ];
@@ -179,12 +179,29 @@ export function buildJourneyGuide(character: Character): JourneyGuideState {
     const pendingCombatClaim = (character.pendingCombatMissionClaims?.length ?? 0) > 0;
     const step = normalizeOnboardingStep(character.onboardingStep ?? "");
     const startedTraining = trainedPoints > 0 || onboardingStepAtLeast(step, "jutsu");
-    const hasLoadout = hasStarterLoadout(character) || onboardingStepAtLeast(step, "inventory");
-    const wonFirstFight = (character.totalAiKills ?? 0) > 0 || pendingCombatClaim || onboardingStepAtLeast(step, "cafeteria");
+    // A save mid-Academy may be on the old step order (loadout and gear before
+    // the spar) or the new one (spar first), so only infer from steps that
+    // come after the thing in BOTH orders.
+    const hasLoadout = hasStarterLoadout(character) || onboardingStepAtLeast(step, "firstMission");
+    const wonFirstFight = (character.totalAiKills ?? 0) > 0 || pendingCombatClaim || Boolean(character.academySparClaimed)
+        || step === "cafeteria" || onboardingStepAtLeast(step, "firstMission");
     const claimedFirstMission = Boolean(character.academyTrialClaimed) || onboardingStepAtLeast(step, "logbook") || Math.max(character.totalMissionsCompleted ?? 0, character.clanMissionContrib ?? 0) > 0;
     const openedLogbook = Boolean(character.academyChecklistClaimed) || onboardingStepAtLeast(step, "sectorReturn");
 
+    // Same order as the Academy coach: the first fight comes first.
     const objectives: JourneyGuideObjective[] = [
+        {
+            id: "combat",
+            title: "Win your first fight",
+            detail: pendingCombatClaim
+                ? "Victory is recorded. Return to the Mission Hall to claim the reward."
+                : wonFirstFight
+                    ? "First combat cleared. The battle log shows what happened each turn."
+                    : "Use the E-Rank Drill when you are ready: Attack or jutsu, then Wait when AP runs low.",
+            actionLabel: pendingCombatClaim ? "Claim mission" : "Find first fight",
+            screen: "missions",
+            complete: wonFirstFight,
+        },
         {
             id: "training",
             title: "Start your first training session",
@@ -206,18 +223,6 @@ export function buildJourneyGuide(character: Character): JourneyGuideState {
             actionLabel: "Open Jutsu Hall",
             screen: "jutsuTraining",
             complete: hasLoadout,
-        },
-        {
-            id: "combat",
-            title: "Win your first fight",
-            detail: pendingCombatClaim
-                ? "Victory is recorded. Return to the Mission Hall to claim the reward."
-                : wonFirstFight
-                    ? "First combat cleared. The battle log shows what happened each turn."
-                    : "Use the E-Rank Drill when you are ready: Attack or jutsu, then Wait when AP runs low.",
-            actionLabel: pendingCombatClaim ? "Claim mission" : "Find first fight",
-            screen: "missions",
-            complete: wonFirstFight,
         },
         {
             id: "mission",

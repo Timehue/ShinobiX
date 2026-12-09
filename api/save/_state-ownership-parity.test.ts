@@ -71,7 +71,7 @@ const FROZEN = {
         // not fighter inputs. This is an intentional, reviewed extension of the
         // pre-manifest combat projection as the authored onboarding arc expands.
         'onboardingStep', 'academySectorVisited', 'academyVow',
-        'academyIncidentSeen', 'academyTraceSector', 'academyFieldSeal', 'firstContract',
+        'academyIncidentSeen', 'academyTraceSector', 'academyFieldSeal', 'academyAmbushCleared', 'firstContract',
         'petTutorialProgress', 'playRewardPurchaseReceipts',
         'weeklyBossKills', 'claimedWarCrateIds',
         'unlockedAchievements', 'achievementUnlockedAt',

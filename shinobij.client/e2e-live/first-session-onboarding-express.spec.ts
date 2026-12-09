@@ -38,6 +38,7 @@ type SaveRecord = {
         academySectorVisited?: boolean;
         academyTraceSector?: number;
         academyFieldSeal?: boolean;
+        academyAmbushCleared?: boolean;
         firstContract?: { source?: string; route?: string; completedAt?: number; acknowledgedAt?: number };
     };
 };
@@ -278,8 +279,8 @@ test(`a new player completes the full persisted Academy first session against bu
     // The cinematic can be fast-forwarded, but the canonical companion grant
     // remains mandatory and is committed through its dedicated server endpoint.
     await page.getByRole('button', { name: /^Skip/ }).click();
-    await expect(page.getByRole('heading', { name: 'Choose the answer you will carry' })).toBeVisible();
-    await page.getByRole('button', { name: /Remain Unbound/ }).click();
+    await expect(page.getByRole('heading', { name: 'What matters most to you?' })).toBeVisible();
+    await page.getByRole('button', { name: /My Dream/ }).click();
     await page.getByRole('button', { name: /^Skip/ }).click();
     await expect(page.getByRole('heading', { name: 'Choose Your Companion' })).toBeVisible();
     const firstPet = page.locator('.icx-pet-card').first();
@@ -289,65 +290,20 @@ test(`a new player completes the full persisted Academy first session against bu
     await page.getByRole('button', { name: /^Skip/ }).click();
     await expect(page.locator('.icx-root.is-companion')).toBeVisible();
     await page.getByRole('button', { name: /^Skip/ }).click();
-    await expect(page.getByRole('button', { name: 'Go to Training Grounds' })).toBeVisible();
+    // Since 2026-12 the first fight comes right after the intro: starter gear,
+    // then the spar, then recovery. Training and jutsu follow the Noodle Den.
+    await expect(page.getByRole('button', { name: 'Open Inventory' })).toBeVisible();
     await waitForPersisted(page, playerName, (save) => (
-        save.character?.onboardingStep === 'training'
+        save.character?.onboardingStep === 'inventory'
         && save.character?.academyVow === 'unbound'
         && save.character?.pets?.length === 1
         && Boolean(save.character.activePetId)
-    ), 'the selected companion and training handoff must persist');
-
-    await page.getByRole('button', { name: 'Go to Training Grounds' }).click();
-    await expect(page.getByRole('heading', { name: 'Training Grounds' })).toBeVisible();
-    // The timer picker opens only after the player chooses a stat. Follow the
-    // same order as the Academy coach instead of trying to start a timer from
-    // the stat-selection screen.
-    const statChoice = page.getByRole('button', { name: /Click to train/ }).first();
-    await expect(statChoice).toBeVisible();
-    await statChoice.click();
-    await expect(page.getByRole('heading', { name: /^Train / })).toBeVisible();
-    const trainingResponse = page.waitForResponse((response) => response.request().method() === 'POST'
-        && new URL(response.url()).pathname === '/api/training/start');
-    await page.getByRole('button', { name: /Start 15 Minutes/ }).click();
-    expect((await trainingResponse).status()).toBe(200);
-    await expect(page.getByRole('button', { name: 'Go to Jutsu Training' })).toBeVisible();
-    await waitForPersisted(page, playerName, (save) => (
-        save.character?.onboardingStep === 'jutsu'
-        && Boolean(save.activeTraining?.token)
-        && Number(save.character?.level) >= 2
-    ), 'stat training and the jutsu handoff must persist');
+    ), 'the selected companion and starter-gear handoff must persist');
 
     // A hard reload at the first server-backed milestone proves the tutorial
     // resumes from durable state instead of a component-only sequence.
     await hardReload();
-    await expect(page.getByRole('button', { name: 'Go to Jutsu Training' })).toBeVisible();
-    await page.getByRole('button', { name: 'Go to Jutsu Training' }).click();
-    await expect(page.getByRole('heading', { name: 'Jutsu Training Hall' })).toBeVisible();
-    // A list of card + "?" pairs (an option cannot hold the "?" button).
-    const jutsuList = page.getByRole('list', { name: 'Jutsu library' });
-    await jutsuList.getByText('Flicker', { exact: true }).click();
-    const jutsuResponse = page.waitForResponse((response) => response.request().method() === 'POST'
-        && new URL(response.url()).pathname === '/api/training/jutsu-ryo');
-    await page.getByRole('button', { name: 'Unlock level 1 · free' }).click();
-    expect((await jutsuResponse).status()).toBe(200);
-    await expect(page.locator('.jutsu-notice')).toContainText('Flicker unlocked at level 1.');
-    await expect(page.getByRole('button', { name: 'Open Profile' })).toBeVisible();
-    await waitForPersisted(page, playerName, (save) => (
-        save.character?.onboardingStep === 'jutsuLoadout'
-        && save.character.jutsuMastery?.some((entry) => entry.jutsuId === FLICKER_ID && Number(entry.level) >= 1) === true
-    ), 'the free Flicker unlock and loadout handoff must persist');
-
-    await page.getByRole('button', { name: 'Open Profile' }).click();
-    await page.locator('.profile-mobile-tabs').getByRole('button', { name: 'Jutsu' }).click();
-    await page.getByRole('tab', { name: /Learned jutsu/ }).click();
-    await page.getByRole('searchbox', { name: 'Search jutsu' }).fill('Flicker');
-    await page.getByRole('button', { name: 'Equip Flicker' }).click();
     await expect(page.getByRole('button', { name: 'Open Inventory' })).toBeVisible();
-    await waitForPersisted(page, playerName, (save) => (
-        save.character?.onboardingStep === 'inventory'
-        && save.character.equippedJutsuIds?.includes(FLICKER_ID) === true
-    ), 'the four-jutsu loadout and inventory handoff must persist');
-
     await page.getByRole('button', { name: 'Open Inventory' }).click();
     for (const itemName of ['Rustfang Kunai', 'Shinobi Vest']) {
         await page.locator('.backpack-item').filter({ hasText: itemName }).click();
@@ -383,18 +339,29 @@ test(`a new player completes the full persisted Academy first session against bu
     const moved = await (await moveReply).json() as { session: Session; applied: boolean };
     expect(moved.applied).toBe(true);
     expect(moved.session.player.pos).not.toBe(started.session.player.pos);
-    await page.locator('.combat-jutsu-button').filter({ hasText: 'Flicker' }).click();
+    // A fresh character fights with its bloodline kit (Flicker is learned
+    // after the fight now). Arming a jutsu still opens the jutsu lesson. Cast
+    // it when it offers a tile from here (the dummy, a ground blast or a jutsu
+    // move); a short-range kit has none one step in, so the arming is then
+    // cancelled and the fight is finished below as before.
+    await page.locator('.combat-jutsu-button').first().click();
     const jutsuLesson = page.locator('#academy-jutsu-guide');
     await expect(jutsuLesson).toBeVisible();
     await jutsuLesson.getByRole('button', { name: 'Skip lessons' }).click();
-    const jutsuReply = page.waitForResponse(response => response.request().method() === 'POST'
-        && new URL(response.url()).pathname === '/api/solo-pve/action');
-    await page.getByRole('button', { name: /jutsu move destination/ }).first().click();
-    const flickered = await (await jutsuReply).json() as { session: Session; applied: boolean };
-    expect(flickered.applied).toBe(true);
-    expect(flickered.session.player.pos).not.toBe(moved.session.player.pos);
+    const castTile = page.getByRole('button', { name: /, (target|ground target|jutsu move destination)/ });
+    let opening = moved.session;
+    if (await castTile.count()) {
+        const jutsuReply = page.waitForResponse(response => response.request().method() === 'POST'
+            && new URL(response.url()).pathname === '/api/solo-pve/action');
+        await castTile.first().click();
+        const cast = await (await jutsuReply).json() as { session: Session; applied: boolean };
+        expect(cast.applied).toBe(true);
+        opening = cast.session;
+    } else {
+        await page.keyboard.press('Escape');
+    }
 
-    const terminal = await playToTerminal(page, playerName, flickered.session);
+    const terminal = await playToTerminal(page, playerName, opening);
     expect(terminal.status).toBe('done');
     expect(terminal.winner).toBe('player');
 
@@ -425,10 +392,7 @@ test(`a new player completes the full persisted Academy first session against bu
         save.character?.onboardingStep === 'cafeteria'
         && save.character.academySparClaimed === true
         && save.character.academyIncidentSeen === true
-        && Number(save.character.level) >= 2
     ), 'the sealed spar reward, aftermath, and recovery handoff must persist');
-    await expect(page.locator('.onboarding-coach-banner')).toContainText('Level 2');
-    await expect(page.locator('.onboarding-coach-banner')).toContainText('Awakening Stone');
 
     await page.getByRole('button', { name: 'Go to Noodle Den' }).click();
     await expect(page.getByRole('heading', { name: 'Noodle Den' })).toBeVisible();
@@ -442,9 +406,56 @@ test(`a new player completes the full persisted Academy first session against bu
     await page.getByRole('button', { name: /Feast/ }).click();
     expect((await cafeteriaResponse).status()).toBe(200);
     await expect(page.locator('.game-toast-stack')).toContainText('Feast restored your resources.');
+    await expect(page.getByRole('button', { name: 'Go to Training Grounds' })).toBeVisible();
+    await waitForPersisted(page, playerName, (save) => save.character?.onboardingStep === 'training',
+        'full recovery and the training handoff must persist');
+
+    await page.getByRole('button', { name: 'Go to Training Grounds' }).click();
+    await expect(page.getByRole('heading', { name: 'Training Grounds' })).toBeVisible();
+    // The timer picker opens only after the player chooses a stat. Follow the
+    // same order as the Academy coach instead of trying to start a timer from
+    // the stat-selection screen.
+    const statChoice = page.getByRole('button', { name: /Click to train/ }).first();
+    await expect(statChoice).toBeVisible();
+    await statChoice.click();
+    await expect(page.getByRole('heading', { name: /^Train / })).toBeVisible();
+    const trainingResponse = page.waitForResponse((response) => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/training/start');
+    await page.getByRole('button', { name: /Start 15 Minutes/ }).click();
+    expect((await trainingResponse).status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Go to Jutsu Training' })).toBeVisible();
+    await waitForPersisted(page, playerName, (save) => (
+        save.character?.onboardingStep === 'jutsu'
+        && Boolean(save.activeTraining?.token)
+        && Number(save.character?.level) >= 2
+    ), 'stat training and the jutsu handoff must persist');
+
+    await page.getByRole('button', { name: 'Go to Jutsu Training' }).click();
+    await expect(page.getByRole('heading', { name: 'Jutsu Training Hall' })).toBeVisible();
+    // A list of card + "?" pairs (an option cannot hold the "?" button).
+    const jutsuList = page.getByRole('list', { name: 'Jutsu library' });
+    await jutsuList.getByText('Flicker', { exact: true }).click();
+    const jutsuResponse = page.waitForResponse((response) => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/training/jutsu-ryo');
+    await page.getByRole('button', { name: 'Unlock level 1 · free' }).click();
+    expect((await jutsuResponse).status()).toBe(200);
+    await expect(page.locator('.jutsu-notice')).toContainText('Flicker unlocked at level 1.');
+    await expect(page.getByRole('button', { name: 'Open Profile' })).toBeVisible();
+    await waitForPersisted(page, playerName, (save) => (
+        save.character?.onboardingStep === 'jutsuLoadout'
+        && save.character.jutsuMastery?.some((entry) => entry.jutsuId === FLICKER_ID && Number(entry.level) >= 1) === true
+    ), 'the free Flicker unlock and loadout handoff must persist');
+
+    await page.getByRole('button', { name: 'Open Profile' }).click();
+    await page.locator('.profile-mobile-tabs').getByRole('button', { name: 'Jutsu' }).click();
+    await page.getByRole('tab', { name: /Learned jutsu/ }).click();
+    await page.getByRole('searchbox', { name: 'Search jutsu' }).fill('Flicker');
+    await page.getByRole('button', { name: 'Equip Flicker' }).click();
     await expect(page.getByRole('button', { name: 'Go to Mission Hall' })).toBeVisible();
-    await waitForPersisted(page, playerName, (save) => save.character?.onboardingStep === 'firstMission',
-        'full recovery and the mission handoff must persist');
+    await waitForPersisted(page, playerName, (save) => (
+        save.character?.onboardingStep === 'firstMission'
+        && save.character.equippedJutsuIds?.includes(FLICKER_ID) === true
+    ), 'the four-jutsu loadout and Academy Trial handoff must persist');
 
     await page.getByRole('button', { name: 'Go to Mission Hall' }).click();
     await expect(page.getByRole('heading', { name: 'Mission Hall' })).toBeVisible();
@@ -492,7 +503,41 @@ test(`a new player completes the full persisted Academy first session against bu
     expect((await travelResponse).status()).toBe(200);
     expect(travelPosts).toBe(1);
 
-    // Arrival teaches Explore: the HUD's real Explore button carries the
+    // Arrival first: a Crystal Bear charges, and the companion fights it 1v1
+    // while it coaches the player. The server makes the fight unlosable and
+    // latches academyAmbushCleared when it ends.
+    // The bear is on the ground first and runs at the player.
+    const groundBear = page.locator('.sector-wanderer-figure[aria-label="Crystal Bear"]');
+    await expect(groundBear).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.coach-trail-chip')).toContainText('Something is running at us');
+    const charge = page.getByRole('dialog', { name: 'A Crystal Bear charges you!' });
+    await expect(charge).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.sector-hud-explore.academy-click-target')).toHaveCount(0);
+    await charge.getByRole('button', { name: 'Fight it together' }).click();
+    const arena = page.getByTestId('pet-showdown-root');
+    await expect(arena).toBeVisible({ timeout: 45_000 });
+    const coachTip = page.locator('.academy-ambush-coach');
+    await expect(coachTip).toContainText('Pick one of my moves', { timeout: 30_000 });
+    const bearResult = arena.locator('.showdown-result');
+    for (let round = 0; round < 40 && !(await bearResult.isVisible().catch(() => false)); round += 1) {
+        const move = arena.locator('.showdown-tech-grid .showdown-tech-pill:not(.is-disabled)').first();
+        const rest = arena.locator('.showdown-stance-chip', { hasText: 'Rest' });
+        // Orders are only clickable in the command phase; a miss just means
+        // the round is still playing, so wait and look again.
+        const order = await move.isVisible().catch(() => false) ? move : rest;
+        await order.click({ timeout: 2_000 }).catch(() => undefined);
+        await page.waitForTimeout(1_500);
+    }
+    await expect(bearResult).toContainText(/The bear (runs|breaks) off/, { timeout: 45_000 });
+    await waitForPersisted(page, playerName, (save) => save.character?.academyAmbushCleared === true,
+        'the bear fight must latch academyAmbushCleared');
+    await arena.getByRole('button', { name: 'Continue' }).click();
+    const aftermath = page.getByRole('dialog', { name: 'The bear runs back into the trees.' });
+    await expect(aftermath).toBeVisible();
+    await aftermath.getByRole('button', { name: "Let's look around" }).click();
+    await expect(aftermath).toHaveCount(0);
+
+    // Then the companion's Explore beat: the HUD's real Explore button carries the
     // Academy highlight, and only pressing it uncovers the trace. That press
     // is scripted, so it must not spend a daily explore on the server.
     const fieldTrace = page.getByRole('dialog', { name: 'The foxfire stops at an old road marker.' });

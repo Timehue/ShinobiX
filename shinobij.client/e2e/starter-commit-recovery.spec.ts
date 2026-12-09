@@ -29,7 +29,7 @@ test('a different retry presents and persists only the server-owned starter', as
     });
     await page.goto('/#/village', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Skip/ }).click();
-    await page.getByRole('button', { name: /Remain Unbound/ }).click();
+    await page.getByRole('button', { name: /My Dream/ }).click();
     await page.getByRole('button', { name: /^Skip/ }).click();
     await page.locator('.icx-pet-card').first().click();
     await page.getByRole('button', { name: /^Take / }).click();
@@ -46,7 +46,7 @@ test('a different retry presents and persists only the server-owned starter', as
     await expect(page.locator('.icx-root.is-companion')).toBeVisible();
     await expect(page.locator('.icx-root.is-companion')).toContainText(owned!.name);
     await page.getByRole('button', { name: /^Skip/ }).click();
-    await expect.poll(() => runtime.serverSave().character?.onboardingStep).toBe('training');
+    await expect.poll(() => runtime.serverSave().character?.onboardingStep).toBe('inventory');
     expect(attempts).toBe(2);
     expect(runtime.serverSave().character?.pets).toEqual([owned]);
     expect(runtime.serverSave().character?.activePetId).toBe(owned!.id);

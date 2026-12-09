@@ -2,6 +2,7 @@ import type { Character } from "../types/character";
 import { reconcileOwnedStarter } from "./pet-acquisition-api";
 import { saveConflictAccountKey } from "./save-conflict";
 import type { AcademyVow } from "./academy-narrative";
+import { ACADEMY_FIRST_COACH_STEP } from "./onboarding-step";
 
 /** The starter commits when the player confirms it, while the cinematic is still
  * playing on the pre-grant step, and an autosave can persist that step. A reload
@@ -25,13 +26,25 @@ export function abandonStarterPet(current: Character | null, accountName: string
 }
 
 /** Cinematic completion advances only an already-owned companion. Late or
- * failed callbacks cannot mint a template pet or reopen finished onboarding. */
-export function finishStarterPetHandoff(current: Character | null, accountName: string, petId: string, vow: AcademyVow): Character | null {
+ * failed callbacks cannot mint a template pet or reopen finished onboarding.
+ *
+ * `scene` names the pass that finished. The summon's white-out can land after a
+ * server read has already moved the save to the companion beat (the starter
+ * receipt says companionIntro); a summon completion then leaves that step alone
+ * instead of skipping the companion scene the player has not seen. */
+export function finishStarterPetHandoff(current: Character | null, accountName: string, petId: string, vow: AcademyVow,
+    scene?: "summon" | "companion"): Character | null {
     if (!current || current.name !== accountName
         || !["academyIntro", "starter", "companionIntro"].includes(current.onboardingStep ?? "")
         || !current.pets.some(pet => pet.id === petId)) return current;
+    const onCompanion = current.onboardingStep === "companionIntro";
+    if (scene === "summon" && onCompanion) {
+        return current.activePetId === petId && current.academyVow === vow ? current
+            : { ...current, activePetId: petId, academyVow: vow };
+    }
+    if (scene === "companion" && !onCompanion) return current;
     return { ...current, activePetId: petId, academyVow: vow,
-        onboardingStep: current.onboardingStep === "companionIntro" ? "training" : "companionIntro" };
+        onboardingStep: onCompanion ? ACADEMY_FIRST_COACH_STEP : "companionIntro" };
 }
 
 /** A committed grant can be superseded by another authoritative mutation before

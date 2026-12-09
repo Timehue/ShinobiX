@@ -120,7 +120,7 @@ const baseStarterItems: GameItem[] = [
         serviceItem: true,
         levelReq: 1,
         image: "/items/beast-seal-worn.webp",
-        description: "A weathered binding talisman. Can bind a wild companion at 20% Resolve or lower.",
+        description: "A weathered binding talisman. Binds a wild companion at base odds. It holds better the weaker the pet is.",
         bonuses: {},
     },
     {
@@ -132,7 +132,7 @@ const baseStarterItems: GameItem[] = [
         serviceItem: true,
         levelReq: 1,
         image: "/items/beast-seal-reinforced.webp",
-        description: "A layered binding talisman. Can bind a wild companion at 35% Resolve or lower.",
+        description: "A layered binding talisman. Binds a wild companion at 1.3x odds. It holds better the weaker the pet is.",
         bonuses: {},
     },
     {
@@ -143,7 +143,7 @@ const baseStarterItems: GameItem[] = [
         cost: 0,
         serviceItem: true,
         image: "/items/beast-seal-tempered.webp",
-        description: "A heat-set binding talisman found in Ancient Chests. Can bind at 50% Resolve or lower.",
+        description: "A heat-set binding talisman found in Ancient Chests. Binds at 1.6x odds.",
         bonuses: {},
     },
     {
@@ -154,7 +154,7 @@ const baseStarterItems: GameItem[] = [
         cost: 0,
         serviceItem: true,
         image: "/items/beast-seal-master.webp",
-        description: "A masterwork binding talisman of Stormglass, Heartwood Bark and Shadow Thread or a hunted Shadow Pelt. Can bind at 65% Resolve or lower.",
+        description: "A masterwork binding talisman of Stormglass, Heartwood Bark and Shadow Thread or a hunted Shadow Pelt. Binds at 2x odds.",
         bonuses: {},
     },
     {
@@ -166,7 +166,7 @@ const baseStarterItems: GameItem[] = [
         serviceItem: true,
         levelReq: 1,
         image: "/items/beast-seal-ancient.webp",
-        description: "An old-world binding talisman sold in the Grand Marketplace for Fate Shards. Can bind at 80% Resolve or lower.",
+        description: "An old-world binding talisman sold in the Grand Marketplace for Fate Shards. Binds at 2.5x odds.",
         bonuses: {},
     },
     {

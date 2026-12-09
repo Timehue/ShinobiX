@@ -1,10 +1,20 @@
-/** Wild-pet binding balance. All thresholds use Resolve as a percentage of max. */
+/**
+ * Wild-pet binding balance.
+ *
+ * chance = rarity base × how weakened × seal power + status + trust + persistence
+ *
+ * How weakened the pet is drives the odds: `1 - 0.7 × HP%`, so a pet at full
+ * HP is at 30% of its odds and one near zero HP is at almost all of them. A
+ * stronger seal multiplies the odds. Any seal can be thrown at any time; a
+ * knocked-out pet cannot be bound, so the skill is weakening it without
+ * finishing it.
+ */
 export const WILD_BINDING_SEALS = [
-    { id: 'beast-seal-worn', name: 'Worn Beast Seal', resolveThreshold: 20, captureBonus: 0 },
-    { id: 'beast-seal-reinforced', name: 'Reinforced Beast Seal', resolveThreshold: 35, captureBonus: 8 },
-    { id: 'beast-seal-tempered', name: 'Tempered Beast Seal', resolveThreshold: 50, captureBonus: 16 },
-    { id: 'beast-seal-master', name: 'Master Beast Seal', resolveThreshold: 65, captureBonus: 25 },
-    { id: 'beast-seal-ancient', name: 'Ancient Beast Seal', resolveThreshold: 80, captureBonus: 30 },
+    { id: 'beast-seal-worn', name: 'Worn Beast Seal', power: 1 },
+    { id: 'beast-seal-reinforced', name: 'Reinforced Beast Seal', power: 1.3 },
+    { id: 'beast-seal-tempered', name: 'Tempered Beast Seal', power: 1.6 },
+    { id: 'beast-seal-master', name: 'Master Beast Seal', power: 2 },
+    { id: 'beast-seal-ancient', name: 'Ancient Beast Seal', power: 2.5 },
 ] as const;
 
 export type WildBindingSealId = typeof WILD_BINDING_SEALS[number]['id'];
@@ -15,15 +25,31 @@ export function wildBindingSeal(id: unknown) {
 
 /** A first release baseline. Keep the table centralized so live capture data can tune it. */
 export const WILD_BINDING_BASE_CHANCE: Readonly<Record<string, number>> = {
-    standard: 32,
-    rare: 24,
+    standard: 40,
+    rare: 28,
     legendary: 18,
     mythic: 12,
 };
 
+/** A wild pet under any of these conditions is easier to bind. */
+export const WILD_BINDING_STATUS_KINDS: ReadonlySet<string> = new Set([
+    'stun', 'freeze', 'confuse', 'burn', 'dot', 'wound', 'slow', 'movelock', 'debuff', 'mark',
+]);
+export const WILD_BINDING_STATUS_BONUS = 10;
+/** Calming the pet (Rest, Guard, landed hits) lowers Resolve; each 10 lost adds 1 point, up to 10. */
+export const WILD_BINDING_TRUST_MAX = 10;
+/** Each failed seal makes the next one a little likelier. */
+export const WILD_BINDING_FAILED_ATTEMPT_BONUS = 5;
+export const WILD_BINDING_FAILED_ATTEMPT_MAX = 25;
+
+export function wildBindingHasStatus(statuses: unknown): boolean {
+    return Array.isArray(statuses) && statuses.some((status) =>
+        WILD_BINDING_STATUS_KINDS.has(String((status as { kind?: unknown } | null)?.kind ?? '')));
+}
+
 export const WILD_BINDING_CHEST_DROP_CHANCE = 0.04;
 
-/** Wild traits affect how the pet responds to battle choices, not capture odds. */
+/** Wild traits decide which battle choices lower Resolve, which feeds the small trust bonus. */
 export const WILD_TRAIT_BEHAVIOR = {
     Loyal: { rest: 30, guard: 22, hitBonus: 0, hint: 'Calms quickly when you Rest; Guard also earns its trust.' },
     Aggressive: { rest: 10, guard: 12, hitBonus: 9, hint: 'Resists quiet approaches. Landing attacks lowers its Resolve faster.' },
@@ -61,19 +87,23 @@ export function wildBindingChance(input: {
     hpPercent: number;
     resolvePercent: number;
     sealId: WildBindingSealId;
-    statusBonus?: number;
-    progressionBonus?: number;
+    /** The wild pet is under a stun, burn, slow or similar condition. */
+    hasStatus?: boolean;
+    /** Seals already spent and failed in this fight. */
+    failedAttempts?: number;
 }): number {
     const seal = wildBindingSeal(input.sealId);
     if (!seal) return 0;
-    const hp = Math.max(0, Math.min(100, input.hpPercent));
-    const resolve = Math.max(0, Math.min(100, input.resolvePercent));
-    if (hp <= 0 || resolve > seal.resolveThreshold) return 0;
+    const hp = Math.max(0, Math.min(100, Number(input.hpPercent) || 0));
+    if (hp <= 0) return 0;
+    const resolve = Math.max(0, Math.min(100, Number(input.resolvePercent) || 0));
     const base = WILD_BINDING_BASE_CHANCE[input.rarity] ?? WILD_BINDING_BASE_CHANCE.standard;
-    const status = Math.max(0, Math.min(10, input.statusBonus ?? 0));
-    const progression = Math.max(0, Math.min(10, input.progressionBonus ?? 0));
-    return Math.max(5, Math.min(95, Math.round(base + (100 - resolve) * 0.35
-        + (100 - hp) * 0.12 + seal.captureBonus + status + progression)));
+    const weakened = 1 - 0.7 * hp / 100;
+    const status = input.hasStatus ? WILD_BINDING_STATUS_BONUS : 0;
+    const trust = Math.min(WILD_BINDING_TRUST_MAX, Math.floor((100 - resolve) / 10));
+    const failed = Math.max(0, Math.floor(Number(input.failedAttempts) || 0));
+    const persistence = Math.min(WILD_BINDING_FAILED_ATTEMPT_MAX, failed * WILD_BINDING_FAILED_ATTEMPT_BONUS);
+    return Math.max(5, Math.min(95, Math.round(base * weakened * seal.power + status + trust + persistence)));
 }
 
 export function wildBindingOpportunity(chance: number): 'Very difficult' | 'Difficult' | 'Favorable' | 'Strong opportunity' | 'Excellent opportunity' {

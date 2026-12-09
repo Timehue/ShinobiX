@@ -28,13 +28,14 @@ const state = {
 };
 
 const seals = [
-    ['beast-seal-worn', 'Worn Beast Seal', 20, 0, 0, false],
-    ['beast-seal-reinforced', 'Reinforced Beast Seal', 35, 8, 1, true],
-    ['beast-seal-tempered', 'Tempered Beast Seal', 50, 16, 0, false],
-    ['beast-seal-master', 'Master Beast Seal', 65, 25, 0, false],
-    ['beast-seal-ancient', 'Ancient Beast Seal', 80, 30, 0, false],
-].map(([id, name, resolveThreshold, captureBonus, count, available]) =>
-    ({ id, name, resolveThreshold, captureBonus, count, available, opportunity: 'Excellent opportunity' }));
+    ['beast-seal-worn', 'Worn Beast Seal', 1, 0, false],
+    ['beast-seal-reinforced', 'Reinforced Beast Seal', 1.3, 1, true],
+    ['beast-seal-tempered', 'Tempered Beast Seal', 1.6, 0, false],
+    ['beast-seal-master', 'Master Beast Seal', 2, 0, false],
+    ['beast-seal-ancient', 'Ancient Beast Seal', 2.5, 0, false],
+].map(([id, name, power, count, available]) =>
+    // The tutorial bind is certain, so the server prices every seal at 100%.
+    ({ id, name, power, chance: 100, count, available, opportunity: 'Excellent opportunity' }));
 const wild = {
     name: 'Moonfang', rarity: 'standard', hpPercent: 100, resolvePercent: 35,
     trait: 'Loyal', traitHint: 'Calms quickly when you Rest; Guard also earns its trust.',
@@ -101,7 +102,7 @@ test('first binding walkthrough is readable on desktop and mobile', async ({ pag
         const actor = page.locator('.wild-binding-model[data-ready="true"] canvas');
         await expect(actor).toHaveAttribute('data-preview-model', /standard-1\.glb/);
         await expect.poll(async () => Number(await actor.getAttribute('data-preview-time'))).toBeGreaterThan(0);
-        await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
+        await expect(page.getByText('Cannot bind', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await expect(page.getByTestId('pet-showdown-root')).toHaveAttribute('inert', '');
         await expect(page.getByRole('button', { name: 'Continue' })).toBeFocused();
@@ -170,7 +171,7 @@ test('a failed seal releases the wild pet and returns to the arena', async ({ pa
         await route.fallback();
     });
     await page.getByRole('button', { name: 'Face the wild pet' }).press('Enter');
-    await page.getByRole('button', { name: /Bind · 35% Resolve/ }).press('Enter');
+    await page.getByRole('button', { name: /Bind · best 100%/ }).press('Enter');
     const bindButton = page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ });
     await expect(bindButton).toBeDisabled();
     await page.clock.resume();
@@ -218,7 +219,7 @@ test('capture retires its effects and repeated encounters release WebGL canvases
         await page.getByRole('button', { name: /Bind with Reinforced Beast Seal/ }).click();
         await expect(page.getByRole('heading', { name: 'Bond formed' })).toBeVisible();
         await expect(page.locator('.wild-binding-model[data-ready="true"] canvas')).toBeVisible();
-        await expect(page.getByText('Lower Resolve', { exact: false })).toHaveCount(0);
+        await expect(page.getByText('Cannot bind', { exact: false })).toHaveCount(0);
         await expect(page.getByTestId('pet-showdown-root')).not.toHaveAttribute('data-wild-binding', 'active');
         await page.evaluate(() => (window as Window & { __wildBindingQa: { unmount(): void } }).__wildBindingQa.unmount());
         await expect(page.locator('canvas')).toHaveCount(0);

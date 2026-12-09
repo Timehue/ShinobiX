@@ -137,8 +137,10 @@ test("WorldMap and its selected-sector leaves keep the projection line-budget ra
         // The public building book adds one atlas callback and still fits the
         // existing 5,310-line guard after main's chest presentation extraction.
         // Scout Network polling and dot projection now belong to their feature hook.
-        lineCount(worldMapSource) <= 5260,
-        `WorldMap.tsx grew past 5,260 lines; retired overview layers must stay retired.`,
+        // The Academy bear ambush adds one import and one hook call; its logic
+        // lives in lib/use-academy-bear-on-map.ts. Exact achieved count.
+        lineCount(worldMapSource) <= 5262,
+        `WorldMap.tsx grew past 5,262 lines; retired overview layers must stay retired.`,
     );
     assert.ok(
         lineCount(canvasSource) <= 220,

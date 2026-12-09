@@ -14,7 +14,7 @@ import { createShowdownSession, resolveShowdownRound, showdownStateView, type Sh
 import { chooseShowdownAiCommands } from '../_pet-showdown/ai.js';
 import { meadowSlot } from '../../shared/first-pact-meadows.js';
 import type { ShowdownStateView, ShowdownCommand } from '../../shared/pet-showdown-contract.js';
-import { wildBindingChance, wildBindingOpportunity, wildBindingSeal, wildResolveLoss, wildTraitHint, WILD_BINDING_SEALS } from '../../shared/wild-binding.js';
+import { wildBindingChance, wildBindingHasStatus, wildBindingOpportunity, wildBindingSeal, wildResolveLoss, wildTraitHint, WILD_BINDING_SEALS, type WildBindingSealId } from '../../shared/wild-binding.js';
 import { resolveSealAttempt, sealCount } from './_wild-binding-seal.js';
 import { cleanPetEncounterPointer, petEncounterActiveKey, petEncounterRequestKey, PET_ENCOUNTER_POINTER_TTL_SECONDS } from './_encounter-pointer.js';
 import { cleanWorldExploreAuthorityReceipt, worldExploreAuthorityKey } from '../world/_explore-authority.js';
@@ -39,9 +39,26 @@ type WildSession = ShowdownSession & {
         place?: ShowdownStateView['journeyWildPlace'] | null;
         tutorial: boolean;
         lastAttempt?: { id: string; sealId: string; success: boolean; chance: number };
+        /** Seals spent and failed in this fight; each one raises the next seal's odds. */
+        failedAttempts?: number;
         loanerPet?: Record<string, unknown>;
     };
 };
+
+/** The one place the server prices a seal, for both the panel and the real roll. */
+function sealChance(session: WildSession, sealId: WildBindingSealId): number {
+    const enemy = session.enemy[0];
+    if (!enemy || enemy.hp <= 0) return 0;
+    if (session.wild.tutorial) return 100;
+    return wildBindingChance({
+        rarity: String(session.wild.pet.rarity ?? 'standard'),
+        hpPercent: pct(enemy.hp, enemy.maxHp),
+        resolvePercent: session.wild.resolve,
+        sealId,
+        hasStatus: wildBindingHasStatus(enemy.statuses),
+        failedAttempts: session.wild.failedAttempts ?? 0,
+    });
+}
 
 const tokenOf = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9]{16,96}$/.test(value) ? value : '';
 const attemptIdOf = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{8,96}$/.test(value) ? value : '';
@@ -75,17 +92,17 @@ async function publicView(session: WildSession, character: Record<string, unknow
             resolvePercent,
             tutorial: session.wild.tutorial,
             ...(session.wild.loanerPet ? { loanerPet: session.wild.loanerPet } : {}),
+            statusBonus: !session.wild.tutorial && enemy.hp > 0 && wildBindingHasStatus(enemy.statuses),
+            failedAttempts: session.wild.failedAttempts ?? 0,
             seals: WILD_BINDING_SEALS.map((seal) => {
                 const count = sealCount(character, seal.id);
-                const eligible = enemy.hp > 0 && resolvePercent <= seal.resolveThreshold;
+                const chance = sealChance(session, seal.id);
                 return {
                     ...seal,
                     count,
-                    available: !session.finished && eligible && count > 0,
-                    opportunity: count < 1 ? 'No seal owned' : !eligible ? 'Lower Resolve'
-                        : wildBindingOpportunity(session.wild.tutorial ? 100 : wildBindingChance({
-                            rarity: String(session.wild.pet.rarity ?? 'standard'), hpPercent, resolvePercent, sealId: seal.id,
-                        })),
+                    chance,
+                    available: !session.finished && chance > 0 && count > 0,
+                    opportunity: count < 1 ? 'No seal owned' : wildBindingOpportunity(chance),
                 };
             }),
         },
@@ -292,16 +309,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         replayed: true };
                 }
                 const enemy = session.enemy[0];
-                if (session.finished || enemy.hp <= 0 || session.wild.resolve > seal.resolveThreshold)
-                    return { error: 'This seal cannot bind the wild pet at its current Resolve.', status: 409 };
+                if (session.finished || !enemy || enemy.hp <= 0)
+                    return { error: 'The wild pet can no longer be bound.', status: 409 };
                 const currentSave = await kv.get<Record<string, unknown>>(`save:${playerName}`);
                 if (!currentSave?.character || !await settledDiscovery(playerName, token, currentSave.character as Record<string, unknown>))
                     return { error: 'This wild discovery is no longer active.', status: 409 };
-                const hpPercent = pct(enemy.hp, enemy.maxHp);
-                const chance = session.wild.tutorial ? 100 : wildBindingChance({
-                    rarity: String(session.wild.pet.rarity ?? 'standard'), hpPercent,
-                    resolvePercent: session.wild.resolve, sealId: seal.id,
-                });
+                const chance = sealChance(session, seal.id);
                 const receiptPrefix = `wb:${token}:${attemptId}:`;
                 const spent = await mutatePlayerSave(playerName, async ({ character }) => {
                     const prior = receiptFor(character, token, attemptId);
@@ -331,6 +344,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (attempt.success) {
                     session.finished = true;
                     session.outcome = 'win';
+                } else if (!spent.value.replayed) {
+                    session.wild.failedAttempts = (session.wild.failedAttempts ?? 0) + 1;
                 }
                 await kv.set(key, session, { ex: PET_ENCOUNTER_POINTER_TTL_SECONDS });
                 if (attempt.success) await retireShowdownPresence(kv, playerName, token);
@@ -355,6 +370,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     success: result.attempt.success,
                     hpPercent: pct(result.session.enemy[0].hp, result.session.enemy[0].maxHp),
                     resolvePercent: result.session.wild.resolve,
+                    afflicted: wildBindingHasStatus(result.session.enemy[0].statuses),
+                    failedAttempts: result.session.wild.failedAttempts ?? 0,
                     tutorial: result.session.wild.tutorial,
                 }));
                 if (result.attempt.success && result.pet) void recordBetaMetric({

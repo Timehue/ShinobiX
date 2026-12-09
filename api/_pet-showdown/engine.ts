@@ -263,6 +263,10 @@ export interface ShowdownSession {
      *  synergy. Absent on older sessions and on stored-input war duels, which
      *  therefore resolve and replay exactly as before. */
     partnerRules?: boolean;
+    /** Sealed at start by the Academy ambush only (api/story/academy-ambush.ts):
+     *  the player's pets cannot fall below 1 HP, so a new player's first pet
+     *  fight cannot be lost. Absent everywhere else, which resolve as before. */
+    playerCannotFall?: true;
     /** Live PvP only: both teams fell in the same tick. `outcome` stays
      *  'loss' (the contract has no draw); the Pet Arena room reads this flag
      *  and records a draw. Never set outside `pvp`. */
@@ -1744,6 +1748,10 @@ function applyDamage(
         charges.endure -= 1;
         pushConsumableEvent(session, target, 'endure', reactions);
     }
+    // The Academy ambush's tutorial fight: the player's side holds at 1 HP.
+    if (session.playerCannotFall === true && dealt >= target.hp && session.player.includes(target)) {
+        dealt = Math.max(0, target.hp - 1);
+    }
     target.hp = Math.max(0, target.hp - dealt);
     if (target.hp <= 0 && !target.ko) {
         target.ko = true;
@@ -2740,7 +2748,9 @@ export function resolveShowdownRound(
         const mine = tally('player');
         const theirs = tally('enemy');
         const verdict: { outcome: ShowdownOutcome; judgeReason: ShowdownJudgeReason } =
-            mine.pets !== theirs.pets
+            // A fight the player cannot lose is not lost on points either.
+            session.playerCannotFall === true ? { outcome: 'win', judgeReason: 'hp' }
+            : mine.pets !== theirs.pets
                 ? { outcome: mine.pets > theirs.pets ? 'win' : 'loss', judgeReason: 'pets' }
                 : Math.abs(mine.hp - theirs.hp) > 1e-9
                     ? { outcome: mine.hp > theirs.hp ? 'win' : 'loss', judgeReason: 'hp' }

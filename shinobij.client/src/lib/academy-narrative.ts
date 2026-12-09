@@ -15,36 +15,40 @@ export type AcademyVowDefinition = {
     keepsakeLine: string;
 };
 
+// The answer to "What matters most to you?" (the intro's vow screen), asked
+// right after Shiranui warns that the Gate quietly takes things from people.
+// Owner, 2026-12-07, picked "things to keep": something you refuse to let it
+// take. Listed in screen order. The ids are what saves store, so they stay.
 export const ACADEMY_VOWS: readonly AcademyVowDefinition[] = [
     {
+        id: "seeker",
+        title: "My Memories",
+        quote: "I won't forget who I am.",
+        meaning: "The Gate takes quietly. You will notice.",
+        shiranuiResponse: "Then remember on purpose. Each night, go over who you are. If a piece is ever missing, you will know the Gate has been near.",
+        companionCallback: "If you ever forget something, I'll remember it for you. That's a promise.",
+        sparCallback: "I won't forget who I am.",
+        keepsakeLine: "The open ring on your seal marks your promise never to forget who you are.",
+    },
+    {
         id: "unbound",
-        title: "Remain Unbound",
-        quote: "No one decides who I become.",
-        meaning: "Meet every order, title, and prophecy on your own terms.",
-        shiranuiResponse: "Then make your own choices. You do not have to accept the life someone else plans for you.",
-        companionCallback: "The Gate couldn't decide who you are. If it tries again, I'll remind it that the choice is yours.",
-        sparCallback: "No one decides who I become.",
+        title: "My Dream",
+        quote: "I'm going to be somebody.",
+        meaning: "No machine gets to decide how far you go.",
+        shiranuiResponse: "Then hold on to it. The Gate reads people and decides what they will become. It could not decide you, so do not let anyone else do it either.",
+        companionCallback: "You're going to be somebody? Then I'll be right beside you when it happens.",
+        sparCallback: "I'm going to be somebody.",
         keepsakeLine: "The broken ring on your seal marks your promise to choose your own future.",
     },
     {
-        id: "seeker",
-        title: "Seek the Truth",
-        quote: "I need to understand what the Gate saw.",
-        meaning: "Follow contradictions, ask dangerous questions, and distrust easy answers.",
-        shiranuiResponse: "Then investigate the Gate. Find evidence and question what people tell you, including me.",
-        companionCallback: "You wanted the truth. Fine. I'll be right there when you find it.",
-        sparCallback: "I need to understand what the Gate saw.",
-        keepsakeLine: "The open ring on your seal marks your promise to uncover the truth about the Gate.",
-    },
-    {
         id: "guardian",
-        title: "Guard Your People",
-        quote: "My village comes first.",
-        meaning: "Judge every victory by who gets to come home when it is over.",
-        shiranuiResponse: "Then protect the people who live there. Sometimes that may mean questioning your village's leaders.",
-        companionCallback: "You promised to protect your village's people. I'll help you bring them home safely.",
-        sparCallback: "My village comes first.",
-        keepsakeLine: "The sheltered flame on your seal marks your promise to protect your village's people.",
+        title: "My People",
+        quote: "I'll keep the people I love safe.",
+        meaning: "If the Gate wants them, it goes through you.",
+        shiranuiResponse: "Then go home to them. The Gate sits under every village road, so keep them close, and watch who leads them.",
+        companionCallback: "Then they're my people too now. We'll keep them safe together.",
+        sparCallback: "I'll keep the people I love safe.",
+        keepsakeLine: "The sheltered flame on your seal marks your promise to keep your people safe.",
     },
 ] as const;
 
@@ -55,7 +59,7 @@ export function isAcademyVow(value: unknown): value is AcademyVow {
 }
 
 export function academyVowDefinition(value: unknown): AcademyVowDefinition {
-    return VOW_BY_ID.get(isAcademyVow(value) ? value : "unbound") ?? ACADEMY_VOWS[0];
+    return VOW_BY_ID.get(isAcademyVow(value) ? value : "unbound") ?? ACADEMY_VOWS[1];
 }
 
 export type AcademyStoryMomentId = "sparOmen" | "fieldTrace" | "returnCeremony";

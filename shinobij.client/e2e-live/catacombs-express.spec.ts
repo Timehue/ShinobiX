@@ -4,7 +4,7 @@ import { uniqueNameStamp } from './helpers/player-names';
 import { LATEST_PATCH_NOTE } from '../src/data/patch-notes';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
 import { CATACOMBS_FLOOR_DEPTH, catacombsFloors } from '../../shared/catacombs';
-import { catacombsMobTile, catacombsRoomIds } from '../../shared/catacombs-mobs';
+import { CATACOMBS_MOB_CHASE_STEP_MS, catacombsMobTile, catacombsRoomIds } from '../../shared/catacombs-mobs';
 
 /*
  * The Catacombs, end to end on the real Express server and its disposable
@@ -106,6 +106,39 @@ type LiveRun = {
     mobs: Array<{ floor: number; path: number[]; phase: number }>;
     bosses: Record<string, { name: string; floor: number; tile: number; call: { joined: string[]; closesAt: number; fightRunId: string | null } | null }>;
 };
+
+/**
+ * Whether floor-1 tile (x, y) is clear of every mob's road from a little before now until
+ * QUIET_AHEAD_MS from now: no mob within two tiles of it, and none in its room close enough to
+ * run it down. A mob in the room sets off after the member at one tile per CATACOMBS_MOB_CHASE_STEP_MS,
+ * so one more than QUIET_CHASE_TILES away cannot reach them in that time; the member is back on the
+ * way in by then, where it turns back. Many floors walk a mob through the way in's own room, so
+ * "no mob in the room" alone could wait forever. Reads each mob by the server clock, as walkTo does.
+ *
+ * The window is short because the member is off the way in only for one step out and one back.
+ * Simulated over 1,000 seeds, a quiet neighbour of the way in turns up within 45 s on all but about
+ * three, where two mobs patrol the way in's room out of step and one of them is always in reach.
+ */
+const QUIET_AHEAD_MS = 1_600;
+const QUIET_CHASE_TILES = Math.ceil(QUIET_AHEAD_MS / CATACOMBS_MOB_CHASE_STEP_MS) + 2;
+function quietTiles(run: LiveRun) {
+    const { width } = catacombsFloors(run.seed)['1'];
+    const gap = (a: number, b: number) => Math.abs(a % width - b % width) + Math.abs(Math.floor(a / width) - Math.floor(b / width));
+    const rooms = catacombsRoomIds(run.seed, 1);
+    const mobs = run.mobs.filter((mob) => mob.floor === 1);
+    const ahead = Date.now() - run.now;
+    return (x: number, y: number) => {
+        const tile = y * width + x;
+        const elapsed = Date.now() - ahead - run.startedAt;
+        for (let slack = -1_200; slack <= QUIET_AHEAD_MS; slack += 400) {
+            for (const mob of mobs) {
+                const at = catacombsMobTile(mob, elapsed + slack);
+                if (gap(at, tile) <= 2 || (rooms[tile]! >= 0 && rooms[at] === rooms[tile] && gap(at, tile) <= QUIET_CHASE_TILES)) return false;
+            }
+        }
+        return true;
+    };
+}
 
 /**
  * Walk a member the API drives to a tile of floor 1, one sealed step at a time, by the way that keeps
@@ -309,24 +342,45 @@ test('two clanmates form a party, enter the Catacombs, walk a tile and leave unp
     expect(seen.mobs.length, 'four mobs walk each of the five floors').toBe(4 * CATACOMBS_FLOOR_DEPTH);
     await page.screenshot({ path: info.outputPath('catacombs-floor.png'), animations: 'disabled' });
 
-    // One tile, to any open neighbour: the server seals the step and the clanmate sees it.
+    // One tile, to an open neighbour no mob is near: the server seals the step and the clanmate sees it.
+    // Only the way in is safe ground, so a step off it can meet a mob; that is a fight, covered by the
+    // boss case above and api/catacombs/*.test.ts. Here the test waits for a quiet neighbour instead.
     const label = await runView.locator('[aria-current="location"]').getAttribute('aria-label') ?? '';
     const [, row, column] = /row (\d+), column (\d+)$/.exec(label)!.map(Number);
-    let walked: { x: number; y: number } | null = null;
+    const open: Array<{ x: number; y: number }> = [];
     for (const [r, c] of [[row, column + 1], [row, column - 1], [row + 1, column], [row - 1, column]]) {
-        const cell = runView.getByRole('gridcell', { name: `Floor, row ${r}, column ${c}`, exact: true });
-        if (await cell.count() !== 1) continue;
-        const sealed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/step');
-        await cell.click();
-        const reply = await sealed;
-        expect(reply.status(), await reply.text()).toBe(200);
-        walked = { x: c - 1, y: r - 1 };
-        break;
+        if (await runView.getByRole('gridcell', { name: `Floor, row ${r}, column ${c}`, exact: true }).count() === 1) open.push({ x: c - 1, y: r - 1 });
     }
-    expect(walked, 'the arrival tile has an open neighbour').not.toBeNull();
-    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', new RegExp(`row ${walked!.y + 1}, column ${walked!.x + 1}$`));
-    const moved = (await catacombs(request, mate, 'state')).run.members.find((member) => member.slug === host.name);
+    expect(open.length, 'the arrival tile has an open neighbour').toBeGreaterThan(0);
+    const quiet = quietTiles(seen as unknown as LiveRun);
+    let walked: { x: number; y: number } | undefined;
+    await expect.poll(() => {
+        walked = open.find((tile) => quiet(tile.x, tile.y));
+        return walked ? 'quiet' : 'mobs near';
+    },
+        { timeout: 90_000, intervals: [300] }).toBe('quiet');
+    const sealed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/step');
+    await runView.getByRole('gridcell', { name: `Floor, row ${walked!.y + 1}, column ${walked!.x + 1}`, exact: true }).click();
+    const reply = await sealed;
+    const steppedOffAt = Date.now();
+    expect(reply.status(), await reply.text()).toBe(200);
+    expect((await reply.json() as { mobId?: string }).mobId ?? null, 'no mob was near the quiet tile').toBeNull();
+    // The screen and the clanmate's read are checked together, so the member is off the way in briefly.
+    const [, mateRead] = await Promise.all([
+        expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', new RegExp(`row ${walked!.y + 1}, column ${walked!.x + 1}$`)),
+        catacombs(request, mate, 'state'),
+    ]);
+    const moved = mateRead.run.members.find((member) => member.slug === host.name);
     expect({ x: moved?.x, y: moved?.y, floor: moved?.floor }).toEqual({ ...walked!, floor: 1 });
+
+    // Back onto the way in, where no mob catches or chases a member, so nothing can open a fight before Leave.
+    // A tile's name starts with who or what stands on it, so the way in is found by its row and column.
+    const wayIn = new RegExp(`row ${row}, column ${column}$`);
+    const back = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/catacombs/step');
+    await runView.getByRole('gridcell', { name: wayIn }).click();
+    expect((await back).status()).toBe(200);
+    info.annotations.push({ type: 'off the way in (ms)', description: String(Date.now() - steppedOffAt) });
+    await expect(runView.locator('[aria-current="location"]')).toHaveAttribute('aria-label', wayIn);
 
     // Both leave early. A member who leaves is paid nothing, and the run still counts for the day.
     await catacombs(request, mate, 'leave', { runId });

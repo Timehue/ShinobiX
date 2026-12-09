@@ -2,6 +2,7 @@ import { worldStandingFigureUrl } from '../../../shared/world-standing-figure';
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { useWorldMapScouts, scoutDotTitle } from "../lib/use-world-map-scouts";
 import { useFullScaleViewport } from "../lib/mobile-ui-scale";
+import { useAcademyBearOnMap } from "../lib/use-academy-bear-on-map";
 import { gainXp } from "../lib/character-level-projection";
 import { AncientChestRewards } from "../components/AncientChestRewards";
 import {ClanShrineGateway} from '../features/clanWar/ClanShrineGateway';
@@ -1913,6 +1914,7 @@ function WorldMapContent({
     // actually your returning rival. The dialog is the only UI; rewards are
     // server-authoritative.
     const [wandererDialog, setWandererDialog] = useState<WorldWandererDialogState | null>(null);
+    const academyBear = useAcademyBearOnMap(sectorPlayerPos);
     const wandererChoiceRef = useRef<WorldWandererDialogState | null>(null);
     useLayoutEffect(() => { wandererChoiceRef.current = wandererDialog; }, [wandererDialog]);
     useLayoutEffect(() => {
@@ -4503,7 +4505,7 @@ function WorldMapContent({
             bystanderHunters,
             ambientNaturals,
         ], sectorOverlayBoss ? 1 : 0);
-        const sectorOverlayWanderers = [...cappedSectorWanderers, ...mercWanderers];
+        const sectorOverlayWanderers = [...cappedSectorWanderers, ...mercWanderers].concat(academyBear.wanderers);
         const sectorOverlayRift = (() => {
             const activeRiftQuest = character.activeRiftQuest;
             if (!activeRiftQuest || selectedSector !== playableFieldObjectiveSector(activeRiftQuest.targetSector)) return null;
@@ -4529,7 +4531,7 @@ function WorldMapContent({
         const currentBeast = wandererDialog?.w.verb === "petDuel" && !wandererDialog.msg
             ? sectorWanderers.find(w => w.id === wandererDialog.w.id)
             : undefined;
-        const encounterDialog = currentBeast && wandererDialog ? { ...wandererDialog, w: currentBeast } : wandererDialog;
+        const encounterDialog = academyBear.active ? null : currentBeast && wandererDialog ? { ...wandererDialog, w: currentBeast } : wandererDialog;
         const wandererDialogEmissary = !wandererDialog?.msg && wandererDialog?.w.verb === "legacyQuest"
             ? EMISSARY_BY_SLUG.get(wandererDialog.w.archetype as EmissarySlug)
             : undefined;
@@ -4637,7 +4639,7 @@ function WorldMapContent({
                                     pointId: fieldObjective.pointId, title: fieldObjective.name, tile: fieldObjective.tile,
                                     onOpen: () => setFieldScene({ questId: fieldObjective.questId, pointId: fieldObjective.pointId! }),
                                 } : null}
-                                onEngageWanderer={handleWandererEngage}
+                                onEngageWanderer={(w) => academyBear.engage(w, handleWandererEngage)}
                                 markerFor={npcMarkerFor}
                                 onOpenTrace={(signId) => openSectorTraces({ view: "signs", focusSignId: signId })}
                                 onOpenShrine={handleOpenSectorShrine}
