@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { COAST_WORLD } from './coast-world.js';
+import { COAST_WARLORD_RUNS } from './coast-warlord-trials.js';
 import { COAST_RESOURCE_NODES } from './coast-resource-nodes.js';
 import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from './coast-rematch-depots.js';
 import { pathInMask } from './sector-walk-mask.js';
@@ -58,9 +59,41 @@ test('event landmarks leave the roads, quest sites, resources and exits clear', 
             assert.ok(!tiles.includes(other.approach) && approach !== other.approach, id);
             assert.ok(tiles.every(t => footprintTiles(other.footprint).every(u => distance(t, u) > 1)), id);
         }
-        assert.equal(site.floors.length, sector >= 141 ? 1 : 0);
+        assert.equal(site.floors.length, sector >= 141 ? 3 : 0);
         for (const floor of site.floors) {
             for (const tile of [...floor.doors, ...floor.stations.map(s => s.approach)]) assert.ok(pathInMask(floor.mask, floor.spawn, tile), id);
+        }
+    }
+});
+
+test('every Warlord route, encounter and camp can be reached from its painted entrance', () => {
+    const landmarks = {
+        'shattered-standard': 'Marshal’s standard', 'nameless-hunt': 'Bell rope',
+        'black-covenant': 'Oath dais', 'throne-of-exiles': 'Champion’s throne',
+    };
+    for (const run of Object.values(COAST_WARLORD_RUNS)) {
+        const floors = COAST_WORLD.layouts[run.sector].sites[run.gateSite].floors;
+        const [wayIn, middle, champion] = floors;
+        assert.deepEqual(wayIn.stations.slice(0, 3).map(s => s.name),
+            [run.routes.intercept.name, run.routes.follow.name, run.routes.third.name]);
+        assert.deepEqual(middle.stations.slice(0, 2).map(s => s.name), [run.hazard.name, run.acts[0].title]);
+        assert.match(middle.stations[2].name, /shrine/i);
+        assert.equal(champion.stations[0].name, run.acts[1].title);
+        assert.equal(champion.stations[1].name, landmarks[run.id]);
+        assert.equal(new Set(floors.map(f => f.art)).size, 3);
+        for (const [index, floor] of floors.entries()) {
+            assert.equal(floor.stations.length, [4, 4, 3][index]);
+            assert.equal(floor.stations.at(-1)?.name, "Hagino's camp");
+            assert.equal(floor.doors.length, index === 0 ? 1 : 0);
+            assert.deepEqual(floor.stairs.map(stair => stair.to), [[1], [0, 2], [1]][index]);
+            const stops = [...floor.doors, ...floor.stations.map(s => s.approach), ...floor.stairs.map(s => s.tile)];
+            assert.equal(new Set(stops).size, stops.length);
+            for (const stair of floor.stairs) {
+                assert.ok(pathInMask(floor.mask, floor.spawn, stair.tile), stair.label);
+                const destination = floors[stair.to];
+                assert.ok(pathInMask(destination.mask, stair.arrival, destination.spawn), stair.label);
+                assert.ok(!destination.stairs.some(s => s.tile === stair.arrival));
+            }
         }
     }
 });
