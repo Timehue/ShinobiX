@@ -51,7 +51,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const gaitEnabled = useRef(gaits);
     useLayoutEffect(() => { gaitEnabled.current = gaits; }, [gaits]);
     const starter = starterModel(props.playerAvatarImage, props.starterWorldModel);
-    const [status, setStatus] = useState('Connecting to worldÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦'), [retry, setRetry] = useState(0), [ready, setReady] = useState(false);
+    const [status, setStatus] = useState('Connecting to world…'), [retry, setRetry] = useState(0), [ready, setReady] = useState(false);
     const name = props.playerName, space = props.space;
     const position = useRef<{ sector: number; col: number; row: number } | null>(null);
     // Off the painting, the server's tile is only the nearest painted anchor; don't mark it as underfoot.
@@ -150,9 +150,9 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             </div>}
             {gaits && ready && !props.suspended && !props.paused && <WorldRunButton timers={timers} onWindow={onRunWindow} />}
             {props.mapHudLayer}
-            <div className="continuous-world-status" role="status" aria-live="polite" data-connecting={status === 'Connecting to worldÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' || undefined}>{status}
+            <div className="continuous-world-status" role="status" aria-live="polite" data-connecting={status === 'Connecting to world…' || undefined}>{status}
                 {status === STALE_WORLD_STATUS ? <button type="button" onClick={() => window.location.reload()}>Reload</button>
-                    : !ready && status !== 'Connecting to worldÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' && <button type="button" onClick={() => { setStatus('Connecting to worldÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦'); setRetry(value => value + 1); }}>Retry</button>}
+                    : !ready && status !== 'Connecting to world…' && <button type="button" onClick={() => { setStatus('Connecting to world…'); setRetry(value => value + 1); }}>Retry</button>}
             </div>
         </div>
         {showLandmarks && props.children}
