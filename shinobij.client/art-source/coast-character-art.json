@@ -1,0 +1,202 @@
+{
+  "set": "Coast characters, bosses, crests, trial emblems and relics",
+  "delivered": "2026-12-08",
+  "totalBytes": 1868170.0,
+  "files": [
+    {
+      "file": "shinobij.client/public/badges/coast-throne-v1.webp",
+      "bytes": 24940,
+      "sha256": "256b14ec5f832b04fbea9a7817a42b153091d4341e5474d5bcc1bd9afb6cb467"
+    },
+    {
+      "file": "shinobij.client/public/badges/coast-trial-black-covenant-v1.webp",
+      "bytes": 25170,
+      "sha256": "d7770cc1462be0cde6f772b64c82d1b99f7faccab66f2035dcc4948dc54ed085"
+    },
+    {
+      "file": "shinobij.client/public/badges/coast-trial-nameless-hunt-v1.webp",
+      "bytes": 25352,
+      "sha256": "ad0aed3dea967558bfc4a41ab39e3c04ca0253220a2c696046f74c2486ce9655"
+    },
+    {
+      "file": "shinobij.client/public/badges/coast-trial-shattered-standard-v1.webp",
+      "bytes": 25486,
+      "sha256": "ce870510fad6275e76887a1409c3a2a705d8c9efc78d91c45f35db3e2fee7e98"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-antler-run-idle.webp",
+      "bytes": 72764,
+      "sha256": "4e928cd5535e2b515f20d9d5d6db31e1b17275c0673ba9c278ab4f6eedb61ec3"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-antler-run.webp",
+      "bytes": 37740,
+      "sha256": "28469ab0af007f35fcfded3d9fccd34c9edbd194dd2943e5ac119e7a5fa4a379"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-black-covenant-idle.webp",
+      "bytes": 70600,
+      "sha256": "042ef225e555539f3119f039f6ed4ce3ce59c5f5be79900605cd4662e76143b0"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-black-covenant.webp",
+      "bytes": 34718,
+      "sha256": "c8552ffef66321ad24b48038da68c3185e07dc77b5fa90bdaea6f63241cfcea3"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-emptied-garrison-idle.webp",
+      "bytes": 52934,
+      "sha256": "23be5c8fd412d3ed48a80191aafac88dedfe0ffacf56881239ff1d8a40b44b38"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-emptied-garrison.webp",
+      "bytes": 33138,
+      "sha256": "a027e09861f90c3d2df10edd6577652893e6d8b0c943f82a9d0d7308ec7cba0d"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-horned-rim-climb-idle.webp",
+      "bytes": 66856,
+      "sha256": "9adf24d507d99736831b2aea683fcd379867fa31074588aa4917adab6dc02307"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-horned-rim-climb.webp",
+      "bytes": 39588,
+      "sha256": "e4da4273d2154e924f153416ed7fe252e5d4470260d1ffe6811f368ce0a4cb0d"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-keelroot-descent-idle.webp",
+      "bytes": 73938,
+      "sha256": "bf99b15947b6ff7f1e3d637163c39cad4bbffc59ab4436904c47b158f9770580"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-keelroot-descent.webp",
+      "bytes": 40040,
+      "sha256": "6a0e0d58ed1bf68d29c953b264ac4dc8ed0307b2fbeb6905e420bab780d7ab25"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-nameless-hunt-idle.webp",
+      "bytes": 74680,
+      "sha256": "a5cccd6068c3244d49b0c4b06816458505ee39a3e47c0ab95760a6e04e5b34ad"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-nameless-hunt.webp",
+      "bytes": 36044,
+      "sha256": "d9352c0b25b4fd97c571a8b38d5a80b018a75181e350f8aab3b539e29ed6ef16"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-relay-ford-idle.webp",
+      "bytes": 61758,
+      "sha256": "9346eed426f756187810dc1d92947b16916567f244315fc1bbfb40d5bce31317"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-relay-ford.webp",
+      "bytes": 41942,
+      "sha256": "dd6d419d4059f097e74cf3cbcb192f69cad1776a0b123ceb032393cc0e6c72fa"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-shattered-standard-idle.webp",
+      "bytes": 71594,
+      "sha256": "c884da2167f142054efad76d4b87b271a361a57b29f26cb5174cc5cb8cb3553b"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-shattered-standard.webp",
+      "bytes": 36582,
+      "sha256": "6f04fc244271a4f6ca8afc5d6638581ef3047579af6b31b9172e9a284cd8735a"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-throne-of-exiles-idle.webp",
+      "bytes": 74596,
+      "sha256": "5dd54b82299a117e745a79d645830787b2894a858e9150e4da4f098ef320cec2"
+    },
+    {
+      "file": "shinobij.client/public/coast/bosses/coast-boss-throne-of-exiles.webp",
+      "bytes": 39102,
+      "sha256": "40f65387e8b9120f0dd059a440f17303b00a9ef05e843178ff17b7beacd350b3"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/coast-crest-banner-v1.webp",
+      "bytes": 10114,
+      "sha256": "43afb63666daa96af387ca1a4ae17a0c0350de11c6eb208ed5ac2addff93384a"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/coast-crest-nameless-v1.webp",
+      "bytes": 12120,
+      "sha256": "74fdb98e4e9d59b3577eef3f0398a2901c3a9ed6e240cebf9e45131260fb5c5a"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/coast-crest-sovereigns-v1.webp",
+      "bytes": 10226,
+      "sha256": "f85e6b282cdbb6b65427551cbf314b923f26b85f202aca08cd5f712ea1106207"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/coast-crest-veil-v1.webp",
+      "bytes": 10276,
+      "sha256": "8740a5faa8bc0460eae1901531b734b0d05c4dbbb545dca6b3a5f35ed754b4d4"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/coast-crest-wild-v1.webp",
+      "bytes": 13424,
+      "sha256": "22dadd9c54e0e55e357fc57e1d3e14792c91fab1054bcd0744585969a1aac98a"
+    },
+    {
+      "file": "shinobij.client/public/coast/icons/rally-standard-v1.webp",
+      "bytes": 6232,
+      "sha256": "deb58e2947d8a81bb20aaa797d6d42864d096ddaab4330740b0e497b07d37e25"
+    },
+    {
+      "file": "shinobij.client/public/items/warlords-regalia-earth-v1.webp",
+      "bytes": 21350,
+      "sha256": "68c334e9a243274a05df044fcd7a71c386e07d3984a895c3a9ea5ad42d0dc31d"
+    },
+    {
+      "file": "shinobij.client/public/items/warlords-regalia-fire-v1.webp",
+      "bytes": 22000,
+      "sha256": "27f5ca62cc6ae2fd1d0b9a23cfefefd15dabf2c7ef18d85335f377386c99a79c"
+    },
+    {
+      "file": "shinobij.client/public/items/warlords-regalia-lightning-v1.webp",
+      "bytes": 21046,
+      "sha256": "c084933dad95afb81e3e215f46c4b25fa6fc2b3a43d39103c7d43de0fed4813a"
+    },
+    {
+      "file": "shinobij.client/public/items/warlords-regalia-water-v1.webp",
+      "bytes": 21660,
+      "sha256": "36c57a27240c8260bec197473a8a48e32059c7f0ce22849f112ae99c583ba85d"
+    },
+    {
+      "file": "shinobij.client/public/items/warlords-regalia-wind-v1.webp",
+      "bytes": 21430,
+      "sha256": "6caaba098123fb67567630c75d4f889150d499bc399861eeefd5754dd4722b51"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/gate-captain-v2.webp",
+      "bytes": 107420,
+      "sha256": "0e390a7638eed7f6472fe6a600838a7839bf649d5b5f7f7c857d601acd3a32d6"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/quay-defector-v2.webp",
+      "bytes": 107492,
+      "sha256": "5a599d8b418f17d0696c9f51cbb9170b7dd1bf623bec34703bca6b96046adab7"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/seizure-captain-v1.webp",
+      "bytes": 107220,
+      "sha256": "585c260930068e63d15d528ed28cdb4e90f59b716a83667b6a9ed2a7648175b0"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/slip-boatwright-v2.webp",
+      "bytes": 106538,
+      "sha256": "54fe6292aacfb32dc478d10ef5808e589fefe8d7d034259fd3c89422178829f2"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/trace-keeper-v2.webp",
+      "bytes": 105310,
+      "sha256": "f3609b1154d9b16bf86e399c88eaf6f4acd9341df156c8f66794f87484f0f802"
+    },
+    {
+      "file": "shinobij.client/public/portraits/cinematic/coast/veil-gambler-v1.webp",
+      "bytes": 104750,
+      "sha256": "8f56dd2f6bac6a236e289e62ce4f5bef51ca0df70ccc5d8ba75871ff5fcece4a"
+    }
+  ]
+}
