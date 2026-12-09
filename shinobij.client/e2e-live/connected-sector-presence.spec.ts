@@ -179,12 +179,12 @@ test('two real clients see grounded walking, sector departure and the same road 
         await watchPeer(watching, mover.name);
         // An independent literal mask checks the actual rendered marker, not
         // the navigator helper that produces its path.
-        const mask = ['############','#..........#','#.....TTTT.#','#....TTTTTT#','.......T.T..','============',
-            '....=..=....','..BB=.T=BB.#','..BB=..=BB..','...==..===..','....=.......','#...=......#'].join('');
+        const mask = ['......######','....########','...###TTTT##','....#TTTTTT#','.......T.T..','============',
+            '..##=..=##..','..BB=.T=BB..','.#BB=..=BB..','...==..===..','....=.......','....=.......'].join('');
         const grounded = (spot: Spot) => spot.sector === 31 && tileOf(spot) >= 0 && '.='.includes(mask[tileOf(spot)]!);
         await walkTo(page, 'Move near blocked tile row 3 column 7');
-        await expect.poll(() => peerTile(peer), { timeout: 30_000 }).toBe(18);
-        await expect.poll(() => acceptedTile(request, mover), { timeout: 30_000 }).toBe('31:18');
+        await expect.poll(() => peerTile(peer), { timeout: 30_000 }).toBe(54);
+        await expect.poll(() => acceptedTile(request, mover), { timeout: 30_000 }).toBe('31:54');
         const firstWalk = await takeSamples(watching);
         const walked = [...new Set(firstWalk.map(tileOf))];
         expect(walked.length).toBeGreaterThan(4);

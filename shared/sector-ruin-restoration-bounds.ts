@@ -3,7 +3,7 @@
  * stays off the client bundle; a test pins these to `restorationArtBounds`. */
 export const RUIN_RESTORATION_BOUNDS: Readonly<Record<string, readonly [number, number, number, number]>> = {
     'festival-welcome': [14, 62, 402, 554],
-    'festival-steps-house': [14, 624, 429, 277],
+    'festival-steps-house': [14, 581, 429, 320],
     'festival-lantern-house': [69, 744, 715, 280],
     gorgewatch: [581, 69, 373, 347],
     'esplanade-record-house': [24, 496, 432, 380],

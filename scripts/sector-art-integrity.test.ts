@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { FLOOR_ART_SHA256, LANDMARK_ART_SHA256, SECTOR_FLOOR_LAYOUTS } from '../shared/sector-floor-layouts.js';
+import { FLOOR_ART_SHA256, LANDMARK_ART_SHA256, SECTOR_FLOOR_LAYOUTS, villageEntranceTiles } from '../shared/sector-floor-layouts.js';
+import { insideVillageWall } from '../shared/village-wall-outline.js';
 import { CONTINUOUS_WORLD_SPACE } from '../shared/continuous-world-layout.js';
 import { buildWorldNavigation } from '../shared/continuous-world-navigation.js';
-import { pathInMask, sectorWalkMask, tileNeighbors, walkableInMask } from '../shared/sector-walk-mask.js';
+import { pathInMask, sectorWalkMask } from '../shared/sector-walk-mask.js';
 
 test('each painted village meets continuous wilderness beyond every side of its floor', async () => {
     for (const layout of Object.values(SECTOR_FLOOR_LAYOUTS).filter(floor => floor.village)) {
@@ -57,33 +58,26 @@ test('temporary rift overlays retain their reviewed asset hashes', () => {
 });
 
 test('every village gate and road exit stays reachable while the enclosed streets are off limits', () => {
-    const { floors } = JSON.parse(readFileSync(
-        new URL('../docs/art/connected-sector-world-provenance.json', import.meta.url), 'utf8',
-    )) as { floors: { sector: number; villagePerimeter?: {
-        courtyardTile: number; gateTiles: number[]; wallCorners: [number, number][];
-    } }[] };
     const { byId } = buildWorldNavigation(CONTINUOUS_WORLD_SPACE);
-    for (const { sector, mask, village, exits } of Object.values(SECTOR_FLOOR_LAYOUTS)) {
+    for (const layout of Object.values(SECTOR_FLOOR_LAYOUTS)) {
+        const {sector, village, exits} = layout;
         if (!village) continue;
-        const perimeter = floors.find(floor => floor.sector === sector)?.villagePerimeter;
-        assert.ok(perimeter, village.name);
-        const { courtyardTile, gateTiles } = perimeter;
-        const columns = perimeter.wallCorners.map(([x]) => x);
-        const width = Math.max(...columns) - Math.min(...columns);
-        assert.ok(width >= 6 && width <= 7, `${village.name} defenses span half to seven twelfths of its sector`);
         const outside = sectorWalkMask(sector);
-        const gates = new Set(gateTiles);
-        for (const tile of [...gateTiles, ...(exits ?? []).map(exit => exit.tile)]) {
-            assert.ok(pathInMask(outside, village.approach, tile), `${village.name} can reach tile ${tile}`);
+        const target = new Set(villageEntranceTiles(layout));
+        assert.ok(target.has(village.approach));
+        for (const exit of exits ?? []) {
+            assert.ok(pathInMask(outside, village.approach, exit.tile), `${village.name} can reach exit ${exit.tile}`);
         }
-        // Flood the painted lanes to the inside face of each gate, then check
-        // that neither pointer routes nor directional steps have nodes there.
-        const interior = new Set([courtyardTile]);
-        for (const tile of interior) {
-            assert.ok(!byId.has(`${sector}:${tile}`), `${village.name} admits tile ${tile}`);
-            for (const next of tileNeighbors(tile)) {
-                if (!gates.has(next) && walkableInMask(mask, next)) interior.add(next);
+        for (let tile = 0; tile < 144; tile++) {
+            if (insideVillageWall(sector, tile % 12 + .5, Math.floor(tile / 12) + .5)) {
+                assert.ok(target.has(tile), `${village.name} misses the wall or roof on ${tile}`);
             }
+            if (target.has(tile) && tile !== village.approach)
+                assert.ok(!byId.has(`${sector}:${tile}`), `${village.name} admits tile ${tile}`);
+        }
+        if (sector === 26) for (const tile of [81, 82, 94]) {
+            assert.ok(!target.has(tile), `Frostfang captures the snow at ${tile}`);
+            assert.ok(pathInMask(outside, village.approach, tile), `Frostfang blocks the snow at ${tile}`);
         }
     }
 });

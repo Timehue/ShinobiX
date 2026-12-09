@@ -32,6 +32,11 @@ test('all gull flight and maximum player avoidance remain over actual water; mot
 });
 test('moths require the actual displayed supported or radiant Moonwell floor at night',()=>{
     for(const suffix of ['supported','radiant'])assert(moonwellLampsLit(23,true,`https://game.invalid/sector-life/moonwell-${suffix}-shrine-v1.webp`));
+    const ground='/sector-map/moongrotto/ground.avif';
+    assert(moonwellLampsLit(23,true,ground,'moonwell-supported-shrine-v1'));
+    assert(moonwellLampsLit(23,true,ground,'moonwell-radiant-shrine-v1'));
+    assert.equal(moonwellLampsLit(23,true,ground),false);
+    assert.equal(moonwellLampsLit(23,false,ground,'moonwell-radiant-shrine-v1'),false);
     for(const [sector,night,source] of [[23,false,'/sector-life/moonwell-supported-shrine-v1.webp'],[24,true,'/sector-life/moonwell-supported-shrine-v1.webp'],[23,true,'/sector-life/moonwell-dormant-shrine-v1.webp'],[23,true,'/sector-map/s16.webp'],[23,true,undefined]] as const)assert.equal(moonwellLampsLit(sector,night,source),false);
 });
 test('displayed-floor notifications are change-only and an old renderer cannot clear its replacement',()=>{

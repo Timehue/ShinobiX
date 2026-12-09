@@ -72,7 +72,7 @@ for(const mode of ['drill','rain','cached shift'] as const)test(`Ashen training 
         offline=true;await page.clock.setSystemTime(new Date(pair[0].hideAt!+1000));let previous=await read();
         for(let i=0;i<14;i++){
             await page.clock.runFor(3000);const p=await read();
-            for(let j=0;j<2;j++){expect(Math.hypot(p[j].col-previous[j].col,p[j].row-previous[j].row)).toBeLessThan(1.9);expect(isWalkableTile(9,Math.round(p[j].row)*12+Math.round(p[j].col))).toBe(true);}
+            for(let j=0;j<2;j++){expect(Math.hypot(p[j].col-previous[j].col,p[j].row-previous[j].row)).toBeLessThan(1.9);const tile=Math.round(p[j].row)*12+Math.round(p[j].col);expect(isWalkableTile(9,tile),`crew ${j} crossed tile ${tile} from ${JSON.stringify(previous[j])} to ${JSON.stringify(p[j])}`).toBe(true);}
             previous=p;if(p.every(point=>!point.visible))break;
         }
         const p=await read();for(let i=0;i<2;i++){expect(p[i].visible).toBe(false);expect(Math.hypot(p[i].col-pair[i].hideTile!%12,p[i].row-Math.floor(pair[i].hideTile!/12))).toBeLessThan(.18);}

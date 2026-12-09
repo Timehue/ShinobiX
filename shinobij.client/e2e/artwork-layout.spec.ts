@@ -93,13 +93,21 @@ test('field artwork requests only the responsive images needed by its layout', a
     const mobile = await page.evaluate(() => matchMedia('(max-width: 700px)').matches);
     const artwork = await images.evaluateAll(nodes => nodes.map(node => {
         const image = node as HTMLImageElement;
-        return { selected: new URL(image.currentSrc).pathname, backdrop: getComputedStyle(image.parentElement!, '::before').backgroundImage };
+        return {
+            full: new URL(image.src).pathname,
+            selected: new URL(image.currentSrc).pathname,
+            backdrop: getComputedStyle(image.parentElement!, '::before').backgroundImage,
+        };
     }));
-    if (mobile) {
-        expect(artwork.every(image => image.selected.startsWith('/sector-map/thumbs/'))).toBe(true);
-        expect(artwork.every(image => image.backdrop === 'none')).toBe(true);
-    } else {
-        expect(artwork.every(image => image.backdrop.includes('/sector-map/s'))).toBe(true);
+    for (const image of artwork) {
+        if (image.full.startsWith('/sector-map/previews/')) {
+            expect(image.full).toMatch(/^\/sector-map\/previews\/p\d+\.webp$/);
+            expect(image.selected).toBe(image.full);
+        } else if (mobile) {
+            expect(image.selected).toMatch(/^\/sector-map\/thumbs\/s\d+-[a-f0-9]+\.webp$/);
+        }
+        if (mobile) expect(image.backdrop).toBe('none');
+        else expect(image.backdrop).toContain(image.full);
     }
     await page.screenshot({ path: info.outputPath('field-artwork.png'), animations: 'disabled' });
     // CSS downloads count too: img.currentSrc alone missed the full-size

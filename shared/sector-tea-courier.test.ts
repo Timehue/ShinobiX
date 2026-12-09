@@ -20,7 +20,7 @@ test('Tetsu carries letters along reciprocal roads from the harbor through the s
         assert.equal(actor.motion!.frames.at(-1)![1],sectorExits(sector).find(e=>e.destinationSector===after)!.tile);
         assert.equal(actor.restTile,TEA_COURIER_SEAT);assert.equal(actor.hideAt,start+300_000);
         const rested=lifeActorPosition(sector,actor,start+150_000);
-        assert.deepEqual(rested,{col:9,row:8,walking:false});
+        assert.deepEqual(rested,{col:9,row:9,walking:false});
         assert.equal(lifeActorsAt(sector,start+300_000,'clear').filter(a=>a.id==='tetsu').length,0);
         const next=lifeActorsAt(after,start+300_000,'clear').find(a=>a.id==='tetsu')!;
         assert.equal(next.motion!.frames[0][1],sectorExits(after).find(e=>e.destinationSector===sector)!.tile);
@@ -32,7 +32,7 @@ test('the table mat remains reserved and both routes go around the seller, kettl
     for(const visit of visits)for(const weather of ['clear','rain']) {
         const now=visit*300_000+150_000,scene=lifeSceneView(sector,parseLifeState(null,now),now,weather),actor=scene.actors.find(a=>a.id==='tetsu')!;
         const seller=scene.actors.find(a=>a.id===`resident:${sector}`)!;
-        assert.equal(seller.workTile,104);assert.notEqual(seller.restTile,actor.restTile);
+        assert.equal(seller.workTile,116);assert.notEqual(seller.restTile,actor.restTile);
         assert(scene.actors.length<=5);
         const frames=actor.motion!.frames;
         for(let i=0;i<frames.length;i++) {

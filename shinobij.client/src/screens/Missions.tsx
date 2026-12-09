@@ -53,7 +53,7 @@ import { postFieldTrail, type FieldTrailResult } from "../lib/field-trail-api";
 import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import missionHallArt from "../assets/facilities/mission-hall.webp";
 import { sectorName, sectorRegionLabel } from "../../../shared/sector-geo";
-import { sectorFloorImage, sectorFloorThumb } from "../lib/sector-floor-layout";
+import { recoverBoardImage, sectorFloorImage, sectorFloorThumb } from "../lib/sector-floor-layout";
 import { artBackdropStyle } from "../lib/card-art-backdrop";
 import "../styles/art-backdrop.css";
 import { handleHorizontalTabKeyDown } from "../lib/tab-keyboard";
@@ -723,7 +723,7 @@ export function Missions({
                                     style={{ "--mission-rank-color": accent } as CSSProperties}
                                 >
                                     <div className="mh-field-art art-backdrop" style={artBackdropStyle(art)}>
-                                        <img className="art-backdrop-feather" src={art} srcSet={artThumb ? `${artThumb} 256w, ${art} 1024w` : undefined} sizes="(max-width: 700px) 68px, (max-width: 1080px) 50vw, 33vw" alt="" loading="lazy" decoding="async" />
+                                        <img className="art-backdrop-feather" src={art} srcSet={artThumb && artThumb !== art ? `${artThumb} 256w, ${art} 1024w` : undefined} sizes="(max-width: 700px) 68px, (max-width: 1080px) 50vw, 33vw" alt="" loading="lazy" decoding="async" onError={e => recoverBoardImage(e.currentTarget)} />
                                         <span className="mh-field-rank">{mission.rank}</span>
                                         <span className="mh-field-sector">
                                             <small>Sector {mission.targetSector} · {regionName}</small>

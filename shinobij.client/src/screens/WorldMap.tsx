@@ -66,11 +66,12 @@ import { findSectorSpectatorBattle } from "../lib/sector-spectate";
 import { useSectorPlayerAction } from "../lib/use-sector-player-action";
 import { WorldSectorCanvas } from "../components/WorldSectorCanvas";
 import { SectorVillageEntrance } from "../components/SectorVillageEntrance";
-import { sectorFloorImage, sectorFloorLayout } from "../lib/sector-floor-layout";
+import { recoverBoardImage, sectorFloorImage, sectorFloorLayout } from "../lib/sector-floor-layout";
 import { openBuildingCounter } from "../lib/sector-building-counter";
 import { sectorWalkMask } from "../../../shared/sector-walk-mask";
 import { stepSectorTile, useSectorTileGrounding } from "../lib/sector-obstacles";
 import { warmSectorArrival } from "../lib/sector-arrival-warm";
+import { paintedFloorSource } from "../lib/world-floor-warm";
 import { getSprintStyle, isPlayerModel, starterModel } from "../lib/player-model";
 import { WorldSectorOverlayLayer } from "../components/WorldSectorOverlayLayer";
 import { npcMarkerResolver } from "../lib/npc-marker-resolver";
@@ -2745,19 +2746,15 @@ function WorldMapContent({
         }
     }
     function prefetchTravelDestination(sector: number) { if (isCoastSector(sector)) return; // the coast's screen loads its own art
-        // A field sector opens its scene panel on arrival: warm the exact
-        // background + depth image (and, when the flag is on, the top-down map) it
-        // will paint. Only the floor is warmed — the vista stack no longer renders
-        // for a normal sector, so its art would be a wasted fetch.
-        preloadImg(sectorMapUrl(biomeForSector(sector), sector));
-        // Then the world layout, the road's people and each figure's first frame,
-        // so the sector does not open on portrait circles while they decode.
+        const origin = getWorldPosition();
+        const arrivalTile = origin.sector === sector ? origin.tile : origin.sector == null ? SECTOR_CENTRE_TILE
+            : travelArrivalTile(origin.sector, sector, true, villageOutskirtsSector(character.village)) ?? SECTOR_CENTRE_TILE;
         const playerModel = isPlayerModel(character.playerModel) ? character.playerModel : undefined;
         const self = {
             kind: starterModel(resolveOwnAvatar(character, sharedImages), character.starterWorldModel),
             equipped: playerModel, style: getSprintStyle(),
         };
-        void warmSectorArrival({ sector, player: character.name, self,
+        void warmSectorArrival({ sector, player: character.name, self, arrivalTile: arrivalTile ?? SECTOR_CENTRE_TILE,
             cast: sectorWandererCast(sector, character.wandererCooldowns, character.wandererMoves) }).catch(() => {});
     }
     function beginSectorTravel(
@@ -3001,12 +2998,13 @@ function WorldMapContent({
     // INSTANT edge crossing lands on already-loaded floors (there is no travel
     // mask left to hide a fetch behind).
     useEffect(() => {
-        if (!selectedSector || selectedSector === FESTIVAL_SECTOR) return;
+        // Per-piece districts warm the visible camera on arrival and the next floor while walking.
+        if (!selectedSector || selectedSector === FESTIVAL_SECTOR || paintedFloorSource(selectedSector)) return;
         for (const exit of roadExitsForSector(selectedSector)) {
             // The floor is the only art an instant crossing lands on now that the
             // vista stack is retired for normal sectors, so warming it is enough —
             // and it keeps the per-step cost small on low-end mobile too.
-            preloadImg(sectorMapUrl(biomeForSector(exit.destinationSector), exit.destinationSector));
+            preloadImg(paintedFloorSource(exit.destinationSector) ?? sectorMapUrl(biomeForSector(exit.destinationSector), exit.destinationSector));
         }
         // preload helpers are stable component-scope declarations; re-running on
         // their identities would just repeat cached no-op preloads.
@@ -4239,7 +4237,7 @@ function WorldMapContent({
             <Modal open onClose={close} title={`${loc.name} defenses`} size="md" className="village-gate-card" village={loc.name}>
                 <div className="village-gate-dialog">
                     <div className="village-gate-view">
-                        <img src={sectorFloorImage(raidSector)} alt={`The walled settlement of ${loc.name}`} />
+                        <img src={sectorFloorImage(raidSector)} alt={`The walled settlement of ${loc.name}`} onError={e => recoverBoardImage(e.currentTarget)} />
                         <p className="territory-hostile-tag"><GameArtIcon kind="warning" size={17} /> Hostile Territory</p>
                     </div>
                         <div className="territory-guard-section">

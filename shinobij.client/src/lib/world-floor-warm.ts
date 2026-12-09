@@ -2,6 +2,13 @@ import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { coastRegionOf, isCoastSector } from '../../../shared/world-maps';
 import { sectorFloorImage } from './sector-floor-layout';
 import { sectorLifePainting } from './sector-life-art';
+import { HEARTWOOD, heartwoodGrovePainting, heartwoodKit, heartwoodMaterials, heartwoodRoadWear, heartwoodWoodlandEdge, heartwoodBoughs } from './heartwood-trial-assets';
+import { heartwoodShadowPlate } from './heartwood-prop-anchors';
+import { worldTilePx } from './world-view-scale';
+import { steppedWorldZoom, storedWorldZoom } from './world-zoom';
+import { districtPaintings, sceneryInView, scenerySource } from './painted-districts';
+import { visibleBorderArt } from './painted-borders';
+import { setWorldArtSource } from './world-art-image';
 
 /** The painted floor the world renderer draws for a sector: its life painting when it has one. */
 export const worldFloorSource = (sector: number) => sectorLifePainting(sector) ?? sectorFloorImage(sector);
@@ -26,33 +33,95 @@ export function worldTerrainName(sector: number, biome: string = sectorBiomeOf(s
 }
 export const worldTerrainSource = (sector: number) => `/sector-map/world-terrain/${worldTerrainName(sector)}.webp`;
 
-/** Images decoded during the travel wait, by source, until the arriving renderer takes them. */
+/** Keep one decoded copy available for the arriving renderer, including a decode still in flight. */
 const warm = new Map<string, HTMLImageElement>();
-const decoding = new Set<string>();
+type PendingImage = { image: HTMLImageElement; decoded: Promise<void>; claimed: boolean };
+const decoding = new Map<string, PendingImage>();
 
-function start(source: string) {
-    if (warm.has(source) || decoding.has(source)) return;
+function start(source: string): Promise<void> | undefined {
+    if (warm.has(source)) return;
+    const pending = decoding.get(source);
+    if (pending) return pending.decoded;
     const image = new Image();
-    image.src = source;
-    // Without decode() (an older engine) the request alone still warms the HTTP cache. A failed
-    // decode is forgotten, and the renderer loads that image as before. One nobody takes is let
-    // go after 30 s: decoded, each floor is several MB.
+    setWorldArtSource(image, source);
+    // Older engines still populate their HTTP cache.
     if (!image.decode) return;
-    decoding.add(source);
-    image.decode().then(() => {
+    const entry: PendingImage = { image, decoded: image.decode(), claimed: false };
+    decoding.set(source, entry);
+    entry.decoded.then(() => {
         decoding.delete(source);
+        if (entry.claimed) return;
         warm.set(source, image);
         setTimeout(() => { if (warm.get(source) === image) warm.delete(source); }, 30_000);
     }, () => { decoding.delete(source); });
+    return entry.decoded;
 }
 
-/**
- * Fetch and decode, during the travel wait, what the arriving world draws first: the
- * destination's floor and its biome ground, so the first frame paints them instead of an
- * empty field. Sectors sit far apart in the world, so no neighbour's floor is on screen at
- * arrival. Best effort: nothing here changes what is drawn.
- */
-export function warmWorldFloors(sector: number) {
+export function paintedFloorSource(sector: number) {
+    return sector === HEARTWOOD ? heartwoodGrovePainting : districtPaintings.find(p => p.sector === sector)?.ground;
+}
+
+export type ArrivalView = readonly [left: number, top: number, right: number, bottom: number];
+
+/** The map is square on the atlas layout. Use the visible rectangle when admitting scenery to the travel queue. */
+export function arrivalView(tile: number): ArrivalView {
+    const board = typeof document === 'undefined' ? null : document.querySelector('.continuous-world-map');
+    const side = typeof window === 'undefined' ? 624 : Math.min(window.innerWidth, window.innerHeight);
+    const width = board?.clientWidth || side;
+    const height = board?.clientHeight || side;
+    const pixels = worldTilePx(width, height, steppedWorldZoom(storedWorldZoom(), width, height));
+    const halfX = pixels > 0 ? width / (2*pixels) : 6;
+    const halfY = pixels > 0 ? height / (2*pixels) : 6;
+    const x = tile % 12 + .5, y = Math.floor(tile / 12) + .5;
+    return [x-halfX, y-halfY, x+halfX, y+halfY];
+}
+
+let arrivalGeneration = 0;
+function warmPieces(sources: readonly string[], generation: number) {
+    const queue = new Set(sources).values();
+    async function consume() {
+        for (const url of queue) {
+            if (generation !== arrivalGeneration) return;
+            await start(url)?.catch(() => {});
+        }
+    }
+    // Two scenery decodes alongside the floor and shadow leave capacity for character art.
+    return Promise.all([consume(), consume()]);
+}
+
+export function warmWorldFloors(sector: number, view?: ArrivalView, groveProps?: Promise<string[]>) {
+    const generation = ++arrivalGeneration;
+    if (sector === HEARTWOOD) {
+        start(heartwoodGrovePainting);
+        start(heartwoodKit + heartwoodShadowPlate.file);
+        const surfaces = [heartwoodMaterials, heartwoodRoadWear, heartwoodBoughs];
+        if (view && (view[0] < -2.6 || view[1] < -2.6 || view[2] > 14.6 || view[3] > 14.6)) surfaces.push(heartwoodWoodlandEdge);
+        // The grove plan becomes available when the world layout arrives. Warm its shared surfaces meanwhile.
+        if(view) surfaces.push(...visibleBorderArt(sector,view,districtPaintings,HEARTWOOD));
+        const warming = warmPieces(surfaces, generation);
+        if (groveProps) void Promise.all([warming, groveProps]).then(([, props]) => warmPieces(props, generation)).catch(() => {});
+        return;
+    }
+    const district = districtPaintings.find(p => p.sector === sector);
+    if (district) {
+        start(district.ground);
+        start(district.shadows);
+        const bounds = view ?? arrivalView(78);
+        const [left, top, right, bottom] = bounds;
+        const visible = district.scenery.filter(piece => {
+            const margin = piece.arrivalMargin ?? 0;
+            return sceneryInView(piece, left - margin, top - margin, right + margin, bottom + margin);
+        }).map(piece => scenerySource(piece, sector));
+        const borders = visibleBorderArt(sector,bounds,districtPaintings,HEARTWOOD);
+        const showsApproach = bounds[0] < 0 || bounds[1] < 0 || bounds[2] > 12 || bounds[3] > 12;
+        // At an exit the outer paint gives way to the common ground and road shoulder.
+        const approaches = showsApproach && borders.length ? [
+            worldTerrainSource(sector), '/sector-map/world-terrain/road-surfaces.webp',
+            '/sector-map/world-terrain/verge-v1.webp',
+        ] : [];
+        void warmPieces([...visible,...borders,...approaches], generation);
+        return;
+    }
     start(worldFloorSource(sector));
     start(worldTerrainSource(sector));
     const landscape = liveLandscapeSource(sector);
@@ -62,12 +131,18 @@ export function warmWorldFloors(sector: number) {
     }
 }
 
-/** The road's current life painting (from its sector-life reply), which replaces the base floor. */
 export const warmLifePainting = (key: string) => start(`/sector-life/${key}.webp`);
 
-/** An image already decoded for `source`, handed over once. */
 export function takeWarmImage(source: string) {
     const image = warm.get(source);
     warm.delete(source);
     return image;
+}
+
+/** A renderer arriving before decode completes shares that request and owns its result. */
+export function takePendingWarmImage(source: string) {
+    const entry = decoding.get(source);
+    if (!entry) return undefined;
+    entry.claimed = true;
+    return entry;
 }

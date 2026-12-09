@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { IMAGE_GUARD_ATTRIBUTE } from "../src/lib/imageErrorGuard";
+import { sectorFloorImage, sectorFloorThumb } from "../src/lib/sector-floor-layout";
 import { writeFile } from "node:fs/promises";
 import { expectNoLargeOverlap, expectViewportSafe } from "./helpers/adaptive-assertions";
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from "./helpers/ui-audit-runtime";
@@ -1016,12 +1017,16 @@ test("Mission Hall Field board follows D-to-S progression and is alphabetized wi
 
     await fieldCards.last().scrollIntoViewIfNeeded();
     const artwork = fieldCards.locator(".mh-field-art img");
-    // Each card shows its sector painting: the 1024 px painting, or on phones its
-    // 256 px srcset copy (public/sector-map/thumbs, scripts/gen-sector-map-thumbs.mjs).
-    await expect.poll(() => artwork.evaluateAll((images) => images.every((image) => {
-        const source = (image as HTMLImageElement).currentSrc || (image as HTMLImageElement).src;
-        return /\/sector-map\/(?:thumbs\/)?s\d+[-.]/.test(source) && (image as HTMLImageElement).naturalWidth > 0;
-    }))).toBe(true);
+    const territories = await fieldCards.locator(".mh-field-sector small").allTextContents();
+    const expectedBoards = territories.map(text => {
+        const sector = Number(/^Sector (\d+)/.exec(text)?.[1]);
+        return [sectorFloorImage(sector), sectorFloorThumb(sector)];
+    });
+    await expect.poll(() => artwork.evaluateAll((images, boards) => images.length === boards.length && images.every((el, i) => {
+        const image = el as HTMLImageElement;
+        const url = new URL(image.currentSrc || image.src);
+        return boards[i]?.includes(url.pathname + url.search) && image.naturalWidth > 0;
+    }), expectedBoards)).toBe(true);
 
     await expectViewportSafe(page, { horizontalScrollers: [".expanded-tabs"] });
     expect(runtimeErrors, "the Field board emitted runtime errors").toEqual([]);

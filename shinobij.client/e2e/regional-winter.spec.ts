@@ -46,7 +46,7 @@ test('winter supply stop: actual staff, warming pair and cached departure keep t
     await page.clock.runFor(300);
     const first=page.locator('[data-life-resident="crew:31:0"]'),second=page.locator('[data-life-resident="crew:31:1"]'),quartermaster=page.locator('[data-life-resident="resident:31"]');
     await expect(first).toHaveAttribute('data-activity','Warming up between road rounds');await expect(second).toHaveAttribute('data-activity','Warming up between road rounds');
-    await expect.poll(()=>page.evaluate(async()=>(await import('/src/lib/sector-displayed-floor.ts')).displayedSectorFloor(31))).toContain('frostveil-dormant-shrine-supply-v2.webp');
+    await expect.poll(()=>page.evaluate(async()=>(await import('/src/lib/sector-displayed-floor.ts')).displayedWorkPainting(31))).toBe('frostveil-dormant-shrine-supply-v2');
     await quartermaster.click();await expect(page.getByRole('dialog')).toContainText('blankets and parcel on this sled');await expect(page.getByRole('dialog')).toContainText("Don't touch our supplies. Ask first.");await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     await first.click();await expect(page.getByRole('dialog')).toContainText('warming up by the brazier');await expect(page.getByRole('dialog')).toContainText('Trail Watch Ryo');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     // Let the initial greeting progress normally, then verify the actual scene

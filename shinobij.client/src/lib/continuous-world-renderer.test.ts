@@ -2,18 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraLean, createContinuousWorldRenderer, WORLD_FLOOR_LOOKAHEAD_TILES, worldTilePx, worldTilesAcross } from './continuous-world-renderer';
 import type { ContinuousWorldSpace } from '../../../shared/continuous-world-space';
+import { CONTINUOUS_WORLD_SPACE } from '../../../shared/continuous-world-layout';
+import { districtPaintings } from './painted-districts';
 import { sectorBiomeOf } from '../../../shared/sector-geo';
 import { sectorWalkMask } from '../../../shared/sector-walk-mask';
 import { setSectorLifePainting,setSectorGroundMarks,sectorGroundMarks,sectorGroundRevision,sectorTrackerAway,sectorLifePainting } from './sector-life-art';
 import { setSectorBannerOwners } from './sector-banner';
-import {displayedSectorFloor} from './sector-displayed-floor';
+import {displayedSectorFloor,displayedWorkPainting} from './sector-displayed-floor';
 import { clearSectorRestorations,setSectorRestorations } from './sector-restoration-art';
 import { warmWorldFloors, worldFloorSource, worldTerrainSource } from './world-floor-warm';
 
 type Fixture = { renderer: ReturnType<typeof createContinuousWorldRenderer>; canvas: { clientWidth: number }; images: { src: string; onload: (() => void) | null; onerror?: (()=>void)|null; complete:boolean;naturalWidth:number }[];
-    counts: { paints: number; tilePaints: number; blits: number; canvases: number; scuffs:number; boots:number };
+    counts: { paints: number; tilePaints: number; blits: number; canvases: number; scuffs:number; boots:number; foregrounds:number; removedForegrounds:number };
     /** Image sources drawn onto offscreen (floor and tile) canvases, in order. */
-    drawn: string[]; sampled: string[] };
+    drawn: string[]; sampled: string[]; rockWalls: string[] };
 test('widening a desktop sector shows more terrain at the same player scale', () => {
     for (const zoom of [.6, 1, 1.25]) assert.equal(worldTilePx(1140, 740, zoom), worldTilePx(740, 740, zoom));
 });
@@ -22,37 +24,45 @@ test('widening a desktop sector shows more terrain at the same player scale', ()
  * `blits` tiles copied to screen, `canvases` every offscreen canvas created. An image whose
  * src passes `arrived` is decoded at once; any other stays loading.
  */
-function harness(run: (fixture: Fixture) => void, options: { chunks?: { sector: number; x: number; y: number }[]; arrived?: (src: string) => boolean;
+function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chunks?: { sector: number; x: number; y: number }[]; roads?:ContinuousWorldSpace['roads']; size?:number; arrived?: (src: string) => boolean; beforeRaster?:(images:Fixture['images'])=>void;
     navigation?: Parameters<typeof createContinuousWorldRenderer>[2] } = {}) {
-    const originals = ['Image', 'devicePixelRatio', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    const originals = ['Image', 'Path2D', 'DOMMatrix', 'devicePixelRatio', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
     const images: Fixture['images'] = [], arrived = options.arrived ?? (() => false);
     class FakeImage {
         complete = false; naturalWidth = 0; onload: (() => void) | null = null; #src = '';
         constructor() { images.push(this); }
+        get naturalHeight() { return this.naturalWidth; }
         get src() { return this.#src; }
         set src(value: string) { this.#src = value; if (arrived(value)) { this.complete = true; this.naturalWidth = 1536; } }
     }
-    const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
-    const sampled: string[] = [];
+    const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0,foregrounds:0,removedForegrounds:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
+    const sampled: string[] = [], rockWalls: string[] = [];
     const fake = (methods: Record<string, () => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
-    const screen = fake({ clearRect() { counts.paints++; }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; } });
+    const screen = fake({ clearRect() { counts.paints++; options.beforeRaster?.(images); }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; }, createPattern() { return { setTransform() {} }; } });
     const tile = fake({ clearRect() { counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
+        getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
         createImageData(w: number, h: number) { return { data: new Uint8ClampedArray(w * h * 4) }; },
         drawImage(...args: unknown[]) {
             const source = (args[0] as { src?: string } | undefined)?.src;
             if (source) { drawn.push(source); if (args.length === 9) sampled.push(source); }
+            if (source?.endsWith('/verge-v1.webp') && args[7]===1.06 && args[8]===.22) rockWalls.push(source);
         } } as Record<string, () => unknown>);
     Object.defineProperty(globalThis, 'Image', { configurable: true, value: FakeImage });
+    Object.defineProperty(globalThis, 'DOMMatrix', { configurable: true, value: class { rotate() { return this; } scale() { return this; } } });
+    Object.defineProperty(globalThis, 'Path2D', { configurable: true, value: class { moveTo() {} lineTo() {} closePath() {} } });
     Object.defineProperty(globalThis, 'devicePixelRatio', { configurable: true, value: 1 });
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => { counts.canvases++; return { width: 0, height: 0, getContext: () => tile }; } } });
-    const canvas = { clientWidth: 120, clientHeight: 120, width: 0, height: 0, getContext: () => screen };
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => { counts.canvases++; return { width: 0, height: 0, style:{}, setAttribute(){}, remove(){}, getContext: () => tile }; } } });
+    const canvas = { clientWidth: options.size??120, clientHeight: options.size??120, width: 0, height: 0,
+        insertAdjacentElement(_where:string,layer:HTMLCanvasElement){counts.foregrounds++;layer.remove=()=>{counts.removedForegrounds++;};}, getContext: () => screen };
     const chunks = (options.chunks ?? [{ sector: 9, x: 0, y: 0 }]).map(chunk => ({ ...chunk, size: 12 }));
-    const space: ContinuousWorldSpace = { chunks, roads: [] };
+    const space: ContinuousWorldSpace = { chunks, roads: options.roads??[] };
+    let renderer:Fixture['renderer']|undefined, deferred=false;
+    const cleanup=()=>{renderer?.dispose();for(const [key, descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
     try {
-        const renderer = createContinuousWorldRenderer(canvas as unknown as HTMLCanvasElement, space, options.navigation);
-        run({ renderer, canvas, images, counts, drawn, sampled });
-        renderer.dispose();
-    } finally { for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } }
+        renderer = createContinuousWorldRenderer(canvas as unknown as HTMLCanvasElement, space, options.navigation);
+        const result=run({ renderer, canvas, images, counts, drawn, sampled, rockWalls });
+        if(result){deferred=true;return result.finally(cleanup);}
+    } finally {if(!deferred)cleanup();}
 }
 
 /** Draws until a frame is reused: the ring of tiles off screen fills over the first few frames. */
@@ -62,34 +72,252 @@ function settle(renderer: ReturnType<typeof createContinuousWorldRenderer>, poin
     assert.fail('the terrain never settled');
 }
 
+test('festival work follows the counter the player can see through opening, failed decode and packing', () => {
+    const id = 52;
+    const scene = districtPaintings.find(p => p.sector === id)!;
+    const counter = scene.scenery.find(piece => piece.workState)!;
+    const {base, active, activeSource} = counter.workState!;
+    const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
+    const chunk = chunks.find(c => c.sector === id)!;
+    const point = {x: chunk.x + counter.x, y: chunk.y + counter.y};
+    setSectorLifePainting(id, base);
+    try {
+        harness(({renderer,drawn,images}) => {
+            settle(renderer, point, id);
+            assert.ok(drawn.includes(counter.source));
+            assert.equal(displayedWorkPainting(id),base);
+            setSectorLifePainting(id,active);
+            settle(renderer, point, id);
+            assert.equal(displayedWorkPainting(id),base);
+            const serving = images.find(i => i.src === activeSource)!;
+            serving.complete = true;
+            serving.naturalWidth = 110;
+            serving.onload!();
+            settle(renderer, point, id);
+            assert.ok(drawn.includes(activeSource));
+            assert.equal(displayedWorkPainting(id),active);
+            setSectorLifePainting(id,base);
+            settle(renderer, point, id);
+            assert.equal(displayedWorkPainting(id),base);
+        }, {chunks,roads,arrived: url => url !== activeSource && url.includes('/festival-grounds/') && !/(?:from-|toward-|temple-lane)/.test(url)});
+    } finally { setSectorLifePainting(id); }
+});
+
+test('default overpasses and rock dividers respect active district and border paintings', () => {
+    const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
+    const stone = '/sector-map/world-terrain/fieldstone-overpass-v1.webp';
+    const cases = [
+        {sector:43, x:261.5, y:215.5, bridge:false}, // Farm cart road, just inside the painted apron.
+        {sector:8, x:54.5, y:270.5, bridge:false},   // Two separate harbour road paintings.
+        {sector:49, x:221.5, y:211.5, bridge:false}, // West stair at the capital terrace.
+        {sector:40, x:118.5, y:198.5, bridge:true},  // The requested span above the painted gully.
+        {sector:57, x:266.5, y:250.5, bridge:false}, // The temple approach already has its timber deck.
+        {sector:64, x:266.5, y:299.5, bridge:false}, // West arch on the painted two-span causeway.
+        {sector:64, x:269.5, y:299.5, bridge:false}, // East arch carries the same upper road.
+        {sector:52, x:234.5, y:350.5, bridge:true},  // Its two east exits run on separate levels.
+        {sector:64, x:266.5, y:306.5, bridge:false}, // The lower stone lane has a timber deck in the painting.
+    ];
+    for (const {sector,x,y,bridge} of cases) {
+        const point = {x,y};
+        for (const custom of [false,true]) {
+            const layout = custom ? chunks.map(c=>({...c,floor:'/custom-floor.webp'})) : chunks;
+            harness(({renderer,drawn,rockWalls})=>{
+                settle(renderer,point,sector);
+                const location = `sector ${sector} at ${x},${y} custom=${custom}`;
+                assert.equal(drawn.includes(stone), custom || bridge, 'overpass in '+location);
+                assert.equal(rockWalls.length>0, custom, 'rock wall in '+location);
+            },{chunks:layout,roads,size:120,arrived:url=>url===stone || url.endsWith('/verge-v1.webp'),
+                navigation:{terrain:{kind:()=>0},walls:[{...point,horizontal:false}]}});
+        }
+    }
+});
+
+test('the two levels at Canal Heart and Glacier Terraces show their painted road edge', () => {
+    const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
+    const canalCurb = '/canal-heart/toward-3.avif';
+    const glacierBank = '/highpass-peaks/from-30.avif';
+    for (const [sector, x, y] of [[8,55,272.5],[8,55,273.5],[30,323,56.5],[30,323,57.5]] as const) {
+        const edge = sector === 8 ? canalCurb : glacierBank;
+        harness(({renderer, drawn, rockWalls}) => {
+            settle(renderer,{x,y},sector);
+            assert(drawn.some(url => url.includes(edge)), `missing painted edge at ${x},${y}`);
+            assert(!drawn.some(url => url.includes('/approach-curb.webp')), 'an upright curb covers the road');
+            assert.equal(rockWalls.length, 0, 'generic wall overlaps the painted stones');
+        }, {chunks,roads,size:120,arrived:url=>url.includes(edge) || url.includes('/approach-curb.webp') || url.endsWith('/verge-v1.webp'),
+            navigation:{terrain:{kind:()=>0},walls:[{x,y,horizontal:false}]}});
+    }
+});
+
 test('a floor decoded during the travel wait paints on the arrival frame, with no second request', async () => {
+    const ordinarySector = 901; // Standalone floor, independent of which districts ship.
     const original = Object.getOwnPropertyDescriptor(globalThis, 'Image');
     class Decoding { src = ''; decoding = ''; complete = false; naturalWidth = 0; decode() { this.complete = true; this.naturalWidth = 1536; return Promise.resolve(); } }
     Object.defineProperty(globalThis, 'Image', { configurable: true, value: Decoding });
-    try { warmWorldFloors(9); await new Promise(resolve => setImmediate(resolve)); }
+    try { warmWorldFloors(ordinarySector); await new Promise(resolve => setImmediate(resolve)); }
     finally { if (original) Object.defineProperty(globalThis, 'Image', original); else Reflect.deleteProperty(globalThis, 'Image'); }
     harness(({ renderer, images, drawn }) => {
-        renderer.draw({ x: 6, y: 6 }, 9);
-        assert.ok(drawn.includes(worldFloorSource(9)), 'the first frame draws the warmed floor');
-        assert.ok(drawn.includes(worldTerrainSource(9)), 'and the warmed biome ground');
-        assert.deepEqual(images.filter(image => image.src === worldFloorSource(9) || image.src === worldTerrainSource(9)), [], 'neither is requested again');
-    });
+        renderer.draw({ x: 6, y: 6 }, ordinarySector);
+        assert.ok(drawn.includes(worldFloorSource(ordinarySector)), 'the first frame draws the warmed floor');
+        assert.ok(drawn.includes(worldTerrainSource(ordinarySector)), 'and the warmed biome ground');
+        assert.deepEqual(images.filter(image => image.src === worldFloorSource(ordinarySector) || image.src === worldTerrainSource(ordinarySector)), [], 'neither is requested again');
+    }, {chunks: [{sector: ordinarySector, x: 0, y: 0}]});
 });
-test('habitat cues use a fully drawn decoded floor, retain old art while loading, and follow actual fallback art',()=>{
-    try{
-        setSectorLifePainting(23,'moonwell-dormant-shrine-v1');
-        harness(({renderer,images})=>{
-            const p={x:6,y:9.5};settle(renderer,p,23);assert.match(displayedSectorFloor(23)!,/dormant/);
-            setSectorLifePainting(23,'moonwell-supported-shrine-v1');settle(renderer,p,23);
-            assert.match(displayedSectorFloor(23)!,/dormant/,'an undelivered lit image is not a lit lamp');
-            const lit=images.find(image=>image.src.includes('supported'))!;lit.complete=true;lit.naturalWidth=1536;lit.onload?.();
-            settle(renderer,p,23);assert.match(displayedSectorFloor(23)!,/supported/);
-            setSectorLifePainting(23,'moonwell-radiant-shrine-v1');settle(renderer,p,23);
-            const failed=images.find(image=>image.src.includes('radiant'))!;failed.onerror?.();failed.onload?.();
-            settle(renderer,p,23);assert.match(displayedSectorFloor(23)!,/dormant/,'fallback art extinguishes the matching habitat');
-        },{chunks:[{sector:23,x:0,y:0}],arrived:source=>source.includes('dormant')});
-        assert.equal(displayedSectorFloor(23),undefined,'leaving the renderer releases its habitat state');
-    }finally{setSectorLifePainting(23);}
+
+test('a renderer adopts an in-flight floor decode, retries a rejected handoff and releases disposed listeners', async () => {
+    for(const disposeFirst of [false,true]) {
+        const sector=disposeFirst ? 902 : 901;
+        const floor=worldFloorSource(sector), ground=worldTerrainSource(sector);
+        await harness(async ({renderer,images,drawn})=>{
+            const controls=new Map<string,{resolve:()=>void;reject:()=>void}>();
+            class InFlight {
+                src='';complete=false;naturalWidth=0;
+                decode() {
+                    return new Promise<void>((resolve,reject)=>controls.set(this.src,{
+                        resolve:()=>{this.complete=true;this.naturalWidth=1024;resolve();}, reject,
+                    }));
+                }
+            }
+            const ordinary=Object.getOwnPropertyDescriptor(globalThis,'Image')!;
+            Object.defineProperty(globalThis,'Image',{...ordinary,value:InFlight});
+            try {warmWorldFloors(sector);} finally {Object.defineProperty(globalThis,'Image',ordinary);}
+            const point={x:6,y:6};
+            settle(renderer,point,sector);
+            assert(images.every(im=>im.src!==floor && im.src!==ground),'a pending request already owns each byte stream');
+            if(disposeFirst)renderer.dispose();
+            controls.get(floor)!.resolve(); controls.get(ground)!.reject();
+            await new Promise(resolve=>setImmediate(resolve));
+            const retry=images.filter(im=>im.src===ground);
+            if(disposeFirst) {
+                assert.equal(retry.length,0,'a rejected image cannot restart a request after leaving');
+                assert(!drawn.includes(floor),'a late floor cannot build a painting after leaving');
+            } else {
+                assert(drawn.includes(floor),'the adopted decode is painted as soon as it completes');
+                assert.equal(retry.length,1,'ordinary loading retries the rejected terrain once');
+                retry[0].complete=true;retry[0].naturalWidth=1024;retry[0].onload?.();
+                settle(renderer,point,sector);
+                assert(drawn.includes(ground));
+            }
+        },{chunks:[{sector,x:0,y:0}]});
+    }
+});
+
+test('a Watchruin gate arrival repaints its intersecting terrain tiles and updates an occluded player', () => {
+    const chunk=CONTINUOUS_WORLD_SPACE.chunks.find(c=>c.sector===44)!;
+    const road=CONTINUOUS_WORLD_SPACE.roads.find(r=>r.a.sector===44||r.b.sector===44)!;
+    const chunks=CONTINUOUS_WORLD_SPACE.chunks.filter(c=>c.sector===road.a.sector||c.sector===road.b.sector);
+    return harness(({renderer,images,counts,drawn})=>{
+        const point={x:chunk.x+10.46,y:chunk.y+9.35},view=settle(renderer,point,44);
+        const walk=[61,63,65,66,78,76,74,62,60].map(tile=>({x:chunk.x+tile%12+.5,y:chunk.y+Math.floor(tile/12)+.5}));
+        const beforeWalk=counts.tilePaints;
+        for(const at of walk)renderer.foreground(view,at);
+        assert.equal(counts.foregrounds,0,'the native west-road walk never allocates a foreground canvas');
+        assert.equal(counts.tilePaints,beforeWalk,'clear ground does not clear or repaint an offscreen buffer');
+        const coldPaints=counts.tilePaints;
+        renderer.foreground(view,point);
+        assert.equal(counts.foregrounds,0,'the gate still decoding also needs no blank foreground');
+        const gate=images.find(im=>im.src.endsWith('/watchruin/gate.webp'))!;
+        assert.ok(gate);
+        assert(!drawn.includes(gate.src));
+        gate.complete=true;gate.naturalWidth=394;gate.onload?.();
+        const before=counts.tilePaints, previousCopies=counts.blits;
+        const ready=settle(renderer,point,44),updated=counts.tilePaints-before;
+        assert(updated>0 && updated<coldPaints/2,'only the few tiles touched by the gate need rasterizing');
+        const copies = counts.blits - previousCopies;
+        assert(copies > 0 && copies <= updated, 'a stationary camera copies only freshly painted tiles');
+        assert(drawn.includes(gate.src));
+        drawn.length=0;renderer.foreground(ready,point);
+        assert(drawn.includes(gate.src),'a stationary character gets the newly decoded gate in front');
+        assert.equal(counts.foregrounds,1);
+        const beforeLeaving=counts.tilePaints;
+        for(const at of walk)renderer.foreground(view,at);
+        assert.equal(counts.removedForegrounds,1,'leaving the cover releases the previous buffer once');
+        assert.equal(counts.tilePaints,beforeLeaving,'empty successive footsteps do no foreground raster work');
+        drawn.length=0;renderer.foreground(view,point);
+        assert.equal(counts.foregrounds,2);
+        assert(drawn.includes(gate.src),'the same gate occludes again when the player returns');
+    },{chunks,roads:[road],size:368,arrived:s=>!s.endsWith('/watchruin/gate.webp')});
+});
+test('walking down the Reedmarsh boardwalk starts the next painting before it enters the viewport', () => {
+    const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
+    const owner = chunks.find(chunk => chunk.sector === 53)!;
+    const plan = districtPaintings.find(painting => painting.sector === 53)!.borders!.find(border => border.neighbor === 5)!;
+    const next = plan.slices.at(-1)!;
+    const size = 624;
+    const x = owner.x + 5.5;
+    const edge = owner.y + next.rect[1];
+    const halfView = size / (2 * worldTilePx(size, size, 1));
+    const y = edge - halfView - 2.4;
+    harness(({renderer, images}) => {
+        settle(renderer, {x, y}, 53);
+        for (const image of [...images]) { image.complete = true; image.naturalWidth = 1024; image.onload?.(); }
+        const requests = () => images.filter(image => image.src === next.source).length;
+        assert.equal(requests(), 0, 'the stationary view does not preload the road ahead');
+        renderer.draw({x, y: y + 1}, 53);
+        assert.equal(requests(), 1, 'the next strip starts decoding with 1.4 cells of road still to walk');
+        renderer.draw({x, y: y + 3}, 53);
+        assert.equal(requests(), 1, 'revealing the strip reuses the request');
+    }, {chunks, roads, size});
+});
+
+test('walking toward the ridge predecodes at most two new visible sources before rasterizing the next tiles',()=>{
+    const chunk=CONTINUOUS_WORLD_SPACE.chunks.find(c=>c.sector===44)!;
+    const road=CONTINUOUS_WORLD_SPACE.roads.find(r=>r.a.sector===44||r.b.sector===44)!;
+    const chunks=CONTINUOUS_WORLD_SPACE.chunks.filter(c=>c.sector===road.a.sector||c.sector===road.b.sector);
+    const ridge=districtPaintings.find(p=>p.sector===44)!;
+    const pieces=new Set(ridge.scenery.map(p=>p.source));
+    let beforeRaster:string[]=[];
+    return harness(({renderer,images})=>{
+        const walk=(x:number)=>renderer.draw({x:chunk.x+x,y:chunk.y+5.5},44);
+        settle(renderer,{x:chunk.x-10.6,y:chunk.y+5.5},44);
+        for (const im of [...images]) {im.complete=true;im.naturalWidth=1024;im.onload?.();}
+        const counted=new Set(images.map(im=>im.src));
+        walk(-5.8);
+        const leading=beforeRaster.filter(src=>(pieces.has(src)||src===ridge.shadows)&&!counted.has(src));
+        assert.equal(leading.length,2,'the newly visible shadow and the next cutout share the two decode slots');
+        assert(leading.includes(ridge.shadows));
+        assert(leading.some(src=>src.endsWith('/fallen-tower.webp')));
+        const afterFirst=new Set(images.map(im=>im.src));
+        walk(-4.9);
+        assert(beforeRaster.every(src=>!pieces.has(src)||afterFirst.has(src)),'both decode slots are occupied');
+    },{chunks,roads:[road],size:368,beforeRaster:images=>{beforeRaster=images.map(im=>im.src);}});
+});
+test('Moonwell habitat follows the decoded shrine lamps through support, a failed radiant image and recovery', () => {
+    const sector = 23;
+    const scene = districtPaintings.find(p => p.sector === sector)!;
+    const shrine = scene.scenery.find(p => p.workState)!;
+    const state = shrine.workState!;
+    const radiant = 'moonwell-radiant-shrine-v1';
+    const radiantArt = state.variants![radiant]!;
+    const {chunks, roads} = CONTINUOUS_WORLD_SPACE;
+    const chunk = chunks.find(c => c.sector === sector)!;
+    const point = {x: chunk.x + shrine.x, y: chunk.y + shrine.y};
+    try {
+        setSectorLifePainting(sector, state.base);
+        harness(({renderer, images, drawn}) => {
+            settle(renderer, point, sector);
+            assert.equal(displayedSectorFloor(sector), scene.ground);
+            assert.equal(displayedWorkPainting(sector), state.base);
+            setSectorLifePainting(sector, state.active);
+            settle(renderer, point, sector);
+            assert.equal(displayedWorkPainting(sector), state.base);
+            const supported = images.find(im => im.src === state.activeSource)!;
+            supported.complete = true; supported.naturalWidth = 183; supported.onload?.();
+            settle(renderer, point, sector);
+            assert.ok(drawn.includes(state.activeSource));
+            assert.equal(displayedWorkPainting(sector), state.active);
+            setSectorLifePainting(sector, radiant);
+            settle(renderer, point, sector);
+            images.find(im => im.src === radiantArt)!.onerror?.();
+            settle(renderer, point, sector);
+            assert.equal(displayedWorkPainting(sector), state.base);
+            assert.ok(drawn.includes(shrine.source));
+            setSectorLifePainting(sector, state.active);
+            settle(renderer, point, sector);
+            assert.equal(displayedWorkPainting(sector), state.active);
+        }, {chunks, roads, arrived: url => url.includes('/moongrotto/') && !/(?:from-|toward-)/.test(url) && url !== state.activeSource && url !== radiantArt});
+        assert.equal(displayedSectorFloor(sector), undefined);
+        assert.equal(displayedWorkPainting(sector), undefined);
+    } finally { setSectorLifePainting(sector); }
 });
 test('ownership changes refresh current and neighboring painted floors, then idle frames reuse bounded caches',()=>{
     try{harness(({renderer,counts})=>{
@@ -301,6 +529,23 @@ test('walking copies cached terrain tiles instead of repainting the world', () =
     for (let frame = 0; frame < 10; frame++) renderer.draw({ x: 30, y: 6 }, 9);
     assert.equal(counts.tilePaints, settled);
 }));
+
+test('North Reach admits only visible forest art on arrival and reveals cached scenery on foot', () => {
+    const chunk=CONTINUOUS_WORLD_SPACE.chunks.find(c=>c.sector===36)!;
+    const neighbors=CONTINUOUS_WORLD_SPACE.roads.filter(r=>r.a.sector===36||r.b.sector===36);
+    const ids=new Set(neighbors.flatMap(r=>[r.a.sector,r.b.sector]));
+    const trees='/sector-map/heartwood/';
+    return harness(({renderer,images,drawn})=>{
+        settle(renderer,{x:chunk.x+1.5,y:chunk.y+5.5},36);
+        assert.deepEqual(images.filter(im=>im.src.startsWith(trees)).map(im=>im.src),[trees+'dome-cedar.webp?v=5']);
+        assert(!images.some(im=>im.src===worldFloorSource(37)), 'an unseen neighboring floor does not compete with the destination');
+        const ore=trees+'rootbound-ledge.webp?v=5';
+        for(let x=2;x<=8.5;x+=.5)settle(renderer,{x:chunk.x+x,y:chunk.y+5.5},36);
+        assert.equal(images.filter(im=>im.src===ore).length,1);
+        assert(drawn.includes(ore),'the rock appears when its shoulder enters the camera');
+    },{size:368,chunks:CONTINUOUS_WORLD_SPACE.chunks.filter(c=>ids.has(c.sector)),roads:neighbors,
+        arrived:src=>src.startsWith(trees)});
+});
 
 test('a road walk asks for the next floor well before it scrolls in, and none at arrival', () => harness(({ renderer, images }) => {
     const next = worldFloorSource(31);

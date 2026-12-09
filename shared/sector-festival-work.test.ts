@@ -5,7 +5,14 @@ import {lifeActorPosition,lifeActivityAtPosition,lifeActivityAt} from './sector-
 import {FESTIVAL_SITE,FESTIVAL_STAGE,FESTIVAL_CLEARANCE,festivalStallPlan,festivalStallPainting,festivalWalkPath,festivalCrewActors} from './sector-festival-work.js';
 import {LIFE_ROAD_CREWS} from './sector-life-routines.js';
 import {WORLD_DAY_MS,WORLD_HOUR_MS} from './world-clock.js';
-import {isWalkableTile} from './sector-walk-mask.js';
+import {isWalkableTile,walkPath} from './sector-walk-mask.js';
+
+test('the western dirt lane passes between the stall posts and around the performers’ house', () => {
+    for (const tile of [37,38,50,62,74,99,109,110]) assert(isWalkableTile(52,tile), 'closed dirt at '+tile);
+    assert.deepEqual(walkPath(52,38,74),[38,50,62,74]);
+    for (const tile of [61,63,85,86,97,98,111,112,123]) assert(!isWalkableTile(52,tile), 'walks into a post or building at '+tile);
+    for (const approach of [40,88,103,104,113]) assert(walkPath(52,62,approach), 'lost approach '+approach);
+});
 
 const now=8*WORLD_HOUR_MS,crew=lifeActorsAt(52,now,'clear').filter(actor=>actor.id.startsWith('crew:'));
 test('the existing festival pair demonstrate opposite corners in the actual open clearing, then return to their road posts',()=>{

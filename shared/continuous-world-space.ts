@@ -1,7 +1,9 @@
 import { SECTOR_POINTS, SECTOR_ROAD_PAIRS, sectorExits, type SectorExit } from './sector-links';
+import { sectorArtKey } from './sector-geo';
+import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts';
 
 export type WorldPoint = { x: number; y: number };
-export type WorldChunk = WorldPoint & { sector: number; size: number; mask?: readonly string[]; floor?: string; biome?: string; name?: string; groundSamples?: readonly number[] };
+export type WorldChunk = WorldPoint & { sector: number; size: number; mask?: readonly string[]; floor?: string; biome?: string; name?: string; groundSamples?: readonly number[]; blockedMargin?: readonly WorldPoint[] };
 export type VersionedWorldSpace = ContinuousWorldSpace & { layoutVersion: string };
 export type WorldRoad = { a: SectorExit; b: SectorExit; points: WorldPoint[]; length: number };
 export type BorderPaintLayer = { imagePrefix: string; sheets: number[][] };
@@ -42,12 +44,24 @@ function compact(points: WorldPoint[]) {
 
 /** Authoring-time route search. Chunks have fixed coordinates; cycles never rebase them. */
 export function buildContinuousWorldSpace(): ContinuousWorldSpace {
-    const chunks=SECTOR_POINTS.filter(p=>sectorExits(p.id).length).map(p=>({sector:p.id,x:Math.round(p.x*SCALE)-SIZE/2,y:Math.round(p.y*SCALE)-SIZE/2,size:SIZE}));
+    const chunks=SECTOR_POINTS.filter(p=>sectorExits(p.id).length).map(p=>{
+        const margin=SECTOR_FLOOR_LAYOUTS[sectorArtKey(p.id)]?.blockedMargin;
+        return {sector:p.id,x:Math.round(p.x*SCALE)-SIZE/2,y:Math.round(p.y*SCALE)-SIZE/2,size:SIZE,...(margin && {blockedMargin:margin})};
+    });
     const byId=new Map(chunks.map(chunk=>[chunk.sector,chunk]));
     const width=Math.ceil(Math.max(...chunks.map(c=>c.x+c.size)))+12;
     const height=Math.ceil(Math.max(...chunks.map(c=>c.y+c.size)))+12;
     const blocked=new Uint8Array(width*height),used=new Uint8Array(width*height);
-    for(const c of chunks)for(let y=c.y;y<c.y+c.size;y++)for(let x=c.x;x<c.x+c.size;x++)blocked[y*width+x]=1;
+    for(const c of chunks){
+        for(let y=c.y;y<c.y+c.size;y++)for(let x=c.x;x<c.x+c.size;x++)blocked[y*width+x]=1;
+        for(const cell of c.blockedMargin??[])blocked[(c.y+cell.y)*width+c.x+cell.x]=1;
+    }
+    function approach(chunk:WorldChunk, exit:SectorExit, mouth:WorldPoint):WorldPoint[] {
+        const cells=SECTOR_FLOOR_LAYOUTS[sectorArtKey(chunk.sector)]?.outsideTracks?.find(track=>track.tile===exit.tile)?.cells;
+        if(cells?.length)return cells.map(c=>({x:chunk.x+c.x+.5,y:chunk.y+c.y+.5}));
+        const [dx,dy]=DELTA[exit.direction];
+        return [{x:mouth.x+dx,y:mouth.y+dy}];
+    }
     const route=(start:WorldPoint,end:WorldPoint)=>{
         const first=(Math.floor(start.y)*width+Math.floor(start.x))*4,last=Math.floor(end.y)*width+Math.floor(end.x);
         const costs=new Float64Array(width*height*4).fill(Infinity),parents=new Int32Array(width*height*4).fill(-1);
@@ -83,8 +97,10 @@ export function buildContinuousWorldSpace(): ContinuousWorldSpace {
     for(const [aId,bId] of SECTOR_ROAD_PAIRS){
         const a=sectorExits(aId).find(exit=>exit.destinationSector===bId)!,b=sectorExits(bId).find(exit=>exit.destinationSector===aId)!;
         const start=paintedTilePoint(byId.get(aId)!,a.tile),end=paintedTilePoint(byId.get(bId)!,b.tile);
-        const da=DELTA[a.direction],db=DELTA[b.direction];
-        const points=compact([start,...route({x:start.x+da[0],y:start.y+da[1]},{x:end.x+db[0],y:end.y+db[1]}),end]);
+        const first=approach(byId.get(aId)!,a,start), last=approach(byId.get(bId)!,b,end);
+        const middle=route(first.at(-1)!,last.at(-1)!);
+        for(const p of [...first,...last])used[Math.floor(p.y)*width+Math.floor(p.x)]=1;
+        const points=compact([start,...first,...middle,...last.reverse(),end]);
         roads.push({a,b,points,length:lineLength(points)});
     }
     return {chunks,roads};

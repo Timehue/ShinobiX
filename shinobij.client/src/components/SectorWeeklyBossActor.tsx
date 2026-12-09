@@ -17,6 +17,7 @@ import { WorldStandingFigure } from './WorldStandingFigure';
  */
 import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { WorldPlayerPosition } from '../lib/world-player-position';
+import { publishFigureGroundPosition } from '../lib/figure-ground-position';
 import { GameArtIcon } from "./GameArtIcon";
 import type { Biome } from "../types/core";
 import { safeSectorTile, useWorldModelArtBase } from "../lib/sector-obstacles";
@@ -115,6 +116,7 @@ export function SectorWeeklyBossActor({
         const cy = cellCentre(h, GRID_H, posRef.current.row, padY, gapY);
         fig.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -${BASE_ANCHOR}%)`;
         layerNpcByDepth(wrapRef.current, posRef.current.row);
+        publishFigureGroundPosition(fig, { ...posRef.current, scale: SECTOR_BOSS_SCALE });
         modelRef.current?.place(cx, cy, w * SECTOR_BOSS_SCALE, modelMoving.current && !reducedMotion.current);
     }, []);
     useLayoutEffect(() => { paint(); }, [paint, modelKind, modelArtBase]);
@@ -218,7 +220,7 @@ export function SectorWeeklyBossActor({
     }, [sector, worldPlayer, paint]);
 
     return inNpcLayer(npcLayer, (
-        <div className="sector-wanderer-overlay" ref={wrapRef} aria-hidden="true">
+        <div className="sector-wanderer-overlay sector-weekly-boss" ref={wrapRef} aria-hidden="true">
             <div
                 className="sector-avatar-figure sector-wanderer-figure"
                 ref={figRef}
@@ -226,7 +228,7 @@ export function SectorWeeklyBossActor({
                 tabIndex={-1}
                 title={`${name}, the Weekly Boss, is coming for you`}
                 onClick={() => onEngageRef.current()}
-                style={{ filter: "drop-shadow(0 0 10px rgba(236,91,56,.85))", ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
+                style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
             >
                 {modelKind && modelArtBase && <SectorModelFigure idleAtPost key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-shadow" />

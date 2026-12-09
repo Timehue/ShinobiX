@@ -175,12 +175,13 @@ test('stale mid-travel disconnect is swept at its matured destination', () => {
 
 test('moveToTile refreshes a player and increments movement sequence', () => {
     const { store } = makeStore();
-    store.upsert({ name: 'rill', sector: 1, character: null, tile: 25 });
-    const firstSequence = store.moveToTile('rill', 26)?.movementSeq;
-    const second = store.moveToTile('rill', 27);
+    store.upsert({ name: 'rill', sector: 1, character: null, tile: 112 });
+    const firstSequence = store.moveToTile('rill', 113)?.movementSeq;
+    assert.equal(store.moveToTile('rill', 26), null, 'the solid gate outskirts reject a move');
+    const second = store.moveToTile('rill', 114);
     assert.equal(firstSequence, 1);
     assert.equal(second?.movementSeq, 2);
-    assert.equal(second?.tile, 27);
+    assert.equal(second?.tile, 114);
 });
 
 test('character falls back to the previously-stored slim character', () => {

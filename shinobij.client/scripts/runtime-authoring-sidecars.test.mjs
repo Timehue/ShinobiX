@@ -11,12 +11,16 @@ test('the production copy omits art receipts while retaining artwork and ordinar
     const client = path.resolve('runtime-copy-fixture');
     const publicRoot = path.join(client, 'public');
     const outputRoot = path.join(client, 'dist');
+    const retiredSectorArt = JSON.parse(readFileSync(new URL('./retired-sector-art.json', import.meta.url), 'utf8'));
     const inputs = new Map([
         ['sector-life/shrine.json', '{"provider":"image_gen","areas":[]}'],
         ['sector-life/shrine.webp', 'reviewed sector artwork'],
         ['ui/village-war/manifest.json', '{"generator":"image_gen","assets":[]}'],
         ['ui/village-war/stronghold.webp', 'reviewed village artwork'],
         ['runtime/settings.json', '{"enabled":true}'],
+        ['sector-map/harbor-gates/ground.avif', 'current village ground'],
+        ...['stormveil', 'frostfang', 'moonshadow'].map(slug => [`sector-map/${slug}-outskirts.webp`, 'retired village board']),
+        [retiredSectorArt[0], 'retired sector painting'],
     ].map(([name, bytes]) => [path.join(publicRoot, name), bytes]));
     const outputs = new Map();
     const children = directory => [...new Set([...inputs.keys()]
@@ -31,12 +35,12 @@ test('the production copy omits art receipts while retaining artwork and ordinar
     const javascript = ts.transpileModule(source + '\nglobalThis.plugin = runtimePublicAssetsPlugin();', {
         compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.CommonJS },
     }).outputText;
-    const context = { fs, path, PUBLIC_ROOT: publicRoot, CLIENT_ROOT: client };
+    const context = { fs, path, retiredSectorArt, PUBLIC_ROOT: publicRoot, CLIENT_ROOT: client };
     runInNewContext(javascript, context);
     context.plugin.writeBundle({ dir: outputRoot });
     assert.deepEqual([...outputs.keys()].map(name => path.relative(outputRoot, name).replaceAll('\\', '/')).sort(), [
-        'runtime/settings.json', 'sector-life/shrine.webp', 'ui/village-war/stronghold.webp',
+        'runtime/settings.json', 'sector-life/shrine.webp', 'sector-map/harbor-gates/ground.avif', 'ui/village-war/stronghold.webp',
     ]);
     for (const [name, bytes] of outputs) assert.equal(bytes, inputs.get(path.join(publicRoot, path.relative(outputRoot, name))));
-    assert.equal(inputs.size, 5, 'authoring inputs remain available locally');
+    assert.equal(inputs.size, 10, 'authoring inputs remain available locally');
 });

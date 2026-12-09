@@ -245,7 +245,10 @@ function assemblePatrol(ground: WorldBossGround, waypoints: readonly number[], h
     const { legs, cycleMs } = still ? { legs: [] as Leg[], cycleMs: 0 } : timeline(waypoints, exitFacing, restFacing);
     const restTile = still ? end : home;
     const legAt = (ms: number) => {
-        const t = ms - Math.floor(ms / cycleMs) * cycleMs;
+        // Subtract the nearest cycle first. Dividing an exact multiple of a
+        // fractional cycle can round down and put the boss in its previous hold.
+        const delta = ms - Math.round(ms / cycleMs) * cycleMs;
+        const t = delta < 0 ? delta + cycleMs : delta;
         return { t, leg: legs.find(leg => t < leg.endMs) ?? legs.at(-1)! };
     };
     return {

@@ -3,13 +3,17 @@ import { type ContinuousWorldSpace, type WorldChunk, type WorldPoint } from '../
 import type { WorldNavigation } from '../../../shared/continuous-world-navigation';
 import { isWalkableTile, sectorWalkMask } from '../../../shared/sector-walk-mask';
 import { sectorBiomeOf } from '../../../shared/sector-geo';
-import { sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
+import { boardImageFallback, originalFloorThumb, paintedBoardPreview, sectorFloorImage, sectorFloorLayout } from './sector-floor-layout';
 import { sectorLifePainting,sectorLifePaintingRevision,sectorGroundMarks,sectorGroundRevision } from './sector-life-art';
 import { worldRoadCrossings } from '../../../shared/world-road-crossings';
-import { sectorBannerRevision,tintSectorBanners } from './sector-banner';
+import { paintedPlaceRoofs } from './painted-place-roofs';
+import { sectorBannerColor } from './sector-banner-state';
+import { sectorBannerRegions,sectorBannerRevision,tintSectorBanners } from './sector-banner';
 import { drawSectorRestorations,sectorRestorationRevision } from './sector-restoration-art';
 import {recordDisplayedSectorFloor,forgetDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
-import { takeWarmImage, worldFloorSource, worldTerrainName, liveLandscapeSource } from './world-floor-warm';
+import { setWorldArtSource, worldArtIdentity } from './world-art-image';
+import { worldActorForeground, type WorldFigureHosts } from './world-actor-foreground';
+import { takeWarmImage, takePendingWarmImage, worldFloorSource, worldTerrainName, liveLandscapeSource } from './world-floor-warm';
 import { approachPaintings } from './world-approach-paintings';
 import { paintLiveLandscape } from './sector-ground-repaint';
 import { pavedDepth, sharedApproaches } from './world-road-mouths';
@@ -17,6 +21,11 @@ import { blendWorldFloor, FLOOR_SKIRT } from './world-floor-blend';
 import { paintTrail, surveyTrail, trailEntrance, trailRow, trailPattern, type TrailEntrance } from './world-trail-paint';
 import { terrainRim, rimFoot } from './world-terrain-rim';
 import { forestGround, visitForestRim } from './world-tree-rim';
+import { heartwoodTrial } from './heartwood-trial';
+import { blossomHeartwoodRoad } from './blossom-heartwood-road';
+import { paintedBorder } from './painted-borders';
+import { HEARTWOOD, heartwoodGrovePainting } from './heartwood-trial-assets';
+import { districtPaintings, opaqueGroundInset, paintedDistrict, sceneryInView, scenerySource, type DistrictPainting, type PaintBounds } from './painted-districts';
 
 const vergeRow = (terrain: string) => terrain === 'snow' ? 2 : ['cinder', 'schist'].includes(terrain) ? 3 : forestGround(terrain) ? 0 : 1;
 const colors: Record<string, string> = { forest: '#495338', central: '#747052', snow: '#b5bdba', shadow: '#55505c', volcano: '#4a3d36' };
@@ -26,30 +35,8 @@ const TILE = 256;
 /** How far past the screen edge, in tiles, a sector's floor is requested and decoded:
  *  about 2.8 s ahead at a run (5 tiles/s), time for a phone to fetch a ~240 KB floor. */
 export const WORLD_FLOOR_LOOKAHEAD_TILES = 14;
-/** Tiles across the map: a whole sector from 528 px (44 px tiles). A narrower (phone) map aims
- *  for 52 px tiles, down to 7 across, so a figure about 0.8 tile tall stays readable. */
-export const worldTilesAcross = (width: number) => width >= 528 ? 12 : Math.max(7, width / 52);
-/** The closest zoom: a little nearer than the default view. */
-export const WORLD_ZOOM_IN = 1.25;
-/** Tiles that fit the view at the farthest zoom: a little more than a 12-tile sector. The camera stays on the player. */
-export const WORLD_ZOOM_OUT_TILES = 15;
-// A wider desktop viewport reveals more ground beside the player at the same scale.
-const defaultTilePx = (width: number, height: number) => {
-    const side = width >= 528 && height > 0 ? Math.min(width, height) : width;
-    return side / worldTilesAcross(side);
-};
-/** [farthest, closest] zoom for a view; 1 is the default scale. Never farther than the default where it already fits. */
-export function worldZoomRange(width: number, height: number): [number, number] {
-    if (!(width > 0 && height > 0)) return [1, WORLD_ZOOM_IN];
-    const base = defaultTilePx(width, height);
-    return [Math.min(1, Math.min(width, height) / WORLD_ZOOM_OUT_TILES / base), WORLD_ZOOM_IN];
-}
-/** Pixels per world tile at a zoom, held inside the view's range. */
-export function worldTilePx(width: number, height: number, zoom = 1) {
-    if (!(width > 0)) return 0;
-    const [far, near] = worldZoomRange(width, height);
-    return defaultTilePx(width, height) * Math.min(near, Math.max(far, zoom));
-}
+export { worldTilePx, worldTilesAcross, worldZoomRange, WORLD_ZOOM_IN, WORLD_ZOOM_OUT_TILES } from './world-view-scale';
+import { worldTilePx } from './world-view-scale';
 /** A box [left, top, right, bottom] in tiles, measured from the player's feet. */
 export type LeanBox = number[];
 /** Where a zoomed-in camera centres, relative to the player's feet: on the player plus as many of
@@ -66,7 +53,7 @@ export function cameraLean(boxes: LeanBox[], across: number, down: number) {
 
 /** Nearby-only painted terrain. No simulation, authority, timers or DOM HUD live here. */
 export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: ContinuousWorldSpace,
-    navigation: Pick<WorldNavigation, 'terrain' | 'walls'> = { terrain: { kind: () => 0 }, walls: [] }) {
+    navigation: Pick<WorldNavigation, 'terrain' | 'walls'> = { terrain: { kind: () => 0 }, walls: [] }, hosts?: WorldFigureHosts) {
     const { terrain, walls } = navigation;
     const output = canvas.getContext('2d')!;
     type FloorImage=HTMLImageElement&{floorSource:string;failedRevision?:number};
@@ -102,7 +89,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     // The painted world never moves, only the camera does. It is rastered once into
     // fixed world tiles, so a walking frame copies a few tiles instead of repainting
     // every layer: that repaint was most of a phone's frame while walking.
-    type Tile = { surface: HTMLCanvasElement; revision: number; i: number; j: number };
+    type Tile = { surface: HTMLCanvasElement; revision: number; i: number; j: number; missing?: Set<string> };
     const tiles = new Map<number, Tile>(), tileKey = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
     // Canvases leaving the ring are reused. A dropped canvas keeps its GPU memory until a
     // garbage collection, and a long walk churned through hundreds of them. Cached plus
@@ -123,6 +110,18 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     const clearPaintings = () => { for (const sector of paintings.keys()) dropPainting(sector); };
     const release = (surface: HTMLCanvasElement) => { if (tiles.size + spare.length < canvasBudget) spare.push(surface); else shrink(surface); };
     let tileScale = 0, tileRange = NaN;
+    let paintingTile: Tile | undefined, artRevision = 0, disposed = false, paintingForeground = false;
+    const missingForeground = new Set<string>();
+    const districtLoads = new Set<string>();
+    function districtArrived(source: string) {
+        // Each paint records only the missing images it actually tried to draw.
+        // A shared atlas can therefore refresh disjoint pieces without touching other tiles.
+        let changed = missingForeground.delete(source);
+        for (const tile of tiles.values()) if (tile.missing?.delete(source)) {
+            tile.revision = -1; changed = true;
+        }
+        if (changed) artRevision++;
+    }
     // Read on resize, not per frame: a per-frame clientWidth forced a layout every frame.
     let width = canvas.clientWidth, height = canvas.clientHeight;
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { width = canvas.clientWidth; height = canvas.clientHeight; });
@@ -137,21 +136,46 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
     // still decodes when the painting below first draws the map, in the decode's
     // own task.
     const decoded = new WeakSet<HTMLImageElement>();
-    const whenDecoded = (image: HTMLImageElement, arrived: () => void) => {
-        const settle = () => { decoded.add(image); arrived(); };
-        image.onload = () => { if (typeof image.decode === 'function') image.decode().then(settle, settle); else settle(); };
-    };
+    function requestImage(source:string, install:(im:HTMLImageElement)=>void, current:(im:HTMLImageElement)=>boolean,
+        arrived:(im:HTMLImageElement)=>void, failed?:(im:HTMLImageElement)=>void, retry = current) {
+        function finish(im:HTMLImageElement) {
+            if (disposed || !current(im)) return;
+            decoded.add(im); arrived(im);
+        }
+        function ordinary() {
+            const im = new Image();
+            install(im);
+            im.onload = () => {
+                if (disposed || !current(im)) return;
+                if (typeof im.decode === 'function') im.decode().then(() => finish(im), () => finish(im));
+                else finish(im);
+            };
+            if (failed) im.onerror = () => { if (!disposed && current(im)) failed(im); };
+            setWorldArtSource(im, source);
+            return im;
+        }
+        const warm = takeWarmImage(source);
+        if (warm) { install(warm); finish(warm); return warm; }
+        const handoff = takePendingWarmImage(source);
+        if (!handoff) return ordinary();
+        const im = handoff.image;
+        install(im);
+        handoff.decoded.then(() => finish(im), () => {
+            if (!disposed && retry(im)) ordinary();
+        });
+        return im;
+    }
     // Without decode() (an older engine) a loaded image is used as before.
     const usable = (image: HTMLImageElement | undefined): image is HTMLImageElement => !!image && image.complete && image.naturalWidth > 0
         && (decoded.has(image) || typeof image.decode !== 'function');
-    const material = (source: string) => {
+    const material = (source: string, district = false) => {
         let image = materials.get(source);
         if (!image) {
-            const ready = takeWarmImage(source);
-            // Decoded during the travel wait: usable on this very frame.
-            if (ready) { image = ready; decoded.add(image); revision++; }
-            else { image = new Image(); whenDecoded(image, () => { revision++; }); image.src = source; }
-            materials.set(source, image);
+            if (district) districtLoads.add(source);
+            image = requestImage(source, im => materials.set(source,im), im => materials.get(source)===im, () => {
+                if (district) { districtLoads.delete(source); districtArrived(source); }
+                else revision++;
+            }, () => { districtLoads.delete(source); });
         }
         return image;
     };
@@ -164,15 +188,173 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         return trailPatterns;
     }
-    const roads = space.roads.map(r => ({ ...r, brushes: surveyTrail(r, roadRow(r.a.sector), roadRow(r.b.sector), r.a.sector + r.b.sector,
-        roadRow(r.a.sector) >= 4, roadRow(r.b.sector) >= 4), left: Math.min(...r.points.map(p => p.x)), right: Math.max(...r.points.map(p => p.x)),
-        top: Math.min(...r.points.map(p => p.y)), bottom: Math.max(...r.points.map(p => p.y)) }));
+    const shrineChunk = !coast && chunks.get(HEARTWOOD);
+    const sites = new Map<number, ReturnType<typeof paintedDistrict>>();
+    const plannedDistricts: {chunk:WorldChunk; painting:DistrictPainting}[] = [];
+    const paintedSources = new Map<number, string>();
+    // A district includes the ground beyond its exits. Standalone maps and
+    // custom floors can use the same sector number without those approaches.
+    function matchesApproaches(chunk: WorldChunk) {
+        return !chunk.floor && space.roads.some(({a,b}) => a.sector === chunk.sector || b.sector === chunk.sector);
+    }
+    function readyScenery(url:string,image:HTMLImageElement | undefined) {
+        if (usable(image)) return image;
+        if (paintingTile) (paintingTile.missing ??= new Set()).add(url);
+        if (paintingForeground) missingForeground.add(url);
+        return undefined;
+    }
+    let cameraBounds: PaintBounds | undefined;
+    const deferredArt = new Map<string, { bounds: Set<PaintBounds>; request: () => HTMLImageElement | undefined }>();
+    function onScreen(b: PaintBounds) {
+        return !cameraBounds || (b[0] < cameraBounds[2] && b[2] > cameraBounds[0]
+            && b[1] < cameraBounds[3] && b[3] > cameraBounds[1]);
+    }
+    // A cache tile can extend a whole crown beyond the screen. Remember its missing
+    // painting, so the first camera move that reveals it starts the real request.
+    function visibleArt(load: (url: string) => HTMLImageElement | undefined, cached: (url: string) => boolean = url => materials.has(url)) {
+        return (url: string, bounds?: PaintBounds) => {
+            if (bounds && !onScreen(bounds) && !cached(url)) {
+                let entry=deferredArt.get(url);
+                if (!entry) {
+                    entry={bounds:new Set(), request:()=>load(url)};
+                    deferredArt.set(url,entry);
+                }
+                entry.bounds.add(bounds);
+                return readyScenery(url,undefined);
+            }
+            deferredArt.delete(url);
+            return readyScenery(url,load(url));
+        };
+    }
+    const borderArt=visibleArt(url=>material(url,true));
+    function siteArt(sector: number, source: string) {
+        paintedSources.set(sector, source);
+        return visibleArt(url=>url===source?imageFor(sector):material(url,true),
+            url=>url===source?images.has(sector):materials.has(url));
+    }
+    const blossomChunk = !coast && chunks.get(11);
+    const blossomRoad = blossomChunk && shrineChunk ? blossomHeartwoodRoad(blossomChunk,shrineChunk,space.roads,terrain,
+        url=>readyScenery(url,material(url,true))) : undefined;
+    type Border = NonNullable<ReturnType<typeof paintedBorder>>;
+    const heartwoodBorders: Border[] = [], otherBorders: Border[] = [];
+    const grove = shrineChunk && matchesApproaches(shrineChunk) ? heartwoodTrial(shrineChunk, space.roads, terrain,
+        siteArt(HEARTWOOD, heartwoodGrovePainting),(ctx,l,t,r,b)=>{
+            blossomRoad?.ground(ctx,l,t,r,b);
+            for(const border of heartwoodBorders) border.ground(ctx,l,t,r,b);
+        }) : undefined;
+    if(grove) sites.set(HEARTWOOD,grove);
+    if (!coast) for (const painting of districtPaintings) {
+        const chunk = chunks.get(painting.sector);
+        if (chunk && matchesApproaches(chunk)) {
+            sites.set(chunk.sector, paintedDistrict(chunk, painting, siteArt(chunk.sector, painting.ground)));
+            plannedDistricts.push({chunk,painting});
+        }
+    }
+    // Hang the dyed cloth on the rebuilt watch post, using its painted eave and footing.
+    const banners = [...sites.keys()].flatMap(id => {
+        const roof = paintedPlaceRoofs[id]?.stronghold;
+        const chunk = chunks.get(id);
+        if (!roof || !chunk || !sectorBannerRegions(id).length) return [];
+        const [center,top,base,width] = roof;
+        return [{id, x:chunk.x+center-width*.28, y:chunk.y+top+(base-top)*.57, foot:chunk.y+base}];
+    });
+    function drawBanners(target:CanvasRenderingContext2D|(()=>CanvasRenderingContext2D),left:number,top:number,right:number,bottom:number,foot=-Infinity) {
+        for (const banner of banners) {
+            const {x,y} = banner;
+            if (banner.foot<foot || right<=x || left>=x+.22 || bottom<=y || top>=y+.44) continue;
+            const image = borderArt('/sector-map/stronghold-cloth/'+sectorBannerColor(banner.id).slice(1)+'.webp',[x,y,x+.22,y+.44]);
+            if (image) (typeof target==='function'?target():target).drawImage(image,x,y,.22,.44);
+        }
+    }
+    const districts = [...sites.values()];
+    const opaqueGrounds = plannedDistricts.flatMap(({chunk, painting}) => {
+        const inset = opaqueGroundInset(painting);
+        if (inset === undefined) return [];
+        const [x, y, w, h] = painting.rect;
+        return [{sector: chunk.sector, source: painting.ground, left: chunk.x + x + inset, top: chunk.y + y + inset,
+            right: chunk.x + x + w - inset, bottom: chunk.y + y + h - inset}];
+    });
+    const workplaces = new Map(plannedDistricts.flatMap(({chunk,painting}) => {
+        const counter = painting.scenery.find(piece => piece.workState || piece.workPainting);
+        const place = {chunk,ground:painting.ground,workPainting:painting.workPainting,counter,source:counter && scenerySource(counter,chunk.sector)};
+        return painting.workPainting || counter ? [[chunk.sector,place] as const] : [];
+    }));
+    if (grove && shrineChunk) workplaces.set(HEARTWOOD,{chunk:shrineChunk,ground:heartwoodGrovePainting,
+        counter:grove.workplace,workPainting:undefined,source:scenerySource(grove.workplace,HEARTWOOD)});
+    let workRevision = sectorLifePaintingRevision();
+    function refreshWorkplaces(nextRevision: number) {
+        if (workRevision === nextRevision) return;
+        workRevision = nextRevision;
+        for (const place of workplaces.values()) {
+            const piece = place.counter;
+            if (!piece) continue;
+            const source = scenerySource(piece,place.chunk.sector);
+            let retry = false;
+            for (const url of new Set([source,piece.source])) {
+                const image = materials.get(url);
+                if (image?.complete && !image.naturalWidth) { materials.delete(url); retry = true; }
+            }
+            if (place.source === source && !retry) continue;
+            place.source = source;
+            const span = TILE / tileScale;
+            for (const tile of tiles.values()) {
+                const left = tile.i * span - place.chunk.x, top = tile.j * span - place.chunk.y;
+                if (sceneryInView(piece,left,top,left+span,top+span)) tile.revision = -1;
+            }
+            artRevision++;
+        }
+    }
+    for(const {chunk,painting} of plannedDistricts) for(const plan of painting.borders??[]) {
+        const neighbor=chunks.get(plan.neighbor);
+        if(!neighbor || !sites.has(neighbor.sector)) continue;
+        const road=space.roads.find(r=>r.a.sector===chunk.sector && r.b.sector===neighbor.sector ||
+            r.b.sector===chunk.sector && r.a.sector===neighbor.sector);
+        if(!road) continue;
+        const border=paintedBorder(chunk,neighbor,road,plan,borderArt);
+        if(border) (neighbor.sector===HEARTWOOD?heartwoodBorders:otherBorders).push(border);
+    }
+    const borders=[...heartwoodBorders,...otherBorders];
+    const landscapes=[...districts,...borders];
+    // Render the same silhouettes in the same order in the terrain and over a walking actor.
+    // A roof or crown can hang across the edge of the painting that owns it.
+    const sceneryLayers = blossomRoad ? [...landscapes, blossomRoad] : landscapes;
+    const paintedBounds = [...landscapes.flatMap(site => site.groundBounds), ...(blossomRoad?.groundBounds ?? [])];
+    const requestedFurniture = plannedDistricts.flatMap(({chunk, painting}) => (painting.roadFurniture ?? [])
+        .map(piece => ({kind:piece.kind, x:chunk.x+piece.x, y:chunk.y+piece.y})));
+    function useRoadFurniture(kind:'overpass'|'wall', piece:{x:number; y:number; horizontal:boolean}, length:number, top:number, bottom:number) {
+        const {x,y,horizontal} = piece;
+        if (requestedFurniture.some(item => item.kind===kind && item.x===x && item.y===y)) return true;
+        // Match the drawImage destination, including its quarter turn. An abutment or wall
+        // end can reach into a painting even when the road intersection is just outside.
+        const left = x-(horizontal ? length/2 : bottom), right = x+(horizontal ? length/2 : -top);
+        const upper = y+(horizontal ? top : -length/2), lower = y+(horizontal ? bottom : length/2);
+        return !paintedBounds.some(([l,t,r,b]) => left<r && right>l && upper<b && lower>t);
+    }
+    const spanWidth = (c:typeof crossings[number]) => coast || villageCrossings.has(c) ? 2.42 : 3.4;
+    const drawnCrossings = crossings.filter(c => useRoadFurniture('overpass',c,spanWidth(c),-.65,.75));
+    const drawnWalls = walls.filter(w => useRoadFurniture('wall',w,1.06,-.11,.11));
+    const replacesNativeRim = (x:number,y:number) => blossomRoad?.contains(x,y) || borders.some(border=>border.contains(x,y)) || districts.some(site =>
+        (site.replacesNativeRim ?? site.contains)(x,y));
+    // A renderer may open thousands of cells from most roads. Construct their Path2D
+    // brushwork on first sight, then reuse it for adjacent tiles and subsequent frames.
+    const roads = space.roads.map(road => ({
+        ...road, brushes: undefined as ReturnType<typeof surveyTrail> | undefined,
+        left: Math.min(...road.points.map(p => p.x)), right: Math.max(...road.points.map(p => p.x)),
+        top: Math.min(...road.points.map(p => p.y)), bottom: Math.max(...road.points.map(p => p.y)),
+    }));
+    function nearestChunk(x: number, y: number) {
+        let best = space.chunks[0]!, shortest = Infinity;
+        for (const chunk of space.chunks) {
+            const dx = chunk.x + 6 - x, dy = chunk.y + 6 - y;
+            const squared = dx * dx + dy * dy;
+            if (squared < shortest) { best = chunk; shortest = squared; }
+        }
+        return best;
+    }
     const bandExits = new Set(bands?.exits);
     const bandRoads = roads.filter(road => bandExits.has(road.a.id) || bandExits.has(road.b.id));
     const ordinaryRoads = roads.filter(road => !bandExits.has(road.a.id) && !bandExits.has(road.b.id));
     const approachArt = approachPaintings(ordinaryRoads);
-    const nearestChunk = (x: number, y: number) => space.chunks.reduce((best, chunk) =>
-        Math.hypot(chunk.x + 6 - x, chunk.y + 6 - y) < Math.hypot(best.x + 6 - x, best.y + 6 - y) ? chunk : best, space.chunks[0]!);
     const blockBiome = new Map<number, string>();
     const biomeNear = (x: number, y: number) => {
         const key = Math.floor(x / 4) * 4096 + Math.floor(y / 4);
@@ -180,38 +362,45 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         if (!biome) { biome = terrainKey(nearestChunk(Math.floor(x / 4) * 4 + 2, Math.floor(y / 4) * 4 + 2)); blockBiome.set(key, biome); }
         return biome;
     };
-    const floorSource = (sector: number) => chunks.get(sector)?.floor ?? worldFloorSource(sector);
+    const floorSource = (sector: number) => paintedSources.get(sector) ?? chunks.get(sector)?.floor ?? worldFloorSource(sector);
     const imageFor = (sector: number) => {
         let image = images.get(sector);
         const source=floorSource(sector);
         const loading=pending.get(sector);
         if ((image?.floorSource!==source||image.failedRevision!==undefined&&image.failedRevision!==sectorLifePaintingRevision())&&(loading?.floorSource!==source||loading.failedRevision!==undefined&&loading.failedRevision!==sectorLifePaintingRevision())) {
-            // A floor decoded during the travel wait is drawn at once, on the arrival frame.
-            const ready=!image&&!loading?takeWarmImage(source) as FloorImage|undefined:undefined;
-            if(ready){ready.floorSource=source;decoded.add(ready);images.set(sector,ready);painting(sector,ready);revision++;return ready;}
-            const created=new Image() as FloorImage;created.floorSource=source;pending.set(sector,created);
-            // Keep the decoded previous floor until the new phase is ready. A
-            // failed or superseded image must never blank the terrain or win late.
-            whenDecoded(created,()=>{
+            requestImage(source, raw=>{
+                const next=raw as FloorImage, prior=pending.get(sector);
+                next.floorSource=source;pending.set(sector,next);
+                // Keep a decoded previous phase visible when replacing its floor.
+                if(!image || (image===prior && image.floorSource===source && !usable(image))) {image=next;images.set(sector,next);}
+            }, raw=>pending.get(sector)===raw || images.get(sector)===raw, raw=>{
+                const created=raw as FloorImage;
                 if(pending.get(sector)!==created) {
-                    if(images.get(sector)===created) {painting(sector,created);revision++;}
+                    // A newly requested shrine state may still be loading when the displayed base arrives.
+                    if(images.get(sector)===created){painting(sector,created);revision++;}
                     return;
                 }
                 pending.delete(sector);
                 if(floorSource(sector)!==source)return;
                 dropPainting(sector);finishedFloors.delete(sector);images.set(sector,created);
-                painting(sector,created);revision++;
-            });
-            if(sectorLifePainting(sector))created.onerror=()=>{
+                painting(sector,created);
+                if(sites.has(sector))districtArrived(source);else revision++;
+            },raw=>{
+                const created=raw as FloorImage;
                 if(pending.get(sector)!==created)return;
-                const base=sectorLifePainting(sector,true);
+                const life=!sites.has(sector) && sectorLifePainting(sector);
+                const base=life ? sectorLifePainting(sector,true) : undefined;
                 created.failedRevision=sectorLifePaintingRevision();
-                created.onerror=null;created.src=base&&base!==source?base:sectorFloorImage(sector);
-            };
-            created.src=source;
-            if(!image) { image=created;images.set(sector,created); }
+                const ordinary = life ? sectorFloorImage(sector) : undefined;
+                const fallback = base && base !== source ? base : ordinary && ordinary !== source ? ordinary : boardImageFallback;
+                created.onerror = fallback === boardImageFallback ? null : () => {
+                    if (pending.get(sector)!==created) return;
+                    created.onerror=null; setWorldArtSource(created, boardImageFallback);
+                };
+                setWorldArtSource(created, fallback);
+            },raw=>pending.get(sector)===raw && floorSource(sector)===source);
         }
-        return image!;
+        return images.get(sector)!;
     };
     function fringeFor(sector: number) {
         if (coast || !sectorFloorLayout(sector)?.village) return;
@@ -222,10 +411,16 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         return art;
     }
     function painting(sector: number, image: FloorImage) {
+        if (sites.has(sector)) return;
         let result = paintings.get(sector);
-        const source = liveLandscapeSource(sector);
+        const preview = paintedBoardPreview(sector);
+        const isBoard = image.src?.endsWith(boardImageFallback) || (preview && (image.floorSource === preview || image.src?.endsWith(preview)));
+        const source = isBoard ? undefined : liveLandscapeSource(sector);
         const authored = source ? material(source) : undefined;
-        const base = source ? material(sectorFloorImage(sector)) : undefined;
+        // A legacy life painting on an alternate layout still needs its original
+        // composition for the difference mask. Its existing thumbnail has that geometry.
+        const comparison = preview ? originalFloorThumb(sector) : sectorFloorImage(sector);
+        const base = source && comparison ? material(comparison) : undefined;
         const fringe = fringeFor(sector);
         const ready = (!fringe || usable(fringe)) && (!source || usable(authored) && usable(base));
         if (!result || (ready && !finishedFloors.has(sector))) {
@@ -309,13 +504,16 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         ctx.restore();
     }
-    /** Paints the world rectangle [left, right) x [top, bottom) through `ctx`, already in world units. */
-    function paint(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
-        const visible = space.chunks.filter(c => c.x < right + 3 && c.x + 12 > left - 3 && c.y < bottom + 3 && c.y + 12 > top - 3);
+    function paintUnderlay(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number,
+        floors: readonly {chunk: WorldChunk; art: FloorPaint}[]) {
         // Overlapping feathered fields have fixed world coordinates and blend biome boundaries.
         ctx.fillStyle = '#3b4238'; ctx.fillRect(left, top, right - left, bottom - top);
         let interim = false;
         for (let y = Math.floor((top - 10) / 5) * 5; y < bottom + 10; y += 5) for (let x = Math.floor((left - 10) / 5) * 5; x < right + 10; x += 5) {
+            const radius = 5.1 + hash(x + 11, y) * .8;
+            const px = x + (hash(x + 9, y) - .5) * 2, py = y + (hash(y - 8, x) - .5) * 2;
+            // The feather is circular even when its square source is rotated.
+            if (px + radius + .02 < left || px - radius - .02 > right || py + radius + .02 < top || py - radius - .02 > bottom) continue;
             const chunk = nearestChunk(x, y), key = terrainKey(chunk), shadow = !coast && sectorBiomeOf(chunk.sector) === 'shadow';
             const fine = villages.some(v => Math.hypot(v.x + 6 - x, v.y + 6 - y) < 22);
             const soil = fine ? fringeFor(chunk.sector) : undefined;
@@ -325,8 +523,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 const source = usable(soil) ? soil : material(`/sector-map/world-terrain/${key}.webp`);
                 if (usable(source)) { field = fieldPainting(source, shadow && !usable(soil), fine, source === soil); ground.set(fieldKey, field); }
             }
-            const radius = 5.1 + hash(x + 11, y) * .8;
-            const px = x + (hash(x + 9, y) - .5) * 2, py = y + (hash(y - 8, x) - .5) * 2;
             if (field) {
                 ctx.save(); ctx.translate(px, py); ctx.rotate(hash(x + 3, y + 5) * Math.PI * 2);
                 ctx.drawImage(field, -radius, -radius, radius * 2, radius * 2); ctx.restore();
@@ -348,10 +544,6 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const fringe = fringeFor(chunk.sector);
             if (usable(fringe)) ctx.drawImage(fringe, 0, 0, fringe.naturalWidth, fringe.naturalWidth, chunk.x - 10, chunk.y - 10, 32, 32);
         }
-        const floors = visible.flatMap(chunk => {
-            const image = images.get(chunk.sector);
-            return usable(image) ? [{ chunk, art: painting(chunk.sector, image) }] : [];
-        });
         for (const { chunk, art } of floors) if (art.skirt) {
             ctx.drawImage(art.skirt, chunk.x - FLOOR_SKIRT, chunk.y - FLOOR_SKIRT, 12 + 2 * FLOOR_SKIRT, 12 + 2 * FLOOR_SKIRT);
         }
@@ -369,6 +561,10 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             for (const road of group) {
                 if (road.left > right + 2 || road.right < left - 2 || road.top > bottom + 2 || road.bottom < top - 2) continue;
                 if (patterns) {
+                    if (!road.brushes) {
+                        const a = roadRow(road.a.sector), b = roadRow(road.b.sector);
+                        road.brushes = surveyTrail(road, a, b, road.a.sector + road.b.sector, a >= 4, b >= 4);
+                    }
                     const grasses = road.brushes.grass.length ? material('/assets/harvesting/meadow-patch-fiber-v1.webp') : undefined;
                     paintTrail(ctx, patterns, road.brushes, [paintings.get(road.a.sector)?.roads.get(road.a.id),
                         paintings.get(road.b.sector)?.roads.get(road.b.id)], usable(grasses) ? grasses : undefined);
@@ -400,6 +596,26 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const approach = material(`/sector-map/world-terrain/${scene.name}.webp`);
             if (usable(approach)) ctx.drawImage(approach, scene.x - 6, scene.y - 6, 12, 12);
         }
+    }
+    /** Paints the world rectangle [left, right) x [top, bottom) through `ctx`, already in world units. */
+    function paint(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) {
+        const visible = space.chunks.filter(c => c.x < right + 3 && c.x + 12 > left - 3 && c.y < bottom + 3 && c.y + 12 > top - 3);
+        const floors = visible.flatMap(chunk => {
+            const image = images.get(chunk.sector);
+            const art = usable(image) && painting(chunk.sector, image);
+            return art ? [{ chunk, art }] : [];
+        });
+        const covered = opaqueGrounds.some(area => {
+            if (left < area.left || right > area.right || top < area.top || bottom > area.bottom) return false;
+            const image = images.get(area.sector);
+            return usable(image) && worldArtIdentity(image).endsWith(area.source);
+        });
+        if (!covered) paintUnderlay(ctx, left, top, right, bottom, floors);
+        for (const site of districts) site.ground(ctx,left,top,right,bottom);
+        blossomRoad?.keeperMeadow(ctx,left,top,right,bottom);
+        // The cropped approach includes its neighbor's finished edge. Its alpha protects the
+        // existing interior while allowing the real road to turn just outside the exit.
+        for(const border of otherBorders) border.ground(ctx,left,top,right,bottom);
         // Only maps already requested: the camera's own neighbourhood decides what loads (see draw).
         for (const { chunk, art } of floors) ctx.drawImage(art.scene, chunk.x, chunk.y, 12, 12);
         const rimAt = terrainRim(terrain, visible, !!coast);
@@ -407,7 +623,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             && (x === c.x || x === c.x + 11 || y === c.y || y === c.y + 11));
         for (let y = Math.floor(top) - 2; y < bottom + 2; y++) for (let x = Math.floor(left) - 2; x < right + 2; x++) {
             const rim = rimAt(x, y);
-            if (!rim || paintedGroundAt(x + .5, y + .5)) continue;
+            if (!rim || replacesNativeRim(x + .5, y + .5) || paintedGroundAt(x + .5, y + .5)) continue;
             // The bridge and its rails already explain the missing side steps at the deck.
             if (crossings.some(c => Math.abs(c.x - x - .5) < 2 && Math.abs(c.y - y - .5) < 2)) continue;
             const biome = biomeNear(x + .5, y + .5), noise = hash(x, y);
@@ -422,23 +638,25 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             drawRim(ctx, biome, foot.x, foot.y, understory ? size * .75 : size,
                 understory && biome === 'snow' ? 3 : variant, noise < .5);
         }
-        const trees = material('/sector-map/world-terrain/conifer-rim-v1.webp');
-        if (usable(trees)) visitForestRim(terrain, biomeNear, left, top, right, bottom, (x, y, size, variant) => {
-            if (paintedGroundAt(x, y)) return;
+        visitForestRim(terrain, biomeNear, left, top, right, bottom, (x, y, size, variant) => {
+            if (paintedGroundAt(x, y) || replacesNativeRim(x,y) || blossomRoad?.replacesMouthConifer(x,y)) return;
+            const trees = material('/sector-map/world-terrain/conifer-rim-v1.webp');
+            if (!usable(trees)) return;
             const cell = trees.naturalWidth / 3;
             ctx.drawImage(trees, variant % 3 * cell, Math.floor(variant / 3) * cell, cell, cell,
                 x - size / 2, y - size, size, size);
         });
-        // An outside span can straddle the edge of the painting. Both ends of
-        // its deck must sit above the ground, including the village-side bank.
-        for (const crossing of crossings) {
+        for (const site of sceneryLayers) site.objects(ctx,left,top,right,bottom);
+        drawBanners(ctx,left,top,right,bottom);
+        // Both ends of an outside span sit above their banks.
+        for (const crossing of drawnCrossings) {
             if (crossing.x < left - 2 || crossing.x > right + 2 || crossing.y < top - 2 || crossing.y > bottom + 2) continue;
             const timber = coast || villageCrossings.has(crossing);
             const bridge = material(timber ? '/coast-map/trail-bridge.webp' : '/sector-map/world-terrain/fieldstone-overpass-v1.webp');
             if (!usable(bridge)) continue;
             ctx.save(); ctx.translate(crossing.x, crossing.y);
             if (!crossing.horizontal) ctx.rotate(Math.PI / 2);
-            const width = timber ? 2.42 : 3.4;
+            const width = spanWidth(crossing);
             ctx.drawImage(bridge, -width / 2, -.65, width, 1.4); ctx.restore();
         }
         // Scraped earth is painted into the same cached ground as the sector.
@@ -453,7 +671,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             ctx.restore();
         }
         // A low rock line where two walkable-looking strips touch without a step between them.
-        for (const wall of walls) {
+        for (const wall of drawnWalls) {
             if (wall.x < left - 1 || wall.x > right + 1 || wall.y < top - 1 || wall.y > bottom + 1) continue;
             if (paintedGroundAt(wall.x, wall.y)) continue;
             const biome = biomeNear(wall.x, wall.y);
@@ -476,10 +694,45 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         const context = tile.surface.getContext('2d')!;
         context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, TILE, TILE);
         context.setTransform(tileScale, 0, 0, tileScale, -i * TILE, -j * TILE);
-        paint(context, i * TILE / tileScale, j * TILE / tileScale, (i + 1) * TILE / tileScale, (j + 1) * TILE / tileScale);
+        tile.missing?.clear(); paintingTile = tile;
+        try { paint(context, i * TILE / tileScale, j * TILE / tileScale, (i + 1) * TILE / tileScale, (j + 1) * TILE / tileScale); }
+        finally { paintingTile = undefined; }
         tile.revision = revision;
         return tile;
     }
+    let lastGrade = 0, scoutPosition: WorldPoint | undefined, scoutSector: number | undefined;
+    function warmLeadingScenery(position: WorldPoint, sector:number, halfWidth:number, halfHeight:number) {
+        const prior=scoutPosition;
+        if(!prior || scoutSector!==sector) {scoutPosition={...position};scoutSector=sector;return;}
+        const dx=position.x-prior.x,dy=position.y-prior.y,distance=Math.hypot(dx,dy);
+        if(distance<.65)return;
+        scoutPosition={...position};
+        if(distance>5 || districtLoads.size>=2)return;
+        const cx=position.x+4*dx/distance,cy=position.y+4*dy/distance;
+        let remaining=2-districtLoads.size;
+        function request(source:string) {
+            if(!materials.has(source)){material(source,true);remaining--;}
+            return remaining>0;
+        }
+        // Decode the next stretch of road before the camera exposes its first row of tiles.
+        for (const border of borders) {
+            if (border.owner !== sector && border.neighbor !== sector) continue;
+            if (!border.leadingGround(cx-halfWidth,cy-halfHeight,cx+halfWidth,cy+halfHeight,request)) return;
+        }
+        grove?.leadingArt(cx-halfWidth,cy-halfHeight,cx+halfWidth,cy+halfHeight,request);
+        if(!remaining)return;
+        for(const {chunk,painting} of plannedDistricts) {
+            const x=cx-chunk.x,y=cy-chunk.y,[l,t,w,h]=painting.rect;
+            if(x+halfWidth<=l||x-halfWidth>=l+w||y+halfHeight<=t||y-halfHeight>=t+h)continue;
+            for(const piece of painting.scenery) {
+                if(!sceneryInView(piece,x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight))continue;
+                const source=scenerySource(piece,chunk.sector);
+                if(!materials.has(source)&&!request(source))return;
+            }
+        }
+    }
+    let entryPoint: WorldPoint | undefined, entrySector: number | undefined;
+    let lastScreen = '';
     function draw(position: WorldPoint, sector: number, zoom = 1) {
         if(bannerVersion!==sectorBannerRevision()){bannerVersion=sectorBannerRevision();clearPaintings();revision++;}
         if(restorationVersion!==sectorRestorationRevision()){restorationVersion=sectorRestorationRevision();clearPaintings();revision++;}
@@ -488,19 +741,51 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         const tilePx = worldTilePx(width, height, zoom), dpr = Math.min(devicePixelRatio, 2), scale = tilePx * dpr;
         // The painting is static: actors/weather animate in separate DOM layers.
         // Keep the raster while idle; image arrivals, camera, zoom, zone or size invalidate it.
-        const signature = `${position.x}:${position.y}:${sector}:${width}:${height}:${tilePx}:${dpr}:${revision}:${sectorLifePaintingRevision()}`;
+        refreshWorkplaces(sectorLifePaintingRevision());
+        const signature = `${position.x}:${position.y}:${sector}:${width}:${height}:${tilePx}:${dpr}:${revision}:${artRevision}:${workRevision}`;
         if (signature === lastDraw && lastView) return lastView;
+        // The grove's colour dissipates through its painted verge as the camera
+        // travels. Sector ownership can switch halfway down a connecting road.
+        const currentSite = sites.get(sector);
+        const localBlend = currentSite?.blendAt(position.x,position.y) ?? 0;
+        // Inside a painting its weight already reaches the maximum. Only at a
+        // boundary can another painting change the grade or cover this point.
+        const grade = localBlend === 1 ? 1 : Math.round(32 * landscapes.reduce((strength,site) =>
+            Math.max(strength,site.blendAt(position.x,position.y)), blossomRoad?.blendAt(position.x,position.y) ?? 0)) / 32;
+        if (grade !== lastGrade) {
+            const style = canvas.parentElement?.style;
+            if (grade) style?.setProperty('--heartwood-grade', `sepia(${.065*grade}) saturate(${1-.06*grade}) contrast(${1-.01*grade})`);
+            else style?.removeProperty('--heartwood-grade');
+            lastGrade = grade;
+        }
         if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) { canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }
         if (scale !== tileScale) { for (const tile of tiles.values()) release(tile.surface); tiles.clear(); tileScale = scale; tileRange = NaN; }
         const left = position.x - width / tilePx / 2, right = position.x + width / tilePx / 2;
         const top = position.y - height / tilePx / 2, bottom = position.y + height / tilePx / 2;
+        if (!cameraBounds || cameraBounds[0]!==left || cameraBounds[1]!==top || cameraBounds[2]!==right || cameraBounds[3]!==bottom) {
+            cameraBounds=[left,top,right,bottom];
+            for (const [url,entry] of deferredArt) {
+                for (const bounds of entry.bounds) if (onScreen(bounds)) {
+                    deferredArt.delete(url);
+                    if (usable(entry.request())) districtArrived(url);
+                    break;
+                }
+            }
+        }
+        if (entrySector!==sector) {
+            entrySector=sector;
+            entryPoint=sites.has(sector)?{...position}:undefined;
+        } else if (entryPoint && Math.hypot(position.x-entryPoint.x,position.y-entryPoint.y)>.15) {
+            entryPoint=undefined;
+        }
+        warmLeadingScenery(position,sector,width/tilePx/2,height/tilePx/2);
         const within = (margin: number) => space.chunks.filter(c => c.x < right + margin && c.x + 12 > left - margin && c.y < bottom + margin && c.y + 12 > top - margin);
         // The next floor is asked for well before it scrolls in. Two tiles of margin was a
         // fraction of a second at a run, and a phone could not download a ~240 KB floor in
         // that time, so the sector came in as bare ground. Most roads between sectors are
         // about 16 tiles, so up to 3 neighbours can be in reach on arrival in either world.
         // That stays within the 4 floors the eviction below already keeps.
-        const ahead = within(WORLD_FLOOR_LOOKAHEAD_TILES);
+        const ahead = within(entryPoint ? FLOOR_SKIRT : WORLD_FLOOR_LOOKAHEAD_TILES);
         const current = chunks.get(sector)!; imageFor(sector);
         for (const chunk of ahead) imageFor(chunk.sector);
         // The terrain snaps to whole device pixels (at most half a pixel off), so cached
@@ -530,19 +815,31 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             for (const [key, tile] of tiles) if (tile.i < i0 - 1 || tile.i > i1 + 1 || tile.j < j0 - 1 || tile.j > j1 + 1) { tiles.delete(key); release(tile.surface); }
             while (spare.length && tiles.size + spare.length > canvasBudget) shrink(spare.pop()!);
         }
-        output.setTransform(1, 0, 0, 1, 0, 0); output.clearRect(0, 0, canvas.width, canvas.height);
+        const screen = `${originX}:${originY}:${canvas.width}:${canvas.height}:${scale}:${revision}`;
+        const redrawScreen = screen !== lastScreen;
+        lastScreen = screen;
+        output.setTransform(1, 0, 0, 1, 0, 0);
+        if (redrawScreen) output.clearRect(0, 0, canvas.width, canvas.height);
         // A tile on screen is always drawn; a stale one (a map or texture arrived since)
         // is repainted within a few milliseconds a frame, then the ring just off screen,
         // so walking onto new ground rarely waits for a tile.
         const started = performance.now(), budget = () => performance.now() - started < 4;
-        let behind = false, repaintedVisible = false;
+        let behind = false;
+        // The forest arrives as separate cutouts. A slow phone can spend its whole
+        // copy budget before reaching a stale tile halfway across the clearing.
+        let needsFirstForestTile = !!coast || currentSite?.contains(position.x,position.y)
+            || landscapes.some(site => site.contains(position.x,position.y)) || !!blossomRoad?.foregroundAt(position.x,position.y);
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             let tile = tiles.get(tileKey(i, j));
-            if (!tile || (tile.revision !== revision && (!repaintedVisible || budget()))) {
-                tile = renderTile(i, j); repaintedVisible = true;
+            let copy = redrawScreen;
+            if (!tile || (tile.revision !== revision && (needsFirstForestTile || budget()))) {
+                tile = renderTile(i, j);
+                copy = true;
+                needsFirstForestTile = false;
             }
             else if (tile.revision !== revision) behind = true;
-            output.drawImage(tile.surface, i * TILE - originX, j * TILE - originY);
+            // A stationary camera already displays every unchanged opaque tile.
+            if (copy) output.drawImage(tile.surface, i * TILE - originX, j * TILE - originY);
         }
         if (bands) {
             const ready = !behind && usable(images.get(sector)) && [...loadedBands].every(sheet =>
@@ -553,7 +850,10 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
             if (tiles.get(tileKey(i, j))?.revision === revision) continue;
-            if (budget()) renderTile(i, j); else behind = true;
+            if (needsFirstForestTile || budget()) {
+                renderTile(i, j);
+                needsFirstForestTile = false;
+            } else behind = true;
         }
         const keep = new Set(ahead.map(c => c.sector)); keep.add(sector);
         for (const id of images.keys()) if (!keep.has(id) && images.size > 4) {
@@ -563,20 +863,47 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             const source = liveLandscapeSource(id);
             if (source) {
                 materials.delete(source);
-                materials.delete(sectorFloorImage(id));
+                const comparison = paintedBoardPreview(id) ? originalFloorThumb(id) : sectorFloorImage(id);
+                if (comparison) materials.delete(comparison);
             }
             forgetDisplayedSectorFloor(images,id);
         }
         // With tiles still stale, the next frame repaints even if nothing moved.
         lastDraw = behind ? '' : signature;
-        const shown=images.get(sector);if(!behind&&usable(shown))recordDisplayedSectorFloor(images,sector,shown.currentSrc||shown.src);
+        const shown=images.get(sector);
+        if (!behind && usable(shown)) {
+            const src = worldArtIdentity(shown), place = workplaces.get(sector);
+            if (canvas.dataset && canvas.dataset.worldFloor !== src) canvas.dataset.worldFloor = src;
+            let workPainting: string | undefined;
+            if (place && src.endsWith(place.ground)) {
+                workPainting = place.workPainting;
+                const piece = place.counter;
+                if (piece && place.source && sceneryInView(piece,left-place.chunk.x,top-place.chunk.y,right-place.chunk.x,bottom-place.chunk.y)) {
+                    workPainting = sites.get(sector)?.displayedWork(piece);
+                }
+            }
+            recordDisplayedSectorFloor(images,sector,src,workPainting);
+        }
         return lastView = { tilePx, chunk: current, crossings, x: width / 2 + (current.x - position.x) * tilePx, y: height / 2 + (current.y - position.y) * tilePx };
     }
-    return { draw, chunks, get imageCount() { return images.size; }, dispose() {
+    const figures = worldActorForeground(canvas,(target,left,top,right,bottom,foot) => {
+        for (const site of sceneryLayers) site.objects(target,left,top,right,bottom,foot);
+        drawBanners(target,left,top,right,bottom,foot);
+    },hosts);
+    function foreground(view: NonNullable<typeof lastView>, foot: WorldPoint) {
+        if (!width || !canvas.width) return;
+        paintingForeground = true;
+        try { figures.draw(view,foot,canvas.width/width,revision+artRevision); }
+        finally { paintingForeground = false; }
+    }
+    return { draw, foreground, chunks, get imageCount() { return images.size; }, dispose() {
+        disposed = true; missingForeground.clear(); deferredArt.clear();
+        if (lastGrade) canvas.parentElement?.style?.removeProperty('--heartwood-grade');
+        figures.dispose();
         forgetDisplayedFloors(images);
         resize?.disconnect();
         // Shrink every offscreen canvas this renderer made, so leaving the world returns its GPU memory at once.
         for (const surface of [...[...tiles.values()].map(tile => tile.surface), ...spare, ...ground.values()]) shrink(surface);
-        clearPaintings(); tiles.clear(); spare.length = 0; images.clear();pending.clear(); materials.clear(); ground.clear(); finishedFloors.clear(); trailPatterns = undefined; blockBiome.clear();
+        clearPaintings(); tiles.clear(); spare.length = 0; images.clear();pending.clear(); materials.clear(); districtLoads.clear(); ground.clear(); finishedFloors.clear(); trailPatterns = undefined; blockBiome.clear();
     } };
 }

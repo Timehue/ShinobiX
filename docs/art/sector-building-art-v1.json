@@ -147,11 +147,11 @@
       "transparent": true,
       "width": 402,
       "height": 554,
-      "prompt": "Painted restoration of festival-welcome for the seven days it stands repaired: the plot is cleared to ground sampled from the same floor and the intact pieces stand on the ruin's solid tiles. Pieces: festival-welcome, festival-storage-prop, festival-long-house, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
+      "prompt": "Painted restoration of festival-welcome for the seven days it stands repaired: the plot is cleared to ground sampled from the same floor and the intact pieces stand on the ruin's solid tiles. Pieces: festival-welcome, festival-storage-prop, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
       "source": "shinobij.client/art-source/ruin-restorations",
       "file": "shinobij.client/public/sector-buildings/restored-festival-welcome-v1.webp",
-      "sha256": "b266c88a8aeb820831baa79744d96c7ab1db632229a445d7ee4b3edd25082293",
-      "bytes": 56870
+      "sha256": "eb6573f80e5eab6f13e02717cbce431d46e4aa06aa308d8b4b74d6444969c86a",
+      "bytes": 54322
     },
     {
       "id": "weathered-festival-welcome",
@@ -160,11 +160,11 @@
       "transparent": true,
       "width": 402,
       "height": 554,
-      "prompt": "Weathered last-day painting of festival-welcome: the same restored plot aging in its final day before it falls back to the ruin (faded, chipped and mossy roofs, frayed banners, still standing). Pieces: festival-welcome, festival-storage-prop, festival-long-house, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
+      "prompt": "Weathered last-day painting of festival-welcome: the same restored plot aging in its final day before it falls back to the ruin (faded, chipped and mossy roofs, frayed banners, still standing). Pieces: festival-welcome, festival-storage-prop, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
       "source": "shinobij.client/art-source/ruin-restorations",
       "file": "shinobij.client/public/sector-buildings/weathered-festival-welcome-v1.webp",
-      "sha256": "43e4643dbeac47a90a5092efa36eca8b0fe42e3faaedefc4a9eb463ac66bbe94",
-      "bytes": 57454
+      "sha256": "a23fbd4093becf6d30965a10bbedc6a01e3e422adcfab007b8be3a9ecc7a05a9",
+      "bytes": 54110
     },
     {
       "id": "restored-festival-steps-house",
@@ -172,12 +172,12 @@
       "variant": "restored",
       "transparent": true,
       "width": 429,
-      "height": 277,
-      "prompt": "Painted restoration of festival-steps-house for the seven days it stands repaired: the plot is cleared to ground sampled from the same floor and the intact pieces stand on the ruin's solid tiles. Pieces: festival-performers. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
+      "height": 320,
+      "prompt": "Painted restoration of festival-steps-house for the seven days it stands repaired: the plot is cleared to ground sampled from the same floor and the intact pieces stand on the ruin's solid tiles. Pieces: festival-performers, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
       "source": "shinobij.client/art-source/ruin-restorations",
       "file": "shinobij.client/public/sector-buildings/restored-festival-steps-house-v1.webp",
-      "sha256": "822004830b29c1e81a42fa0300a8f2fab403f41b37330cf825b0f34896e3df99",
-      "bytes": 30988
+      "sha256": "86e0511ce9cf11a2f87a6da251957ba6951ab19d6026083bb4d80f85200686ad",
+      "bytes": 34400
     },
     {
       "id": "weathered-festival-steps-house",
@@ -185,12 +185,12 @@
       "variant": "weathered",
       "transparent": true,
       "width": 429,
-      "height": 277,
-      "prompt": "Weathered last-day painting of festival-steps-house: the same restored plot aging in its final day before it falls back to the ruin (faded, chipped and mossy roofs, frayed banners, still standing). Pieces: festival-performers. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
+      "height": 320,
+      "prompt": "Weathered last-day painting of festival-steps-house: the same restored plot aging in its final day before it falls back to the ruin (faded, chipped and mossy roofs, frayed banners, still standing). Pieces: festival-performers, festival-lantern-rack. Composited by scripts/bake-ruin-restorations.mjs from the Figma renders whose prompts are in shinobij.client/art-source/ruin-restorations/prompts.json.",
       "source": "shinobij.client/art-source/ruin-restorations",
       "file": "shinobij.client/public/sector-buildings/weathered-festival-steps-house-v1.webp",
-      "sha256": "8e8170e0575da87e0be68fc9353bf1c97aff99d96d1a41d5ebeb92fece269234",
-      "bytes": 31968
+      "sha256": "3d138f46bda170e85d347e87999d22882f2553bbb1694a471e4258b9028af573",
+      "bytes": 34410
     },
     {
       "id": "restored-festival-lantern-house",

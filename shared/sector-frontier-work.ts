@@ -1,6 +1,7 @@
 import type {LifeActor,LifeEventView} from './sector-life.js';
 import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
-import {sectorWalkMask,pathInMask,walkPath} from './sector-walk-mask.js';
+import {sectorWalkMask,pathInMask} from './sector-walk-mask.js';
+import {lifeWalkPath} from './sector-life-path.js';
 import {isWorldNight} from './world-phase.js';
 
 /** Full-sector paintings: the pack sits under the lower pines, and the carrying
@@ -30,7 +31,7 @@ export const FRONTIER_LINES={
 const masks=new Map<number,ReturnType<typeof sectorWalkMask>>();
 /** Actor-only clearance, never a change to public gathering or road authority. */
 export function frontierWorkPath(sector:number,from:number,to:number){
-    const site=FRONTIER_SITES[sector];if(!site)return walkPath(sector,from,to);
+    const site=FRONTIER_SITES[sector];if(!site)return lifeWalkPath(sector,from,to);
     let mask=masks.get(sector);
     if(!mask){mask=sectorWalkMask(sector)?.map((row,y)=>[...row].map((cell,x)=>site.clearance.includes(y*12+x)?'#':cell).join(''));masks.set(sector,mask);}
     return pathInMask(mask,from,to);

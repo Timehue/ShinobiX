@@ -6,6 +6,8 @@ import {parseShrineCare} from './sector-life-memory.js';
 import {CHRONICLE_STOP_SECTOR,CHRONICLE_STOP_SEATS,CHRONICLE_WATCH_TILES} from './sector-chronicle-stop.js';
 import {PLAYABLE_WILD_SECTOR_IDS} from './sector-geo.js';
 import {LIFE_STANDING_CODES,lifeStandingTiles} from './sector-life-standing.js';
+import {lifeWalkPath} from './sector-life-path.js';
+import {isWalkableTile} from './sector-walk-mask.js';
 
 /** Thirty hours of samples, cycling weather, errand stage and shrine upkeep, catch
  * every traveler stop, crew post, courier, keeper and pilgrim. The 337 s step
@@ -40,4 +42,16 @@ test('sectors without residents reserve nothing',()=>{
     assert.deepEqual(lifeStandingTiles(54),[]);
     assert.deepEqual(lifeStandingTiles(75),[]);
     assert.ok(lifeStandingTiles(55).includes(70),"Gen's road stop in sector 55");
+});
+
+test('walking behind foreground scenery is for players while residents use the visible lane', () => {
+    for (const [sector, porch, cover] of [[7, 65, 28], [43, 104, 80], [43, 109, 86], [45, 80, 44]] as const) {
+        assert(isWalkableTile(sector, cover));
+        assert.equal(lifeWalkPath(sector, porch, cover), null);
+        assert(!lifeStandingTiles(sector).includes(cover));
+        for (const tile of lifeStandingTiles(sector)) {
+            const path = lifeWalkPath(sector, porch, tile);
+            assert(path && !path.includes(cover), `hidden destination ${sector}:${tile}`);
+        }
+    }
 });

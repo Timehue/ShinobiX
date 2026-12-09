@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groundWorkPresentation} from './ground-work-surface';
+import {waymarkerRoad} from './waymarker-road';
 import {recordDisplayedSectorFloor,forgetDisplayedFloors} from './sector-displayed-floor';
 import {lifeActorsAt} from '../../../shared/sector-life';
 import {lifeActivityAtPosition} from '../../../shared/sector-life-motion';
@@ -16,6 +17,8 @@ test('frontier equipment descriptions require the actually drawn gear floor, whi
         const now=8*WORLD_HOUR_MS,actor=lifeSceneView(sector,{...parseLifeState(null,now),step:3,updatedAt:now-300_000},now,'clear').actors[0],site=FRONTIER_SITES[sector],owner={};
         const phase=lifeActivityAtPosition(actor,{col:site.inspection%12,row:Math.floor(site.inspection/12)},actor.motion!.start+frontierWorkPlan(sector)!.gearAt+1);
         recordDisplayedSectorFloor(owner,sector,`/sector-map/${sector===55?'s12':'s52'}.webp`);assert.equal(groundWorkPresentation(actor,phase).line,FRONTIER_LINES.fallback);
+        recordDisplayedSectorFloor(owner,sector,'https://game.test/sector-map/waymarker-road/ground.avif?v=proof',sector===waymarkerRoad.sector?waymarkerRoad.workPainting:undefined);
+        assert.equal(groundWorkPresentation(actor,phase).line,sector===55?FRONTIER_LINES.pack:FRONTIER_LINES.fallback);
         recordDisplayedSectorFloor(owner,sector,`/sector-life/${site.painting}.webp`);assert.equal(groundWorkPresentation(actor,phase),phase);forgetDisplayedFloors(owner);
     }
 });

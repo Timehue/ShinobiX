@@ -4,6 +4,7 @@ import { worldPositionModel } from "../../../shared/continuous-world-layout";
 import { RESOURCE_NODES, WORLD_BOSS_CRYSTAL_NODES } from "../../../shared/resource-nodes";
 import { RESOURCE_NODE_ATTEMPTS } from "../../../shared/resource-gathering";
 import { WORLD_RUN_MS, WORLD_RUN_REFILL_MS } from "../../../shared/world-run";
+import { WORLD_WALK_MAX_CREDIT } from "../../../api/_realtime/world-movement";
 import { COAST_CONTESTABLE_SECTORS, coastSectorName } from "../../../shared/coast-world";
 import { COAST_LANDING, COAST_LANDING_MATERIALS, COAST_LANDING_TIERS } from "../../../api/coast/_landing-rules";
 
@@ -187,6 +188,13 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
                     const cursor = worldModel.read(body.worldPosition);
                     if (!cursor || body.expectedSequence !== worldSequence) return json(route, { ok: false, reason: 'sequence', sequence: worldSequence, worldPosition: worldCursor,
                         sector: Number(save.currentSector), tile: Number(save.currentTile ?? 78) }, 409);
+                    // An origin heartbeat can arrive after an atlas jump. The live movement
+                    // gate rejects a cross-sector step beyond the maximum walking distance.
+                    if (worldCursor && worldModel.location(cursor).sector !== worldModel.location(worldCursor).sector
+                        && worldModel.distanceWithin(worldCursor, cursor, WORLD_WALK_MAX_CREDIT) === null) {
+                        return json(route, { ok: false, reason: 'speed', sequence: worldSequence,
+                            worldPosition: worldCursor, ...worldModel.location(worldCursor) }, 409);
+                    }
                     worldCursor = cursor; worldSequence++;
                     const location = worldModel.location(cursor); save.currentSector = location.sector; save.currentTile = location.tile;
                 }
@@ -206,6 +214,13 @@ export async function installUiAuditRuntime(page: Page, initialSave: UiAuditSave
             }
 
             const persisted = { ...incoming };
+            // An autosave already in flight at departure may still carry the old sector.
+            // Travel and walking own the position once the player has moved.
+            if (worldSequence > 0 && worldCursor) {
+                const location = worldModel.location(worldCursor);
+                persisted.currentSector = location.sector;
+                persisted.currentTile = location.tile;
+            }
             delete persisted._baseSaveVersion;
             delete persisted._saveVersion;
             delete persisted._saveAt;

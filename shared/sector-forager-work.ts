@@ -3,9 +3,8 @@ import {walkPath} from './sector-walk-mask.js';
 import {lifeActivityAt,type LifePhase} from './sector-life-motion.js';
 import {isWorldNight} from './world-phase.js';
 
-/** Reviewed against s38: two edges of the existing upper fern patch and the
- * painted Ashen Leaf gate. Reuses the resident and foliage, no new props. */
-export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[26,38] as const,period:300_000,stepMs:3000,inspectMs:26_000});
+/** Leafy ground on the outer shoulder of the path northwest of the walled village. */
+export const FORAGER_SITE=Object.freeze({sector:9,door:102,patches:[25,36] as const,period:300_000,stepMs:3000,inspectMs:26_000});
 export const FORAGER_LINES={
     outgoing:"I'm going to check the leaves beside the upper path.",
     inspect:"I'm checking these leaves. I leave plants I don't recognize.",

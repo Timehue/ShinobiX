@@ -1,4 +1,4 @@
-import { worldZoomRange } from './continuous-world-renderer';
+import { worldZoomRange } from './world-view-scale';
 
 const STORAGE_KEY = 'sj:world-zoom';
 /** Zoom moves in 4% steps. Each new scale re-rasters the terrain tiles, so a

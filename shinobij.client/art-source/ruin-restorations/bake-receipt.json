@@ -6,8 +6,8 @@
       "id": "restored-festival-welcome",
       "variant": "restored",
       "file": "shinobij.client/public/sector-buildings/restored-festival-welcome-v1.webp",
-      "bytes": 56870,
-      "sha256": "b266c88a8aeb820831baa79744d96c7ab1db632229a445d7ee4b3edd25082293",
+      "bytes": 54322,
+      "sha256": "eb6573f80e5eab6f13e02717cbce431d46e4aa06aa308d8b4b74d6444969c86a",
       "width": 402,
       "height": 554,
       "bounds": {
@@ -19,7 +19,6 @@
       "sources": [
         "festival-welcome",
         "festival-storage-prop",
-        "festival-long-house",
         "festival-lantern-rack"
       ]
     },
@@ -27,8 +26,8 @@
       "id": "weathered-festival-welcome",
       "variant": "weathered",
       "file": "shinobij.client/public/sector-buildings/weathered-festival-welcome-v1.webp",
-      "bytes": 57454,
-      "sha256": "43e4643dbeac47a90a5092efa36eca8b0fe42e3faaedefc4a9eb463ac66bbe94",
+      "bytes": 54110,
+      "sha256": "a23fbd4093becf6d30965a10bbedc6a01e3e422adcfab007b8be3a9ecc7a05a9",
       "width": 402,
       "height": 554,
       "bounds": {
@@ -40,7 +39,6 @@
       "sources": [
         "festival-welcome",
         "festival-storage-prop",
-        "festival-long-house",
         "festival-lantern-rack"
       ]
     },
@@ -48,36 +46,38 @@
       "id": "restored-festival-steps-house",
       "variant": "restored",
       "file": "shinobij.client/public/sector-buildings/restored-festival-steps-house-v1.webp",
-      "bytes": 30988,
-      "sha256": "822004830b29c1e81a42fa0300a8f2fab403f41b37330cf825b0f34896e3df99",
+      "bytes": 34400,
+      "sha256": "86e0511ce9cf11a2f87a6da251957ba6951ab19d6026083bb4d80f85200686ad",
       "width": 429,
-      "height": 277,
+      "height": 320,
       "bounds": {
         "x": 14,
-        "y": 624,
+        "y": 581,
         "width": 429,
-        "height": 277
+        "height": 320
       },
       "sources": [
-        "festival-performers"
+        "festival-performers",
+        "festival-lantern-rack"
       ]
     },
     {
       "id": "weathered-festival-steps-house",
       "variant": "weathered",
       "file": "shinobij.client/public/sector-buildings/weathered-festival-steps-house-v1.webp",
-      "bytes": 31968,
-      "sha256": "8e8170e0575da87e0be68fc9353bf1c97aff99d96d1a41d5ebeb92fece269234",
+      "bytes": 34410,
+      "sha256": "3d138f46bda170e85d347e87999d22882f2553bbb1694a471e4258b9028af573",
       "width": 429,
-      "height": 277,
+      "height": 320,
       "bounds": {
         "x": 14,
-        "y": 624,
+        "y": 581,
         "width": 429,
-        "height": 277
+        "height": 320
       },
       "sources": [
-        "festival-performers"
+        "festival-performers",
+        "festival-lantern-rack"
       ]
     },
     {

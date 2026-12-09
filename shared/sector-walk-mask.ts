@@ -26,17 +26,17 @@ export function tileNeighbors(tile: number): number[] {
 }
 
 /** Manhattan distance, then lowest tile id: stable across client and server. */
-export function nearestInMask(mask: WalkMask | undefined, tile: number): number {
+export function nearestInMask(mask: WalkMask | undefined, tile: number, occupied?: ReadonlySet<number>): number {
     const origin = Math.max(0, Math.min(143, Math.floor(Number.isFinite(tile) ? tile : 78)));
-    if (walkableInMask(mask, origin)) return origin;
+    if (walkableInMask(mask, origin) && !occupied?.has(origin)) return origin;
     const x = origin % 12, y = Math.floor(origin / 12);
     let best = origin, distance = Infinity;
     for (let candidate = 0; candidate < TILE_COUNT; candidate++) {
-        if (!walkableInMask(mask, candidate)) continue;
+        if (!walkableInMask(mask, candidate) || occupied?.has(candidate)) continue;
         const d = Math.abs(candidate % 12 - x) + Math.abs(Math.floor(candidate / 12) - y);
         if (d < distance) { best = candidate; distance = d; }
     }
-    return best;
+    return distance === Infinity && occupied?.size ? nearestInMask(mask, origin) : best;
 }
 
 export function nearestWalkableTile(sector: number, tile: number, enabled = true): number {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
+import { sectorArtKey, VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
 import { villageOuterTerritoryMapSector, villageOuterTerritoryMapUrl } from "./village-outer-territory-map";
-import { sectorFloorLayout, sectorFloorImage } from "./sector-floor-layout";
+import { paintedBoardPreview, sectorFloorLayout, sectorFloorImage } from "./sector-floor-layout";
 import { isWalkableTile, nearestWalkableTile, walkPath } from "../../../shared/sector-walk-mask";
 
 const compoundArtKeys: Readonly<Record<string, number>> = {
@@ -22,7 +22,9 @@ test("every village outer territory shows its gate compound, including rival vis
         assert.ok(layout?.village);
         assert.equal(layout.village.name, village);
         const pathname = url.split('?')[0];
-        assert.equal(pathname, `/sector-map/s${compoundArtKeys[village]}.webp`);
+        assert.equal(sectorArtKey(outskirtsSector), compoundArtKeys[village]);
+        const painted = paintedBoardPreview(outskirtsSector);
+        assert.equal(pathname, painted ? `/sector-map/previews/p${outskirtsSector}.webp` : `/sector-map/s${compoundArtKeys[village]}.webp`);
         assert.equal(existsSync(new URL(`../../public${pathname}`, import.meta.url)), true, `${village}: ${url}`);
         // The target village owns the artwork even when gameplay uses another sector.
         assert.equal(villageOuterTerritoryMapUrl(village, 99), url);

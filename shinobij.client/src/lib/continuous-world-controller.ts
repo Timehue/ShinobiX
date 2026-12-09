@@ -25,7 +25,7 @@ type Host = { space?: import('../../../shared/continuous-world-space').Versioned
     onFigure?: (x: number, y: number, width: number, moving: boolean, gait?: 'walk' | 'run') => void;
     onPosition?: (sector: number, col: number, row: number) => void;
     /** A tap on painted ground of the current sector; true when a landmark there took it. */
-    onTapTile?: (tile: number) => boolean;
+    onTapTile?: (tile: number, localX: number, localY: number) => boolean;
     blocked: () => boolean;
     /** A fullscreen interior covers the world: stop drawing and sending until it closes. */
     paused?: () => boolean;
@@ -44,7 +44,7 @@ export async function mountContinuousWorld(host: Host) {
     asked.catch(() => {}); // awaited below; this only keeps an early failure from going unhandled
     const world = await loadContinuousWorld(host.space);
     host.signal.throwIfAborted();
-    const renderer = createContinuousWorldRenderer(host.canvas, world.space, world.navigation);
+    const renderer = createContinuousWorldRenderer(host.canvas, world.space, world.navigation, host);
     /** Lays the DOM layers (figure, landmarks, residents) over a drawn view. */
     const place = (view: ReturnType<typeof renderer.draw>, at: WorldPoint, moving = false, gait?: 'walk' | 'run') => {
         const size = view.tilePx * 12;
@@ -59,6 +59,7 @@ export async function mountContinuousWorld(host: Host) {
             marker.style.zIndex = chunk.hasAttribute('data-foot-sort') ? String(worldFootOrder(feet)) : '';
         }
         marker.style.setProperty('--world-tile-px', `${view.tilePx}px`);
+        renderer.foreground(view, at);
     };
     // The arrival tile's ground is on screen while the server's position is on its way (one
     // round trip), instead of an empty canvas. Nothing moves or sends until it answers.
@@ -140,7 +141,12 @@ export async function mountContinuousWorld(host: Host) {
         // A work point or gathering node beside the player is what they are about to use: it comes first,
         // whole, ahead of anyone talking. A landmark at hand comes after the speaker.
         for (const mark of chunk.querySelectorAll('.sector-life-point, .resource-world-node')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) spots.push(b); }
-        for (const mark of chunk.querySelectorAll('[data-footprint]')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) landmarks.push(b); }
+        for (const mark of chunk.querySelectorAll<HTMLElement>('[data-footprint]')) {
+            const b = box(mark.getBoundingClientRect());
+            // A road counter can stand across a serving yard from its approach tile.
+            if (mark.dataset.paintedApproach === String(tile)) spots.unshift(b);
+            else if (near(b, 1.5)) landmarks.push(b);
+        }
         residents.sort((a, b) => Math.hypot(a[0] + a[2], a[1] + a[3]) - Math.hypot(b[0] + b[2], b[1] + b[3]));
         const goal = across >= 12 ? [0, 0] : cameraLean([...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)], across, down);
         if (!host.space) return goal;
@@ -408,7 +414,7 @@ export async function mountContinuousWorld(host: Host) {
             const point = { x: walker.position.x + shift[0] + (event.clientX - rect.left - rect.width / 2) / tilePx,
                 y: walker.position.y + shift[1] + (event.clientY - rect.top - rect.height / 2) / tilePx };
             const chunk = renderer.chunks.get(sector)!, col = Math.floor(point.x - chunk.x), row = Math.floor(point.y - chunk.y);
-            if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col)) { drag = null; held = null; return; }
+            if (col >= 0 && col < 12 && row >= 0 && row < 12 && host.onTapTile?.(row * 12 + col, point.x - chunk.x, point.y - chunk.y)) { drag = null; held = null; return; }
             const candidates = (tapIndex ??= createTapIndex(world.nodes.values()))(point, crossings);
             const cursor = walker.cursor(world.space.layoutVersion);
             const closest = candidates.find(({ node }) => world.model.distanceWithin(cursor,

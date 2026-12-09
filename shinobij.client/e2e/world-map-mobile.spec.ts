@@ -5,7 +5,7 @@ import { expectViewportSafe } from "./helpers/adaptive-assertions";
 import { returnToWorldAtlas } from "./helpers/sector-navigation";
 import { getWorldMapRegionForPoint } from "../src/lib/world-map-regions";
 import { VILLAGE_OUTSKIRTS } from "../../shared/sector-geo";
-import { sectorFloorImage } from "../src/lib/sector-floor-layout";
+import { paintedFloorSource, worldFloorSource } from "../src/lib/world-floor-warm";
 import { sectorExits } from "../../shared/sector-links";
 import { sectorName } from "../../shared/sector-geo";
 import { worldPositionModel } from "../../shared/continuous-world-layout";
@@ -149,7 +149,7 @@ for (const destination of [
         await page.screenshot({ path: testInfo.outputPath("village-travel-countdown.png") });
         if (destination.sector === 0) await expect(page.getByRole("heading", { name: destination.heading, exact: true })).toBeVisible();
         else {
-            await expect(page.locator(".continuous-world-map > canvas")).toHaveAttribute("data-world-sector", String(destination.sector));
+            await expect(page.locator(".continuous-world-map > canvas[data-world-sector]")).toHaveAttribute("data-world-sector", String(destination.sector));
             // Arriving shows the outskirts. The raid options wait for the gate.
             await expect(page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true })).toHaveCount(0);
         }
@@ -185,14 +185,12 @@ for (const destination of villageDestinations) {
             await expect(scene).toHaveAttribute('aria-busy', 'false');
             const arrivalDialog = page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true });
             const boardSector = VILLAGE_OUTSKIRTS[destination.name];
-            const canvas = scene.locator(':scope > canvas');
+            const canvas = scene.locator(':scope > canvas[data-world-sector]');
             await expect(canvas).toHaveAttribute('data-world-sector', String(boardSector));
             // Arriving shows the outskirts. The raid options wait for the gate.
             await expect(arrivalDialog).toHaveCount(0);
-            expect(await page.evaluate(async src => {
-                const image = new Image(); image.src = src;
-                await image.decode(); return image.naturalWidth;
-            }, sectorFloorImage(boardSector))).toBeGreaterThan(0);
+            const ground = paintedFloorSource(boardSector) ?? worldFloorSource(boardSector);
+            await expect(canvas).toHaveAttribute('data-world-floor', new URL(ground, page.url()).href);
             await openVillageDefenses(page, destination.name);
             const defenses = page.getByRole('dialog', { name: `${destination.name} defenses`, exact: true });
             await expect(defenses.getByRole('heading', { name: 'Village Raid', exact: true })).toBeVisible();

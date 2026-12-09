@@ -3,13 +3,21 @@ import { expect, test } from '@playwright/test';
 import { installUiAuditRuntime, expectUiAuditBoot, uiAuditSave } from './helpers/ui-audit-runtime';
 import { expectViewportSafe } from './helpers/adaptive-assertions';
 import { visiblePageSize } from './helpers/visible-page-size';
-import { sectorArtKey } from '../../shared/sector-geo';
+import { paintedFloorSource, worldFloorSource } from '../src/lib/world-floor-warm';
 
 // Fixed, not Date.now(): a roaming Legacy Emissary ignores wanderer cooldowns, and no sector has one at any hour of 2026-10-10 (01:00 UTC is world noon).
 const WAR_SCENARIO_EPOCH = Date.UTC(2026, 9, 10, 1);
 
 for (const version of [2, 3] as const) for (const capped of [false, true]) test(`v${version}: travelers enter, move and leave the golden shrine with ${capped ? "capped" : "zero"} scored bouts; control stays open until closing`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
+    const ground = paintedFloorSource(40) ?? worldFloorSource(40);
+    const fallback = ground.replace(/\.avif(?=\?|$)/, '.avif.webp');
+    const floorFiles = new Set<string>();
+    page.on('request', request => {
+        const url = new URL(request.url());
+        const file = url.pathname + url.search;
+        if (file === ground || file === fallback) floorFiles.add(file);
+    });
     const now = WAR_SCENARIO_EPOCH;
     await page.clock.install({ time: new Date(now) });
     const save = { ...uiAuditSave(), currentSector: 40 };
@@ -51,8 +59,8 @@ for (const version of [2, 3] as const) for (const capped of [false, true]) test(
     const returnToSector = page.getByRole('button', { name: '← Return to Sector 40', exact: true });
     await returnToSector.click();
     await expect(page.locator('.continuous-world-map')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
-    await page.evaluate(async src => { const image = new Image(); image.src = src; await image.decode();
-        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); }, `/sector-map/s${sectorArtKey(40)}.webp`);
+    await expect(page.locator('.continuous-world-map > canvas[data-world-sector]')).toHaveAttribute('data-world-floor', new URL(ground, page.url()).href);
+    expect(floorFiles.size, 'travel and rendering must request one format for the same ground').toBe(1);
     const entrance = page.getByRole('button', { name: /Golden War Shrine · Open/ });
     await expect(entrance).toBeVisible();
     await expect(entrance).toBeEnabled();

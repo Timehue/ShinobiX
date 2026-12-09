@@ -7,7 +7,8 @@ import { prefetchSectorLife } from "./sector-life-api";
 import { loadSectorModel, sectorModelFolder } from "./sector-model-manifest";
 import { prefetchSectorPresentation, sectorPlayerGaitsOn, worldModelArtBase } from "./sector-obstacles";
 import { wandererAvatar } from "./wanderer-art";
-import { warmLifePainting, warmWorldFloors } from "./world-floor-warm";
+import { arrivalView, paintedFloorSource, warmLifePainting, warmWorldFloors } from "./world-floor-warm";
+import { HEARTWOOD } from "./heartwood-trial-assets";
 import { sectorSpriteCost } from "./sector-model-tier";
 
 const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarImage || wandererAvatar(person.avatarKey));
@@ -41,15 +42,21 @@ async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number
  * Best effort only: nothing here changes state, every failure is silent, and the
  * arriving sector loads whatever is still missing exactly as it would have.
  */
-export async function warmSectorArrival({ sector, player, self, cast }: {
-    sector: number; player: string; self: ArrivalFigure | null; cast: readonly Wanderer[];
+export async function warmSectorArrival({ sector, player, self, cast, arrivalTile }: {
+    sector: number; player: string; self: ArrivalFigure | null; cast: readonly Wanderer[]; arrivalTile: number;
 }): Promise<void> {
-    // The floors the arriving world paints first, decoded while the mask is up.
-    warmWorldFloors(sector);
-    void loadContinuousWorld().catch(() => {});
+    const layout = loadContinuousWorld();
+    void layout.catch(() => {});
+    const view = paintedFloorSource(sector) ? arrivalView(arrivalTile) : undefined;
+    const groveProps = sector === HEARTWOOD && view
+        ? Promise.all([layout, import("./heartwood-trial")]).then(([{ space, navigation }, { heartwoodArrivalProps }]) => {
+            const chunk = space.chunks.find(chunk => chunk.sector === sector);
+            return chunk ? heartwoodArrivalProps(chunk, space.roads, navigation.terrain, view) : [];
+        }) : undefined;
+    warmWorldFloors(sector, view, groveProps);
     // Only sectors that run a road scene ask for one (the same gate useSectorLife uses).
     const peopleReady = isPlayableWildSector(sector) ? prefetchSectorLife(player, sector).then(reply => {
-        if (reply?.view?.painting) warmLifePainting(reply.view.painting);
+        if (reply?.view?.painting && !view) warmLifePainting(reply.view.painting);
         return reply?.view?.actors.map(actor => actor.wanderer) ?? [];
     }, () => []) : Promise.resolve([]);
     // After a reload the flags may still be on their way; one answer serves both.

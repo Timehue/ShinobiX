@@ -31,7 +31,7 @@ for(const mode of ['square steps','opening','packing','rain','cached closure','m
     save.character={...save.character,starterCardsClaimed:!crowded,wandererCooldowns:quietRoadCooldowns([52],now)};
     await installUiAuditRuntime(page,save);await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let weather='clear',offline=false;const errors:string[]=[],mutations:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-    if(mode==='missing counter')await page.route('**/sector-life/festival-tea-counter-*.webp',route=>route.abort());
+    if(mode==='missing counter')await page.route('**/sector-map/festival-grounds/tea-*.avif*',route=>route.abort());
     await page.route('**/api/world-state**',route=>route.fulfill({json:{territories:[{sector:52,ownerClan:'FestivalReview',weather,hp:100}],wars:[],standings:[]}}));
     await page.route('**/api/sector/life**',async route=>{if(route.request().method()!=='GET')mutations.push(route.request().method());if(offline){await route.abort();return;}const at=await page.evaluate(()=>Date.now());await route.fulfill({json:{ok:true,serverNow:at,view:lifeSceneView(52,{...parseLifeState(null,at),step:3,updatedAt:now-1000},at,weather)}});});
     await page.goto('/#/worldMap');const map=page.locator('.continuous-world-map'),back=page.getByRole('button',{name:'Return to Sector 52',exact:false});
@@ -42,9 +42,9 @@ for(const mode of ['square steps','opening','packing','rain','cached closure','m
     const eda=page.locator('[data-life-resident="resident:52"]'),nene=page.locator('[data-life-resident="crew:52:0"]'),ko=page.locator('[data-life-resident="crew:52:1"]');
     await expect(eda).toBeVisible();await expect(nene).toHaveCount(1);await expect(ko).toHaveCount(1);
     await page.evaluate(async()=>{const registry=await import('/src/lib/figure-ground-position.ts');registry.observeFigureGroundPositions();window.festivalWorkPoses=()=>Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('[data-life-resident]')).map(node=>{const p=registry.figureGroundPosition(node);if(!p)throw Error('Native festival pose missing');return[node.dataset.lifeResident!,{...p,activity:node.dataset.activity,visible:node.style.visibility!=='hidden'}];}));});
-    const floor=()=>page.evaluate(async()=>(await import('/src/lib/sector-displayed-floor.ts')).displayedSectorFloor(52));
+    const floor=()=>page.evaluate(async()=>{const art=await import('/src/lib/sector-displayed-floor.ts');return art.displayedWorkPainting(52)??art.displayedSectorFloor(52);});
     await page.clock.runFor(300);
-    await expect.poll(floor).toContain(mode==='missing counter'?'/sector-map/s14.webp':mode==='opening'?FESTIVAL_SITE.packed:FESTIVAL_SITE.open);
+    await expect.poll(floor).toContain(mode==='missing counter'?'/festival-grounds/ground.avif':mode==='opening'?FESTIVAL_SITE.packed:FESTIVAL_SITE.open);
     await page.clock.runFor(300);
     const captures:Record<string,Pose>[]=[],read=()=>page.evaluate(()=>window.festivalWorkPoses());
     const check=async()=>{const poses=await read();captures.push(poses);writeFileSync(`${evidence}/${info.project.name}-${mode.replaceAll(' ','-')}-latest.json`,JSON.stringify(poses,null,2));

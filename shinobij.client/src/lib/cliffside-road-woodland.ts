@@ -1,0 +1,40 @@
+import { woodlandPlant as plant } from './deepwood-scenery';
+
+export const cliffsideRoadWoodland = [
+    // A sheltered bank keeps the last trees off the keeper's approach.
+    plant('grove-cedar', 22.89, -21.21, 3.41),
+    plant('cedar-sapling', 23.66, -22.62, 1.62),
+    plant('dome-cedar', 24.12, -19.58, 3.27),
+    plant('wood-ferns', 23.79, -18.82, 0.63),
+    plant('storm-cedar', 22.88, -15.34, 3.42),
+    plant('lean-cedar', 24.48, -13.84, 3.18),
+    // The trail descends between two wooded banks. Gaps allow the player to see around each bend.
+    plant('pillar-cedar', 23.83, -9.49, 3.92),
+    plant('huckleberry', 24.68, -10.76, 0.64),
+    plant('cedar', 22.47, -7.16, 3.65),
+    plant('grove-cedar', 30.47, -11.26, 3.60),
+    plant('wood-ferns', 30.21, -10.13, 0.68),
+    plant('cedar-sapling', 31.10, -9.70, 1.72),
+    plant('lean-cedar', 31.44, -6.29, 3.40),
+    plant('storm-cedar', 30.37, -5.44, 3.21),
+    plant('dome-cedar', 24.27, -4.40, 3.44),
+    plant('cedar-sapling', 23.55, -3.13, 1.83),
+    plant('wood-ferns', 24.32, -2.34, 0.64),
+    plant('grove-cedar', 31.35, -1.88, 3.71),
+    plant('pillar-cedar', 30.40, 0.22, 3.78),
+    plant('huckleberry', 30.16, -0.36, 0.61),
+    plant('lean-cedar', 23.67, -0.54, 3.45),
+    plant('dome-cedar', 22.83, 1.22, 3.32),
+    // As the road turns toward the sea, the short wind-shaped trees follow two rocky spurs.
+    plant('lean-cedar', 19.55, 2.25, 3.19),
+    plant('grove-cedar', 17.16, 1.38, 3.42),
+    plant('wood-ferns', 16.55, 2.61, 0.60),
+    plant('storm-cedar', 15.47, 0.58, 3.13),
+    plant('cedar-sapling', 29.82, 6.33, 1.74),
+    plant('dome-cedar', 26.66, 9.47, 3.24),
+    plant('wood-ferns', 25.91, 9.18, 0.53),
+    plant('grove-cedar', 21.28, 8.77, 3.31),
+    plant('lean-cedar', 19.55, 9.64, 3.11),
+    plant('huckleberry', 18.16, 8.36, 0.65),
+    plant('storm-cedar', 16.38, 8.44, 2.91),
+];

@@ -1,10 +1,13 @@
 import { minifyRuntimeSource } from './scripts/runtime-asset-minifier.mjs';
 import { compactGlbDelivery } from './scripts/compact-glb-delivery.mjs';
+import retiredSectorArt from './scripts/retired-sector-art.json';
 import { journeyRoadRuntimeData, sectorRuntimeData } from './scripts/sector-runtime-data.mjs';
 import { sectorModelPins } from './scripts/sector-model-pins.ts';
 import { journeyArtCatalog } from './scripts/journey-art-catalog.ts';
 import { incrementalPreloads } from './scripts/journey-preload.ts';
 import { jutsuFxFrames } from './scripts/jutsu-fx-frames.ts';
+import { paintedDistrictData } from './scripts/painted-district-data.mjs';
+import { worldArtWebp } from './scripts/world-art-webp.mjs';
 import { packedWorldData } from './scripts/packed-world-data.mjs';
 import { packStaticCatalog, packStaticCatalogLiteral } from './scripts/pack-static-catalog.mjs';
 import { packedPoseDecoder } from './scripts/packed-pose-decoder.mjs';
@@ -19,6 +22,7 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/hunt-encounter.ts', ['SIGNS']],
     ['/src/lib/gathering-vn.ts', ['FIND_SCENES']],
     ['/src/lib/coast-journal-art.ts', ['rewards']],
+    ['/src/lib/cinder-earthworks.ts', ['cinderEarthworks']],
     ['/src/data/missions.ts', ['builtinFetchMissions', 'builtinHuntMissions']],
     ['/src/lib/first-pact-world.ts', ['FIRST_PACT_ARCHITECTURE', 'FIRST_PACT_KENNEL_STRUCTURES', 'FIRST_PACT_NPCS']],
     ['/shared/era-chapters.ts', ['ERA_CHAPTERS']],
@@ -212,6 +216,8 @@ const PUBLIC_AUTHORING_PREFIXES = [
     'pet-models/roster-references',
 ] as const;
 const PUBLIC_LOCAL_ONLY_ASSETS = new Set([
+    // Original painting inputs remain available to the offline art tools.
+    ...retiredSectorArt,
     // Generation prompts and production notes; the game loads only the artwork.
     'ui/village-war/manifest.json',
     // Elemental VFX loads the WebP export; retain its PNG master only for authoring.
@@ -562,6 +568,8 @@ setInterval(() => {
 export default defineConfig({
     plugins: [
         incrementalPreloads(),
+        paintedDistrictData(),
+        worldArtWebp(CLIENT_ROOT),
         sectorModelPins(CLIENT_ROOT),
         jutsuFxFrames(CLIENT_ROOT),
         journeyArtCatalog(CLIENT_ROOT),
@@ -633,7 +641,9 @@ export default defineConfig({
             // Pet QA turnarounds and generation proofs are already final review
             // artifacts. Processing thousands of them concurrently can exhaust
             // Windows' file-handle limit; none are shipped by the live build.
-            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:\.(?:svg|webp)$)/i,
+            // The sector AVIFs are final delivery encodes. A second, lossless
+            // AVIF pass at bundle close kept all 639 originals and timed out CI.
+            exclude: /(?:[\\/]pet-models[\\/](?:qa|roster-concepts|proofs|sources|roster-references)[\\/])|(?:[\\/]sector-map[\\/].*\.avif$)|(?:\.(?:svg|webp)$)/i,
             // Compress PNGs — background images drop from ~2.5–3.5 MB to
             // ~250–600 KB. Quality dropped from 78 → 70: at 70 the visual
             // difference on decorative game art is imperceptible, but
@@ -1556,6 +1566,11 @@ export default defineConfig({
                 // re-download a much smaller diff between deploys.
                 manualChunks(id: string) {
                     const normalizedId = id.replace(/\\/g, '/');
+                    // Initial world tables use this decoder too. Keep their import
+                    // from pulling the landscape catalog into the startup graph.
+                    if (normalizedId.endsWith('/scripts/packed-data-runtime.mjs') ||
+                        normalizedId.includes('/node_modules/fflate/')) return 'packed-data-runtime';
+                    if (normalizedId.startsWith('\0virtual:painted-district/')) return 'painted-landscape-data';
                     // Keep Vite/Rolldown's dynamic-import preload helper out of
                     // large lazy vendor chunks. If it gets co-located with
                     // Supabase/Socket.IO, the entry has to preload that whole

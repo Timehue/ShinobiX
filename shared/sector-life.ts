@@ -4,7 +4,8 @@ import {FRONTIER_SITES,frontierWork,frontierWorkPath,frontierRestSpot} from './s
 import { isPlayableWildSector, sectorArtKey } from './sector-geo.js';
 import { SECTOR_FLOOR_LAYOUTS } from './sector-floor-layouts.js';
 import { SECTOR_ROAD_PAIRS, sectorExits } from './sector-links.js';
-import { nearestWalkableTile, walkPath, isWalkableTile } from './sector-walk-mask.js';
+import { nearestWalkableTile, isWalkableTile } from './sector-walk-mask.js';
+import { lifeWalkPath as walkPath } from './sector-life-path.js';
 import { isWorldNight } from './world-phase.js';
 import { lifeRegionFor, lifeResidentName, LIFE_TRAVELERS, LIFE_EVENTS, type LifeArt, type LifeEventKind } from './sector-life-content.js';
 import type { Wanderer, WandererArchetypeId } from './wanderer-roster.js';
@@ -41,7 +42,7 @@ export const lifeWindowEnds = (now: number) => (lifeWindowAt(now) + 1) * LIFE_WI
 export const lifeEnabledSector = (sector: number) => isPlayableWildSector(sector);
 /** Work/rest points authored beside the admitted painted dressing, not arbitrary map centers. */
 export const LIFE_WORK_SITES: Readonly<Record<number,{camp:number;work:number;approaches?:readonly[number,number]}>> = {
-    2:{camp:113,work:100},15:{camp:115,work:104},31:{camp:114,work:102},42:{camp:112,work:99,approaches:[65,125]},
+    2:{camp:113,work:100},15:{camp:115,work:116},31:{camp:114,work:102},42:{camp:112,work:99,approaches:[65,125]},
 };
 
 /** Keep every staged action in the same connected walk component as the camp. */
