@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { COAST_EXPEDITIONS, type CoastExpeditionStage } from "../../../shared/coast-expeditions";
+import { COAST_WARLORD_RUNS } from "../../../shared/coast-warlord-trials";
 import type { CoastStation } from "../../../shared/coast-world-rules";
 import { COAST_RUN_FLOORS, coastRunFloor, coastRunSpot } from "./coast-run-floor";
 
@@ -17,8 +18,8 @@ const world: unknown = JSON.parse(readFileSync(new URL("../../../shared/coast-wo
 const spot = (floors: NonNullable<Site["floors"]>, stage: CoastExpeditionStage, fightIndex = 0) =>
     coastRunSpot(floors[coastRunFloor(stage)!]!.stations, stage, fightIndex);
 
-test("every expedition has a floor per act and a painted spot for every stage", () => {
-    for (const def of Object.values(COAST_EXPEDITIONS)) {
+test("every expedition and trial has a floor per act and a painted spot for every stage", () => {
+    for (const def of [...Object.values(COAST_EXPEDITIONS), ...Object.values(COAST_WARLORD_RUNS)]) {
         const floors = findSite(world, def.gateSite)!.floors!;
         assert.equal(floors.length, COAST_RUN_FLOORS, def.id);
         for (const stage of ["route", "act1", "check1", "detour", "shrine", "act2", "check2", "act3", "champion", "check3"] as const) {
@@ -27,6 +28,9 @@ test("every expedition has a floor per act and a painted spot for every stage", 
         }
         assert.notEqual(spot(floors, "champion"), spot(floors, "act3"), `${def.id}: the champion has its own spot`);
         assert.match(spot(floors, "shrine")!, /shrine/i, def.id);
+        // The camp is Hagino's, never a fight spot that happens to be named for a pack.
+        for (const stage of ["check2"] as const) assert.match(spot(floors, stage)!, /hagino|camp/i, `${def.id} ${stage}`);
+        assert.doesNotMatch(spot(floors, "act2")!, /hagino|shrine/i, def.id);
     }
     assert.equal(coastRunFloor("over"), undefined);
 });

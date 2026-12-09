@@ -17,7 +17,7 @@ const FLOOR_OF: Readonly<Partial<Record<CoastExpeditionStage, number>>> = {
 };
 export const coastRunFloor = (stage: CoastExpeditionStage) => FLOOR_OF[stage];
 
-const isCamp = (station: CoastStation) => /\b(camp|pack)\b/i.test(station.name);
+const isCamp = (station: CoastStation) => /\bhagino\b|\bcamp\b/i.test(station.name);
 const isShrine = (station: CoastStation) => /shrine/i.test(station.name);
 
 /** The name of the lit spot on this stage's floor, or undefined when the stage has none. */

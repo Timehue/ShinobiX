@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { test } from './helpers/reconnecting-request';
 import { uniquePlayerName } from './helpers/player-names';
 import { WORLD_GEO_VERSION } from '../../shared/sector-geo';
-import { HILL_DEPOSIT_COUNT, HILL_DEPOSIT_ITEM, HILL_ROSTER } from '../../shared/coast-hill';
+import { HILL_DEPOSIT_ITEMS, HILL_DEPOSIT_TIDE_COINS, HILL_ROSTER } from '../../shared/coast-hill';
 import { COAST_REMATCH_FIBER, COAST_REMATCH_FIBER_ITEM } from '../../shared/coast-rematch';
 
 /*
@@ -96,7 +96,7 @@ test('a clan challenges another for the hill, the other accepts, and the rematch
     const founderView = (await hill(request, a[0])).hill;
     expect(founderView.clan).toMatchObject({ name: clanA, canLead: true });
     expect(founderView.matches).toEqual([]);
-    expect(founderView.rule).toEqual({ roster: HILL_ROSTER, deposit: { item: HILL_DEPOSIT_ITEM, count: HILL_DEPOSIT_COUNT } });
+    expect(founderView.rule).toEqual({ roster: HILL_ROSTER, deposit: { items: HILL_DEPOSIT_ITEMS, tideCoins: HILL_DEPOSIT_TIDE_COINS } });
     expect((await hill(request, a[1])).hill.clan.canLead).toBe(false);
 
     // ── The challenge's gates.
