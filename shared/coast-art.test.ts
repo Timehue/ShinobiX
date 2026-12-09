@@ -46,6 +46,17 @@ test('every open coast sector has exactly one admitted floor painting', () => {
     assert.deepEqual(Object.keys(manifest.floors).map(Number).sort((a, b) => a - b), [...OPEN_COAST_SECTOR_IDS]);
 });
 
+test('the rear of the Stair Houses is screened by registered roof pieces', () => {
+    const houses = COAST_WORLD.layouts['105'].sites['saltstair-houses-105'];
+    const roof = manifest.floors['105'].foreground?.find(crop => crop.image === '/coast-map/' + houses.sprite);
+    const pieces = roof?.pieces ?? [];
+    assert.ok(pieces.length >= 2);
+    for (const piece of pieces) {
+        assert.equal(piece.sortActors, true);
+        assert.ok(manifest.files[piece.image.slice('/coast-map/'.length)]);
+    }
+});
+
 test('authored terrain samples use open ground clear of walk-behind paintings', () => {
     for (const [id, floor] of Object.entries(manifest.floors)) {
         for (const tile of floor.groundSamples ?? []) {

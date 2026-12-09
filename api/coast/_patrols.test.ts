@@ -107,6 +107,24 @@ describe('the roster', () => {
         }
     });
 
+    it('keeps every authored patrol circuit on connected ground and returns it to its post', () => {
+        for (const sector of OPEN_COAST_SECTOR_IDS) {
+            const mask = coastActorMask(sector);
+            for (const patrol of coastPatrolsIn(sector, T0)) {
+                if (!patrol.round) continue;
+                assert.equal(patrol.round[0], patrol.tile);
+                assert.equal(patrol.round.at(-1), patrol.tile);
+                for (const [i, tile] of patrol.round.entries()) {
+                    assert.ok(coastTileWalkable(mask, tile), `sector ${sector}, tile ${tile}`);
+                    if (i === 0) continue;
+                    const previous: number = patrol.round[i - 1];
+                    assert.equal(Math.abs(tile % 12 - previous % 12) +
+                        Math.abs(Math.floor(tile / 12) - Math.floor(previous / 12)), 1);
+                }
+            }
+        }
+    });
+
     it('keeps both rows of wall solid and the ground behind each Briarwood roof reachable', () => {
         for (const [sector, west, door] of [[122, 4, 77], [124, 5, 78], [126, 5, 78]]) {
             const mask = coastActorMask(sector);
