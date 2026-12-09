@@ -126,6 +126,9 @@ const coastCharter={v:1,active:{},done:{'shuttered-boat':{at:1,marks:1,opensRegi
     'crossing-war-1':{at:3,marks:2,opensRegion:2,unlocks:['contest-land']},'crossing-war-2':{at:4,marks:2,opensRegion:3},
     'crossing-war-3':{at:5,marks:3,opensRegion:4},'crossing-war-4':{at:12,marks:3,opensRegion:5},'crossing-war-5':{at:14,marks:4,unlocks:['last-garrison']}}};
 test('a clan member mining on the coast fills the Hidden Training Grounds dojo bar',async({page,context,request,browser},info)=>{
+    // Each test seeds two clans of four fresh accounts, and the server allows 25 registrations per 15 minutes from one
+    // address: two tests on two projects would need 32. The donation journey covers the mobile project; this one runs on desktop.
+    test.skip(/mobile/.test(info.project.name),'the registration limit allows this journey on one project per run');
     test.setTimeout(300_000);
     const seam=resourceNode('coast-resource-glasswake-iron')!,model=sectorPositionModel(101),position=model.fallback(seam.sector,seam.approach)!;
     const coastSave={questLines:coastCharter,triggeredEvents:[...uiAuditSave().triggeredEvents as string[],'story-interlude-ashen-leaf-village-88','story-interlude-ashen-leaf-village-92'],
