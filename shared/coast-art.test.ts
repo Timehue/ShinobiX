@@ -150,7 +150,7 @@ test('each file on disk is the one that was admitted, within its size limit', ()
     }
     assert.equal(floorTotal, manifest.floorBytes);
 
-    const limits: Record<string, number> = { approaches: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
+    const limits: Record<string, number> = { approaches: 128_000, foreground: 128_000, floors: 250_000, interiors: 250_000, landmarks: 128_000, scenes: 128_000, markers: 128_000, landing: 128_000, atlas: 600_000, boats: 128_000 };
     let siteTotal = 0;
     for (const [path, entry] of Object.entries(manifest.files)) {
         const kind = path.split('/').at(-2) ?? '';

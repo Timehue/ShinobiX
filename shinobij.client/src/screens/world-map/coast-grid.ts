@@ -31,7 +31,10 @@ export function coastRoutine(mask: readonly string[], tile: number, patrol: bool
             paths.push([...path, next]);
         }
     }
-    if (path.length < 2) return;
+    if (path.length < 2) {
+        if (start === tile || !open(road, start)) return;
+        return { start: 0, frames: [[0, start] as const] };
+    }
     const circuit = [...path, ...path.toReversed(), start];
     const step = 1000 / sectorGaitTilesPerSecond.walk;
     return { start: tile * 1000, repeat: (circuit.length - 1) * step,

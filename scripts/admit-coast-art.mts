@@ -52,6 +52,7 @@ type Limit = { width?: number; height?: number; maxBytes: number };
 const FLOOR: Limit = { width: 1024, height: 1024, maxBytes: 250_000 };
 const LIMITS: Record<string, Limit> = {
     approaches: { maxBytes: 128_000 },
+    foreground: { maxBytes: 128_000 },
     interiors: { width: 1024, height: 1024, maxBytes: 250_000 },
     landmarks: { width: 512, height: 512, maxBytes: 128_000 },
     scenes: { width: 800, height: 450, maxBytes: 128_000 },
@@ -164,7 +165,14 @@ for (const [sector, floor] of Object.entries(floors)) {
         || samples.some(tile => !Number.isInteger(tile) || coastLayout(Number(sector))?.mask[Math.floor(tile / 12)]?.[tile % 12] !== '.'))) {
         problems.push(`sector ${sector}: edge samples must be open ground tiles`);
     }
-    for (const crop of floor.foreground ?? []) {
+    const crops = floor.foreground ?? [];
+    for (const piece of crops.flatMap(crop => crop.pieces ?? [])) {
+        if (/^\/coast-map\/foreground\/[a-z0-9-]+\.webp$/.test(piece.image)) {
+            const ref = piece.image.slice('/coast-map/'.length);
+            await admit(ref, join(PUBLIC_DIR, ref));
+        }
+    }
+    for (const crop of crops.flatMap(parent => [parent, ...(parent.pieces ?? [])])) {
         if (typeof crop?.image !== 'string' || !crop.image.startsWith('/coast-map/') || !files[crop.image.slice('/coast-map/'.length)]
             || ![crop.left, crop.top, crop.width, crop.feet].every(n => Number.isFinite(n) && n >= 0 && n <= 1)
             || crop.width <= 0 || crop.feet <= crop.top) {

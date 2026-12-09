@@ -4,6 +4,7 @@ import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { COAST_WORLD, COAST_WORLD_VERSION, coastExits } from '../../shared/coast-world.js';
 import coastArt from '../../shared/coast-art.json';
+import { coastActorMask } from './_actor-mask.js';
 import coastBorders from '../../shared/coast-border-bands.json';
 import type { CoastForegroundCrop } from '../../shared/coast-world-rules.js';
 import { coastWalkSpace } from '../_coast-walk-space.js';
@@ -36,6 +37,7 @@ function buildPayload() {
             biome: layout.biome,
             contestable: layout.contestable,
             mask: layout.mask,
+            actorMask: floors[id]?.foreground?.length ? coastActorMask(sector) : undefined,
             floor: layout.floor ?? `s${sector}.webp`,
             foreground: floors[id]?.foreground,
             exits: coastExits(sector).map(exit => ({

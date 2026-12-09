@@ -39,7 +39,23 @@
      "left": 0.5751953125,
      "top": 0.060546875,
      "width": 0.265625,
-     "feet": 0.326171875
+     "feet": 0.326171875,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s102-site-v1-west.webp",
+       "left": 0.57830810546875,
+       "top": 0.148223876953125,
+       "width": 0.12969970703125,
+       "feet": 0.315546875
+      },
+      {
+       "image": "/coast-map/foreground/s102-site-v1-east.webp",
+       "left": 0.7080078125,
+       "top": 0.151336669921875,
+       "width": 0.12969970703125,
+       "feet": 0.302265625
+      }
+     ]
     }
    ],
    "groundSamples": [
@@ -62,7 +78,6 @@
    "sha256": "98d7b331b005ee41c07e18949e73a313c8df5f24b292aa1d023fa95f378b7e4b",
    "groundSamples": [
     17,
-    26,
     30,
     33,
     42,
@@ -117,7 +132,8 @@
      "left": 0.1669921875,
      "top": 0.4169921875,
      "width": 0.3330078125,
-     "feet": 0.75
+     "feet": 0.75,
+     "pieces": []
     },
     {
      "image": "/coast-map/saltstair-landing/landmarks/s105-site-v1.webp",
@@ -149,8 +165,6 @@
    "bytes": 224056,
    "sha256": "175ae4cbc0c661e98c8c94d5c0b8c9563bf697282e164673bfea5c5438c65094",
    "groundSamples": [
-    2,
-    5,
     21,
     31,
     39,
@@ -162,8 +176,7 @@
     90,
     105,
     114,
-    117,
-    137
+    117
    ]
   },
   "107": {
@@ -192,7 +205,6 @@
     105,
     110,
     115,
-    129,
     136
    ]
   },
@@ -240,7 +252,6 @@
     70,
     77,
     78,
-    82,
     98,
     112,
     116,
@@ -276,13 +287,11 @@
      "left": 0.2470703125,
      "top": 0.7412109375,
      "width": 0.171875,
-     "feet": 0.9130859375
+     "feet": 0.9130859375,
+     "pieces": []
     }
    ],
    "groundSamples": [
-    15,
-    20,
-    21,
     25,
     38,
     45,
@@ -308,14 +317,53 @@
      "left": 0.291015625,
      "top": 0.083984375,
      "width": 0.2509765625,
-     "feet": 0.3349609375
+     "feet": 0.3349609375,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s113-site-v1-west.webp",
+       "left": 0.31699562072753906,
+       "top": 0.10310173034667969,
+       "width": 0.09950828552246094,
+       "feet": 0.3211572265625
+      },
+      {
+       "image": "/coast-map/foreground/s113-site-v1-east.webp",
+       "left": 0.41650390625,
+       "top": 0.10310173034667969,
+       "width": 0.09852790832519531,
+       "feet": 0.3161376953125
+      }
+     ]
     },
     {
      "image": "/coast-map/brackwater-fields/landmarks/s113-ford-v1.webp",
      "left": 0.759765625,
      "top": 0.6875,
      "width": 0.25,
-     "feet": 0.8681640625
+     "feet": 0.8681640625,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s113-ford-v1-west.webp",
+       "left": 0.83740234375,
+       "top": 0.78955078125,
+       "width": 0.05712890625,
+       "feet": 0.86125
+      },
+      {
+       "image": "/coast-map/foreground/s113-ford-v1-middle.webp",
+       "left": 0.89453125,
+       "top": 0.79541015625,
+       "width": 0.02197265625,
+       "feet": 0.838
+      },
+      {
+       "image": "/coast-map/foreground/s113-ford-v1-east.webp",
+       "left": 0.91650390625,
+       "top": 0.77490234375,
+       "width": 0.0302734375,
+       "feet": 0.8160000000000001
+      }
+     ]
     }
    ]
   },
@@ -340,7 +388,6 @@
     }
    ],
    "groundSamples": [
-    11,
     16,
     18,
     54,
@@ -367,7 +414,6 @@
     }
    ],
    "groundSamples": [
-    21,
     25,
     31,
     43,
@@ -392,16 +438,58 @@
      "left": 0.587890625,
      "top": 0.1943359375,
      "width": 0.3251953125,
-     "feet": 0.517578125
+     "feet": 0.517578125,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-west-bay.webp",
+       "left": 0.6399726867675781,
+       "top": 0.1943359375,
+       "width": 0.11051559448242188,
+       "feet": 0.373193359375
+      },
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-east-bay.webp",
+       "left": 0.75048828125,
+       "top": 0.20005226135253906,
+       "width": 0.10924530029296875,
+       "feet": 0.373193359375
+      },
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-hinge.webp",
+       "left": 0.6501350402832031,
+       "top": 0.34423065185546875,
+       "width": 0.0355682373046875,
+       "feet": 0.444736328125
+      },
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-near-rail.webp",
+       "left": 0.6857032775878906,
+       "top": 0.35756874084472656,
+       "width": 0.081298828125,
+       "feet": 0.45449218750000003
+      },
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-far-rail.webp",
+       "left": 0.7670021057128906,
+       "top": 0.37662315368652344,
+       "width": 0.052082061767578125,
+       "feet": 0.49026367187500003
+      },
+      {
+       "image": "/coast-map/foreground/s118-checkpoint-v1-rest.webp",
+       "left": 0.8190841674804688,
+       "top": 0.37662315368652344,
+       "width": 0.03747367858886719,
+       "feet": 0.5146533203125
+      }
+     ]
     }
    ],
    "groundSamples": [
-    4,
     20,
     21,
     42,
     59,
-    74,
     75,
     83,
     103,
@@ -425,7 +513,6 @@
    ],
    "groundSamples": [
     4,
-    23,
     26,
     37,
     55,
@@ -454,23 +541,31 @@
      "left": 0.48828125,
      "top": 0.5576171875,
      "width": 0.189453125,
-     "feet": 0.7470703125
+     "feet": 0.7470703125,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s121-gate-v1-west.webp",
+       "left": 0.4927215576171875,
+       "top": 0.5598373413085938,
+       "width": 0.09213638305664062,
+       "feet": 0.7129687499999999
+      },
+      {
+       "image": "/coast-map/foreground/s121-gate-v1-east.webp",
+       "left": 0.5848579406738281,
+       "top": 0.5609474182128906,
+       "width": 0.08806610107421875,
+       "feet": 0.7091796875
+      }
+     ]
     }
    ],
    "groundSamples": [
-    3,
-    6,
     9,
     44,
-    49,
-    69,
     76,
-    85,
-    93,
     112,
-    115,
-    122,
-    143
+    115
    ]
   },
   "122": {
@@ -518,14 +613,28 @@
      "left": 0.650390625,
      "top": 0.1328125,
      "width": 0.1982421875,
-     "feet": 0.3310546875
+     "feet": 0.3310546875,
+     "pieces": [
+      {
+       "image": "/coast-map/foreground/s131-gate-v1-west.webp",
+       "left": 0.6561985015869141,
+       "top": 0.13513565063476562,
+       "width": 0.09331321716308594,
+       "feet": 0.307265625
+      },
+      {
+       "image": "/coast-map/foreground/s131-gate-v1-east.webp",
+       "left": 0.74951171875,
+       "top": 0.13978195190429688,
+       "width": 0.09331321716308594,
+       "feet": 0.2993359375
+      }
+     ]
     }
    ],
    "groundSamples": [
-    11,
     17,
     18,
-    26,
     55,
     62,
     69,
@@ -535,8 +644,7 @@
     105,
     113,
     115,
-    117,
-    120
+    117
    ]
   },
   "132": {
@@ -588,21 +696,10 @@
     }
    ],
    "groundSamples": [
-    5,
-    7,
-    12,
-    21,
-    43,
-    59,
-    61,
     65,
-    85,
-    89,
     95,
-    121,
     125,
-    126,
-    141
+    126
    ]
   },
   "142": {
@@ -622,20 +719,10 @@
     }
    ],
    "groundSamples": [
-    16,
-    20,
     26,
     34,
     36,
-    44,
-    45,
-    73,
-    88,
-    106,
-    109,
-    125,
-    130,
-    140
+    125
    ]
   },
   "144": {
@@ -655,22 +742,11 @@
     }
    ],
    "groundSamples": [
-    3,
-    20,
-    26,
     34,
-    50,
-    57,
-    63,
-    68,
-    86,
-    101,
     102,
     107,
     114,
-    131,
-    134,
-    137
+    134
    ]
   },
   "146": {
@@ -690,21 +766,12 @@
     }
    ],
    "groundSamples": [
-    5,
-    13,
     31,
-    34,
-    46,
-    60,
-    65,
     68,
     80,
-    85,
     95,
-    112,
     116,
-    122,
-    141
+    122
    ]
   },
   "148": {
@@ -728,25 +795,14 @@
     }
    ],
    "groundSamples": [
-    14,
-    15,
-    23,
-    32,
-    44,
-    57,
     62,
-    80,
-    82,
-    86,
     89,
     113,
-    118,
-    121,
     140
    ]
   }
  },
- "siteBytes": 112844904,
+ "siteBytes": 112963876,
  "files": {
   "atlas/hushstone-basin-v2.webp": {
    "bytes": 525230,
@@ -8179,6 +8235,74 @@
   "whitecrown-passes/scenes/s140-entry-v1.webp": {
    "bytes": 123284,
    "sha256": "085c2574d30522aa6a556b1f4799d3dfc443097cc58cada70c46250215f8eb01"
+  },
+  "foreground/s102-site-v1-west.webp": {
+   "bytes": 14714,
+   "sha256": "5586a4337fd6675e32b5c139b361ecdebde5743648d743af196c826148dda9d5"
+  },
+  "foreground/s102-site-v1-east.webp": {
+   "bytes": 13824,
+   "sha256": "7020c3f653947833d3a76ca638289b78262bcfbe08604029fb0f30d70c387d40"
+  },
+  "foreground/s113-site-v1-west.webp": {
+   "bytes": 9624,
+   "sha256": "d4693e5b35146803b8bced29579ade54eba4ca3634f19f9b3da940900af678b0"
+  },
+  "foreground/s113-site-v1-east.webp": {
+   "bytes": 9958,
+   "sha256": "7d697ba769d662b6f139070df0d5c90d9ffe71de00eee4cf0dd7c958392e47ba"
+  },
+  "foreground/s113-ford-v1-west.webp": {
+   "bytes": 2418,
+   "sha256": "df2b7226a0231fe89d0cfb12ca129b382f535dccbf1906cba3d741d614a2ab88"
+  },
+  "foreground/s113-ford-v1-middle.webp": {
+   "bytes": 1368,
+   "sha256": "c4aad47f00f9af8c378f26870ff55f2728731e0b2df581a61d7dd74040a6156a"
+  },
+  "foreground/s113-ford-v1-east.webp": {
+   "bytes": 1430,
+   "sha256": "e3a488ff96ffd21b35ed691de8fbfbae34b52ca96a0a38f7d9a6107ccf0c3240"
+  },
+  "foreground/s118-checkpoint-v1-west-bay.webp": {
+   "bytes": 9580,
+   "sha256": "c91c7053f0bf77434eece0a08d08f0c2522d0a8316285c92471a781485827394"
+  },
+  "foreground/s118-checkpoint-v1-east-bay.webp": {
+   "bytes": 7920,
+   "sha256": "5b456f62ce1d8744b76695b7497f34764590cae880c67a823448eebfeeb1a866"
+  },
+  "foreground/s118-checkpoint-v1-hinge.webp": {
+   "bytes": 2670,
+   "sha256": "2bde43b70391e9966f43fa99d150ad39b7d243181fa406301d56dba4cd4e323d"
+  },
+  "foreground/s118-checkpoint-v1-near-rail.webp": {
+   "bytes": 2662,
+   "sha256": "32ce06fd5407e79b89f6784ca7ce15eda7813719a3c63a322d95b39b89c72b9c"
+  },
+  "foreground/s118-checkpoint-v1-far-rail.webp": {
+   "bytes": 2472,
+   "sha256": "a459d32b7891ad447011331663302bcfafb466dc04daf18c8ab576481c417b21"
+  },
+  "foreground/s118-checkpoint-v1-rest.webp": {
+   "bytes": 1450,
+   "sha256": "768eb47f03dad66f53b3fe59bae58035900d52f7b4cd7df675dc338fa3c5490e"
+  },
+  "foreground/s121-gate-v1-west.webp": {
+   "bytes": 10396,
+   "sha256": "7b348b98b8e6f5c4a79d752c1794ee8c979b654b02492c066786e3c1b46e8ff2"
+  },
+  "foreground/s121-gate-v1-east.webp": {
+   "bytes": 10206,
+   "sha256": "22c2129ad09b095a76aabd216bae3b85d63a725b02cfc5664a267b120febe01c"
+  },
+  "foreground/s131-gate-v1-west.webp": {
+   "bytes": 9538,
+   "sha256": "6cb878c1a0124d4363c863ab401329070ae5fa1781dc7285acc3c45a9241c181"
+  },
+  "foreground/s131-gate-v1-east.webp": {
+   "bytes": 8742,
+   "sha256": "856342b73469b8e676fef6850fc26650c8768a9b231f123b0104c80d1c2ac77f"
   }
  }
 }

@@ -5,7 +5,7 @@ import { createWorldPositionModel } from '../shared/world-position.js';
 import { isCoastSector } from '../shared/world-maps.js';
 
 export const coastWalkSpace = {
-    layoutVersion: worldGraphVersion(COAST_WORLD_VERSION),
+    layoutVersion: worldGraphVersion(COAST_WORLD_VERSION + '.ground2'),
     chunks: COAST_WORLD.space.chunks.filter(chunk => coastLayout(chunk.sector)).map(chunk => {
         const layout = coastLayout(chunk.sector)!;
         return { ...chunk, mask: layout.mask, biome: layout.biome, floor: '/coast-map/' + (layout.floor ?? `s${chunk.sector}.webp`) };

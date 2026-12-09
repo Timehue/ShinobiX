@@ -27,7 +27,7 @@ import {
 } from "../../lib/quest-lines-api";
 import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
 import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from "../../../../shared/coast-rematch-depots";
-import { isCoastActivitySite } from "../../../../shared/coast-world-rules";
+import { coastPropPieces, isCoastActivitySite } from "../../../../shared/coast-world-rules";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
 import { visiblePoll } from "../../lib/poll";
 import type { CoastJob } from "../../../../shared/coast-work";
@@ -405,7 +405,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         {quests && localJobs.map(job => {
             const done = jobDone(job);
             const actorTile = done && job.prop === "tracks" ? job.steps.at(-1)!.tile : job.workerTile;
-            return <CoastFigure key={job.id} mask={layout.mask} tile={actorTile} speakingTile={job.steps[0].tile}
+            return <CoastFigure key={job.id} mask={layout.actorMask ?? layout.mask} tile={actorTile} speakingTile={job.steps[0].tile}
                 prop={{ kind: job.prop, done }} model={job.model} disabled={!!busy}
                 label={job.worker + " · " + (done ? job.finished : job.working)} pick={() => meet(job, job.steps[0].tile)} />;
         })}
@@ -419,15 +419,15 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             onClick={event => { event.stopPropagation(); workNode(node); }}><img src={ART + MARKER[node.activity]} alt="" /></button>)}
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
-        <CoastPatrols mask={layout.mask} key={sector} sector={sector} disabled={!!busy} notify={setStatus} />
+        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={sector} sector={sector} disabled={!!busy} notify={setStatus} />
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}
         {quests?.coast.figures?.filter(figure => figure.sector === sector).map(figure => (
-            <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} mask={layout.mask} key={figure.label} tile={figure.site === "saltstair-dock-101" ? 90 : figure.tile} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
+            <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} mask={layout.actorMask ?? layout.mask} key={figure.label} tile={figure.site === "saltstair-dock-101" ? 90 : figure.tile} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
                 pick={() => { const place = layout.sites.find(entry => entry.id === figure.site); if (place) void visit(place); }} />
         ))}
         {/* The people of the coast (api/quests/_coast-residents.ts). Choosing one shows the line the server picked for this player. */}
         {quests?.coast.people?.filter(person => !settlement && person.sector === sector && !localJobs.some(job => job.resident === person.label)).map(person => (
-            <CoastFigure prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} mask={layout.mask} key={person.label} tile={person.tile} model={person.model} label={person.label} disabled={!!busy}
+            <CoastFigure prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} mask={layout.actorMask ?? layout.mask} key={person.label} tile={person.tile} model={person.model} label={person.label} disabled={!!busy}
                 pick={() => setStatus(person.label + ": " + person.say)} />
         ))}
     </>;
@@ -514,7 +514,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 </section>
             ) : (
                 <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector space={world.space} sector={sector} playerTile={tile}
-                    foreground={layout.foreground}
+                    foreground={layout.foreground && coastPropPieces(layout.foreground)}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}

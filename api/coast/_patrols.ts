@@ -26,6 +26,7 @@ import { withKvLock } from '../_lock.js';
 import { safeName } from '../_utils.js';
 import { COAST_LANDING_SECTOR, COAST_REGION_LEVELS, coastRegionOf, isCoastSector } from '../../shared/world-maps.js';
 import { coastExits, coastLayout, isCoastSectorOpen } from '../../shared/coast-world.js';
+import { coastActorMask } from './_actor-mask.js';
 import { COAST_GRID } from '../../shared/coast-world-rules.js';
 import type { OrdinaryPveArchetype } from '../../shared/ordinary-pve-encounter.js';
 import { parseQuestLines } from '../quests/_record.js';
@@ -127,7 +128,7 @@ function standingTiles(sector: number): number[] {
     if (!layout) return [];
     const taken = new Set<number>([...Object.values(layout.sites).map(site => site.approach), ...coastExits(sector).map(exit => exit.tile)]);
     const tiles: number[] = [];
-    layout.mask.forEach((row, y) => [...row].forEach((cell, x) => {
+    coastActorMask(sector).forEach((row, y) => [...row].forEach((cell, x) => {
         const tile = y * COAST_GRID + x;
         if (cell === '=' && !taken.has(tile)) tiles.push(tile);
     }));

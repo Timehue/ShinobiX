@@ -21,6 +21,21 @@ function footprintTiles([x, y, size]: number[]) {
     return Array.from({ length: size * size }, (_, i) => 12 * (y + Math.floor(i / size)) + x + i % size);
 }
 
+test('Wrack Strand keeps the rematch depot on the dry bank and the driftwood solid', () => {
+    const mask = COAST_WORLD.layouts[102].mask.join('');
+    assert.equal(COAST_REMATCH_DEPOT_TILES[102]?.[0], 25);
+    assert.equal(mask[25], '.');
+    assert.equal(mask[18], 'T');
+});
+
+test('the painted Briarwood tree stands have solid silhouettes', () => {
+    const stands = [[121, 27], [122, 18], [123, 15], [124, 18], [125, 17],
+        [126, 14], [127, 16], [128, 15], [129, 19], [130, 18]];
+    for (const [sector, tile] of stands) {
+        assert.equal(COAST_WORLD.layouts[sector].mask.join('')[tile], 'T', `${sector} tile ${tile}`);
+    }
+});
+
 test('event landmarks leave the roads, quest sites, resources and exits clear', () => {
     for (const [sector, id, role] of events) {
         const layout = COAST_WORLD.layouts[sector], site = layout.sites[id];
@@ -30,8 +45,9 @@ test('event landmarks leave the roads, quest sites, resources and exits clear', 
         assert.equal(site.returnTile, approach);
         assert.ok(tiles.some(t => Math.abs(t % 12 - approach % 12) + Math.abs(Math.floor(t / 12) - Math.floor(approach / 12)) === 1), id);
         const nodes = COAST_RESOURCE_NODES.filter(node => node.sector === sector);
+        assert.equal(layout.mask[Math.floor(approach / 12)][approach % 12], '.', id);
         for (const tile of [...tiles, approach]) {
-            assert.equal(layout.mask[Math.floor(tile / 12)][tile % 12], '.', id);
+            assert.match(layout.mask[Math.floor(tile / 12)][tile % 12], /^[.BT#]$/, id);
             assert.ok(nodes.every(node => node.target !== tile && node.approach !== tile), id);
             for (const exit of COAST_WORLD.exits[sector]) {
                 assert.notEqual(tile, exit.tile);

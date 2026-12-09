@@ -10,6 +10,8 @@ process.env.SESSION_SECRET = 'coast-patrols-test-secret';
 import { RESERVED_CAST_MODELS } from '../../shared/coast-cast.js';
 import { OPEN_COAST_SECTOR_IDS, coastExits, coastLayout } from '../../shared/coast-world.js';
 import { coastTileWalkable } from '../../shared/coast-world-rules.js';
+import { COAST_RESOURCE_NODES } from '../../shared/coast-resource-nodes.js';
+import { coastActorMask } from './_actor-mask.js';
 import { coastRegionOf } from '../../shared/world-maps.js';
 import { buildWorldAiFightSpec, cleanWorldAiFightRequest } from '../missions/_world-ai-fight.js';
 import {
@@ -69,9 +71,15 @@ describe('the roster', () => {
             const patrols = coastPatrolsIn(sector, T0);
             assert.notEqual(patrols[0].tile, patrols[1].tile, `sector ${sector}: two figures on one tile`);
             for (const patrol of patrols) {
-                assert.equal(coastTileWalkable(layout.mask, patrol.tile), true, `sector ${sector}: stands on ground that cannot be walked`);
+                assert.equal(coastTileWalkable(coastActorMask(sector), patrol.tile), true, `sector ${sector}: patrol must stand clear of scenery`);
                 assert.equal(kept.has(patrol.tile), false, `sector ${sector}: blocks a doorway or a trail`);
             }
+        }
+    });
+
+    it('keeps the gathering approaches on the visible side of the scenery', () => {
+        for (const node of COAST_RESOURCE_NODES) {
+            assert.ok(coastTileWalkable(coastActorMask(node.sector), node.approach), node.id);
         }
     });
 
