@@ -23,8 +23,7 @@ before(async () => {
     blade = await import('./_clan-blade.js');
     ({ augmentSaveWithForgedDefs: augment, FORGED_ITEM_ID } = await import('../_forged-item-registry.js'));
 });
-beforeEach(async (t) => {
-    t.mock.method(Date, 'now', () => NOW);
+beforeEach(async () => {
     const keys = await kv.keys('*');
     if (keys.length) await kv.del(...keys);
     blade.evictClanBladeCache();
@@ -65,7 +64,8 @@ async function seed(holder: string | null, level = 95) {
     return { clanBlade, save };
 }
 
-test('the holder wields the blade in every fight: hand slot and definition are projected', async () => {
+test('the holder wields the blade in every fight: hand slot and definition are projected', async (t) => {
+    t.mock.method(Date, 'now', () => NOW);
     const { clanBlade, save } = await seed('akira');
     const out = await augment(save as Json) as Json;
     assert.equal(out.character.equipment.hand, clanBlade.def.id);
@@ -129,7 +129,8 @@ test('Clan blade twice: other banners, or a hall below the Dojo, field one blade
     assert.equal((dropped.clanBlade2 as Json).holder, null);
 });
 
-test('the second blade fights only while the clan flies the Iron Sovereigns banner at a Dojo', async () => {
+test('the second blade fights only while the clan flies the Iron Sovereigns banner at a Dojo', async (t) => {
+    t.mock.method(Date, 'now', () => NOW);
     const first = blade.rotateClanBlade(blade.forgeClanBlade('Azure', NOW), [{ slug: 'rei', level: 95 }], NOW);
     const twin = blade.rotateClanBlade(blade.forgeClanBlade('Azure', NOW, 2), [{ slug: 'akira', level: 95 }], NOW);
     const base = { name: 'Azure', founderName: 'akira', members: [{ name: 'akira' }, { name: 'rei' }], clanBlade: first, clanBlade2: twin };
