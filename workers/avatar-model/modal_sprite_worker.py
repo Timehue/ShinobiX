@@ -133,8 +133,12 @@ if modal.is_local():
     if local_blender:
         paint_image = paint_image.add_local_file(Path(local_blender).resolve(strict=True), tarball, copy=True)
     else:
-        paint_image = paint_image.run_commands("curl -fsSL --retry 3 -o " + tarball +
-            " https://download.blender.org/release/Blender4.5/blender-4.5.11-linux-x64.tar.xz")
+        # download.blender.org started answering Modal's builder with a bot challenge (HTTP 403) on 2026-12-09, so an
+        # official Blender mirror is the fallback. The pinned checksum below verifies whichever one served the file.
+        release = "/release/Blender4.5/blender-4.5.11-linux-x64.tar.xz"
+        paint_image = paint_image.run_commands(
+            "curl -fsSL --retry 3 -o " + tarball + " https://download.blender.org" + release +
+            " || curl -fsSL --retry 3 -o " + tarball + " https://mirrors.ocf.berkeley.edu/blender" + release)
     paint_image = paint_image.run_commands(
         "echo '05ed7bd41bf3e61ae4f4a7cdc364c43088bf8b3fed702c2269c018fdf63a2188  " +
         tarball + "' | sha256sum -c -",
