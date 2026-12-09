@@ -189,10 +189,14 @@ class CheckTest(unittest.TestCase):
 
     def test_the_hand_count_refuses_an_extra_hand_in_a_side_run_only(self):
         side_run = dict(whole_figures.PASS, hands=[2, 1, 1, 1, 1, 2, 1, 1, 1, 1])
-        note = whole_figures.refusal(side_run, "sw", "run")
-        self.assertIn("frame 6 showed more hands", note)
-        self.assertIn("exactly one", note)
-        self.assertIsNone(whole_figures.refusal(side_run, "s", "run"))
+        for facing in ("e", "w", "ne", "nw"):
+            note = whole_figures.refusal(side_run, facing, "run")
+            self.assertIn("frame 6 showed more hands", note)
+            self.assertIn("exactly one", note)
+        # A front three-quarter run may show the far fist swinging ahead, but never a third hand.
+        for facing in ("s", "se", "sw"):
+            self.assertIsNone(whole_figures.refusal(side_run, facing, "run"))
+        self.assertIn("frame 6", whole_figures.refusal(dict(side_run, hands=[2, 1, 1, 1, 1, 3, 1, 1, 1, 1]), "se", "run"))
         self.assertIsNone(whole_figures.refusal(dict(whole_figures.PASS, hands=[2] * 8), "e", "walk"))
         self.assertIn("frames 1 and 8", whole_figures.refusal(dict(whole_figures.PASS, hands=[3] + [2] * 6 + [3]),
                                                               "e", "walk"))

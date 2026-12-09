@@ -102,6 +102,34 @@ class NearSideTest(unittest.TestCase):
         moved = np.array([[.1, .99], [.05, 1.]])
         np.testing.assert_array_equal(self.walk._near_side(moved, self.START, -1, FlatProjection), moved)
 
+    def test_a_running_fist_on_the_sternum_is_drawn_on_its_side(self):
+        # The run's raised lead fist: the elbow below the shoulder, the fist back up across the middle.
+        chain = np.array([[1., 0.], [.7, .95], [-.1, .4]])
+        kept, angle = self.walk.drawn_near_side(0, chain, .3)
+        self.assertGreaterEqual(kept[-1, 0], painted_walk.NEAR_SIDE - 1e-3)
+        np.testing.assert_allclose(np.linalg.norm(np.diff(kept, axis=0), axis=1),
+                                   np.linalg.norm(np.diff(chain, axis=0), axis=1))
+        np.testing.assert_array_equal(kept[0], chain[0])
+        # The glove turns as far as its forearm did.
+        old, new = chain[2] - chain[1], kept[2] - kept[1]
+        self.assertAlmostEqual(angle - .3, np.arctan2(new[1], new[0]) - np.arctan2(old[1], old[0]))
+        # The fist still rises: it ends above the elbow.
+        self.assertLess(kept[2, 1], kept[1, 1])
+
+    def test_only_the_near_arm_of_a_front_oblique_is_moved(self):
+        chain = np.array([[1., 0.], [.7, .95], [-.1, .4]])
+        for view, index in ((1, 1), (2, 0), (0, 0)):
+            self.walk.view = view
+            kept, angle = self.walk.drawn_near_side(index, chain, .3)
+            self.assertIs(kept, chain)
+            self.assertEqual(angle, .3)
+
+    def test_a_drawn_fist_on_its_own_side_is_left_alone(self):
+        chain = np.array([[1., 0.], [1.1, 1.], [1.2, 1.9]])
+        kept, angle = self.walk.drawn_near_side(0, chain, .3)
+        np.testing.assert_array_equal(kept, chain)
+        self.assertEqual(angle, .3)
+
 
 if __name__ == "__main__":
     unittest.main()

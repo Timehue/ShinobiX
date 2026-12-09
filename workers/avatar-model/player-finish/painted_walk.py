@@ -458,6 +458,42 @@ class ViewWalk:
             low, high = (middle, high) if side >= keep else (low, middle)
         return build(low)
 
+    def drawn_near_side(self, index, chain, hand_angle):
+        """Southeast and southwest, every drawn frame: the near fist held NEAR_SIDE on its own side.
+
+        The run's lead arm points ahead in 3D, and these cameras turn that onto the sternum. The painter copied the
+        pose from the guide every time (12-08), so the drawn chain is corrected here, whatever gait drew it. Only
+        the sideways travel from the shoulder is cut; the up-down travel and both segment lengths are kept, and
+        the glove turns with its forearm."""
+        if self.view not in (1, 7) or index != self.near:
+            return chain, hand_angle
+        chain = np.asarray(chain, float)
+        start = chain[0]
+        centre = float(np.asarray(self.cfg['shoulders'][self.view], float)[:, 0].mean())
+        out = 1. if start[0] > centre else -1.
+        keep = NEAR_SIDE * out * (float(start[0]) - centre)
+        if keep <= 0 or out * (float(chain[-1, 0]) - centre) >= keep:
+            return chain, hand_angle
+        lengths = np.linalg.norm(np.diff(chain, axis=0), axis=1)
+        elbow1, hand1 = chain[1] - start, chain[2] - start
+
+        def build(k):
+            upper = elbow1 * (k, 1.)
+            upper = upper / max(np.linalg.norm(upper), 1e-9) * lengths[0]
+            fore = hand1 * (k, 1.) - upper
+            fore = fore / max(np.linalg.norm(fore), 1e-9) * lengths[1]
+            return np.vstack((start, start + upper, start + upper + fore))
+
+        low, high = 0., 1.
+        for _ in range(12):
+            middle = (low + high) / 2
+            side = out * (float(build(middle)[-1, 0]) - centre)
+            low, high = (middle, high) if side >= keep else (low, middle)
+        kept = build(low)
+        old, new = chain[2] - chain[1], kept[2] - kept[1]
+        turned = math.atan2(new[1], new[0]) - math.atan2(old[1], old[0])
+        return kept, hand_angle + turned
+
     def _screen_rules(self, moved, start, index, sign, projection_trial):
         """The oblique views' on-screen rules (ARM_TRIAL 'screen'): the elbow's and hand's travel from
         the hung arm keeps OBLIQUE_ACROSS of its sideways part and OBLIQUE_UPDOWN of its up-down part,
@@ -516,7 +552,7 @@ class ViewWalk:
             chain, angle, joints = self.walking_arm(part, index, src, start, pose)
             w = self.weight
             if w >= 1:
-                return chain, angle, joints
+                return (*self.drawn_near_side(index, chain, angle), joints)
             was, old_lengths, _ = _angles(np.asarray(dst, float))
             now, new_lengths, _ = _angles(chain)
             turned = [_turn(math.radians(a), math.radians(b), w) for a, b in zip(was, now)]
@@ -524,7 +560,9 @@ class ViewWalk:
             mixed = {key: (np.asarray(value) + w * (np.asarray(joints[key]) - value)
                            if key in joints and key.startswith(('lowerarm_', 'hand_')) else value)
                      for key, value in pose.items()}
-            return blended, _turn(hand_angle, angle, w), mixed
+            return (*self.drawn_near_side(index, blended, _turn(hand_angle, angle, w)), mixed)
+        else:
+            return (*self.drawn_near_side(index, dst, hand_angle), pose)
         return dst, hand_angle, pose
 
     def depth(self, view, index, art, field, chain, size):

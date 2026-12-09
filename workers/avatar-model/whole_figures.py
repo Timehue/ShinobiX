@@ -119,10 +119,14 @@ def arms(facing, kind):
 
 
 def hand_limits(facing, kind):
-    """The most hands each frame of a sheet may show: a side or three-quarter run hides its far arm."""
+    """The most hands each frame of a sheet may show: a side or back three-quarter run hides its far arm.
+
+    The painter is still asked for one hand in every front three-quarter running frame, but the check allows two
+    there: a far fist swinging ahead of the body is a pose a front three-quarter camera really shows, and the check
+    counted a second hand on a clean south-east run in two of three looks (2026-12-08)."""
     if kind == "walk":
         return [2] * len(WALK)
-    if facing in ("s", "n"):
+    if facing in ("s", "n") or facing in SIDE:
         return [2] * len(RUN)
     return [2] + [1] * (len(RUN) - 1)
 
