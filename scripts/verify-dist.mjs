@@ -311,7 +311,10 @@ const maxCoastCharacterArtBytes = 1_868_170 + 128_606;
 // The 46-sector build measured 530,237,804 B after trimming boards and thumbnails.
 // A 1% margin brought the ceiling to 535,540,183 B, a world-art increase of 9,739,103 B.
 const maxPaintedWorldGrowthBytes = 9_739_103;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes;
+// 2026-12-09. Owner approved the native WebP fallback after the phone pilot.
+// Previous ceiling 648,816,268 B. Measured 693,171,763 B plus 1% gives 700,103,481 B.
+const nativePaintingFallbackGrowthBytes = 51_287_213;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

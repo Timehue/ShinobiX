@@ -5,7 +5,12 @@ import sharp from 'sharp';
 
 // These are shipping files. Each has its own cacheable URL and the same pixel
 // dimensions and alpha channel as the painting used to place scenery.
-export function worldArtWebp(clientRoot, folder = 'sector-map/goatstone-terraces') {
+export function preparedWorldWebp(clientRoot, file, input) {
+    const digest = createHash('sha256').update(input).digest('hex').slice(0, 16);
+    return path.join(clientRoot, 'world-art-formats', file.replace(/\.avif$/, '.' + digest + '.webp'));
+}
+
+export function worldArtWebp(clientRoot, folder = 'sector-map') {
     const publicRoot = path.join(clientRoot, 'public');
     const cache = path.join(clientRoot, 'node_modules/.cache/world-art-webp');
     const options = {quality: 74, alphaQuality: 100, effort: 5};
@@ -16,6 +21,10 @@ export function worldArtWebp(clientRoot, folder = 'sector-map/goatstone-terraces
     }
     async function encode(file) {
         const input = await readFile(path.join(publicRoot, file));
+        // A reviewed variant is keyed to its AVIF pixels' source file. Fresh
+        // builds copy it directly; newly authored paintings use the local encoder.
+        try { return await readFile(preparedWorldWebp(clientRoot, file, input)); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
         const key = createHash('sha256').update(JSON.stringify(options)).update(sharp.versions.webp).update(input).digest('hex');
         const target = path.join(cache, key + '.webp');
         try { return await readFile(target); }

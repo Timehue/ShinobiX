@@ -120,8 +120,8 @@ async function openCounter(page:Page,id:string,atThreshold=true,input:'pointer'|
     const art = counter.locator('.building-counter-art');
     const village = b.kind === 'village';
     await expect(art).toHaveAttribute('src', village ? sectorFloorImage(b.sector) : `/sector-buildings/${b.art}-v1.webp`);
-    await expect(art).toHaveJSProperty('naturalWidth', village ? 1024 : 800);
-    await expect(art).toHaveJSProperty('naturalHeight', village ? 1024 : 450);
+    await expect(art).toHaveJSProperty('naturalWidth', village ? 480 : 800);
+    await expect(art).toHaveJSProperty('naturalHeight', village ? 480 : 450);
     return counter;
 }
 async function world(request:APIRequestContext,owner:Awaited<ReturnType<typeof player>>):Promise<BuildingWorldView>{

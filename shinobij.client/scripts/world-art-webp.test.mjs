@@ -20,7 +20,7 @@ test('a painted cutout has a static WebP at the same size with the same silhouet
         const existing = await sharp(source).webp().toBuffer();
         await writeFile(path.join(dir, 'shadow.webp'), existing);
         const emitted = [];
-        await worldArtWebp(root).generateBundle.call({emitFile: asset => emitted.push(asset)});
+        await worldArtWebp(root, 'sector-map/goatstone-terraces').generateBundle.call({emitFile: asset => emitted.push(asset)});
         assert.deepEqual(emitted.map(asset => asset.fileName), ['sector-map/goatstone-terraces/ledge.avif.webp']);
         const result = sharp(emitted[0].source);
         const {format, width, height} = await result.metadata();
@@ -28,7 +28,7 @@ test('a painted cutout has a static WebP at the same size with the same silhouet
         assert.deepEqual(await result.extractChannel('alpha').raw().toBuffer(),
             await sharp(source).extractChannel('alpha').raw().toBuffer());
         const inventory = [];
-        await worldArtWebp(root, 'sector-map').generateBundle.call({emitFile: asset => inventory.push(asset.fileName)});
+        await worldArtWebp(root).generateBundle.call({emitFile: asset => inventory.push(asset.fileName)});
         assert.deepEqual(inventory.sort(), ['sector-map/falls-overlook/platform.avif.webp', 'sector-map/goatstone-terraces/ledge.avif.webp']);
     } finally {
         await rm(root, {recursive: true, force: true});
