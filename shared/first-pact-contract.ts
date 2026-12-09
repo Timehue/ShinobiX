@@ -282,7 +282,7 @@ export const FIRST_PACT_MAIN_ENCOUNTERS = [
         chapterOnWin: 4,
         standing: 200,
         lesson: "The Assessors open with two trackers. Check the effects of their techniques before choosing your next actions.",
-        defeat: "The Assessors finish their notes without looking up. One writes a word beside your name, covers it with a thumb, and hands the page to Orin.",
+        defeat: "The Assessors finish their notes without looking up. One writes a word beside your name, covers it with a thumb, and hands the page to the registrar.",
         roster: {
             roles: ["tracker", "tracker", "assassin", "defender"],
             elements: ["Lightning", "Wind", "Lightning", "Earth"],
@@ -300,7 +300,7 @@ export const FIRST_PACT_MAIN_ENCOUNTERS = [
         chapterOnWin: 4,
         standing: 250,
         lesson: "The Chorus brings three sages. Watch for weather changes, and check which of your companions benefits before switching.",
-        defeat: "The Chorus leaves the summoned weather hanging over the empty ring. Orin waits for an order to clear it; none comes.",
+        defeat: "The Chorus leaves the summoned weather hanging over the empty ring. The registrar waits for an order to clear it; none comes.",
         roster: {
             roles: ["sage", "sage", "sage", "tracker"],
             elements: ["Water", "Fire", "Wind", "Water"],
@@ -338,7 +338,7 @@ export const FIRST_PACT_MAIN_ENCOUNTERS = [
         // One of each role: the Echo answers every argument the first three
         // rounds made separately, which is the whole point of it going last.
         lesson: "The Echo brings one companion of each role. Use your reserves to replace injured pets or improve an elemental matchup.",
-        defeat: "The Echo returns your companions one at a time and waits for your response. Orin keeps the hearing open for another attempt.",
+        defeat: "The Echo returns your companions one at a time and waits for your response. The registrar keeps the hearing open for another attempt.",
         roster: {
             roles: ["defender", "sage", "assassin", "tracker"],
             elements: ["Fire", "Water", "Wind", "Lightning"],
@@ -827,6 +827,11 @@ export function firstPactWritOpen(progress: FirstPactProgress, id: unknown): boo
  * What a finished crossing has earned, as title keys the server resolves
  * against its own registry.
  *
+ * This reads the court campaign's record. On the Six Shrines journey the server
+ * also awards `complete` and `thorough` from the journey itself (a closed
+ * journey; every road note plus a spur won on every road), in
+ * api/first-pact/state.ts.
+ *
  * Kept here, beside the progress it reads, so the rule is one pure function
  * both the endpoint and its tests can call -- and so a client can show the
  * player what a second run through a different vow would be worth without
@@ -864,9 +869,11 @@ export const FIRST_PACT_AURA_BASE = 15;
 export const FIRST_PACT_AURA_EVERY_WRIT = 5;
 export const FIRST_PACT_AURA_STABLE_KEPT = 5;
 
-/** Which parts of the Aura Stone reward the progress has earned. Writs and
- *  Vale Stable stay open after the crossing closes, so the server pays each
- *  part once, whenever it is earned, against its own record of what it paid. */
+/** Which parts of the Aura Stone reward the court campaign earned. The server
+ *  pays each part once, against its own record of what it paid. The Six Shrines
+ *  journey maps its own goals onto the same three parts (closed journey, every
+ *  road note, a spur won on every road) in api/first-pact/state.ts, and pays
+ *  none of them before the journey closes. */
 export type FirstPactAuraParts = { base: boolean; writs: boolean; stable: boolean };
 
 export function firstPactAuraStoneParts(progress: FirstPactProgress): FirstPactAuraParts {
@@ -1428,43 +1435,43 @@ const EXHIBITION_ROUNDS = [
     {
         id: "exhibition-1", title: "Opening Bell", opponent: "Saltmarsh Ropers", tier: "warrior",
         lesson: "None of these companions are yours yet. Learn what each rental does before you trust it with a lead slot.",
-        defeat: "The Ropers coil their leads and leave the sand. Orin returns your rentals to the stalls and opens a fresh ledger for the next try.",
+        defeat: "The Ropers coil their leads and leave the sand. The registrar returns your rentals to the stalls and opens a fresh ledger for the next try.",
         roster: { roles: ["tracker", "defender", "assassin", "sage"], elements: ["Water", "Earth", "Fire", "Wind"] },
     },
     {
         id: "exhibition-2", title: "Fast Hands", opponent: "Lantern Row Kennel", tier: "champion",
         lesson: "The Kennel leads with two assassins. Guard the first exchange instead of trading blows with them.",
-        defeat: "The Kennel's runners are back in their crates before the dust settles. Orin marks the round and opens a fresh ledger.",
+        defeat: "The Kennel's runners are back in their crates before the dust settles. The registrar marks the round and opens a fresh ledger.",
         roster: { roles: ["assassin", "assassin", "tracker", "defender"], elements: ["Lightning", "Fire", "Wind", "Earth"], growthShareBonus: 0 },
     },
     {
         id: "exhibition-3", title: "Wind Over the Rail", opponent: "Bellwater Aviary", tier: "champion",
         lesson: "The Aviary brings two sages and changes the weather often. Keep a reserve that can use whatever sky they leave.",
-        defeat: "The Aviary's birds settle on the rail and preen. Orin returns your rentals to the stalls and opens a fresh ledger.",
+        defeat: "The Aviary's birds settle on the rail and preen. The registrar returns your rentals to the stalls and opens a fresh ledger.",
         roster: { roles: ["sage", "tracker", "sage", "defender"], elements: ["Wind", "Wind", "Water", "Lightning"], growthShareBonus: .04 },
     },
     {
         id: "exhibition-4", title: "The Jackals Return", opponent: "Copper Jackals", tier: "champion",
         lesson: "The Jackals stack defenders and wear you down. Rotate your rentals before their stamina runs out.",
-        defeat: "The Jackals' handler collects his purse again. Orin returns your rentals to the stalls and opens a fresh ledger.",
+        defeat: "The Jackals' handler collects his purse again. The registrar returns your rentals to the stalls and opens a fresh ledger.",
         roster: { roles: ["defender", "tracker", "defender", "assassin"], elements: ["Earth", "Earth", "Water", "Wind"], growthShareBonus: .08 },
     },
     {
         id: "exhibition-5", title: "Rain at the Fifth Bell", opponent: "Rainbell Menagerie", tier: "champion",
         lesson: "The Menagerie leans on Water and Wind, and its sages may turn the sky to rain. Keep Fire out of the lead, or swap it out early.",
-        defeat: "Rain keeps falling on the empty sand. Orin returns your rentals to the stalls and opens a fresh ledger.",
+        defeat: "Rain keeps falling on the empty sand. The registrar returns your rentals to the stalls and opens a fresh ledger.",
         roster: { roles: ["sage", "sage", "tracker", "assassin"], elements: ["Water", "Wind", "Lightning", "Water"], growthShareBonus: .12 },
     },
     {
         id: "exhibition-6", title: "Ashfall", opponent: "Ashfall Pride", tier: "champion",
         lesson: "The Pride hits hard and early. A guarded defender beside your assassin keeps the pair standing.",
-        defeat: "The Pride walks the sand once more before leaving. Orin returns your rentals to the stalls and opens a fresh ledger.",
+        defeat: "The Pride walks the sand once more before leaving. The registrar returns your rentals to the stalls and opens a fresh ledger.",
         roster: { roles: ["assassin", "defender", "sage", "assassin"], elements: ["Fire", "Fire", "Earth", "Lightning"], growthShareBonus: .16 },
     },
     {
         id: "exhibition-7", title: "The Exhibition Final", opponent: "The Gilded Fang", tier: "champion",
         lesson: "The Fang opens with two defenders. Break their protection with your partner pairs before you spend a signature.",
-        defeat: "The Fang's owner bows to the stands. Orin returns your rentals to the stalls and tells you a fresh draft is waiting whenever you want it.",
+        defeat: "The Fang's owner bows to the stands. The registrar returns your rentals to the stalls and tells you a fresh draft is waiting whenever you want it.",
         roster: { roles: ["defender", "defender", "assassin", "sage"], elements: ["Fire", "Earth", "Fire", "Lightning"], growthShareBonus: .22 },
     },
 ] as const;

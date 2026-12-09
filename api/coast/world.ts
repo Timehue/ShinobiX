@@ -3,6 +3,9 @@ import { cors } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { COAST_WORLD, COAST_WORLD_VERSION, coastExits } from '../../shared/coast-world.js';
+import coastArt from '../../shared/coast-art.json';
+import coastBorders from '../../shared/coast-border-bands.json';
+import type { CoastForegroundCrop } from '../../shared/coast-world-rules.js';
 import { coastWalkSpace } from '../_coast-walk-space.js';
 import { roomDuties } from '../../shared/coast-room-duties.js';
 import { COAST_WATCHES, type CoastWatch } from '../../shared/coast-watch.js';
@@ -24,6 +27,7 @@ import { QUEST_SITES, TWIN_WARD_GATHERING_LEVEL } from '../../shared/quest-sites
  */
 
 function buildPayload() {
+    const floors: Record<string, { bytes: number; foreground?: CoastForegroundCrop[]; groundSamples?: number[] }> = coastArt.floors;
     const sectors: Record<string, unknown> = {};
     for (const [id, layout] of Object.entries(COAST_WORLD.layouts)) {
         const sector = Number(id);
@@ -33,6 +37,7 @@ function buildPayload() {
             contestable: layout.contestable,
             mask: layout.mask,
             floor: layout.floor ?? `s${sector}.webp`,
+            foreground: floors[id]?.foreground,
             exits: coastExits(sector).map(exit => ({
                 id: exit.id, direction: exit.direction, tile: exit.tile,
                 destinationSector: exit.destinationSector, destinationTile: exit.destinationTile,
@@ -40,6 +45,7 @@ function buildPayload() {
             resources: COAST_RESOURCE_NODES.filter(node => node.sector === sector),
             sites: Object.values(layout.sites).map(site => ({
                 id: site.id, name: site.name, role: site.role, verb: site.verb, description: site.description,
+                ...(site.requiresQuest ? { requiresQuest: site.requiresQuest } : {}),
                 approach: site.approach, returnTile: site.returnTile, footprint: site.footprint,
                 ...(site.floors.length ? { floors: site.floors, duty: roomDuties[site.id]?.title, workshop: roomDuties[site.id] } : {}),
                 // The slip is where the boat home is boarded.
@@ -60,7 +66,18 @@ function buildPayload() {
         twinWardTraining: `Twin Ward requires Mining, Fishing, and Harvesting at level ${TWIN_WARD_GATHERING_LEVEL}. Train in Whitecrown before crossing into Hushcrown.`,
         points: COAST_WORLD.points,
         roads: COAST_WORLD.roads,
-        space: coastWalkSpace,
+        space: {
+            ...coastWalkSpace,
+            borderBands: {
+                tileSize: coastBorders.tileSize, exits: coastBorders.exits, imagePrefix: coastBorders.imagePrefix,
+                sheets: coastBorders.tiles.map(({ x, y, cover }) => [x, y, ...cover]),
+                layers: coastBorders.layers.map(layer => ({
+                    imagePrefix: layer.imagePrefix,
+                    sheets: layer.tiles.map(({ x, y, cover }) => [x, y, ...cover]),
+                })),
+            },
+            chunks: coastWalkSpace.chunks.map(chunk => ({ ...chunk, groundSamples: floors[chunk.sector]?.groundSamples })),
+        },
         sectors,
     };
 }

@@ -53,6 +53,8 @@ export type QuestSite = {
 export type QuestLinesList = {
     ok: true; notebook?: Record<string, { active: boolean; result?: string }>; coastWork?: Record<string, number>; marks: number; lines: QuestLine[]; sites: QuestSite[];
     coast: {
+        /** The contestable sector with an open rematch for this player. */
+        rematchSector?: number;
         level: number; boat: boolean; region: number; sealed?: number[]; docks?: { sector: number; name: string }[];
         /** Who stands where for this player: each keeper at their counter, and a boss a quest has reached (api/quests/_coast-presence.ts). */
         /** `room` is where a keeper stands inside their site's ground-floor room, in tiles from its top left. */
@@ -119,6 +121,7 @@ export function questRefusal(reply: QuestActionReply): string {
 export type CoastExit = { id: string; direction: "north" | "south" | "east" | "west"; tile: number; destinationSector: number; destinationTile: number };
 export type CoastSite = {
     id: string; name: string; role: string; verb: string; description: string;
+    requiresQuest?: string;
     approach: number; returnTile?: number; floors?: CoastFloor[]; footprint: number[]; sprite?: string; scene?: string;
     duty?: string;
     workshop?: import("../../../shared/coast-room-duties").RoomDuty;
@@ -160,6 +163,7 @@ export async function questSiteGather(body: { action: "start" | "resolve"; reque
     }
 }
 export type CoastSector = {
+    foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     resources?: import('../../../shared/coast-resource-nodes').CoastResourceNode[]; name: string; biome: string; contestable: boolean; mask: string[]; floor: string; exits: CoastExit[]; sites: CoastSite[] };
 export type CoastWorld = {
     jobs?: readonly import("../../../shared/coast-work").CoastJob[];

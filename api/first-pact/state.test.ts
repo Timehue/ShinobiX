@@ -143,20 +143,30 @@ test('cutover preserves the original grants and settles only proven outstanding 
     }
 });
 
-test("all six regional notes settle the writ payment once, including on an old save with extra entries", async () => {
+test("all six regional notes settle the writ payment once the journey closes, including on an old save with extra entries", async () => {
     const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
     const {newJourney,JOURNEY_ROADS}=await import('../../shared/first-pact-journey.js');
     for(const paid of [false,true]){
         const name=paid?'paidfieldnotes':'newfieldnotes', key='first-pact:'+name;
         const auth=(await import('../_auth.js')).issuePlayerToken(name)!;
+        // The base part is already paid, so only the notes part can move the balance here.
         await kv.set('save:'+name,{_saveVersion:1,character:{name,level:50,pets:[],auraStones:15,
-            firstPactAuraPaid:{base:false,writs:paid,stable:false}}});
+            firstPactAuraPaid:{base:true,writs:paid,stable:false}}});
         const journey={...newJourney(),scene:null,notes:['chalk',...JOURNEY_ROADS.slice(0,5).map(r=>r.id)]};
         await kv.set(key,{...createFirstPactProgress(),journey});
         const read=()=>post({action:'journey-state'},name,auth);
-        assert.equal((await read()).body?.grantedAuraStones,undefined);
+        const fiveNotes=await read();
+        assert.equal(fiveNotes.statusCode,200);
+        assert.equal(fiveNotes.body?.grantedAuraStones,undefined);
         journey.notes.push(JOURNEY_ROADS[5].id);
         await kv.set(key,{...createFirstPactProgress(),journey});
+        // Owner ruling 2026-12-06: every note is in hand, but nothing pays until the journey is closed.
+        // The open journey must still answer normally, not refuse for want of a grant.
+        const sixNotes=await read();
+        assert.equal(sixNotes.statusCode,200,'an open journey with every note still answers');
+        assert.equal(sixNotes.body?.grantedAuraStones,undefined);
+        assert.equal((await kv.get<{character:{auraStones:number}}>('save:'+name))?.character.auraStones,15);
+        await kv.set(key,{...createFirstPactProgress(),journey:{...journey,closed:true}});
         for(const result of await Promise.all([read(),read()]))assert.equal(result.statusCode,200);
         assert.equal((await read()).body?.grantedAuraStones,undefined);
         const save=await kv.get<{character:{auraStones:number;firstPactAuraPaid:{writs:boolean}}}>('save:'+name);
@@ -165,9 +175,41 @@ test("all six regional notes settle the writ payment once, including on an old s
     }
 });
 
+test("a closed journey earns The Withheld with every road note and one spur won on every road", async () => {
+    const {createFirstPactProgress}=await import('../../shared/first-pact-contract.js');
+    const {newJourney,JOURNEY_ROADS}=await import('../../shared/first-pact-journey.js');
+    const name='withheldjourney',key='first-pact:'+name;
+    const auth=(await import('../_auth.js')).issuePlayerToken(name)!;
+    await kv.set('save:'+name,{_saveVersion:1,character:{name,level:50,pets:[],auraStones:0,serverTitles:[]}});
+    const read=()=>post({action:'journey-state'},name,auth);
+    const notes=JOURNEY_ROADS.map(r=>r.id);
+    // Alternate spur-a and spur-b, so either spur of a road counts.
+    const spurs=JOURNEY_ROADS.map((r,i)=>r.id+(i%2?'-spur-b':'-spur-a'));
+    const journey={...newJourney(),scene:null,notes,cleared:spurs.slice(0,5),closed:true};
+    await kv.set(key,{...createFirstPactProgress(),journey});
+    const partial=await read();
+    assert.equal(partial.statusCode,200);
+    assert.deepEqual(partial.body?.grantedTitles,['Pactbound'],'a road without a spur leaves the title unearned');
+    await kv.set(key,{...createFirstPactProgress(),journey:{...journey,cleared:spurs}});
+    const full=await read();
+    assert.deepEqual(full.body?.grantedTitles,['The Withheld']);
+    assert.equal((await read()).body?.grantedTitles,undefined,'credited once');
+    const save=await kv.get<{character:{serverTitles:string[]}}>('save:'+name);
+    assert.deepEqual(save?.character.serverTitles,['Pactbound','The Withheld']);
+    // Not before the journey is closed, even with every goal met.
+    const early='withheldopen',earlyAuth=(await import('../_auth.js')).issuePlayerToken(early)!;
+    await kv.set('save:'+early,{_saveVersion:1,character:{name:early,level:50,pets:[],auraStones:0,serverTitles:[]}});
+    await kv.set('first-pact:'+early,{...createFirstPactProgress(),journey:{...journey,cleared:spurs,closed:false}});
+    const open=await post({action:'journey-state'},early,earlyAuth);
+    assert.equal(open.statusCode,200,'an open journey with every goal met still answers');
+    assert.equal(open.body?.grantedTitles,undefined);
+    assert.equal(open.body?.grantedAuraStones,undefined);
+    assert.deepEqual((await kv.get<{character:{serverTitles:string[]}}>('save:'+early))?.character.serverTitles,[]);
+});
+
 test("the Celestial crossing enforces level 50 from the stored save", async () => {
     await kv.set(`save:${PLAYER}`, { _saveVersion: 1, character: { name: PLAYER, level: 49, pets: [] } });
-    const denied = await post({ action: "enter" });
+    const denied = await post({ action: "journey-enter" });
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.body?.requiredLevel, 50);
     assert.equal(await kv.get(`first-pact:${PLAYER}`), null);
@@ -206,35 +248,52 @@ test("a clean seven-round keeper run repairs both Hard Unbroken titles without c
     assert.equal((await read()).body?.grantedTitles,undefined);
 });
 
-test("a stale Chronicle tab cannot change the record after its owner enters the Six Shrines", async () => {
+test("the closed Court campaign refuses its old story actions for every account and changes nothing", async () => {
+    const { FIRST_PACT_COURT_CAMPAIGN_CLOSED } = await import("./_state.js");
+    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
     const name = "stalechronicle";
     const sessionToken = (await import("../_auth.js")).issuePlayerToken(name)!;
-    await kv.set(`save:${name}`, { _saveVersion: 1, character: { name, level: 100, pets: [] } });
+    await kv.set(`save:${name}`, { _saveVersion: 1, character: { name, level: 100, pets: [], auraStones: 4 } });
     const send = (body: Record<string, unknown>) => post(body, name, sessionToken);
-    assert.equal((await send({ action: "enter" })).statusCode, 200);
-    const migrated = await send({ action: "journey-enter" });
-    assert.equal(migrated.statusCode, 200);
-    const frozen = await kv.get(`first-pact:${name}`);
-    for (const body of [
+    const oldActions = [
         { action: "enter" },
         { action: "accept-stable-quest" },
-        { action: "checkpoint", position: { x: 2, y: 3 } },
+        { action: "advance-main", beat: "meet-scribe" },
         { action: "advance-main", beat: "complete-crossing" },
-    ]) {
-        const stale = await send(body);
-        assert.equal(stale.statusCode, 409);
-        assert.match(String(stale.body?.error), /Chronicle has closed/);
-    }
-    assert.deepEqual(await kv.get(`first-pact:${name}`), frozen);
+        { action: "enter-finding", writId: "writ-audit" },
+        { action: "visit-aftermath", aftermathId: "writ-audit" },
+    ];
+    const refuseAll = async (label: string) => {
+        const progress = await kv.get(`first-pact:${name}`);
+        const save = await kv.get(`save:${name}`);
+        for (const body of oldActions) {
+            const refused = await send(body);
+            assert.equal(refused.statusCode, 410, `${label}: ${JSON.stringify(body)}`);
+            assert.equal(refused.body?.error, FIRST_PACT_COURT_CAMPAIGN_CLOSED);
+        }
+        assert.deepEqual(await kv.get(`first-pact:${name}`), progress, label);
+        assert.deepEqual(await kv.get(`save:${name}`), save, label);
+    };
+    await refuseAll("a new account");
+    await kv.set(`first-pact:${name}`, {
+        ...createFirstPactProgress(100), chapter: 4, mainStep: "return-to-threshold", flags: ["crossed-celestial-threshold"],
+    });
+    await refuseAll("an account mid-campaign");
+    assert.equal((await send({ action: "journey-enter" })).statusCode, 200);
+    await refuseAll("an account on the Six Shrines");
+    const stale = await send({ action: "checkpoint", position: { x: 2, y: 3 } });
+    assert.equal(stale.statusCode, 409);
+    assert.match(String(stale.body?.error), /Chronicle has closed/);
 });
 
-test("side quests and checkpoints remain sealed until entry, and checkpoint districts are derived", async () => {
-    const prematureQuest = await post({ action: "accept-stable-quest" });
-    assert.equal(prematureQuest.statusCode, 409);
+test("checkpoints remain sealed until entry, and checkpoint districts are derived", async () => {
+    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
     const prematureCheckpoint = await post({ action: "checkpoint", position: { x: 68, y: 46, district: "arrival-court" } });
     assert.equal(prematureCheckpoint.statusCode, 409);
 
-    assert.equal((await post({ action: "enter" })).statusCode, 200);
+    await kv.set(`first-pact:${PLAYER}`, {
+        ...createFirstPactProgress(100), mainStep: "meet-scribe-vey", flags: ["crossed-celestial-threshold"],
+    });
     const checkpoint = await post({ action: "checkpoint", position: { x: 68, y: 46, district: "arrival-court" } });
     assert.equal(checkpoint.statusCode, 200);
     assert.deepEqual((checkpoint.body?.progress as { lastPosition?: unknown }).lastPosition, {
@@ -244,158 +303,31 @@ test("side quests and checkpoints remain sealed until entry, and checkpoint dist
     });
 });
 
-test("the handler rejects skipped chapters and keeps the stable tournament independent", async () => {
-    const entered = await post({ action: "enter" });
-    assert.equal(entered.statusCode, 200);
-    assert.equal((entered.body?.progress as Record<string, unknown>)?.mainStep, "meet-scribe-vey");
-
-    const skipped = await post({ action: "advance-main", beat: "report-omens" });
-    assert.equal(skipped.statusCode, 409);
-
-    assert.equal((await post({ action: "advance-main", beat: "meet-scribe" })).statusCode, 200);
-    assert.equal((await post({ action: "accept-stable-quest" })).statusCode, 200);
-    for (const beat of ["omen-gardens", "omen-aqueduct", "omen-bell"] as const) {
-        assert.equal((await post({ action: "advance-main", beat })).statusCode, 200);
-    }
-    const state = await post({ action: "state" });
-    const progress = state.body?.progress as {
-        mainStep?: string;
-        stableQuest?: { status?: string };
-        mainQuest?: { omens?: string[] };
-    };
-    assert.equal(progress.mainStep, "return-to-vey");
-    assert.equal(progress.stableQuest?.status, "accepted");
-    assert.deepEqual(progress.mainQuest?.omens, ["gardens", "aqueduct", "bell"]);
-});
-
-test("the server records one pact promise and rejects a second answer", async () => {
-    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
+test("a repeated completion read repairs a lost response without duplicating its reward", async () => {
+    const { advanceFirstPactMainBeat, createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
     const ready = {
         ...createFirstPactProgress(100),
-        chapter: 3 as const,
-        mainStep: "make-first-pact" as const,
+        chapter: 4 as const,
+        mainStep: "return-to-threshold" as const,
         flags: ["crossed-celestial-threshold"],
+        mainQuest: { omens: [], battleProofs: [], pactVow: "open-road" as const },
     };
-    await kv.set(`first-pact:${PLAYER}`, ready);
-
-    const retiredNonChoice = await post({ action: "advance-main", beat: "forge-first-pact" });
-    assert.equal(retiredNonChoice.statusCode, 400);
-
-    const chosen = await post({ action: "advance-main", beat: "forge-first-pact-kept-future" });
-    assert.equal(chosen.statusCode, 200);
-    const chosenProgress = chosen.body?.progress as { mainStep?: string; mainQuest?: { pactVow?: string }; flags?: string[] };
-    assert.equal(chosenProgress.mainStep, "challenge-court-echo");
-    assert.equal(chosenProgress.mainQuest?.pactVow, "kept-future");
-    assert.deepEqual(chosenProgress.flags?.filter((flag) => flag.startsWith("pact-vow-")), ["pact-vow-kept-future"]);
-
-    const second = await post({ action: "advance-main", beat: "forge-first-pact-open-road" });
-    assert.equal(second.statusCode, 409);
-    assert.equal(((second.body?.progress as { mainQuest?: { pactVow?: string } })?.mainQuest?.pactVow), "kept-future");
-});
-
-test("the accepted vow seals server pet names once and ignores forged client labels", async () => {
-    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
-    const ids = ["pet-a", "pet-b", "pet-c", "pet-d"];
-    await kv.set(`first-pact:${PLAYER}`, {
-        ...createFirstPactProgress(100),
-        chapter: 3,
-        mainStep: "make-first-pact",
-        flags: ["crossed-celestial-threshold", "defeated-lattice-guardian"],
-        mainQuest: { omens: [], battleProofs: ["lattice-proof"], latticeCompanionIds: ids },
-    });
-    await kv.set(`save:${PLAYER}`, {
-        _saveVersion: 2,
-        character: {
-            name: PLAYER,
-            level: 100,
-            pets: [
-                { id: "pet-a", name: "Kumo", nickname: "Cloud" },
-                { id: "pet-b", name: "Tora" },
-                { id: "pet-c", name: "Mori" },
-                { id: "pet-d", name: "Suzu" },
-            ],
-        },
-    });
-
-    const chosen = await post({
-        action: "advance-main",
-        beat: "forge-first-pact-kept-future",
-        pactCompanionNames: ["Forged One", "Forged Two", "Forged Three", "Forged Four"],
-    });
-    assert.equal(chosen.statusCode, 200);
-    assert.deepEqual((chosen.body?.progress as { mainQuest: { pactCompanionNames?: unknown } }).mainQuest.pactCompanionNames,
-        ["Cloud", "Tora", "Mori", "Suzu"]);
-
-    await kv.set(`save:${PLAYER}`, {
-        _saveVersion: 3,
-        character: {
-            name: PLAYER,
-            level: 100,
-            pets: [
-                { id: "pet-a", name: "Kumo", nickname: "Cirrus" },
-                { id: "pet-b", name: "Tora" },
-                { id: "pet-c", name: "Mori" },
-            ],
-        },
-    });
-    const staleRetry = await post({ action: "advance-main", beat: "forge-first-pact-kept-future" });
-    assert.equal(staleRetry.statusCode, 409);
-    assert.deepEqual((staleRetry.body?.progress as { mainQuest: { pactCompanionNames?: unknown } }).mainQuest.pactCompanionNames,
-        ["Cloud", "Tora", "Mori", "Suzu"], "rename and removal after the vow cannot rewrite its record");
-});
-
-test("return visits are unlocked by stored findings, remain optional, and are idempotent", async () => {
-    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
-    await kv.set(`first-pact:${PLAYER}`, {
-        ...createFirstPactProgress(100),
-        chapter: 4,
-        mainStep: "return-to-threshold",
-        flags: ["crossed-celestial-threshold"],
-        writs: ["writ-audit"],
-        findings: ["writ-audit"],
-        stableQuest: { status: "complete", tournamentWins: 3, battleProofs: ["a", "b", "c"] },
-    });
-
-    assert.equal((await post({ action: "visit-aftermath", aftermathId: "writ-pruning" })).statusCode, 409);
-    const visited = await post({ action: "visit-aftermath", aftermathId: "writ-audit" });
-    assert.equal(visited.statusCode, 200);
-    assert.equal(visited.body?.replayed, false);
-    assert.deepEqual((visited.body?.progress as { aftermathVisits?: string[] }).aftermathVisits, ["writ-audit"]);
-    const replayed = await post({ action: "visit-aftermath", aftermathId: "writ-audit" });
-    assert.equal(replayed.statusCode, 200);
-    assert.equal(replayed.body?.replayed, true);
-    assert.deepEqual((replayed.body?.progress as { aftermathVisits?: string[] }).aftermathVisits, ["writ-audit"]);
-    assert.equal((await post({ action: "advance-main", beat: "complete-crossing" })).statusCode, 200,
-        "an unvisited stable aftermath must not block crossing completion");
-});
-
-test("an exact completion replay repairs a lost response without duplicating its reward", async () => {
-    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
-    await kv.set(`first-pact:${PLAYER}`, {
-        ...createFirstPactProgress(100),
-        chapter: 4,
-        mainStep: "return-to-threshold",
-        flags: ["crossed-celestial-threshold"],
-        mainQuest: { omens: [], battleProofs: [], pactVow: "open-road" },
-    });
+    await kv.set(`first-pact:${PLAYER}`, advanceFirstPactMainBeat(ready, "complete-crossing", 101).progress);
     await kv.set(`save:${PLAYER}`, {
         _saveVersion: 4,
         character: { name: PLAYER, level: 100, pets: [], auraStones: 7, serverTitles: [] },
     });
 
-    const first = await post({ action: "advance-main", beat: "complete-crossing" });
+    const first = await post({ action: "state" });
     assert.equal(first.statusCode, 200);
-    assert.equal(first.body?.replayed, false);
     assert.equal(first.body?.grantedAuraStones, 15);
     assert.deepEqual(first.body?.grantedTitles, ["Pactbound", "Road Unclosed"]);
     assert.equal((first.body?.character as { auraStones?: number }).auraStones, 22);
     assert.equal(Number(first.body?._saveVersion), 5);
 
-    // Model a lost first response by issuing the same action again. The exact
-    // replay closes cleanly, while the save-locked grant writes nothing twice.
-    const replay = await post({ action: "advance-main", beat: "complete-crossing" });
+    // Model a lost first response by reading again: the save-locked grant writes nothing twice.
+    const replay = await post({ action: "state" });
     assert.equal(replay.statusCode, 200);
-    assert.equal(replay.body?.replayed, true);
     assert.equal(replay.body?.grantedAuraStones, undefined);
     assert.equal(replay.body?.grantedTitles, undefined);
     assert.equal((replay.body?.character as { auraStones?: number }).auraStones, 22,
@@ -405,19 +337,13 @@ test("an exact completion replay repairs a lost response without duplicating its
     const character = stored?.character as { auraStones?: number; serverTitles?: string[] };
     assert.equal(character.auraStones, 22);
     assert.deepEqual(character.serverTitles, ["Pactbound", "Road Unclosed"]);
-
-    const unrelated = await post({ action: "advance-main", beat: "report-omens" });
-    assert.equal(unrelated.statusCode, 409, "completion replay must not make other stale beats valid");
 });
 
 test("a failed completion grant is reported and the sealed completion repairs on retry", async () => {
-    const { createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
-    await kv.set(`first-pact:${PLAYER}`, {
-        ...createFirstPactProgress(100),
-        chapter: 4,
-        mainStep: "return-to-threshold",
-        flags: ["crossed-celestial-threshold"],
-    });
+    const { advanceFirstPactMainBeat, createFirstPactProgress } = await import("../../shared/first-pact-contract.js");
+    const ready = { ...createFirstPactProgress(100), chapter: 4 as const, mainStep: "return-to-threshold" as const,
+        flags: ["crossed-celestial-threshold"] };
+    await kv.set(`first-pact:${PLAYER}`, advanceFirstPactMainBeat(ready, "complete-crossing", 101).progress);
     await kv.set(`save:${PLAYER}`, {
         _saveVersion: 9,
         character: { name: PLAYER, level: 100, pets: [], auraStones: 3, serverTitles: [] },
@@ -431,7 +357,7 @@ test("a failed completion grant is reported and the sealed completion repairs on
     };
     let failed: Out;
     try {
-        failed = await post({ action: "advance-main", beat: "complete-crossing" });
+        failed = await post({ action: "state" });
     } finally {
         mutableKv.compareSet = compareSet;
     }
@@ -441,8 +367,6 @@ test("a failed completion grant is reported and the sealed completion repairs on
     const beforeRepair = await kv.get<Record<string, unknown>>(`save:${PLAYER}`);
     assert.equal((beforeRepair?.character as { auraStones?: number }).auraStones, 3);
 
-    // Reload begins with a state read, so repair cannot depend on the old
-    // epilogue button surviving in browser memory.
     const repaired = await post({ action: "state" });
     assert.equal(repaired.statusCode, 200);
     assert.equal(repaired.body?.grantedAuraStones, 15);
@@ -530,10 +454,7 @@ test("concurrent completion replays serialize the title receipt and currency", a
         character: { name: PLAYER, level: 100, pets: [], auraStones: 1, serverTitles: [] },
     });
 
-    const [left, right] = await Promise.all([
-        post({ action: "advance-main", beat: "complete-crossing" }),
-        post({ action: "advance-main", beat: "complete-crossing" }),
-    ]);
+    const [left, right] = await Promise.all([post({ action: "state" }), post({ action: "state" })]);
     assert.equal(left.statusCode, 200);
     assert.equal(right.statusCode, 200);
     assert.equal(Number(left.body?.grantedAuraStones ?? 0) + Number(right.body?.grantedAuraStones ?? 0), 15);

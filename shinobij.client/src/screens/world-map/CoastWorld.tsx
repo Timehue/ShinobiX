@@ -30,6 +30,8 @@ import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps
 import { COAST_HIDEOUT_SITES, coastFactionAtSite, coastFactionBareName } from "../../../../shared/coast-factions";
 import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
 import { HILLS } from "../../../../shared/coast-hill";
+import { COAST_REMATCH_DEPOT_ART, COAST_REMATCH_DEPOT_TILES } from "../../../../shared/coast-rematch-depots";
+import { isCoastActivitySite } from "../../../../shared/coast-world-rules";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
 import { visiblePoll } from "../../lib/poll";
 import type { CoastJob } from "../../../../shared/coast-work";
@@ -56,7 +58,7 @@ import { coastAtlasGoals } from "./coast-atlas-goals";
 import "./CoastWorld.css";
 
 
-import { footprintStyle } from "./coast-grid";
+import { footprintStyle, GRID } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
@@ -138,6 +140,18 @@ export type CoastWorldProps = Readonly<{
 
 
 const ART = "/coast-map/";
+// Distance in tiles from the crop or footprint top to the painted ridge.
+const roofOffsets: Readonly<Record<string, number>> = {
+    "brackwater-counter-113": 0.28, "briarwood-gate-121": 0.13,
+    "brackwater-counter-118": -0.62, "brackwater-tree-120": -0.32,
+    "briarwood-counter-122": -0.22, "briarwood-fort-126": -0.33,
+    "whitecrown-counter-134": 0.15, "whitecrown-counter-136": 0.18,
+    "whitecrown-fort-138": -0.54,
+    "hushcrown-trial-141": 0.30, "hushcrown-trial-143": 0.24,
+    "hushcrown-counter-144": 0.75, "hushcrown-trial-145": 0.68,
+    "hushcrown-gate-147": 0.16, "hushcrown-fort-148": -0.15,
+    "hushcrown-fort-150": -0.20, "hushcrown-throne-150": 0.24,
+};
 
 const TOOL = { harvesting: "harvest kama", mining: "pickaxe", fishing: "fishing kunai" } as const;
 const WORK = { harvesting: "Harvest", mining: "Mine", fishing: "Fish" } as const;
@@ -224,6 +238,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const layout: CoastSector | undefined = world?.sectors[sector];
     const site = layout?.sites.find(entry => entry.id === siteId) ?? null;
+    const entryQuest = site?.requiresQuest ? quests?.lines.find(line => line.id === site.requiresQuest) : undefined;
+    const entryLocked = !!site?.requiresQuest && entryQuest?.state !== "done";
     const questSite = site ? quests?.sites.find(entry => entry.id === site.id) : undefined;
     const refillAt = questSite?.remaining === 0 ? questSite.refillAt : 0;
     useEffect(() => {
@@ -425,6 +441,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     </Suspense>;
     // Built once per CoastWorld render: a tile change re-renders the sector view, not these.
     const overlay = <>
+        {quests?.coast.rematchSector === sector && COAST_REMATCH_DEPOT_TILES[sector]?.map((tile, index) => (
+            <img key={tile} className="coast-depot-plate" src={ART + COAST_REMATCH_DEPOT_ART} alt={`Rematch depot ${index + 1}`}
+                draggable={false} style={footprintStyle(tile % 12, Math.floor(tile / 12), 1)} />
+        ))}
         {!site && <CoastWatch key={sector} sector={sector} inspect={setStatus} />}
         {layout.exits.map(({ id, tile, direction, destinationSector, destinationTile }) => {
             const destination = world.sectors[destinationSector];
@@ -444,11 +464,15 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         })}
         {layout.sites.map(entry => {
             const [x, y, size] = entry.footprint;
+            const crop = layout.foreground?.find(piece => piece.image === ART + entry.sprite);
+            const roofX = crop ? (crop.left + crop.width / 2) * GRID : x + size / 2;
+            const roofY = (crop ? crop.top * GRID : y) + (roofOffsets[entry.id] ?? 0);
             return (
-                <button key={entry.id} type="button" className="coast-site" title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
+                <button key={entry.id} type="button" className="coast-site" data-site={entry.id} title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
                     onClick={event => { event.stopPropagation(); void visit(entry); }}>
-                    {entry === settlement && <span className="coast-door-label">The Stair Houses</span>}
+                    {!!entry.floors?.length &&
+                        <span className="coast-door-label" style={{ left: `${(roofX - x) / size * 100}%`, top: `${(roofY - y) / size * 100}%` }}>{entry.name}</span>}
                     {isPlot(entry.id) && <CoastPlotArt paint={plot} area={area} />}
                     {entry.gather && !resources.some(node => node.siteId === entry.id) && <img src={ART + MARKER[entry.gather ?? "fishing"]} alt="" draggable={false} />}
                     {/* The boat that sails home, moored where the player lands, so it reads as the thing to click. */}
@@ -574,6 +598,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 </section>
             ) : (
                 <div className="instance-frame sector-instance-frame"><AtTile tiles={tiles}>{tile => <ContinuousWorldSector space={world.space} sector={sector} playerTile={tile}
+                    foreground={layout.foreground}
                     biome={layout.biome as Biome} playerName={character.name} playerAvatarImage={avatar || ""}
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}
@@ -596,6 +621,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     <div className={siteFight ? "card coast-site-sheet is-fight" : "card coast-site-sheet"} onClick={event => event.stopPropagation()}>
                         {view === "room" && site.floors?.length ? <Suspense fallback={entering}>
                             <CoastInterior player={character} commit={onVersionedCharacter} key={character.name + site.id} dutySite={site} floors={site.floors} avatar={avatar} leave={leaveSite}
+                                outdoors={site.role === "Expedition gate" || site.role === "Warlord trial"}
                                 keeper={quests?.coast.figures?.find(figure => figure.site === site.id && figure.room)} clues={siteClues(site)} />
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />
@@ -621,7 +647,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                             {standInNote(site.id) && <p>{standInNote(site.id)}</p>}
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
-                            {!!site.floors?.length && <button type="button" onClick={() => setView("room")}>{roomLabel(site)}</button>}
+                            {entryLocked && <p>{entryQuest ? `Complete ${entryQuest.title} to enter.` : "The breach opens after the first Crossing War quest."}</p>}
+                            {!!site.floors?.length && <button type="button" disabled={entryLocked} onClick={() => setView("room")}>{roomLabel(site)}</button>}
                             {isPlot(site.id) && clanPanel}
                             {site.id === "saltstair-plot-108" && <button type="button" onClick={() => setView("plans")}>View building plans</button>}
                             {EXPEDITION_AT[site.id] && <button type="button" onClick={() => setView("expedition")}>Set out on an expedition</button>}
@@ -636,7 +663,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                 </div>
                             ) : <p className="hint">Story materials become available when a quest sends you here.</p>)}
                             {siteNode && <button type="button" disabled={!!busy} onClick={() => workNode(siteNode)}>{WORK[siteNode.activity]} {siteNode.name}</button>}
-                            {questPanel(keeperOf(site))}
+                            {!isCoastActivitySite(site.role) && questPanel(keeperOf(site))}
                             {site.boat && <section><h4>The boatwright’s crew</h4><p>The crew needs binding fibre from Wrack Strand (102), ore from Splitstone Seam (103), and fish from Needle Shoal (104). The net mender at the shoal can use a second pair of hands.</p><button type="button" onClick={openRack}>Visit the net rack</button></section>}
                             {boatAt(site) && <button type="button" disabled={!!busy} onClick={() => { setSiteId(null); void travel(HOME_HARBOR_SECTOR, "Sailing home"); }}><img className="coast-slip-boat" src={boatArt} alt="" />Sail home to the Western Piers</button>}
                             {statusLine}

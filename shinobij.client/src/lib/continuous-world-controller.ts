@@ -118,7 +118,7 @@ export async function mountContinuousWorld(host: Host) {
     let lean = [0, 0], leanGoal = lean, leanAt = 0, tilePx = 30, aimedFrom = { x: NaN, y: NaN }, aimedAcross = 0, aimUntil = 0, walked = false;
     // Where the camera actually is, off the player: only the lean, so at every zoom the player stays in the middle.
     let shift = [0, 0];
-    const leanTargets = () => {
+    const leanTargets = (across: number, down: number) => {
         const me = host.marker.getBoundingClientRect(), x = me.left + me.width / 2, y = me.bottom;
         const box = (r: DOMRect, top = r.top, left = r.left, right = r.right) => [(left - x) / tilePx, (top - y) / tilePx, (right - x) / tilePx, (r.bottom - y) / tilePx];
         const near = (b: LeanBox, d: number) => b[0] < d && b[2] > -d && b[1] < d && b[3] > -d;
@@ -134,7 +134,27 @@ export async function mountContinuousWorld(host: Host) {
         for (const mark of host.chunk.querySelectorAll('.sector-life-point, .resource-world-node')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) spots.push(b); }
         for (const mark of host.chunk.querySelectorAll('[data-footprint]')) { const b = box(mark.getBoundingClientRect()); if (near(b, 1.5)) landmarks.push(b); }
         residents.sort((a, b) => Math.hypot(a[0] + a[2], a[1] + a[3]) - Math.hypot(b[0] + b[2], b[1] + b[3]));
-        return [...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)];
+        const goal = across >= 12 ? [0, 0] : cameraLean([...spots, ...speakers, ...landmarks, ...residents.slice(0, 1)], across, down);
+        if (!host.space) return goal;
+
+        // Keep the roof plate of a visible coast entrance in frame. The nearer
+        // doorway takes priority when two names and the player cannot fit together.
+        const doors = [];
+        for (const plate of host.chunk.querySelectorAll('.coast-door-label')) {
+            const door = box(plate.parentElement!.getBoundingClientRect());
+            if (door[2] < goal[0] - across / 2 || door[0] > goal[0] + across / 2 ||
+                door[3] < goal[1] - down / 2 || door[1] > goal[1] + down / 2) continue;
+            doors.push({ label: box(plate.getBoundingClientRect()), distance: Math.hypot((door[0] + door[2]) / 2, door[3]) });
+        }
+        doors.sort((a, b) => a.distance - b.distance);
+        const pad = 1 / tilePx;
+        let bounds = [.5 - across / 2, .1 - down / 2, across / 2 - .5, down / 2 - 1.2];
+        for (const { label } of doors) {
+            const next = [Math.max(bounds[0], label[2] - across / 2), Math.max(bounds[1], label[3] - down / 2 + pad),
+                Math.min(bounds[2], label[0] + across / 2), Math.min(bounds[3], label[1] + down / 2 - pad)];
+            if (next[0] <= next[2] && next[1] <= next[3]) bounds = next;
+        }
+        return goal.map((value, i) => Math.max(bounds[i], Math.min(value, bounds[i + 2])));
     };
     const resumable = (reply: WorldMovementReply) => refusedInRow === 1 && (reply.reason === 'speed' || reply.reason === 'busy');
     let coastRefusal = '';
@@ -509,17 +529,17 @@ export async function mountContinuousWorld(host: Host) {
         if (zoom !== storedStep && !pinch) { if (storedStep >= 0) storeWorldZoom(zoom); storedStep = zoom; }
         tilePx = worldTilePx(viewWidth, viewHeight, zoom) || 30;
         const across = viewWidth / tilePx;
-        // A whole-sector view is always centred, at once after a rotation too.
-        if (across >= 12) lean = leanGoal = [0, 0];
+        // A whole-sector view stays centred unless a coast roof name needs the extra room.
+        if (across >= 12 && !host.space) lean = leanGoal = [0, 0];
         else if (now >= leanAt) {
             // The camera aims while the player moves and for a moment after they arrive or stop.
             // Then it holds still, so residents can pace and chat without moving the view.
             leanAt = now + 250; const at = walker.position;
             if (!(Math.hypot(at.x - aimedFrom.x, at.y - aimedFrom.y) < .05) || across !== aimedAcross) { aimedFrom = { x: at.x, y: at.y }; aimedAcross = across; aimUntil = now + 1500; }
             if (now < aimUntil) {
-                const goal = cameraLean(leanTargets(), across, viewHeight / tilePx);
+                const goal = leanTargets(across, viewHeight / tilePx);
                 // A quarter tile or more, so a small shift cannot keep the camera drifting.
-                if (Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
+                if ((!walked && host.space) || Math.hypot(goal[0] - leanGoal[0], goal[1] - leanGoal[1]) >= .25) leanGoal = goal;
             }
             leanGoal = limitFishingLean(leanGoal, sector, at, viewWidth, viewHeight, tilePx);
             // Open already framed on arrival; ease while walking.

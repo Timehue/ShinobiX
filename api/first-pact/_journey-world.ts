@@ -155,8 +155,20 @@ function interact(j: JourneyProgress, body:Record<string,unknown>, character:Rec
     }
     return j;
 }
+/** A saved place the map no longer has (an area renamed or removed by a world
+ * edit) would leave the screen loading forever. Put the party back at its
+ * refuge, or at the start of the road if the refuge went too. */
+export function repairJourneyPlace(j: JourneyProgress): JourneyProgress {
+    if(journeyArea(j.position.area))return j;
+    const position=journeyArea(j.refuge.area)?{...j.refuge}:{...newJourney().position};
+    return {...j,revision:j.revision+1,position,
+        ...(journeyArea(j.refuge.area)?{}:{refuge:{...position}})};
+}
 export async function recoverJourney(playerName: string) {
     let progress = await readFirstPactProgress(playerName);
+    if(progress.journey && !journeyArea(progress.journey.position.area)){
+        progress=await updateFirstPactProgress(playerName,p=>p.journey?{...p,journey:repairJourneyPlace(p.journey)}:p);
+    }
     if(progress.journey?.drill)progress=await recoverJourneyDrill(playerName,progress);
     if(progress.journey?.spar)progress=await recoverJourneySpar(playerName,progress);
     const fight = progress.journey?.fight;

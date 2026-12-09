@@ -141,7 +141,8 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .coast-explore-control > button { width: 100%; min-height: 100%; }
 .coast-explore-control > p { margin: .3rem; font-size: .8rem; }
 .coast-door-label, .stairs-street .coast-site:not(.stairs-person) > span { font: 600 clamp(9px,2vw,13px)/1.25 Georgia,serif; padding: .25em .55em; border-radius: 4px; background: #19151aec; border: 1px solid #977952; color: #f3e2bd; white-space: nowrap; }
-.coast-door-label { position: absolute; top: 85%; }
+.coast-door-label { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+.coast-site[data-site="whitecrown-counter-136"] img.coast-quest-mark { margin-top: calc(var(--world-tile-px) * .3); }
 .stair-houses { width: min(100%, 930px); margin: 0 auto; color: var(--sj-text-primary); }
 .stairs-header { display: flex; gap: .75rem; align-items: center; justify-content: space-between; padding: .6rem .8rem; background: #171319 url('/ui/sector-ink-panel-v1.webp') center/cover; }
 .stairs-header h2 { margin: 0; font: 500 clamp(19px, 4vw, 26px)/1.3 Georgia,serif; }
@@ -191,6 +192,7 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .stairs-person::before { content: ""; position: absolute; bottom: -1px; left: 36%; width: 28%; height: 7%; background: #241d16a8; border-radius: 50%; pointer-events: none; }
 
 .stair-houses .stairs-street .coast-room-board { --stairs-figure-height: 9.2cqw; }
+.coast-room-board[data-outdoors] { --stairs-figure-height: 9.2cqw; }
 .stair-houses .coast-room:not(.stairs-street) .coast-site.stairs-person { width: 10%; height: 22%; }
 .stairs-player { position: absolute; z-index: 4; width: 0; height: 0; pointer-events: none; }
 .stairs-player > .sector-avatar-sprite { position: absolute; inset: auto auto 0 0; transform: translateX(-50%); width: auto; max-width: none; height: var(--stairs-figure-height); filter: drop-shadow(0 1px 1px #241c16); }
@@ -238,3 +240,4 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 .prop-line.is-finished,.prop-sample.is-finished{background:#e8d9ae;border:1px solid #7d6442;border-radius:0;box-shadow:inset 0 -2px #a5875e}
 .prop-tracks.is-finished{background:#c48c59;border-radius:0;clip-path:polygon(0 0,100% 24%,20% 65%,18% 100%,0 100%);box-shadow:none}
 .prop-cairn.is-finished{background:linear-gradient(#f6e4aa 38%,#706c64 38% 58%,#939383 58%)}
+.coast-depot-plate { position: absolute; transform: translate(-50%, -50%); object-fit: contain; pointer-events: none; }

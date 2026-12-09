@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import {
-    advanceFirstPactMainBeat,
     createFirstPactProgress,
-    type FirstPactProgress,
+    FIRST_PACT_EXHIBITION_ROUNDS,
 } from "../../shared/first-pact-contract.js";
 import type { ShowdownSession } from "../_pet-showdown/engine.js";
 import { JOURNEY_LOANS, newJourney } from "../../shared/first-pact-journey.js";
@@ -19,7 +18,9 @@ type Out = { statusCode: number; body?: Record<string, unknown> };
 const PLAYER = "firstpactshowdown";
 const PET_IDS = ["pact-pet-a", "pact-pet-b", "pact-pet-c", "pact-pet-d"];
 let handler: Handler;
+let stateHandler: Handler;
 let kv: typeof import("../_storage.js").kv;
+let closedMessage = "";
 let token = "";
 
 function pet(id: string, level: number) {
@@ -49,9 +50,9 @@ function response() {
     return { res: res as never, out };
 }
 
-async function post(body: Record<string, unknown>): Promise<Out> {
+async function call(target: Handler, body: Record<string, unknown>): Promise<Out> {
     const out = response();
-    await handler({
+    await target({
         method: "POST",
         body: { playerName: PLAYER, ...body },
         headers: { "content-type": "application/json", "x-player-token": token },
@@ -59,28 +60,33 @@ async function post(body: Record<string, unknown>): Promise<Out> {
     } as never, out.res);
     return out.out;
 }
+const post = (body: Record<string, unknown>) => call(handler, body);
 
-function menagerieProgress(): FirstPactProgress {
-    let progress: FirstPactProgress = {
-        ...createFirstPactProgress(10),
-        mainStep: "meet-scribe-vey",
-        flags: ["crossed-celestial-threshold"],
-    };
-    for (const beat of ["meet-scribe", "omen-bell", "omen-aqueduct", "omen-gardens", "report-omens"] as const) {
-        progress = advanceFirstPactMainBeat(progress, beat, 20).progress;
-    }
-    return progress;
+/** Draft an Exhibition run and open its first round: the postgame fight that still seals a First Pact binding. */
+async function startExhibitionRound(): Promise<{ started: Out; sessionId: string }> {
+    const opened = await call(stateHandler, { action: "exhibition-start" });
+    assert.equal(opened.statusCode, 200, JSON.stringify(opened.body));
+    const pool = (opened.body?.exhibition as { pool: Array<{ id: string }> }).pool;
+    const drafted = await call(stateHandler, { action: "exhibition-draft", petIds: pool.slice(0, 4).map(entry => entry.id) });
+    assert.equal(drafted.statusCode, 200, JSON.stringify(drafted.body));
+    const started = await post({ action: "first-pact", encounterId: FIRST_PACT_EXHIBITION_ROUNDS[0].id });
+    assert.equal(started.statusCode, 200, JSON.stringify(started.body));
+    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
+    assert.ok(sessionId);
+    return { started, sessionId };
 }
 
 before(async () => {
     ({ kv } = await import("../_storage.js"));
     token = (await import("../_auth.js")).issuePlayerToken(PLAYER)!;
     handler = (await import("./showdown.js")).default as unknown as Handler;
+    stateHandler = (await import("../first-pact/state.js")).default as unknown as Handler;
+    closedMessage = (await import("../first-pact/_state.js")).FIRST_PACT_COURT_CAMPAIGN_CLOSED;
 });
 
 beforeEach(async () => {
     await kv.del(`first-pact:${PLAYER}`);
-    await kv.set(`first-pact:${PLAYER}`, menagerieProgress());
+    await kv.set(`first-pact:${PLAYER}`, { ...createFirstPactProgress(10), mainStep: "complete" });
     await kv.set(`save:${PLAYER}`, {
         _saveVersion: 1,
         character: {
@@ -120,23 +126,26 @@ test("Eda's command preview distinguishes both Direwolves on entry, resume and r
     assert.equal(state.journeyTell,'Eda’s Young Direwolf and Ember Ocelot aim at your Young Direwolf.');
 });
 
-test("First Pact admission seals the chapter and exactly two active pets plus two reserves", async () => {
-    const premature = await post({ action: "first-pact", encounterId: "lattice-guardian", petIds: PET_IDS });
-    assert.equal(premature.statusCode, 409);
+test("the closed Court campaign refuses its old battles for every account and opens no session", async () => {
+    for (const mainStep of ["meet-scribe-vey", "challenge-lattice-guardian", "complete"] as const) {
+        await kv.set(`first-pact:${PLAYER}`, { ...createFirstPactProgress(10), mainStep });
+        const before = await kv.keys(`pet:showdown:${PLAYER}:*`);
+        for (const encounterId of ["court-menagerie", "lattice-guardian"]) {
+            const refused = await post({ action: "first-pact", encounterId, petIds: PET_IDS });
+            assert.equal(refused.statusCode, 410, `${mainStep}/${encounterId}`);
+            assert.equal(refused.body?.error, closedMessage);
+        }
+        assert.deepEqual(await kv.keys(`pet:showdown:${PLAYER}:*`), before, "no battle session is created");
+    }
+});
 
-    const shortTeam = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS.slice(0, 3) });
-    assert.equal(shortTeam.statusCode, 400);
-
-    const started = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS });
-    assert.equal(started.statusCode, 200);
-    const state = started.body?.state as { sessionId?: string; format?: string; player?: unknown[]; enemy?: unknown[] };
-    assert.equal(state.format, "2v2");
-    assert.equal(state.player?.length, 4);
-    assert.equal(state.enemy?.length, 4);
+test("a postgame First Pact round seals its binding server-side, never in the public view", async () => {
+    const { started, sessionId } = await startExhibitionRound();
+    const state = started.body?.state as Record<string, unknown>;
     assert.equal("bindingKind" in state, false, "the server-only campaign binding must not enter the public battle view");
-    const sealed = await kv.get<ShowdownSession>(`pet:showdown:${PLAYER}:${state.sessionId}`);
+    const sealed = await kv.get<ShowdownSession>(`pet:showdown:${PLAYER}:${sessionId}`);
     assert.equal(sealed?.bindingKind, "first-pact");
-    assert.equal((started.body?.firstPact as { encounterId?: string })?.encounterId, "court-menagerie");
+    assert.equal((started.body?.firstPact as { encounterId?: string })?.encounterId, FIRST_PACT_EXHIBITION_ROUNDS[0].id);
 });
 
 test("a live showdown is provable presence (F01): the projection appears at start and retires on forfeit", async () => {
@@ -145,9 +154,7 @@ test("a live showdown is provable presence (F01): the projection appears at star
     onlineStore.remove(PLAYER);
     onlineStore.upsert({ name: PLAYER, sector: 5, character: null });
 
-    const started = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS });
-    assert.equal(started.statusCode, 200);
-    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
+    const { sessionId } = await startExhibitionRound();
     const projection = await kv.get(battleStateKey(PLAYER));
     assert.ok(isBattleStateProjection(projection), "start publishes the player's battle projection");
     assert.equal(projection.kind, "pet-showdown");
@@ -162,84 +169,22 @@ test("a live showdown is provable presence (F01): the projection appears at star
     onlineStore.remove(PLAYER);
 });
 
-test("a bound First Pact victory advances once and can be safely reclaimed", async () => {
-    const started = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS });
-    assert.equal(started.statusCode, 200);
-    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
-    assert.ok(sessionId);
-
-    const key = `pet:showdown:${PLAYER}:${sessionId}`;
-    const session = await kv.get<ShowdownSession>(key);
-    assert.ok(session);
-    session!.finished = true;
-    session!.outcome = "win";
-    await kv.set(key, session);
-
-    const settled = await post({ action: "turn", sessionId, commands: [] });
-    assert.equal(settled.statusCode, 200);
-    const first = settled.body?.firstPact as { advanced?: boolean; progress?: FirstPactProgress };
-    assert.equal(first.advanced, true);
-    assert.equal(first.progress?.mainStep, "recover-withheld-record");
-    assert.equal(first.progress?.courtStanding, 450);
-
-    const replayed = await post({ action: "turn", sessionId, commands: [] });
-    assert.equal(replayed.statusCode, 200);
-    const second = replayed.body?.firstPact as { advanced?: boolean; progress?: FirstPactProgress };
-    assert.equal(second.advanced, false);
-    assert.equal(second.progress?.mainStep, "recover-withheld-record");
-    assert.equal(second.progress?.courtStanding, 450);
-    assert.equal(second.progress?.mainQuest.battleProofs.length, 1);
-});
-
-test("the advancing Lattice win records the four server-verified companions for the vow", async () => {
-    await kv.set(`first-pact:${PLAYER}`, {
-        ...createFirstPactProgress(10),
-        chapter: 3,
-        mainStep: "challenge-lattice-guardian",
-        flags: ["crossed-celestial-threshold", "withheld-record-recovered", "gateworks-route-open"],
-    });
-    const requestedOrder = [PET_IDS[2], PET_IDS[0], PET_IDS[3], PET_IDS[1]];
-    const started = await post({ action: "first-pact", encounterId: "lattice-guardian", petIds: requestedOrder });
-    assert.equal(started.statusCode, 200);
-    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
-    const key = `pet:showdown:${PLAYER}:${sessionId}`;
-    const session = await kv.get<ShowdownSession>(key);
-    assert.ok(session);
-    session!.finished = true;
-    session!.outcome = "win";
-    await kv.set(key, session);
-
-    const settled = await post({ action: "turn", sessionId, commands: [] });
-    assert.equal(settled.statusCode, 200);
-    const progress = (settled.body?.firstPact as { progress?: FirstPactProgress })?.progress;
-    assert.deepEqual(progress?.mainQuest.latticeCompanionIds, requestedOrder);
-    assert.equal(progress?.mainQuest.pactCompanionIds, undefined);
-
-    const replayed = await post({ action: "turn", sessionId, commands: [] });
-    assert.deepEqual(
-        ((replayed.body?.firstPact as { progress?: FirstPactProgress })?.progress?.mainQuest.latticeCompanionIds),
-        requestedOrder,
-    );
-});
-
 test("an active First Pact fight refreshes its campaign binding with the session lease", async () => {
-    const started = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS });
-    assert.equal(started.statusCode, 200);
-    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
+    const { sessionId } = await startExhibitionRound();
     const bindingKey = `sd-fp:${PLAYER}:${sessionId}`;
-    await kv.set(bindingKey, { encounterId: "court-menagerie" }, { ex: 1 });
+    const binding = await kv.get(bindingKey);
+    assert.ok(binding);
+    await kv.set(bindingKey, binding, { ex: 1 });
 
     const turn = await post({ action: "turn", sessionId, commands: [] });
     assert.equal(turn.statusCode, 200);
     assert.equal((turn.body?.state as { finished?: boolean }).finished, false);
     await new Promise((resolve) => setTimeout(resolve, 1_100));
-    assert.deepEqual(await kv.get(bindingKey), { encounterId: "court-menagerie" });
+    assert.deepEqual(await kv.get(bindingKey), binding);
 });
 
 test("a missing campaign binding fails closed before a First Pact turn advances", async () => {
-    const started = await post({ action: "first-pact", encounterId: "court-menagerie", petIds: PET_IDS });
-    assert.equal(started.statusCode, 200);
-    const sessionId = String((started.body?.state as { sessionId?: unknown }).sessionId ?? "");
+    const { sessionId } = await startExhibitionRound();
     const sessionKey = `pet:showdown:${PLAYER}:${sessionId}`;
     const before = await kv.get<ShowdownSession>(sessionKey);
     await kv.del(`sd-fp:${PLAYER}:${sessionId}`);

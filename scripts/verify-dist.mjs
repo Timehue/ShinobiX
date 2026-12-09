@@ -160,13 +160,27 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 //     ceiling; the totals grew because there are fifty sectors, not because any
 //     painting is oversized.
 // The numbers are exact, so any further art still fails here until it is named.
-const maxCoastFloorArtBytes = 11_566_832;
+// Owner approved 2026-12-07. Briarwood native crossings move this measured ledger from 11,039,724 B to 11,007,566 B.
+// Owner approved 2026-12-07. Brackwater native crossings move this measured ledger from 11,007,566 B to 10,983,056 B.
+// Owner approved 2026-12-07. Saltstair native crossings move this measured ledger from 10,983,056 B to 10,946,554 B.
+// 2026-12-08. Owner approved 2026-12-07. Hushcrown painted edges take the measured ledger from 10,946,554 to 10,941,908 B.
+const maxCoastFloorArtBytes = 10_941_908;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
-const maxCoastSiteArtBytes = 19_035_472 + 15_058;
+// The 112 Saltstair crossing paintings add 4,735,846 B to the prior 29,189,946 B.
+// Owner approved 2026-12-07. Brackwater crossing art takes the measured site ledger from 33,920,280 to 36,927,080 B.
+// 2026-12-07 owner approval for measured art increases: Briarwood raises the site ledger from 36,927,080 B to 39,779,296 B.
+// Owner approval, 2026-12-07. The coast site and crossing ledger was 41,867,328 B before the Whitecrown sharpness pass and now measures 54,252,910 B.
+// Owner ruling 2026-12-07. The Hushcrown ledger measures 67,318,696 B after the 54,252,910 B Whitecrown allowance.
+// Owner approved 2026-12-07. Briarwood native crossings move this measured ledger from 67,318,696 B to 77,425,756 B.
+// Owner approved 2026-12-07. Brackwater native crossings move this measured ledger from 77,425,756 B to 92,124,316 B.
+// Owner approved 2026-12-07. Saltstair native crossings move this measured ledger from 92,124,316 B to 111,325,186 B.
+// 2026-12-08. Owner approved 2026-12-07. Hushcrown painted edges take the measured ledger from 111,325,186 to 112,218,774 B.
+const maxCoastSiteArtBytes = 112_218_774;
 // Four approved Stair Houses paintings, including the versioned floor.
-const maxCoastSettlementArtBytes = 629_270;
+// 2026-12-08. Owner approved 2026-12-07. The admitted Stair Houses sector floor takes settlement art from 626,550 B to 626,130 B.
+const maxCoastSettlementArtBytes = 626_130;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
@@ -260,7 +274,18 @@ const maxReviewedJourneyArtBytes = 31_377_138 + 5_243_734 + 64 * 1024;
 // the burial chest closed and open (docs/catacombs-mob-art-brief.md), 125,418 B as delivered.
 const maxCatacombsArtBytes = 5611820 + 125418;
 const maxCatacombsScreenBytes = 12 * 1024 + 12 * 1024 + 2 * 1024 + maxCatacombsArtBytes;
-const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes;
+// The owner approved a one-percent release margin for Brackwater on 2026-12-07.
+// After trimming, general client assets measured 549,247,725 B against the old ceiling of 546,488,776 B.
+// The admitted paintings account for their exact bytes. The remaining 5,361,153 B takes the ceiling to 554,740,203 B.
+// Briarwood uses the existing release margin for its exact admitted art bytes.
+// Owner approved 2026-12-07. General client assets previously allowed 554,740,203 B. The final Whitecrown build measures 566,126,541 B. The ceiling with 1% headroom is 571,787,807 B.
+// Owner approved 2026-12-07. Hushcrown measures 579,172,813 B after trimming. The old ceiling of 571,787,807 B moves to 584,964,542 B with 1% headroom.
+// 2026-12-08. Owner approved measured growth on 2026-12-07. Briarwood: 579,172,871 to 589,247,715 B, ceiling 584,964,542 to 595,039,386 B.
+// 2026-12-08. Owner approved measured growth on 2026-12-07. Brackwater: 589,247,715 to 603,921,765 B, ceiling 595,039,386 to 609,713,436 B.
+// 2026-12-08. Owner approved measured growth on 2026-12-07. Saltstair: 603,921,765 to 623,085,302 B, ceiling 609,713,436 to 628,876,973 B.
+// 2026-12-08. Owner approved 2026-12-07. Painted edge assets measure 623,974,865 B including the existing coast, formerly 623,085,855 B. Ceiling 628,876,973 to 629,765,983 B.
+const coastReleaseMarginBytes = 5_660_861;
+const maxOtherClientBytes = maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;

@@ -32,10 +32,12 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
+import { coastLayout, OPEN_COAST_SECTOR_IDS } from '../shared/coast-world.ts';
 import { coastRegionOf } from '../shared/world-maps.ts';
+import type { CoastForegroundCrop } from '../shared/coast-world-rules.ts';
 import settlementArt from '../shared/coast-settlement-art.json' with { type: 'json' };
 import trailArt from '../shared/coast-trail-art.json' with { type: 'json' };
+import borderBands from '../shared/coast-border-bands.json' with { type: 'json' };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = join(ROOT, 'output', 'coast');
@@ -49,6 +51,7 @@ const LAYOUT_BASE = 'saltstair-landing';
 type Limit = { width?: number; height?: number; maxBytes: number };
 const FLOOR: Limit = { width: 1024, height: 1024, maxBytes: 250_000 };
 const LIMITS: Record<string, Limit> = {
+    approaches: { maxBytes: 128_000 },
     interiors: { width: 1024, height: 1024, maxBytes: 250_000 },
     landmarks: { width: 512, height: 512, maxBytes: 128_000 },
     scenes: { width: 800, height: 450, maxBytes: 128_000 },
@@ -79,12 +82,16 @@ export function coastArtRef(value: string): string {
 }
 
 // Floors: one per open sector.
-const floors: Record<string, Entry> = {};
+type FloorEntry = Entry & { foreground?: CoastForegroundCrop[]; groundSamples?: number[] };
+const priorFloors: Record<string, FloorEntry> = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')).floors : {};
+const floors: Record<string, FloorEntry> = {};
 for (const sector of OPEN_COAST_SECTOR_IDS) {
     const from = join(SOURCE, REGION_FOLDERS[coastRegionOf(sector) - 1], `s${sector}-candidate.webp`);
     const entry = await check(`sector ${sector} floor`, from, FLOOR);
     if (!entry) continue;
-    floors[String(sector)] = entry;
+    const foreground = priorFloors[sector]?.foreground;
+    floors[String(sector)] = foreground ? { ...entry, foreground } : entry;
+    if (priorFloors[sector]?.groundSamples) floors[sector].groundSamples = priorFloors[sector].groundSamples;
     pending.push({ from, to: join(PUBLIC_DIR, `s${sector}.webp`) });
 }
 
@@ -100,11 +107,23 @@ async function admit(ref: string, from: string, dimensions?: Limit): Promise<voi
     files[ref] = entry;
     pending.push({ from, to: join(PUBLIC_DIR, ...ref.split('/')) });
 }
+for (const tile of borderBands.tiles) await admit(tile.image, join(SOURCE, tile.image));
 for (const folder of REGION_FOLDERS) {
     const layoutFile = join(SOURCE, folder, 'layouts.json');
     if (!existsSync(layoutFile)) continue;
     const layouts = JSON.parse(readFileSync(layoutFile, 'utf8')).layouts as Record<string, any>;
     for (const layout of Object.values(layouts)) {
+        // Older deliveries have no crop field. Keep their admitted crops unless a delivery replaces them.
+        if (layout.foreground !== undefined) {
+            if (!floors[layout.sector] || !Array.isArray(layout.foreground)) {
+                problems.push(`sector ${layout.sector}: invalid foreground list`);
+            } else if (layout.foreground.length) {
+                floors[layout.sector].foreground = layout.foreground;
+            } else {
+                delete floors[layout.sector].foreground;
+            }
+        }
+        if (layout.groundSamples !== undefined && floors[layout.sector]) floors[layout.sector].groundSamples = layout.groundSamples;
         if (layout.floor?.startsWith('floors/')) {
             const ref = posix.join(folder, layout.floor.replace(/-candidate\.webp$/, '.webp'));
             await admit(ref, join(SOURCE, folder, layout.floor), FLOOR);
@@ -137,6 +156,21 @@ for (const state of states) {
     if (!/^coast-map\/(markers|boats|landing)\/[a-z-]+-v1\.webp$/.test(state.file)) throw Error('Invalid coast state path');
     const dimensions = { pin: LIMITS.markers, stand: LIMITS.landmarks, scene: LIMITS.scenes }[state.kind];
     await admit(ref, join(SOURCE, 'coast-states-v1', state.file), dimensions);
+}
+
+for (const [sector, floor] of Object.entries(floors)) {
+    const samples = floor.groundSamples;
+    if (samples !== undefined && (!Array.isArray(samples) || !samples.length
+        || samples.some(tile => !Number.isInteger(tile) || coastLayout(Number(sector))?.mask[Math.floor(tile / 12)]?.[tile % 12] !== '.'))) {
+        problems.push(`sector ${sector}: edge samples must be open ground tiles`);
+    }
+    for (const crop of floor.foreground ?? []) {
+        if (typeof crop?.image !== 'string' || !crop.image.startsWith('/coast-map/') || !files[crop.image.slice('/coast-map/'.length)]
+            || ![crop.left, crop.top, crop.width, crop.feet].every(n => Number.isFinite(n) && n >= 0 && n <= 1)
+            || crop.width <= 0 || crop.feet <= crop.top) {
+            problems.push(`sector ${sector}: invalid foreground crop for ${crop?.image}`);
+        }
+    }
 }
 
 if (problems.length) {

@@ -136,7 +136,7 @@
       },
       {
         "name": "Bell tower slit",
-        "text": "The bell keeper's hammer is visible through the tower slit.",
+        "text": "The bell keeper’s hammer is visible through the tower slit.",
         "after": "Through the slit you can see the hammer hanging on its peg. A gull lands on the sill."
       }
     ],
@@ -162,10 +162,10 @@
         "lesson": "one guards while one attacks",
         "intro": "Before you climb those steps, show me which two stand out front.",
         "retry": "Keep the gloves. See my tracker beside the post? When the big one braces, he’s still free to bite.",
-        "practice": "There's room by the rail. Want to try a different pair?",
-        "restoredPractice": "Hear that? Just the tide under us. We've got time for a bout before Fen brings the ferry back.",
+        "practice": "There’s room by the rail. Want to try a different pair?",
+        "restoredPractice": "Hear that? Just the tide under us. We’ve got time for a bout before Fen brings the ferry back.",
         "win": "You saw which one was still free to bite.",
-        "loss": "Take my dry gloves. I'll be here when you get back."
+        "loss": "Take my dry gloves. I’ll be here when you get back."
       },
       {
         "name": "Kes",
@@ -178,7 +178,7 @@
         "lesson": "choose a target in a narrow lane",
         "intro": "My pair can turn in a lane this narrow. Can yours?",
         "win": "You left the inside lane open on purpose.",
-        "loss": "Come back down this way after you've changed leads."
+        "loss": "Come back down this way after you’ve changed leads."
       },
       {
         "name": "Fen",
@@ -202,7 +202,7 @@
         "lesson": "read the glove",
         "intro": "Watch my partner when I raise my hand.",
         "win": "You kept your eyes on both of them.",
-        "loss": "I'll stand at this step until you're ready."
+        "loss": "I’ll stand at this step until you’re ready."
       },
       {
         "name": "Tev",
@@ -404,8 +404,8 @@
         "lesson": "both focus one lead",
         "intro": "Mind the oil cans. My pup and my mole both go for the same lead. Which two are you sending?",
         "retry": "I moved the cans. See where the pup’s looking? The mole will go for that one too.",
-        "practice": "Give me a minute to put the oil down. All right. Who's up front today?",
-        "restoredPractice": "Siv left me a bun on her sill. First warm lunch I've had on this run. I'll put it down while we practice.",
+        "practice": "Give me a minute to put the oil down. All right. Who’s up front today?",
+        "restoredPractice": "Siv left me a bun on her sill. First warm lunch I’ve had on this run. I’ll put it down while we practice.",
         "win": "Give me a hand with this can? The handle broke on the way up.",
         "loss": "They both had a go at your front pair. Try calling one back when you see them line up."
       },
@@ -418,8 +418,8 @@
         ],
         "lesson": "keep the healer on the field",
         "intro": "Would you give these two a little practice?",
-        "win": "I should've kept her beside the big one.",
-        "loss": "You've still got a fresh pair in the back."
+        "win": "I should’ve kept her beside the big one.",
+        "loss": "You’ve still got a fresh pair in the back."
       },
       {
         "name": "Apple grower",
@@ -444,7 +444,7 @@
         "lesson": "identify the setter",
         "intro": "See where his nose points?",
         "win": "You got him off that scent.",
-        "loss": "He'll keep after that one if you let him."
+        "loss": "He’ll keep after that one if you let him."
       },
       {
         "name": "Night guide",
@@ -456,7 +456,7 @@
         "lesson": "follow the mark",
         "intro": "Mine have worked nights together for years.",
         "win": "You split them up quicker than I can call them.",
-        "loss": "Watch the little one's ears next time."
+        "loss": "Watch the little one’s ears next time."
       }
     ]
   },
@@ -635,9 +635,9 @@
         "lesson": "orderly rotation",
         "intro": "I give each pair a turn on the wheel. Watch who relieves my pangolin.",
         "retry": "Come round this side of the wheel. You can see my back pair from here. One of them’s about to come in.",
-        "practice": "There's room on the bridge. Got anyone new for me to meet?",
-        "restoredPractice": "The paper's drying upstairs. I've got ink on me from holding a corner. Come on, there's room by the wheel.",
-        "win": "That's my shift done. If you see Ilen, tell him I'll take the morning turn.",
+        "practice": "There’s room on the bridge. Got anyone new for me to meet?",
+        "restoredPractice": "The paper’s drying upstairs. I’ve got ink on me from holding a corner. Come on, there’s room by the wheel.",
+        "win": "That’s my shift done. If you see Ilen, tell him I’ll take the morning turn.",
         "loss": "Did you see who came in from the bench? Take a breather. Try me again on your way back."
       },
       {
@@ -648,7 +648,7 @@
           "assassin"
         ],
         "lesson": "pressure the exposed lead",
-        "intro": "There's room for a match up here.",
+        "intro": "There’s room for a match up here.",
         "win": "I gave you too much room on the landing.",
         "loss": "You can catch your breath by the open window."
       },
@@ -661,9 +661,9 @@
           "sage"
         ],
         "lesson": "endure a long exchange",
-        "intro": "We've got a few minutes before the boat comes.",
-        "win": "There's my boat. Seen the fry under the turtle at the Fry Pools?",
-        "loss": "I'll snug this line and wait for you."
+        "intro": "We’ve got a few minutes before the boat comes.",
+        "win": "There’s my boat. Seen the fry under the turtle at the Fry Pools?",
+        "loss": "I’ll snug this line and wait for you."
       },
       {
         "name": "Wheel tender",
@@ -673,9 +673,9 @@
           "sage"
         ],
         "lesson": "change the active pair",
-        "intro": "I'll call in my back pair so you can see them.",
+        "intro": "I’ll call in my back pair so you can see them.",
         "win": "You saw who came on.",
-        "loss": "The pair you start with can change."
+        "loss": "You can change which pair starts. Try different leads next time."
       },
       {
         "name": "Lock hand",
@@ -685,7 +685,7 @@
           "tracker"
         ],
         "lesson": "show a pull when legal",
-        "intro": "Pick two you won't mind bringing forward.",
+        "intro": "Pick two you won’t mind bringing forward.",
         "win": "You had an answer on the bench.",
         "loss": "Mine brought your tired one back out."
       }
@@ -860,12 +860,12 @@
           "assassin"
         ],
         "lesson": "telegraph a heavy hit",
-        "intro": "My frog watches this lamp. When I lift it, you've got one order before she strikes.",
+        "intro": "My frog watches this lamp. When I lift it, you’ve got one order before she strikes.",
         "retry": "There you are. I’ve wiped the glass. When the lamp goes up, get your guard up with it.",
         "practice": "Same signal as last time. Ready when you are.",
         "restoredPractice": "The crew borrowed my lamp for the new shaft. See the nick in the handle? Came back like that.",
-        "win": "Hold the lamp a second. I've got grit down the back of my boot.",
-        "loss": "Watch the light above my hand. You'll see it before she moves."
+        "win": "Hold the lamp a second. I’ve got grit down the back of my boot.",
+        "loss": "Watch the light above my hand. You’ll see it before she moves."
       },
       {
         "name": "Drum keeper",
@@ -875,7 +875,7 @@
           "assassin"
         ],
         "lesson": "fast focus",
-        "intro": "Clap once. Hear it come back? The crew can hear my drum from the far end. We've got time for a bout before I call them in.",
+        "intro": "Clap once. Hear it come back? The crew can hear my drum from the far end. We’ve got time for a bout before I call them in.",
         "win": "All right, you won. Mind your feet there. That pale stuff rolls.",
         "loss": "Saw you watching my tracker. Keep an eye on the other one, too."
       },
@@ -888,9 +888,9 @@
           "defender"
         ],
         "lesson": "guard a partner",
-        "intro": "I've finished my load. Fancy a match?",
+        "intro": "I’ve finished my load. Fancy a match?",
         "win": "Warm up at the Tile Kiln. Mind the fox by the racks.",
-        "loss": "Take the steps down. That slope's loose."
+        "loss": "Take the steps down. That slope’s loose."
       },
       {
         "name": "Lamp tender",
@@ -900,7 +900,7 @@
           "sage"
         ],
         "lesson": "call the threatened lane",
-        "intro": "I'll hang it over the one I'm aiming at.",
+        "intro": "I’ll hang it over the one I’m aiming at.",
         "win": "You covered the right one.",
         "loss": "That lamp tells you who needs cover."
       },
@@ -912,7 +912,7 @@
           "assassin"
         ],
         "lesson": "punish recovery",
-        "intro": "She'll need a breath after the big hit.",
+        "intro": "She’ll need a breath after the big hit.",
         "win": "You went in while she was catching it.",
         "loss": "Save something for the turn after she hits."
       }
@@ -1060,7 +1060,7 @@
       },
       {
         "name": "Two posts",
-        "text": "The chain keeper's flag crosses both posts.",
+        "text": "The chain keeper’s flag crosses both posts.",
         "after": "The chain lies under the water. From the end post a pilot counts heads as the skiff comes alongside."
       }
     ],
@@ -1086,9 +1086,9 @@
         "lesson": "split pressure",
         "intro": "My beetle takes the near one. My rat gets the far one. Got both of yours ready?",
         "retry": "There’s my rat, behind the post again. She’ll go for your far companion while the beetle keeps the near one busy.",
-        "practice": "We've got time before the next boat. Fancy another go?",
-        "restoredPractice": "See the socks on the skiff rail? Neri says they'll be dry by the time we're done.",
-        "win": "That's enough, you two. Here, take the dry side of the boardwalk.",
+        "practice": "We’ve got time before the next boat. Fancy another go?",
+        "restoredPractice": "See the socks on the skiff rail? Neri says they’ll be dry by the time we’re done.",
+        "win": "That’s enough, you two. Here, take the dry side of the boardwalk.",
         "loss": "You saw the beetle. Keep an eye on the rat over by the post, too."
       },
       {
@@ -1099,7 +1099,7 @@
           "defender"
         ],
         "lesson": "field a durable lead",
-        "intro": "There's more room at the end of the wall.",
+        "intro": "There’s more room at the end of the wall.",
         "win": "I thought that first one would go down.",
         "loss": "That wind takes it out of a tired pair."
       },
@@ -1113,8 +1113,8 @@
         ],
         "lesson": "recognize a charged move",
         "intro": "See that flag start to lift?",
-        "win": "Quiet feet at the Salt Pans. The heron's fishing.",
-        "loss": "Keep an eye on it as the match goes on."
+        "win": "Quiet feet at the Salt Pans. The heron’s fishing.",
+        "loss": "Keep an eye on that flag as the match goes on. When it lifts, a charged move is coming."
       },
       {
         "name": "Chain hand",
@@ -1136,7 +1136,7 @@
           "assassin"
         ],
         "lesson": "time the withdrawal",
-        "intro": "I'll give you a whole turn to see it.",
+        "intro": "I’ll give you a whole turn to see it.",
         "win": "Good. You still had one standing.",
         "loss": "Bring the tired one in before the flag drops."
       }
@@ -1313,10 +1313,10 @@
         "lesson": "read a changing lead",
         "intro": "My minnow holds the bend. On the second call I send someone else in. Watch the back pair.",
         "retry": "Stand by the cart. When I call the minnow back, you’ll see who takes its place.",
-        "practice": "I've just come down the pass. Give me a breath and we'll go again.",
-        "restoredPractice": "I passed the carts coming up. Had to take my pack off to squeeze by. There's still room for us here.",
-        "win": "You go on. I'll walk the last bit with the loaded cart.",
-        "loss": "See who comes round the bend after the minnow. You'll get another look if you come back."
+        "practice": "I’ve just come down the pass. Give me a breath and we’ll go again.",
+        "restoredPractice": "I passed the carts coming up. Had to take my pack off to squeeze by. There’s still room for us here.",
+        "win": "You go on. I’ll walk the last bit with the loaded cart.",
+        "loss": "See who comes round the bend after the minnow. You’ll get another look if you come back."
       },
       {
         "name": "Shelter cook",
@@ -1326,9 +1326,9 @@
           "defender"
         ],
         "lesson": "protect the support",
-        "intro": "Soup can wait a minute. My pair can't.",
+        "intro": "Soup can wait a minute. My pair can’t.",
         "win": "All right. Now I can stir the pot.",
-        "loss": "There's a hot cup for you down the road."
+        "loss": "There’s a hot cup for you down the road."
       },
       {
         "name": "Lookout",
@@ -1351,7 +1351,7 @@
           "tracker"
         ],
         "lesson": "read the new formation",
-        "intro": "I'll show you both pairs before you start.",
+        "intro": "I’ll show you both pairs before you start.",
         "win": "You remembered who was waiting.",
         "loss": "You were still watching the first pair."
       },
@@ -1365,7 +1365,7 @@
         "lesson": "anticipate the reserve hit",
         "intro": "Watch the one coming in behind me.",
         "win": "You saved enough for the last turn.",
-        "loss": "We can run that change again whenever you're ready."
+        "loss": "We can run that change again whenever you’re ready."
       }
     ]
   }

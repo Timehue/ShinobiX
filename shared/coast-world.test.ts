@@ -26,6 +26,31 @@ import { MAX_WILD_SECTOR, PLAYABLE_WILD_SECTOR_IDS, SECTOR_PLACES, WILD_SECTOR_I
 
 // ── Which world a number is on ───────────────────────────────────────────────
 
+test('expedition gates keep their own acts and leave the original quest sites in place', () => {
+    const gates = [
+        [107, 'saltstair-gate-107', 'saltstair-fort-107', 68],
+        [121, 'briarwood-gate-121', 'briarwood-tracks-121', 64],
+        [131, 'whitecrown-gate-131', 'whitecrown-tracks-131', 65],
+        [147, 'hushcrown-gate-147', 'hushcrown-tracks-147', 53],
+    ] as const;
+    for (const [sector, id, questId, approach] of gates) {
+        const layout = coastLayout(sector)!;
+        const gate = layout.sites[id];
+        assert.equal(layout.sites[questId].approach, approach);
+        assert.equal(layout.sites[questId].requiresQuest, undefined);
+        assert.equal(gate.role, 'Expedition gate');
+        assert.equal(gate.requiresQuest, sector === 107 ? 'crossing-war-1' : undefined);
+        assert.equal(gate.floors.length, 3);
+        for (const [i, floor] of gate.floors.entries()) {
+            const names = floor.stations.map(s => s.name);
+            assert.equal(names.length, i === 1 ? 4 : 3);
+            assert.ok(names.includes("Hagino's camp"));
+            assert.equal(names.filter(name => /shrine/i.test(name)).length, i === 1 ? 1 : 0);
+            assert.deepEqual(floor.stairs.map(s => s.to), [[1], [0, 2], [1]][i]);
+        }
+    }
+});
+
 test('sector numbers sort onto the right map', () => {
     for (const sector of [0, 1, 40, 74, 99]) assert.equal(sectorMapOf(sector), 'home', String(sector));
     for (const sector of [101, 125, 150]) assert.equal(sectorMapOf(sector), 'coast', String(sector));

@@ -8,6 +8,7 @@
 import { COAST_SECTOR_IDS, coastRegionOf, isCoastSector } from './world-maps.js';
 
 export type CoastDirection = 'north' | 'south' | 'east' | 'west';
+export type CoastForegroundCrop = { image: string; left: number; top: number; width: number; feet: number };
 
 export interface CoastExit {
     /** `<sector>:<direction>:<destination>`, the same form home exits use. */
@@ -35,10 +36,15 @@ export interface CoastFloor {
 /** An art path under public/coast-map/: `<region>/<kind>/<file>.webp`. */
 const ART_REF = /^[a-z0-9-]+\/(interiors|landmarks|scenes)\/[a-z0-9-]+\.webp$/;
 
+export function isCoastActivitySite(role: string): boolean {
+    return ['Expedition gate', 'Faction hideout', 'Freight checkpoint', 'Hill marker', 'Tide Run site', 'Warlord trial', 'Warlord throne'].includes(role);
+}
+
 export interface CoastSite {
     id: string;
     name: string;
     role: string;
+    requiresQuest?: string;
     verb: string;
     description: string;
     /** The outdoor tile the player stands on to use the site. */

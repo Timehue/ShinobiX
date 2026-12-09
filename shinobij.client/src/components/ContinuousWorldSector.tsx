@@ -22,12 +22,15 @@ import { WorldRunButton, useWorldRun } from './WorldRunButton';
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
     children?: import('react').ReactNode;
     inspectTile?: (tile: number) => void;
+    /** Crops of the sector painting, in fractions of its width. Feet are measured from its top. */
+    foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     space?: import('../../../shared/continuous-world-space').VersionedWorldSpace;
 };
 export function ContinuousWorldSector(props: SectorViewProps) {
     const canvas = useRef<HTMLCanvasElement>(null), chunk = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null);
     const latest = useRef(props), engine = useRef<Awaited<ReturnType<typeof mountContinuousWorld>> | null>(null);
     const model = useRef<SectorModelHandle>(null);
+    const foreground = useRef<HTMLDivElement>(null);
     const modelArtBase = useWorldModelArtBase(), gaits = usePlayerGaits();
     const { timers, runningUntilRef, lastRunResponseRef, onRunWindow } = useWorldRun();
     const equipped = isPlayerModel(props.playerModel) ? props.playerModel : undefined;
@@ -66,6 +69,19 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             onAuthority: (sector, tile) => latest.current.onWorldAuthority?.(sector, tile), onStatus: setStatus,
             onPosition: (sector, col, row) => {
                 position.current = { sector, col, row };
+                const layer = foreground.current;
+                const ground = chunk.current;
+                if (layer && ground) {
+                    layer.style.width = ground.style.width;
+                    layer.style.height = ground.style.height;
+                    layer.style.transform = ground.style.transform;
+                    const x = (col + .5) / 12, feet = (row + .5) / 12;
+                    latest.current.foreground?.forEach((crop, i) => {
+                        const image = layer.children[i] as HTMLImageElement | undefined;
+                        if (image) image.hidden = sector !== latest.current.sector || feet >= crop.feet
+                            || feet < crop.top || x < crop.left - .04 || x > crop.left + crop.width + .04;
+                    });
+                }
                 setOnPainting(col > -.5 && col < 11.5 && row > -.5 && row < 11.5);
             },
             // The painted building is the landmark, even where its overlay button is not under the tap.
@@ -114,6 +130,11 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 </span></span>
                 {gaits && modelArtBase && <span className="sector-peer-label sector-self-label">{name}</span>}
             </div>
+            {!props.suspended && ready && props.foreground && <div ref={foreground} aria-hidden="true"
+                style={{ position: 'absolute', top: 0, left: 0, pointerEvents: 'none', zIndex: 13 }}>
+                {props.foreground.map(crop => <img key={crop.image} src={crop.image} alt="" draggable={false} hidden
+                    style={{ position: 'absolute', left: crop.left * 100 + '%', top: crop.top * 100 + '%', width: crop.width * 100 + '%' }} />)}
+            </div>}
             {gaits && ready && !props.suspended && !props.paused && <WorldRunButton timers={timers} onWindow={onRunWindow} />}
             {props.mapHudLayer}
             <div className="continuous-world-status" role="status" aria-live="polite" data-connecting={status === 'Connecting to world…' || undefined}>{status}

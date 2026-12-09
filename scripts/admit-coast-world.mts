@@ -89,6 +89,7 @@ for (const region of REGIONS) {
                 id: site.id,
                 name: site.name,
                 role: site.role ?? '',
+                ...(site.requiresQuest ? { requiresQuest: site.requiresQuest } : {}),
                 verb: site.verb ?? '',
                 description: site.description ?? '',
                 approach: site.approach,

@@ -15,7 +15,7 @@ import { sivKitchenGreeting, TOWN_ERRANDS, TOWN_WORKERS } from '../../../shared/
 import { petScenicPortraitImage } from '../lib/pet-scenic-portrait';
 import { journeyBattlePlace } from '../lib/journey-battle-place';
 import { PET_SCENIC_PORTRAITS } from '../lib/pet-portrait-assets.generated';
-import { JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, WICK_HOLLOW_COPY, earnedJourneyLevel, encounterGreeting, hasAllJourneyNotes, journeyBattleFormat, journeyEncounter, journeyHasSeal, validJourneyPartySize, journeyMayFight, journeyRoadNote, keeperMemory, resolveJourneyParty, winningJourneyLevels, type JourneyChoice, type JourneyProgress } from '../../../shared/first-pact-journey';
+import { JOURNEY_ROADS, JOURNEY_ROUNDS, JOURNEY_STANDARD_BASE_BONUS_PERCENT, WICK_HOLLOW_COPY, earnedJourneyLevel, encounterGreeting, hasAllJourneyNotes, journeyBattleFormat, journeyEncounter, journeyHasSeal, validJourneyPartySize, journeyMayFight, journeyFightLockReason, journeyRoadNote, keeperMemory, resolveJourneyParty, winningJourneyLevels, type JourneyChoice, type JourneyProgress } from '../../../shared/first-pact-journey';
 import { fieldCompanionHome, journeyArea, journeyWindowScene, offeredJourneyDrill, siteAvailable, siteEncounter, siteLockText, waitingFieldRecruit, openSill, walkingExitTile, type JourneySite } from '../../../shared/first-pact-journey-world';
 import sceneBookUrl from '../../../shared/first-pact-scenes.json?url&no-inline';
 import JourneyMap from './first-pact/JourneyMap';
@@ -363,23 +363,30 @@ function Journey(props:Props){
     }
     async function deskAction(action:string,extra:Record<string,unknown>={}){
         if(lock.current)return false;
-        lock.current=true;setBusy(true);
+        lock.current=true;setBusy(true);setError('');
         try{
             const r=await request<Reply>('/api/first-pact/state',{playerName:character.name,action,...extra});
             adopt({...r,journeyChoices:latest.current?.journeyChoices??[]});return true;
-        }catch(e){setError((e as Error).message);return false;}
-        finally{lock.current=false;setBusy(false);}
+        }catch(e){
+            if(alive.current)setError((e as Error).message);
+            try{adopt(await post('state'));}catch{/* Retain the retry. */}
+            return false;
+        }
+        finally{lock.current=false;if(alive.current)setBusy(false);}
     }
     async function deskFight(id:string,team:string[],replayMode?:'hard'|'unbroken'|'chronicle'){
         if(lock.current)return;
-        lock.current=true;setBusy(true);
+        lock.current=true;setBusy(true);setError('');
         try{
             const r=await request<{state:ShowdownStateView}>('/api/pet/showdown',{playerName:character.name,action:'first-pact',encounterId:id,petIds:team,
                 ...(replayMode==='chronicle'?{replay:{unbroken:true,hard:latest.current?.progress.replays.run?.hard===true}}:
                     replayMode?{journey:true,replayMode,revision:latest.current?.progress.journey?.revision}:{})});
             if(alive.current){await openShowdown(r.state);if(alive.current)setPanel('world');}
-        }catch(e){setError((e as Error).message);}
-        finally{lock.current=false;setBusy(false);}
+        }catch(e){
+            if(alive.current)setError((e as Error).message);
+            try{adopt(await post('state'));}catch{/* Retain the retry. */}
+        }
+        finally{lock.current=false;if(alive.current)setBusy(false);}
     }
     if(character.level<FIRST_PACT_MIN_LEVEL)return <main className="journey-screen"><h1>The Six Shrines</h1><p>Opens at character level {FIRST_PACT_MIN_LEVEL}.</p><button onClick={onExit}>Return to the Tower</button></main>;
     if(character.hospitalized&&props.onHospital)return <main className="journey-screen journey-admission journey-infirmary"><section className="journey-sheet">
@@ -654,6 +661,8 @@ function Journey(props:Props){
                         ? '“You’re up against '+JOURNEY_ROUNDS[j.round].name+'. See the rail west of here? That’s where you meet.”'
                         : '“You need all six seals to take a place at the rail.”'}</p></>)}
             {panel==='talk'&&site&&<><small>{area.name}</small><h2>{site.name}</h2><p>{!siteAvailable(site,j)?(area.id==='floodbell-town'&&site.seal===0?'The boat is still uphill. Fen waits for Eda to let a tide pass.':siteLockText(site,j)):message??(site.kind==='door'?'The road continues here.':district.landmark)}</p>
+                {site.kind==='battle'&&candidate&&siteAvailable(site,j)&&!j.cleared.includes(candidate.id)&&journeyFightLockReason(j,candidate)&&
+                    <p className="journey-lock-reason" role="note">{journeyFightLockReason(j,candidate)}</p>}
                 {grovePet&&!grovePet.token&&<button disabled={busy} onClick={()=>void commitAction('wild',{area:GROVE_AREA,slot:0})}>Approach {wildSpeciesName(grovePet.template)}</button>}
                 {remembered&&<details className="journey-directions"><summary>Remember our first match?</summary><p>{remembered.reply??remembered.line}</p></details>}
                 {witnessErrand&&<details className="journey-directions">
@@ -776,6 +785,11 @@ function Journey(props:Props){
         {activeScene&&ev&&<TriggeredVisualNovel finishOnLastLine key={ev.id} event={ev} character={character} sharedImages={sharedImages} pageIndex={activeScene.page} lineIndex={line}
             setPageIndex={n=>{const v=typeof n==='function'?n(activeScene.page):n;if(v!==activeScene.page)void advanceScene(v<activeScene.page);}} setLineIndex={setLine}
             onCancel={()=>void advanceScene(false,true)} onComplete={()=>void advanceScene(false,true)} onBattle={()=>{}}/>}
+        {activeScene&&!ev&&<JourneySheet label="Conversation unavailable"><h2>This conversation is no longer in the story book</h2>
+            <p>It may have been rewritten since you last played. Skip it to carry on with your journey.</p>
+            <button disabled={busy} onClick={()=>{if(replay){setReplay(null);return;}
+                void act('page',{scene:activeScene.id,page:activeScene.page,previous:false,skip:true});}}>Skip conversation</button>
+            {errorNotice}</JourneySheet>}
         {showInvitation&&invitation&&<JourneySheet label="Companion challenge"><h2>{invitation.from} challenges your party</h2>
             <p>An unrated companion match. A defeat returns you to your refuge.</p>{[true,false].map(accept=><button disabled={busy} key={String(accept)} onClick={async()=>{
                 await act('answer',{from:invitation.from,accept});setInvitation(null);setPanel('world');
