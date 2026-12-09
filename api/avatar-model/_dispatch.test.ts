@@ -400,3 +400,55 @@ test('a one-style job renders the athletic style alone from the portrait and ass
     assert.deepEqual(job.providerCalls,{'A/1':'fc-A1','finish/1':'fc-finish1','recognize/1':'fc-recognize1'});
     assert.deepEqual(await kv.get(prefix+'publish'),[id]);
 });
+
+// Owner, 2026-12-09: "make sure the models dont fail because of cost". The monthly limit stops new jobs at admission;
+// a running job finishes even when the month later books over it (a real Modal bill above the fixed settle).
+test('a running job finishes when its month has since booked over the limit',async()=>{
+    process.env.NODE_ENV='test';
+    process.env.SHINOBIX_QA_MEMORY_KV='1';
+    const {advanceSpriteJob}=await import('./_dispatch.js');
+    const {kv}=await import('../_storage.js');
+    const {ensureModelOwner}=await import('./_owner.js');
+    const prefix='avatar-model:', id='over-budget-job', slug='over-budget-pilot';
+    await kv.set('save:'+slug,{character:{name:slug}});
+    const identity=await ensureModelOwner(slug);assert.ok(identity.ok);
+    const key=prefix+'job:'+id, assetId='7'.repeat(32), source='6'.repeat(64), movement='d'.repeat(64);
+    await kv.set(prefix+'active:'+slug,id);
+    await kv.set(prefix+'slot:'+slug+':2026-12',{jobId:id,reservedAt:1});
+    // The month's real bills came in above its holds: spent plus reserved is well past the 300 limit.
+    await kv.set(prefix+'budget:modal:over',{spentMicros:5000,reservedMicros:300});
+    await kv.set(prefix+'dispatch',[id]);
+    await kv.set(key,{slug,accountId:identity.value.id,assetId,sourceSha256:source,masterSha256:'5'.repeat(64),state:'queued',
+        attempt:0,monthKey:'2026-12',revision:0,runStyles:['A'],
+        recognition:{model:'local-vision-fixture',poolSha256:'9'.repeat(64),nonce:'8'.repeat(64)},
+        reserved:[{provider:'modal',cycle:'over',micros:300}]});
+    const read=async (kind:string)=>kind==='portraits' ? Buffer.from('portrait')
+        : Buffer.from(kind==='sheets'?'pixels':JSON.stringify({fit:{sourceSha256:source,sheetSha256:'e'.repeat(64)}}));
+    const submits:string[]=[];
+    const policy={enabled:true,dailyLimit:5,providers:[{provider:'modal' as const,cycle:'over',limitMicros:300,perAttemptMicros:100}]};
+    for (let tick=0;tick<10;tick++) await advanceSpriteJob(id,policy,async req=>{
+        if (!req.callId) { submits.push(req.stage+req.attempt); return {status:'pending',callId:'fc-'+req.stage+req.attempt}; }
+        if (req.stage==='recognize') return {status:'complete',callId:req.callId,recognitionReceipt:{
+            version:1,challengeSha256:'1'.repeat(64),replySha256:'2'.repeat(64),correct:8,rounds:8,passed:true,
+            target:{assetId,version:req.model!.version,sourceSha256:source},model:req.recognition!.model,
+            responseId:'resp_over_budget',usage:{input_tokens:100,output_tokens:10,total_tokens:110},
+            masterSha256:req.masterSha256,poolSha256:req.recognition!.poolSha256,nonce:req.recognition!.nonce}};
+        if (req.stage==='finish') return {status:'complete',callId:req.callId,model:{assetId,version:'f'.repeat(64),objects:317,bytes:5432100}};
+        return {status:'complete',callId:req.callId,movement};
+    },read);
+    assert.deepEqual(submits,['A1','finish1','recognize1']);
+    assert.equal((await kv.get<{state:string}>(key))?.state,'validate');
+    // The earlier tests in this file share the queue, so only this job's place in it is checked.
+    assert.ok((await kv.get<string[]>(prefix+'publish'))?.includes(id));
+    // A job without a Modal hold was never admitted, so it still cannot run.
+    const bare='no-hold-job', bareSlug='no-hold-pilot';
+    await kv.set('save:'+bareSlug,{character:{name:bareSlug}});
+    const bareOwner=await ensureModelOwner(bareSlug);assert.ok(bareOwner.ok);
+    await kv.set(prefix+'active:'+bareSlug,bare);
+    await kv.set(prefix+'job:'+bare,{slug:bareSlug,accountId:bareOwner.value.id,assetId:'8'.repeat(32),sourceSha256:source,
+        masterSha256:'5'.repeat(64),state:'queued',attempt:0,monthKey:'2026-12',revision:0,reserved:[]});
+    const asked:string[]=[];
+    await advanceSpriteJob(bare,policy,async req=>{ asked.push(req.stage); return {status:'pending',callId:'fc-x'}; },read);
+    assert.deepEqual(asked,[]);
+    assert.notEqual((await kv.get<{state:string}>(prefix+'job:'+bare))?.state,'render');
+});

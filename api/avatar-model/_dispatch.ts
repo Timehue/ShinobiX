@@ -137,22 +137,14 @@ async function modalStage(request:StageRequest):Promise<StageReply> {
     });
 }
 
-async function covered(job:DispatchJob, providers:ProviderReservation[]) {
+/** A running job is paid for by the Modal hold admission took for it. The monthly limit is enforced at admission
+ *  alone: a month that later books over it (a real Modal bill above the fixed settle, a lowered limit, or a changed
+ *  hold) stops new jobs from starting, never a job already running (owner, 2026-12-09: "make sure the models dont
+ *  fail because of cost"). The kill switch (policy.enabled) still pauses every job. */
+function covered(job:DispatchJob, providers:ProviderReservation[]) {
     if (!providers.some(p => p.provider==='modal') || !job.reserved?.length) return false;
-    for (const reservation of job.reserved) {
-        // A job admitted before OpenAI stopped being budgeted still carries its hold; that hold is
-        // released when the job ends, and it never stops the job.
-        if (!isBudgetedProvider(reservation.provider)) continue;
-        // The hold stays in the month it was taken; a job still running when the month turns keeps
-        // its month's row and the provider's current limit.
-        const policy = providers.find(p => p.provider===reservation.provider);
-        const row = await kv.get<{reservedMicros:number; spentMicros:number}>(prefix+'budget:'+reservation.provider+':'+reservation.cycle);
-        if (!policy || !row || !Number.isSafeInteger(policy.limitMicros) || !Number.isSafeInteger(reservation.micros) ||
-            reservation.micros<0 || !Number.isSafeInteger(row.reservedMicros) || row.reservedMicros<reservation.micros ||
-            !Number.isSafeInteger(row.spentMicros) || row.spentMicros<0 || row.spentMicros+row.reservedMicros>policy.limitMicros)
-            return false;
-    }
-    return job.reserved.some(p=>p.provider==='modal' && p.micros>0);
+    return job.reserved.some(p=>p.provider==='modal' && isBudgetedProvider(p.provider) &&
+        Number.isSafeInteger(p.micros) && p.micros>0);
 }
 
 /** Advance one durable stage. A timeout keeps the same asset, attempt and provider operation key. */
@@ -172,7 +164,7 @@ export async function advanceSpriteJob(id:string, policy:AdmissionPolicy, run=mo
     // The kill switch (or creation turned off) PAUSES the queue. The job keeps its slot, reservations
     // and provider call ID, and the next tick after the switch is cleared resumes it where it stopped.
     if (!policy.enabled) return;
-    if (!await covered(job,policy.providers)) {
+    if (!covered(job,policy.providers)) {
         await endModelJob(id,job.slug,'generation-disabled',job);
         return;
     }
