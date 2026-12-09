@@ -56,28 +56,30 @@ def pick(label, gait, pose):
 
 
 def _standing(label):
-    entries = {n: f for n, _, f in _pool(label)}
-    if 'idle-00' not in entries or not WHOLE <= {n.rsplit('-', 1)[0] for n in entries}:
-        return None
-    return entries['idle-00']
+    """The facing's painted standing figure, or None. It follows swap's rule for the idle frame (pick: an exact pose
+    always takes its figure), so a turn ends on exactly the frame the idle clip shows."""
+    return {n: f for n, _, f in _pool(label)}.get('idle-00')
 
 
 def turn(views, heading, full):
     """A turning frame: the standing figures of the two facings it lies between, dissolved by how far it has turned.
 
-    At a whole facing it is exactly that facing's standing figure, so a turn starts and ends on the idle frame.
+    At a whole facing it is exactly that facing's standing figure, so a turn starts and ends on the idle frame. A facing
+    with no painted figures (all its sheets refused) keeps the rig's frame, and a turn towards it dissolves from the
+    painted figure into the rig's turning frame. Its neighbour's whole-facing frame still matches that neighbour's idle
+    (starter one, 2026-12-09: a refused north-west run left north's turn on the rig, and the render stopped).
     """
     first = int(np.floor(heading)) % 8
     part = float(heading - np.floor(heading))
     a, b = _standing(views[first]), _standing(views[(first + 1) % 8])
-    if not a or not b:
-        return full
     if part < SAME:
-        return _placed(a, full.size)
+        return _placed(a, full.size) if a else full
+    if not a and not b:
+        return full
     part = part * part * (3 - 2 * part)
 
     def weighted(path):
-        pixels = np.asarray(_placed(path, full.size), dtype='float32')
+        pixels = np.asarray(_placed(path, full.size) if path else full.convert('RGBA'), dtype='float32')
         pixels[..., :3] *= pixels[..., 3:] / 255
         return pixels
 

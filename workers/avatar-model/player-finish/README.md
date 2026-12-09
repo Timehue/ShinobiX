@@ -112,9 +112,10 @@ today's worker and set beside the approved roster at the same scale.
   before.
 - A stocky (chibi) build keeps its own arms and paint, so only the knee fix, the running pump, 1.5x and
   the encoding apply. NPCs are not rendered by this bundle.
-- The intake bundle is unchanged. Only the movement pin moves: `d6b023d7…` (painted whole figures
-  and the per-frame limb check, 2026-12-08). Its rollback is `78da3df8…` (natural arm hang,
-  2026-12-06), then `72224255…` and `d79f4cb1…`. Every one of these movement zips is kept in the
+- The intake bundle is unchanged. Only the movement pin moves: `3c5c0211…` (painted whole figures,
+  the per-frame limb check, and planted turns that keep a refused facing's rig frames, 2026-12-09). Its
+  rollback is `d6b023d7…` (worker v22, whose turns stop the render when one facing's figures were all
+  refused), then `78da3df8…` (natural arm hang, 2026-12-06), `72224255…` and `d79f4cb1…`. Every one of these movement zips is kept in the
   durable bundle folders (`shinobix-avatar-bundles`).
 
 ### Not carried over from the Mori pass, and why
