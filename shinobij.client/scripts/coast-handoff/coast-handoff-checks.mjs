@@ -106,6 +106,8 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 assert(playerHeight>=low && playerHeight<=high,room+' player height '+playerHeight);
                 if(room !== 'Street'){
                     for(const figure of [actor,traveler]){
+                        // The remade starters (2026-12-09) have no painted room close-up; the player shows its model frames.
+                        if(models && figure===traveler){ await expect(figure.locator('.sector-model-frame')).toBeVisible(); continue; }
                         const liveModel=models && !(figure===actor && seated);
                         const art=figure.locator(liveModel ? '.sector-model-detail' : '.sector-avatar-sprite');
                         await expect(art).toBeVisible();
@@ -133,14 +135,14 @@ export async function checkResidents({page,board,world,sector,post,list,capture,
                 }else{
                     const shop=room==='Provisions shop', kitchen=room==='Cook house';
                     await expect(floor).toHaveAttribute('data-tile',shop?'98':kitchen?'93':'68');
-                    const playerBox=await traveler.locator(models ? '.sector-model-detail' : '.sector-avatar-sprite').boundingBox();
+                    const playerBox=await traveler.locator(models ? '.sector-model-frame' : '.sector-avatar-sprite').boundingBox();
                     const clearWidth=shop ? actorBox.x-(playerBox.x+playerBox.width) : playerBox.x-(actorBox.x+actorBox.width);
                     measurement.conversationGap=clearWidth/scene.width;
                     assert(measurement.conversationGap > (kitchen ? 0.33 : 0.45),room+' needs clear floor between player and resident');
                 }
                 if(room === 'Provisions shop'){
                     const counter=await button(floor,'Browse provisions').locator('span').boundingBox();
-                    const body=await traveler.locator(models ? '.sector-model-detail' : '.sector-avatar-sprite').boundingBox();
+                    const body=await traveler.locator(models ? '.sector-model-frame' : '.sector-avatar-sprite').boundingBox();
                     assert(body.y >= counter.y+counter.height || body.x >= counter.x+counter.width, 'Player covers the counter label');
                 }
             }

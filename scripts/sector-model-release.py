@@ -98,6 +98,9 @@ def build_release(client, content, expected_count=BUNDLED_MODEL_COUNT, cinderhol
         fields = {"format", "mapWidth", "heightFraction", "portraitSha256", "directions", "styles"}
         if header["mapWidth"] == 1620:
             fields.add("styles1x")
+        if "battleSprite" in header:
+            # Make Model packages carry their combat render; browser_motion_objects checked and included it.
+            fields.add("battleSprite")
         if set(header) != fields:
             raise ValueError("Unexpected public model metadata")
         if slug == "hollow-hound":
