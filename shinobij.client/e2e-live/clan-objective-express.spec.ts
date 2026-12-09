@@ -129,7 +129,8 @@ test('a clan member mining on the coast fills the Hidden Training Grounds dojo b
     test.setTimeout(300_000);
     const seam=resourceNode('coast-resource-glasswake-iron')!,model=sectorPositionModel(101),position=model.fallback(seam.sector,seam.approach)!;
     const coastSave={questLines:coastCharter,triggeredEvents:[...uiAuditSave().triggeredEvents as string[],'story-interlude-ashen-leaf-village-88','story-interlude-ashen-leaf-village-92'],
-        character:{level:100,equipment:{pickaxe:'tool-basic-pickaxe'},gatheringToolUses:{'tool-basic-pickaxe':0}}};
+        // Top mining skill: extraction succeeds 95% of the time rather than 60%, and a miss mines again below.
+        character:{level:100,equipment:{pickaxe:'tool-basic-pickaxe'},gatheringToolUses:{'tool-basic-pickaxe':0},resourceGathering:{miningXp:3200}}};
     // Only the miner plays in this browser; the other members exist so the clan is real.
     const scratch=await browser.newContext();
     const a:Player[]=[];
@@ -152,10 +153,17 @@ test('a clan member mining on the coast fills the Hidden Training Grounds dojo b
     await openWorld(page);
     await page.getByRole('button',{name:seam.name,exact:true}).press('Enter');
     const job=page.getByRole('dialog',{name:seam.name});
-    await job.getByRole('radio',{name:/Watch animation/}).check();
-    await job.getByRole('button',{name:/Begin mining/}).click();
-    await job.getByRole('button',{name:'Collect result'}).click();
-    await expect(job.getByRole('region',{name:'Mining result'})).toBeVisible();
+    // Extraction is a skill roll, and only ore that comes out counts for the clan; a miss mines again.
+    const report=job.getByRole('region',{name:'Mining result'});
+    for(let attempt=0;;attempt++){
+        await job.getByRole('radio',{name:/Watch animation/}).check();
+        await job.getByRole('button',{name:/Begin mining/}).click();
+        await job.getByRole('button',{name:'Collect result'}).click();
+        await expect(report).toBeVisible();
+        if(await report.evaluate(node=>node.classList.contains('gather-report--success')))break;
+        expect(attempt,'three extraction misses at 95%').toBeLessThan(2);
+        await job.getByRole('button',{name:/^Mine again/}).click();
+    }
     await capture(page,info,'coast-mining-for-the-clan');
 
     // The dojo bar moved by exactly one gather, and the miner is on the board.
