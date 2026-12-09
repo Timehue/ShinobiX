@@ -61,6 +61,8 @@ export type QuestLinesList = {
         people?: { sector: number; tile: number; label: string; model: string; face: string; say: string }[];
         /** Where a quest can be taken or moved on: a sector, and the site in it when there is one. */
         places?: { sector: number; site?: string }[];
+        /** The sector where the player's clan has rematch depots standing (api/coast/_rematch.ts). */
+        rematchSector?: number;
     };
 };
 export type QuestActionReply = {
@@ -103,7 +105,7 @@ export function doCoastWork(player: string, questId: string, step: number, choic
     return post(player, { action: "work", questId, step, choice });
 }
 
-export function questLineAction(playerName: string, action: QuestAction, questId: string, extra: { optionKey?: string; stageKey?: string; clueKey?: string } = {}) {
+export function questLineAction(playerName: string, action: QuestAction, questId: string, extra: { optionKey?: string; stageKey?: string; clueKey?: string; faction?: string } = {}) {
     return post(playerName, { action, questId, ...extra });
 }
 

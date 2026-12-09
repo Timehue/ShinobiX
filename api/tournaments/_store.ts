@@ -12,6 +12,8 @@ import { claimTowerBattleLeases, releaseTowerBattleLeases } from '../towers/_bat
 import { resolvePvpPetDuel } from '../pet/_pvp-duel.js';
 import type { Pet } from '../_pet-sim/pet-types.js';
 import type { ShowdownReplayScript } from '../../shared/pet-showdown-contract.js';
+import { awardCoastBracket } from '../coast/_bracket-prize.js';
+import { openTournamentCardDuel, readTournamentCardDuel, tournamentCardMatchId } from '../card-clash/_tournament-duel.js';
 
 export const TOURNAMENT_KEY = 'game:tournaments:current';
 export const loadoutKey = (eventId: string, playerId: string) => `game:tournaments:loadout:${eventId}:${playerId}`;
@@ -22,6 +24,26 @@ export type TournamentLoadout = { fighter?: TowerPvpFighterSeed; pets?: Pet[] };
 export type PetTournamentResult = { winner: string; script: ShowdownReplayScript };
 export function matchMembers(event: Tournament, match: TournamentMatch): string[] {
     return event.entries.filter(e => e.id === match.a || e.id === match.b).flatMap(e => e.members.map(m => m.id));
+}
+/** A tile-card round: the duel's winner, or at the round deadline more life points, a no-show, or the seed. */
+async function applyCardResult(event: Tournament, match: TournamentMatch, now: number): Promise<boolean> {
+    if (!match.cardMatchId) return false;
+    const a = event.entries.find(e => e.id === match.a)?.members[0]?.id, b = event.entries.find(e => e.id === match.b)?.members[0]?.id;
+    const seeded = matchSeed(match.id) % 2 === 0 ? match.a : match.b;
+    const result = await readTournamentCardDuel(match.cardMatchId, now);
+    if (result.status === 'done') {
+        match.winner = result.winner === a ? match.a : result.winner === b ? match.b : seeded;
+        match.status = 'done'; match.reason = result.winner === 'draw' ? 'Draw decided by bracket seed' : 'Duel result';
+        return true;
+    }
+    if (now < match.endsAt) return true;
+    const inA = !!a && result.joined.includes(a), inB = !!b && result.joined.includes(b);
+    const lpA = a ? result.lifePoints?.[a] : undefined, lpB = b ? result.lifePoints?.[b] : undefined;
+    if (inA !== inB) { match.winner = inA ? match.a : match.b; match.reason = 'Opponent never opened the duel'; }
+    else if (lpA !== undefined && lpB !== undefined && lpA !== lpB) { match.winner = lpA > lpB ? match.a : match.b; match.reason = 'More life points at the deadline'; }
+    else { match.winner = seeded; match.reason = 'Deadline tie decided by bracket seed'; }
+    match.status = 'done';
+    return true;
 }
 function applyCombatResult(match: TournamentMatch, combat: StoredTowerPvpMatch) {
     if (combat.status !== 'done' && combat.status !== 'cancelled') return;
@@ -47,14 +69,23 @@ async function startMatch(event: Tournament, match: TournamentMatch, now: number
         match.winner = result.winner; match.status = 'done'; match.reason = 'Colosseum result';
         return;
     }
-    const existing = await readTowerPvpMatch(match.battleId);
+    const existing = event.mode === 'card' ? null : await readTowerPvpMatch(match.battleId);
     if (existing) { match.status = 'active'; applyCombatResult(match, existing); return; }
     // Loadouts were sealed at signup; admission must use each player's current save.
     const saves = await Promise.all(members.map(id => kv.get<{ character?: unknown }>(`save:${id}`)));
-    const unavailable = members.filter((_, i) => !saves[i]?.character || isIncapacitated(saves[i]!.character, now));
+    // A card duel needs no health, only the player.
+    const unavailable = members.filter((_, i) => !saves[i]?.character || (event.mode !== 'card' && isIncapacitated(saves[i]!.character, now)));
     if (unavailable.length) {
         match.ready = match.ready.filter(id => !unavailable.includes(id));
         return; // Recover, then ready again within the existing round deadline.
+    }
+    if (event.mode === 'card') {
+        // The duel is a Chronicle showdown; the card screen opens it with this id.
+        match.cardMatchId = tournamentCardMatchId(match.id);
+        await openTournamentCardDuel({ matchId: match.cardMatchId, a: a.members[0]!.id, b: b.members[0]!.id,
+            binding: { eventId: event.id, bracketMatchId: match.id }, endsAt: match.endsAt, now });
+        match.status = 'active';
+        return;
     }
     const lease = await claimTowerBattleLeases({ runId: match.battleId, members, mode: 'tournament' });
     if (!lease.ok) {
@@ -83,7 +114,9 @@ export async function progressTournament(event: Tournament, now = Date.now()) {
     for (let pass = 0; event.status === 'live' && pass < 8; pass++) {
         const results = await Promise.allSettled(event.matches.filter(m => m.round === event.round && m.status !== 'done').map(async match => {
             // Resolve an already published fight before testing no-show deadlines (lost event write recovery).
-            if (event.mode !== 'pet') {
+            if (event.mode === 'card') {
+                if (await applyCardResult(event, match, now)) return;
+            } else if (event.mode !== 'pet') {
                 const battle = await readTowerPvpMatch(match.battleId);
                 if (battle) {
                     match.status = 'active';
@@ -106,6 +139,8 @@ export async function progressTournament(event: Tournament, now = Date.now()) {
         if (!advanceBracket(event, now)) break;
     }
     await kv.set(TOURNAMENT_KEY, event);
+    // A coast bracket pays broker goods once its final is in (never throws).
+    if (event.coast && event.status === 'complete') await awardCoastBracket(event, now);
 }
 export async function cancelTournament(event: Tournament) {
     // Durable intent prevents a partial cleanup from advancing players after an admin cancel.
@@ -139,7 +174,9 @@ export function entryForPlayer(event: Tournament, id: string): TournamentEntry |
  */
 export async function tickTournaments(): Promise<Tournament | null | undefined> {
     const current = await readTournament();
-    if (!current || (!current.cancelRequested && current.status !== 'live' && (current.status !== 'signup' || current.signupEndsAt > Date.now()))) return current;
+    // A prize write that failed after the final is retried here; the award row makes it a no-op once paid.
+    if (current?.coast && current.status === 'complete') await awardCoastBracket(current);
+    if (!current ||(!current.cancelRequested && current.status !== 'live' && (current.status !== 'signup' || current.signupEndsAt > Date.now()))) return current;
     // Many spectators can poll the board; only one worker scans combat per interval.
     if (await kv.set('game:tournaments:tick', current.id, { nx: true, ex: 3 }) === null) return undefined;
     await tournamentLock(async () => { const event = await readTournament(); if (event) await progressTournament(event); });

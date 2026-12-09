@@ -129,6 +129,7 @@ export function ClanObjectiveCard({character,onVersionedCharacter,sharedImages,o
             {trophies.length>0&&<p>Trophy wall: {trophies.map(t=>t.label).join(' · ')}</p>}
         </div>}
         {view?.blade&&<ClanBladePanel blade={view.blade} canStyle={!!view.canStyleBlade} busy={busy} nameOf={nameOf} onStyle={s=>void act({action:'blade-style',...s})}/>}
+        {view?.blade2&&<ClanBladePanel blade={view.blade2} canStyle={!!view.canStyleBlade} busy={busy} nameOf={nameOf} onStyle={s=>void act({action:'blade-style',...s})}/>}
         {view&&!run&&<>{board(view.board,'Pick',false)}</>}
         {run&&<>
             <div className="cobj-g">{run.bars.map(b=><div key={b.key} className="cobj-b">

@@ -9,6 +9,8 @@ import { addClanXpServer } from './clan/_mission-catalog.js';
 import {applyClanProjectFunding,type ClanProjectPlan} from './clan/_program-rules.js';
 import { OBJECTIVE_POINTS_TTL_SEC, applyObjectiveDonation } from './clan/_objective-store.js';
 import { applyCoastLandingContribution, type CoastLanding, type CoastLandingContribution } from './coast/_landing-rules.js';
+import type { CoastRematch, CoastRematchSupply } from './coast/_rematch.js';
+import { COAST_REMATCH_ROW_TTL_SEC } from '../shared/coast-rematch.js';
 
 /*
  * The credit side of every retry-safe "player save -> shared record" debit
@@ -250,8 +252,31 @@ export const COAST_LANDING_SAGA: SaveDebitDefinition<Record<string, unknown>, Co
     refund: (character, plan) => ({ ...character, itemStacks: [...(Array.isArray(character.itemStacks) ? character.itemStacks : []), { itemId: plan.itemId, count: plan.count }] }),
 };
 
+/**
+ * /api/coast/rematch action 'supply': binding fiber into a rematch depot
+ * (api/coast/_rematch.ts). The row is replaced only by exact compare-and-set.
+ * A depot supplied a moment ago by someone else fails the credit, so the fiber comes back.
+ */
+export const COAST_REMATCH_SUPPLY_SAGA: SaveDebitDefinition<Record<string, unknown>, CoastRematchSupply> = {
+    kind: 'coast-rematch-supply',
+    load: (key) => kv.get<Record<string, unknown>>(key),
+    save: async (key, next) => {
+        const current = await kv.get<Record<string, unknown>>(key);
+        if (!current || !(await kv.compareSet(key, current, next, { ex: COAST_REMATCH_ROW_TTL_SEC }))) throw new Error('The rematch changed before credit.');
+    },
+    applyCredit: (shared, plan, now) => {
+        const row = shared as unknown as CoastRematch;
+        const depots = row.depots.map((depot) => ({ ...depot }));
+        if (depots[plan.depot]?.supply) throw new Error('That depot was supplied a moment ago.');
+        depots[plan.depot] = { ...depots[plan.depot], supply: { player: plan.player, at: now } };
+        return { ...row, depots } as unknown as Record<string, unknown>;
+    },
+    refund: (character, plan) => ({ ...character, itemStacks: [...(Array.isArray(character.itemStacks) ? character.itemStacks : []), { itemId: plan.itemId, count: plan.count }] }),
+};
+
 export const SAVE_DEBIT_SAGAS: Readonly<Record<string, SaveDebitDefinition<Record<string, unknown>, unknown>>> = {
     [COAST_LANDING_SAGA.kind]: COAST_LANDING_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
+    [COAST_REMATCH_SUPPLY_SAGA.kind]: COAST_REMATCH_SUPPLY_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [SHRINE_OFFER_SAGA.kind]: SHRINE_OFFER_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [BOUNTY_PLACE_SAGA.kind]: BOUNTY_PLACE_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,
     [CLAN_DONATION_SAGA.kind]: CLAN_DONATION_SAGA as unknown as SaveDebitDefinition<Record<string, unknown>, unknown>,

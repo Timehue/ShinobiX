@@ -12,10 +12,13 @@ export function clanStandingReleasePatch(record: Record<string, unknown> | null 
     const slug = safeName(String(memberSlug ?? ''));
     if (!record || !slug) return null;
     const patch: Record<string, unknown> = {};
-    const blade = record.clanBlade as { holder?: { slug?: unknown } | null } | null | undefined;
-    if (blade && typeof blade === 'object' && blade.holder && safeName(String(blade.holder.slug ?? '')) === slug) {
-        // The blade rests in the hall until the next won objective passes it on.
-        patch.clanBlade = { ...blade, holder: null };
+    // Both blades: the clan's first, and an Iron Sovereigns clan's second.
+    for (const field of ['clanBlade', 'clanBlade2'] as const) {
+        const blade = record[field] as { holder?: { slug?: unknown } | null } | null | undefined;
+        if (blade && typeof blade === 'object' && blade.holder && safeName(String(blade.holder.slug ?? '')) === slug) {
+            // The blade rests in the hall until the next won objective passes it on.
+            patch[field] = { ...blade, holder: null };
+        }
     }
     const seal = record.beastSeal as { hosts?: unknown } | null | undefined;
     if (seal && typeof seal === 'object' && Array.isArray(seal.hosts)

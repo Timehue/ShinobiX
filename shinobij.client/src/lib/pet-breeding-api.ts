@@ -24,7 +24,10 @@ const BREEDING_ERROR_COPY: Readonly<Record<string, string>> = {
     "pairing-produced-no-egg": "This pairing did not produce an egg.",
     "sealed-breeding-result-missing": "This egg's details could not be loaded. Refresh the Shinobi Hatchery and try again.",
     "sealed-breeding-template-missing": "This egg's companion could not be found. Refresh the Shinobi Hatchery and try again.",
+    "invalid-trait-cord": "Choose which parent's trait the Trait Cord carries.",
 };
+/** The ordinary traits a coast Trait Cord can carry (api/pet/_owned-pet.ts traitCordCarries): Guardian is mythic-only. */
+export const TRAIT_CORD_TRAITS: readonly string[] = ["Loyal", "Aggressive", "Swift", "Lucky", "Battleborn"];
 const UNKNOWN_BREEDING_ERROR = "The Shinobi Hatchery could not complete that request. Refresh and try again.";
 
 function requestSignal(signal?: AbortSignal): AbortSignal {
@@ -62,6 +65,8 @@ export async function startPetBreeding(args: {
     parent1Id: string;
     parent2Id: string;
     requestId: string;
+    /** A coast Trait Cord: the egg takes this parent's ordinary trait. */
+    traitCord?: "parent1" | "parent2";
 }): Promise<{ ok: true; session: PetBreedingSession | null; eggProduced: boolean; character: Character; serverTime: number; _saveVersion: number; replayed: boolean }> {
     return parse(await fetch("/api/pet/breeding/start", {
         method: "POST",

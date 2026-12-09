@@ -157,6 +157,7 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('auraDust', 'character', 'server-ledger', 'currency', ['strict-ledger-char', 'currency-zero-gain', 'combat-strip-char']),
     f('mythicSeals', 'character', 'server-ledger', 'currency', ['strict-ledger-char', 'currency-zero-gain', 'combat-strip-char']),
     f('hollowShards', 'character', 'server-ledger', 'currency', ['strict-ledger-char', 'currency-zero-gain', 'combat-strip-char']),
+    f('tideCoins', 'character', 'server-ledger', 'currency', ['strict-ledger-char', 'currency-zero-gain', 'combat-strip-char'], 'Coast of Exiles faction currency (docs/coast-of-exiles-plan.md); earned and spent only through coast server endpoints'),
 
     // ── Stats & progression ledger ──────────────────────────────────────────
     f('xp', 'character', 'deprecated', 'progression', ['strict-ledger-char'], 'XP retired game-wide; frozen to stored as rollback ballast'),
@@ -505,6 +506,9 @@ export const SAVE_FIELD_CONTRACT: readonly SaveFieldDef[] = [
     f('ranked2v2Losses', 'character', 'server-owned', 'pvp', ['server-mirror-char'], '2v2 ranked settlement only'),
     f('questStandings', 'character', 'server-owned', 'quest-lines', ['server-mirror-char'], 'quest-line and questbook standings; api/quests/_engine.ts and sector/questbook write them'),
     f('questTitles', 'character', 'server-owned', 'titles', ['server-mirror-char'], 'titles earned from questbooks and story reckonings; those endpoints write them'),
+    f('coastStanding', 'character', 'server-owned', 'coast-factions', ['server-mirror-char'], 'Coast of Exiles standing per faction (shared/coast-factions.ts); written only by coast server endpoints'),
+    f('coastPledge', 'character', 'server-owned', 'coast-factions', ['server-mirror-char'], 'the Coast of Exiles faction the player pledged to; written only by the broker pledge endpoint'),
+    f('coastGoods', 'character', 'server-owned', 'coast-factions', ['server-mirror-char'], 'Coast of Exiles specialty goods kept until used (shared/coast-broker-catalog.ts); written only by the broker shop, the expedition, the named forge (Fate Cord) and breeding (Trait Cord)'),
     f('riftCooldownUntil', 'character', 'server-owned', 'hollow-gate', ['server-mirror-char'], 'sector/rift-quest only'),
     f('robberStreak', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'World fight settlement only'),
     f('wandererNemesis', 'character', 'server-owned', 'wanderers', ['server-mirror-char'], 'World fight settlement and sector/questbook only'),

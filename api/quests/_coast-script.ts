@@ -141,6 +141,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             ],
         },
         done: [
+            iwao('The seal is real, so the order stands. I’m standing down. I’ll answer to the commander for it myself, and you’ll go through my grandmother’s gate.'),
             urabe('He read it twice and stood aside. A man like that will hold a gate against an army and open it for a sheet of cord.'),
             urabe('You have a footing here now. Keep it quiet a while. There are people on this coast who have waited a long time for a door to open, and I’ll send you to them.'),
         ],
@@ -177,6 +178,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
             orito('He’s alive. I asked, because I write down deaths and I didn’t want to write his. The landing stays open, and the fields beyond it are yours to walk.'),
             orito('I’ve written the cut families back in, every one. He walked away from being counted, and then he kept a count of his own and cut people out of it. Remember that when you meet the rest of them.', { chose: ['tallies', 'carry'] }),
             orito('Those cut bundles are still on his table. They’re families he took off the roll. He walked away from being counted, and then he kept a count of his own. Remember that when you meet the rest of them.', { chose: ['tallies', 'leave'] }),
+            orito('He isn’t the only one keeping a count. Five houses on this coast keep their own, and each of them will want your name on it. Come to my counter, if you haven’t yet, and I’ll tell you who they are.', { unfinished: 'standing-record' }),
         ],
     },
 
@@ -397,6 +399,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             urabe('Every iron, and he had even kept them oiled. A man who strips boats for a living knows good tools when he steals them.'),
             urabe('The strand and the seam are yours to work whenever you like. I’ve told the gatherers so. A clan that means to build on this coast will want both, and you’ll know where to send them.'),
+            urabe('I’m also master of the Forge Hall, for my sins. The Iron Sovereigns build things and keep them, and that’s all I’ve ever wanted from this coast. If you want a house behind you, ours has room.'),
         ],
     },
     'boatwright-tools-2': {
@@ -468,6 +471,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             ukishi('He read it, folded it and stood aside. Eleven people went down those steps tonight who didn’t exist this morning. One of them was my mother.'),
             ukishi('The quay is a second dock now, for you and for anyone you vouch for. I’ll be here. I have a list of names, and it’s the only list on this coast that I trust.'),
+            ukishi('The people on that list have a house of their own in Brackwater. Folk call us the Nameless. We look after each other because nobody else ever has, and you’d be welcome there.'),
         ],
     },
     'uncounted-2': {
@@ -618,6 +622,7 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
         done: [
             ashigara('It let your companion come within a length of it. Then it went back into the smoke on its own. That’s all I wanted. Nobody will hunt a beast that has been seen to stand still.'),
             ashigara('I’m keeper of a trace, which means I look at the ground for a living. You’ve given me something to look up at. Come back. There’s a pack in the Briarwood I worry about.'),
+            ashigara('Those of us who follow the packs are called the Wild Ascendants. We don’t keep a hall, and we don’t keep a pen. If you ever want to run with us, ask for me at the trace.'),
         ],
     },
     'untamed-coast-2': {
@@ -666,6 +671,23 @@ export const COAST_SCRIPT: Readonly<Record<string, QuestScript>> = {
     },
 
     // ── Side tales ───────────────────────────────────────────────────────────
+    'standing-record': {
+        offer: [
+            orito('Five houses on this coast keep a count of their own, apart from mine. They write down who stood with them, who worked for them and who let them down.'),
+            orito('You’ll be asked to stand with one of them before long. I’d rather you met them first, so the choice is your own and not just the loudest offer.'),
+        ],
+        stages: {
+            ask: [
+                orito('The Iron Sovereigns keep the Forge Hall and want the coast built and held. The Broken Banner are soldiers who lost their village and kept their ranks. The Wild Ascendants run with the beasts and answer to no wall.'),
+                orito('The Nameless are the ones who were struck off a record somewhere, and they don’t forgive it. The Black Veil carry what the others won’t touch. Those two keep their houses in Brackwater, so you’ll meet them later.'),
+            ],
+            forge: [urabe('I build boats, and I’m also master of the Forge Hall, which surprises people. The Iron Sovereigns think the coast should be built on and held. Bring us iron and finished work and you’ll find us fair.')],
+            barracks: [iwao('I don’t keep the gate any more. I keep quarters here for the Broken Banner, and some of us were soldiers a long time before we were exiles. We hold a line. If you’ll hold it with us, we’ll remember.')],
+            trace: [ashigara('The Wild Ascendants don’t sit in halls. We follow the packs and keep the old trails open. If you’d rather your companion ran free than sat in a pen, you’ll get on with us.')],
+            record: [orito('Then you’ve heard three of them in their own words. Each house keeps its own standing for you, and I keep all five of them on one page. Here’s your first purse of their coin, so you know what they trade in.')],
+        },
+        done: [orito('Whichever house you choose, I’ll write it down. You can stand with only one at a time, so take your time choosing.')],
+    },
     'tale-unsent-letter': {
         offer: [
             orito('I have a letter in my keeping that is older than my time at this counter. A woman left it here to be sent to a village across the water. No courier of the Unmoored would carry it.'),

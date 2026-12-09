@@ -27,7 +27,7 @@ import { dirname, join, posix } from 'node:path';
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, ...rel.split('/')), 'utf8');
 
-const ECON_FIELD = '(?:ryo|fateShards|boneCharms|auraStones|auraDust|honorSeals|mythicSeals|hollowShards|chroniclePoints)';
+const ECON_FIELD = '(?:ryo|fateShards|boneCharms|auraStones|auraDust|honorSeals|mythicSeals|hollowShards|chroniclePoints|tideCoins)';
 const SAVE_COMMIT = /\b(?:mutatePlayerSaves?|mutatePlayerSaveLocked|commitPlayerSave\w*|writeVersionedPlayerSave\w*|writeSaveProjected|settleCrossKeyTransfer|runSaveDebitSaga)\s*[<(]/;
 const CURRENCY_ASSIGN = [
     new RegExp(`\\b${ECON_FIELD}\\s*:\\s*[^,}\\n]*?[-+]\\s*[\\w(]`),

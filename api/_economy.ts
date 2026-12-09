@@ -44,12 +44,12 @@ import { BLACK_MARKET_DIAL_DAYS, BLACK_MARKET_DIAL_LOOP_THRESHOLD, blackMarketLo
 export type EconCurrency =
     | 'ryo' | 'fateShards' | 'boneCharms' | 'auraStones'
     | 'auraDust' | 'honorSeals' | 'mythicSeals' | 'hollowShards'
-    | 'chroniclePoints';
+    | 'chroniclePoints' | 'tideCoins';
 
 export const ECON_CURRENCIES: readonly EconCurrency[] = [
     'ryo', 'fateShards', 'boneCharms', 'auraStones',
     'auraDust', 'honorSeals', 'mythicSeals', 'hollowShards',
-    'chroniclePoints',
+    'chroniclePoints', 'tideCoins',
 ];
 
 export interface EconTxn {

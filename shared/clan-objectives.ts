@@ -226,7 +226,7 @@ export const CLAN_OBJECTIVES: Readonly<Record<ClanObjectiveId, ClanObjectiveDef>
         ],
         finale: { name: 'Raid on the forge', description: 'The party must keep the smith alive.' },
         payoff: { kind: 'clan-blade' },
-        payoffText: 'The clan forges a legendary blade. The leader names it, and each win passes it to the top contributor, who wields it in every fight for 7 days.',
+        payoffText: 'The clan forges a legendary blade. The leader names it, and each win passes it to the top contributor, who wields it in every fight for 7 days. A clan flying the Iron Sovereigns banner at a Fortified Dojo forges a second blade on its next win.',
         paysFateShards: true,
     },
     'forbidden-scroll': {
@@ -398,6 +398,8 @@ export type ClanObjectiveView = {
     names: Record<string, string>;
     /** The clan's legendary blade, once forged (shared/clan-blade.ts). */
     blade?: import('./clan-blade.js').ClanBladeView | null;
+    /** An Iron Sovereigns clan's second blade, once forged (`resting` while the clan may not carry it). */
+    blade2?: import('./clan-blade.js').ClanBladeView | null;
     /** Only the leader names the blade and picks its picture. */
     canStyleBlade?: boolean;
     /** The clan's sealed tailed beast while it is bound (shared/beast-seal.ts). */

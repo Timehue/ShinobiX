@@ -5,6 +5,7 @@ import { gatherGroundOrigin } from './_harvest-ground.js';
 import { onlineStore as gatheringPresence } from '../_realtime/online-store.js';
 import { safeLogValue } from '../_safe-log.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
+import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
 import { storeWorldExploreAuthority } from './_store-explore-authority.js';
 import { isIncapacitated } from '../_elapsed-state.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -540,6 +541,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // earlier, so it credits too (a credit lost with the first response
         // lands now); the request id keeps it to once.
         const clanObjectiveCredit = await creditClanObjective({ player: playerName, clan: String(result.character?.clan ?? ''), activity: 'explore', eventId: `explore:${requestId}` });
+        // Coast faction jobs: a coast explore counts once per request id. Never throws.
+        if (onCoast) await noteCoastJobActivity(playerName, 'explore', `explore:${requestId}`);
         // New receipt generations can redeliver after an outbox write fails or
         // a process stops between the save commit and delivery. Older receipts
         // lack deduplication proof, so replaying those must not mint a new tick.

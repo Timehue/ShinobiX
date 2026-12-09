@@ -615,6 +615,7 @@ export function claimQuestLine(
     const fateShards = (rewards.fateShards ?? 0) + fx.bonusFateShards;
     const boneCharms = rewards.boneCharms ?? 0;
     const auraStones = rewards.auraStones ?? 0;
+    const tideCoins = rewards.tideCoins ?? 0;
     const title = fx.titleOverride ?? rewards.title ?? null;
 
     let next: Character = {
@@ -623,6 +624,7 @@ export function claimQuestLine(
         fateShards: whole(character.fateShards) + fateShards,
         boneCharms: whole(character.boneCharms) + boneCharms,
         auraStones: whole(character.auraStones) + auraStones,
+        ...(tideCoins ? { tideCoins: whole((character as { tideCoins?: unknown }).tideCoins) + tideCoins } : {}),
     };
     // What the quest lent goes back: spare tools, and materials only it had a
     // use for. They cannot be sold, worn or traded, so left behind they would
@@ -673,7 +675,7 @@ export function claimQuestLine(
         record: nextRecord,
         character: next,
         body: {
-            id: questId, ryo, fateShards, boneCharms, auraStones, statPoints: rewards.statPoints ?? 0,
+            id: questId, ryo, fateShards, boneCharms, auraStones, ...(tideCoins ? { tideCoins } : {}), statPoints: rewards.statPoints ?? 0,
             title, items: [...items], gear, marks: questLineMarks(nextRecord),
             opensRegion: rewards.opensRegion ?? null, unlocks: rewards.unlocks ?? [],
             ...(returned.length ? { returned } : {}),

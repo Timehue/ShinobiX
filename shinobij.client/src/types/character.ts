@@ -324,6 +324,14 @@ export type Character = {
     // consumables + the Shrine Attunement tree). Optional: absent on legacy
     // saves → treated as 0. See lib/hollow-gate-run + docs/hollow-gate-loop.md.
     hollowShards?: number;
+    // Coast of Exiles faction currency (docs/coast-of-exiles-plan.md). Server-owned;
+    // absent on older saves, read as 0.
+    tideCoins?: number;
+    // Coast of Exiles standing per faction, and the faction pledged to. Server-owned.
+    coastStanding?: Partial<Record<'banner' | 'sovereigns' | 'wild' | 'nameless' | 'veil', number>>;
+    coastPledge?: { faction: 'banner' | 'sovereigns' | 'wild' | 'nameless' | 'veil'; at: number } | null;
+    /** Coast specialty goods kept until used on an expedition; server-owned. */
+    coastGoods?: { 'cartographers-seal'?: number; 'illuminated-page'?: number; 'fate-cord'?: number; 'trait-cord'?: number };
     // Shrine Attunement — permanent Hollow Gate upgrades bought with shards
     // (nodeId → rank). Server-clamped in api/save. See lib/hollow-gate-attunement.
     hollowGateAttunement?: Record<string, number>;

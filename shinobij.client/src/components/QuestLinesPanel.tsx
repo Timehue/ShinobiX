@@ -1,5 +1,6 @@
 import { questItem } from "../../../shared/quest-items";
 import { COAST_MIN_LEVEL, isCoastSector } from "../../../shared/world-maps";
+import { COAST_FACTIONS, COAST_FACTION_NAMES } from "../../../shared/coast-factions";
 import { coastStoryArt, coastRewardArt } from "../lib/coast-journal-art";
 /*
  * Quest lines: the long one-time quests (api/quests/lines.ts).
@@ -13,7 +14,7 @@ import { coastStoryArt, coastRewardArt } from "../lib/coast-journal-art";
  * the player is in the right place, holds enough, or won the fight is decided
  * on the server every time; a button here is only a way to ask.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import { requestAiFight } from "../lib/ai-fight-request";
 import type { CreatorEvent } from "../types/vn";
@@ -24,6 +25,10 @@ import {
 import { castPortrait, coastSceneEvent, coastSceneSeen, markCoastSceneSeen, OFFER_TAKE } from "../lib/coast-quest-scene";
 import { CoastQuestScene } from "./CoastQuestScene";
 import "./QuestLinesPanel.css";
+
+const CoastFactionRecord = lazy(() => import("./CoastFactionRecord"));
+const CoastTideRun = lazy(() => import("./CoastTideRun"));
+const CoastWarlordRecord = lazy(() => import("./CoastWarlordRecord"));
 
 export type QuestLinesPanelProps = Readonly<{
     playerName: string;
@@ -104,6 +109,8 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
     const [note, setNote] = useState<{ id: string; text: string; good?: boolean; reason?: string } | null>(null);
+    /** The faction a Rounds tier credits when claimed; empty sends none, so the server uses the pledge. */
+    const [roundsFaction, setRoundsFaction] = useState("");
     const alive = useRef(true);
     const onLoadedRef = useRef(onLoaded);
     useLayoutEffect(() => { onLoadedRef.current = onLoaded; }, [onLoaded]);
@@ -118,7 +125,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     useEffect(() => { void loadQuestLines(playerName).then(take); }, [playerName, refreshKey, take]);
 
     /** Resolves true when the server did what was asked. */
-    async function act(line: QuestLine, action: QuestAction, extra: { optionKey?: string; stageKey?: string } = {}) {
+    async function act(line: QuestLine, action: QuestAction, extra: { optionKey?: string; stageKey?: string; faction?: string } = {}) {
         if (busy) return false;
         setBusy(line.id);
         setNote(null);
@@ -226,6 +233,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     return (
         <div className={`quest-lines quest-lines--${mode}`}>
             {mode === "journal" && list.marks > 0 && <p className="hint">Coast Record: <strong>{list.marks}</strong> {list.marks === 1 ? "mark" : "marks"}.</p>}
+            {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord playerName={playerName} level={list.coast.level} />}</Suspense>}
             {groups.map(({ title, rows }) => <section key={title} aria-label={title || undefined} className="quest-line-group">
                 {title && <h3>{title}</h3>}
                 {rows.map(line => {
@@ -274,7 +282,12 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
 
                             <div className="quest-line-actions">
                                 {line.state === "open" && (mode === "sage" || here(line.offerAt, sector)) && <button type="button" disabled={waiting} onClick={() => offer(line)}>{hasScene(line) ? "Talk to " + line.giverName : "Take the quest"}</button>}
-                                {line.state === "ready" && <button type="button" disabled={waiting} onClick={() => play(line, () => act(line, "claim"))}>Claim reward</button>}
+                                {line.state === "ready" && /-rounds-\d$/.test(line.id) && <label className="quest-line-option">Faction to credit
+                                    <select className="quest-line-credit" value={roundsFaction} disabled={waiting} onChange={event => setRoundsFaction(event.target.value)}>
+                                        <option value="">My pledged faction</option>
+                                        {COAST_FACTIONS.map(id => <option key={id} value={id}>{COAST_FACTION_NAMES[id]}</option>)}
+                                    </select></label>}
+                                {line.state === "ready" && <button type="button" disabled={waiting} onClick={() => play(line, () => act(line, "claim", /-rounds-\d$/.test(line.id) && roundsFaction ? { faction: roundsFaction } : {}))}>Claim reward</button>}
                                 {line.state === "done" && mode === "journal" && character && line.talk && <button type="button" disabled={waiting} onClick={() => void recall(line)}>Hear it again</button>}
                                 {stage?.kind === "choice" && stage.choice && hasScene(line)
                                     && <button type="button" disabled={waiting} onClick={() => play(line, optionKey => act(line, "choose", { optionKey }))}>Give your answer</button>}

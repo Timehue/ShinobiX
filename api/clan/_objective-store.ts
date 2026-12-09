@@ -7,7 +7,7 @@ import { SaveDebitRefusal, runSaveDebitSaga } from '../_save-debit-saga.js';
 import { parseSettlementRequestId } from '../_settlement-receipts.js';
 import { applyTreasuryDonation } from '../_treasury-donate.js';
 import { clanLeadershipRole } from './_leadership.js';
-import { cleanClanBlade, clanBladeView } from './_clan-blade.js';
+import { cleanClanBlade, clanBladeView, clanSecondBladeAllowed } from './_clan-blade.js';
 import { readClanRival, RIVAL_WINDOW_MS } from './_clan-rival.js';
 import { clanBoostKey, type ClanBoost } from './_clan-boost.js';
 import { getFloor, TAILED_BEAST_FLOOR_BASE } from '../towers/_floor-catalog.js';
@@ -350,8 +350,10 @@ export async function clanObjectiveView(playerName: string, now = Date.now()): P
     const canPick = !!role;
     const names = rosterDisplayNames(record);
     const blade = clanBladeView(cleanClanBlade(record.clanBlade), now);
+    // An Iron Sovereigns clan's second blade; under another banner it shows as resting.
+    const blade2 = clanBladeView(cleanClanBlade(record.clanBlade2), now, 2, !clanSecondBladeAllowed(record));
     const beast = beastSealView(record.beastSeal, (id) => TAILED_BEASTS.find((b) => b.id === id)?.name, now);
-    const bladeFields = { ...(blade ? { blade, canStyleBlade: role === 'founder' || role === 'leader' } : {}), ...(beast ? { beast } : {}) };
+    const bladeFields = { ...(blade ? { blade, canStyleBlade: role === 'founder' || role === 'leader' } : {}), ...(blade2 ? { blade2 } : {}), ...(beast ? { beast } : {}) };
     const extras = { scrolls, trophies: trophiesView(record), boost };
     if (!run) return { serverNow: now, clan, canPick, names, ...bladeFields, ...extras, run: null, board };
 
@@ -410,6 +412,7 @@ export async function pickClanObjective(playerName: string, objectiveId: unknown
     const { healStaleClanFinale } = await import('./_objective-finale.js');
     await healStaleClanFinale(clan, now).catch(() => undefined);
     const key = clanObjectiveKey(clan);
+    let picked: ClanObjectiveRun | null = null;
     await withKvLock(key, async () => {
         const current = cleanRun(await kv.get(key));
         if (current && current.objectiveId === objectiveId && current.status !== 'won') return;
@@ -426,8 +429,15 @@ export async function pickClanObjective(playerName: string, objectiveId: unknown
             ...(rival ? { rival } : {}),
         };
         await writeClanObjectiveRun(run, now);
+        picked = run;
     }, { failClosed: true });
     evictClanObjectiveCache(clan);
+    // Avenge the Clan against a clan that took coast land opens the rematch depots there. Never throws.
+    const opened = picked as ClanObjectiveRun | null;
+    if (opened?.rival) {
+        const { openCoastRematchForRun } = await import('../coast/_rematch.js');
+        await openCoastRematchForRun(opened, now);
+    }
     return clanObjectiveView(name, now);
 }
 

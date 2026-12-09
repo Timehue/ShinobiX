@@ -27,6 +27,8 @@ import { gatherNode, questSiteRefusal, saltstairCordBatch } from '../quests/_sit
 import { resourceBattleActive } from './_resource-battle.js';
 import { legacyActivityCommit } from '../_legacy-activity-commit.js';
 import { creditClanObjective } from '../clan/_objective-credit.js';
+import { noteCoastJobActivity } from '../coast/_faction-jobs.js';
+import { isCoastSector } from '../../shared/world-maps.js';
 import { withPlayerResourceNodes, reserveSharedResourceNode, finishSharedResourceAdmission,
     sharedResourceClaimHeld, releaseSharedResourceClaim, sharedResourceViews, sharedResourceOffer } from './_shared-resource-nodes.js';
 const resourceTxId = (name: string, id: string) => `resource-gathering:${createHash('sha256').update(`${name}:${id}`).digest('hex')}`;
@@ -259,6 +261,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const clanObjectiveCredit = gathered
             ? await creditClanObjective({ player: identity.name, clan: String(result.character.clan ?? ''), activity: 'gather', eventId: `gather:${id}` })
             : null;
+        // Coast faction jobs: a successful gather on the coast counts once. Never throws.
+        if (gathered && node && isCoastSector(node.sector)) await noteCoastJobActivity(identity.name, 'gather', `gather:${id}`);
         return res.status(200).json({ ok: true, ...value,
             ...(shardCredit ? { worldBossHollowShard: { ...shardCredit, crystalNodeCount: WORLD_BOSS_CRYSTAL_NODES.length } } : {}),
             ...(clanObjectiveCredit ? { clanObjectiveCredit } : {}),

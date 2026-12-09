@@ -274,7 +274,7 @@ export function validateClanSaveWrite(
     // or replace that evidence, including on the first write.
     // clanBossRewardReceipts is the weekly Clan Boss settlement's pay-once ledger.
     // memberContribBase is the per-member counter offset applyOwnContribBase keeps.
-    for (const field of ['pvpWarXpReceipts', 'settlementReceipts', 'clanMissionSettlements', 'clanExchangeSettlements', 'clanBossRewardReceipts','campaignHistory','campaignPrestige','program','memberContribBase','clanObjectiveSettlements','trophies','clanBlade','clanJutsu','beastSeal','clanSpirits']) {
+    for (const field of ['pvpWarXpReceipts', 'settlementReceipts', 'clanMissionSettlements', 'clanExchangeSettlements', 'clanBossRewardReceipts','campaignHistory','campaignPrestige','program','memberContribBase','clanObjectiveSettlements','trophies','clanBlade','clanBlade2','clanJutsu','beastSeal','clanSpirits','coastBanner','coastBannerAt']) {
         if (prev[field] !== undefined) next[field] = prev[field];
         else delete next[field];
     }

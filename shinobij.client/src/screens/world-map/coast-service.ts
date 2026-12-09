@@ -29,7 +29,7 @@ export type Landing = {
         works?: LandingWork[]; thisWeek: Record<string, number>; yours: { used: number; cap: number } } | null;
 };
 export type Mutation = { character?: Character; _saveVersion?: number };
-type Service = "patrols" | "land" | "landing";
+type Service = "patrols" | "land" | "landing" | "rematch";
 export class CoastError extends Error {
     readonly status: number;
     constructor(message: string, status = 0) { super(message); this.status = status; }

@@ -1,4 +1,9 @@
 import { isWildSector, MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
+import { isCoastSector } from '../../shared/world-maps.js';
+
+/** A Tracked Whistle trail (api/coast/_whistle.ts) is the one way a coast sector holds a wild encounter. */
+const WHISTLE_ID = /^whistle-[a-f0-9]{24}$/;
+const whistleIdOf = (value: unknown): string => typeof value === 'string' && WHISTLE_ID.test(value) ? value : '';
 
 // Matches the durable hit/miss request receipt. A cross-device recovery must
 // never return a token after its active pointer has expired underneath it.
@@ -14,6 +19,7 @@ export type PetEncounterPointer = {
     sector: number;
     mintedAt: number;
     caravanRunId?: string;
+    coastWhistleId?: string;
     battleRequired?: boolean;
 };
 
@@ -31,6 +37,7 @@ export type PetAttemptReceipt = {
     worldExploreRequestId?: string;
     caravanRunId?: string;
     trackerTrailId?: string;
+    coastWhistleId?: string;
     resolution?: 'explored-miss' | 'befriended' | 'declined' | 'expired';
     battleRequired?: boolean;
 };
@@ -47,7 +54,7 @@ export function cleanPetAttemptReceipt(raw: unknown): PetAttemptReceipt | null {
     const mintedAt = Math.floor(Number(value.mintedAt));
     if (value.version !== 1 || typeof value.playerName !== 'string'
         || !cleanPetReceiptRequestId(value.requestId) || typeof value.day !== 'string'
-        || !(isWildSector(sector) || sector===0 && typeof value.journeyArea==='string') || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
+        || !(isWildSector(sector) || sector===0 && typeof value.journeyArea==='string' || isCoastSector(sector) && !!whistleIdOf(value.coastWhistleId)) || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
     const token = typeof value.token === 'string' && /^[A-Za-z0-9]{16,96}$/.test(value.token) ? value.token : undefined;
     const pet = value.pet && typeof value.pet === 'object' && !Array.isArray(value.pet)
         ? value.pet as Record<string, unknown>
@@ -74,6 +81,7 @@ export function cleanPetAttemptReceipt(raw: unknown): PetAttemptReceipt | null {
         ...(worldExploreRequestId ? { worldExploreRequestId } : {}),
         ...(typeof value.caravanRunId === 'string' ? { caravanRunId: value.caravanRunId } : {}),
         ...(typeof value.trackerTrailId === 'string' ? { trackerTrailId: value.trackerTrailId } : {}),
+        ...(whistleIdOf(value.coastWhistleId) ? { coastWhistleId: whistleIdOf(value.coastWhistleId) } : {}),
         ...(resolution ? { resolution } : {}),
         ...(value.battleRequired === true ? { battleRequired: true } : {}),
     };
@@ -118,7 +126,8 @@ export function cleanPetEncounterPointer(raw: unknown): PetEncounterPointer | nu
     const sector = Math.floor(Number(value.sector));
     const mintedAt = Math.floor(Number(value.mintedAt));
     if (typeof value.playerName !== 'string' || !requestId || !outcome
-        || !Number.isSafeInteger(sector) || (sector < 1 && !(sector===0 && typeof value.journeyArea==='string')) || sector > MAX_WILD_SECTOR
+        || !Number.isSafeInteger(sector) || (sector < 1 && !(sector===0 && typeof value.journeyArea==='string'))
+        || (sector > MAX_WILD_SECTOR && !(isCoastSector(sector) && whistleIdOf(value.coastWhistleId)))
         || !Number.isSafeInteger(mintedAt) || mintedAt <= 0) return null;
     return {
         playerName: value.playerName,
@@ -129,6 +138,7 @@ export function cleanPetEncounterPointer(raw: unknown): PetEncounterPointer | nu
         sector,
         mintedAt,
         ...(typeof value.caravanRunId === 'string' ? { caravanRunId: value.caravanRunId } : {}),
+        ...(whistleIdOf(value.coastWhistleId) ? { coastWhistleId: whistleIdOf(value.coastWhistleId) } : {}),
         ...(value.battleRequired === true ? { battleRequired: true } : {}),
     };
 }

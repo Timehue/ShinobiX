@@ -2991,7 +2991,7 @@
           },
           {
             "source": "shinobij.client/src/components/QuestLinesPanel.css",
-            "line": 52
+            "line": 53
           },
           {
             "source": "shinobij.client/src/styles/card-pack-opening.css",
@@ -4584,7 +4584,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 107
+            "line": 109
           },
           {
             "source": "shinobij.client/src/styles/bloodline-awakening.css",
@@ -4839,7 +4839,7 @@
           },
           {
             "source": "shinobij.client/src/screens/world-map/CoastWorld.css",
-            "line": 130
+            "line": 135
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",

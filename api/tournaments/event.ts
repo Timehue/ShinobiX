@@ -7,7 +7,8 @@ import { isIncapacitated } from '../_elapsed-state.js';
 import { LockContendedError } from '../_lock.js';
 import { enforceRateLimitKv } from '../_ratelimit.js';
 import { rankedLevelEligible, RANKED_LEVEL_WARNING } from '../../shared/ranked-eligibility.js';
-import { TOURNAMENT_MODES, TOURNAMENT_WINDOW_MS, type Tournament, type TournamentMode } from '../../shared/tournaments.js';
+import { COAST_BRACKET_ENTRIES, COAST_BRACKET_MODES, TOURNAMENT_MODES, TOURNAMENT_WINDOW_MS, type Tournament, type TournamentMode } from '../../shared/tournaments.js';
+import { cleanCoastPledge } from '../../shared/coast-factions.js';
 import { loadTowerPvpFighter, readTowerPvpMatch } from '../towers/_pvp-store.js';
 import { projectTowerPvpMatchForViewer } from '../towers/_pvp-session.js';
 import { settleTowerPvpMatch } from '../towers/_pvp-lifecycle.js';
@@ -16,6 +17,7 @@ import { PvpCreditSlotPendingError } from '../pvp/_valid-fight.js';
 import { NPC_TARGET_REFUSAL, isNpcTarget } from '../_npc-guard.js';
 import type { StoredTowerPvpMatch } from '../towers/_pvp-session.js';
 import { sealChallengedPets } from '../pet/_pvp-duel.js';
+import { chronicleUnlocked } from '../card-clash/_starter-cards.js';
 import { replayFromOpposingSide } from '../_pet-showdown/_viewer-replay.js';
 import { TOURNAMENT_KEY, tournamentLock, readTournament, progressTournament, tickTournaments, cancelTournament,
     entryForPlayer, matchMembers, loadoutKey, replayKey, type TournamentLoadout, type PetTournamentResult } from './_store.js';
@@ -28,8 +30,15 @@ async function character(id: string) {
 }
 async function sealEntry(event: Tournament, playerId: string, body: Record<string, unknown>) {
     const char = await character(playerId);
+    // A coast bracket is for the coast's pledged players; the entry carries the faction as its label.
+    const faction = event.coast ? cleanCoastPledge(char.coastPledge)?.faction : undefined;
+    if (event.coast && !faction) fail(409, 'Only players pledged to a coast faction can enter a coast bracket.');
     let snapshot: TournamentLoadout;
-    if (event.mode === 'pet') {
+    if (event.mode === 'card') {
+        // The duel uses the saved deck when it opens (api/card-clash/_deck.ts); nothing is sealed.
+        if (!chronicleUnlocked(char)) fail(409, 'Claim your starter tiles at the Chronicle Hall before entering a tile-card bracket.');
+        snapshot = {};
+    } else if (event.mode === 'pet') {
         const ids = body.petIds;
         const count = event.petFormat === '2v2' ? 2 : 1;
         if (!Array.isArray(ids) || ids.length !== count || new Set(ids).size !== count || ids.some(id => typeof id !== 'string')) fail(400, `Select ${count} different carried pet(s).`);
@@ -46,7 +55,7 @@ async function sealEntry(event: Tournament, playerId: string, body: Record<strin
         snapshot = { fighter: fighter! };
     }
     await kv.set(loadoutKey(event.id, playerId), snapshot, { ex: 9 * 86400 });
-    return String(char.name ?? playerId).slice(0, 40);
+    return { name: String(char.name ?? playerId).slice(0, 40), ...(faction ? { faction } : {}) };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -94,12 +103,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     || !['1v1', '2v2'].includes(String(body.petFormat)) || typeof body.notes !== 'string' || body.notes.length > 1000) {
                     fail(400, 'Choose a mode, signup duration (1–10,080 minutes), capacity, ready timer (30–300 seconds), and a name up to 60 characters.');
                 }
+                const coast = body.coast === true;
+                if (coast && !COAST_BRACKET_MODES.includes(body.mode as TournamentMode)) fail(400, 'A coast bracket is a shinobi duel, a pet bout or a tile-card bracket.');
                 if (event) await kv.set(`game:tournaments:archive:${event.id}`, event, { ex: 30 * 86400 });
                 const now = Date.now(), signupEndsAt = now + minutes * 60_000;
                 event = { id: randomUUID(), name, mode: body.mode as TournamentMode, notes: String(body.notes).trim(),
                     createdAt: now, signupEndsAt, endsAt: signupEndsAt + TOURNAMENT_WINDOW_MS,
-                    status: 'signup', maxEntries, readySeconds, petFormat: body.petFormat as '1v1' | '2v2',
-                    entries: [], matches: [], round: 0, rounds: 0, champion: null };
+                    status: 'signup', maxEntries: coast ? COAST_BRACKET_ENTRIES : maxEntries, readySeconds, petFormat: body.petFormat as '1v1' | '2v2',
+                    entries: [], matches: [], round: 0, rounds: 0, champion: null, ...(coast ? { coast: true } : {}) };
             } else {
                 if (!event || body.eventId !== event.id) fail(409, 'The tournament changed. Refresh the board.');
                 const current = event!;
@@ -115,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             const member = entry?.members.find(m => m.id === playerId);
                             if (!member) fail(409, 'No invitation found.');
                             if (!member!.accepted) {
-                                member!.name = await sealEntry(current, playerId, body);
+                                Object.assign(member!, await sealEntry(current, playerId, body));
                                 member!.accepted = true;
                             }
                         } else if (!entry) {
@@ -130,8 +141,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                 if (!rankedLevelEligible(partner.level)) fail(409, 'Your partner must be eligible for Ranked Format battles.');
                                 partnerName = String(partner.name ?? partnerId).slice(0, 40);
                             }
-                            const name = await sealEntry(current, playerId, body);
-                            current.entries.push({ id: randomUUID(), members: [{ id: playerId, name, accepted: true },
+                            const sealed = await sealEntry(current, playerId, body);
+                            current.entries.push({ id: randomUUID(), members: [{ id: playerId, ...sealed, accepted: true },
                                 ...(current.mode === '2v2' ? [{ id: partnerId, name: partnerName, accepted: false }] : [])] });
                         }
                     } else if (['ready', 'battle', 'settle'].includes(action)) {
@@ -142,7 +153,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                 return { event: current, serverNow: Date.now(), playerId };
                             }
                             if (current.status !== 'live' || match!.status !== 'waiting' || Date.now() >= match!.readyEndsAt) fail(409, 'The ready window has closed.');
-                            if (current.mode !== 'pet' && isIncapacitated(await character(playerId))) {
+                            if (current.mode !== 'pet' && current.mode !== 'card' && isIncapacitated(await character(playerId))) {
                                 fail(409, 'You are in the hospital. Recover before entering a tournament battle.');
                             }
                             if (!match!.ready.includes(playerId)) match!.ready.push(playerId);

@@ -40,6 +40,7 @@ export async function inspectClanObjective(clan: string, now = Date.now()): Prom
     ]);
     const run = cleanRun(runRow);
     const blade = cleanClanBlade(record.clanBlade);
+    const blade2 = cleanClanBlade(record.clanBlade2);
     const seal = cleanBeastSeal(record.beastSeal);
     return {
         clan: String(record.name ?? clan),
@@ -51,6 +52,8 @@ export async function inspectClanObjective(clan: string, now = Date.now()): Prom
         boost: boost ?? null,
         rival: rival ?? null,
         blade: blade ? { name: blade.def?.name ?? null, holder: blade.holder ?? null } : null,
+        // An Iron Sovereigns clan's second blade.
+        blade2: blade2 ? { name: blade2.def?.name ?? null, holder: blade2.holder ?? null } : null,
         beastSeal: seal ? { beastId: seal.beastId, tails: seal.tails, until: seal.until, hosts: seal.hosts } : null,
         scrolls: { clanJutsuUntil: until(record.clanJutsu), clanSpiritsUntil: until(record.clanSpirits) },
         trophies: Array.isArray(record.trophies) ? record.trophies.length : 0,
@@ -70,10 +73,12 @@ export async function repairClanObjective(clan: string, repair: ClanObjectiveRep
         const record = await kv.get<Record<string, unknown>>(key);
         if (!record) throw Object.assign(new Error('Clan not found.'), { status: 404 });
         if (repair === 'clear-blade-holder') {
-            const blade = cleanClanBlade(record.clanBlade);
-            if (!blade?.holder) throw Object.assign(new Error('Nobody holds the clan blade.'), { status: 409 });
-            await kv.set(key, { ...record, clanBlade: { ...(record.clanBlade as Record<string, unknown>), holder: null } });
-            return { before: blade.holder, after: null };
+            // Clears whoever holds either blade (the second exists only for an Iron Sovereigns clan).
+            const held = (['clanBlade', 'clanBlade2'] as const).filter((field) => cleanClanBlade(record[field])?.holder);
+            if (!held.length) throw Object.assign(new Error('Nobody holds the clan blade.'), { status: 409 });
+            const before = Object.fromEntries(held.map((field) => [field, cleanClanBlade(record[field])!.holder]));
+            await kv.set(key, { ...record, ...Object.fromEntries(held.map((field) => [field, { ...(record[field] as Record<string, unknown>), holder: null }])) });
+            return { before: held.length === 1 && held[0] === 'clanBlade' ? before.clanBlade : before, after: null };
         }
         if (repair === 'end-beast-seal') {
             if (!record.beastSeal) throw Object.assign(new Error('The clan has no sealed beast.'), { status: 409 });

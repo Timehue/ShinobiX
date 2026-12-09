@@ -17,6 +17,7 @@ import { COAST_SCRIPT } from './_coast-script.js';
 import { coastCastMember } from '../../shared/coast-cast.js';
 import type { QuestLine, QuestSay } from './_types.js';
 import { parseQuestLines } from './_record.js';
+import { questClaimSentence } from './_views.js';
 import { countOwned } from '../craft/_forge.js';
 import { RELICS_BY_ID } from '../../shared/relics.js';
 import { COAST_ROUND_REGIONS } from './_coast-rounds.js';
@@ -163,10 +164,11 @@ test('the first quest opens the boat and the landing region, and the third opens
 test('the catalogue holds the plan\'s twenty quests, and the finale can be reached without a clan', () => {
     const everything = Object.values(QUEST_LINE_CATALOGUE.lines);
     // Twenty quests. Beside them, each region's four Rounds (api/quests/_coast-rounds.ts)
-    // and the ten side tales (api/quests/_coast-tales.ts), none worth a mark.
+    // the ten side tales (api/quests/_coast-tales.ts) and the Standing Record
+    // (api/quests/_coast-standing-record.ts), none worth a mark.
     const lines = everything.filter(line => line.kind === 'quest');
     const series = (name: string) => everything.filter(line => line.series === name).length;
-    assert.deepEqual([lines.length, series('coast-rounds'), series('coast-tales'), everything.length], [20, 20, 10, 50]);
+    assert.deepEqual([lines.length, series('coast-rounds'), series('coast-tales'), series('coast-record'), everything.length], [20, 20, 10, 1, 51]);
     assert.deepEqual(lines.map(line => line.id), Object.keys(QUEST_LINES));
     const marks = (series: string) => lines.filter(line => line.series === series).reduce((sum, line) => sum + line.marks, 0);
     // Main line 21 (The Shuttered Boat and First Footing are in the `crossing` series), and the four side series.
@@ -177,7 +179,7 @@ test('the catalogue holds the plan\'s twenty quests, and the finale can be reach
     assert.deepEqual([solo.ids.size, solo.marks, solo.ids.has('the-unmoored')], [17, 40, true]);
     // The Rounds and the tales add no marks and need no clan, so they change neither number.
     const soloAll = reachableQuestLines(QUEST_LINE_CATALOGUE.lines, { withClan: false });
-    assert.deepEqual([soloAll.ids.size, soloAll.marks], [47, 40]);
+    assert.deepEqual([soloAll.ids.size, soloAll.marks], [48, 40]);
     assert.deepEqual([QUEST_LINE_CATALOGUE.lines['crossing-war-5'].gate.marks, QUEST_LINE_CATALOGUE.lines['the-unmoored'].gate.marks], [16, 22]);
     // A Landing condition is only ever asked of a clan quest, at the Clan Landing Plot.
     for (const line of lines) {
@@ -334,6 +336,26 @@ test('the finale’s sealed choice picks which of the two equal capstone relics 
     // A full backpack refuses the claim: the relic is promised, so it is never dropped on the floor.
     const full = parseQuestLines({ v: 1, active: { [line.id]: { stage: line.stages.length, at: 1, choices: { ask: 'open' }, took: true } }, done: {} });
     assert.equal(claimQuestLine(deps, full, { level: 95, inventory: Array.from({ length: 500 }, (_, at) => `filler-${at}`) }, line.id, { now: 2 }).reason, 'inventory-full');
+});
+
+test('the Standing Record meets three of the five houses, worth no marks, and pays its Tide Coins once', () => {
+    const line = QUEST_LINE_CATALOGUE.lines['standing-record'];
+    assert.deepEqual([line.kind, line.series, line.marks, line.giver, line.gate.quests], ['tale', 'coast-record', 0, 'record-keeper', ['first-footing']]);
+    assert.ok(line.stages.every(stage => stage.kind === 'enter' || stage.kind === 'reach'), 'no tool, no fight');
+    const deps: QuestEngineDeps = {
+        catalogue: QUEST_LINE_CATALOGUE, buildingPlace: () => null, ryo: questLineRyo, tileDistance: () => 0,
+        grantStatPoints: (character) => character,
+    };
+    const record = parseQuestLines({ v: 1, active: { [line.id]: { stage: line.stages.length, at: 1 } }, done: {} });
+    const paid = claimQuestLine(deps, record, { level: 80, inventory: [], itemStacks: [], tideCoins: 7 } as never, line.id, { now: 2 });
+    assert.equal(paid.ok, true, JSON.stringify(paid.body));
+    assert.deepEqual([paid.body?.tideCoins, (paid.character as { tideCoins?: number }).tideCoins], [50, 57]);
+    assert.equal(questClaimSentence(paid.body!).includes('50 Tide Coins'), true, questClaimSentence(paid.body!));
+    assert.equal(claimQuestLine(deps, paid.record!, paid.character!, line.id, { now: 3 }).body?.tideCoins, undefined, 'a second claim pays nothing');
+    // A quest with no Tide Coins leaves the purse alone.
+    const tale = QUEST_LINE_CATALOGUE.lines['tale-unsent-letter'];
+    const plain = claimQuestLine(deps, parseQuestLines({ v: 1, active: { [tale.id]: { stage: tale.stages.length, at: 1, choices: { letter: 'keep' } } }, done: {} }), { level: 80, inventory: [], itemStacks: [] }, tale.id, { now: 2 });
+    assert.deepEqual([plain.ok, 'tideCoins' in plain.body!, 'tideCoins' in plain.character!], [true, false, false]);
 });
 
 test('every region has four Rounds: no marks, a badge each, and the last waits for the region’s Crossing War quest', () => {

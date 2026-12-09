@@ -38,7 +38,9 @@ export const SERVER_OWNED_CHARACTER_FIELDS: ReadonlySet<string> = new Set([
     // Wallet & currencies
     'ryo', 'bankRyo', 'lastBankInterestAt', 'honorSeals', 'fateShards', 'chroniclePoints', 'boneCharms',
     'boneCharmClaimDays', 'petTrainingDustBoosts', 'storyTitle', 'academyIncidentSeen', 'academySectorVisited', 'academyFieldSeal',
-    'auraStones', 'auraDust', 'mythicSeals', 'hollowShards',
+    'auraStones', 'auraDust', 'mythicSeals', 'hollowShards', 'tideCoins',
+    // Coast of Exiles faction standing and pledge (server-owned).
+    'coastStanding', 'coastPledge', 'coastGoods',
     // Stats & progression ledger
     'xp', 'experience', 'stats', 'unspentStats', 'totalStatsTrained', 'rankTitle',
     'auraSphereLevel', 'hollowGateAttunement', 'hollowGateDeepestFloor', 'hollowGateDepthMilestones','rankedRating', 'rankedFormatWeaponId', 'petRankedRating',

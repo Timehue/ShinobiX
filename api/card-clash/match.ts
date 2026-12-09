@@ -25,6 +25,7 @@ import {
   resolveChronicleDeckWithSave,
   type ChronicleDeckResolution,
 } from "./_deck.js";
+import type { CardTournamentBinding } from "./_tournament-duel.js";
 import {
   CHRONICLE_RULES_VERSION,
   advanceExpiredChronicleTurn,
@@ -61,6 +62,8 @@ type ClashPair = {
   p1Name: string;
   p2Name: string;
   createdAt: number;
+  /** A tile-card tournament round (api/card-clash/_tournament-duel.ts). */
+  tournament?: CardTournamentBinding;
 };
 type FreePlaySession = {
   matchId: string;
@@ -79,6 +82,8 @@ type FreePlaySession = {
   status: "awaiting-opponent" | "active" | "done";
   createdAt: number;
   updatedAt: number;
+  /** Copied from the pair: a tournament round, which pays nothing. */
+  tournament?: CardTournamentBinding;
 };
 const sessionKey = (id: string) => `cc-freeplay:${id}`;
 const pairKey = (id: string) => `cc-pair:${id}`;
@@ -103,6 +108,12 @@ async function persistTerminalAndRepair(
   session: FreePlaySession,
   terminalStateChanged = false,
 ): Promise<CardCpCommitted> {
+  // A tournament round pays no Legacy, Chronicle Points, Circuit or clan
+  // credit; the bracket reads the winner (api/tournaments/_store.ts).
+  if (session.tournament) {
+    if (terminalStateChanged) await saveSession(session);
+    return {};
+  }
   const creditPrepared = ensureFreePlayLegacyCredit(session);
   // The Chronicle Point outbox shares the Legacy receipt id, so both read one
   // reciprocal decision for this duel.
@@ -269,6 +280,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             status: "awaiting-opponent",
             createdAt: now,
             updatedAt: now,
+            ...(pair.tournament ? { tournament: pair.tournament } : {}),
           };
           createdSession = true;
         }

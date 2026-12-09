@@ -12,6 +12,7 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Character, PlayerRecord } from "../../types/character";
+import type { Pet } from "../../types/pet";
 import { findSectorSpectatorBattle } from "../../lib/sector-spectate";
 import type { Biome, Screen } from "../../types/core";
 import { ModalDialogScrim } from "../../components/ModalDialogScrim";
@@ -26,6 +27,9 @@ import {
     type CoastSector, type CoastSite, type CoastWorld as CoastWorldData, type QuestLinesList,
 } from "../../lib/quest-lines-api";
 import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
+import { COAST_HIDEOUT_SITES, coastFactionAtSite, coastFactionBareName } from "../../../../shared/coast-factions";
+import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
+import { HILLS } from "../../../../shared/coast-hill";
 import { ContinuousWorldSector } from "../../components/ContinuousWorldSector";
 import { visiblePoll } from "../../lib/poll";
 import type { CoastJob } from "../../../../shared/coast-work";
@@ -40,7 +44,10 @@ import type { GameItem } from "../../types/combat";
 import { CoastFigure, CoastPatrols } from "./CoastPatrols";
 import { GameArtIcon } from "../../components/GameArtIcon";
 import CoastExplore from "./CoastExplore";
+import CoastWhistleDen, { CoastDenBeast } from "./CoastWhistleDen";
+import { useWhistleDen } from "./coast-whistle-den";
 import { CoastClanPanel } from "./CoastClan";
+import { CoastRematch } from "./CoastRematch";
 import { useCoastGround } from "./coast-service";
 import { CoastFieldBoundary } from "./CoastFieldBoundary";
 import { CoastPlotArt } from "./CoastPlotArt";
@@ -53,10 +60,61 @@ import { footprintStyle } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
+const WildPetBinding = lazy(() => import("../../components/WildPetBinding").then(module => ({ default: module.WildPetBinding })));
 const SectorBuildings = lazy(() => import("../../components/SectorBuildings").then(module => ({ default: module.SectorBuildings })));
 const StairHouses = lazy(() => import("./StairHouses"));
 const CoastInterior = lazy(() => import("./CoastInterior"));
 const CoastLandingPlans = lazy(() => import("./CoastLandingPlans"));
+const CoastExpedition = lazy(() => import("./CoastExpedition"));
+const CoastTideRun = lazy(() => import("../../components/CoastTideRun"));
+const CoastHill = lazy(() => import("../../components/CoastHill"));
+/**
+ * The hideouts, the Tide Run camp and slip, and the hills are opened from a site already in
+ * their sector until their own sites are painted (docs/coast-world-rebuild-waves-brief.md,
+ * Waves 2 and 4), then from those too. The server judges by sector, never by site. Each stand-in's
+ * entry sheet says what else it is (standInNote).
+ */
+const STANDS_FOR: Readonly<Record<string, string>> = {
+    "saltstair-dock-101": "saltstair-hideout-101", "saltstair-fish-104": "saltstair-hideout-104",
+    "saltstair-tracks-109": "saltstair-hideout-109", "brackwater-dock-116": "brackwater-hideout-116",
+    "brackwater-tracks-119": "brackwater-hideout-119",
+    "brackwater-fish-117": "brackwater-camp-117", "brackwater-landing-111": "brackwater-slip-111",
+    "saltstair-outcrop-110": "saltstair-hill-110-a",
+};
+const actsAs = (siteId: string) => STANDS_FOR[siteId] ?? siteId;
+/** What a stand-in site also is, said on its entry sheet so the extra action does not come from nowhere. */
+function standInNote(siteId: string): string | null {
+    const target = STANDS_FOR[siteId];
+    if (!target) return null;
+    const faction = coastFactionAtSite(target);
+    if (faction) return `The ${coastFactionBareName(faction)} broker does business here until the faction's hideout is raised.`;
+    if (target === "brackwater-camp-117") return "The stranded crew of the Tide Run has made its Wreck Camp here.";
+    if (target === "brackwater-slip-111") return "The boats of the Tide Run are refitted here, at the Refit Slip.";
+    // The High Sill is also the Untamed Coast companion trial's site, and its own text says so.
+    return "Clans also meet here to fight for the three hills of the High Sill.";
+}
+const isHill = (siteId: string) => HILLS.some(hill => hill.id === actsAs(siteId));
+const brokerAt = (siteId: string) => coastFactionAtSite(actsAs(siteId));
+const isTideSite = (siteId: string) => TIDE_RUN_SITES[actsAs(siteId)] !== undefined;
+/** Where Tide Run fights happen: the camp, the slip, and the hideouts a raided chest is carried to. */
+const tideRunSectorAt = (siteId: string): number | undefined => TIDE_RUN_SITES[actsAs(siteId)] ?? (Object.values(COAST_HIDEOUT_SITES).includes(actsAs(siteId)) ? Number(actsAs(siteId).split("-").pop()) : undefined);
+const CoastBroker = lazy(() => import("./CoastBroker"));
+/**
+ * The building an expedition is entered from, by site id (shared/coast-expeditions.ts). Each sets out
+ * from a site already in its sector until its own gate is painted (plan 4a), then from that gate too.
+ */
+const EXPEDITION_AT: Readonly<Record<string, string>> = {
+    "saltstair-fort-107": "emptied-garrison", "saltstair-gate-107": "emptied-garrison",
+    "brackwater-counter-113": "relay-ford", "brackwater-gate-113": "relay-ford",
+    "briarwood-tracks-121": "antler-run", "briarwood-gate-121": "antler-run",
+    "whitecrown-tracks-131": "horned-rim-climb", "whitecrown-gate-131": "horned-rim-climb",
+    "hushcrown-tracks-147": "keelroot-descent", "hushcrown-gate-147": "keelroot-descent",
+    // The Warlord trials and the Throne (shared/coast-warlord-trials.ts), on the same engine.
+    "hushcrown-mine-143": "shattered-standard", "hushcrown-trial-143": "shattered-standard",
+    "hushcrown-shrine-141": "nameless-hunt", "hushcrown-trial-141": "nameless-hunt",
+    "hushcrown-fish-145": "black-covenant", "hushcrown-trial-145": "black-covenant",
+    "hushcrown-fort-150": "throne-of-exiles", "hushcrown-throne-150": "throne-of-exiles",
+};
 const entering = <p role="status">Entering…</p>;
 
 export type CoastWorldProps = Readonly<{
@@ -128,12 +186,17 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const atlasFrame = useRef<HTMLDivElement>(null);
     const [tiles] = useState(() => tileStore(getLocalSectorTile()));
     const [siteId, setSiteId] = useState<string | null>(null);
-    const [view, setView] = useState<"entry" | "room" | "plans">("entry");
+    const [view, setView] = useState<"entry" | "room" | "plans" | "expedition" | "broker" | "tide" | "hill">("entry");
+    /** An expedition fight is on screen: the sheet fills the window and is not closed from under it. */
+    const [siteFight, setSiteFight] = useState(false);
     const [jobId, setJobId] = useState<string | null>(null);
     const [nodeId, setNodeId] = useState<string | null>(null);
     const [status, setStatus] = useState("");
     const [busy, setBusy] = useState<{ kind: "travel" | "gather"; label: string } | null>(null);
     const [quests, setQuests] = useState<QuestLinesList | null>(null);
+    /** A Tracked Whistle's beast, met at its den: the encounter takes the whole screen, as on the main world map. */
+    const [denBeast, setDenBeast] = useState<{ token: string; pet: Pet } | null>(null);
+    const den = useWhistleDen(character, sector, (token, pet) => setDenBeast({ token, pet }));
 
     const [questKey, setQuestKey] = useState(0);
     const alive = useRef(true);
@@ -279,6 +342,22 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         return title.startsWith(target.name + " ") ? "Enter the " + title.slice(target.name.length + 1) : "Enter " + target.name;
     };
 
+    if (denBeast) {
+        return <Suspense fallback={<p role="status">Preparing encounter…</p>}><WildPetBinding
+            character={character}
+            token={denBeast.token}
+            pet={denBeast.pet}
+            sharedImages={sharedImages ?? {}}
+            onVersionedCharacter={onVersionedCharacter}
+            onResolved={(outcome, destination) => {
+                setStatus(outcome === "captured"
+                    ? `${denBeast.pet.name} joined ${destination === "sanctuary" ? "your Sanctuary" : "your companions"}.`
+                    : "The wild encounter has ended.");
+                setDenBeast(null);
+                den.reload();
+            }}
+        /></Suspense>;
+    }
     if (!world || !layout) {
         return (
             <main className="coast-world coast-world--waiting">
@@ -396,6 +475,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
         <CoastPatrols mask={layout.mask} key={sector} sector={sector} disabled={!!busy} notify={setStatus} />
+        <CoastDenBeast den={den} mask={layout.mask} disabled={!!busy} sharedImages={sharedImages} />
+        {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
+            disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}
         {quests?.coast.figures?.filter(figure => figure.sector === sector).map(figure => (
             <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} mask={layout.mask} key={figure.label} tile={figure.site === "saltstair-dock-101" ? 90 : figure.tile} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
@@ -413,7 +495,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 <CoastWeather sector={sector} biome={layout.biome} area={area} />}
             name={layout.name} region={world.regions[region - 1]} questHere={questHere(sector)}
             onQuestStep={questGatherSite && !busy ? () => visit(questGatherSite) : undefined}
-            explore={<CoastExplore key={sector} character={character} sector={sector} commit={onVersionedCharacter} disabled={!!busy} />}
+            explore={<CoastWhistleDen den={den} disabled={!!busy}>
+                <CoastExplore key={sector} character={character} sector={sector} commit={onVersionedCharacter} disabled={!!busy} />
+            </CoastWhistleDen>}
             nearby={<CoastNearby sector={sector} name={character.name} village={character.village} images={sharedImages} present={present}
                 attack={busy ? undefined : sectorAttackPlayer}
                 spectate={!busy && setPvpBattleId && setPvpRole && setPvpBattleContext ? async (target, isCurrent) => {
@@ -508,25 +592,42 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             {selectedNode && <Suspense fallback={entering}><AtTile tiles={tiles}>{tile => <ResourceWorld key={selectedNode.id} coastNode={selectedNode} onLeave={() => setNodeId(null)}
                 character={character} sector={sector} tile={tile} commit={onVersionedCharacter} walk={requestContinuousWorldWalk} onContest={sectorAttackPlayer} />}</AtTile></Suspense>}
             {site && createPortal(
-                <ModalDialogScrim label={site.name} onBackdrop={leaveSite} onEscape={leaveSite}>
-                    <div className="card coast-site-sheet" onClick={event => event.stopPropagation()}>
+                <ModalDialogScrim label={site.name} onBackdrop={siteFight ? () => undefined : leaveSite} onEscape={siteFight ? () => undefined : leaveSite}>
+                    <div className={siteFight ? "card coast-site-sheet is-fight" : "card coast-site-sheet"} onClick={event => event.stopPropagation()}>
                         {view === "room" && site.floors?.length ? <Suspense fallback={entering}>
                             <CoastInterior player={character} commit={onVersionedCharacter} key={character.name + site.id} dutySite={site} floors={site.floors} avatar={avatar} leave={leaveSite}
                                 keeper={quests?.coast.figures?.find(figure => figure.site === site.id && figure.room)} clues={siteClues(site)} />
                         </Suspense> : view === "plans" ? <Suspense fallback={<p role="status">Opening plans…</p>}>
                             <CoastLandingPlans player={character} avatar={avatar} leave={leaveSite} />
-                        </Suspense> : <>
+                        </Suspense> : view === "expedition" && EXPEDITION_AT[site.id] ? <Suspense fallback={<div className="coast-site-body"><p role="status">Asking the keeper…</p></div>}>
+                            <CoastExpedition character={character} sharedImages={sharedImages} expedition={EXPEDITION_AT[site.id]} leave={() => setView("entry")} onFight={setSiteFight} />
+                        </Suspense> : view === "tide" && tideRunSectorAt(site.id) !== undefined ? <div className="coast-site-body"><Suspense fallback={<p role="status">Reading the tide…</p>}>
+                            <p className="coast-world-eyebrow">{site.name}</p>
+                            <CoastTideRun playerName={character.name} level={character.level ?? 1} sector={tideRunSectorAt(site.id)} />
+                            <button type="button" onClick={() => setView("entry")}>Back</button>
+                        </Suspense></div> : view === "hill" && isHill(site.id) ? <div className="coast-site-body"><Suspense fallback={<p role="status">Looking over the hills…</p>}>
+                            <p className="coast-world-eyebrow">{site.name}</p>
+                            <CoastHill character={character} commit={onVersionedCharacter} />
+                            <button type="button" onClick={() => setView("entry")}>Back</button>
+                        </Suspense></div> : view === "broker" && brokerAt(site.id) ? <div className="coast-site-body"><Suspense fallback={<p role="status">Finding the broker…</p>}>
+                            <CoastBroker character={character} faction={brokerAt(site.id)!} commit={onVersionedCharacter} sharedImages={sharedImages} leave={() => setView("entry")} />
+                        </Suspense></div> : <>
                         {entryScene && <div className="coast-entry-art"><img className="coast-site-scene" src={entryScene} alt="" />
                             {isPlot(site.id) && <CoastPlotArt paint={{ ...plot, main: plot.scene ? undefined : plot.main }} area={area} />}</div>}
                         <div className="coast-site-body">
                             <p className="coast-world-eyebrow">{site.role}</p>
                             <h3>{site.name}</h3>
                             <p>{site.description}</p>
+                            {standInNote(site.id) && <p>{standInNote(site.id)}</p>}
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
                             {!!site.floors?.length && <button type="button" onClick={() => setView("room")}>{roomLabel(site)}</button>}
                             {isPlot(site.id) && clanPanel}
                             {site.id === "saltstair-plot-108" && <button type="button" onClick={() => setView("plans")}>View building plans</button>}
+                            {EXPEDITION_AT[site.id] && <button type="button" onClick={() => setView("expedition")}>Set out on an expedition</button>}
+                            {brokerAt(site.id) && <button type="button" onClick={() => setView("broker")}>Speak with the broker</button>}
+                            {tideRunSectorAt(site.id) !== undefined && <button type="button" onClick={() => setView("tide")}>{isTideSite(site.id) ?"The Tide Run" : "The Tide Run: a raided chest"}</button>}
+                            {isHill(site.id) && <button type="button" onClick={() => setView("hill")}>King of the Hill</button>}
                             {site.gather && (questSite ? (
                                 <div className="coast-gather">
                                     <p>You hold {questSite.have}{questSite.kept ? "" : " of " + questSite.need}. You have {questSite.remaining} of 3 attempts here before it must rest. It takes a {TOOL[site.gather]} and skill level {questSite.level}.</p>

@@ -1272,6 +1272,46 @@ describe('The Rounds: a region’s four tiers', () => {
         assert.equal((await claim(player, tier(2))).ok, true);
     });
 
+    it('a claimed tier credits the faction the player names, or their pledge, with standing and Tide Coins', async () => {
+        const walkTierOne = async (player: string) => {
+            assert.equal((await accept(player, tier(1))).ok, true);
+            standAt(player, RECORD_HOUSE);
+            assert.equal((await advance(player, tier(1))).body.advanced, true);
+            for (const sector of [102, 104, 109]) {
+                standIn(player, sector);
+                assert.equal((await advance(player, tier(1))).body.advanced, true, String(sector));
+            }
+            standAt(player, RECORD_HOUSE);
+            assert.equal((await advance(player, tier(1))).body.readyToClaim, true);
+        };
+        // Named on the claim: weight 3 pays 30 Tide Coins and 15 standing.
+        const named = `${PREFIX}rounds-named`;
+        await seed(named, 80, ['shuttered-boat'], 105);
+        await walkTierOne(named);
+        const paid = (await call(named, { action: 'claim', questId: tier(1), faction: 'nameless' })).body;
+        assert.deepEqual([paid.ok, paid.ryo, paid.factionCredit], [true, 3 * (40 + 80 * 5), { faction: 'nameless', tideCoins: 30, standing: 15 }]);
+        assert.deepEqual([(await character(named)).tideCoins, (await character(named)).coastStanding], [30, { nameless: 15 }]);
+        // A second claim pays nothing more.
+        await call(named, { action: 'claim', questId: tier(1), faction: 'veil' });
+        assert.deepEqual([(await character(named)).tideCoins, (await character(named)).coastStanding], [30, { nameless: 15 }]);
+
+        // No faction named: the pledge gets it. An unknown name counts as none.
+        const pledged = `${PREFIX}rounds-pledged`;
+        await seed(pledged, 80, ['shuttered-boat'], 105);
+        const save = await stored(pledged);
+        await kv.set(`save:${pledged}`, { ...save, character: { ...(save.character as Json), coastPledge: { faction: 'banner', at: 1 }, tideCoins: 5 } });
+        await walkTierOne(pledged);
+        assert.deepEqual((await call(pledged, { action: 'claim', questId: tier(1), faction: 'pirates' })).body.factionCredit, { faction: 'banner', tideCoins: 30, standing: 15 });
+        assert.equal((await character(pledged)).tideCoins, 35);
+
+        // Neither: the tier pays as it always did.
+        const plain = `${PREFIX}rounds-plain`;
+        await seed(plain, 80, ['shuttered-boat'], 105);
+        await walkTierOne(plain);
+        const plainPaid = (await call(plain, { action: 'claim', questId: tier(1) })).body;
+        assert.deepEqual([plainPaid.ok, plainPaid.factionCredit, (await character(plain)).tideCoins], [true, undefined, undefined]);
+    });
+
     it('a hand-in never takes what another quest under way still needs', async () => {
         // The Boatwright's Tools I is waiting for 8 Wrack Cord at the slip. Saltstair
         // Rounds II wants 6 of the same cord at the Record House. Before 2026-11-20

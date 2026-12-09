@@ -9,7 +9,7 @@ import crestEarth from "../assets/pet-home/crest-earth.webp";
 import { activeCarriedPetIds } from "../lib/entitlements";
 import { petDisplayName } from "../lib/pet";
 import { breedingOddsForPets, clientPetBreedingBlocker } from "../lib/pet-breeding";
-import { fetchBreedingStatus, startPetBreeding } from "../lib/pet-breeding-api";
+import { fetchBreedingStatus, startPetBreeding, TRAIT_CORD_TRAITS } from "../lib/pet-breeding-api";
 import { playPetSfx, primePetSfx } from "../lib/pet-sfx";
 import { petVisualVariantClass } from "../lib/pet-visual-variant";
 import { shouldApplyBreedingStatus } from "../lib/pet-breeding-status-guard";
@@ -63,6 +63,7 @@ export function PetBreedingBarn({ character, updateCharacter, onVersionedCharact
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [traitCord, setTraitCord] = useState<"" | "parent1" | "parent2">("");
     const requestId = useRef<string | null>(null);
     const feedbackRef = useRef<{ sessionId: string; state: PetBreedingSession["state"]; progress: number; complete: boolean } | null>(null);
     const refreshRequestRef = useRef(0);
@@ -171,6 +172,10 @@ export function PetBreedingBarn({ character, updateCharacter, onVersionedCharact
     const odds = useMemo(() => parent1 && parent2 ? breedingOddsForPets(parent1, parent2) : null, [parent1, parent2]);
     const pairingEligible = Boolean(parent1 && parent2 && carriedParentIds.has(parent1.id) && carriedParentIds.has(parent2.id) && parent1.id !== parent2.id && parent1.element === parent2.element && !clientPetBreedingBlocker(character, parent1) && !clientPetBreedingBlocker(character, parent2));
     const canStart = breedingStartsAvailable && pairingEligible;
+    // A coast Trait Cord (Wild Ascendants good): the egg takes the chosen parent's ordinary trait.
+    const cordsKept = character.coastGoods?.["trait-cord"] ?? 0;
+    const carries = (pet: typeof parent1) => pet?.trait && TRAIT_CORD_TRAITS.includes(pet.trait) ? pet.trait : null;
+    const traitCordChoice = cordsKept > 0 && traitCord && carries(traitCord === "parent1" ? parent1 : parent2) ? traitCord : undefined;
 
     async function confirmStart() {
         if (!breedingStartsAvailable || !capabilityAdmissionAllowed(mutationAvailability("petBreedingStarts")) || !parent1 || !parent2 || !canStart || busy) return;
@@ -181,7 +186,9 @@ export function PetBreedingBarn({ character, updateCharacter, onVersionedCharact
         try {
             const authority = await beginCharacterSync?.(character.name);
             if (authority && !authority.isCurrent()) return;
-            const result = await startPetBreeding({ playerName: character.name, parent1Id: parent1.id, parent2Id: parent2.id, requestId: requestId.current });
+            const result = await startPetBreeding({ playerName: character.name, parent1Id: parent1.id, parent2Id: parent2.id, requestId: requestId.current,
+                ...(traitCordChoice ? { traitCord: traitCordChoice } : {}) });
+            setTraitCord("");
             latestSaveVersionRef.current = Math.max(latestSaveVersionRef.current, result._saveVersion);
             // Started even if a newer save was adopted first and this commit is
             // refused as stale (the coordinator then reads the stored save back).
@@ -200,9 +207,16 @@ export function PetBreedingBarn({ character, updateCharacter, onVersionedCharact
             <div className="breeding-parent-grid"><ParentPicker label="First parent" value={parent1Id} character={character} other={parent2} onChange={(id) => { primePetSfx(); playPetSfx("command"); setParent1Id(id); }} sharedImages={sharedImages} /><span className="breeding-link">×</span><ParentPicker label="Second parent" value={parent2Id} character={character} other={parent1} onChange={(id) => { primePetSfx(); playPetSfx("command"); setParent2Id(id); }} sharedImages={sharedImages} /></div>
             {odds && <p className="breeding-contract">Offspring odds below apply when a pairing produces an egg.</p>}
             {odds && <div className="breeding-odds"><span><b>{odds.parent1}%</b> First species</span><span><b>{odds.parent2}%</b> Second species</span><span><b>{odds.alternate}%</b> Same element/tier</span><span><b>{odds.randomNonStandard}%</b> Rare+ surprise</span><span className="chromatic"><b>{odds.chromatic}%</b> Chromatic (independent)</span><span className="apex"><b>{odds.apexTrait}%</b> Apex Shrine trait (independent)</span></div>}
+            {cordsKept > 0 && parent1 && parent2 && <label className="breeding-contract">Trait Cord ({cordsKept} kept){" "}
+                <select value={traitCord} onChange={(event) => { setTraitCord(event.target.value as "" | "parent1" | "parent2"); requestId.current = null; }}>
+                    <option value="">Don't use a Trait Cord</option>
+                    <option value="parent1" disabled={!carries(parent1)}>{petDisplayName(parent1)}: {carries(parent1) ?? "no trait the cord can carry"}</option>
+                    <option value="parent2" disabled={!carries(parent2)}>{petDisplayName(parent2)}: {carries(parent2) ?? "no trait the cord can carry"}</option>
+                </select>
+                {" "}The egg takes that trait. An apex trait still comes on its own chance, and then the cord is kept.</label>}
             <p className="breeding-contract">Each pairing uses one breeding use from each parent and has an 80% chance to create an egg. Successful eggs incubate in Sanctuary. Their species and Chromatic appearance are revealed when they hatch.</p>
             <button type="button" className="pet-home-primary" disabled={!canStart || busy} onClick={() => { primePetSfx(); playPetSfx("command"); setConfirmOpen(true); }}>Pair companions</button>
         </div> : session.state === "breeding" ? <div className="breeding-in-progress"><div className="breeding-parent-names"><span>{session.parentNames[0]}</span><i><img src={CREST_ART[session.parentElement]} alt="" />{session.parentElement}</i><span>{session.parentNames[1]}</span></div><BreedingCountdown readyAt={session.readyAt} onElapsed={() => void refresh()} /><p>This pairing is in progress. The parents are unavailable until the timer finishes.</p></div> : <><PetEggCard session={session} />{onOpenSanctuary && <button type="button" className="pet-home-primary" onClick={onOpenSanctuary}>View egg in Sanctuary</button>}</>}
-        {confirmOpen && parent1 && parent2 && <div className="pet-home-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmOpen(false); }}><div ref={modalRef} className="pet-home-modal" role="dialog" aria-modal="true" aria-labelledby="breed-confirm-title" aria-describedby="breed-confirm-copy" tabIndex={-1}><span className="pet-home-kicker">Final confirmation</span><h3 id="breed-confirm-title">Commit {petDisplayName(parent1)} and {petDisplayName(parent2)}?</h3><p id="breed-confirm-copy">Each parent spends one breeding use, including on a failed attempt. There is an 80% chance of an egg. Successful eggs go to Sanctuary and hatch after 12 hours of gameplay; offline time does not count.</p><div className="pet-home-modal-actions"><button type="button" onClick={() => setConfirmOpen(false)}>Cancel</button><button type="button" className="pet-home-primary" disabled={busy || !breedingStartsAvailable} onClick={() => void confirmStart()}>{busy ? "Sealing…" : "Commit parents"}</button></div></div></div>}
+        {confirmOpen && parent1 && parent2 && <div className="pet-home-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmOpen(false); }}><div ref={modalRef} className="pet-home-modal" role="dialog" aria-modal="true" aria-labelledby="breed-confirm-title" aria-describedby="breed-confirm-copy" tabIndex={-1}><span className="pet-home-kicker">Final confirmation</span><h3 id="breed-confirm-title">Commit {petDisplayName(parent1)} and {petDisplayName(parent2)}?</h3><p id="breed-confirm-copy">Each parent spends one breeding use, including on a failed attempt. There is an 80% chance of an egg. Successful eggs go to Sanctuary and hatch after 12 hours of gameplay; offline time does not count.{traitCordChoice && ` A Trait Cord carries ${carries(traitCordChoice === "parent1" ? parent1 : parent2)} to the egg; it is spent only if the egg takes that trait.`}</p><div className="pet-home-modal-actions"><button type="button" onClick={() => setConfirmOpen(false)}>Cancel</button><button type="button" className="pet-home-primary" disabled={busy || !breedingStartsAvailable} onClick={() => void confirmStart()}>{busy ? "Sealing…" : "Commit parents"}</button></div></div></div>}
     </section>;
 }

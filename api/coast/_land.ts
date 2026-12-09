@@ -48,6 +48,7 @@ import { withKvLock } from '../_lock.js';
 import { announce } from '../_announce.js';
 import { clanBareSlug, clanRecordKey, safeName } from '../_utils.js';
 import { clanLeadershipRole } from '../clan/_leadership.js';
+import { recordClanBeatenBy } from '../clan/_clan-rival.js';
 import { hasQuestLineUnlock, parseQuestLines } from '../quests/_record.js';
 import { deleteCoastLanding, destroyCoastLanding, readCoastLanding } from './_landing-store.js';
 import { coastLandingExtraNoticeMs } from './_landing-rules.js';
@@ -724,6 +725,7 @@ async function archive(contest: CoastContest, outcome: CoastContestResult['outco
  */
 export async function settleCoastContest(sector: number, now = Date.now(), options: { force?: boolean } = {}): Promise<CoastContestResult | null> {
     let settledContest: CoastContest | null = null;
+    let takenFrom: string | null = null;
     const result = await withKvLock(COAST_LAND_LOCK, () => withKvLock(coastContestKey(sector), async () => {
         const contest = await readCoastContest(sector);
         if (!contest) return null;
@@ -757,9 +759,13 @@ export async function settleCoastContest(sector: number, now = Date.now(), optio
         }
         // The old holder's Landing falls with the sector, and nothing of it passes on. Safe to repeat.
         if (against) await destroyCoastLanding({ clanSlug: against.clanSlug, sector, landingEpoch: against.landingEpoch }, 'sector-taken', now);
+        if (defended && against) takenFrom = against.clan;
         return archive(contest, 'won', now);
     }, lockOptions), lockOptions);
     const contest = settledContest as CoastContest | null;
+    // The clan that lost the sector may now Avenge the Clan against the taker. Never throws.
+    // The sector is kept on the row, so the Avenge run can hold its rematch there (api/coast/_rematch.ts).
+    if (result?.outcome === 'won' && contest && takenFrom) await recordClanBeatenBy(takenFrom, contest.clan, now, 'land', now, sector);
     if (result && contest) await announceLand('settled', contest, result.outcome);
     return result;
 }

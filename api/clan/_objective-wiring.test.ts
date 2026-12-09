@@ -19,6 +19,9 @@ const SITES: Array<[file: string, activity: string]> = [
     ['api/world/explore.ts', 'explore'],
     ['api/world/resource.ts', 'gather'],
     ['api/world/claim-gather.ts', 'gather'],
+    // Coast of Exiles: a patrol driven off is a hunt, a land-contest garrison win a raid win.
+    ['api/missions/report-ai-fight.ts', 'hunt'],
+    ['api/missions/report-ai-fight.ts', 'raidWin'],
 ];
 
 test('each settle site credits its clan objective activity', () => {
