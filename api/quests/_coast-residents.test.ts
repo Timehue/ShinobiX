@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coastPatrolsIn } from '../coast/_patrols.js';
+import { COAST_HIDEOUT_SITES } from '../../shared/coast-factions.js';
 import { coastExits, coastLayout, coastSite } from '../../shared/coast-world.js';
 import { QUEST_LINE_CATALOGUE } from './_catalog.js';
 import { QUEST_SAY_MAX_WORDS } from './_catalog-rules.js';
@@ -22,11 +23,18 @@ const stepOf = (questId: string, key: string) => QUEST_LINE_CATALOGUE.lines[ques
 const saidBy = (questLines: unknown, label: string) => seen(questLines).find(person => person.label === label)?.say;
 const BOAT = { 'shuttered-boat': { at: 1, marks: 1, opensRegion: 1, unlocks: ['boat'] } };
 
-test('the settlement, the fishers and the remakers are always there; the cairn and the saddle fill only on their steps', () => {
+test('the settlement, the fishers, the faction hideouts and the remakers are always there; the cairn and the saddle fill only on their steps', () => {
     const quiet = seen({});
-    assert.deepEqual([...new Set(quiet.map(person => person.sector))].sort(), [104, 105, 144]);
+    assert.deepEqual([...new Set(quiet.map(person => person.sector))].sort((a, b) => a - b), [101, 104, 105, 109, 116, 119, 144]);
     assert.equal(quiet.filter(person => person.sector === 105).length, 6, 'six people live at the houses beside the Record House');
-    assert.deepEqual(quiet.filter(person => person.sector === 104).map(person => person.label), ['A fisher on the rocks', 'A net mender', 'A basket carrier']);
+    assert.deepEqual(quiet.filter(person => person.sector === 104).map(person => person.label),
+        ['A fisher on the rocks', 'A net mender', 'A basket carrier', 'A Broken Banner scout', 'A Broken Banner sentry']);
+    // Two of each faction stand outside its own hideout.
+    for (const [faction, site] of Object.entries(COAST_HIDEOUT_SITES)) {
+        const sector = coastSite(site)!.sector;
+        const members = quiet.filter(person => person.sector === sector && person.model.startsWith('coast-'));
+        assert.equal(members.length, 2, `${faction}: two members at the hideout`);
+    }
     assert.equal(quiet.filter(person => person.sector === 144).length, 2);
 
     // The uncounted wait at the cairn while the player is leading them over, and at no other time.
@@ -155,6 +163,6 @@ test('the quest list carries the people once the boat has sailed, and never befo
     const view = (questLines: unknown) => questLineClientViews(deps, parseQuestLines(questLines), { level: 60, inventory: [], itemStacks: [] }, { level: 60, inClan: false }).coast;
     assert.equal(view({}).people, undefined);
     const people = view({ done: BOAT }).people!;
-    assert.equal(people.length, 11);
+    assert.equal(people.length, 21);
     assert.deepEqual(Object.keys(people[0]).sort(), ['face', 'label', 'model', 'say', 'sector', 'tile']);
 });
