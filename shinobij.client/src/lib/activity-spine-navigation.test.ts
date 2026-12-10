@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { activityDestination, openActivityDestination, readActivitySection } from './activity-spine-navigation';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { activityDestination, openActivityDestination, openGoal, readActivitySection } from './activity-spine-navigation';
 import { activitySourceKey } from './activity-spine-source';
 import { activitySpineRequestPath } from './activity-spine-request';
 import type { Character } from '../types/character';
@@ -43,6 +45,45 @@ test('every section hint selects the promised existing screen and rejects unknow
     } finally {
         if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
         else Reflect.deleteProperty(globalThis, 'sessionStorage');
+    }
+});
+
+test('goal buttons that name a panel open that panel, even from the screen already on show', () => {
+    const data = new Map<string, string>();
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value) } });
+    try {
+        for (const [intent, screen, key, value] of [
+            ['openAwakening', 'centralHub', 'centralHub.initialPanel', 'awakening'],
+            ['openJutsuLoadout', 'profile', 'profile.initialTab', 'jutsu'],
+        ] as const) {
+            const destinations: string[] = [];
+            openGoal((s) => destinations.push(s), screen, intent);
+            assert.deepEqual(destinations, [screen]);
+            // The hint is what makes the click do something when the screen does not remount.
+            assert.equal(data.get(key), value);
+        }
+        data.clear();
+        const plain: string[] = [];
+        openGoal((s) => plain.push(s), 'training');
+        assert.deepEqual(plain, ['training']);
+        assert.equal(data.size, 0, 'a plain goal leaves no panel request behind');
+    } finally {
+        if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+        else Reflect.deleteProperty(globalThis, 'sessionStorage');
+    }
+});
+
+test('every goal intent a Logbook requirement uses is one the screens accept', () => {
+    // The hub and Profile read these sections from their allowlists; a section
+    // missing there would make the button navigate and open nothing.
+    const hub = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'screens', 'CentralHub.tsx'), 'utf8');
+    assert.match(hub, /useActivitySection\("centralHub\.initialPanel", \["crafter", "awakening"\]/);
+    const profile = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'screens', 'Profile.tsx'), 'utf8');
+    assert.match(profile, /\("profile\.initialTab", \['stats', 'jutsu', 'legacy', 'achievements'\]/);
+    for (const file of ['components/NextGoalPin.tsx', 'screens/Logbook.tsx', 'components/FirstContractHost.tsx']) {
+        const source = readFileSync(join(process.cwd(), 'shinobij.client', 'src', file), 'utf8');
+        assert.match(source, /openGoal\(/, `${file} must honour a goal's intent, not navigate bare`);
     }
 });
 

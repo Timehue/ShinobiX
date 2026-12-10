@@ -23,6 +23,7 @@
  */
 import { useState } from "react";
 import { firstContractVisible, openFirstContract } from '../lib/first-contract';
+import { openGoal, type GoalIntent } from "../lib/activity-spine-navigation";
 import { buildAcademyHandoff } from "../lib/academy-handoff";
 import { currentLogbookObjective } from "../lib/logbook-objectives";
 import { isAcademyOnboardingActive } from "../lib/onboarding-step";
@@ -40,10 +41,13 @@ export function NextGoalPin({
     navigate,
     compact = false,
     onOpenAwakening,
+    currentScreen,
 }: {
     character: Character;
     navigate: (s: Screen) => void;
     compact?: boolean;
+    /** Hide a plain "Go" to this screen: the player is already there, so it would do nothing. */
+    currentScreen?: Screen;
     onOpenAwakening?: () => void;
 }) {
     const [dismissedId, setDismissedId] = useState<string | null>(readDismissed);
@@ -74,13 +78,13 @@ export function NextGoalPin({
         try { localStorage.setItem(DISMISS_KEY, activeId); } catch { /* private mode — just hide for the session */ }
         setDismissedId(activeId);
     };
-    const runHandoffAction = (action: NonNullable<typeof handoff>["primary"]) => {
-        if (action.intent === "openAwakening" && onOpenAwakening) {
-            onOpenAwakening();
-            return;
-        }
-        navigate(action.screen);
+    // A bare navigate to Central does nothing when the player is already on
+    // Central, so an Awakening Stone button must open the stone itself.
+    const go = (screen: Screen, intent?: GoalIntent) => {
+        if (intent === "openAwakening" && onOpenAwakening) onOpenAwakening();
+        else openGoal(navigate, screen, intent);
     };
+    const runHandoffAction = (action: NonNullable<typeof handoff>["primary"]) => go(action.screen, action.intent);
     const closeBtn = (size: number, compactButton = false) => (
         <button
             type="button"
@@ -205,6 +209,7 @@ export function NextGoalPin({
     }
 
     if (!objective || !req) return null;
+    const showGo = Boolean(req.goScreen) && (Boolean(req.intent) || req.goScreen !== currentScreen);
     const pct = req.target > 0 ? Math.min(100, Math.round((req.progress / req.target) * 100)) : 0;
 
     if (compact) {
@@ -232,10 +237,10 @@ export function NextGoalPin({
                         {req.label}
                         {req.target > 1 && <span style={{ color: "#94a3b8", fontWeight: 500 }}> {Math.min(req.progress, req.target)}/{req.target}</span>}
                     </span>
-                    {req.goScreen && (
+                    {showGo && (
                         <button
                             type="button"
-                            onClick={() => navigate(req.goScreen as Screen)}
+                            onClick={() => go(req.goScreen as Screen, req.intent)}
                             style={{ justifySelf: "start", maxWidth: "100%", cursor: "pointer", background: "none", color: "#e6c477", fontWeight: 700, fontSize: 11, border: "none", padding: 0, whiteSpace: "normal", textAlign: "left", overflowWrap: "anywhere" }}
                         >
                             {req.goLabel ?? "Go"} →
@@ -276,10 +281,10 @@ export function NextGoalPin({
                     </div>
                 )}
             </div>
-            {req.goScreen && (
+            {showGo && (
                 <button
                     type="button"
-                    onClick={() => navigate(req.goScreen as Screen)}
+                    onClick={() => go(req.goScreen as Screen, req.intent)}
                     style={{ cursor: "pointer", background: "linear-gradient(180deg, #e6c477, #d1a758)", color: "#1a1306", fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, padding: "8px 16px", whiteSpace: "nowrap" }}
                 >
                     {req.goLabel ?? "Go"} →

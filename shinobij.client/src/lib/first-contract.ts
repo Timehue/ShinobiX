@@ -37,6 +37,7 @@ export function firstContractPreparation(character: Character, route: FirstContr
     if (route === 'combat' && character.equippedJutsuIds.length === 0)
         return { label: 'Prepare your loadout', detail: 'Open Jutsu → Learned Jutsu and tap + on a technique to equip it before taking the drill.', screen: 'profile' };
     if (route === 'companion' && !character.pets.length)
-        return { label: 'Open your field journal', detail: 'Choose Combat or Discovery while you find a companion.', screen: 'village' };
+        // Not 'village': on the Village this only closed the journal, a button that did nothing.
+        return { label: 'Find a companion', detail: 'No companion is travelling with you. Befriend a wild pet out in the world, then come back to this step.', screen: 'worldMap' };
     return null;
 }
