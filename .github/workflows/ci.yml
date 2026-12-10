@@ -968,19 +968,22 @@ jobs:
           retention-days: 14
 
   e2e_responsive_matrix:
-    name: CI / e2e-responsive / ${{ matrix.shard }}-of-12
+    name: CI / e2e-responsive / ${{ matrix.shard }}-of-16
     needs: release_artifact
     if: ${{ always() }}
     runs-on: ubuntu-latest
     # Run 39972028678 exhausted seven-way smoke slice 3 at 485/547 cases.
-    # Twelve slices preserve every browser case while keeping the existing
-    # 31-minute step and 35-minute job ceilings. CSP, Stronghold and dedicated
-    # suites remain in the flow jobs.
+    # Twelve slices preserved every browser case while keeping the existing
+    # 31-minute step and 35-minute job ceilings. After the painted mainland
+    # rebuild (#221) the WebKit world-map cases made slices 4 and 5 take
+    # 31-33 minutes, and main run 48477596274 was cancelled at 477/504 with
+    # no test failed; sixteen slices bring the heaviest back to about 25.
+    # CSP, Stronghold and dedicated suites remain in the flow jobs.
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -998,18 +1001,18 @@ jobs:
           cache-dependency-path: shinobij.client/package-lock.json
       - name: Initialize evidence
         run: |
-          mkdir -p .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12
-          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nshard=%s-of-12\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.shard }}" > .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/provenance.txt
+          mkdir -p .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16
+          printf 'sha=%s\nrun_id=%s\nrun_attempt=%s\nshard=%s-of-16\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ matrix.shard }}" > .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/provenance.txt
       - name: Require successful release artifact
         if: ${{ needs.release_artifact.result != 'success' }}
         run: |
-          echo "release-artifact=${{ needs.release_artifact.result }}" | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/upstream-results.log
+          echo "release-artifact=${{ needs.release_artifact.result }}" | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/upstream-results.log
           exit 1
       # Ranked browser fixtures need root storage packages.
       - name: Install server runtime and QA dependencies
-        run: npm ci 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/root-install.log
+        run: npm ci 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/root-install.log
       - name: Install client dependencies
-        run: npm ci --prefix shinobij.client 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/client-install.log
+        run: npm ci --prefix shinobij.client 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/client-install.log
       - name: Download joined release artifact
         uses: actions/download-artifact@v8
         with:
@@ -1030,7 +1033,7 @@ jobs:
         uses: ./.github/actions/playwright-browsers
         with:
           browsers: chromium firefox webkit
-          log: .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/browser-install.log
+          log: .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/browser-install.log
       - name: Cross-browser responsive and accessibility smoke
         # Below the job ceiling, so a hung smoke fails here and the evidence
         # upload below still runs, including when a runner becomes slow.
@@ -1039,16 +1042,16 @@ jobs:
           # The two mobile WebKit Chronicle Snare cases run once, in
           # e2e_responsive_chronicle_webkit, not in these shards.
           E2E_EXCLUDE_CHRONICLE_WEBKIT_LANE: '1'
-        run: npm run test:e2e --prefix shinobij.client -- --shard=${{ matrix.shard }}/12 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/playwright.log
+        run: npm run test:e2e --prefix shinobij.client -- --shard=${{ matrix.shard }}/16 2>&1 | tee .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/playwright.log
       - name: Retain responsive browser evidence
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           include-hidden-files: true
-          name: evidence-e2e-responsive-${{ matrix.shard }}-of-12-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: evidence-e2e-responsive-${{ matrix.shard }}-of-16-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-12/
+            .ci-evidence/e2e-responsive-${{ matrix.shard }}-of-16/
             shinobij.client/playwright-report/
             shinobij.client/test-results/
           if-no-files-found: warn
