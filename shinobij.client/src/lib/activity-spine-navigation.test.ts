@@ -51,7 +51,7 @@ test('every section hint selects the promised existing screen and rejects unknow
 test('goal buttons that name a panel open that panel, even from the screen already on show', () => {
     const data = new Map<string, string>();
     const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
-    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value) } });
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value), removeItem: (key: string) => data.delete(key) } });
     try {
         for (const [intent, screen, key, value] of [
             ['openAwakening', 'centralHub', 'centralHub.initialPanel', 'awakening'],
@@ -62,6 +62,12 @@ test('goal buttons that name a panel open that panel, even from the screen alrea
             assert.deepEqual(destinations, [screen]);
             // The hint is what makes the click do something when the screen does not remount.
             assert.equal(data.get(key), value);
+        }
+        // A refused move (a fight, the hospital) leaves no request to pop the panel open later.
+        for (const intent of ['openAwakening', 'openJutsuLoadout'] as const) {
+            data.clear();
+            openGoal(() => false, 'profile', intent);
+            assert.equal(data.size, 0, `${intent} left a stale request after a refused move`);
         }
         data.clear();
         const plain: string[] = [];
