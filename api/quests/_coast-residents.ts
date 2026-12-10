@@ -17,6 +17,7 @@
  * could say them, plain words, contractions, 55 words or fewer, no dash used
  * as a pause. A line that is not speech is what the shinobi sees.
  */
+import { COAST_HIDEOUT_SITES } from '../../shared/coast-factions.js';
 import { coastExits, coastLayout, coastSite, coastSitesInSector } from '../../shared/coast-world.js';
 import { coastActorMask } from '../coast/_actor-mask.js';
 import type { QuestEngineDeps } from './_engine.js';
@@ -108,6 +109,16 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
                         : 'My family was cut off the roll two winters back. No ration and no say. We fish, and we keep our heads down.') },
         ],
     },
+    // Two members of each faction outside its hideout, each faction in its own colours, so a player can tell the
+    // five apart on the map before ever speaking to a broker. The Banner pair comes before Iwao, so they keep the
+    // same spots whether or not he has arrived.
+    {
+        sector: 104, site: () => COAST_HIDEOUT_SITES.banner,
+        people: [
+            { label: 'A Broken Banner scout', model: 'coast-banner-scout', face: 'tracker', says: () => speech('Our lord’s been dead six winters, and we still walk his roads. Somebody has to. The Banner pays its own, so ask inside if you want the work.') },
+            { label: 'A Broken Banner sentry', model: 'coast-banner-sentry', face: 'patrol', says: () => speech('I kept a gate for a man who never came back. Now I keep this door. It’s the same job, only nobody lies to me about who it’s for.') },
+        ],
+    },
     // The Harbor Barracks: Iwao, the gate captain beaten in First Footing, stood down and now keeps quarters for the
     // Broken Banner. He is there for every player who has finished that quest, however long ago.
     {
@@ -117,6 +128,34 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
             { label: 'Iwao, the old gate captain', model: 'bounty-hunter', face: 'bountyHunter', says: record => speech(
                 finished(record, 'standing-record') ? 'You’ve heard what the Banner is. My table’s inside when you want work. We pay in coin, and we pay on time.'
                     : 'I gave up the gate, but not the habit of standing at one. The Broken Banner keep their quarters here now. Come in when you want honest work.') },
+        ],
+    },
+    {
+        sector: 101, site: () => COAST_HIDEOUT_SITES.sovereigns,
+        people: [
+            { label: 'An Iron Sovereigns smith', model: 'coast-sovereign-smith', face: 'merchant', says: () => speech('Everything on this coast that cuts or holds came off an anvil like mine. The Sovereigns don’t beg for anything. We make it.') },
+            { label: 'An Iron Sovereigns artificer', model: 'coast-sovereign-artificer', face: 'pilgrim', says: () => speech('Hand me something broken and I’ll tell you how it was made. Hand me two and I’ll make you a third that’s better than both.') },
+        ],
+    },
+    {
+        sector: 109, site: () => COAST_HIDEOUT_SITES.wild,
+        people: [
+            { label: 'A Wild Ascendants beast keeper', model: 'coast-wild-beastkeeper', face: 'medic', says: () => speech('Don’t reach for her. Let her come to you. The animals out here were here before any of us, and they remember who was kind.') },
+            { label: 'A Wild Ascendants tracker', model: 'coast-wild-tracker', face: 'tracker', says: () => speech('Three hounds went through the reeds this morning, and one of them was limping. I’ll find it before dark. That’s what we do.') },
+        ],
+    },
+    {
+        sector: 116, site: () => COAST_HIDEOUT_SITES.nameless,
+        people: [
+            { label: 'A Nameless scribe', model: 'coast-nameless-scribe', face: 'pilgrim', says: () => speech('I write names down so I can lose them. Somebody comes looking for a person, and the page they need has gone into the sea.') },
+            { label: 'A Nameless exile', model: 'coast-nameless-exile', face: 'wanderingSage', says: () => speech('Ask me my name and I’ll give you a different one each time. It isn’t rude. It’s how I’m still here.') },
+        ],
+    },
+    {
+        sector: 119, site: () => COAST_HIDEOUT_SITES.veil,
+        people: [
+            { label: 'A Black Veil smuggler', model: 'coast-veil-smuggler', face: 'nightblade', says: () => speech('You didn’t see me, and I didn’t see you. That’s the whole bargain. If you want something carried, the Veil carries it.') },
+            { label: 'A Black Veil gambler', model: 'coast-veil-gambler', face: 'gambler', says: () => speech('Sit down and cut the deck. The house always wins, and tonight the house is me. Don’t look so worried. I only take what you bring.') },
         ],
     },
     // The Remakers' workshop: the people who cast every tool the heights use.
