@@ -42,10 +42,12 @@ export function openActivityDestination(activity: ActivitySpineItem, navigate: (
  * Central, so the panel request rides the same section channel as the Crafter:
  * the hint covers a fresh mount, the event covers a hub already on screen.
  */
-export function openAwakeningStone(navigate: (screen: Screen) => void): void {
-    requestSection('centralHub.initialPanel', 'awakening');
-    navigate('centralHub');
+export function openAwakeningStone(navigate: GoalNavigate): void {
+    requestSection(navigate, 'centralHub', 'centralHub.initialPanel', 'awakening');
 }
+
+/** App's navigate returns false when it refuses the move (a fight, the hospital). */
+type GoalNavigate = (screen: Screen) => unknown;
 
 /** A goal button that names a panel inside a screen, not the screen itself. */
 export type GoalIntent = 'openAwakening' | 'openJutsuLoadout';
@@ -54,17 +56,20 @@ export type GoalIntent = 'openAwakening' | 'openJutsuLoadout';
  * Run a goal button. With an intent it opens the named panel (and works when
  * the player is already on that screen); without one it navigates as before.
  */
-export function openGoal(navigate: (screen: Screen) => void, screen: Screen, intent?: GoalIntent): void {
+export function openGoal(navigate: GoalNavigate, screen: Screen, intent?: GoalIntent): void {
     if (intent === 'openAwakening') return openAwakeningStone(navigate);
-    if (intent === 'openJutsuLoadout') requestSection('profile.initialTab', 'jutsu');
+    if (intent === 'openJutsuLoadout') return requestSection(navigate, screen, 'profile.initialTab', 'jutsu');
     navigate(screen);
 }
 
-function requestSection(key: string, section: string): void {
+function requestSection(navigate: GoalNavigate, screen: Screen, key: string, section: string): void {
     try { sessionStorage.setItem(key, section); } catch { /* the event below still opens a mounted screen */ }
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACTIVITY_SECTION_EVENT, {
         detail: { key, section },
     }));
+    // A refused move must not leave the request behind, or the panel pops open
+    // later, the next time the player reaches that screen for another reason.
+    if (navigate(screen) === false) try { sessionStorage.removeItem(key); } catch { /* optional storage */ }
 }
 
 export function readActivitySection<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
