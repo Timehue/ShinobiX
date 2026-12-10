@@ -36,6 +36,37 @@ export function openActivityDestination(activity: ActivitySpineItem, navigate: (
     return true;
 }
 
+/**
+ * Open the Awakening Stone panel on Central Hub from anywhere. A plain
+ * navigate("centralHub") does nothing visible when the player is already on
+ * Central, so the panel request rides the same section channel as the Crafter:
+ * the hint covers a fresh mount, the event covers a hub already on screen.
+ */
+export function openAwakeningStone(navigate: (screen: Screen) => void): void {
+    requestSection('centralHub.initialPanel', 'awakening');
+    navigate('centralHub');
+}
+
+/** A goal button that names a panel inside a screen, not the screen itself. */
+export type GoalIntent = 'openAwakening' | 'openJutsuLoadout';
+
+/**
+ * Run a goal button. With an intent it opens the named panel (and works when
+ * the player is already on that screen); without one it navigates as before.
+ */
+export function openGoal(navigate: (screen: Screen) => void, screen: Screen, intent?: GoalIntent): void {
+    if (intent === 'openAwakening') return openAwakeningStone(navigate);
+    if (intent === 'openJutsuLoadout') requestSection('profile.initialTab', 'jutsu');
+    navigate(screen);
+}
+
+function requestSection(key: string, section: string): void {
+    try { sessionStorage.setItem(key, section); } catch { /* the event below still opens a mounted screen */ }
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACTIVITY_SECTION_EVENT, {
+        detail: { key, section },
+    }));
+}
+
 export function readActivitySection<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
     try {
         const hint = sessionStorage.getItem(key);

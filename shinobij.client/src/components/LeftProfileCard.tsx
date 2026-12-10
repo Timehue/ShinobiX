@@ -61,6 +61,8 @@ type ProfileCardProps = {
     currentSector: number;
     currentBiome: Biome;
     setScreen: (s: Screen) => void;
+    /** The screen on show, so the Next Goal strip hides a "Go" to where the player already is. */
+    currentScreen?: Screen;
     activeTraining: ActiveTraining | null;
     activeJutsuTraining: ActiveJutsuTraining | null;
     onOpenDailyBriefing?: (opener: HTMLButtonElement) => void;
@@ -79,6 +81,7 @@ export const LeftProfileCard = memo(function LeftProfileCard({
     currentSector,
     currentBiome,
     setScreen,
+    currentScreen,
     activeTraining,
     activeJutsuTraining,
     storyActive,
@@ -110,6 +113,7 @@ export const LeftProfileCard = memo(function LeftProfileCard({
                 currentSector={currentSector}
                 currentBiome={currentBiome}
                 setScreen={setScreen}
+                currentScreen={currentScreen}
                 activeTraining={activeTraining}
                 activeJutsuTraining={activeJutsuTraining}
             />
@@ -128,6 +132,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
     currentSector,
     currentBiome,
     setScreen,
+    currentScreen,
     activeTraining,
     activeJutsuTraining,
     onOpenDailyBriefing = (opener) => window.dispatchEvent(new CustomEvent("shinobix:open-daily-briefing", { detail: opener })),
@@ -274,7 +279,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
             {/* "What's next" breadcrumb, tucked under the XP bar (desktop rail).
                 The full hub-top banner is CSS-hidden on desktop so this is the only
                 copy there; mobile (no left rail) still gets the hub-top banner. */}
-            <NextGoalPin character={character} navigate={setScreen} compact />
+            <NextGoalPin character={character} navigate={setScreen} currentScreen={currentScreen} compact />
 
             {/* Active training timers */}
             {(activeTraining ||

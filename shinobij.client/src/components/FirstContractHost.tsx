@@ -13,6 +13,7 @@ import { useBodyScrollLock } from '../lib/useBodyScrollLock';
 import { useSharedNow } from '../lib/use-shared-now';
 import { FirstContractRoutes } from './FirstContractRoutes';
 import { firstContractNextGoal } from '../lib/first-contract-next-goal';
+import { openGoal } from '../lib/activity-spine-navigation';
 import './first-contract.css';
 
 const SAFE_SCREENS: Screen[] = ['village', 'centralHub', 'logbook', 'missions', 'pets', 'profile', 'inventory', 'jutsuTraining', 'training', 'hospital', 'cafeteria'];
@@ -79,7 +80,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     const nextGoal = firstContractNextGoal(character, Boolean(activeTraining && activeTraining.endsAt > now));
     const preparation = route ? firstContractPreparation(character, route) : null;
     const journalTitle = laterDay ? 'Welcome back to the road.' : complete && !allRoutesComplete ? 'The next assignment is ready.' : complete ? 'Your field path is complete.' : route && !choosing ? copy!.title : 'Your legend starts here.';
-    const execute = async (action: AcademyNarrativeAction, destination?: Screen, activity?: FirstContractRoute) => {
+    const execute = async (action: AcademyNarrativeAction, destination?: Screen, activity?: FirstContractRoute, intent?: typeof nextGoal.intent) => {
         if (actionLock.current) return;
         actionLock.current = true; setBusy(true); setError('');
         try {
@@ -88,7 +89,9 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
             if (!onVersionedCharacter(result.character, result._saveVersion)) throw new Error('Your save changed while the journal was open. Please try again.');
             setChoosing(false);
             if (activity) { setOpen(false); openFirstContractActivity(result.character, activity, navigate); }
-            else if (destination) { setOpen(false); navigate(destination); }
+            // A goal can name a panel (the Awakening Stone on Central, the jutsu
+            // tab on Profile): open it, or a journal read there just closes.
+            else if (destination) { setOpen(false); openGoal(navigate, destination, intent); }
         } catch (reason) {
             if (mounted.current) setError(reason instanceof Error ? reason.message : 'Your journal could not be saved. Try again.');
         } finally { actionLock.current = false; if (mounted.current) setBusy(false); }
@@ -115,7 +118,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
             {laterDay ? <>
                 <p>Your first assignment is behind you. Decide what you want to improve today.</p><p className="fc-note">{trainingNote}</p>
                 <p><strong>Next goal: {nextGoal.title}</strong><br />{nextGoal.detail}</p>
-                <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen === 'training' ? 'missions' : 'training', nextGoal.screen === 'training' ? 'combat' : undefined); }}>{nextGoal.screen === 'training' ? 'Take a mission' : 'Check your training'}</button></div>
+                <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined, nextGoal.intent); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen === 'training' ? 'missions' : 'training', nextGoal.screen === 'training' ? 'combat' : undefined); }}>{nextGoal.screen === 'training' ? 'Take a mission' : 'Check your training'}</button></div>
             </> : complete && !allRoutesComplete ? <>
                 <p className="fc-success"><span aria-hidden="true">✓</span> Step {completedRoutes.length} of 3 complete: {copy?.title}.</p>
                 <p>That assignment is recorded. The next step is unlocked; finish it to continue the path.</p>
@@ -126,7 +129,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
                 {character.academyVow && <blockquote>“{academyVowDefinition(character.academyVow).quote}”<cite>Your answer to Shiranui</cite></blockquote>}
                 <p className="fc-note">{trainingNote}</p>
                 <p><strong>Next goal: {nextGoal.title}</strong><br />{nextGoal.detail}</p>
-                <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-acknowledge', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-acknowledge', undefined, route ?? 'combat'); }}>{copy?.next ?? 'Take another assignment'}</button></div>
+                <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-acknowledge', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined, nextGoal.intent); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-acknowledge', undefined, route ?? 'combat'); }}>{copy?.next ?? 'Take another assignment'}</button></div>
             </> : !route || choosing ? <>
                 <p className="fc-intro">{state.source === 'skip' ? 'Start the three-step field path. Complete each assignment to unlock the next; the refresher is here whenever you need it.' : 'Start with the first field assignment. Complete it to unlock the next step.'}</p>
                 <FirstContractRoutes onChoose={choose} busy={busy} hasCompanion={character.pets.length > 0} selected={route} completedRoutes={completedRoutes} />
