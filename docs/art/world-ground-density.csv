@@ -296,7 +296,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-144.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-192.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-192.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-216.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-220.webp",344,344,0,4,4,86,86
@@ -310,7 +310,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-260.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-264.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-268.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-272.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-272.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-288.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-296.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-300.webp",344,344,0,4,4,86,86
@@ -318,8 +318,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-308.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-312.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-316.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-320.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-64.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-320.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-64.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-80.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-88.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-112-96.webp",688,688,0,8,8,86,86
@@ -379,7 +379,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-120.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-136.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-144.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-144.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-224.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-228.webp",344,344,0,4,4,86,86
@@ -392,12 +392,12 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-260.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-264.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-268.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-272.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-272.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-288.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-304.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-308.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-312.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-320.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-320.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-64.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-72.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-128-80.webp",688,688,0,8,8,86,86
@@ -475,7 +475,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-304.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-308.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-312.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-48.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-48.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-64.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-72.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-144-80.webp",688,688,0,8,8,86,86
@@ -538,10 +538,10 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-156-300.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-156-304.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-156-308.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-128.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-144.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-176.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-128.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-144.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-16-176.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-104.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-112.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-120.webp",688,688,0,8,8,86,86
@@ -561,7 +561,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-272.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-288.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-304.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-32.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-32.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-48.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-56.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-160-64.webp",688,688,0,8,8,86,86
@@ -610,10 +610,10 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-112.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-120.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-128.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-144.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-176.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-192.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-144.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-176.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-192.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-224.webp",344,344,0,4,4,86,86
@@ -625,7 +625,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-248.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-252.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-256.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-32.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-32.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-48.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-56.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-176-64.webp",688,688,0,8,8,86,86
@@ -687,9 +687,9 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-252.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-256.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-264.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-272.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-288.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-304.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-272.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-288.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-304.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-192-96.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-196-224.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-196-228.webp",344,344,0,4,4,86,86
@@ -735,7 +735,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-204-188.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-204-248.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-204-252.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-128.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-144.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-160.webp",1376,1376,0,16,16,86,86
@@ -753,8 +753,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-288.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-296.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-304.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-320.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-336.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-320.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-208-336.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-212-248.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-212-252.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-216-240.webp",688,688,0,8,8,86,86
@@ -814,7 +814,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-236-300.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-236-312.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-236-316.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-240-240.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-240-240.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-240-256.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-240-264.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-240-272.webp",688,688,0,8,8,86,86
@@ -877,8 +877,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-252-316.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-252-328.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-252-332.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-176.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-176.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-192.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-208.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-256-224.webp",1376,1376,0,16,16,86,86
@@ -943,8 +943,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-268-324.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-268-328.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-268-332.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-128.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-144.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-128.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-144.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-160.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-168.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-176.webp",688,688,0,8,8,86,86
@@ -980,7 +980,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-332.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-336.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-344.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-352.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-272-352.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-276-248.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-276-252.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-276-256.webp",344,344,0,4,4,86,86
@@ -1042,7 +1042,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-284-292.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-284-328.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-284-332.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-144.webp",688,688,0,8,8,86,86
@@ -1050,8 +1050,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-160.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-168.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-176.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-192.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-208.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-192.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-208.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-224.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-232.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-236.webp",344,344,0,4,4,86,86
@@ -1077,9 +1077,9 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-340.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-344.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-352.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-64.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-80.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-96.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-64.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-80.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-288-96.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-292-232.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-292-236.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-292-256.webp",344,344,0,4,4,86,86
@@ -1164,8 +1164,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-152.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-192.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-192.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-304-224.webp",688,688,0,8,8,86,86
@@ -1260,7 +1260,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-316-324.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-316-80.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-316-84.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-128.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-152.webp",688,688,0,8,8,86,86
@@ -1268,14 +1268,14 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-168.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-176.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-184.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-192.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-32-192.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-152.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-192.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-192.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-224.webp",688,688,0,8,8,86,86
@@ -1296,10 +1296,10 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-320.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-324.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-328.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-336.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-336.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-64.webp",1376,1376,0,16,16,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-80.webp",1376,1376,0,16,16,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-96.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-320-96.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-324-240.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-324-244.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-324-280.webp",344,344,0,4,4,86,86
@@ -1346,12 +1346,12 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-152.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-160.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-176.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-176.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-192.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-200.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-216.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-224.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-224.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-240.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-248.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-256.webp",688,688,0,8,8,86,86
@@ -1369,7 +1369,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-316.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-320.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-328.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-336.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-336-336.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-340-272.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-340-276.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-340-280.webp",344,344,0,4,4,86,86
@@ -1400,7 +1400,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-344-312.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-344-320.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-344-328.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-128.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-128.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-152.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-160.webp",688,688,0,8,8,86,86
@@ -1411,12 +1411,12 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-200.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-216.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-224.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-256.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-272.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-288.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-304.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-320.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-224.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-256.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-272.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-288.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-304.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-352-320.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-360-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-360-152.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-360-160.webp",688,688,0,8,8,86,86
@@ -1430,22 +1430,22 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-360-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-364-168.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-364-172.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-144.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-144.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-160.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-168.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-176.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-184.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-192.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-200.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-208.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-368-208.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-160.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-168.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-176.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-184.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-192.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-376-200.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-384-176.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-384-192.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-384-176.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-384-192.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-40-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-40-152.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-40-160.webp",688,688,0,8,8,86,86
@@ -1458,7 +1458,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-44-172.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-44-176.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-44-180.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-48-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-48-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-48-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-48-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-48-144.webp",688,688,0,8,8,86,86
@@ -1482,7 +1482,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-56-200.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-60-176.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-60-180.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-144.webp",688,688,0,8,8,86,86
@@ -1498,9 +1498,9 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-204.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-208.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-216.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-272.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-288.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-304.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-272.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-288.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-64-304.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-68-184.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-68-188.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-68-192.webp",344,344,0,4,4,86,86
@@ -1522,13 +1522,13 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-72-216.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-76-200.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-76-204.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-152.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-160.webp",576,576,0,16,16,36,36
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-176.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-160.webp",896,896,0,16,16,56,56
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-176.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-192.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-200.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-80-204.webp",344,344,0,4,4,86,86
@@ -1607,12 +1607,12 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-92-284.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-92-288.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-92-292.webp",344,344,0,4,4,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-112.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-112.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-128.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-136.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-144.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-152.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-176.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-176.webp",896,896,0,16,16,56,56
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-192.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-200.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-204.webp",344,344,0,4,4,86,86
@@ -1634,7 +1634,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-300.webp",344,344,0,4,4,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-304.webp",688,688,0,8,8,86,86
 "Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-312.webp",688,688,0,8,8,86,86
-"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-320.webp",576,576,0,16,16,36,36
+"Coast","border sheet","","","","","/coast-map/saltstair-landing/approaches/saltstair-96-320.webp",896,896,0,16,16,56,56
 "Coast","floor",101,"","","","/coast-map/s101.webp",1024,1024,0,12,12,85.333,85.333
 "Coast","floor",102,"","","","/coast-map/s102.webp",1024,1024,0,12,12,85.333,85.333
 "Coast","floor",103,"","","","/coast-map/s103.webp",1024,1024,0,12,12,85.333,85.333
@@ -1687,36 +1687,36 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Coast","floor",149,"","","","/coast-map/s149.webp",1024,1024,0,12,12,85.333,85.333
 "Coast","floor",150,"","","","/coast-map/s150.webp",1024,1024,0,12,12,85.333,85.333
 "Mainland","floor",1,"Harbor Gates","","","/sector-map/harbor-gates/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",1,"Harbor Gates",8,"Canal Heart","/sector-map/harbor-gates/from-8.avif",773,998,4,17,22,45,45
-"Mainland","crossing",1,"Harbor Gates",8,"Canal Heart","/sector-map/harbor-gates/toward-8.avif",773,1178,4,17,26,45,45
+"Mainland","crossing","1","Harbor Gates","8","Canal Heart","/sector-map/harbor-gates/from-8.avif",960,1240,4,17,22,56,56
+"Mainland","crossing","1","Harbor Gates","8","Canal Heart","/sector-map/harbor-gates/toward-8.avif",960,1464,4,17,26,56,56
 "Mainland","floor",2,"North Docks","","","/sector-map/north-docks/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",2,"North Docks",3,"Upper Terraces","/sector-map/north-docks/from-3.avif",998,413,4,22,9,45,45
-"Mainland","crossing",2,"North Docks",3,"Upper Terraces","/sector-map/north-docks/toward-3.avif",998,728,4,22,16,45,45
+"Mainland","crossing","2","North Docks","3","Upper Terraces","/sector-map/north-docks/from-3.avif",1240,512,4,22,9,56,56
+"Mainland","crossing","2","North Docks","3","Upper Terraces","/sector-map/north-docks/toward-3.avif",1240,904,4,22,16,56,56
 "Mainland","crossing",2,"North Docks",62,"Greycliff Landing","/sector-map/north-docks/crossing-62-3.avif",1032,1032,4,16,16,64,64
 "Mainland","crossing",2,"North Docks",62,"Greycliff Landing","/sector-map/north-docks/from-62.avif",1224,1032,4,19,16,64,64
 "Mainland","crossing",2,"North Docks",62,"Greycliff Landing","/sector-map/north-docks/toward-62.avif",1032,1032,4,16,16,64,64
 "Mainland","floor",3,"Upper Terraces","","","/sector-map/upper-terraces/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",3,"Upper Terraces",4,"Clocktower Hill","/sector-map/upper-terraces/from-4.avif",863,953,4,19,21,45,45
-"Mainland","crossing",3,"Upper Terraces",4,"Clocktower Hill","/sector-map/upper-terraces/toward-4.avif",503,953,4,11,21,45,45
+"Mainland","crossing","3","Upper Terraces","4","Clocktower Hill","/sector-map/upper-terraces/from-4.avif",1072,1184,4,19,21,56,56
+"Mainland","crossing","3","Upper Terraces","4","Clocktower Hill","/sector-map/upper-terraces/toward-4.avif",624,1184,4,11,21,56,56
 "Mainland","floor",4,"Clocktower Hill","","","/sector-map/clocktower-hill/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",4,"Clocktower Hill",40,"Goatstone Terraces","/sector-map/clocktower-hill/from-40.avif",1976,440,4,41,9,48,48
 "Mainland","crossing",4,"Clocktower Hill",40,"Goatstone Terraces","/sector-map/clocktower-hill/toward-40.avif",1976,1784,4,41,37,48,48
 "Mainland","floor",5,"Reedmarsh Boardwalk","","","/sector-map/reedmarsh-boardwalk/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",5,"Reedmarsh Boardwalk",6,"Eastern Stilts","/sector-map/reedmarsh-boardwalk/from-6.avif",593,773,4,13,17,45,45
-"Mainland","crossing",5,"Reedmarsh Boardwalk",6,"Eastern Stilts","/sector-map/reedmarsh-boardwalk/toward-6.avif",773,773,4,17,17,45,45
+"Mainland","crossing","5","Reedmarsh Boardwalk","6","Eastern Stilts","/sector-map/reedmarsh-boardwalk/from-6.avif",736,960,4,13,17,56,56
+"Mainland","crossing","5","Reedmarsh Boardwalk","6","Eastern Stilts","/sector-map/reedmarsh-boardwalk/toward-6.avif",960,960,4,17,17,56,56
 "Mainland","floor",6,"Eastern Stilts","","","/sector-map/eastern-stilts/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",6,"Eastern Stilts",8,"Canal Heart","/sector-map/eastern-stilts/from-8.avif",593,773,4,13,17,45,45
-"Mainland","crossing",6,"Eastern Stilts",8,"Canal Heart","/sector-map/eastern-stilts/toward-8.avif",773,773,4,17,17,45,45
+"Mainland","crossing","6","Eastern Stilts","8","Canal Heart","/sector-map/eastern-stilts/from-8.avif",736,960,4,13,17,56,56
+"Mainland","crossing","6","Eastern Stilts","8","Canal Heart","/sector-map/eastern-stilts/toward-8.avif",960,960,4,17,17,56,56
 "Mainland","floor",7,"Western Piers","","","/sector-map/western-piers/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",7,"Western Piers",1,"Harbor Gates","/sector-map/western-piers/from-1.avif",1718,458,4,38,10,45,45
-"Mainland","crossing",7,"Western Piers",1,"Harbor Gates","/sector-map/western-piers/toward-1.avif",1718,1493,4,38,33,45,45
+"Mainland","crossing","7","Western Piers","1","Harbor Gates","/sector-map/western-piers/from-1.avif",2136,568,4,38,10,56,56
+"Mainland","crossing","7","Western Piers","1","Harbor Gates","/sector-map/western-piers/toward-1.avif",2136,1856,4,38,33,56,56
 "Mainland","crossing",7,"Western Piers",8,"Canal Heart","/sector-map/western-piers/from-8.avif",476,1516,4,9,29,52,52
 "Mainland","crossing",7,"Western Piers",8,"Canal Heart","/sector-map/western-piers/toward-8.avif",1308,1516,4,25,29,52,52
 "Mainland","floor",8,"Canal Heart","","","/sector-map/canal-heart/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",8,"Canal Heart",2,"North Docks","/sector-map/canal-heart/from-2.avif",1152,1360,4,22,26,52,52
 "Mainland","crossing",8,"Canal Heart",2,"North Docks","/sector-map/canal-heart/toward-2.avif",580,1360,4,11,26,52,52
-"Mainland","crossing",8,"Canal Heart",3,"Upper Terraces","/sector-map/canal-heart/from-3.avif",593,863,4,13,19,45,45
-"Mainland","crossing",8,"Canal Heart",3,"Upper Terraces","/sector-map/canal-heart/toward-3.avif",593,863,4,13,19,45,45
+"Mainland","crossing","8","Canal Heart","3","Upper Terraces","/sector-map/canal-heart/from-3.avif",736,1072,4,13,19,56,56
+"Mainland","crossing","8","Canal Heart","3","Upper Terraces","/sector-map/canal-heart/toward-3.avif",736,1072,4,13,19,56,56
 "Mainland","floor",9,"Ashen Leaf Gates","","","/sector-map/ashen-leaf-gates/gate-ground.avif",1210,1100,0,22,20,55,55
 "Mainland","crossing",9,"Ashen Leaf Gates",10,"Cliffside Deepwood","/sector-map/ashen-leaf-gates/cliffside-way.avif",968,1328,4,16,22,60,60
 "Mainland","crossing",9,"Ashen Leaf Gates",10,"Cliffside Deepwood","/sector-map/ashen-leaf-gates/salt-bend.avif",968,1208,4,16,20,60,60
@@ -1743,7 +1743,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Mainland","crossing",14,"Gorgeview Plateau",15,"Heartwood Shrine","/sector-map/gorgeview-plateau/heartwood-road.avif",1448,788,4,24,13,60,60
 "Mainland","crossing",14,"Gorgeview Plateau",15,"Heartwood Shrine","/sector-map/gorgeview-plateau/shelf-road.avif",248,788,4,4,13,60,60
 "Mainland","crossing",14,"Gorgeview Plateau",15,"Heartwood Shrine","/sector-map/gorgeview-plateau/woodland-elbow.avif",668,608,4,11,10,60,60
-"Mainland","floor",15,"Heartwood Shrine","","","/sector-map/heartwood/pilgrim-grove-v4.avif",1024,1024,0,24,24,42.667,42.667
+"Mainland","floor","15","Heartwood Shrine","","","/sector-map/heartwood/pilgrim-grove-v4.avif",1254,1254,0,24,24,52.25,52.25
 "Mainland","ground detail",15,"Heartwood Shrine","","","/sector-map/heartwood/pilgrim-road-wear.avif",1856,1856,0,24,24,77.333,77.333
 "Mainland","ground detail",15,"Heartwood Shrine","","","/sector-map/heartwood/pilgrim-woodland-edge.avif",2902,2902,0,34,34,85.353,85.353
 "Mainland","floor",16,"Fern Terraces","","","/sector-map/fern-terraces/terrace-ground.avif",1200,1200,0,20,20,60,60
@@ -1876,7 +1876,7 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Mainland","crossing",39,"Falls Overlook",38,"Great Bridge Gorge","/sector-map/falls-overlook/toward-38.avif",1408,848,4,25,15,56,56
 "Mainland","floor",40,"Goatstone Terraces","","","/sector-map/goatstone-terraces/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",40,"Goatstone Terraces",39,"Falls Overlook","/sector-map/goatstone-terraces/from-39.avif",512,1632,4,9,29,56,56
-"Mainland","crossing",40,"Goatstone Terraces",39,"Falls Overlook","/sector-map/goatstone-terraces/spring-gully.webp",336,546,0,8,13,42,42
+"Mainland","crossing","40","Goatstone Terraces","39","Falls Overlook","/sector-map/goatstone-terraces/spring-gully.webp",448,728,0,8,13,56,56
 "Mainland","crossing",40,"Goatstone Terraces",39,"Falls Overlook","/sector-map/goatstone-terraces/toward-39.avif",1408,1632,4,25,29,56,56
 "Mainland","crossing",40,"Goatstone Terraces",61,"Westfurrow Fields","/sector-map/goatstone-terraces/from-61.avif",1968,1856,4,35,33,56,56
 "Mainland","crossing",40,"Goatstone Terraces",61,"Westfurrow Fields","/sector-map/goatstone-terraces/toward-61.avif",848,1856,4,15,33,56,56
@@ -1885,76 +1885,76 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Mainland","crossing",41,"Milestone Vale",40,"Goatstone Terraces","/sector-map/milestone-vale/from-40.avif",1608,328,4,25,5,64,64
 "Mainland","crossing",41,"Milestone Vale",40,"Goatstone Terraces","/sector-map/milestone-vale/toward-40.avif",1672,1032,4,26,16,64,64
 "Mainland","floor",42,"Teahouse Fields","","","/sector-map/teahouse-fields/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",42,"Teahouse Fields",41,"Milestone Vale","/sector-map/teahouse-fields/from-41.avif",1358,593,4,30,13,45,45
-"Mainland","crossing",42,"Teahouse Fields",41,"Milestone Vale","/sector-map/teahouse-fields/toward-41.avif",1358,1268,4,30,28,45,45
+"Mainland","crossing","42","Teahouse Fields","41","Milestone Vale","/sector-map/teahouse-fields/from-41.avif",1688,736,4,30,13,56,56
+"Mainland","crossing","42","Teahouse Fields","41","Milestone Vale","/sector-map/teahouse-fields/toward-41.avif",1688,1576,4,30,28,56,56
 "Mainland","floor",43,"Windmill Fields","","","/sector-map/windmill-fields/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",43,"Windmill Fields",49,"South Terraces","/sector-map/windmill-fields/from-49.avif",863,773,4,19,17,45,45
-"Mainland","crossing",43,"Windmill Fields",49,"South Terraces","/sector-map/windmill-fields/toward-49.avif",1043,773,4,23,17,45,45
-"Mainland","crossing",43,"Windmill Fields",51,"East Ring Road","/sector-map/windmill-fields/from-51.avif",323,1718,4,7,38,45,45
-"Mainland","crossing",43,"Windmill Fields",51,"East Ring Road","/sector-map/windmill-fields/toward-51.avif",1358,1718,4,30,38,45,45
+"Mainland","crossing","43","Windmill Fields","49","South Terraces","/sector-map/windmill-fields/from-49.avif",1072,960,4,19,17,56,56
+"Mainland","crossing","43","Windmill Fields","49","South Terraces","/sector-map/windmill-fields/toward-49.avif",1296,960,4,23,17,56,56
+"Mainland","crossing","43","Windmill Fields","51","East Ring Road","/sector-map/windmill-fields/from-51.avif",400,2136,4,7,38,56,56
+"Mainland","crossing","43","Windmill Fields","51","East Ring Road","/sector-map/windmill-fields/toward-51.avif",1688,2136,4,30,38,56,56
 "Mainland","floor",44,"Watchruin Ridge","","","/sector-map/watchruin/ridge-ground.avif",1440,1440,0,20,20,72,72
 "Mainland","floor",45,"Southern Crossroads","","","/sector-map/southern-crossroads/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",45,"Southern Crossroads",42,"Teahouse Fields","/sector-map/southern-crossroads/from-42.avif",773,953,4,17,21,45,45
-"Mainland","crossing",45,"Southern Crossroads",42,"Teahouse Fields","/sector-map/southern-crossroads/toward-42.avif",773,773,4,17,17,45,45
+"Mainland","crossing","45","Southern Crossroads","42","Teahouse Fields","/sector-map/southern-crossroads/from-42.avif",960,1184,4,17,21,56,56
+"Mainland","crossing","45","Southern Crossroads","42","Teahouse Fields","/sector-map/southern-crossroads/toward-42.avif",960,960,4,17,17,56,56
 "Mainland","floor",46,"North Gate Plaza","","","/sector-map/north-gate-plaza/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",46,"North Gate Plaza",47,"West Gardens","/sector-map/north-gate-plaza/from-47.avif",1538,413,4,34,9,45,45
-"Mainland","crossing",46,"North Gate Plaza",47,"West Gardens","/sector-map/north-gate-plaza/toward-47.avif",1538,1268,4,34,28,45,45
+"Mainland","crossing","46","North Gate Plaza","47","West Gardens","/sector-map/north-gate-plaza/from-47.avif",1912,512,4,34,9,56,56
+"Mainland","crossing","46","North Gate Plaza","47","West Gardens","/sector-map/north-gate-plaza/toward-47.avif",1912,1576,4,34,28,56,56
 "Mainland","floor",47,"West Gardens","","","/sector-map/west-gardens/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",47,"West Gardens",39,"Falls Overlook","/sector-map/west-gardens/from-39.avif",440,1400,4,9,29,48,48
 "Mainland","crossing",47,"West Gardens",39,"Falls Overlook","/sector-map/west-gardens/toward-39.avif",1208,1400,4,25,29,48,48
 "Mainland","floor",48,"Walled Garden","","","/sector-map/walled-garden/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",48,"Walled Garden",47,"West Gardens","/sector-map/walled-garden/from-47.avif",1178,1538,4,26,34,45,45
-"Mainland","crossing",48,"Walled Garden",47,"West Gardens","/sector-map/walled-garden/toward-47.avif",323,1538,4,7,34,45,45
+"Mainland","crossing","48","Walled Garden","47","West Gardens","/sector-map/walled-garden/from-47.avif",1464,1912,4,26,34,56,56
+"Mainland","crossing","48","Walled Garden","47","West Gardens","/sector-map/walled-garden/toward-47.avif",400,1912,4,7,34,56,56
 "Mainland","floor",49,"South Terraces","","","/sector-map/south-terraces/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",49,"South Terraces",48,"Walled Garden","/sector-map/south-terraces/from-48.avif",503,1133,4,11,25,45,45
-"Mainland","crossing",49,"South Terraces",48,"Walled Garden","/sector-map/south-terraces/toward-48.avif",1043,1133,4,23,25,45,45
-"Mainland","crossing",49,"South Terraces",50,"Grand Esplanade","/sector-map/south-terraces/from-50.avif",1358,1178,4,30,26,45,45
-"Mainland","crossing",49,"South Terraces",50,"Grand Esplanade","/sector-map/south-terraces/toward-50.avif",1358,503,4,30,11,45,45
+"Mainland","crossing","49","South Terraces","48","Walled Garden","/sector-map/south-terraces/from-48.avif",624,1408,4,11,25,56,56
+"Mainland","crossing","49","South Terraces","48","Walled Garden","/sector-map/south-terraces/toward-48.avif",1296,1408,4,23,25,56,56
+"Mainland","crossing","49","South Terraces","50","Grand Esplanade","/sector-map/south-terraces/from-50.avif",1688,1464,4,30,26,56,56
+"Mainland","crossing","49","South Terraces","50","Grand Esplanade","/sector-map/south-terraces/toward-50.avif",1688,624,4,30,11,56,56
 "Mainland","floor",50,"Grand Esplanade","","","/sector-map/grand-esplanade/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",50,"Grand Esplanade",42,"Teahouse Fields","/sector-map/grand-esplanade/from-42.avif",1358,1178,4,30,26,45,45
-"Mainland","crossing",50,"Grand Esplanade",42,"Teahouse Fields","/sector-map/grand-esplanade/toward-42.avif",1358,503,4,30,11,45,45
-"Mainland","crossing",50,"Grand Esplanade",48,"Walled Garden","/sector-map/grand-esplanade/from-48.avif",773,953,4,17,21,45,45
-"Mainland","crossing",50,"Grand Esplanade",48,"Walled Garden","/sector-map/grand-esplanade/toward-48.avif",773,773,4,17,17,45,45
+"Mainland","crossing","50","Grand Esplanade","42","Teahouse Fields","/sector-map/grand-esplanade/from-42.avif",1688,1464,4,30,26,56,56
+"Mainland","crossing","50","Grand Esplanade","42","Teahouse Fields","/sector-map/grand-esplanade/toward-42.avif",1688,792,4,30,14,56,56
+"Mainland","crossing","50","Grand Esplanade","48","Walled Garden","/sector-map/grand-esplanade/from-48.avif",960,1184,4,17,21,56,56
+"Mainland","crossing","50","Grand Esplanade","48","Walled Garden","/sector-map/grand-esplanade/toward-48.avif",960,960,4,17,17,56,56
 "Mainland","floor",51,"East Ring Road","","","/sector-map/east-ring-road/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",51,"East Ring Road",44,"Watchruin Ridge","/sector-map/east-ring-road/crossing-44-1.avif",1032,1032,4,16,16,64,64
-"Mainland","crossing",51,"East Ring Road",46,"North Gate Plaza","/sector-map/east-ring-road/from-46.avif",1718,593,4,38,13,45,45
-"Mainland","crossing",51,"East Ring Road",46,"North Gate Plaza","/sector-map/east-ring-road/toward-46.avif",1718,1628,4,38,36,45,45
-"Mainland","crossing",51,"East Ring Road",49,"South Terraces","/sector-map/east-ring-road/from-49.avif",1313,413,4,29,9,45,45
-"Mainland","crossing",51,"East Ring Road",49,"South Terraces","/sector-map/east-ring-road/toward-49.avif",1313,1133,4,29,25,45,45
+"Mainland","crossing","51","East Ring Road","46","North Gate Plaza","/sector-map/east-ring-road/from-46.avif",2136,736,4,38,13,56,56
+"Mainland","crossing","51","East Ring Road","46","North Gate Plaza","/sector-map/east-ring-road/toward-46.avif",2136,2024,4,38,36,56,56
+"Mainland","crossing","51","East Ring Road","49","South Terraces","/sector-map/east-ring-road/from-49.avif",1632,512,4,29,9,56,56
+"Mainland","crossing","51","East Ring Road","49","South Terraces","/sector-map/east-ring-road/toward-49.avif",1632,1408,4,29,25,56,56
 "Mainland","floor",52,"Festival Grounds","","","/sector-map/festival-grounds/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",52,"Festival Grounds",56,"Lantern Approach","/sector-map/festival-grounds/from-56.avif",554,1394,4,13,33,42,42
-"Mainland","crossing",52,"Festival Grounds",56,"Lantern Approach","/sector-map/festival-grounds/toward-56.avif",554,1394,4,13,33,42,42
+"Mainland","crossing","52","Festival Grounds","56","Lantern Approach","/sector-map/festival-grounds/from-56.avif",736,1856,4,13,33,56,56
+"Mainland","crossing","52","Festival Grounds","56","Lantern Approach","/sector-map/festival-grounds/toward-56.avif",736,1856,4,13,33,56,56
 "Mainland","crossing",52,"Festival Grounds",57,"Hollow Temple","/sector-map/festival-grounds/crossing-57-3.avif",648,840,4,10,13,64,64
 "Mainland","crossing",52,"Festival Grounds",57,"Hollow Temple","/sector-map/festival-grounds/from-57.avif",1736,904,4,27,14,64,64
-"Mainland","crossing",52,"Festival Grounds",57,"Hollow Temple","/sector-map/festival-grounds/temple-lane.avif",554,2402,4,13,57,42,42
+"Mainland","crossing","52","Festival Grounds","57","Hollow Temple","/sector-map/festival-grounds/temple-lane.avif",736,3200,4,13,57,56,56
 "Mainland","crossing",52,"Festival Grounds",57,"Hollow Temple","/sector-map/festival-grounds/toward-57.avif",1032,1032,4,16,16,64,64
 "Mainland","floor",53,"Boardwalk Scrub","","","/sector-map/boardwalk-scrub/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",53,"Boardwalk Scrub",5,"Reedmarsh Boardwalk","/sector-map/boardwalk-scrub/crossing-5-3.avif",1032,1032,4,16,16,64,64
 "Mainland","crossing",53,"Boardwalk Scrub",5,"Reedmarsh Boardwalk","/sector-map/boardwalk-scrub/crossing-5-4.avif",1032,968,4,16,15,64,64
 "Mainland","crossing",53,"Boardwalk Scrub",5,"Reedmarsh Boardwalk","/sector-map/boardwalk-scrub/from-5.avif",1224,264,4,19,4,64,64
 "Mainland","crossing",53,"Boardwalk Scrub",5,"Reedmarsh Boardwalk","/sector-map/boardwalk-scrub/toward-5.avif",1160,776,4,18,12,64,64
-"Mainland","crossing",53,"Boardwalk Scrub",45,"Southern Crossroads","/sector-map/boardwalk-scrub/from-45.avif",503,1673,4,11,37,45,45
-"Mainland","crossing",53,"Boardwalk Scrub",45,"Southern Crossroads","/sector-map/boardwalk-scrub/toward-45.avif",1583,1673,4,35,37,45,45
+"Mainland","crossing","53","Boardwalk Scrub","45","Southern Crossroads","/sector-map/boardwalk-scrub/from-45.avif",624,2080,4,11,37,56,56
+"Mainland","crossing","53","Boardwalk Scrub","45","Southern Crossroads","/sector-map/boardwalk-scrub/toward-45.avif",1968,2080,4,35,37,56,56
 "Mainland","floor",55,"Waymarker Road","","","/sector-map/waymarker-road/ground.avif",1008,1008,0,18,18,56,56
 "Mainland","crossing",55,"Waymarker Road",43,"Windmill Fields","/sector-map/waymarker-road/crossing-43-3.avif",1032,1160,4,16,18,64,64
 "Mainland","crossing",55,"Waymarker Road",43,"Windmill Fields","/sector-map/waymarker-road/from-43.avif",1032,1288,4,16,20,64,64
 "Mainland","crossing",55,"Waymarker Road",43,"Windmill Fields","/sector-map/waymarker-road/toward-43.avif",840,1032,4,13,16,64,64
-"Mainland","crossing",55,"Waymarker Road",50,"Grand Esplanade","/sector-map/waymarker-road/from-50.avif",953,773,4,21,17,45,45
-"Mainland","crossing",55,"Waymarker Road",50,"Grand Esplanade","/sector-map/waymarker-road/toward-50.avif",773,773,4,17,17,45,45
+"Mainland","crossing","55","Waymarker Road","50","Grand Esplanade","/sector-map/waymarker-road/from-50.avif",1184,960,4,21,17,56,56
+"Mainland","crossing","55","Waymarker Road","50","Grand Esplanade","/sector-map/waymarker-road/toward-50.avif",960,960,4,17,17,56,56
 "Mainland","floor",56,"Lantern Approach","","","/sector-map/lantern-approach/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",56,"Lantern Approach",57,"Hollow Temple","/sector-map/lantern-approach/from-57.avif",503,1673,4,11,37,45,45
-"Mainland","crossing",56,"Lantern Approach",57,"Hollow Temple","/sector-map/lantern-approach/toward-57.avif",1898,1673,4,42,37,45,45
+"Mainland","crossing","56","Lantern Approach","57","Hollow Temple","/sector-map/lantern-approach/from-57.avif",624,2080,4,11,37,56,56
+"Mainland","crossing","56","Lantern Approach","57","Hollow Temple","/sector-map/lantern-approach/toward-57.avif",2360,2080,4,42,37,56,56
 "Mainland","approach underlay",56,"Lantern Approach",57,"Hollow Temple","/sector-map/world-terrain/hollow-temple-crossing.webp",1024,1024,0,12,12,85.333,85.333
 "Mainland","floor",57,"Hollow Temple","","","/sector-map/hollow-temple/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",57,"Hollow Temple",55,"Waymarker Road","/sector-map/hollow-temple/from-55.avif",863,773,4,19,17,45,45
-"Mainland","crossing",57,"Hollow Temple",55,"Waymarker Road","/sector-map/hollow-temple/toward-55.avif",683,773,4,15,17,45,45
+"Mainland","crossing","57","Hollow Temple","55","Waymarker Road","/sector-map/hollow-temple/from-55.avif",1072,960,4,19,17,56,56
+"Mainland","crossing","57","Hollow Temple","55","Waymarker Road","/sector-map/hollow-temple/toward-55.avif",848,960,4,15,17,56,56
 "Mainland","floor",58,"Cinder Foothills","","","/sector-map/cinder-foothills/battle-ground.avif",1620,1440,0,22.5,20,72,72
 "Mainland","floor",59,"Northroad Saddle","","","/sector-map/northroad-saddle/ground.avif",1288,1008,0,23,18,56,56
 "Mainland","crossing",59,"Northroad Saddle",35,"Glacier Bridge","/sector-map/northroad-saddle/from-35-1.avif",568,848,4,10,15,56,56
 "Mainland","crossing",59,"Northroad Saddle",35,"Glacier Bridge","/sector-map/northroad-saddle/from-35-2.avif",848,848,4,15,15,56,56
 "Mainland","crossing",59,"Northroad Saddle",35,"Glacier Bridge","/sector-map/northroad-saddle/toward-35-1.avif",456,1296,4,8,23,56,56
 "Mainland","crossing",59,"Northroad Saddle",35,"Glacier Bridge","/sector-map/northroad-saddle/toward-35-2.avif",848,1296,4,15,23,56,56
-"Mainland","crossing",59,"Northroad Saddle",58,"Cinder Foothills","/sector-map/northroad-saddle/from-58-1.avif",944,892,4,18,17,52,52
+"Mainland","crossing","59","Northroad Saddle","58","Cinder Foothills","/sector-map/northroad-saddle/from-58-1.avif",1152,892,4,22,17,52,52
 "Mainland","crossing",59,"Northroad Saddle",58,"Cinder Foothills","/sector-map/northroad-saddle/from-58-2.avif",1516,892,4,29,17,52,52
 "Mainland","crossing",59,"Northroad Saddle",58,"Cinder Foothills","/sector-map/northroad-saddle/toward-58-1.avif",1152,1204,4,22,23,52,52
 "Mainland","crossing",59,"Northroad Saddle",58,"Cinder Foothills","/sector-map/northroad-saddle/toward-58-2.avif",944,1256,4,18,24,52,52
@@ -1974,8 +1974,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Mainland","crossing",63,"Tallgrass Bend",52,"Festival Grounds","/sector-map/tallgrass-bend/from-52.avif",1632,1632,4,29,29,56,56
 "Mainland","crossing",63,"Tallgrass Bend",52,"Festival Grounds","/sector-map/tallgrass-bend/toward-52.avif",736,1632,4,13,29,56,56
 "Mainland","floor",64,"Lantern Vigil","","","/sector-map/lantern-vigil/ground.avif",1008,1008,0,18,18,56,56
-"Mainland","crossing",64,"Lantern Vigil",56,"Lantern Approach","/sector-map/lantern-vigil/from-56.avif",503,1133,4,11,25,45,45
-"Mainland","crossing",64,"Lantern Vigil",56,"Lantern Approach","/sector-map/lantern-vigil/toward-56.avif",1043,1133,4,23,25,45,45
+"Mainland","crossing","64","Lantern Vigil","56","Lantern Approach","/sector-map/lantern-vigil/from-56.avif",624,1408,4,11,25,56,56
+"Mainland","crossing","64","Lantern Vigil","56","Lantern Approach","/sector-map/lantern-vigil/toward-56.avif",1296,1408,4,23,25,56,56
 "Mainland","floor",65,"Eastwind Cirque","","","/sector-map/eastwind-cirque/ground.avif",1344,1344,0,24,24,56,56
 "Mainland","crossing",65,"Eastwind Cirque",27,"Far Glacier Shelf","/sector-map/eastwind-cirque/from-27-1.avif",658,358,4,13,7,50,50
 "Mainland","crossing",65,"Eastwind Cirque",27,"Far Glacier Shelf","/sector-map/eastwind-cirque/from-27-2.avif",508,858,4,10,17,50,50
@@ -2025,3 +2025,8 @@ Region,Layer,Painting sector,Sector name,Neighbour,Neighbour name,Asset,Image wi
 "Mainland","crossing",74,"Slagwater Crossing",66,"Emberspine Ridge","/sector-map/slagwater-crossing/toward-66.avif",708,658,4,14,13,50,50
 "Mainland","crossing",74,"Slagwater Crossing",71,"Ashfall Barracks","/sector-map/slagwater-crossing/from-71.avif",658,808,4,13,16,50,50
 "Mainland","crossing",74,"Slagwater Crossing",71,"Ashfall Barracks","/sector-map/slagwater-crossing/toward-71.avif",858,608,4,17,12,50,50
+"Mainland","crossing","59","Northroad Saddle","58","Cinder Foothills","/sector-map/northroad-saddle/cinder-upland.avif",1408,960,0,22,15,64,64
+"Mainland","crossing","1","Harbor Gates","8","Canal Heart","/sector-map/harbor-gates/harbor-heath.avif",1624,1624,0,28,28,58,58
+"Mainland","crossing","34","Icefall Cliffs","44","Watchruin Ridge","/sector-map/icefall-cliffs/icefall-thaw.avif",1408,960,0,22,15,64,64
+"Mainland","crossing","7","Western Piers","8","Canal Heart","/sector-map/western-piers/quay-heath.avif",1408,960,0,22,15,64,64
+"Mainland","crossing","8","Canal Heart","3","Upper Terraces","/sector-map/canal-heart/canal-verge.avif",1408,960,0,22,15,64,64

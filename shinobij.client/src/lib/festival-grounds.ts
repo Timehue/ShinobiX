@@ -43,13 +43,13 @@ export const festivalGrounds: DistrictPainting = {
     borders: [
         {neighbor: 56, neighborOffset: [0, -64],
             slices: [
-                {source: land + 'from-56.avif?v=a2fd8859', rect: [-1, -59, 13, 33], gutter: 4},
-                {source: land + 'toward-56.avif?v=60775390', rect: [-1, -26, 13, 33], gutter: 4},
+                {source: land + 'from-56.avif?v=e523e225', rect: [-1, -59, 13, 33], gutter: 4},
+                {source: land + 'toward-56.avif?v=6984e918', rect: [-1, -26, 13, 33], gutter: 4},
             ],
         },
         {neighbor: 57, neighborOffset: [40, -108],
             slices: [
-                {source: land + 'temple-lane.avif?v=ea27d037', rect: [41, -103, 13, 57], gutter: 4},
+                {source: land + 'temple-lane.avif?v=b70aed22', rect: [41, -103, 13, 57], gutter: 4},
                 {source: land + 'from-57.avif?v=4cdb2a1d', rect: [1, -46, 27, 14], gutter: 4},
                 {source: land + 'toward-57.avif?v=1c3c2aba', rect: [28, -48, 16, 16], gutter: 4},
                 {source: land + 'crossing-57-3.avif?v=86c8f030', rect: [44, -46, 10, 13], gutter: 4},

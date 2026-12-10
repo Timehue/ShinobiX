@@ -24,7 +24,7 @@ export const ashbrookHills: DistrictPainting = {
     borders: [
         {neighbor: 58, neighborOffset: [-72, 8],
             slices: [
-                {source: land + 'from-58-1.avif?v=52ba0ecd', rect: [-67, -2, 17, 21], gutter: 4},
+                {source: land + 'from-58-1.avif?v=4990a9b9', rect: [-67, -2, 17, 21], gutter: 4},
                 {source: land + 'from-58-2.avif?v=b1164c33', rect: [-52, -2, 19, 14], gutter: 4},
                 {source: land + 'toward-58-1.avif?v=2699a29a', rect: [-35, -2, 22, 14], gutter: 4},
                 {source: land + 'toward-58-2.avif?v=9ecf511f', rect: [-15, -2, 11, 14], gutter: 4},

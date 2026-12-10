@@ -2,7 +2,7 @@
 export type PaintedRoof = readonly [center: number, top: number, base: number, width: number];
 export const paintedPlaceRoofs: Readonly<Partial<Record<number, Readonly<Record<string, PaintedRoof>>>>> = {
     1: {
-        'village': [6.72, 5.74, 8.07, 2.48],
+        'village': [6.49, 6.38, 7.91, 2.66],
     },
     2: {
         'stronghold': [4.19, 5.3, 7.7, 2.65],
@@ -81,7 +81,7 @@ export const paintedPlaceRoofs: Readonly<Partial<Record<number, Readonly<Record<
         'stronghold': [8.95, 6.95, 9.93, 2.74],
     },
     26: {
-        'village': [6.3, 5.61, 7.91, 3.3],
+        'village': [6.46, 5.28, 7.72, 3.74],
     },
     27: {
         'stronghold': [8.77, 0.51, 4.08, 2.88],
@@ -138,7 +138,7 @@ export const paintedPlaceRoofs: Readonly<Partial<Record<number, Readonly<Record<
         'grey-landing-memorial': [7.55, 6.72, 8.86, 2.2],
     },
     67: {
-        'village': [6.5, 7.26, 8.48, 2.4],
+        'village': [6.48, 7.10, 8.48, 2.4],
     },
     68: {
         'stronghold': [2.88, 5.88, 7.86, 2.82],
@@ -164,7 +164,7 @@ export const paintedPlaceRoofs: Readonly<Partial<Record<number, Readonly<Record<
 };
 
 /** The visitor sees the arch when the taller village roof is above the camera. */
-export const villageGateLintels: Readonly<Partial<Record<number, number>>> = {1: 6.97, 9: 7.18, 17: 6.55, 26: 6.62, 67: 7.55};
+export const villageGateLintels: Readonly<Partial<Record<number, number>>> = {1: 7.16, 9: 7.18, 17: 6.55, 26: 6.75, 67: 7.49};
 
 /** Top edge of the bare counter patch while its stall is still arriving. */
 export const bareWorkplaces: Readonly<Partial<Record<number, Readonly<Record<string, number>>>>> = {52: {'festival-tea-counter': 8.28}};
