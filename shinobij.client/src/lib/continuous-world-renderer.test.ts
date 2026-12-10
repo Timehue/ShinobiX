@@ -15,6 +15,7 @@ import { warmWorldFloors, worldFloorSource, worldTerrainSource } from './world-f
 type Fixture = { renderer: ReturnType<typeof createContinuousWorldRenderer>; canvas: { clientWidth: number }; images: { src: string; onload: (() => void) | null; onerror?: (()=>void)|null; complete:boolean;naturalWidth:number }[];
     counts: { paints: number; tilePaints: number; blits: number; canvases: number; scuffs:number; boots:number; foregrounds:number; removedForegrounds:number };
     /** Image sources drawn onto offscreen (floor and tile) canvases, in order. */
+    crossingDots: number[][];
     drawn: string[]; sampled: string[]; rockWalls: string[] };
 test('widening a desktop sector shows more terrain at the same player scale', () => {
     for (const zoom of [.6, 1, 1.25]) assert.equal(worldTilePx(1140, 740, zoom), worldTilePx(740, 740, zoom));
@@ -36,11 +37,12 @@ function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chu
         set src(value: string) { this.#src = value; if (arrived(value)) { this.complete = true; this.naturalWidth = 1536; } }
     }
     const counts = { paints: 0, tilePaints: 0, blits: 0, canvases: 0,scuffs:0,boots:0,foregrounds:0,removedForegrounds:0 }, gradient = { addColorStop() {} }, drawn: string[] = [];
-    const sampled: string[] = [], rockWalls: string[] = [];
+    const sampled: string[] = [], rockWalls: string[] = [], crossingDots: number[][] = [];
     const fake = (methods: Record<string, () => unknown>) => new Proxy(methods, { get(target, key) { return target[key as string] ?? (() => {}); } });
     const screen = fake({ clearRect() { counts.paints++; options.beforeRaster?.(images); }, drawImage() { counts.blits++; }, createRadialGradient() { return gradient; }, createPattern() { return { setTransform() {} }; } });
     const tile = fake({ clearRect() { counts.tilePaints++; }, createRadialGradient() { return gradient; }, createLinearGradient() { return gradient; },quadraticCurveTo(){counts.scuffs++;},ellipse(){counts.boots++;},getImageData(){return {data:new Uint8ClampedArray(4)};},
         getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; },
+        arc(x:number, y:number, radius:number) { if (radius === .032) crossingDots.push([x,y]); },
         createImageData(w: number, h: number) { return { data: new Uint8ClampedArray(w * h * 4) }; },
         drawImage(...args: unknown[]) {
             const source = (args[0] as { src?: string } | undefined)?.src;
@@ -60,7 +62,7 @@ function harness(run: (fixture: Fixture) => void | Promise<void>, options: { chu
     const cleanup=()=>{renderer?.dispose();for(const [key, descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
     try {
         renderer = createContinuousWorldRenderer(canvas as unknown as HTMLCanvasElement, space, options.navigation);
-        const result=run({ renderer, canvas, images, counts, drawn, sampled, rockWalls });
+        const result=run({ renderer, canvas, images, counts, drawn, sampled, rockWalls, crossingDots });
         if(result){deferred=true;return result.finally(cleanup);}
     } finally {if(!deferred)cleanup();}
 }
@@ -613,4 +615,18 @@ test('a floor map decodes off the frame: a draw never decodes it or builds its p
         assert.equal(drawn.includes(map), true, 'the decoded map is drawn');
         renderer.dispose();
     } finally { for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } }
+});
+
+test('crossing dots follow the navigation edge in each direction and reuse the cached ground', () => {
+    const boundaries = [{x:5, y:5.5, horizontal:false}, {x:5.5, y:6, horizontal:true}];
+    harness(({renderer, crossingDots}) => {
+        const point = {x:5, y:6};
+        settle(renderer, point, 9);
+        const unique = new Set(crossingDots.map(dot => dot.join(',')));
+        const positions = [-.375, -.125, .125, .375];
+        assert.deepEqual(unique, new Set(positions.flatMap(d => [`5,${5.5+d}`, `${5.5+d},6`])));
+        const count = crossingDots.length;
+        renderer.draw(point, 9);
+        assert.equal(crossingDots.length, count);
+    }, {navigation:{boundaries, terrain:{kind:()=>1}, walls:[]}});
 });

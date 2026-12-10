@@ -29,10 +29,11 @@ export const northroadSaddle: DistrictPainting = {
         },
         {neighbor: 58, neighborOffset: [-72, -32],
             slices: [
-                {source: land + 'from-58-1.avif?v=b43cb280', rect: [-58, -33, 18, 17], gutter: 4},
+                {source: land + 'from-58-1.avif?v=fdaca4d0', rect: [-62, -33, 22, 17], gutter: 4},
                 {source: land + 'from-58-2.avif?v=117e213b', rect: [-42, -33, 29, 17], gutter: 4},
                 {source: land + 'toward-58-1.avif?v=2f5c659d', rect: [-15, -33, 22, 23], gutter: 4},
                 {source: land + 'toward-58-2.avif?v=7a5956fb', rect: [-11, -12, 18, 24], gutter: 4},
+                {source: land + 'cinder-upland.avif?v=dde70f2a', rect: [-71, -40, 22, 15]},
             ],
         },
     ],

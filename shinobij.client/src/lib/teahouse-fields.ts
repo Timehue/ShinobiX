@@ -15,8 +15,8 @@ export const teahouseFields: DistrictPainting = {
     borders: [
         {neighbor: 41, neighborOffset: [-28, -28],
             slices: [
-                {source: land + 'from-41.avif?v=678682e0', rect: [-23, -29, 30, 13], gutter: 4},
-                {source: land + 'toward-41.avif?v=15a0e70c', rect: [-23, -16, 30, 28], gutter: 4},
+                {source: land + 'from-41.avif?v=545ce022', rect: [-23, -29, 30, 13], gutter: 4},
+                {source: land + 'toward-41.avif?v=b3df55e2', rect: [-23, -16, 30, 28], gutter: 4},
             ],
         },
     ],

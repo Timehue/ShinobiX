@@ -20,8 +20,8 @@ export const easternStilts: DistrictPainting = {
     borders: [
         {neighbor: 8, neighborOffset: [-28, 4],
             slices: [
-                {source: land + 'from-8.avif?v=935bab98', rect: [-23, -1, 13, 17], gutter: 4},
-                {source: land + 'toward-8.avif?v=55129683', rect: [-10, -1, 17, 17], gutter: 4},
+                {source: land + 'from-8.avif?v=d82feaa4', rect: [-23, -1, 13, 17], gutter: 4},
+                {source: land + 'toward-8.avif?v=781cedff', rect: [-10, -1, 17, 17], gutter: 4},
             ],
         },
     ],

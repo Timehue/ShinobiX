@@ -22,8 +22,8 @@ export const upperTerraces: DistrictPainting = {
     borders: [
         {neighbor: 4, neighborOffset: [28, -8],
             slices: [
-                {source: land + 'from-4.avif?v=1fd1ca2f', rect: [5, -9, 19, 21], gutter: 4},
-                {source: land + 'toward-4.avif?v=03e49ac7', rect: [24, -9, 11, 21], gutter: 4},
+                {source: land + 'from-4.avif?v=ac1b14c4', rect: [5, -9, 19, 21], gutter: 4},
+                {source: land + 'toward-4.avif?v=ef361e1e', rect: [24, -9, 11, 21], gutter: 4},
             ],
         },
     ],

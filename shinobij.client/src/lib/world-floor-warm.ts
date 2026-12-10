@@ -1,4 +1,4 @@
-import { sectorBiomeOf } from '../../../shared/sector-geo';
+import { sectorBiomeOf, sectorRegionKey, type SectorRegionKey } from '../../../shared/sector-geo';
 import { coastRegionOf, isCoastSector } from '../../../shared/world-maps';
 import { sectorFloorImage } from './sector-floor-layout';
 import { sectorLifePainting } from './sector-life-art';
@@ -31,7 +31,20 @@ export function worldTerrainName(sector: number, biome: string = sectorBiomeOf(s
     if (biome === 'central') return 'meadow';
     return biome === 'snow' ? 'snow' : 'forest';
 }
-export const worldTerrainSource = (sector: number) => `/sector-map/world-terrain/${worldTerrainName(sector)}.webp`;
+const regionalGround: Partial<Record<SectorRegionKey, string>> = {
+    stormveil: 'coastal-slate', ashenleaf: 'cedar-floor', moonshadow: 'violet-wood',
+    frostfang: 'snow-shelf', frostborder: 'snow-shelf', midlands: 'upland-grass',
+    castle: 'garden-verge', festival: 'field-verge', hollowroad: 'cedar-floor',
+    lavafront: 'ash-slope', cinderhold: 'ash-slope',
+};
+const coastalOutskirts = ['coastal-slate', 'field-verge', 'briarwood-floor', 'whitecrown-shelf', 'hushcrown-heath'] as const;
+
+export function worldTerrainSource(sector: number) {
+    const region = sectorRegionKey(sector);
+    const painted = isCoastSector(sector) ? coastalOutskirts[coastRegionOf(sector) - 1] : region && regionalGround[region];
+    const name = painted ?? worldTerrainName(sector);
+    return `/sector-map/world-terrain/${name}.webp`;
+}
 
 /** Keep one decoded copy available for the arriving renderer, including a decode still in flight. */
 const warm = new Map<string, HTMLImageElement>();

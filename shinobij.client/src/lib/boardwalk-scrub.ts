@@ -30,8 +30,8 @@ export const boardwalkScrub: DistrictPainting = {
         },
         {neighbor: 45, neighborOffset: [44, -24],
             slices: [
-                {source: land + 'from-45.avif?v=4f50a125', rect: [5, -25, 11, 37], gutter: 4},
-                {source: land + 'toward-45.avif?v=38844c23', rect: [16, -25, 35, 37], gutter: 4},
+                {source: land + 'from-45.avif?v=cca1aff0', rect: [5, -25, 11, 37], gutter: 4},
+                {source: land + 'toward-45.avif?v=414bfa4f', rect: [16, -25, 35, 37], gutter: 4},
             ],
         },
     ],

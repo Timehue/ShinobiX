@@ -24,9 +24,10 @@ export const icefallCliffs: DistrictPainting = {
         {neighbor: 44, neighborOffset: [-28, 16],
             slices: [
                 {source: land + 'from-44-1.avif?v=e6721d34', rect: [-23, -2, 16, 22], gutter: 4},
-                {source: land + 'from-44-2.avif?v=ae98a6f5', rect: [-7, -2, 14, 22], gutter: 4},
-                {source: land + 'toward-44-1.avif?v=d7d68d3b', rect: [-15, 20, 8, 8], gutter: 4},
-                {source: land + 'toward-44-2.avif?v=cb71d1f9', rect: [-7, 20, 14, 8], gutter: 4},
+                {source: land + 'from-44-2.avif?v=1acd6f64', rect: [-7, -2, 14, 22], gutter: 4},
+                {source: land + 'toward-44-1.avif?v=bc5fa24c', rect: [-15, 20, 8, 8], gutter: 4},
+                {source: land + 'toward-44-2.avif?v=659e21ff', rect: [-7, 20, 14, 8], gutter: 4},
+                {source: land + 'icefall-thaw.avif?v=c4ca8aaa', rect: [-13, 4, 22, 15]},
             ],
         },
     ],

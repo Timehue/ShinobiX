@@ -24,8 +24,8 @@ export const northGatePlaza: DistrictPainting = {
     borders: [
         {neighbor: 47, neighborOffset: [-32, 24],
             slices: [
-                {source: land + 'from-47.avif?v=8c6ee97f', rect: [-27, -1, 34, 9], gutter: 4},
-                {source: land + 'toward-47.avif?v=295584ea', rect: [-27, 8, 34, 28], gutter: 4},
+                {source: land + 'from-47.avif?v=979065ee', rect: [-27, -1, 34, 9], gutter: 4},
+                {source: land + 'toward-47.avif?v=1f8a33d1', rect: [-27, 8, 34, 28], gutter: 4},
             ],
         },
     ],

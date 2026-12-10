@@ -70,8 +70,8 @@ export const walledGarden: DistrictPainting = {
     borders: [
         {neighbor: 47, neighborOffset: [-20, -32],
             slices: [
-                {source: land + 'from-47.avif?v=40661d2e', rect: [-22, -27, 26, 34], gutter: 4},
-                {source: land + 'toward-47.avif?v=8f6dffe8', rect: [4, -27, 7, 34], gutter: 4},
+                {source: land + 'from-47.avif?v=ca89e101', rect: [-22, -27, 26, 34], gutter: 4},
+                {source: land + 'toward-47.avif?v=8c836161', rect: [4, -27, 7, 34], gutter: 4},
             ],
         },
     ],

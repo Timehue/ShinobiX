@@ -16,8 +16,8 @@ export const reedmarshBoardwalk: DistrictPainting = {
     borders: [
         {neighbor: 6, neighborOffset: [-28, 4],
             slices: [
-                {source: land + 'from-6.avif?v=d3498b45', rect: [-23, -1, 13, 17], gutter: 4},
-                {source: land + 'toward-6.avif?v=d37d7d50', rect: [-10, -1, 17, 17], gutter: 4},
+                {source: land + 'from-6.avif?v=c12b978b', rect: [-23, -1, 13, 17], gutter: 4},
+                {source: land + 'toward-6.avif?v=98c74bb4', rect: [-10, -1, 17, 17], gutter: 4},
             ],
         },
     ],

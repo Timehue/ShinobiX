@@ -21,14 +21,14 @@ export const eastRingRoad: DistrictPainting = {
         },
         {neighbor: 46, neighborOffset: [-36, -36],
             slices: [
-                {source: land + 'from-46.avif?v=d9b46049', rect: [-31, -37, 38, 13], gutter: 4},
-                {source: land + 'toward-46.avif?v=6b0d9cdb', rect: [-31, -24, 38, 36], gutter: 4},
+                {source: land + 'from-46.avif?v=fcbd9860', rect: [-31, -37, 38, 13], gutter: 4},
+                {source: land + 'toward-46.avif?v=ea523921', rect: [-31, -24, 38, 36], gutter: 4},
             ],
         },
         {neighbor: 49, neighborOffset: [-16, 32],
             slices: [
-                {source: land + 'from-49.avif?v=6c29f84a', rect: [-18, 5, 29, 9], gutter: 4},
-                {source: land + 'toward-49.avif?v=d0b7c4dd', rect: [-18, 14, 29, 25], gutter: 4},
+                {source: land + 'from-49.avif?v=4f0c9eb6', rect: [-18, 5, 29, 9], gutter: 4},
+                {source: land + 'toward-49.avif?v=a7112018', rect: [-18, 14, 29, 25], gutter: 4},
             ],
         },
     ],

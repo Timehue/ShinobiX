@@ -27,8 +27,8 @@ export const hollowTemple: DistrictPainting = {
     borders: [
         {neighbor: 55, neighborOffset: [-32, -4],
             slices: [
-                {source: land + 'from-55.avif?v=dd8c9af4', rect: [-27, -5, 19, 17], gutter: 4},
-                {source: land + 'toward-55.avif?v=496382ef', rect: [-8, -5, 15, 17], gutter: 4},
+                {source: land + 'from-55.avif?v=fef40cfa', rect: [-27, -5, 19, 17], gutter: 4},
+                {source: land + 'toward-55.avif?v=9e2bfceb', rect: [-8, -5, 15, 17], gutter: 4},
             ],
         },
     ],

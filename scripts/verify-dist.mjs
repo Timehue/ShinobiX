@@ -184,7 +184,8 @@ const maxCoastFloorArtBytes = 10_941_908;
 // 2026-12-08. Sectors 131–140 add 111,988 B of painted foregrounds (113,771,888 to 113,883,876 B).
 // 2026-12-08. Sectors 141–150 add 1,258,962 B of painted foregrounds (113,883,876 to 115,142,838 B).
 // 2026-12-09. Twelve Warlord interiors replace four arenas, adding 1,901,150 B to the 115,142,838 B site ledger.
-const maxCoastSiteArtBytes = 117_043_988;
+// Native-resolution coastal approaches add another 736,616 B after WebP encoding.
+const maxCoastSiteArtBytes = 117_780_604;
 // Four approved Stair Houses paintings, including the versioned floor.
 // 2026-12-08. Owner approved 2026-12-07. The admitted Stair Houses sector floor takes settlement art from 626,550 B to 626,130 B.
 const maxCoastSettlementArtBytes = 626_130;
@@ -314,8 +315,12 @@ const maxCoastCharacterArtBytes = 1_868_170 + 128_606;
 const maxPaintedWorldGrowthBytes = 9_739_103;
 // 2026-12-09. Owner approved the native WebP fallback after the phone pilot.
 // Previous ceiling 648,816,268 B. Measured 693,171,763 B plus 1% gives 700,103,481 B.
+// 2026-12-09. Owner approved measured art growth plus 1% on 2026-12-07.
+// The terrain pass measured 706,009,706 B after trimming. Previous ceiling 700,103,481 B.
+// The coast ledger accounts for 736,616 B. The remaining increase sets the ceiling to 713,069,804 B.
 const nativePaintingFallbackGrowthBytes = 51_287_213;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes;
+const worldGroundQualityGrowthBytes = 12_229_707;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
