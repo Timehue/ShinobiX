@@ -23,6 +23,10 @@ type Props = {
     residents?: { label: string; model: string; feet: [number, number]; approach: number; seatedArt?: string }[];
     onSpeak?: (label: string) => void;
     onStation?: (station: CoastStation) => void;
+    /** Told when the player reaches a painted spot, with nothing else about the room changed. */
+    onArrive?: (station: CoastStation) => void;
+    /** Spots to light, by name: where the next step of an expedition waits. */
+    marked?: readonly string[];
     keeper?: { label: string; model: string; image?: string; room?: [number, number] };
     /**
      * A quest step that is found in this building. Its stations are examined on the server, which keeps what
@@ -31,7 +35,7 @@ type Props = {
     clues?: { floor: number; station: string; examine: () => Promise<{ text: string; order?: boolean }> }[];
 } & ({ dutySite: CoastSite | undefined; commit: VersionedCharacterCommit } | { dutySite?: never; commit?: never });
 
-export default function CoastInterior({ floors, avatar, leave, keeper, onStation, residents, onSpeak, initialTile, street, outdoors, player, clues, dutySite, commit }: Props) {
+export default function CoastInterior({ floors, avatar, leave, keeper, onStation, onArrive, marked, residents, onSpeak, initialTile, street, outdoors, player, clues, dutySite, commit }: Props) {
     const [level, setLevel] = useState(0);
     const [tile, setTile] = useState(initialTile !== undefined && open(floors[0].mask, initialTile) ? initialTile : floors[0].spawn);
     const [message, setMessage] = useState("");
@@ -80,6 +84,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
         } else if (station) {
             visitDutyStation(station);
             if (onStation) { onStation(station); return; }
+            if (onArrive) { setMessage(station.name); onArrive(station); return; }
             const asked = clues?.find(entry => entry.floor === level && entry.station === station.name);
             if (asked) {
                 const token = journey.current;
@@ -148,7 +153,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
                     style={{ zIndex, maskImage: `url(/coast-map/street-${layer}-mask-v1.webp)` }} />)}
             {actions.map(({ label, target: [x, y, width, height], activate }) => <button key={label} aria-label={label} title={label} className="coast-site" type="button"
                 style={footprintStyle(x, y, width, height)}
-                onClick={event => { event.stopPropagation(); activate(); }}>{onStation && <span>{label}</span>}</button>)}
+                onClick={event => { event.stopPropagation(); activate(); }}>{marked?.includes(label) && "◇"}{onStation && <span>{label}</span>}</button>)}
             {residents?.map(resident => <CoastFigure mask={room.mask} key={resident.label} scale={figureScale} speakingTile={resident.approach}
                 tile={Math.floor(resident.feet[1] * GRID / 100) * GRID + Math.floor(resident.feet[0] * GRID / 100)} feet={resident.feet} seatedArt={resident.seatedArt}
                 model={resident.model} label={resident.label} image={"/coast-map/residents/" + resident.model + ".webp"} disabled={false}
@@ -170,7 +175,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
                     if (station) void walk(station.approach, undefined, () => visitDutyStation(station));
                 }}
                 respond={answer => { if (bench === work.duty.operate) work.deliver(answer); }} />}
-            <div className="coast-list">{actions.map(action => <button key={action.label} type="button" onClick={action.activate}>{action.label}</button>)}
+            <div className="coast-list">{actions.map(action => <button key={action.label} type="button" onClick={action.activate}>{marked?.includes(action.label) && "◇ "}{action.label}</button>)}
                 {!!room.doors.length && <button type="button" onClick={() => void walk(room.doors[0])}>Walk outside</button>}
             </div>
             <p className="coast-world-status" role="status">{message}</p>

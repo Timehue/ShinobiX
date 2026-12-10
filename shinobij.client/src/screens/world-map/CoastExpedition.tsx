@@ -2,7 +2,7 @@
  * A coast expedition, opened from its keeper's building (docs/coast-of-exiles-plan.md, section 9).
  * Every decision is sent to the server, which holds the run; this view only shows what it answers.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Character } from "../../types/character";
 import { fetchTowerState, type TowerSession } from "../../lib/towers-api";
 import { setScreenFightActive } from "../../lib/screen-guards";
@@ -15,6 +15,9 @@ import {
 import { COAST_INFAMY_MAX, COAST_SHRINE_REVEAL_SPOILS } from "../../../../shared/coast-expeditions";
 import { COAST_FACTION_NAMES, coastFactionBareName, type CoastFaction } from "../../../../shared/coast-factions";
 import CoastExpeditionParty from "./CoastExpeditionParty";
+import CoastInterior from "./CoastInterior";
+import { COAST_RUN_FLOORS, coastRunFloor, coastRunSpot } from "../../lib/coast-run-floor";
+import type { CoastFloor } from "../../../../shared/coast-world-rules";
 import "../../components/coast-records.css";
 
 /** How often a party member's view asks again, so the host's choices reach everyone. */
@@ -39,6 +42,9 @@ type Props = {
     leave: () => void;
     /** Told while a fight is on screen, so the sheet that holds this view fills the window and cannot be closed under it. */
     onFight?: (active: boolean) => void;
+    /** The gate's painted floors. With one per act, an active run is walked; otherwise it is all buttons. */
+    floors?: CoastFloor[];
+    avatar?: string | null;
 };
 
 /** Specialty goods a player can use on a run, and where (mirrors api/coast/_expedition.ts). */
@@ -47,7 +53,7 @@ const KEPT = [
     { id: "cartographers-seal", name: "Cartographer's Seal", stages: ["route", "act1", "check1", "detour", "shrine", "act2", "check2", "act3", "check3"] },
 ] as const;
 
-export default function CoastExpedition({ character, sharedImages, expedition, leave, onFight }: Props) {
+export default function CoastExpedition({ character, sharedImages, expedition, leave, onFight, floors, avatar }: Props) {
     const me = character.name;
     /** The server names players by slug (leader, members, host). */
     const mySlug = playerSlug(character.name);
@@ -59,6 +65,11 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
     const [picked, setPicked] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState("");
+    /** The painted spot last reached, kept so a fight returns the player to where they stood. */
+    const [reached, setReached] = useState<{ floor: number; name: string; tile: number } | null>(null);
+    // The choices sit under the painted floor, so reaching a spot brings them into view.
+    const panel = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (reached) panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [reached]);
     const [fight, setFight] = useState<{ runId: string; session: TowerSession; detour: boolean } | null>(null);
 
     const showRun = useCallback((next: CoastExpeditionRunView | null) => { setRun(next); setReadAt(Date.now()); setClock(Date.now()); }, []);
@@ -169,7 +180,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         return <div className="coast-site-body">
             <p className="coast-world-eyebrow">{trial ? "Warlord trial" : "Expedition"}</p>
             <h3>{def?.name ?? "Expedition"}</h3>
-            <p>{trial ? "Three acts and its master. Spoils buy from the shrine and the pack on the way, and are not banked. Beat the master once for its title. A lost trial can be tried again at once."
+            <p>{trial ? `Three acts and its master. Spoils buy from the shrine and the pack on the way, and are not banked. Beat the master once for its title${expedition === "throne-of-exiles" ? "" : " and 2,000 ryo"}. A lost trial can be tried again at once.`
                 : "Three acts and a champion. At each checkpoint you bank your Spoils and go home, or go on for more. Lose a fight and everything you have not banked is lost."}</p>
             {!trial && <p className="hint">{state.runsLeft > 0 ? `You can set out ${state.runsLeft === 1 ? "once" : `${state.runsLeft} times`} more today.` : "You have been on an expedition today. Come back tomorrow."}</p>}
             <fieldset className="coast-record-checks">
@@ -200,7 +211,12 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
     const leaderName = run.members.find((member) => member.slug === run.leader)?.displayName ?? "the leader";
     const freightWaiting = run.stage === "check1" && !!run.freight && !run.freight.result;
     const bankWorth = `${coins(run.bankWorth.tideCoins)} Tide Coins${run.bankWorth.standing > 0 ? ` and ${coins(run.bankWorth.standing)} standing` : ""}`;
-    return <div className="coast-site-body">
+    const level = floors?.length === COAST_RUN_FLOORS && run.status === "active" ? coastRunFloor(run.stage) : undefined;
+    const floor = level === undefined ? undefined : floors![level];
+    const spot = floor && coastRunSpot(floor.stations, run.stage, run.fightIndex);
+    /** Without floors every step is offered here; on them, only at its lit spot. */
+    const here = !floor || (!!reached && reached.floor === level && reached.name === spot);
+    const body = <div className="coast-site-body" ref={panel}>
         <p className="coast-world-eyebrow">{run.name} · Infamy {run.infamy} · enemies level {run.level}</p>
         <h3>{STAGE[run.stage] ?? "The expedition"}</h3>
         {run.status === "active" && <p className="hint">{minutes} {minutes === 1 ? "minute" : "minutes"} left. Health {Math.round(you?.hpPct ?? 100)}%. Spoils {coins(run.spoils)}{run.trial ? ", to spend on the way." : `, worth ${bankWorth} if banked.`}</p>}
@@ -226,12 +242,14 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
                 : `It pays ${coins(run.freight.payout)} Tide Coins once it is past the Watch.`}
         </p>}
 
+        {floor && !here && <p role="status">Walk to {spot}, marked ◇.</p>}
+
         {run.status === "over" && <section className="coast-record-part">
             <p>{run.trial ? (run.end === "banked" ? "The trial is won. Its title is in your title list." : "The trial is lost. You can try it again at once.") : run.end ? ENDED[run.end] : ""}</p>
             {run.paid && !run.trial && <p><strong>{coins(run.paid.tideCoins)} Tide Coins</strong>{run.paid.standing > 0 ? ` and ${coins(run.paid.standing)} standing` : ""}{run.paid.standing === 0 && run.end === "banked" ? ". Pledge to a faction and your expeditions earn its standing too." : "."}</p>}
         </section>}
 
-        {run.status === "active" && run.stage === "route" && run.routes && <section className="coast-record-part">
+        {here && run.status === "active" && run.stage === "route" && run.routes && <section className="coast-record-part">
             {run.routes.map((route) => <div key={route.id} className="coast-room-duty">
                 <h4>{route.name}</h4>
                 <p>{route.detail}</p>
@@ -240,12 +258,12 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             </div>)}
         </section>}
 
-        {run.status === "active" && run.nextFight && <section className="coast-record-part">
+        {(here || !!run.fightId) && run.status === "active" && run.nextFight && <section className="coast-record-part">
             <p>{run.nextFight.situation}</p>
             <button type="button" disabled={busy} onClick={() => void openFight()}>{run.fightId ? "Back to the fight" : `Fight ${run.nextFight.name}`}</button>
         </section>}
 
-        {run.status === "active" && run.stage === "shrine" && run.shrine && <section className="coast-record-part">
+        {here && run.status === "active" && run.stage === "shrine" && run.shrine && <section className="coast-record-part">
             <p>Take one boon for the rest of the run.</p>
             {run.shrine.offers.map((boon) => <div key={boon.id} className="coast-room-duty">
                 <h4>{boon.name}</h4><p>{boon.detail}</p>
@@ -257,7 +275,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             </div>
         </section>}
 
-        {run.status === "active" && freightWaiting && <section className="coast-record-part">
+        {here && run.status === "active" && freightWaiting && <section className="coast-record-part">
             <p>The Watch checkpoint stands across the road. The freight has to pass it before you bank or go on.</p>
             <div className="coast-work-actions">
                 <button type="button" disabled={busy || !leader} onClick={() => void choose("freight", { way: "direct" })}>Straight through (seized 1 time in {run.freight!.seizeOneIn})</button>
@@ -265,7 +283,7 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
             </div>
         </section>}
 
-        {run.status === "active" && atCheckpoint && !freightWaiting && <section className="coast-record-part">
+        {here && run.status === "active" && atCheckpoint && !freightWaiting && <section className="coast-record-part">
             {!run.trial && <p>Bank now for {bankWorth}, or go on.</p>}
             {run.ahead && <p className="hint">Your seal shows what waits ahead: {run.ahead.map((foe) => foe.count > 1 ? `${foe.count} × ${foe.name}` : foe.name).join(", ")}.</p>}
             <div className="coast-work-actions">
@@ -288,4 +306,11 @@ export default function CoastExpedition({ character, sharedImages, expedition, l
         {run.status === "active" && leader && !run.fightId && <button type="button" disabled={busy} onClick={() => void turnBack()}>Turn back</button>}
         <button type="button" onClick={leave}>Back</button>
     </div>;
+    if (!floor) return body;
+    return <>
+        <CoastInterior key={level} floors={[{ ...floor, stairs: [] }]} player={character} avatar={avatar} leave={leave} outdoors
+            initialTile={reached && reached.floor === level ? reached.tile : undefined} marked={spot ? [spot] : []}
+            onArrive={(station) => setReached({ floor: level!, name: station.name, tile: station.approach })} />
+        {body}
+    </>;
 }

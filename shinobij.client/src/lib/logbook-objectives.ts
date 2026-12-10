@@ -15,6 +15,7 @@ import { isSeatedVillageElder } from "./village-elder-focus";
  * Logbook awards them.
  */
 import type { Screen } from "../types/core";
+import type { GoalIntent } from "./activity-spine-navigation";
 import type { Character } from "../types/character";
 import { PROGRESSION_EXAM_HOLDS } from "../../../shared/progression-holds";
 import { baseStats, rankFromLevel } from "./stats";
@@ -33,6 +34,9 @@ export interface ObjectiveRequirement {
     aiId?: string;
     goScreen?: Screen;
     goLabel?: string;
+    /** Open a panel on goScreen, not just the screen (a bare navigate to the
+     *  screen the player is already on does nothing). */
+    intent?: GoalIntent;
 }
 
 export interface LogbookObjective {
@@ -117,6 +121,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             detail: ownedElements[0],
             goScreen: "centralHub",
             goLabel: "Awakening Stone",
+            intent: "openAwakening",
         }
         : !academyComplete
             ? {
@@ -140,9 +145,10 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                     label: "Awaken your first element",
                     progress: 0,
                     target: 1,
-                    detail: "Free roll at Level 2",
+                    detail: "Your free roll is ready",
                     goScreen: "centralHub",
                     goLabel: "Awakening Stone",
+                    intent: "openAwakening",
                 };
     const statsTrained = qualifyingStatGrowth(character);
     const defeatedAiIds = character.defeatedAiIds ?? [];
@@ -173,7 +179,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             unlockLevel: 1,
             requirements: [
                 academyAwakeningRequirement,
-                { label: "Equip 4 jutsu", progress: equippedJutsuCount, target: 4, detail: "Fill four equipped jutsu slots in your Profile", goScreen: "profile", goLabel: "Open profile" },
+                { label: "Equip 4 jutsu", progress: equippedJutsuCount, target: 4, detail: "Fill four equipped jutsu slots in your Profile", goScreen: "profile", goLabel: "Open jutsu loadout", intent: "openJutsuLoadout" },
                 { label: "Win your first AI battle", progress: totalAiKills, target: 1, detail: "Complete the E-Rank Drill or another Arena or hunt fight", goScreen: "battleArena", goLabel: "Go Arena" },
                 { label: "Gain 5 permanent stat points", progress: statsTrained, target: 5, detail: "Combat growth and assigned points count. Unspent points do not; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
                 { label: "Complete your first mission", progress: totalMissionsCompleted, target: 1, detail: "Claim the Academy Trial or a rookie mission reward", goScreen: "missions", goLabel: "Go to Mission Hall" },
@@ -274,7 +280,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             unlockLevel: 20,
             requirements: [
                 { label: "Reach the Genin advancement gate (Level 20)", progress: character.level, target: 20, detail: "The level hold lifts once you pass", goScreen: "training", goLabel: "Earn points" },
-                { label: "Awaken your first element", progress: ownedElements.length, target: 1, detail: ownedElements[0] ?? "No element awakened", goScreen: "centralHub", goLabel: "Awakening Stone" },
+                { label: "Awaken your first element", progress: ownedElements.length, target: 1, detail: ownedElements[0] ?? "No element awakened", goScreen: "centralHub", goLabel: "Awakening Stone", intent: "openAwakening" },
                 { label: "Gain 400 permanent stat points", progress: statsTrained, target: 400, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
                 { label: "Complete 20 missions", progress: totalMissionsCompleted, target: 20, goScreen: "missions", goLabel: "Go missions" },
                 { label: "Win 20 AI battles", progress: totalAiKills, target: 20, goScreen: "missions", goLabel: "Go combat" },
@@ -294,7 +300,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             unlockLevel: 39,
             requirements: [
                 { label: "Reach the Chunin advancement gate (Level 39)", progress: character.level, target: 39, detail: "The level hold lifts once you pass", goScreen: "training", goLabel: "Earn points" },
-                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: ownedElements[1] ?? "Second element not awakened", goScreen: "centralHub", goLabel: "Awakening Stone" },
+                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: ownedElements[1] ?? "Second element not awakened", goScreen: "centralHub", goLabel: "Awakening Stone", intent: "openAwakening" },
                 { label: "Complete 50 missions", progress: totalMissionsCompleted, target: 50, goScreen: "missions", goLabel: "Go missions" },
                 { label: "Use Explore 100 times", progress: character.totalTilesExplored ?? 0, target: 100, goScreen: "worldMap", goLabel: "Open World Map" },
                 // Solo-clearable on a low-population server: founding your own clan

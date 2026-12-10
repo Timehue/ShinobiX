@@ -22,7 +22,7 @@
  * finished quest by shared/coast-factions.ts (COAST_QUEST_CREDITS) and so
  * counts once whenever it was finished.
  *
- * DRAFT (2026-12-08, not yet seen by the owner): every number below. The
+ * Owner-approved 2026-12-09, Kakeya's name included: every number below. The
  * weights, Tide Coins, marks, gate levels, fight levels and stat bonuses, and
  * the recipe counts. Each is set to match the series it sits beside
  * (The Uncounted) and is marked where it is set.
@@ -44,7 +44,7 @@ const EMBERGLASS_SEAM = 'whitecrown-outcrop-133';
 const PASS_RECORD_HOUSE = 'whitecrown-counter-134';
 
 export const FOLDED_CUT_LINES: Readonly<Record<string, QuestLine>> = {
-    // DRAFT: level 80 in Brackwater, as The Uncounted I. Weight 12, 50 Tide Coins, 2 marks.
+    // Level 80 in Brackwater, as The Uncounted I. Weight 12, 50 Tide Coins, 2 marks.
     'folded-cut-1': {
         id: 'folded-cut-1', series: 'folded-cut', kind: 'quest', world: 'coast', tier: 2,
         title: 'The Folded Cut I', marks: 2, giver: 'veil-gambler',
@@ -68,7 +68,7 @@ export const FOLDED_CUT_LINES: Readonly<Record<string, QuestLine>> = {
         rewards: { weight: 12, tideCoins: 50, title: QUEST_LINE_TITLES.foldedCut1 },
     },
 
-    // DRAFT: level 85 in Briarwood, as The Uncounted II. Weight 16, 75 Tide Coins, 3 marks.
+    // Level 85 in Briarwood, as The Uncounted II. Weight 16, 75 Tide Coins, 3 marks.
     'folded-cut-2': {
         id: 'folded-cut-2', series: 'folded-cut', kind: 'quest', world: 'coast', tier: 3,
         title: 'The Folded Cut II', marks: 3, giver: 'veil-gambler',
@@ -90,7 +90,7 @@ export const FOLDED_CUT_LINES: Readonly<Record<string, QuestLine>> = {
         rewards: { weight: 16, tideCoins: 75, title: QUEST_LINE_TITLES.foldedCut2 },
     },
 
-    // DRAFT: level 90 in Whitecrown, as The Uncounted III. Weight 18, 100 Tide Coins, 3 marks.
+    // Level 90 in Whitecrown, as The Uncounted III. Weight 18, 100 Tide Coins, 3 marks.
     // The plan's two-Hold fight at the checkpoint: his Oath Guard, then the hound he keeps for searching.
     'folded-cut-3': {
         id: 'folded-cut-3', series: 'folded-cut', kind: 'quest', world: 'coast', tier: 3,
@@ -112,7 +112,7 @@ export const FOLDED_CUT_LINES: Readonly<Record<string, QuestLine>> = {
     },
 };
 
-/** Each tool from the region's own sites. DRAFT counts, the same as the recipes they stand beside. */
+/** Each tool from the region's own sites. Counts, the same as the recipes they stand beside. */
 export const FOLDED_CUT_RECIPES: Readonly<Record<string, QuestLineRecipe>> = {
     // A Watch seal pressed in pitch wax: the same forged order The Uncounted makes, from Brackwater drift.
     'freight-manifest': { id: 'freight-manifest', inputs: [{ itemId: 'quest-garrison-seal', count: 1 }, { itemId: 'quest-pitchwood', count: 4 }], output: { itemId: 'quest-stand-down-order', count: 2 } },
@@ -123,7 +123,7 @@ export const FOLDED_CUT_RECIPES: Readonly<Record<string, QuestLineRecipe>> = {
 };
 
 /**
- * DRAFT levels and stat bonuses, on the scale of the fights they sit beside. The
+ * Levels and stat bonuses, on the scale of the fights they sit beside. The
  * bosses are meant to be hard (owner, 2026-11-20): Kagitori's last fight is
  * at the top of the Quest Book scale, as the Twin Ward is.
  */

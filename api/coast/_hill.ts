@@ -15,6 +15,7 @@
  * once, standing at the ledge, within a day of the bell. It is a receipted save
  * write; nothing is paid from the client.
  */
+import { recordEconomyTxn } from '../_economy.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { kv } from '../_storage.js';
 import { withKvLock } from '../_lock.js';
@@ -27,7 +28,7 @@ import { appendSettlementReceipt, inspectSettlementReceipt } from '../_settlemen
 import { mutatePlayerSave, type PlayerCharacter, type PlayerSaveMutation } from '../save/_mutate-player-save.js';
 import { grantCoastBrokerItem } from './_broker-shop.js';
 import {
-    HILLS, HILL_CHALLENGE_MS, HILL_DEPOSIT_COUNT, HILL_DEPOSIT_ITEM, HILL_DEPOSIT_TILE, HILL_DEPOSIT_WINDOW_MS, HILL_MATCH_MS,
+    HILLS, HILL_CHALLENGE_MS, HILL_DEPOSIT_ITEMS, HILL_DEPOSIT_TIDE_COINS, HILL_DEPOSIT_TILE, HILL_DEPOSIT_WINDOW_MS, HILL_MATCH_MS,
     HILL_NOTICE_MS, HILL_ROSTER, HILL_SECTOR, HILL_SIDES, activeHillIndex, freshHillScore, hillReachedWin, hillWinner, onHill,
     stepHill, tileDistance, type HillScore, type HillSide, type HillStatus,
 } from '../../shared/coast-hill.js';
@@ -299,8 +300,8 @@ const harvestSide = (row: CoastHillMatch, slug: string): HillSide | null => {
     return row.winner === 'draw' || row.winner === side ? side : null;
 };
 
-/** Take the first harvest of the iron ledge, standing at it. Once per player per match. */
-export async function harvestCoastHillDeposit(slug: string, idRaw: unknown, now = Date.now(), at: { sector: number; tile: number } | null = null): Promise<{ ok: true; itemId: string; count: number; replayed: boolean; character: PlayerCharacter; _saveVersion: number } | Refusal> {
+/** Take the first harvest of the iron ledge, standing at it. Once per player per match, and once a day. */
+export async function harvestCoastHillDeposit(slug: string, idRaw: unknown, now = Date.now(), at: { sector: number; tile: number } | null = null): Promise<{ ok: true; items: typeof HILL_DEPOSIT_ITEMS; tideCoins: number; replayed: boolean; character: PlayerCharacter; _saveVersion: number } | Refusal> {
     const id = String(idRaw ?? '');
     const row = await readMatch(id);
     if (!row || !harvestSide(row, slug)) return refuse(404, 'no-harvest', 'You have no deposit harvest from that match.');
@@ -310,8 +311,12 @@ export async function harvestCoastHillDeposit(slug: string, idRaw: unknown, now 
         return refuse(409, 'not-at-deposit', 'Walk to the High Sill iron ledge to take the harvest.');
     }
     const receiptId = `coast-hill-harvest-${createHash('sha256').update(`${slug}:${id}`).digest('hex').slice(0, 40)}`;
-    const fingerprint = `coast-hill-harvest:${id}:${HILL_DEPOSIT_ITEM}:${HILL_DEPOSIT_COUNT}`;
-    return withKvLock(coastHillKey(id), async () => {
+    const fingerprint = `coast-hill-harvest:${id}`;
+    // The match a player was last paid for today (UTC). Held under its own lock, so two matches cannot both pay.
+    const dayKey = `coast:hill:paid:${slug}:${new Date(now).toISOString().slice(0, 10)}`;
+    return withKvLock(coastHillKey(id), () => withKvLock(dayKey, async () => {
+        const paidFor = await kv.get<string>(dayKey);
+        if (paidFor && paidFor !== id) return refuse(409, 'daily-paid', 'You have taken today\'s harvest. The ledge pays you once a day.');
         const out: { refused: Refusal | null } = { refused: null };
         const stop = (why: Refusal): PlayerSaveMutation<never> => { out.refused = why; return { ok: false, status: why.status, error: why.error }; };
         const taken = (await readMatch(id))?.harvested.includes(slug) ?? false;
@@ -321,18 +326,25 @@ export async function harvestCoastHillDeposit(slug: string, idRaw: unknown, now 
             if (seen.status !== 'fresh') return stop(refuse(409, 'request-conflict', 'The harvest receipt could not be read.'));
             // The match row says it was taken, but the save's receipt has rolled off: never grant it twice.
             if (taken) return stop(refuse(409, 'already-harvested', 'You already took this harvest.'));
-            const granted = grantCoastBrokerItem(character, HILL_DEPOSIT_ITEM, HILL_DEPOSIT_COUNT);
-            if (!granted.ok) return stop(refuse(granted.status, granted.errorCode, granted.error));
-            const grew = inventoryGrowthBlock(character, granted.character);
+            let paid: PlayerCharacter = character;
+            for (const { itemId, count } of HILL_DEPOSIT_ITEMS) {
+                const granted = grantCoastBrokerItem(paid, itemId, count);
+                if (!granted.ok) return stop(refuse(granted.status, granted.errorCode, granted.error));
+                paid = granted.character;
+            }
+            paid = { ...paid, tideCoins: Math.max(0, Math.floor(Number(paid.tideCoins) || 0)) + HILL_DEPOSIT_TIDE_COINS };
+            const grew = inventoryGrowthBlock(character, paid);
             if (grew) return stop(refuse(grew.status, grew.reason, grew.error));
-            return { ok: true, value: { replayed: false }, character: appendSettlementReceipt(granted.character, seen.receipts, {
-                requestId: receiptId, fingerprint, value: { matchId: id, itemId: HILL_DEPOSIT_ITEM, count: HILL_DEPOSIT_COUNT }, settledAt: now }) };
+            return { ok: true, value: { replayed: false }, character: appendSettlementReceipt(paid, seen.receipts, {
+                requestId: receiptId, fingerprint, value: { matchId: id }, settledAt: now }) };
         });
         if (!saved.ok) return out.refused ?? refuse(saved.status, saved.code ?? 'save-failed', saved.error);
+        if (!saved.value.replayed) void recordEconomyTxn({ txnId: receiptId, player: slug, currency: 'tideCoins', delta: HILL_DEPOSIT_TIDE_COINS, source: 'coast.hill', balanceAfter: Number(saved.character.tideCoins) || 0 }, { list: false });
+        await kv.set(dayKey, id, { ex: 2 * 24 * 60 * 60 });
         const fresh = await readMatch(id);
         if (fresh && !fresh.harvested.includes(slug)) await kv.set(coastHillKey(id), { ...fresh, harvested: [...fresh.harvested, slug] }, { ex: ROW_TTL_SEC });
-        return { ok: true as const, itemId: HILL_DEPOSIT_ITEM, count: HILL_DEPOSIT_COUNT, replayed: saved.value.replayed, character: saved.character, _saveVersion: saved._saveVersion };
-    }, lockOptions);
+        return { ok: true as const, items: HILL_DEPOSIT_ITEMS, tideCoins: HILL_DEPOSIT_TIDE_COINS, replayed: saved.value.replayed, character: saved.character, _saveVersion: saved._saveVersion };
+    }, lockOptions), lockOptions);
 }
 
 export type CoastHillView = {
@@ -344,13 +356,13 @@ export type CoastHillView = {
         points: Record<HillSide, number>; hill: { name: string; index: number } | null; holder: HillSide | null;
         winner?: HillSide | 'draw'; harvest: 'open' | 'taken' | null;
     }>;
-    rule: { roster: number; deposit: { item: string; count: number } };
+    rule: { roster: number; deposit: { items: typeof HILL_DEPOSIT_ITEMS; tideCoins: number } };
 };
 
 /** The caller's clan's hill matches, moved forward first. */
 export async function coastHillView(slug: string, now = Date.now()): Promise<CoastHillView> {
     const clan = await playerClan(slug);
-    const rule = { roster: HILL_ROSTER, deposit: { item: HILL_DEPOSIT_ITEM, count: HILL_DEPOSIT_COUNT } };
+    const rule = { roster: HILL_ROSTER, deposit: { items: HILL_DEPOSIT_ITEMS, tideCoins: HILL_DEPOSIT_TIDE_COINS } };
     if (!clan) return { clan: null, matches: [], rule };
     const role = clanLeadershipRole(clan.record, slug);
     const canLead = role === 'founder' || role === 'leader';

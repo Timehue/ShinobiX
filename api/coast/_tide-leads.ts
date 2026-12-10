@@ -33,7 +33,7 @@ import { readTideRunWeekSides } from './_tide-run.js';
 
 export type TideContractKind = 'patrol' | 'garrison' | 'gather' | 'explore';
 export type TideContractDef = { id: string; kind: TideContractKind; need: number; title: string; detail: string };
-/** DRAFT amounts: a little above a daily faction job (40 Tide Coins, 15 standing), as a contract is a week's lead work. */
+/** A little above a daily faction job (40 Tide Coins, 15 standing). Owner-approved 2026-12-09. */
 export const TIDE_CONTRACT_TIDE_COINS = 60;
 export const TIDE_CONTRACT_STANDING = 20;
 export const TIDE_CONTRACTS: Readonly<Record<'escort' | 'interception', readonly TideContractDef[]>> = {

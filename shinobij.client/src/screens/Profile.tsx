@@ -251,7 +251,7 @@ export function Profile({
     const legacyLive = legacyAvailable;
     const TITLE_COST = 10;
     const academyLoadoutStep = normalizeOnboardingStep(character.onboardingStep) === "jutsuLoadout";
-    const initialTab = useActivitySection<'overview' | 'stats' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'legacy', 'achievements'], 'overview');
+    const initialTab = useActivitySection<'overview' | 'stats' | 'jutsu' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'jutsu', 'legacy', 'achievements'], 'overview');
     const achievementsPanelRef = useRef<HTMLElement | null>(null);
     useEffect(() => {
         if (initialTab !== 'achievements' || !window.matchMedia('(min-width: 801px)').matches) return;
@@ -259,7 +259,7 @@ export function Profile({
         return () => cancelAnimationFrame(frame);
     }, [initialTab]);
     const [mobileTab, setMobileTab] = useFirstContractLoadoutTab<'overview' | 'stats' | 'jutsu' | 'achievements' | 'battlelogs' | 'legacy'>(character, 'profile', academyLoadoutStep ? 'jutsu' : initialTab, 'jutsu');
-    useActivitySectionRequests<'stats' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'legacy', 'achievements'], setMobileTab);
+    useActivitySectionRequests<'stats' | 'jutsu' | 'legacy' | 'achievements'>("profile.initialTab", ['stats', 'jutsu', 'legacy', 'achievements'], setMobileTab);
     const visibleMobileTab = !legacyAvailable && mobileTab === 'legacy' ? 'overview' : mobileTab;
     const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
     const [achievementCategory, setAchievementCategory] = useState<AchievementCategory | "All">("All");
