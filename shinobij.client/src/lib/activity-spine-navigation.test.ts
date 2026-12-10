@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { activityDestination, openActivityDestination, readActivitySection } from './activity-spine-navigation';
+import { activityDestination, openActivityDestination, openAwakeningStone, readActivitySection } from './activity-spine-navigation';
 import { activitySourceKey } from './activity-spine-source';
 import { activitySpineRequestPath } from './activity-spine-request';
 import type { Character } from '../types/character';
@@ -40,6 +40,28 @@ test('every section hint selects the promised existing screen and rejects unknow
         assert.deepEqual(plainClan, ['clan']);
         assert.equal(readActivitySection('clan.initialView', ['boss', 'missions', 'exchange'], 'exchange'), 'missions',
             'the last explicit hint is what a fresh Clan Hall reads');
+    } finally {
+        if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+        else Reflect.deleteProperty(globalThis, 'sessionStorage');
+    }
+});
+
+test('the Awakening Stone opens through Central Hub, and a refused move leaves no stale request', () => {
+    const data = new Map<string, string>();
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+        getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value), removeItem: (key: string) => data.delete(key),
+    } });
+    try {
+        const went: string[] = [];
+        openAwakeningStone((screen) => { went.push(screen); });
+        assert.deepEqual(went, ['centralHub']);
+        assert.equal(readActivitySection('centralHub.initialPanel', ['crafter', 'awakening'], 'closed'), 'awakening');
+        data.clear();
+        // In a fight or the hospital the game refuses the move; the hub must not
+        // pop the stone open the next time the player gets there.
+        openAwakeningStone(() => false);
+        assert.equal(data.has('centralHub.initialPanel'), false);
     } finally {
         if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
         else Reflect.deleteProperty(globalThis, 'sessionStorage');

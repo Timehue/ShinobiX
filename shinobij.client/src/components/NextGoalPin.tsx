@@ -24,6 +24,7 @@
 import { useState } from "react";
 import { firstContractVisible, openFirstContract } from '../lib/first-contract';
 import { buildAcademyHandoff } from "../lib/academy-handoff";
+import { openAwakeningStone } from "../lib/activity-spine-navigation";
 import { currentLogbookObjective } from "../lib/logbook-objectives";
 import { isAcademyOnboardingActive } from "../lib/onboarding-step";
 import { GameIcon } from "./icons/GameIcon";
@@ -75,11 +76,19 @@ export function NextGoalPin({
         setDismissedId(activeId);
     };
     const runHandoffAction = (action: NonNullable<typeof handoff>["primary"]) => {
-        if (action.intent === "openAwakening" && onOpenAwakening) {
-            onOpenAwakening();
+        if (action.intent === "openAwakening") {
+            if (onOpenAwakening) onOpenAwakening();
+            else openAwakeningStone(navigate);
             return;
         }
         navigate(action.screen);
+    };
+    // An "Awakening Stone" button opens the stone, not just the hub: on Central
+    // Hub, navigating there again would leave the button doing nothing.
+    const goTo = (target: NonNullable<typeof req>) => {
+        if (target.goLabel !== "Awakening Stone") navigate(target.goScreen as Screen);
+        else if (onOpenAwakening) onOpenAwakening();
+        else openAwakeningStone(navigate);
     };
     const closeBtn = (size: number, compactButton = false) => (
         <button
@@ -235,7 +244,7 @@ export function NextGoalPin({
                     {req.goScreen && (
                         <button
                             type="button"
-                            onClick={() => navigate(req.goScreen as Screen)}
+                            onClick={() => goTo(req)}
                             style={{ justifySelf: "start", maxWidth: "100%", cursor: "pointer", background: "none", color: "#e6c477", fontWeight: 700, fontSize: 11, border: "none", padding: 0, whiteSpace: "normal", textAlign: "left", overflowWrap: "anywhere" }}
                         >
                             {req.goLabel ?? "Go"} →
@@ -279,7 +288,7 @@ export function NextGoalPin({
             {req.goScreen && (
                 <button
                     type="button"
-                    onClick={() => navigate(req.goScreen as Screen)}
+                    onClick={() => goTo(req)}
                     style={{ cursor: "pointer", background: "linear-gradient(180deg, #e6c477, #d1a758)", color: "#1a1306", fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, padding: "8px 16px", whiteSpace: "nowrap" }}
                 >
                     {req.goLabel ?? "Go"} →

@@ -15,6 +15,7 @@ import {
 import { buildJourneyGuide } from "./journey-guide";
 import { onboardingStepAtLeast } from "./onboarding-step";
 import { cacheVillageElders } from "./village-elder-focus";
+import { logbookPriority } from "./logbook-priority";
 
 // A minimal but type-complete save: only the fields the objective builder reads
 // matter; everything else is filled to satisfy the Character shape loosely via a
@@ -439,3 +440,19 @@ test("the loadout requirement counts resolvable jutsu, not raw equipped ids", ()
     assert.equal(loadoutProgress({ equippedJutsuCount: 3 }), 3);
 });
 
+test("an unclaimed level-20 element roll is the next goal until it is claimed", () => {
+    const oneElement = { level: 20, elements: ["Fire"], element: "Fire" } as Partial<Character>;
+    const find = (over: Partial<Character>) => buildLogbookObjectives(makeCharacter(over)).find((o) => o.id === "second-element");
+
+    assert.equal(find({ ...oneElement, level: 19 }), undefined);
+    assert.equal(find(oneElement)?.requirements[0].progress, 1);
+    const character = makeCharacter(oneElement);
+    assert.equal(currentLogbookObjective(character)?.id, "second-element");
+    // It outranks the level-20 exam hold: the roll is one tap, the exam is not.
+    assert.equal(logbookPriority(character, buildLogbookObjectives(character), currentLogbookObjective(character))?.id, "second-element");
+
+    assert.equal(find({ level: 20, elements: ["Fire", "Water"] } as Partial<Character>), undefined);
+    const claimed = { ...oneElement, claimedAwakenings: ["awakening-free-lv20"] };
+    assert.equal(find(claimed), undefined);
+    assert.equal(currentLogbookObjective(makeCharacter(claimed))?.id, "exam-genin");
+});

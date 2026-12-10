@@ -40,6 +40,7 @@ import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
+import { openAwakeningStone } from "../lib/activity-spine-navigation";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
 
@@ -176,6 +177,8 @@ export function Logbook({
 
     function reviewPriority() {
         if (!priority) return;
+        // A reward has no section of its own here; its button goes to the claim.
+        if (priority.kind === "reward") { openAwakeningStone(setScreen); return; }
         const section = document.getElementById(`logbook-${priority.id}`);
         section?.scrollIntoView({ block: "start" });
         section?.focus({ preventScroll: true });
@@ -414,7 +417,7 @@ export function Logbook({
                 <p>{progressText}{requirement.detail ? ` | ${requirement.detail}` : ""}</p>
                 <div className="mission-progress" aria-label={`${requirement.label} progress ${progressText}`}><span style={{ width: `${Math.min(100, (requirement.progress / requirement.target) * 100)}%` }}></span></div>
                 {!readOnly && requirement.aiId && !complete && <button onClick={() => startExamFight(requirement.aiId as string)}>Fight {requirement.label.replace("Defeat ", "")}</button>}
-                {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => setScreen(requirement.goScreen as Screen)}>{requirement.goLabel ?? "Go"}</button>}
+                {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => requirement.goLabel === "Awakening Stone" ? openAwakeningStone(setScreen) : setScreen(requirement.goScreen as Screen)}>{requirement.goLabel ?? "Go"}</button>}
             </div>
         );
     }
@@ -472,7 +475,7 @@ export function Logbook({
                 {priority ? <>
                     <p>{priorityIsHold ? `Pass this exam to continue beyond level ${priority.unlockLevel}.` : priority.summary}</p>
                     <p><strong>{nextRequirement ? "Work toward: " : "Ready: "}</strong>{nextRequirement ? nextRequirement.label : priority.progressionImpact === "prestige" ? "Claim your distinction below." : "Review your completed requirements below."}</p>
-                    {!academyGuided && <button className="start-primary-btn" onClick={reviewPriority}>Review milestone</button>}
+                    {!academyGuided && <button className="start-primary-btn" onClick={reviewPriority}>{priority.kind === "reward" ? "Awakening Stone" : "Review milestone"}</button>}
                 </> : <>
                     <p>Your available advancement milestones are complete. Choose your next ambition from the activities you already enjoy.</p>
                     <div className="menu"><button onClick={() => setScreen("missions")}>Visit Mission Hall</button><button onClick={openAchievements}>Browse achievements</button></div>

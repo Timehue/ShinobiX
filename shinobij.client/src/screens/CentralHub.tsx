@@ -209,7 +209,8 @@ export function CentralHub({
     );
     const [showArchives, setShowArchives] = useState(false);
     const publicPlayerBloodlines = usePublicBloodlines(showArchives, character.name);
-    const [showAwakening, setShowAwakening] = useState(false);
+    const initialPanel = useActivitySection("centralHub.initialPanel", ["crafter", "awakening"], "closed");
+    const [showAwakening, setShowAwakening] = useState(initialPanel === "awakening");
     const [awakeningMsg, setAwakeningMsg] = useState("");
     // With two elements, "Reroll element" first asks which one the stone replaces.
     const [rerollPickOpen, setRerollPickOpen] = useState(false);
@@ -225,9 +226,8 @@ export function CentralHub({
     } | null>(null);
     const [showCelestialPanel, setShowCelestialPanel] = useState(false);
     const [showDungeonPanel, setShowDungeonPanel] = useState(false);
-    const initialPanel = useActivitySection("centralHub.initialPanel", ["crafter"], "closed");
     const [showCrafter, setShowCrafter] = useState(initialPanel === "crafter");
-    useActivitySectionRequests("centralHub.initialPanel", ["crafter"], () => setShowCrafter(true));
+    useActivitySectionRequests("centralHub.initialPanel", ["crafter", "awakening"], (panel) => (panel === "awakening" ? setShowAwakening(true) : setShowCrafter(true)));
     const [crafterTab, setCrafterTab] = useState<"supplies" | "weapons" | "armor">("supplies");
     // Batch-craft size for the Supplies tab — craft up to this many per click,
     // with every listed ingredient scaled by the same factor.

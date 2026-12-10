@@ -36,6 +36,17 @@ export function openActivityDestination(activity: ActivitySpineItem, navigate: (
     return true;
 }
 
+/** Go to Central Hub with the Awakening Stone open, from any screen, the hub
+ * included. `navigate` may return false when the game refuses the move. */
+export function openAwakeningStone(navigate: (screen: Screen) => unknown): void {
+    const key = 'centralHub.initialPanel';
+    try { sessionStorage.setItem(key, 'awakening'); } catch { /* the hub still opens */ }
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACTIVITY_SECTION_EVENT, { detail: { key, section: 'awakening' } }));
+    if (navigate('centralHub') === false) {
+        try { sessionStorage.removeItem(key); } catch { /* optional storage */ }
+    }
+}
+
 export function readActivitySection<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
     try {
         const hint = sessionStorage.getItem(key);

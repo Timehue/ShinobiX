@@ -21,6 +21,7 @@ import { baseStats, rankFromLevel } from "./stats";
 import { getCharacterElements } from "./elements";
 import { normalizeOnboardingStep } from "./onboarding-step";
 import { PROFESSION_CHANGE_APPROVAL_COST } from "../../../shared/profession-change";
+import { AWAKENING_FREE_LV20_ID } from "../constants/game";
 
 const STAT_POINTS_DETAIL = "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.";
 const JUTSU_MASTERY_DETAIL = "Complete and claim lessons for the same jutsu in the Jutsu Training Hall";
@@ -37,7 +38,7 @@ export interface ObjectiveRequirement {
 
 export interface LogbookObjective {
     id: string;
-    kind: "academy" | "chapter" | "exam";
+    kind: "academy" | "reward" | "chapter" | "exam";
     title: string;
     summary?: string;
     examKey?: string;      // exams only — matches Character.examsPassed entries
@@ -178,6 +179,22 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                 { label: "Gain 5 permanent stat points", progress: statsTrained, target: 5, detail: "Combat growth and assigned points count. Unspent points do not; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
                 { label: "Complete your first mission", progress: totalMissionsCompleted, target: 1, detail: "Claim the Academy Trial or a rookie mission reward", goScreen: "missions", goLabel: "Go to Mission Hall" },
                 { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: JUTSU_MASTERY_DETAIL, goScreen: "jutsuTraining", goLabel: "Train jutsu" },
+            ],
+        });
+    }
+
+    // The level-20 element roll is free and nothing announces it, so it stands as
+    // the next goal until it is claimed. With no element yet, the first-element
+    // goals already point at the same stone.
+    if (character.level >= 20 && ownedElements.length === 1 && !(character.claimedAwakenings ?? []).includes(AWAKENING_FREE_LV20_ID)) {
+        objectives.push({
+            id: "second-element",
+            kind: "reward",
+            title: "A Second Element",
+            summary: "Your second element is waiting at the Awakening Stone in Central Hub. The roll is free.",
+            unlockLevel: 20,
+            requirements: [
+                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: "Free roll at Level 20", goScreen: "centralHub", goLabel: "Awakening Stone" },
             ],
         });
     }
@@ -341,7 +358,8 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
 
 /**
  * The one objective the player is actively working toward, for the Daily
- * Briefing: the Academy checklist while it's still open, otherwise the
+ * Briefing: the Academy checklist while it's still open, then an unclaimed free
+ * reward, otherwise the
  * lowest blocking exam they've unlocked but not yet passed. Optional prestige
  * ceremonies stay visible in the Logbook but never displace a required goal.
  */
@@ -349,6 +367,8 @@ export function currentLogbookObjective(character: Character, ctx: ObjectiveCont
     const objectives = buildLogbookObjectives(character, ctx);
     const academy = objectives.find((o) => o.kind === "academy");
     if (academy) return academy;
+    const reward = objectives.find((o) => o.kind === "reward");
+    if (reward) return reward;
     const chapter = objectives.find((o) => o.kind === "chapter" && !objectiveComplete(o));
     if (chapter) return chapter;
     const passed = new Set(character.examsPassed ?? []);

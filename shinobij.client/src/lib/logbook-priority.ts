@@ -1,7 +1,7 @@
 import type { Character } from "../types/character";
 import type { LogbookObjective } from "./logbook-objectives";
 
-/** Presentation only: a real level hold takes precedence over optional work. */
+/** Presentation only: an unclaimed free reward, then a real level hold, before optional work. */
 export function logbookPriority(
     character: Pick<Character, "level" | "examsPassed">,
     objectives: LogbookObjective[],
@@ -10,7 +10,8 @@ export function logbookPriority(
     const passed = new Set(character.examsPassed ?? []);
     const required = objectives.filter((objective) => objective.kind === "exam"
         && objective.progressionImpact === "blocking" && !passed.has(objective.examKey ?? ""));
-    return required.find((objective) => character.level >= objective.unlockLevel)
+    return objectives.find((objective) => objective.kind === "reward")
+        ?? required.find((objective) => character.level >= objective.unlockLevel)
         ?? current
         ?? required[0]
         // Exam order is enforced by the server, including optional distinctions.
