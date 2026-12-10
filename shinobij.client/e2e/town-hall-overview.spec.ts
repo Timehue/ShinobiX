@@ -40,3 +40,29 @@ for (const village of villages) {
         await expect(page.getByText(/^\d+ points$/)).toHaveCount(0);
     });
 }
+
+test('a late Anbu roster refresh preserves the server-confirmed vacant Kage seat', async ({ page }) => {
+    const save = uiAuditSave();
+    save.character = { ...save.character, village: 'Moonshadow Village' };
+    const runtime = await installUiAuditRuntime(page, save);
+    const roster = Promise.withResolvers<void>();
+    await page.route(url => url.pathname === '/api/village/hush', async route => {
+        await roster.promise;
+        await route.fulfill({ json: { appointed: ['Rin'], earned: [], members: ['Rin'] } });
+    });
+    await page.route(url => url.pathname === '/api/village/kage', route =>
+        route.fulfill({ json: { kageSystemUnlocked: true, seatedKage: null, challenge: null } }));
+
+    try {
+        await expectUiAuditBoot(page, runtime, 'townHall');
+        await expect(page.locator('.town-leader-row').first()).toContainText('Unclaimed');
+        await page.getByRole('navigation', { name: 'Town Hall sections' }).getByRole('button', { name: 'Council', exact: true }).click();
+        roster.resolve();
+        await expect(page.locator('.clan-guard-row strong').filter({ hasText: /^Rin$/ })).toBeVisible();
+        const seat = page.locator('.town-kage-card');
+        await expect(seat).toContainText('Unclaimed');
+        await expect(seat.locator('img')).toHaveAttribute('src', '/portraits/cinematic/storywide/kage-seat-vacant-v1.webp');
+    } finally {
+        roster.resolve();
+    }
+});
