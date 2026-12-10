@@ -35,6 +35,18 @@ export function awakeningBothRerollPairs(owned: readonly string[]): string[][] {
 export const awakeningOddsPercent = (count: number) => Math.round(1000 / count) / 10;
 
 /**
+ * The free Level 2 / Level 20 roll's odds. api/awakening/_roll.ts draws it
+ * uniformly from the elements the player does not hold yet, the same pool as a
+ * single reroll.
+ */
+export function awakeningFreeRollOddsText(owned: readonly string[]): string {
+    const pool = awakeningSingleRerollPool(owned);
+    if (!pool.length) return '';
+    const names = pool.length > 1 ? `${pool.slice(0, -1).join(', ')} or ${pool[pool.length - 1]}` : pool[0];
+    return `The stone gives ${names}, each with a ${awakeningOddsPercent(pool.length)}% chance.`;
+}
+
+/**
  * The odds as plain sentences, shown on the screen and in the confirm dialog.
  * Empty when that reroll has nothing to land on (the server refuses it unpaid).
  */

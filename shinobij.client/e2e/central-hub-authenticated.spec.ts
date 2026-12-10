@@ -16,7 +16,7 @@ function json(route: Route, body: unknown, status = 200) {
     });
 }
 
-async function installAuthenticatedApi(page: Page) {
+async function installAuthenticatedApi(page: Page, characterOverrides: Record<string, unknown> = {}) {
     let save: SavePayload | null = null;
     let saveVersion = 0;
     let failNextAwakeningSave = false;
@@ -88,6 +88,7 @@ async function installAuthenticatedApi(page: Page) {
                             ...((incoming.character?.inventory as string[] | undefined) ?? []),
                             "dungeon-key",
                         ],
+                        ...characterOverrides,
                     },
                 };
                 const retained = (save.savedBloodlines as Array<{ id: string; rank: string }> | undefined) ?? [];
@@ -253,6 +254,44 @@ test("authenticated player can open every Central Hub system", async ({ page }, 
         .analyze();
     expect(accessibility.violations.filter((violation) =>
         ["serious", "critical"].includes(violation.impact ?? ""))).toEqual([]);
+});
+
+test("the Next Goal Awakening Stone button opens the stone on Central and shows the free roll's odds", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    test.skip(testInfo.project.name !== "chromium-desktop", "one route certification is sufficient");
+    // The full Next Goal banner is the phone presentation (CSS hides it at >=981px).
+    await page.setViewportSize({ width: 412, height: 915 });
+    const api = await installAuthenticatedApi(page, {
+        level: 10,
+        element: "",
+        elements: [],
+        claimedAwakenings: [],
+        academyChecklistClaimed: false,
+    });
+    await createAccount(page);
+    await expect.poll(api.hasSave).toBe(true);
+    await page.goto("/#/centralHub");
+    await page.reload({ waitUntil: "networkidle" });
+    // A Lv 10 save queues its level-up story scenes; skip them to reach Central.
+    const centralHeading = page.getByRole("heading", { name: /Central\s*The Thousand Gates/i });
+    const skipScene = page.getByRole("button", { name: "Skip", exact: true });
+    await expect.poll(async () => {
+        if (await centralHeading.isVisible()) return true;
+        if (await skipScene.isVisible()) await skipScene.click().catch(() => undefined);
+        return false;
+    }, { timeout: 30_000 }).toBe(true);
+
+    // Before the fix this button navigated to Central, the screen already shown, and did nothing.
+    const goal = page.locator(".next-goal-pin");
+    await expect(goal).toContainText("Awaken your first element");
+    await expect(goal).not.toContainText("Free roll at Level 2");
+    await goal.getByRole("button", { name: /Awakening Stone/ }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Awakening Stone" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Awaken element/ })).toBeVisible();
+    await expect(dialog.getByText("The stone gives Water, Wind, Earth, Lightning or Fire, each with a 20% chance.")).toBeVisible();
+    await capture(page, testInfo, "next-goal-awakening-free-roll-odds-mobile");
 });
 
 // poisonCeiling mirrors POISON_CAP_BY_RANK (api/combat-core/formulas.ts): creator

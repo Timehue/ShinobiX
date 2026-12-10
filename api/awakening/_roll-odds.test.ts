@@ -2,9 +2,9 @@ import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, rollAwakening } from './_roll.js';
+import { AWAKENING_FREE_LV2_ID, AWAKENING_FREE_LV20_ID, AWAKENING_PAID_BOTH_ID, AWAKENING_PAID_SINGLE_ID, rollAwakening } from './_roll.js';
 import {
-    AWAKENING_ELEMENTS, AWAKENING_REROLL_COST, awakeningBothRerollPairs, awakeningOddsPercent,
+    AWAKENING_ELEMENTS, AWAKENING_REROLL_COST, awakeningBothRerollPairs, awakeningFreeRollOddsText, awakeningOddsPercent,
     awakeningRerollOddsText, awakeningSingleRerollPool,
 } from '../../shared/awakening-roll.js';
 
@@ -53,6 +53,19 @@ describe('Awakening reroll odds disclosure', () => {
             assert.deepEqual([...new Set(unordered.values())], [2]);
             assert.ok(!unordered.has(owned.slice(0, 2).sort().join('+')), 'the held pair never comes back');
         }
+    });
+
+    it('the free Level 2 and Level 20 rolls draw exactly the published pool', () => {
+        for (const [kind, owned] of [[AWAKENING_FREE_LV2_ID, []], [AWAKENING_FREE_LV20_ID, ['Fire']]] as const) {
+            const { outcomes } = everyOutcome([...owned], kind);
+            const landed = outcomes.map((elements) => elements[owned.length]);
+            assert.deepEqual(landed, awakeningSingleRerollPool(owned), `${kind} from ${owned}`);
+            assert.equal(new Set(landed).size, landed.length, 'each outcome reachable once, so each is equally likely');
+        }
+        assert.equal(awakeningFreeRollOddsText([]), 'The stone gives Water, Wind, Earth, Lightning or Fire, each with a 20% chance.');
+        assert.equal(awakeningFreeRollOddsText(['Fire']), 'The stone gives Water, Wind, Earth or Lightning, each with a 25% chance.');
+        const screen = readFileSync(join(process.cwd(), 'shinobij.client', 'src', 'screens', 'CentralHub.tsx'), 'utf8');
+        assert.match(screen, /hasFreeRoll && \(\s*<p[^>]*>\{awakeningFreeRollOddsText\(/, 'the free roll shows its odds before the player rolls');
     });
 
     it('publishes the numbers a player with two elements actually faces', () => {

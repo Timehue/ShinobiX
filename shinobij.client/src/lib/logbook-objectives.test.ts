@@ -13,6 +13,7 @@ import {
     qualifyingStatGrowth,
 } from "./logbook-objectives";
 import { buildJourneyGuide } from "./journey-guide";
+import { firstContractNextGoal } from "./first-contract-next-goal";
 import { onboardingStepAtLeast } from "./onboarding-step";
 import { cacheVillageElders } from "./village-elder-focus";
 import { logbookPriority } from "./logbook-priority";
@@ -77,6 +78,11 @@ test("a fresh Academy Student gets the Academy Training objective first", () => 
     const awakening = objectives[0]?.requirements.find((requirement) => requirement.label === "Awaken your first element");
     assert.equal(awakening?.goScreen, "centralHub");
     assert.equal(awakening?.goLabel, "Awakening Stone");
+    // Navigating to Central while on Central does nothing; the button must open the stone.
+    assert.equal(awakening?.intent, "openAwakening");
+    const equip = objectives[0]?.requirements.find((requirement) => requirement.label === "Equip 4 jutsu");
+    assert.equal(equip?.intent, "openJutsuLoadout", "lands on the jutsu tab, not Profile's Overview");
+    assert.equal(firstContractNextGoal(c).intent, "openAwakening", "the field journal's goal button keeps the intent too");
     assert.ok(!objectives.some((o) => o.kind === "exam"));
     assert.equal(currentLogbookObjective(c)?.title, "Academy Training");
 });

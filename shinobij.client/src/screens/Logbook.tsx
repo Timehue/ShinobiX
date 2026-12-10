@@ -40,9 +40,9 @@ import { useFieldTrailRefreshVersion } from "../lib/use-field-trail-refresh";
 import { CAREER_MILESTONES } from "../../../shared/career-milestones";
 import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
-import { openAwakeningStone } from "../lib/activity-spine-navigation";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
+import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
 
 export function Logbook({
     character,
@@ -417,7 +417,7 @@ export function Logbook({
                 <p>{progressText}{requirement.detail ? ` | ${requirement.detail}` : ""}</p>
                 <div className="mission-progress" aria-label={`${requirement.label} progress ${progressText}`}><span style={{ width: `${Math.min(100, (requirement.progress / requirement.target) * 100)}%` }}></span></div>
                 {!readOnly && requirement.aiId && !complete && <button onClick={() => startExamFight(requirement.aiId as string)}>Fight {requirement.label.replace("Defeat ", "")}</button>}
-                {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => requirement.goLabel === "Awakening Stone" ? openAwakeningStone(setScreen) : setScreen(requirement.goScreen as Screen)}>{requirement.goLabel ?? "Go"}</button>}
+                {!readOnly && !academyGuided && requirement.goScreen && !complete && <button onClick={() => openGoal(setScreen, requirement.goScreen as Screen, requirement.intent)}>{requirement.goLabel ?? "Go"}</button>}
             </div>
         );
     }

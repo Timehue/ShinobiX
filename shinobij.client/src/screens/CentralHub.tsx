@@ -3,7 +3,7 @@ import { useActivitySection, useActivitySectionRequests } from "../lib/use-activ
 import "../styles/jutsu-frames.css";
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST } from "../lib/hollow-gate-prices";
 /* eslint-disable react-hooks/purity */
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { usePublicBloodlines } from "../lib/use-public-bloodlines";
 import { serverNow } from "../lib/server-clock";
 import { NAMED_ITEM_LEVEL_REQ } from "../../../shared/item-level-gate";
@@ -103,7 +103,7 @@ import {
     NAMED_WEAPON_TAG_APPEARANCE_PERCENT, NAMED_ARMOR_QUALITIES, NAMED_ARMOR_STATS,
     NAMED_GAUNTLET_OFFENSE, NAMED_ARMOR_SPECIALS, namedForgeUniformPercent,
 } from "../../../shared/named-forge-roll";
-import { AWAKENING_REROLL_COST, awakeningRerollOddsText } from "../../../shared/awakening-roll";
+import { AWAKENING_REROLL_COST, awakeningFreeRollOddsText, awakeningRerollOddsText } from "../../../shared/awakening-roll";
 import { rollAwakeningServer } from "../lib/awakening-api";
 import { purchaseBloodlineForge } from "../lib/bloodline-forge";
 import { bloodlineTagPercentChoices, jutsuCountForRank, pointBudgetForRank } from "../lib/jutsu-points";
@@ -227,7 +227,15 @@ export function CentralHub({
     const [showCelestialPanel, setShowCelestialPanel] = useState(false);
     const [showDungeonPanel, setShowDungeonPanel] = useState(false);
     const [showCrafter, setShowCrafter] = useState(initialPanel === "crafter");
-    useActivitySectionRequests("centralHub.initialPanel", ["crafter", "awakening"], (panel) => (panel === "awakening" ? setShowAwakening(true) : setShowCrafter(true)));
+    const selectRequestedPanel = useCallback((panel: "crafter" | "awakening") => {
+        if (panel === "awakening") {
+            setAwakeningMsg("");
+            setShowAwakening(true);
+        } else {
+            setShowCrafter(true);
+        }
+    }, []);
+    useActivitySectionRequests("centralHub.initialPanel", ["crafter", "awakening"], selectRequestedPanel);
     const [crafterTab, setCrafterTab] = useState<"supplies" | "weapons" | "armor">("supplies");
     // Batch-craft size for the Supplies tab — craft up to this many per click,
     // with every listed ingredient scaled by the same factor.
@@ -1318,7 +1326,10 @@ export function CentralHub({
                                     ? "Awaken your second element before you reroll both."
                                     : `Rerolling both elements costs ${BOTH_COST} Fate Shards. You have ${character.fateShards}.`}</p>
                             )}
-                            {/* Paid-roll odds, shown before any purchase (shared/awakening-roll.ts is the roll's own table). */}
+                            {/* Roll odds, shown before any roll, free or paid (shared/awakening-roll.ts is the roll's own table). */}
+                            {hasFreeRoll && (
+                                <p className="aw-hint aw-free-odds">{awakeningFreeRollOddsText(awakenedElements)}</p>
+                            )}
                             {!hasFreeRoll && (
                                 <p className="aw-hint">{awakeningRerollOddsText(awakenedElements, "single")}{awakenedElements[1] && ` ${awakeningRerollOddsText(awakenedElements, "both")}`}</p>
                             )}

@@ -5010,7 +5010,7 @@ export default function App() {
                         updateCharacter={setCharacter}
                         beginDailyLogin={saveCoordinator.beginDailyLogin}
                         currentSector={currentSector} currentBiome={currentSector > 0 ? biomeForWorldSector(currentSector) : currentBiome}
-                        setScreen={stableNavigate}
+                        setScreen={stableNavigate} currentScreen={screen}
                         activeTraining={activeTraining}
                         activeJutsuTraining={activeJutsuTraining}
                         storyActive={Boolean(activeTriggeredEvent) || academyAwakeningRequested}
