@@ -42,7 +42,7 @@ import { achievementBadgeSrc } from "../lib/achievement-badge";
 import { logbookPriority } from "../lib/logbook-priority";
 import "../styles/logbook-career.css";
 import { Modal } from "../components/ui/Modal";
-import { openGoal } from "../lib/activity-spine-navigation";
+import { openAwakeningStone, openGoal } from "../lib/activity-spine-navigation";
 
 export function Logbook({
     character,
@@ -177,6 +177,8 @@ export function Logbook({
 
     function reviewPriority() {
         if (!priority) return;
+        // A reward has no section of its own here; its button goes to the claim.
+        if (priority.kind === "reward") { openAwakeningStone(setScreen); return; }
         const section = document.getElementById(`logbook-${priority.id}`);
         section?.scrollIntoView({ block: "start" });
         section?.focus({ preventScroll: true });
@@ -473,7 +475,7 @@ export function Logbook({
                 {priority ? <>
                     <p>{priorityIsHold ? `Pass this exam to continue beyond level ${priority.unlockLevel}.` : priority.summary}</p>
                     <p><strong>{nextRequirement ? "Work toward: " : "Ready: "}</strong>{nextRequirement ? nextRequirement.label : priority.progressionImpact === "prestige" ? "Claim your distinction below." : "Review your completed requirements below."}</p>
-                    {!academyGuided && <button className="start-primary-btn" onClick={reviewPriority}>Review milestone</button>}
+                    {!academyGuided && <button className="start-primary-btn" onClick={reviewPriority}>{priority.kind === "reward" ? "Awakening Stone" : "Review milestone"}</button>}
                 </> : <>
                     <p>Your available advancement milestones are complete. Choose your next ambition from the activities you already enjoy.</p>
                     <div className="menu"><button onClick={() => setScreen("missions")}>Visit Mission Hall</button><button onClick={openAchievements}>Browse achievements</button></div>

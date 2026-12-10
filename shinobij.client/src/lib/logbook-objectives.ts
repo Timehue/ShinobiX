@@ -22,8 +22,12 @@ import { baseStats, rankFromLevel } from "./stats";
 import { getCharacterElements } from "./elements";
 import { normalizeOnboardingStep } from "./onboarding-step";
 import { PROFESSION_CHANGE_APPROVAL_COST } from "../../../shared/profession-change";
+import { AWAKENING_FREE_LV20_ID } from "../constants/game";
 
 const STAT_POINTS_DETAIL = "Counts combat growth and allocated points. Unspent points do not count; completed timed training is one way to grow.";
+// Every Awakening Stone goal opens the stone itself. Shared, not repeated: the
+// client bundle sits at its size cap.
+const AWAKENING_STONE = { goScreen: "centralHub", goLabel: "Awakening Stone", intent: "openAwakening" } as const;
 const JUTSU_MASTERY_DETAIL = "Complete and claim lessons for the same jutsu in the Jutsu Training Hall";
 
 export interface ObjectiveRequirement {
@@ -41,7 +45,7 @@ export interface ObjectiveRequirement {
 
 export interface LogbookObjective {
     id: string;
-    kind: "academy" | "chapter" | "exam";
+    kind: "academy" | "reward" | "chapter" | "exam";
     title: string;
     summary?: string;
     examKey?: string;      // exams only — matches Character.examsPassed entries
@@ -119,9 +123,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             progress: ownedElements.length,
             target: 1,
             detail: ownedElements[0],
-            goScreen: "centralHub",
-            goLabel: "Awakening Stone",
-            intent: "openAwakening",
+            ...AWAKENING_STONE,
         }
         : !academyComplete
             ? {
@@ -146,9 +148,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                     progress: 0,
                     target: 1,
                     detail: "Your free roll is ready",
-                    goScreen: "centralHub",
-                    goLabel: "Awakening Stone",
-                    intent: "openAwakening",
+                    ...AWAKENING_STONE,
                 };
     const statsTrained = qualifyingStatGrowth(character);
     const defeatedAiIds = character.defeatedAiIds ?? [];
@@ -184,6 +184,22 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
                 { label: "Gain 5 permanent stat points", progress: statsTrained, target: 5, detail: "Combat growth and assigned points count. Unspent points do not; completed timed training is one way to grow.", goScreen: "training", goLabel: "Go train" },
                 { label: "Complete your first mission", progress: totalMissionsCompleted, target: 1, detail: "Claim the Academy Trial or a rookie mission reward", goScreen: "missions", goLabel: "Go to Mission Hall" },
                 { label: "Train one jutsu to mastery Lv 3", progress: highestJutsuMastery, target: 3, detail: JUTSU_MASTERY_DETAIL, goScreen: "jutsuTraining", goLabel: "Train jutsu" },
+            ],
+        });
+    }
+
+    // The level-20 element roll is free and nothing announces it, so it stands as
+    // the next goal until it is claimed. With no element yet, the first-element
+    // goals already point at the same stone.
+    if (character.level >= 20 && ownedElements.length === 1 && !(character.claimedAwakenings ?? []).includes(AWAKENING_FREE_LV20_ID)) {
+        objectives.push({
+            id: "second-element",
+            kind: "reward",
+            title: "A Second Element",
+            summary: "Your second element is waiting at the Awakening Stone in Central Hub. The roll is free.",
+            unlockLevel: 20,
+            requirements: [
+                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: "Free roll at Level 20", ...AWAKENING_STONE },
             ],
         });
     }
@@ -280,7 +296,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             unlockLevel: 20,
             requirements: [
                 { label: "Reach the Genin advancement gate (Level 20)", progress: character.level, target: 20, detail: "The level hold lifts once you pass", goScreen: "training", goLabel: "Earn points" },
-                { label: "Awaken your first element", progress: ownedElements.length, target: 1, detail: ownedElements[0] ?? "No element awakened", goScreen: "centralHub", goLabel: "Awakening Stone", intent: "openAwakening" },
+                { label: "Awaken your first element", progress: ownedElements.length, target: 1, detail: ownedElements[0] ?? "No element awakened", ...AWAKENING_STONE },
                 { label: "Gain 400 permanent stat points", progress: statsTrained, target: 400, detail: STAT_POINTS_DETAIL, goScreen: "training", goLabel: "Go train" },
                 { label: "Complete 20 missions", progress: totalMissionsCompleted, target: 20, goScreen: "missions", goLabel: "Go missions" },
                 { label: "Win 20 AI battles", progress: totalAiKills, target: 20, goScreen: "missions", goLabel: "Go combat" },
@@ -300,7 +316,7 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
             unlockLevel: 39,
             requirements: [
                 { label: "Reach the Chunin advancement gate (Level 39)", progress: character.level, target: 39, detail: "The level hold lifts once you pass", goScreen: "training", goLabel: "Earn points" },
-                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: ownedElements[1] ?? "Second element not awakened", goScreen: "centralHub", goLabel: "Awakening Stone", intent: "openAwakening" },
+                { label: "Awaken your second element", progress: ownedElements.length, target: 2, detail: ownedElements[1] ?? "Second element not awakened", ...AWAKENING_STONE },
                 { label: "Complete 50 missions", progress: totalMissionsCompleted, target: 50, goScreen: "missions", goLabel: "Go missions" },
                 { label: "Use Explore 100 times", progress: character.totalTilesExplored ?? 0, target: 100, goScreen: "worldMap", goLabel: "Open World Map" },
                 // Solo-clearable on a low-population server: founding your own clan
@@ -347,14 +363,16 @@ export function buildLogbookObjectives(character: Character, ctx: ObjectiveConte
 
 /**
  * The one objective the player is actively working toward, for the Daily
- * Briefing: the Academy checklist while it's still open, otherwise the
+ * Briefing: the Academy checklist while it's still open, then an unclaimed free
+ * reward, otherwise the
  * lowest blocking exam they've unlocked but not yet passed. Optional prestige
  * ceremonies stay visible in the Logbook but never displace a required goal.
  */
 export function currentLogbookObjective(character: Character, ctx: ObjectiveContext = {}): LogbookObjective | null {
     const objectives = buildLogbookObjectives(character, ctx);
-    const academy = objectives.find((o) => o.kind === "academy");
-    if (academy) return academy;
+    // The Academy checklist is listed before any reward, so it still comes first.
+    const first = objectives.find((o) => o.kind === "academy" || o.kind === "reward");
+    if (first) return first;
     const chapter = objectives.find((o) => o.kind === "chapter" && !objectiveComplete(o));
     if (chapter) return chapter;
     const passed = new Set(character.examsPassed ?? []);
