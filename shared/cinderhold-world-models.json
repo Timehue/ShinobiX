@@ -4,8 +4,12 @@
     "avatar": "/npc-portraits/kuroto.avif",
     "portraitSha256": "23494b11b73be0489dc2d033fa0d85ec626f3f1e018013fb899a40dc934efdea",
     "assetId": "7bfa5b2885d87b57f35954cd6f0fa2dc",
-    "version": "bff49862e38c801891b65f1a14cb2735364191994c415c68db94c8fcee8e8d6d",
+    "version": "ae0a0d56fcd5443fed86909038ec41896766a2c41e7ff3250e7d473c835b4709",
     "previousModels": [
+      {
+        "assetId": "7bfa5b2885d87b57f35954cd6f0fa2dc",
+        "version": "bff49862e38c801891b65f1a14cb2735364191994c415c68db94c8fcee8e8d6d"
+      },
       {
         "assetId": "7bfa5b2885d87b57f35954cd6f0fa2dc",
         "version": "2f6a3e9f2b4d750a4a4d0dc6af36df68f9776186e7dcf770b0881efa04aa7bb2"
@@ -21,8 +25,12 @@
     "avatar": "/npc-portraits/renji.avif",
     "portraitSha256": "e4c987e9d5c3e4b2b9c277bd8890c9ed889d4ad9592834c6f35d47cf32acf73d",
     "assetId": "1e83d66f0b019610e3952116f854f76b",
-    "version": "e4ff1cb51a0f49e2fef32a151856c4a3cd13eb38df04d0725bc3794e1cfa38a2",
+    "version": "7db1bda0b7b8680c769c078a41a2f6dd09c8ab52c4657be667329cdc4060a8a9",
     "previousModels": [
+      {
+        "assetId": "1e83d66f0b019610e3952116f854f76b",
+        "version": "e4ff1cb51a0f49e2fef32a151856c4a3cd13eb38df04d0725bc3794e1cfa38a2"
+      },
       {
         "assetId": "1e83d66f0b019610e3952116f854f76b",
         "version": "49c383881b8bb02c2c163937d2164dd9ff73c8a27a1401834ed270f46cec40da"
@@ -38,8 +46,12 @@
     "avatar": "/npc-portraits/virath.avif",
     "portraitSha256": "40fa3af366e4ec0574c4fa48b9ccfdc63eaa36a5d88fc4e257a778489e19f199",
     "assetId": "40768050d0ee87224310116e51ae02bb",
-    "version": "9ae7097ea6d5ac82d142d678f702ca7503078d29a3a70c9733a1f5b804ca64d0",
+    "version": "562b1826d4c4b6d60cf5bc988a8f06264a4b13b401c3810d911c833aa240dcd0",
     "previousModels": [
+      {
+        "assetId": "40768050d0ee87224310116e51ae02bb",
+        "version": "9ae7097ea6d5ac82d142d678f702ca7503078d29a3a70c9733a1f5b804ca64d0"
+      },
       {
         "assetId": "40768050d0ee87224310116e51ae02bb",
         "version": "bcc75de5ab7789e0e8c8a43a4d21e282ba83924b75021ad0dde802f0bc8745a1"
@@ -59,8 +71,12 @@
     "avatar": "/npc-portraits/kat.avif",
     "portraitSha256": "c2065d00adb2a8a643075ebb94b24f7fe7d990f66c5402bc7e5c88e463b14304",
     "assetId": "a1cc6bead5237cc524592a518885120f",
-    "version": "c78f3e524cf5bc7c7340e3fb725ad7b0d69e0cda83426db86fbbb99b02ecaba8",
+    "version": "f1a1410f8f3c8518845f8b57302267e3e60d7729a28c9e2fe3ca12fdc7b03ecd",
     "previousModels": [
+      {
+        "assetId": "a1cc6bead5237cc524592a518885120f",
+        "version": "c78f3e524cf5bc7c7340e3fb725ad7b0d69e0cda83426db86fbbb99b02ecaba8"
+      },
       {
         "assetId": "a1cc6bead5237cc524592a518885120f",
         "version": "7fd1fbd898c95f0459a5f80d04d1e4603dad809b59ac5aec891aa778f7fdb82e"
@@ -80,8 +96,12 @@
     "avatar": "/npc-portraits/raku.avif",
     "portraitSha256": "0f5736135e2c4eb71ce0394afc9ae59eee603aa810e060e2ce95cff394928dd6",
     "assetId": "cd4b46dd0e050323c17825ed0a03227b",
-    "version": "d574c3e2bf730078321f749c667b5d4a004ee9688db6ba4eb8ea52db2d20f07b",
+    "version": "a54ed2c1b106d010b5b61634d56c3538d5c09ccbfcf99e246d677eda9f4674ed",
     "previousModels": [
+      {
+        "assetId": "cd4b46dd0e050323c17825ed0a03227b",
+        "version": "d574c3e2bf730078321f749c667b5d4a004ee9688db6ba4eb8ea52db2d20f07b"
+      },
       {
         "assetId": "cd4b46dd0e050323c17825ed0a03227b",
         "version": "b8391e34b52cfb6ddb9bbc0250a2a01229449bed9f494a8d8a583de322ca33bf"
@@ -97,8 +117,12 @@
     "avatar": "/npc-portraits/nozomi.avif",
     "portraitSha256": "c6b8859bec4a6f86d5b94254df692cf54c5f0c5c8e9f18824187913fc4142c6d",
     "assetId": "00391774a695661e7aad5d686c1b0671",
-    "version": "e07600e2665c8dcd8e28e7fc0f578d51fbc4dbf2afbd99ddd9d9a7cfe0b77437",
+    "version": "326a73dd60ebc3763205e0fe7d4810e8019ecba60187484738613857d4da319f",
     "previousModels": [
+      {
+        "assetId": "00391774a695661e7aad5d686c1b0671",
+        "version": "e07600e2665c8dcd8e28e7fc0f578d51fbc4dbf2afbd99ddd9d9a7cfe0b77437"
+      },
       {
         "assetId": "00391774a695661e7aad5d686c1b0671",
         "version": "87c5f9bcf073c58d727974bbd55b67d5b29a06062b210d81eea83add871b7b10"
@@ -118,8 +142,12 @@
     "avatar": "/npc-portraits/nyra.avif",
     "portraitSha256": "d9a22dcf3ea4c5a39e85f2a42885023058f19c6a6cf5901b3ee10578972715d7",
     "assetId": "7929cb7a8cdc4e6ae83effc472e73479",
-    "version": "3fe11512170f776ed8cac3f0e42b34216c56ac49b0b40e8f663b64fe5629da45",
+    "version": "8e41127670f08c97228de1855779f77bd377228e730a4d0b42100cd2485f2698",
     "previousModels": [
+      {
+        "assetId": "7929cb7a8cdc4e6ae83effc472e73479",
+        "version": "3fe11512170f776ed8cac3f0e42b34216c56ac49b0b40e8f663b64fe5629da45"
+      },
       {
         "assetId": "7929cb7a8cdc4e6ae83effc472e73479",
         "version": "2addb94414b2d712fe7edd3829955d8c74816a9a336868733f41df5d52a3fad6"
@@ -139,8 +167,12 @@
     "avatar": "/npc-portraits/roy.avif",
     "portraitSha256": "26e7348b0033bb154305b379e71bab885d0f9cb80649301798b8b504ad2bfeea",
     "assetId": "7861e81d7959e7e15058f624fc1e0752",
-    "version": "c07dc94ea31d8974da22651e2c8a34a47bf2cbc10f3266a84ee80f9514f27672",
+    "version": "e8e8bee762317a5474c41bf268998d7af69c6b9981da5f63acf199a4732c06c5",
     "previousModels": [
+      {
+        "assetId": "7861e81d7959e7e15058f624fc1e0752",
+        "version": "c07dc94ea31d8974da22651e2c8a34a47bf2cbc10f3266a84ee80f9514f27672"
+      },
       {
         "assetId": "7861e81d7959e7e15058f624fc1e0752",
         "version": "903a274012affa8ae1d112c1de68f4f1b7399621e13247175ee592bf25430bf6"
@@ -156,8 +188,12 @@
     "avatar": "/npc-portraits/mizuki.avif",
     "portraitSha256": "ade22c80beb8e188a43f670d0ed55050e85fc6cbb629e7ae7b4d5ec8e241c499",
     "assetId": "2c81f74ea914614e8797e4fae3ce10c4",
-    "version": "769640fcdc37015927283e07c25f2b692a37012c2788df61683e97a1ef27c6eb",
+    "version": "2be294d1061dfece9a4adbb0b6b90b54ef74f014c4fd74005209be65089677e3",
     "previousModels": [
+      {
+        "assetId": "2c81f74ea914614e8797e4fae3ce10c4",
+        "version": "769640fcdc37015927283e07c25f2b692a37012c2788df61683e97a1ef27c6eb"
+      },
       {
         "assetId": "2c81f74ea914614e8797e4fae3ce10c4",
         "version": "b6b58d52f19a7d1dc33b9931a775307df6d0298a4f39ab3dd031b79b211534d6"
@@ -173,8 +209,12 @@
     "avatar": "/npc-portraits/sly.avif",
     "portraitSha256": "51fd6e5661bc22de688cc183abb7e566147cf541839b2cc0f6aad46a82026ad1",
     "assetId": "85d7b2d816bc919920e2f31f2fd0287d",
-    "version": "1a80d42abe099e9b5b0bbc6d16cf799f03db74ad889473eca0c4f34291d62eaa",
+    "version": "6a196d0c566c69e35a01046ae800944712e2032c96725d6336b1831c102f4c5b",
     "previousModels": [
+      {
+        "assetId": "85d7b2d816bc919920e2f31f2fd0287d",
+        "version": "1a80d42abe099e9b5b0bbc6d16cf799f03db74ad889473eca0c4f34291d62eaa"
+      },
       {
         "assetId": "85d7b2d816bc919920e2f31f2fd0287d",
         "version": "f4f5de8c1b229e94fa77067189004e98b218e650db7caee826cbc01af8b01bc8"
@@ -190,8 +230,12 @@
     "avatar": "/npc-portraits/seiran.avif",
     "portraitSha256": "046c2815b48538b8cf132a89cb44d94d60580e222f133dc7191e024f440e1f6b",
     "assetId": "d576c1ef9d0f5c92047750abd7f53db1",
-    "version": "9d0a56611e11b1cf5f9e8c288aad6259aa3d13e4d6452f5e864ddcb5ad0931d4",
+    "version": "f70533afa99a06f14a5f5d0de9fe04f6965d12d9fc6021fdecb7847b4de60de6",
     "previousModels": [
+      {
+        "assetId": "d576c1ef9d0f5c92047750abd7f53db1",
+        "version": "9d0a56611e11b1cf5f9e8c288aad6259aa3d13e4d6452f5e864ddcb5ad0931d4"
+      },
       {
         "assetId": "d576c1ef9d0f5c92047750abd7f53db1",
         "version": "7b36eb8d91c642986e8f992dae93fc6d980a4141247d776add787d1396e35942"
@@ -207,8 +251,12 @@
     "avatar": "/npc-portraits/akari.avif",
     "portraitSha256": "10adaf0ac9b423913c0a1246124611eca7c1cc3427d0ac299424b78de3161a19",
     "assetId": "c1688acff54d39f48a2cb6ca92e6a371",
-    "version": "fb5122509472db94a4b749419f4cd8416e66bb6519c231bc534bcbd02c1e7413",
+    "version": "44db6203b6d3d6ec32372ea6bdb9f944906f00019696e3d6cd4d701f2a999f1e",
     "previousModels": [
+      {
+        "assetId": "c1688acff54d39f48a2cb6ca92e6a371",
+        "version": "fb5122509472db94a4b749419f4cd8416e66bb6519c231bc534bcbd02c1e7413"
+      },
       {
         "assetId": "c1688acff54d39f48a2cb6ca92e6a371",
         "version": "915028e88dcd030038870897c5c6fc308d199f93c01c21fbae520f4dacf12a77"
@@ -224,8 +272,12 @@
     "avatar": "/npc-portraits/kaien.avif",
     "portraitSha256": "321f5959fa86c2013859c77c532b82721d33a2a3880fd6aafe67da30b2cac6fb",
     "assetId": "918a5980ea85c45f12cc232f8709dec0",
-    "version": "ded1a22d16189868df399282e73090eb94196be1b77673116965a7144140dd77",
+    "version": "62e438908bede5677cfb8cefd8b3805d4329e95c4edd9dc93a96d5f2028f2e37",
     "previousModels": [
+      {
+        "assetId": "918a5980ea85c45f12cc232f8709dec0",
+        "version": "ded1a22d16189868df399282e73090eb94196be1b77673116965a7144140dd77"
+      },
       {
         "assetId": "918a5980ea85c45f12cc232f8709dec0",
         "version": "07b7acaf3787e9102927590f30ebcf11fd772f6600eb221ba05a9c61cba226a2"
@@ -241,8 +293,12 @@
     "avatar": "/npc-portraits/kairo.avif",
     "portraitSha256": "ad4d8154e62188cb67f0dee50d6a6f6c4d67785212557ccb86f18f90724ec77e",
     "assetId": "65cde1c4ba6a78427f9de7a43a4f7a4a",
-    "version": "7975a4e07502e019ad97b4c40b9bbed1b6284c7bce06e2ef8bc443444d7bc179",
+    "version": "faa94de7431b59b41f34734999ad6a3e34e7b1dcd9d1aad0437d7b51860ea9c5",
     "previousModels": [
+      {
+        "assetId": "65cde1c4ba6a78427f9de7a43a4f7a4a",
+        "version": "7975a4e07502e019ad97b4c40b9bbed1b6284c7bce06e2ef8bc443444d7bc179"
+      },
       {
         "assetId": "65cde1c4ba6a78427f9de7a43a4f7a4a",
         "version": "2251416d5d972addd7aef18f262209307f10c2abb4f232b01762a06455224120"
@@ -262,8 +318,12 @@
     "avatar": "/npc-portraits/suiren.avif",
     "portraitSha256": "8524f2e42bb95e2224539160d4b7b7f544b34e4c18c3fa7a5c0b1dd4fe24e898",
     "assetId": "716fa498429cfaa300d3341227e57d3f",
-    "version": "2f880da83da5ce3283ec03f55f49bba111fd4670dc9e65fdbaea90af392294b2",
+    "version": "a8811d8f73ece1f670faf79993aa0808274aea250a78fa3e42dab8deba4b6287",
     "previousModels": [
+      {
+        "assetId": "716fa498429cfaa300d3341227e57d3f",
+        "version": "2f880da83da5ce3283ec03f55f49bba111fd4670dc9e65fdbaea90af392294b2"
+      },
       {
         "assetId": "716fa498429cfaa300d3341227e57d3f",
         "version": "76c10c91c9f4095d2b8896f02aceedecbe86e005268ec123dd5fe634f899ab0a"
@@ -279,8 +339,12 @@
     "avatar": "/npc-portraits/tavi.avif",
     "portraitSha256": "a3e7487b9089e16dfe1a91a4d25046083d131bb8086f62b7adbf0af364dd5e34",
     "assetId": "98672f4a3ccd051bcd2005dace10c153",
-    "version": "af23c271d75f7967f1d8c2239b8fa074d73cc1b3cca9c21b7bac6678e870925d",
+    "version": "fcf5ee23ee4d0bd7070c1a6dfd7f45d819de9db65221fea2d112244288b96052",
     "previousModels": [
+      {
+        "assetId": "98672f4a3ccd051bcd2005dace10c153",
+        "version": "af23c271d75f7967f1d8c2239b8fa074d73cc1b3cca9c21b7bac6678e870925d"
+      },
       {
         "assetId": "98672f4a3ccd051bcd2005dace10c153",
         "version": "d9a8565c7dfd213655e3048c8d0cd1838ef4e2a2bd2b3937aa2cc72a5cdd7763"
@@ -296,8 +360,12 @@
     "avatar": "/npc-portraits/sayo.avif",
     "portraitSha256": "57f6c3cd40d0fa983813ae0e83c662e410d3e0d1670003f1d760ff2daaf50082",
     "assetId": "05f0d353392f3904e277828911c4a866",
-    "version": "2c56cbbd9decf1e682c9fc99535f62167d7c0212c85065cb12e291e5375806b0",
+    "version": "eb6d0167d5bfbee26d80eb2c40ec13e371defca786c1976f2db5fbfa1984e897",
     "previousModels": [
+      {
+        "assetId": "05f0d353392f3904e277828911c4a866",
+        "version": "2c56cbbd9decf1e682c9fc99535f62167d7c0212c85065cb12e291e5375806b0"
+      },
       {
         "assetId": "05f0d353392f3904e277828911c4a866",
         "version": "6b608499286bd995054085530708b088af0446d7e3c53da1f6283b2fbe52b577"
@@ -317,8 +385,12 @@
     "avatar": "/npc-portraits/hayate.avif",
     "portraitSha256": "ca0a6785130b56a42cddb6c1ba991f6b7dd945b082ae9d3b27fbfc70061d23cd",
     "assetId": "889f335116fcce06a2e28c0ce147750f",
-    "version": "a6279ab76faedd487fc626ea889e4c8525aaaf57b9c1096776928623b2a6cc2d",
+    "version": "492e320f8e421116fb8d8868baa5af834ae7ab4f4615dc4fe8380109f5fd1aef",
     "previousModels": [
+      {
+        "assetId": "889f335116fcce06a2e28c0ce147750f",
+        "version": "a6279ab76faedd487fc626ea889e4c8525aaaf57b9c1096776928623b2a6cc2d"
+      },
       {
         "assetId": "889f335116fcce06a2e28c0ce147750f",
         "version": "adbf46a64e8b35e15760caeeefaafe33b8dba033cfd21b1440c0f216998e7e8e"
@@ -334,8 +406,12 @@
     "avatar": "/npc-portraits/kohaku.avif",
     "portraitSha256": "38434cb4d5ca91b16beeb181474ee685a98341cc9b8e8795d8be959944b87e2e",
     "assetId": "a8665687be95ff71f43afca6152eb17d",
-    "version": "3ea7d5e95df60777f7ebb30abb61dfea9b65c0c2fd82f92a02ba2f860455f3a1",
+    "version": "127f4c7a8d39acdccb385f2039e38d21c68ddc8a7ca5afeba21070ddb7af7535",
     "previousModels": [
+      {
+        "assetId": "a8665687be95ff71f43afca6152eb17d",
+        "version": "3ea7d5e95df60777f7ebb30abb61dfea9b65c0c2fd82f92a02ba2f860455f3a1"
+      },
       {
         "assetId": "a8665687be95ff71f43afca6152eb17d",
         "version": "4bf068b4dbe8395e21f1fc430586649bb1c04751d630bc42dda37e021f62803d"
@@ -351,8 +427,12 @@
     "avatar": "/npc-portraits/alisia.avif",
     "portraitSha256": "ccf45cabc19d43d6cb2160d0d3a026aca64b2185197a24001ae5328f982cd189",
     "assetId": "2e156cde7b90240d5632ed415c21e834",
-    "version": "ce3bc4778dd8a894b28725a49ecbf72283cb17730f170c5ff22724f118a9fd5e",
+    "version": "f434c3a1995b20447b02c92755cc27d1da5cfd649d776b93e72113bf0f803e41",
     "previousModels": [
+      {
+        "assetId": "2e156cde7b90240d5632ed415c21e834",
+        "version": "ce3bc4778dd8a894b28725a49ecbf72283cb17730f170c5ff22724f118a9fd5e"
+      },
       {
         "assetId": "2e156cde7b90240d5632ed415c21e834",
         "version": "c99491e9b61db71b9d7212ca742422bcb1568d40827b4910ce3bdb756282c662"
@@ -372,8 +452,12 @@
     "avatar": "/npc-portraits/ayame.avif",
     "portraitSha256": "cef8fe20659c1944bc570dc51cc2d4d2dc4c87af18deb61b0eabf793102cd075",
     "assetId": "d4b226b9babc68544df420d77d56b1b0",
-    "version": "00cd212e1e7ee82f3727cb3bef1aa07c473aa34ce82d9c588ec4777cdb73d52b",
+    "version": "8929e19cf69b6c742fb92ffa8440de682455a35dc09e6d298b18ba6292c0cfdb",
     "previousModels": [
+      {
+        "assetId": "d4b226b9babc68544df420d77d56b1b0",
+        "version": "00cd212e1e7ee82f3727cb3bef1aa07c473aa34ce82d9c588ec4777cdb73d52b"
+      },
       {
         "assetId": "d4b226b9babc68544df420d77d56b1b0",
         "version": "1f686c0d724b32a543df9b29efc5affd21b996f71e2b7c27380aca722538397f"
@@ -389,8 +473,12 @@
     "avatar": "/npc-portraits/shion.avif",
     "portraitSha256": "0aaa3c02746c49d32b036895506fcd11b12d3ce2cd014dc812f281cdf859e25c",
     "assetId": "05b7e17a9dc57d2255c1cf74425ac197",
-    "version": "a817c57a1d78aa312ea92359a8e185da4d9d0f544c890afe2e8ee8b3eb42c5dd",
+    "version": "a24072c9bddbcbe93de16d2f9e419e8e0bdae9d3e66bf101b7627578f616314d",
     "previousModels": [
+      {
+        "assetId": "05b7e17a9dc57d2255c1cf74425ac197",
+        "version": "a817c57a1d78aa312ea92359a8e185da4d9d0f544c890afe2e8ee8b3eb42c5dd"
+      },
       {
         "assetId": "05b7e17a9dc57d2255c1cf74425ac197",
         "version": "f53478607f62262396fd8f3cd906f347e721f449d22c4b446fb144b9f30d38bf"
@@ -410,8 +498,12 @@
     "avatar": "/npc-portraits/veyl.avif",
     "portraitSha256": "bec76415c69aef3a40724deb4c8bda1c1f8449382b56c5b00635d19c997fa50d",
     "assetId": "9b1cc4b1878583ef979789904000f27e",
-    "version": "96c4927f928cfdd872380041a3f890b675a03e9b30cde263d1ca3ea45767027f",
+    "version": "1d287d2cf2c336ad8105f9be43fa189acc1949716aebdeff794f7e51c80e3b0c",
     "previousModels": [
+      {
+        "assetId": "9b1cc4b1878583ef979789904000f27e",
+        "version": "96c4927f928cfdd872380041a3f890b675a03e9b30cde263d1ca3ea45767027f"
+      },
       {
         "assetId": "9b1cc4b1878583ef979789904000f27e",
         "version": "8fadc8dd924bf759e2dd04409bdaf810a6a7c7d82cdf3f4c085e57d5af650cf8"
@@ -427,8 +519,12 @@
     "avatar": "/npc-portraits/riven.avif",
     "portraitSha256": "cefc8fa7fa8540a92462659ccd6ae1ae9396d2a2f481328006cac3d989cbab4f",
     "assetId": "108fe37507d54f86d689c65b787dd36c",
-    "version": "d61e1a2c190b6ebcc7219dc6a4ebda747187dd40c8ef27a2b3bf39c051746d90",
+    "version": "65589b5c94c1cafd05552ce5bc9741845936d99e8c8b7fe167eb590dece4987e",
     "previousModels": [
+      {
+        "assetId": "108fe37507d54f86d689c65b787dd36c",
+        "version": "d61e1a2c190b6ebcc7219dc6a4ebda747187dd40c8ef27a2b3bf39c051746d90"
+      },
       {
         "assetId": "108fe37507d54f86d689c65b787dd36c",
         "version": "f1d9ccc00b2ea4ac3392ea437fb26927175bf2544145b750b15a6217dd16fb8e"
@@ -444,8 +540,12 @@
     "avatar": "/npc-portraits/vesper.avif",
     "portraitSha256": "997b1322d999f9283cd2cc9bd87bd19c25c9eaa3f4747cd3f8ccd7ffd434ee26",
     "assetId": "c82bbd807a67b9beeb8a61bf34464bfc",
-    "version": "481388c3d0cd0eb2bdf8e7c79a256cc15136e21e0e8e25044f14ff513a5c9839",
+    "version": "b9ded7b2f8fe0e038d335edfb7cc7bda98c73e864755e5ca1092af84b2564c01",
     "previousModels": [
+      {
+        "assetId": "c82bbd807a67b9beeb8a61bf34464bfc",
+        "version": "481388c3d0cd0eb2bdf8e7c79a256cc15136e21e0e8e25044f14ff513a5c9839"
+      },
       {
         "assetId": "c82bbd807a67b9beeb8a61bf34464bfc",
         "version": "ac125fa058f4185db52f0844255c725c7a77b0d353af9ca2a805b8843058d0d5"
@@ -465,8 +565,12 @@
     "avatar": "/npc-portraits/reika.avif",
     "portraitSha256": "7d9cf1c24a965f5f2a10a313682d663621db0ed41b1d7b969199b7cba960999b",
     "assetId": "96bb0614ac9167e6b391f4ed7004350a",
-    "version": "0757118a1070572852c8911f790a4581df30c9954ba3289e382501d2cb4691d1",
+    "version": "856217a221fea3b359768c658cd14128fdec1add510e33b2007bc80eb6d6b585",
     "previousModels": [
+      {
+        "assetId": "96bb0614ac9167e6b391f4ed7004350a",
+        "version": "0757118a1070572852c8911f790a4581df30c9954ba3289e382501d2cb4691d1"
+      },
       {
         "assetId": "96bb0614ac9167e6b391f4ed7004350a",
         "version": "c6a1bb554145e1410f9bd046142e7a7d99f5bc5417d47edae2e6a93dc71b6cd9"
@@ -482,8 +586,12 @@
     "avatar": "/npc-portraits/jiro.avif",
     "portraitSha256": "8daa53fe13396ca599bfe2eb4886b295bed26ddcfe35351032a7b2569f6a02c0",
     "assetId": "a735c585298136114ffb35763bcbaf1c",
-    "version": "e5ef77086e43030e3adde8954d9196c4a7b475a1e5ab4f1b7a59ab67024b03d5",
+    "version": "abed10bd490fbfdda0f56ae611da2a2b0c886003a690e12b8ff776f21937784f",
     "previousModels": [
+      {
+        "assetId": "a735c585298136114ffb35763bcbaf1c",
+        "version": "e5ef77086e43030e3adde8954d9196c4a7b475a1e5ab4f1b7a59ab67024b03d5"
+      },
       {
         "assetId": "a735c585298136114ffb35763bcbaf1c",
         "version": "fb9600fea9297d8e60dd663831a9d3e6fb4f26efffc6fdf836a2639d3fc7a127"
@@ -499,8 +607,12 @@
     "avatar": "/npc-portraits/daigo.avif",
     "portraitSha256": "3a58ed77a0dcb18aff7c6d633fc9bc88def070a565079ae8a29e2fb388a79613",
     "assetId": "b93bff239acb0b01e77530104a260ec7",
-    "version": "82f89abb401c13b3d45d1b2b721db8adf41d669d800cfed1074a23663e60d1f7",
+    "version": "c1cfe24c2f5ce8839a5bd8a1946eb90336e5d8439a0dd76de6e313cc140b3f6f",
     "previousModels": [
+      {
+        "assetId": "b93bff239acb0b01e77530104a260ec7",
+        "version": "82f89abb401c13b3d45d1b2b721db8adf41d669d800cfed1074a23663e60d1f7"
+      },
       {
         "assetId": "b93bff239acb0b01e77530104a260ec7",
         "version": "a845d0c771239ac6235ef0fb6f4c8a5edbf0d9ee0fbd09547738cafbb8a595ab"
@@ -516,8 +628,12 @@
     "avatar": "/npc-portraits/isamu.avif",
     "portraitSha256": "5a288ba87c27a86d72c76530f68668658b3645aeeb8950d3e5dc294fc7f70080",
     "assetId": "dd754a216886b90050ed44b4a7fc29b0",
-    "version": "104d96026f76bb932d4b63ccc80efd90a8c483b2105b1d61e6780a561375a830",
+    "version": "a1383b8306c1c5bda193c16e9b9530b5b46694114a5525251f0b74f2aebb35e8",
     "previousModels": [
+      {
+        "assetId": "dd754a216886b90050ed44b4a7fc29b0",
+        "version": "104d96026f76bb932d4b63ccc80efd90a8c483b2105b1d61e6780a561375a830"
+      },
       {
         "assetId": "dd754a216886b90050ed44b4a7fc29b0",
         "version": "40d3824faf511b9abc5b39dfe9a5f98517a4d4a330a2a26aecdce25c5a0fbbf0"
@@ -537,8 +653,12 @@
     "avatar": "/npc-portraits/lumen.avif",
     "portraitSha256": "9999664e59d054ac87a189cfbea73ad059fe1da0e2cd51c9fda297ca68ca9611",
     "assetId": "25a5dde739cf9d210ebf364095653b72",
-    "version": "a606b0f8f0f38f89e95feb06367d84857f818ae719d4b3318e03430590388e60",
+    "version": "425196f5ca4913352c2ee9d0b6a5c5e657e747554f2083f921dc721ebe14f146",
     "previousModels": [
+      {
+        "assetId": "25a5dde739cf9d210ebf364095653b72",
+        "version": "a606b0f8f0f38f89e95feb06367d84857f818ae719d4b3318e03430590388e60"
+      },
       {
         "assetId": "25a5dde739cf9d210ebf364095653b72",
         "version": "7a1c57915531c86c045566e2b77882a6efc6fb18eefa33a93ef646d16c082a4a"

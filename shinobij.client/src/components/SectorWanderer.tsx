@@ -402,12 +402,19 @@ export function SectorWanderer({
                 tCol = colOf(next); tRow = rowOf(next);
             }
 
-            const gait = fittedTravel.current ? (armed && isHunter && closing ? 'run' : 'walk') : undefined;
+            // Patrolling and greeting NPCs walk at their own authored pace everywhere,
+            // so their stride and arm swing play at 1x. Off the continuous road view
+            // they used to amble at WALK_TILES_PER_SEC, which played the run clip at
+            // 3.75x: arms swinging at player speed (owner, 2026-12-10). Only a hunter
+            // that has locked on there still closes at the old pace, so an encounter
+            // on that board plays out as before.
+            const gait = armed && isHunter && closing ? 'run' : 'walk';
+            const chase = gait === 'run' && !fittedTravel.current;
             const target = {col:tCol,row:tRow};
             const motion = advanceAuthoredGroundMotion({
-                position:p, elapsedMs:gait ? elapsedMs : dt*1000, now:ts,
-                maxStepMs:(gait ? SMOOTH_MAX_DT : maxDt)*1000,
-                speed:gait ? sectorGaitTilesPerSecond[gait] : WALK_TILES_PER_SEC,
+                position:p, elapsedMs:chase ? dt*1000 : elapsedMs, now:ts,
+                maxStepMs:(chase ? maxDt : SMOOTH_MAX_DT)*1000,
+                speed:chase ? WALK_TILES_PER_SEC : sectorGaitTilesPerSecond[gait],
                 canDepart,
                 targetAt:()=>target, navigate:(position,goal)=>navigate(sector,position,goal),
             });
