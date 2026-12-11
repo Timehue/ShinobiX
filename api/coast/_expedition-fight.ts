@@ -24,7 +24,7 @@ import { applyAiMasteryToActor } from '../_pve-ai-mastery.js';
 import { sealPveDifficultyBand } from '../_pve-band-seal.js';
 import { pveAiItemCharges } from '../combat-core/ai-items.js';
 import { initializeTowerTactics } from '../towers/_combat-tactics.js';
-import { buildTowerEncounter, type SquadMemberInput } from '../towers/_encounter.js';
+import { buildTowerEncounter, sealSquadBossArea, sealSquadStrikes, type SquadMemberInput } from '../towers/_encounter.js';
 import type { EnemyTemplate } from '../towers/_enemy-templates.js';
 import { towerArenaMap, type TowerFloor } from '../towers/_floor-catalog.js';
 import type { TowerSession } from '../towers/_tower-session.js';
@@ -184,6 +184,8 @@ export function buildCoastExpeditionEncounter(input: {
     }));
     const session = buildTowerEncounter({
         floor, squad, runId: input.runId, seed: input.seed, partySize: squad.length, now: input.now,
+        // The coast's own party curve sizes the foes' HP, not one pool per member.
+        bodyHpPlayers: (100 + party) / 100,
         towerId: COAST_EXPEDITION_TOWER_ID, embedFloor: true, enemyTemplates: extra ? { [aiId]: template, [reinforcementId]: reinforcement } : { [aiId]: template },
         gapClosingJutsu: input.gapClosingJutsu ? [...input.gapClosingJutsu] : undefined,
     });
@@ -191,6 +193,15 @@ export function buildCoastExpeditionEncounter(input: {
     delete session.towerTactics!.signature;
     const fighters = input.squad.filter((member) => !member.ai).length;
     sealCoastWarlordKit(session, foe.visual, foe.name, fighters);
+    // The expedition's champion (and a Warlord) faces the whole party: it gets area moves.
+    if (foe.key === 'champion' || session.phaseState.bossId) {
+        const champion = session.actors.find((actor) => actor.side === 'enemy'
+            && (actor.id === session.phaseState.bossId || actor.name === foe.name));
+        if (champion) {
+            sealSquadBossArea(champion, squad.length);
+            sealSquadStrikes(champion, squad.length);
+        }
+    }
     const snare = input.infamyIds.includes('snares') ? COAST_SNARE_HP_PCT : 100;
     for (const actor of session.actors) {
         if (actor.side === 'enemy') {

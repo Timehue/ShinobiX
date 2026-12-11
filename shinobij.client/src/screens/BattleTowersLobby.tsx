@@ -133,6 +133,7 @@ function towerStrikeLabel(strike: TowerFloorMeta["bossStrike"], mechanic?: strin
     return `${attack} · starts round ${strike.firstRound}, every ${strike.everyRounds} rounds · radius ${strike.radius}`;
 }
 
+
 function towerDynamicHazardLabel(hazard: TowerFloorMeta["dynamicHazards"][number]): string {
     const hazardName = readableTowerSlug(hazard.kind);
     return `${hazard.count} ${hazardName}${hazard.count === 1 ? "" : "s"} · starts round ${hazard.firstRound}, every ${hazard.everyRounds} rounds`;
@@ -592,6 +593,7 @@ export function BattleTowersLobby({
                         {selFloor.bossMechanic && <p><strong>Boss mechanic:</strong> {readableTowerSlug(selFloor.bossMechanic)}</p>}
                         {selectedTargetMode && <p><strong><GameArtIcon kind="attack" size={16} /> Boss focus:</strong> {selectedTargetMode}</p>}
                         {selectedStrike && <p><strong>Telegraph:</strong> {selectedStrike}</p>}
+                        {selFloor.bossSquadStrikes?.length ? <p><strong>With a squad:</strong> {selFloor.bossSquadStrikes.map(k => k === "soak" ? "crushing mark" : "gathering storm").join(", ")}</p> : null}
                         {selFloor.isBoss && <p><strong>Counter:</strong> {TOWER_SIGNATURES[towerSignatureForMechanic(selFloor.bossMechanic)].counter}</p>}
                         {selFloor.closingRing && <p><strong><GameArtIcon kind="elementFire" size={16} /> Closing ring:</strong> After round {selFloor.closingRing.fromRound};
                             {` ${selFloor.closingRing.percent}% max HP outside the safe radius, shrinking to ${selFloor.closingRing.minRadius} hexes`}</p>}

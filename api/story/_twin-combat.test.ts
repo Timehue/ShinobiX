@@ -106,7 +106,10 @@ for (const village of ['Stormveil Village', 'Frostfang Village']) {
         const first = await executeSoloPveAction(command, deps);
         assert.equal(first.body.applied, true, first.body.reason ?? 'versioned targeted attack accepted');
         assert.equal(stored.huntCombat!.battle.actors[1].hp, b.actors[1].hp);
-        assert.ok(stored.huntCombat!.battle.actors[2].hp < b.actors[2].hp);
+        // Player-body twins (2026-12-10) carry an item shield, so a basic attack
+        // may land on the shield first: count health plus shield.
+        const guard = (a: { hp: number; shield?: number }) => a.hp + (Number(a.shield) || 0);
+        assert.ok(guard(stored.huntCombat!.battle.actors[2]) < guard(b.actors[2]), 'the targeted twin took the hit');
         const paid = stored.huntCombat!.battle.actors[0].stamina;
         const replay = await executeSoloPveAction(command, deps);
         assert.equal(replay.body.duplicate, true);

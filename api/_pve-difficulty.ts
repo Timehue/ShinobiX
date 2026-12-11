@@ -148,8 +148,11 @@ function peerHitFraction(level: number): number {
 // `playerMaxHp`, by the encounter band. Returns Infinity (no cap) for the
 // max-level peer. Callers gate this to standard PvE only (no live
 // opponentCharacter, not endless/ranked) — exactly like the stat multiplier.
-export function pveEnemyHitCap(level: number, playerMaxHp: number): number {
+export function pveEnemyHitCap(level: number, playerMaxHp: number, playerBody = false): number {
     const band = pveDifficultyBand(level);
+    // An NPC built as a real player of its level (api/_npc-player-body.ts) is
+    // capped only in the onboarding band (owner ruling 2026-12-10).
+    if (playerBody && band !== 'easy') return Infinity;
     const frac = band === 'peer' ? peerHitFraction(level) : BAND_MAX_HIT_FRACTION[band];
     if (!Number.isFinite(frac)) return Infinity;
     const hp = Number.isFinite(playerMaxHp) ? Math.max(1, playerMaxHp) : 1;
@@ -186,6 +189,12 @@ export interface PveEnemyHitGuard {
     playerHpTurnStart: number;
     /** Damage already applied to the player earlier in THIS enemy turn. */
     dealtThisTurn: number;
+    /**
+     * The enemy is built as a real player of its level (api/_npc-player-body.ts).
+     * Owner ruling 2026-12-10: such an NPC keeps the caps and mercy floor only in
+     * the easy band (levels 1-30) and hits like the player it is above it.
+     */
+    playerBody?: boolean;
 }
 
 /**
@@ -206,6 +215,7 @@ export function pveGuardedEnemyHit(rawHit: number, guard: PveEnemyHitGuard): num
     const band = pveDifficultyBand(guard.enemyLevel);
     let hit = Math.max(0, Math.floor(Number.isFinite(rawHit) ? rawHit : 0));
     if (band === 'peer' && Math.floor(Number(guard.enemyLevel) || 1) >= PEER_FULL_POWER_LEVEL) return hit;
+    if (guard.playerBody && band !== 'easy') return hit;
 
     const maxHp = Number.isFinite(guard.playerMaxHp) ? Math.max(1, guard.playerMaxHp) : 1;
     const dealt = Math.max(0, Number.isFinite(guard.dealtThisTurn) ? guard.dealtThisTurn : 0);
