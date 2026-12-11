@@ -531,15 +531,14 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         for (const p of list) drawField(sctx, p.field, p.px, p.py, p.radius, p.mirrored);
         // One sample per cell, stretched smoothly: the share of this terrain at each place.
         const gx = Math.floor(left) - 1, gy = Math.floor(top) - 1, columns = Math.ceil(right) + 2 - gx, rows = Math.ceil(bottom) + 2 - gy;
+        // Filled a cell at a time: putImageData here took 98% of this function's time in WebKit.
         mask.width = columns; mask.height = rows;
-        const pixels = mctx.createImageData(columns, rows);
         for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
             const at = selectGround(gx + i, gy + j);
-            const share = at.base.source === source ? 1 : at.over?.source === source ? at.mix
+            mctx.globalAlpha = at.base.source === source ? 1 : at.over?.source === source ? at.mix
                 : at.more?.find(layer => layer.centre.source === source)?.mix ?? 0;
-            pixels.data[(j * columns + i) * 4 + 3] = share * 255;
+            mctx.fillRect(i, j, 1, 1);
         }
-        mctx.putImageData(pixels, 0, 0);
         sctx.globalCompositeOperation = 'destination-in';
         sctx.drawImage(mask, gx - .5, gy - .5, columns, rows);
         ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scratch, x0, y0); ctx.restore();
