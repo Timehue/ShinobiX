@@ -1,9 +1,11 @@
+import { maxHpForLevel } from '../_xp-engine.js';
+import { NPC_BOSS_HP_MULTIPLIER } from '../_npc-player-body.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STORY_KAGE_ENCOUNTERS, storyKageForVillage, isFinalStoryKageId } from '../../shared/story-kage.js';
 import { builtinAiProfile } from '../_ai-profile-catalog.js';
 import { aiStatsForLevel } from '../_ai-level-curves.js';
-import { maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
+import { CHAKRA_BASE_V2, STAMINA_BASE_V2, maxChakraForLevel, maxStaminaForLevel } from '../_xp-engine.js';
 import { COMBAT_RESOURCES_V2, v2JutsuCosts } from '../_combat-resources.js';
 import { JUTSU_MAX_LEVEL, jutsuLevelCapForLevel } from '../combat-core/formulas.js';
 import { hexNeighbors } from '../combat-core/grid.js';
@@ -51,7 +53,8 @@ test('all four story finales seal the highest legal policy, mastery and player c
         const session = encounter(village);
         assert.equal(template.hp, ['Ashen Leaf Village', 'Frostfang Village'].includes(village) ? 10_300 : 10_000,
             `${village}: explicit finale HP budget`);
-        assert.equal(session.enemy.maxHp, template.hp, 'no additional Tower or peer HP multiplier');
+        // Owner ruling 2026-12-10: the Kage is a level-100 player body with the Kage HP multiplier.
+        assert.equal(session.enemy.maxHp, Math.floor(maxHpForLevel(100) * NPC_BOSS_HP_MULTIPLIER.kage), 'a player pool times the Kage multiplier, once');
         assert.equal(template.armorRawDR, 0.18, `${village}: existing armor is unchanged`);
         assert.equal(session.enemy.name, authored.name);
         assert.equal(session.enemy.character.visual, storyOpponentId(village, 100));
@@ -67,13 +70,19 @@ test('all four story finales seal the highest legal policy, mastery and player c
             assert.ok(highest.lookahead >= enemyTurnPolicy(level).lookahead);
             assert.ok(highest.firstActionBeam >= enemyTurnPolicy(level).firstActionBeam);
         }
-        assert.equal(session.enemy.maxChakra, maxChakraForLevel(100));
-        assert.equal(session.enemy.maxStamina, maxStaminaForLevel(100));
+        // A player's resources at level 100 (v2 combat resources when that switch is on).
+        assert.equal(session.enemy.maxChakra, COMBAT_RESOURCES_V2 ? CHAKRA_BASE_V2 : maxChakraForLevel(100));
+        assert.equal(session.enemy.maxStamina, COMBAT_RESOURCES_V2 ? STAMINA_BASE_V2 : maxStaminaForLevel(100));
         assert.ok(Object.values(session.enemy.character.stats as Record<string, number>).every((value) => value <= 2_500));
-        const kit = session.enemy.character.jutsu as SoloPveJutsu[];
+        const loadout = session.enemy.character.jutsu as SoloPveJutsu[];
+        // Owner ruling 2026-12-10: the authored finale kit leads, and the Kage's
+        // S-rank Bloodline Maker kit fills a player's 14 slots.
+        assert.equal(loadout.length, 14, 'a full player loadout');
+        assert.equal(new Set(loadout.map((move) => move.id)).size, 14, 'every equipped technique is distinct');
+        assert.ok(loadout.slice(12).every((move) => move.id.startsWith('npc-bl-kage-')), 'the rest is the Kage bloodline');
+        const kit = loadout.slice(0, 12);
         assert.deepEqual(kit.map((move) => move.id), [...authored.jutsuIds]);
         assert.equal(kit.length, 12, 'the authored finale already includes shared Flicker');
-        assert.equal(new Set(kit.map((move) => move.id)).size, 12, 'every equipped technique is distinct');
         assert.equal(kit.filter((move) => Number(move.effectPower) > 1).length, 6, 'six real damaging moves, independent of utility slots');
         assert.ok(kit.every((move) => !move.tags?.some((tag) => tag.name === 'Stun')), 'no stun loop in the authored kit');
         for (const move of kit) {
@@ -87,7 +96,7 @@ test('all four story finales seal the highest legal policy, mastery and player c
             assert.equal(move.staminaCost, costs.staminaCost, `${move.id}: shared player effective stamina cost`);
         }
         assert.deepEqual(session.enemy.character.jutsuMastery,
-            kit.map((move) => ({ jutsuId: move.id, level: legalMastery })));
+            loadout.map((move) => ({ jutsuId: move.id, level: legalMastery })));
         session.activeSide = 'enemy';
         session.ap.enemy = 100;
         const beforePreview = structuredClone(session);

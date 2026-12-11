@@ -5,6 +5,8 @@ import {
     COAST_EXPEDITIONS, COAST_REINFORCEMENT_HP_PCT, coastPartyHpPct, type CoastInfamyId,
 } from '../shared/coast-expeditions.js';
 import { maxedSquad } from './maxed-fighter-fixture.js';
+import { TOWER_BODY_DAMAGE_PER_PLAYER, TOWER_BODY_HP_PER_PLAYER } from '../api/towers/_encounter.js';
+import { maxHpForLevel } from '../api/_xp-engine.js';
 import { COAST_TRIAL_IDS, COAST_WARLORD_RUNS } from '../shared/coast-warlord-trials.js';
 import { coastSimCases, simulateCoastCase } from './coast-expedition-balance-sim.js';
 
@@ -29,14 +31,21 @@ const warlordBoss = (size: number, infamyIds: CoastInfamyId[] = []) => {
     return session.actors.find((actor) => actor.side === 'enemy')!;
 };
 
-test('a party of 2 or 3 meets a slightly sturdier boss that hits no harder', () => {
-    const [one, two, three] = [warlordBoss(1), warlordBoss(2), warlordBoss(3)];
+// Re-pinned 2026-12-10 (NPC player-body rebalance): the champion is a player
+// body, and the floor's HP is partySize * maxHpForLevel * TOWER_BODY_HP_PER_PLAYER
+// (this replaces the coastPartyHpPct 1.3x/1.6x step); its damage share is
+// partySize * TOWER_BODY_DAMAGE_PER_PLAYER, never more than one whole player.
+test('a party of 2 or 3 meets a player-body boss sized to the party', () => {
+    const bosses = [warlordBoss(1), warlordBoss(2), warlordBoss(3)];
     assert.deepEqual([1, 2, 3].map(coastPartyHpPct), [0, 30, 60]);
-    assert.ok(Math.abs(two.maxHp / one.maxHp - 1.3) < 0.01, `${two.maxHp} / ${one.maxHp}`);
-    assert.ok(Math.abs(three.maxHp / one.maxHp - 1.6) < 0.01, `${three.maxHp} / ${one.maxHp}`);
-    assert.deepEqual(three.character.stats, one.character.stats, 'stats are not scaled');
-    // Never one boss's worth per member: playing together stays the easier way.
-    assert.ok(three.maxHp < one.maxHp * 3);
+    bosses.forEach((boss, index) => {
+        const size = index + 1;
+        const level = Number(boss.character.npcBodyLevel);
+        assert.ok(Number.isFinite(level), 'the champion is a player body');
+        assert.equal(boss.maxHp, Math.floor(size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER), `size ${size}`);
+        assert.equal(boss.character.npcBodyDmgShare, Math.min(1, size * TOWER_BODY_DAMAGE_PER_PLAYER), `size ${size}`);
+    });
+    assert.deepEqual(bosses[2]!.character.stats, bosses[0]!.character.stats, 'stats are not scaled');
 });
 
 test('Reinforcements add one lighter fighter, never a second champion, and never past three', () => {
@@ -53,7 +62,11 @@ test('Reinforcements add one lighter fighter, never a second champion, and never
     const extra = helped.find((a) => a.name.endsWith('Reinforcement'))!;
     const champion = helped.find((a) => a !== extra)!;
     assert.ok(champion && extra, 'the reinforcement is a fighter of its own');
-    assert.equal(champion.maxHp, alone[0]!.maxHp, 'the champion keeps its own health');    assert.ok(Math.abs(extra.maxHp / champion.maxHp - COAST_REINFORCEMENT_HP_PCT / 100) < 0.01, `${extra.maxHp} / ${champion.maxHp}`);
+    // Re-pinned 2026-12-10: the floor's player-body HP budget is fixed by the
+    // party, so the reinforcement takes its authored share of it rather than
+    // adding to it.
+    assert.ok(Math.abs(champion.maxHp + extra.maxHp - alone[0]!.maxHp) <= 2, 'the same HP budget for the floor');
+    assert.ok(Math.abs(extra.maxHp / champion.maxHp - COAST_REINFORCEMENT_HP_PCT / 100) < 0.01, `${extra.maxHp} / ${champion.maxHp}`);
     for (const [key, value] of Object.entries(champion.character.stats)) {
         assert.ok(Number((extra.character.stats as Record<string, number>)[key]) <= Number(value), key);
     }

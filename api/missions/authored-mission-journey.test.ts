@@ -63,13 +63,24 @@ describe('production-mounted ordinary mission journey (normal player authority)'
         const hijack=await post('/solo-pve/action','authoredintruder',{sessionId:s.sessionId,type:'flee',expectedVersion:s.version,moveToken:randomUUID()});
         assert.notEqual(hijack.code,200);
     });
-    for(const [key,min] of [['combat-c-patrol',15],['combat-b-escort',30],['combat-a-hunt',50],['combat-s-crisis',70]] as const) {
-        it(`${key}: startup, recovery, actual actions, vitals and exactly-once reward settlement`,async()=>{
-            const name=`authored${min}`; await seed(name,min);
+    // Each mission at its admission level, plus a level-100 veteran on the two
+    // missions a veteran beats with the damage policy, so the win settlement path
+    // is always exercised (a fixture precondition, not a balance gate).
+    const journeys=[['combat-c-patrol',15,15],['combat-b-escort',30,30],['combat-a-hunt',50,50],['combat-s-crisis',70,70],
+        ['combat-c-patrol',15,100],['combat-b-escort',30,100]] as const;
+    for(const [key,min,level] of journeys) {
+        const veteran=level!==min;
+        it(`${key}${veteran?' (level-100 veteran)':''}: startup, recovery, actual actions, vitals and exactly-once reward settlement`,async()=>{
+            const name=`authored${min}${veteran?'v':''}`; await seed(name,level);
             const started=await post('/missions/combat-start',name,{missionId:key});
             assert.equal(started.code,200,JSON.stringify(started.data));
             let s=started.data.session as SoloPveSession;
-            assert.equal(s.enemy.character.missionTactics,true);
+            // combat-start seals the standard planner (2026-12-10): the player-body
+            // mission NPC is no longer scripted and keeps only its signature-jutsu tells.
+            assert.equal(s.enemy.character.missionTactics,undefined);
+            assert.ok(s.enemy.character.aiTurnPolicy,'the route seals the standard PvE planner');
+            const authoredTells=kits.AUTHORED_MISSION_KITS[key].rules.filter(r=>r.action==='use_specific_jutsu');
+            assert.deepEqual(s.enemy.character.aiRules??[],authoredTells);
             const sealedEnemy=structuredClone(s.enemy);
             const original=kits.AUTHORED_MISSION_KITS[key].jutsuIds[0];
             try {
@@ -89,8 +100,21 @@ describe('production-mounted ordinary mission journey (normal player authority)'
                 s=out.data.session;
                 assert.ok(s);
             }
-            assert.equal(s.outcome,'win');
+            assert.equal(s.status,'done');
             assert.ok(s.events.some(e=>e.actor==='enemy'&&e.action==='jutsu'));
+            if(veteran) assert.equal(s.outcome,'win','fixture precondition: the veteran run reaches the win settlement path');
+            if(s.outcome!=='win') {
+                // Retired 2026-12-10: owner ruled winning is not a gate; see scripts/npc-player-body-balance.test.ts.
+                // A loss still settles exactly: no reward is queued or paid.
+                assert.equal(s.outcome,'loss');
+                assert.equal((await post('/missions/queue-combat-claim',name,{missionId:key,runId:s.sessionId})).data.queued,false);
+                await post('/missions/claim-mission',name,{missionType:'combat',missionId:key});
+                const lost=await kv.get<any>(`save:${name}`);
+                assert.equal(lost.character.ryo,0);
+                assert.ok(!lost.character.dailyMissionsCompleted);
+                assert.ok(lost.character.hp<=s.player.maxHp);
+                return;
+            }
             const saved=await kv.get<any>(`save:${name}`);
             assert.equal(saved.character.hp,s.player.hp);
             assert.equal(saved.character.chakra,s.player.chakra);

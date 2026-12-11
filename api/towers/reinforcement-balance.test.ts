@@ -88,6 +88,12 @@ test('Elite Shortcut preserves legacy summon HP scaling independently from its d
     const session = build(9, 2, true);
     const boss = session.actors.find(actor => actor.id === 'boss')!;
     const templateHp = (boss.character.summonTemplate as { hp: number }).hp;
+    // New builds seat player bodies (towerDmgScale 1, 2026-12-10), so the legacy
+    // duo discount exists only on sessions sealed before that. Restore the
+    // stored discount such a session carries (0.6 for two of four) to keep
+    // exercising the route's HP/damage split on it.
+    assert.equal(boss.character.towerDmgScale, 1);
+    boss.character.towerDmgScale = 0.6;
     const partyScale = Number(boss.character.towerDmgScale);
     assert.ok(partyScale > 0 && partyScale < 1, 'exercise a genuinely discounted legacy party');
     applyTowerRouteChoice(session, 'elite-shortcut');

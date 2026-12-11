@@ -309,6 +309,8 @@ export type TowerSession = {
         turnStartHp: Record<string, number>;
         /** squad actor id → damage already taken during the current enemy turn */
         dealtThisTurn: Record<string, number>;
+        /** The enemies are player bodies (api/_npc-player-body.ts): capped only at levels 1-30. */
+        playerBody?: boolean;
     };
 
     // ── Endless Spire — sealed ascension state (Wave 1) ──────────────────────────
@@ -336,7 +338,14 @@ export type TowerSession = {
      *  `round` (snapshot when primed at startRound so telegraph == detonation even if the boss
      *  moves), the % maxHp chip, and its kind/label. Cleared when it detonates. Absent → no
      *  strike this round; floors whose boss carries no strike config never set it (byte-identical). */
-    bossStrike?: { tiles: number[]; round: number; pct: number; kind: string; label: string; center?: number };
+    bossStrike?: {
+        tiles: number[]; round: number; pct: number; kind: string; label: string; center?: number;
+        /** soak: how many fighters share the hit (the damage splits among those inside). */
+        soakers?: number;
+        /** channel: damage the squad must deal to the boss this round to break it,
+         *  the boss's HP + shield when it began, and its Stun count then. */
+        breakHp?: number; hpAtPrime?: number; stunsAtPrime?: number;
+    };
 
     /** Multi-stage boss transformation sealed at encounter build (api/towers/_boss-forms.ts).
      *  Records every form entered, so each fires once even across refreshes. Absent on floors

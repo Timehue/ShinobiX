@@ -18,12 +18,17 @@ import {
 } from './_tower-session.js';
 import { applyPartyScaling, towerNeighbors } from './_engine.js';
 import { startingItemShield } from '../combat-core/shields.js';
-import { requireEnemyTemplate, type EnemyTemplate } from './_enemy-templates.js';
+import { requireEnemyTemplate, type EnemyJutsu, type EnemyTemplate } from './_enemy-templates.js';
 import { storyTowerEnemy } from './_story-balance.js';
+import { npcJutsuMastery, npcPlayerBody } from '../_npc-player-body.js';
+import { gateNpcBloodlineRank, npcBloodlineKitFor, npcBloodlineRankForProfile, sealNpcBloodline } from '../_npc-bloodlines.js';
+import { LOADOUT_CAP_BASE } from '../_entitlements.js';
+import { maxHpForLevel } from '../_xp-engine.js';
+import { JUTSU_CATALOG } from '../pvp/_jutsu-catalog.js';
 import { sealTowerBossForms } from './_boss-forms.js';
 import { teachPveGapClosingJutsu, type AiOpponentJutsu } from '../_ai-opponent-loadout.js';
 import { distributePveAiItems, pveAiItemCharges } from '../combat-core/ai-items.js';
-import { hexZone, type TowerFloor, type TowerFeature } from './_floor-catalog.js';
+import { hexZone, type TowerFloor, type TowerFeature, type TowerBossStrike } from './_floor-catalog.js';
 import { pickTowerElements, rollTowerEnvironment, placeTowerEnvironment } from '../../shared/tower-environment.js';
 export { pickTowerElements } from '../../shared/tower-environment.js';
 
@@ -260,6 +265,91 @@ function templateActor(
     };
 }
 
+/**
+ * Tower modes whose enemies keep their authored body. Catacombs bosses carry
+ * their own S-rank kits and tuned curve (owner plan, 2026-12-10).
+ */
+const AUTHORED_BODY_TOWER_IDS: ReadonlySet<string> = new Set(['catacombs']);
+
+/**
+ * Give a hostile tower actor the body of a real player of the floor's level
+ * (owner, 2026-12-10: an NPC "should be reflecting an actual player of that
+ * level: bloodline, armor, stats, weapon, everything"): the stat budget, the
+ * best legal gear and its multipliers, a bloodline kit, the jutsu-level cap,
+ * and a player's 14-slot loadout around the template's signature moves.
+ * HP stays authored: every tower mode already sizes enemy HP for its party.
+ */
+function applyTowerPlayerBody(actor: TowerActor, tpl: EnemyTemplate, aiId: string, level: number): void {
+    const bodyLevel = Math.max(1, Math.min(100, Math.floor(level)));
+    const profile: Record<string, unknown> = { id: aiId, boss: tpl.boss === true };
+    const rank = gateNpcBloodlineRank(npcBloodlineRankForProfile(profile), bodyLevel);
+    const kit = rank ? npcBloodlineKitFor(`tower:${aiId}`, rank) : null;
+    const signature = (tpl.jutsu ?? []).map(j => ({ ...j })) as Array<Record<string, unknown> & { id: string }>;
+    const body = npcPlayerBody({
+        seed: `tower:${aiId}`, specialty: tpl.specialty, bodyLevel, authoredStats: tpl.stats as never,
+        signature, bloodline: kit, mastery: npcJutsuMastery(bodyLevel, profile),
+    });
+    const character: Record<string, unknown> = { ...body.character };
+    const bloodlineJutsu = kit ? sealNpcBloodline(character, kit, { specialty: String(character.specialty ?? tpl.specialty), level: bodyLevel }) : [];
+    const fill = Array.isArray(body.character.jutsu) ? body.character.jutsu as Array<Record<string, unknown>> : [];
+    const jutsu = [...signature, ...bloodlineJutsu, ...fill].slice(0, Math.max(LOADOUT_CAP_BASE, signature.length));
+    const authored = actor.character;
+    actor.character = {
+        ...character,
+        name: tpl.name,
+        // The body's own level: its stats sit under that level's cap, and the
+        // mode's mastery seal reads it (an authored band level would overshoot).
+        level: bodyLevel,
+        npcBodyLevel: bodyLevel,
+        visual: authored.visual,
+        ...(authored.combatRole ? { combatRole: authored.combatRole } : {}),
+        ...(authored.aiTargetMode ? { aiTargetMode: authored.aiTargetMode } : {}),
+        ...(authored.boss ? { boss: true } : {}),
+        // An authored armour pool (endgame Spire bosses) is never lowered.
+        ...(tpl.armorRawDR != null ? { armorRawDR: Math.max(tpl.armorRawDR, Number(character.armorRawDR) || 0) } : {}),
+        jutsu,
+    };
+    // Jutsu levels come from each mode's own sealPveAiMastery (the same level cap,
+    // pveAiMasteryForLevel), which honours the DISABLE_PVE_AI_MASTERY[_<MODE>]
+    // rollback switches; it never overwrites an existing array, so none is set here.
+    delete actor.character.jutsuMastery;
+    actor.chakra = actor.maxChakra = body.maxChakra;
+    actor.stamina = actor.maxStamina = body.maxStamina;
+    actor.shield = body.itemShield;
+}
+
+/**
+ * How many players' worth of damage a floor's player-body enemies deal between
+ * them, per squad member. A floor fields 4-14 enemies against up to four
+ * players; each one hitting like a whole player would turn every floor into a
+ * wipe, so they share it, as a narrative group's members do. A boss counts as
+ * BOSS_WEIGHT ordinary enemies. Tuned with level-matched Rill squads (2026-12-10).
+ */
+export const TOWER_BODY_DAMAGE_PER_PLAYER = 0.75;
+const TOWER_BODY_BOSS_WEIGHT = 4;
+/** The floor's enemy HP, in player pools per squad member (sim-tuned). */
+export const TOWER_BODY_HP_PER_PLAYER = 1.5;
+
+function shareTowerBodyDamage(actors: readonly TowerActor[], partySize: number): void {
+    const bodies = actors.filter(actor => actor.side === 'enemy' && Number.isFinite(Number(actor.character.npcBodyLevel)));
+    const weight = (actor: TowerActor) => actor.character.boss ? TOWER_BODY_BOSS_WEIGHT : 1;
+    const total = bodies.reduce((sum, actor) => sum + weight(actor), 0);
+    if (total <= 0) return;
+    const party = Math.max(1, partySize);
+    const budget = party * TOWER_BODY_DAMAGE_PER_PLAYER;
+    for (const actor of bodies) actor.character.npcBodyDmgShare = Math.min(weight(actor), budget * weight(actor) / total);
+    // HP: the floor's authored proportions (a boss outlasts its guards), sized
+    // to this many players' pools, so the party scaling must not discount it
+    // again (towerDmgScale is applyPartyScaling's "already scaled" mark).
+    const level = Math.max(...bodies.map(actor => Number(actor.character.npcBodyLevel) || 1));
+    const authoredHp = bodies.reduce((sum, actor) => sum + actor.maxHp, 0);
+    const hpBudget = party * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
+    for (const actor of bodies) {
+        actor.maxHp = actor.hp = Math.max(1, Math.floor(hpBudget * actor.maxHp / authoredHp));
+        if (actor.character.towerDmgScale == null) actor.character.towerDmgScale = 1;
+    }
+}
+
 export type BuildEncounterParams = {
     floor: TowerFloor;
     squad: SquadMemberInput[];
@@ -287,6 +377,73 @@ export type BuildEncounterParams = {
     now: number;
 };
 
+const AREA_METHODS = new Set(['AOE_BURST', 'AOE_SPIRAL', 'AOE_CIRCLE', 'AOE_LINE']);
+const SCHOOL_AREA_JUTSU: Readonly<Record<string, string>> = {
+    Taijutsu: 'starter-tai-earth-aoe',
+    Bukijutsu: 'starter-buki-earth-aoe',
+    Genjutsu: 'starter-gen-earth-aoe',
+    Ninjutsu: 'starter-nin-earth-aoe',
+};
+
+/**
+ * A boss facing a squad gets area moves (owner 2026-12-10): the AI reaches for
+ * one whenever it would catch two or more fighters (`aiAoeSpread`, read by the
+ * engine's bestTargetedAoe), and a boss whose kit has no damaging area move
+ * learns its school's catalog burst. Sealed when the run is built, so a run
+ * already in progress keeps the AI and kit it started with. A solo fight is
+ * left exactly as it was.
+ */
+/** The soak and channel every squad boss adds when its floor authors none. */
+export const DEFAULT_SQUAD_SOAK: TowerBossStrike = { kind: 'soak', pct: 5, radius: 2, soakers: 3 };
+export const DEFAULT_SQUAD_CHANNEL: TowerBossStrike = { kind: 'channel', pct: 12, breakPct: 4 };
+/**
+ * Against a squad (2+ players), seal the boss's strike rotation: the floor's
+ * authored `squadStrikes`, else its own strike, a channel, its own strike, a
+ * soak (or a soak then a channel every 4 rounds when it has no strike). Solo
+ * runs keep the single strike exactly. Sealed per run, so replays match.
+ */
+export function sealSquadStrikes(actor: TowerActor, partySize: number, authored?: readonly TowerBossStrike[]): void {
+    if (partySize <= 1 || Array.isArray(actor.character.bossStrike)) return;
+    if (authored?.length) {
+        actor.character.bossStrike = authored.map(strike => ({ ...strike }));
+        return;
+    }
+    const lead = actor.character.bossStrike as TowerBossStrike | undefined;
+    actor.character.bossStrike = lead?.kind
+        ? [{ ...lead }, { ...DEFAULT_SQUAD_CHANNEL }, { ...lead }, { ...DEFAULT_SQUAD_SOAK }]
+        : [{ ...DEFAULT_SQUAD_SOAK, everyRounds: 4, firstRound: 3 }, { ...DEFAULT_SQUAD_CHANNEL }];
+}
+
+export function sealSquadBossArea(actor: TowerActor, partySize: number, extra: readonly EnemyJutsu[] = []): void {
+    if (partySize <= 1) return;
+    actor.character.aiAoeSpread = true;
+    let kit = Array.isArray(actor.character.jutsu) ? actor.character.jutsu as Array<Record<string, unknown>> : [];
+    // Floor-authored squad area moves are a boss's own extra kit, on top of its
+    // player body (like its authored signature moves).
+    const fresh = extra.filter((move) => !kit.some((j) => j?.id === move.id));
+    if (fresh.length > 0) {
+        kit = [...kit, ...fresh.map((move) => structuredClone(move) as unknown as Record<string, unknown>)];
+        actor.character.jutsu = kit;
+        const mastery = actor.character.jutsuMastery as Record<string, number> | undefined;
+        if (mastery && typeof mastery === 'object') {
+            const top = Math.max(1, ...Object.values(mastery).map(Number).filter(Number.isFinite));
+            actor.character.jutsuMastery = { ...mastery, ...Object.fromEntries(fresh.map((move) => [move.id, top])) };
+        }
+    }
+    const hasArea = kit.some((j) => AREA_METHODS.has(String(j?.method ?? ''))
+        && Number(j?.effectPower ?? 0) > 0 && !['EMPTY_GROUND', 'SELF'].includes(String(j?.target ?? '')));
+    if (hasArea) return;
+    const id = SCHOOL_AREA_JUTSU[String(actor.character.specialty ?? '')] ?? SCHOOL_AREA_JUTSU.Ninjutsu!;
+    const move = JUTSU_CATALOG[id];
+    if (!move || kit.some((j) => j?.id === id)) return;
+    actor.character.jutsu = [...kit, { ...structuredClone(move), aiPriority: 60 }];
+    const mastery = actor.character.jutsuMastery as Record<string, number> | undefined;
+    if (mastery && typeof mastery === 'object') {
+        const top = Math.max(1, ...Object.values(mastery).map(Number).filter(Number.isFinite));
+        actor.character.jutsuMastery = { ...mastery, [id]: top };
+    }
+}
+
 export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
     const { floor, squad } = p;
     const map: TowerMap = {
@@ -305,6 +462,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
     // Story and Spire roll one pylon, one ward and one hazard. Boss attacks,
     // summons, geysers, and player-cast fields have their own separate budgets.
     const publicTactics = !p.embedFloor && (!p.towerId || p.towerId === 'celestial' || p.towerId === 'endless-spire') && floor.id < 9_000;
+    const playerBodies = !AUTHORED_BODY_TOWER_IDS.has(String(p.towerId ?? ''));
     const useLargeEnvironment = floor.id < 9_000 && (map.width >= 16 || (publicTactics && map.width >= 12));
     if (useLargeEnvironment) map.features = rollTowerEnvironment(map.features ?? [], p.seed);
 
@@ -427,6 +585,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         const spawnRound = Math.max(1, Math.floor(Number(pod.spawnRound ?? 1)));
         for (let k = 0; k < pod.count; k++) {
             const enemy = templateActor(`en-${enemyIdx}`, 'enemy', tpl, spawnRound > 1 ? spawnEnemyWave() : spawnEnemy(tpl.role));
+            if (playerBodies) applyTowerPlayerBody(enemy, tpl, pod.aiId, floor.recommendedLevel ?? tpl.level);
             if (spawnRound > 1) {
                 const wave = pendingEnemyWaves.get(spawnRound) ?? [];
                 wave.push(enemy);
@@ -444,6 +603,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         const rawBossTemplate = p.bossTemplate ?? requireEnemyTemplate(floor.boss.aiId);
         const bossTemplate = publicTactics && !p.ascension ? storyTowerEnemy(rawBossTemplate, floor) : rawBossTemplate;
         const bossActor = templateActor('boss', 'enemy', bossTemplate, spawnEnemy('boss'));
+        if (playerBodies) applyTowerPlayerBody(bossActor, bossTemplate, floor.boss.aiId, floor.recommendedLevel ?? bossTemplate.level);
         // Endless Spire: per-floor authored boss HP (overrides the template hp so the same boss
         // is tuned floor-by-floor, sidestepping the HP-scaled-mechanic × big-HP blow-up).
         if (typeof floor.boss.hp === 'number' && floor.boss.hp > 0) {
@@ -465,10 +625,14 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         if (floor.boss.targetMode) bossActor.character.aiTargetMode = floor.boss.targetMode;
         // Attach the boss's recurring telegraphed strike config (absent → no strike).
         if (floor.boss.strike) bossActor.character.bossStrike = { ...floor.boss.strike };
+        // A squad meets the boss's squad strike rotation (soak / channel) instead.
+        sealSquadStrikes(bossActor, p.partySize ?? 1, floor.boss.squadStrikes);
         // Attach the phase-gate pillar count (absent → the arena never reshapes).
         if (floor.boss.phasePillars) bossActor.character.phasePillars = Math.max(1, Math.min(3, Math.floor(floor.boss.phasePillars)));
         // Attach the Aegis config (a one-time shield at each gate; absent → none).
         if (floor.boss.aegis) bossActor.character.aegis = { shieldPct: Math.max(1, Math.min(25, Math.floor(floor.boss.aegis.shieldPct))) };
+        sealSquadBossArea(bossActor, p.partySize ?? 1, floor.boss.squadAreaJutsu);
+        if ((p.partySize ?? 1) > 1 && floor.boss.squadAreaFirst) bossActor.character.aiAreaFirst = true;
         actors.push(bossActor);
     }
 
@@ -487,6 +651,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         // actor a fresh pouch multiplies the authored encounter's pressure.
         distributePveAiItems(enemies, pveAiItemCharges(enemies[0]?.character ?? {}));
     }
+    if (playerBodies) shareTowerBodyDamage([...actors, ...[...pendingEnemyWaves.values()].flat()], p.partySize);
     const session = createTowerSession({
         towerId: p.towerId ?? (p.ascension ? 'endless-spire' : 'celestial'),
         runId: p.runId,
@@ -515,6 +680,17 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
     // Version-two clan operations retain authored enemy strength. Missing
     // versions keep the deployed legacy discount, even after the rollout date.
     if (!p.ascension && p.clanBossRulesVersion !== 2) applyPartyScaling(session, floor);
+    // An authored boss damage multiplier, on top of whatever scaling applied.
+    const bossDamageScale = Number(floor.boss?.damageScale);
+    const sealedBoss = session.phaseState.bossId ? session.actors.find(actor => actor.id === session.phaseState.bossId) : undefined;
+    if (sealedBoss && Number.isFinite(bossDamageScale) && bossDamageScale > 0 && bossDamageScale !== 1) {
+        sealedBoss.character.towerDmgScale = Number(sealedBoss.character.towerDmgScale ?? 1) * bossDamageScale;
+    }
+    // ...and an authored HP multiplier, before the boss forms read its max HP.
+    const bossHpScale = Number(floor.boss?.hpScale);
+    if (sealedBoss && Number.isFinite(bossHpScale) && bossHpScale > 0 && bossHpScale !== 1) {
+        sealedBoss.maxHp = sealedBoss.hp = Math.max(1, Math.floor(sealedBoss.maxHp * bossHpScale));
+    }
     if (publicTactics && useLargeEnvironment) initializeTowerTactics(session);
     if (p.embedFloor) session.encounterFloor = structuredClone(floor);
     // A milestone boss's transformation plan, frozen with the run (absent → none).

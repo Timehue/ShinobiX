@@ -13,6 +13,7 @@ import {
 import { SOLO_PVE_SESSION_TTL_SECONDS } from '../solo-pve/_session.js';
 import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
 import { STANDARD_PVE_AI_POLICY } from '../solo-pve/_ai-turn-policy.js';
+import { LOADOUT_CAP_BASE } from '../_entitlements.js';
 import type { WorldAiFightContext } from '../../shared/world-ai-fight.js';
 import { serverHuntTrailSector } from './_hunt-trail.js';
 import { kv } from '../_storage.js';
@@ -424,9 +425,15 @@ describe('World AI fight authority for the road cast', () => {
         const session = buildSoloPveAiEncounter({ playerName: 'Roadwalker', sessionId: 'natural-kit-regression', save: stored,
             profile: spec.profile, now: fixture.now, admin: null, aiTurnPolicy: STANDARD_PVE_AI_POLICY,
             encounter: { kind: 'world-ai', id: fixture.id } });
-        const kit = session.enemy.character.jutsu as Array<{ ap?: number; effectPower?: number }>;
-        assert.equal(kit.filter((move) => move.ap === 60 && Number(move.effectPower) > 1).length, 6,
+        const kit = session.enemy.character.jutsu as Array<{ id: string; ap?: number; effectPower?: number }>;
+        // Player-body NPC (2026-12-10): the role's own kit leads, then its
+        // bloodline and catalog fill, up to a player's 14 slots.
+        const fill = new Set(session.enemy.character.npcFillJutsuIds as string[]);
+        const signature = kit.filter((move) => !fill.has(move.id) && !move.id.startsWith('npc-bl-'));
+        assert.deepEqual(kit.slice(0, signature.length), signature, 'the sealed role kit leads the loadout');
+        assert.equal(signature.filter((move) => move.ap === 60 && Number(move.effectPower) > 1).length, 6,
             'a high-level ordinary world instance receives its six damaging catalog techniques');
+        assert.ok(kit.length <= LOADOUT_CAP_BASE);
     });
 
     it("refuses your own village's patrol and names a rival village's patrol for its holder", async () => {
