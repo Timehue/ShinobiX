@@ -43,7 +43,16 @@ test('new NPCs learn the current published movement strikes without dropping the
         profile: { id: 'gap-dummy', name: 'Rival', level: 60, pveDifficulty: 'standard', hp: 10000, stats: {}, jutsuIds: [] },
         admin, difficultyMode: false });
     const kit = session.enemy.character.jutsu as CombatJutsu[];
-    assert.equal(kit.length, 4, 'the fallback signature survives alongside Ambush, Blitz and Flicker');
+    // Owner ruling 2026-12-10: the NPC is a real player of its level, so the
+    // authored kit (fallback signature + Ambush, Blitz, Flicker) leads, then its
+    // Bloodline Maker kit and the catalog fill up to the 14-slot loadout.
+    const ids = kit.map(j => j.id);
+    const fill = session.enemy.character.npcFillJutsuIds as string[];
+    assert.equal(new Set(ids).size, ids.length, 'no duplicated jutsu');
+    assert.equal(ids.length, 14, 'a player-body NPC fills the 14-slot loadout');
+    assert.ok(!ids[0]!.startsWith('npc-bl-') && !fill.includes(ids[0]!), 'the fallback signature survives first');
+    assert.deepEqual(ids.slice(1, 4), [AMBUSH.id, BLITZ.id, FLICKER.id], 'Ambush, Blitz and Flicker follow the signature');
+    assert.ok(ids.slice(4).every(id => id.startsWith('npc-bl-') || fill.includes(id)), 'then only bloodline and catalog fill');
     for (const original of [AMBUSH, BLITZ]) {
         const sealed = kit.find(j => j.id === original.id)!;
         for (const key of ['ap', 'range', 'effectPower', 'cooldown', 'chakraCost', 'staminaCost'] as const) assert.equal(sealed[key], original[key], key);
@@ -202,15 +211,19 @@ test('narrative groups and story twins retain the learned movement strikes in ea
     for (const twins of [false, true]) {
         const profile = twins ? storyBossEnemyTemplate({ village: 'Stormveil Village', progressIndex: 4 })
             : { id: 'road-ai-black-bridge', name: 'Bridge Raiders', level: 50, hp: 20000, stats: {}, jutsuIds: [] };
-        const session = buildSoloPveAiEncounter({ sessionId: `group-gap-${twins}`, playerName: 'player', now: 1800000000000,
+        const build = (p: typeof profile) => buildSoloPveAiEncounter({ sessionId: `group-gap-${twins}`, playerName: 'player', now: 1800000000000,
             save: { character: { name: 'Player', village: 'Stormveil Village', level: 50, maxHp: 10000, hp: 10000, equipment: {}, inventory: [] } },
-            profile, admin, difficultyMode: false,
+            profile: p, admin, difficultyMode: false,
             encounter: { kind: twins ? 'story-boss' : 'generic-ai', id: profile.id, sourceId: profile.id } });
+        const session = build(profile);
+        // One ungrouped body of the same NPC: its item pouch is the whole budget
+        // the split actors share (2026-12-10: a player-body pouch, not 1 each).
+        const pouch = pveAiItemCharges(build({ ...profile, id: 'ungrouped-gap-control' }).enemy.character);
         if (twins) attachStoryTwinCombat(session);
         const enemies = session.huntCombat!.battle.actors.filter(actor => actor.side === 'enemy');
         assert.ok(enemies.length >= 2);
         for (const id of ['thrown-shuriken','item-attack-pill','item-defense-pill','item-smoke-bomb']) {
-            assert.equal(enemies.reduce((total,actor)=>total+(actor.itemCharges?.[id]??0),0),1,'splitting a legacy enemy must not multiply its finite item budget');
+            assert.equal(enemies.reduce((total,actor)=>total+(actor.itemCharges?.[id]??0),0),pouch[id]??0,'splitting an enemy must not multiply its finite item budget');
         }
         for (const enemy of enemies) for (const move of [AMBUSH, BLITZ]) {
             assert.ok((enemy.character.jutsu as CombatJutsu[]).some(j => j.id === move.id));

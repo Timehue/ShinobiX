@@ -40,6 +40,8 @@ export function publicTowerFloorMeta(f: TowerFloor) {
             firstRound: f.boss.strike.firstRound ?? f.boss.strike.everyRounds,
             radius: f.boss.strike.radius,
         } : null,
+        // Strikes only a squad meets (soak / channel), in rotation order.
+        bossSquadStrikes: [...new Set((f.boss?.squadStrikes ?? []).map(s => s.kind).filter(k => k === 'soak' || k === 'channel'))],
         closingRing: f.closingRing ? {
             fromRound: f.closingRing.fromRound,
             minRadius: f.closingRing.minRadius,

@@ -308,6 +308,10 @@
 .tower-terrain-zone[data-holder="enemy"] { --terrain-edge: #ff8399; }
 .tower-terrain-zone[data-holder] .tower-terrain-boundary { stroke-width: 2; stroke-opacity: .85; }
 .tower-terrain-zone.is-urgent { z-index: 3; }
+/* Squad strikes: the shared soak circle (amber rune) and the boss's channel
+   (amethyst residue) glow so they read on a dark board; the art stays painted. */
+.tower-terrain-zone--objective.is-urgent { filter: brightness(1.25) drop-shadow(0 0 6px #fc6); }
+.tower-terrain-zone--curse.is-urgent { filter: brightness(1.5) saturate(1.7) drop-shadow(0 0 7px #b7f); }
 .tower-terrain-zone.is-urgent .tower-terrain-boundary {
     stroke-width: 2; stroke-opacity: .9; stroke-dasharray: 5 3;
     animation: towerTerrainWarning 2s ease-in-out infinite;

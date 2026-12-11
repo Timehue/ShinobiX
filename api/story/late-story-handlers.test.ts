@@ -100,7 +100,10 @@ test('all four villages deliver the audited level 65/75/85/100 fights through th
 
             // A controlled last hit isolates API completion from balance. The
             // unchanged balance matrices already test full-health opponents.
+            // Player-body bosses (2026-12-10) carry an item shield; clear it as
+            // the Kage branch below does, so the last hit stays a last hit.
             retry.enemy.hp = 1;
+            retry.enemy.shield = 0;
             retry.enemy.pos = hexNeighbors(retry.player.pos).find(pos => !retry.environment.blockedTiles.includes(pos))!;
             assert.ok(Number.isFinite(retry.enemy.pos));
             await writeSoloPveSession(retry);

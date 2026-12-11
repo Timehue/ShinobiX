@@ -1,14 +1,34 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { AI_PROFILE_CATALOG } from '../_ai-profile-catalog.js';
-import {
-    pveAiMasteryForLevel,
-    pveDifficultyHpMultiplier,
-    pveDifficultyStatMultiplier,
-    scaleStatsForPveDifficulty,
-} from '../_pve-difficulty.js';
-import { perRankStatCap } from '../combat-core/formulas.js';
+import { jutsuLevelCapForLevel } from '../combat-core/formulas.js';
 import { buildSoloPveAiEncounter } from '../solo-pve/_ai-encounter.js';
+import { npcBodyLevel, npcBossHpMultiplier, npcPlayerBody } from '../_npc-player-body.js';
+import { maxHpForLevel, CHAKRA_BASE_V2, STAMINA_BASE_V2 } from '../_xp-engine.js';
+import { COMBAT_RESOURCES_V2 } from '../_combat-resources.js';
+import { LOADOUT_CAP_BASE } from '../_entitlements.js';
+import { JUTSU_CATALOG } from '../pvp/_jutsu-catalog.js';
+import { ITEM_CATALOG } from '../pvp/_item-catalog.js';
+
+// Player-body NPC (owner ruling 2026-12-10): HP, stats and gear of a real
+// player of the body level, sealed by the same hydrator (../_npc-player-body.ts).
+function playerBodyHp(session: ReturnType<typeof buildSoloPveAiEncounter>, source: Record<string, unknown>): number {
+    const bodyLevel = Number(session.enemy.character.npcBodyLevel);
+    assert.equal(bodyLevel, npcBodyLevel(Number(session.enemy.character.level), source));
+    return Math.max(50, Math.floor(maxHpForLevel(bodyLevel) * npcBossHpMultiplier(source)));
+}
+function playerBodyStats(session: ReturnType<typeof buildSoloPveAiEncounter>, seed: string, authoredStats: Record<string, number>): Record<string, number> {
+    return npcPlayerBody({
+        seed, specialty: String(session.enemy.character.specialty), bodyLevel: Number(session.enemy.character.npcBodyLevel),
+        authoredStats, signature: [], bloodline: null,
+    }).character.stats as Record<string, number>;
+}
+function assertLegalWeapon(session: ReturnType<typeof buildSoloPveAiEncounter>): void {
+    const hand = (session.enemy.character.equipment as Record<string, string> | undefined)?.hand;
+    assert.ok(hand, 'the NPC carries a catalog weapon from its gear');
+    const item = ITEM_CATALOG[hand]!;
+    assert.ok(item && Number(item.levelReq) <= Number(session.enemy.character.npcBodyLevel), `${hand} is legal for the body level`);
+}
 import type { AiFightProfile, AiFightScaling } from './_ai-fight-encounter.js';
 
 const NOW = 1_770_000_000_000;
@@ -60,13 +80,7 @@ describe('live generic-AI Solo-PvE encounter', () => {
     it('seals the authored opponent, its resolved kit and a neutral battlefield', () => {
         const session = build();
         const level = Number(profile.level);
-        const expectedStats = perRankStatCap(
-            scaleStatsForPveDifficulty(
-                profile.stats as Record<string, number>,
-                pveDifficultyStatMultiplier(level),
-            ),
-            level,
-        );
+        const expectedStats = playerBodyStats(session, profile.id, profile.stats as Record<string, number>);
 
         assert.equal(session.runtime, 'solo-pve');
         assert.deepEqual(session.encounter, {
@@ -79,15 +93,15 @@ describe('live generic-AI Solo-PvE encounter', () => {
         assert.equal(session.enemy.name, profile.name);
         assert.equal(session.enemy.character.level, level);
         assert.equal(session.enemy.character.boss, undefined);
-        assert.equal(
-            session.enemy.maxHp,
-            Math.max(50, Math.floor(Number(profile.hp) * pveDifficultyHpMultiplier(level))),
-        );
+        assert.equal(session.enemy.maxHp, playerBodyHp(session, profile as unknown as Record<string, unknown>));
         assert.deepEqual(session.enemy.character.stats, expectedStats);
-        assert.deepEqual(
-            (session.enemy.character.jutsu as Array<{ id: string }>).map((jutsu) => jutsu.id),
-            profile.jutsuIds,
-        );
+        assertLegalWeapon(session);
+        const loadout = (session.enemy.character.jutsu as Array<{ id: string }>).map((jutsu) => jutsu.id);
+        const authoredIds = profile.jutsuIds as string[];
+        assert.deepEqual(loadout.slice(0, authoredIds.length), authoredIds, 'the authored kit leads the loadout');
+        assert.ok(loadout.length <= Math.max(LOADOUT_CAP_BASE, authoredIds.length));
+        assert.equal(new Set(loadout).size, loadout.length);
+        for (const id of loadout) assert.ok(JUTSU_CATALOG[id] || id.startsWith('npc-bl-'), id);
         assert.equal(session.player.name, 'Rill');
         assert.equal('towerId' in session, false);
         assert.equal('actors' in session, false);
@@ -109,16 +123,14 @@ describe('live generic-AI Solo-PvE encounter', () => {
                 > Number((authored.enemy.character.stats as Record<string, number>).ninjutsuOffense),
             'the level rebuild must move stats',
         );
-        assert.ok(
-            Number((bonusThirty.enemy.character.stats as Record<string, number>).strength)
-                > Number((plainThirty.enemy.character.stats as Record<string, number>).strength),
-            'the server-authored stat bonus must survive the rank cap and difficulty band',
-        );
-        assert.equal(
-            floored.enemy.maxHp,
-            Math.max(50, Math.floor(1_400 * pveDifficultyHpMultiplier(2))),
-            'the HP floor binds before the difficulty multiplier',
-        );
+        // Player-body NPC (2026-12-10): the stat budget is the level's earned
+        // points (earnedForLevel), so a stat bonus only reshapes the split; the
+        // total stays a real level-30 player's.
+        const total = (s: typeof plainThirty) => Object.values(s.enemy.character.stats as Record<string, number>).reduce((a, b) => a + b, 0);
+        assert.ok(Math.abs(total(bonusThirty) - total(plainThirty)) <= 12,
+            `the stat bonus must not lift the body over its level budget: ${total(bonusThirty)} vs ${total(plainThirty)}`);
+        // Player-body NPC (2026-12-10): a player's HP for the level; the hpFloor no longer binds.
+        assert.equal(floored.enemy.maxHp, playerBodyHp(floored, profile as unknown as Record<string, unknown>));
         assert.equal(highFloor.enemy.maxHp, scaled.enemy.maxHp, 'the HP floor is a no-op above the curve');
         assert.equal(build({ sessionId: 'clamp-low', scaling: { level: -5 } }).enemy.character.level, 1);
         assert.equal(build({ sessionId: 'clamp-high', scaling: { level: 999 } }).enemy.character.level, 100);
@@ -168,11 +180,12 @@ describe('live generic-AI Solo-PvE encounter', () => {
 
         assert.equal(mastery.length, jutsu.length);
         assert.deepEqual(mastery.map((entry) => entry.jutsuId), jutsu.map((entry) => entry.id));
-        assert.ok(mastery.every((entry) => entry.level === pveAiMasteryForLevel(12)));
+        assert.ok(mastery.every((entry) => entry.level === jutsuLevelCapForLevel(Number(session.enemy.character.npcBodyLevel))));
         assert.deepEqual(session.difficultyGuard, {
             enemyLevel: 12,
             playerHpTurnStart: 3_000,
             dealtThisTurn: 0,
+            playerBody: true,
         });
     });
 
@@ -183,8 +196,9 @@ describe('live generic-AI Solo-PvE encounter', () => {
         });
 
         assert.equal(unguarded.difficultyGuard, undefined);
-        assert.equal(unguarded.enemy.maxHp, Number(profile.hp));
-        assert.deepEqual(unguarded.enemy.character.stats, perRankStatCap(profile.stats as Record<string, number>, Number(profile.level)));
+        // Player-body NPC (2026-12-10): the switch drops the guard; the body is a player's either way.
+        assert.equal(unguarded.enemy.maxHp, playerBodyHp(unguarded, profile as unknown as Record<string, unknown>));
+        assert.deepEqual(unguarded.enemy.character.stats, playerBodyStats(unguarded, profile.id, profile.stats as Record<string, number>));
     });
 
     it('preserves authored pools, armor, boss identity and the full stat sheet', () => {
@@ -212,15 +226,25 @@ describe('live generic-AI Solo-PvE encounter', () => {
             profile: authoredProfile,
             env: { DISABLE_PVE_DIFFICULTY_GUARD_AI_FIGHT: '1' },
         });
-        const expectedStats = perRankStatCap(authoredProfile.stats as Record<string, number>, 55);
+        // Player-body NPC (2026-12-10): the authored sheet sets the stat split and
+        // specialty; the budget, pools and armor are a level-55 player's.
+        const expectedStats = playerBodyStats(session, authoredProfile.id, authoredProfile.stats as Record<string, number>);
+        const body = npcPlayerBody({ seed: authoredProfile.id, specialty: 'Genjutsu', bodyLevel: 55,
+            authoredStats: authoredProfile.stats as Record<string, number>, signature: [], bloodline: null });
 
         assert.equal(session.enemy.character.specialty, 'Genjutsu');
         assert.deepEqual(session.enemy.character.stats, expectedStats);
-        assert.equal((session.enemy.character.stats as Record<string, number>).speed, expectedStats.speed);
-        assert.equal((session.enemy.character.stats as Record<string, number>).taijutsuDefense, expectedStats.taijutsuDefense);
-        assert.equal(session.enemy.character.armorRawDR, 0.14);
-        assert.equal(session.enemy.maxChakra, 900);
-        assert.equal(session.enemy.maxStamina, 800);
+        const stats = session.enemy.character.stats as Record<string, number>;
+        assert.ok(stats.genjutsuOffense > stats.taijutsuOffense, 'the authored split still leads with its school');
+        assert.equal(session.enemy.character.armorRawDR, body.character.armorRawDR);
+        assertLegalWeapon(session);
+        assert.equal(session.enemy.maxHp, playerBodyHp(session, authoredProfile as unknown as Record<string, unknown>));
+        assert.equal(session.enemy.maxChakra, body.maxChakra);
+        assert.equal(session.enemy.maxStamina, body.maxStamina);
+        if (COMBAT_RESOURCES_V2) {
+            assert.equal(session.enemy.maxChakra, CHAKRA_BASE_V2);
+            assert.equal(session.enemy.maxStamina, STAMINA_BASE_V2);
+        }
         assert.equal(session.enemy.character.boss, true);
     });
 
@@ -245,10 +269,13 @@ describe('live generic-AI Solo-PvE encounter', () => {
         const stats = session.enemy.character.stats as Record<string, number>;
 
         assert.equal(session.enemy.character.level, 100);
-        assert.equal(session.enemy.maxHp, 50);
-        assert.equal(session.enemy.maxChakra, 100);
-        assert.equal(session.enemy.maxStamina, 20_000);
-        assert.equal(session.enemy.character.armorRawDR, 1.5);
+        // Player-body NPC (2026-12-10): hostile hp/pool/armor fields are ignored;
+        // the body is a level-100 player's, so nothing escapes a player's bounds.
+        assert.equal(session.enemy.maxHp, playerBodyHp(session, hostile as unknown as Record<string, unknown>));
+        assert.ok(session.enemy.maxChakra >= 100 && session.enemy.maxChakra <= 20_000);
+        assert.ok(session.enemy.maxStamina >= 100 && session.enemy.maxStamina <= 20_000);
+        if (COMBAT_RESOURCES_V2) assert.equal(session.enemy.maxStamina, STAMINA_BASE_V2);
+        assert.ok(Number(session.enemy.character.armorRawDR) >= 0 && Number(session.enemy.character.armorRawDR) <= 1.5);
         assert.ok(stats.genjutsuOffense >= 0 && stats.speed >= 0);
         assert.equal(session.enemy.name.length, 80);
     });

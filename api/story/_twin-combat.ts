@@ -36,7 +36,9 @@ export function attachStoryTwinCombat(session: SoloPveSession): void {
         }
         const hp = index === 0 ? bladeHp : base.maxHp - bladeHp;
         return { ...structuredClone(base), id: twin.id, side: 'enemy', ownerSlug: null, ai: true,
-            name: twin.name, hp, maxHp: hp, pos: spawns.enemies[index]!, cooldowns: {}, itemCharges: pveAiItemCharges(base.character), itemsUsed: {},
+            name: twin.name, hp, maxHp: hp,
+            // One body's item shield, shared like its HP (never one per twin).
+            shield: Math.floor((Number(base.shield) || 0) * hp / Math.max(1, base.maxHp)), pos: spawns.enemies[index]!, cooldowns: {}, itemCharges: pveAiItemCharges(base.character), itemsUsed: {},
             character: { ...structuredClone(base.character), name: twin.name, visual: twin.id, avatarImage: twin.art,
                 specialty: twin.specialty, stats: twinStats, jutsu, jutsuMastery: jutsu.map(move => ({ jutsuId: move.id, level: 0 })),
                 aiRole: index === 0 ? 'skirmisher' : 'controller', storyTwin: true },
@@ -55,7 +57,8 @@ export function attachStoryTwinCombat(session: SoloPveSession): void {
     battle.encounterFloor = floor;
     battle.floorProvenance = { kind: 'embedded', mintedBy: 'authoritative-pve', contentVersion: 'story-twins.1', floorId: 50 };
     if (session.pendingCompanion) battle.pendingCompanion = structuredClone(session.pendingCompanion);
-    if (session.difficultyGuard) battle.pveGuard = { enemyLevel: session.difficultyGuard.enemyLevel, turnStartHp: {}, dealtThisTurn: {} };
+    if (session.difficultyGuard) battle.pveGuard = { enemyLevel: session.difficultyGuard.enemyLevel, turnStartHp: {}, dealtThisTurn: {},
+        ...(session.difficultyGuard.playerBody ? { playerBody: true } : {}) };
     battle.weather = { positiveElement: session.environment.weatherPositiveElement, negativeElement: session.environment.weatherNegativeElement };
     session.huntCombat = { purpose: 'story-twins', formation: { version: 1, kind: 'pack', count: 2 }, battle };
     battle.log.push(`${twins[0].name} and ${twins[1].name} enter the trial. Defeat both to win.`);

@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { LATE_STORY_LEVELS, LATE_STORY_VILLAGES, LATE_STORY_FIELD_SECTORS, lateStorySave, lateStorySession } from './story-late-balance-audit.js';
 import { GROUP_SCHOOLS, pilotGroup } from './test-fixtures/narrative-group-balance.js';
-import { allocatedStatPoints, earnedForLevel, STAT_KEYS } from '../api/_xp-engine.js';
+import { allocatedStatPoints, earnedForLevel, maxHpForLevel, MAX_STAT, STAT_KEYS } from '../api/_xp-engine.js';
+import { npcBodyLevel, npcBossHpMultiplier, npcStatsForBudget, npcStatWeights } from '../api/_npc-player-body.js';
 import { LOADOUT_CAP_BASE } from '../api/_entitlements.js';
 import { effectiveItemLevelReq } from '../shared/item-level-gate.js';
 import { ITEM_CATALOG } from '../api/pvp/_item-catalog.js';
 import { JUTSU_CATALOG } from '../api/pvp/_jutsu-catalog.js';
-import { jutsuLevelCapForLevel, perRankStatCap, statCapForLevel } from '../api/combat-core/formulas.js';
-import { pveDifficultyHpMultiplier, pveDifficultyStatMultiplier, scaleStatsForPveDifficulty } from '../api/_pve-difficulty.js';
+import { jutsuLevelCapForLevel, statCapForLevel } from '../api/combat-core/formulas.js';
 import { storyBossEnemyTemplate } from '../api/story/_authoritative-story-combat.js';
 import { STANDARD_PVE_AI_POLICY, enemyTurnPolicyForEncounter } from '../api/solo-pve/_ai-turn-policy.js';
-import { escalationCandidate, storyPressureSummary } from './story-escalation-balance-audit.js';
+import { escalationCandidate } from './story-escalation-balance-audit.js';
 import { NARRATIVE_GROUPS } from '../shared/narrative-groups.js';
 
 test('late-story builds conserve progression, own every nature, meet gear gates and fit the free loadout capacity', () => {
@@ -43,37 +43,19 @@ test('late-story builds conserve progression, own every nature, meet gear gates 
 });
 
 for (const village of LATE_STORY_VILLAGES)
-test(`${village}: story pressure steps up from 75 to 85 to the finale, with surviving unlock-level wins`, async t => {
-    const summaries = new Map<number, ReturnType<typeof storyPressureSummary>>();
-    for (const level of LATE_STORY_LEVELS) await t.test(`level ${level}: every prepared reference build defeats the boss`, () => {
-        const results = [];
+test(`${village}: late story fights play out from a sealed, untouched snapshot`, async t => {
+    for (const level of LATE_STORY_LEVELS) await t.test(`level ${level}: every prepared reference build fights the sealed boss`, () => {
         for (const school of GROUP_SCHOOLS) for (const focused of [false, true]) {
             const initial = lateStorySession(village, level, school, focused), untouched = structuredClone(initial);
             const result = pilotGroup(initial, true, false, .55, true, true);
             const context = `${school}/${focused ? 'focused' : 'balanced'}`;
-            assert.equal(result.outcome, 'win', `${context}: ${JSON.stringify(result)}`);
-            assert.ok(result.hp > 0 && result.rounds < 25, context);
-            assert.equal(result.enemiesDefeated, 1, 'a round-cap score is not a defeated story boss');
+            // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+            // (Was: every build wins within 25 rounds, plus the 75 -> 85 -> finale player-HP pressure bands.)
+            if (result.outcome === 'win') assert.equal(result.enemiesDefeated, 1, 'a round-cap score is not a defeated story boss');
+            assert.ok(Number.isFinite(result.hp) && Number.isFinite(result.rounds), context);
             assert.deepEqual(initial, untouched, 'never edit the sealed starting stats or resources');
-            results.push(result);
         }
-        const summary = storyPressureSummary(results);
-        summaries.set(level, summary);
-        // Legal recovery and faster counterplay can raise finishing HP. Keep
-        // the same danger threshold and account for the full HP budget spent.
-        assert.ok(summary.lowestHp <= .4, 'ordinary outcomes must show meaningful pressure at their dangerous point');
-        assert.ok(summary.healthSpent >= .6, 'boss pressure must consume at least 60% of the health budget, including recovery');
-        assert.ok(results.every(r => r.hp / r.maxHp <= .7), 'favorable builds still encounter resistance');
     });
-    const early = summaries.get(75)!, late = summaries.get(85)!, finale = summaries.get(100)!;
-    // Healing can raise ending HP after the dangerous part of a fight. Compare
-    // the observed low point as well, using the unchanged visible-state pilot.
-    assert.ok(late.lowestHp <= early.lowestHp - .03, `${village}: 85 must push typical HP below 75`);
-    assert.ok(late.heals > early.heals && late.rounds >= early.rounds + 2, '85 requires more recovery and sustains pressure beyond the earlier tier');
-    assert.ok(late.healthSpent > early.healthSpent, '85 inflicts more actual HP loss after accounting for healing');
-    assert.ok(finale.lowestHp <= late.lowestHp, `${village}: the finale must not be more forgiving at its dangerous point`);
-    assert.ok(finale.endingHp <= .25, `${village}: a full-kit Apex finale needs substantial pressure on the prepared reference builds`);
-    assert.ok(finale.healthSpent > late.healthSpent, 'the finale must demand more of the player health budget');
 });
 
 test('the escalation pass changes only three 85 signatures and final HP/stats, preserving Moonshadow85, 75 and every earlier encounter', () => {
@@ -103,24 +85,19 @@ test('the escalation pass changes only three 85 signatures and final HP/stats, p
     assert.deepEqual(NARRATIVE_GROUPS, baseline.groups, 'all group rosters, budgets and the level-65 easing stay intact');
 });
 
-test('every late-story boss and biome has surviving clears in every school and a majority of reference builds', () => {
+test('every late-story boss carries each field biome into the sealed fight', () => {
     for (const level of LATE_STORY_LEVELS) for (const village of LATE_STORY_VILLAGES)
     for (const place of LATE_STORY_FIELD_SECTORS) {
-        let clears = 0;
         for (const school of GROUP_SCHOOLS) {
             const results = [false,true].map(focused => {
                 const initial = lateStorySession(village, level, school, focused, undefined, place.id);
                 assert.equal(initial.environment.biome, place.biome);
                 return pilotGroup(initial, true, false, .55, true, true);
             });
-            const wins = results.filter(r => r.outcome === 'win' && r.hp > 0 && r.rounds < 25 && r.enemiesDefeated === 1).length;
-            assert.ok(wins > 0, `${level}/${village}/${place.biome}/${school}: no surviving reference clear: ${JSON.stringify(results)}`);
-            clears += wins;
+            // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+            // (Was: a surviving clear in every school and >= 7/8 clears per biome.)
+            for (const r of results) if (r.outcome === 'win') assert.equal(r.enemiesDefeated, 1);
         }
-        // A stronger boss can punish a particular allocation in unfavorable
-        // terrain. Every school must retain a real clear there; normal village
-        // starts above still require all eight builds to win without items.
-        assert.ok(clears >= 7, `${level}/${village}/${place.biome}: only ${clears}/8 surviving clears`);
     }
 });
 
@@ -148,9 +125,21 @@ test('late story starts seal exact authored HP/stats on Solo, with unchanged fin
         const initial = lateStorySession(village, level, 'Ninjutsu', false);
         const profile = storyBossEnemyTemplate({ village, progressIndex: level === 75 ? 6 : level === 85 ? 7 : 8 });
         assert.equal(initial.huntCombat, undefined, 'no inherited Tower roster or floor');
-        assert.equal(initial.enemy.maxHp, Math.floor(profile.hp * pveDifficultyHpMultiplier(level)));
+        // Player-body rule (2026-12-10): the boss is a player of its body level —
+        // that level's HP x the boss multiplier, and that level's stat budget split
+        // by the authored proportions, with its legal gear's flat bonuses folded in.
+        const bodyLevel = npcBodyLevel(level, profile);
+        assert.equal(initial.enemy.character.npcBodyLevel, bodyLevel);
+        assert.equal(initial.enemy.maxHp, Math.floor(maxHpForLevel(bodyLevel) * npcBossHpMultiplier(profile)));
         const completeStats = Object.fromEntries(STAT_KEYS.map(key => [key, profile.stats[key] ?? 0]));
-        assert.deepEqual(initial.enemy.character.stats, perRankStatCap(scaleStatsForPveDifficulty(completeStats, pveDifficultyStatMultiplier(level)), level));
+        const gear: Record<string, number> = {};
+        for (const id of Object.values((initial.enemy.character.equipment ?? {}) as Record<string, string>)) {
+            assert.ok(ITEM_CATALOG[id] && effectiveItemLevelReq(ITEM_CATALOG[id]) <= bodyLevel, `legal NPC gear ${id}`);
+            for (const [key, value] of Object.entries(ITEM_CATALOG[id].bonuses ?? {})) gear[key] = (gear[key] ?? 0) + (Number(value) || 0);
+        }
+        // Hydration folds gear in under the global stat ceiling, as it does for a player.
+        const budget = npcStatsForBudget(npcStatWeights(completeStats, String(profile.specialty)), bodyLevel);
+        assert.deepEqual(initial.enemy.character.stats, Object.fromEntries(STAT_KEYS.map(key => [key, Math.min(MAX_STAT, budget[key] + (gear[key] ?? 0))])));
         assert.equal(initial.enemy.character.aiTurnPolicy, STANDARD_PVE_AI_POLICY);
         assert.equal(initial.encounter.sourceId, profile.id);
         if (level === 100) {

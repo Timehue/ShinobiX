@@ -45,7 +45,8 @@ test('weekly score attacks use fixed level-legal weapons and bounded trained kit
         assert.notEqual(s.enemy.character.pveDifficulty, 'final-kage');
         assert.equal(s.enemy.unlimitedHealth, true);
         const kit = s.enemy.character.jutsu as Array<{ id: string; chakraCost?: number; staminaCost?: number }>;
-        assert.ok(kit.length <= 12 && kit.length > 6);
+        // Owner ruling 2026-12-10: NPCs carry a Bloodline Maker kit, counted inside a player's 14.
+        assert.ok(kit.length <= 14 && kit.length > 6);
         assert.ok(kit.some(j => j.id === `weekly-${id}-signature`));
         const weapon = (s.enemy.character.equipment as { hand: string }).hand;
         assert.ok(effectiveItemLevelReq(ITEM_CATALOG[weapon]) <= Number(s.enemy.character.level));
@@ -58,7 +59,10 @@ test('cooperative kit sealing preserves health, armor, level and telegraphs whil
         const s = buildWorldBossTeamEncounter({ event: { eventId: 'test', bossId, bossName: 'Boss', hp: 547545, hpMax: 600000, hollowShardsDeposited: 0 }, matchId: 'test', runId: 'test', squad: [{ id: 'sq', name: 'Test', ownerSlug: 'test', ai: false, character: { level: 100, maxHp: 10000, maxChakra: 10000, maxStamina: 10000, stats: {}, jutsu: [] } }], seed: 7, now: 1 });
         const boss = s.actors.find(a => a.id === s.phaseState.bossId)!;
         assert.equal(boss.hp, 547545); assert.equal(boss.maxHp, 600000);
-        assert.equal(boss.character.armorRawDR, .22);
+        // NPC player body (owner, 2026-12-10): the boss wears a player's best legal
+        // armor; the authored .22 pool is a floor that is never lowered.
+        assert.ok(Number.isFinite(Number(boss.character.npcBodyLevel)));
+        assert.ok(Number(boss.character.armorRawDR) >= .22);
         const stats = boss.character.stats as Record<string, number>;
         assert.ok(Object.values(stats).every(value => value <= 2500 && value >= 10));
         assert.equal(Object.values(stats).reduce((n, value) => n + value - 10, 0), aiStatBudgetForLevel(80));

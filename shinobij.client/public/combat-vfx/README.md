@@ -18,3 +18,11 @@ Compact statuses also use their own silhouettes: `burn-status-smart.webp` is a
 low flame ring, `wound-status-smart.webp` is a directional cut marker, and
 `spark-status-smart.webp` is an open static halo. They deliberately do not reuse
 the larger Magma, Blood, or Lightning attack plates.
+
+Squad boss strike and board-rule plates (`squad-soak`, `squad-soak-crush`,
+`squad-channel`, `squad-channel-break`, `squad-channel-release`,
+`rule-swap`, `rule-rise`) were painted 2026-12-10 with OpenAI `gpt-image-2`
+(quality high, 1024px on black) by `scripts/gen-squad-strike-vfx.mjs`, then
+luminance-keyed to alpha and saved at 384x384. They are Tower-only: the fight
+screen reads them from `src/lib/tower-rule-vfx.ts`, so they never appear as a
+jutsu skin.
