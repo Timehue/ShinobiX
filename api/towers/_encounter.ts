@@ -330,7 +330,7 @@ const TOWER_BODY_BOSS_WEIGHT = 4;
 /** The floor's enemy HP, in player pools per squad member (sim-tuned). */
 export const TOWER_BODY_HP_PER_PLAYER = 1.5;
 
-function shareTowerBodyDamage(actors: readonly TowerActor[], partySize: number): void {
+function shareTowerBodyDamage(actors: readonly TowerActor[], partySize: number, hpPlayers = partySize): void {
     const bodies = actors.filter(actor => actor.side === 'enemy' && Number.isFinite(Number(actor.character.npcBodyLevel)));
     const weight = (actor: TowerActor) => actor.character.boss ? TOWER_BODY_BOSS_WEIGHT : 1;
     const total = bodies.reduce((sum, actor) => sum + weight(actor), 0);
@@ -343,7 +343,7 @@ function shareTowerBodyDamage(actors: readonly TowerActor[], partySize: number):
     // again (towerDmgScale is applyPartyScaling's "already scaled" mark).
     const level = Math.max(...bodies.map(actor => Number(actor.character.npcBodyLevel) || 1));
     const authoredHp = bodies.reduce((sum, actor) => sum + actor.maxHp, 0);
-    const hpBudget = party * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
+    const hpBudget = Math.max(1, hpPlayers) * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
     for (const actor of bodies) {
         actor.maxHp = actor.hp = Math.max(1, Math.floor(hpBudget * actor.maxHp / authoredHp));
         if (actor.character.towerDmgScale == null) actor.character.towerDmgScale = 1;
@@ -373,6 +373,10 @@ export type BuildEncounterParams = {
     /** Mode label used by clients/operations; defaults to the Celestial Tower id. */
     towerId?: string;
     clanBossRulesVersion?: 1 | 2;
+    /** How many player HP pools the player-body enemies share between them.
+     *  Defaults to partySize; a mode with its own party HP curve passes it
+     *  (the coast: one pool plus COAST_PARTY_HP_PCT per extra member). */
+    bodyHpPlayers?: number;
     /** wall-clock from the handler (kept out of the deterministic engine) */
     now: number;
 };
@@ -651,7 +655,7 @@ export function buildTowerEncounter(p: BuildEncounterParams): TowerSession {
         // actor a fresh pouch multiplies the authored encounter's pressure.
         distributePveAiItems(enemies, pveAiItemCharges(enemies[0]?.character ?? {}));
     }
-    if (playerBodies) shareTowerBodyDamage([...actors, ...[...pendingEnemyWaves.values()].flat()], p.partySize);
+    if (playerBodies) shareTowerBodyDamage([...actors, ...[...pendingEnemyWaves.values()].flat()], p.partySize, p.bodyHpPlayers ?? p.partySize);
     const session = createTowerSession({
         towerId: p.towerId ?? (p.ascension ? 'endless-spire' : 'celestial'),
         runId: p.runId,

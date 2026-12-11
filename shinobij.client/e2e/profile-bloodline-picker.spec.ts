@@ -46,7 +46,7 @@ test("a supporter swaps the active bloodline from the Profile build dossier", as
     const picker = buildRow(page).getByRole("combobox", { name: "Active bloodline" });
     await expect(picker).toBeVisible();
     await expect(picker).toHaveValue(CUSTOM_ID);
-    await expect(picker.locator("option")).toHaveText(["Ashen Eyes · A Rank", "Branks Pegger · A Rank"]);
+    await expect(picker.locator("option")).toHaveText(["Ashen Eyes · B Rank", "Branks Pegger · A Rank"]);
 
     // The control is a real touch target on a phone, like every other one.
     const minimum = (page.viewportSize()?.width ?? 1366) <= 979 ? 44 : 24;

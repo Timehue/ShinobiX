@@ -184,6 +184,8 @@ export function buildCoastExpeditionEncounter(input: {
     }));
     const session = buildTowerEncounter({
         floor, squad, runId: input.runId, seed: input.seed, partySize: squad.length, now: input.now,
+        // The coast's own party curve sizes the foes' HP, not one pool per member.
+        bodyHpPlayers: (100 + party) / 100,
         towerId: COAST_EXPEDITION_TOWER_ID, embedFloor: true, enemyTemplates: extra ? { [aiId]: template, [reinforcementId]: reinforcement } : { [aiId]: template },
         gapClosingJutsu: input.gapClosingJutsu ? [...input.gapClosingJutsu] : undefined,
     });
