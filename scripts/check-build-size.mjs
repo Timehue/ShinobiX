@@ -1849,9 +1849,11 @@ const UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES = 4 * 1024;
 // Main read 10,355,153 B in CI before #228 and this branch read 10,359,364 B, so the pass
 // costs 4,211 B after four rounds of trimming (about 1,100 B saved). On top of #228's
 // 10,357,875 B that is about 10,362,086 B, and the Production Image reads about 93 B
-// more. The owner said "raise the size its fine" (2026-12-11). The step is 3 KiB.
+// more. The owner said "raise the size its fine" (2026-12-11). The step was 3 KiB.
+// #230 (NPC gait and patrol pace) merged minutes before this pass and used the room that
+// was left: the Production Image on main read 10,363,043 B, 88 B over. The step is 4 KiB.
 // Revert to drop it.
-const SEAMLESS_WORLD_JS_CSS_FAIL_BYTES = 3 * 1024;
+const SEAMLESS_WORLD_JS_CSS_FAIL_BYTES = 4 * 1024;
 // 2026-12-11 NPC BLOODLINES + SQUAD STRIKES (#228): the rebuilt starter bloodline kits
 // (their new wording is owner-approved) and the tower squad strikes (soak and channel
 // banners, board zones, the tower-only painted plates). Main read 10,355,153 B in CI;
