@@ -133,6 +133,11 @@ const CAST_FACES: Readonly<Record<string, string>> = {
     'underground-wayfarer': 'pilgrim', courier: 'courier', 'ambush-bandit-2': 'bandit', 'bounty-hunter': 'bountyHunter',
     merchant: 'merchant', medic: 'medic', tracker: 'tracker', patrol: 'patrol', pilgrim: 'pilgrim', gambler: 'gambler',
     'bandit-warlord': 'boss',
+    // The coast faction residents: each wears the face of the model it was painted from.
+    'coast-banner-scout': 'tracker', 'coast-banner-sentry': 'patrol', 'coast-sovereign-smith': 'merchant',
+    'coast-sovereign-artificer': 'pilgrim', 'coast-wild-beastkeeper': 'medic', 'coast-wild-tracker': 'tracker',
+    'coast-nameless-scribe': 'pilgrim', 'coast-nameless-exile': 'wanderingSage', 'coast-veil-smuggler': 'nightblade',
+    'coast-veil-gambler': 'gambler',
 };
 /** The face for a world model. An unmapped model still gets one. */
 export const castFaceOf = (model: string): string => (Object.hasOwn(CAST_FACES, model) ? CAST_FACES[model] : 'bandit');
