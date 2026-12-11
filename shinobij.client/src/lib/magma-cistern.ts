@@ -7,7 +7,7 @@ export const magmaCistern: DistrictPainting = {
     rect: [-3, -3, 18, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=9e31f700',
+    ground: land + 'ground.avif?v=197ff715',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'sluice-ward.avif?v=43d44b16', x: 8.015, y: 3.87, width: 3.9167, height: 2.9861,

@@ -7,7 +7,7 @@ const terraces = '/sector-map/fern-terraces/';
 export const fernTerraces: DistrictPainting = {
     sector: 16,
     rect: [-4, -4, 20, 20],
-    ground: terraces + 'terrace-ground.avif?v=342447a6',
+    ground: terraces + 'terrace-ground.avif?v=2b183a55',
     shadows: terraces + 'terrace-shadows.webp?v=2cd54dd2',
     borders: fernBorders,
     scenery: [

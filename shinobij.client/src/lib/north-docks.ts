@@ -5,7 +5,7 @@ const land = '/sector-map/north-docks/';
 export const northDocks: DistrictPainting = {
     sector: 2,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=bfd14234',
+    ground: land + 'ground.avif?v=0a452fb6',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'net-loft.avif?v=188d24a5', x: 4.1, y: 7.64, width: 2.6986, height: 2.4545,
@@ -20,15 +20,15 @@ export const northDocks: DistrictPainting = {
     borders: [
         {neighbor: 62, neighborOffset: [4, -56],
             slices: [
-                {source: land + 'from-62.avif?v=c2075aef', rect: [-3, -49, 19, 16], gutter: 4},
-                {source: land + 'toward-62.avif?v=14633bce', rect: [-3, -33, 16, 16], gutter: 4},
-                {source: land + 'crossing-62-3.avif?v=436d2e52', rect: [-3, -17, 16, 16], gutter: 4},
+                {source: land + 'from-62.avif?v=fcdfd75b', rect: [-3, -49, 19, 16], gutter: 4},
+                {source: land + 'toward-62.avif?v=4759c039', rect: [-3, -33, 16, 16], gutter: 4},
+                {source: land + 'crossing-62-3.avif?v=797ba6f3', rect: [-3, -17, 16, 16], gutter: 4},
             ],
         },
         {neighbor: 3, neighborOffset: [20, -12],
             slices: [
-                {source: land + 'from-3.avif?v=a7cb907a', rect: [5, -13, 22, 9], gutter: 4},
-                {source: land + 'toward-3.avif?v=bc6ef4d9', rect: [5, -4, 22, 16], gutter: 4},
+                {source: land + 'from-3.avif?v=13fe4cd0', rect: [5, -13, 22, 9], gutter: 4},
+                {source: land + 'toward-3.avif?v=f010fba5', rect: [5, -4, 22, 16], gutter: 4},
             ],
         },
     ],

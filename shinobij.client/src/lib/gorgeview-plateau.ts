@@ -12,7 +12,7 @@ export const gorgeviewPlateau: DistrictPainting = {
     shadowRect: [-4,-3,21,20],
     nativeRimRect: [-4,-3,21,20],
     distantCanopyRect: [15.6,7.5,4.4,7.5],
-    ground: plateau+'plateau-ground.avif?v=ab614576',
+    ground: plateau+'plateau-ground.avif?v=1633deb2',
     shadows: plateau+'plateau-shadows.webp?v=176bbfae',
     borders: gorgeviewBorders,
     scenery: [

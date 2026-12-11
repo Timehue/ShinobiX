@@ -23,7 +23,7 @@ function woodland(art: keyof typeof heartwoodPropAnchors, x: number, y: number, 
 
 export const blossomGrove: DistrictPainting = {
     sector: 11, rect: [-3,-3,18,18],
-    ground: grove + 'grove-ground.avif?v=2a144dfc',
+    ground: grove + 'grove-ground.avif?v=5acd5cef',
     shadows: grove + 'grove-shadows.webp?v=f880da3a',
     scenery: [
         flowering('arch', .42, 3.27, 2.90),

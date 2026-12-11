@@ -7,7 +7,7 @@ export const basaltSteps: DistrictPainting = {
     rect: [-8, -3, 23, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=1973f433',
+    ground: land + 'ground.avif?v=018c8695',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'step-garrison.avif?v=76b56ebc', x: 3.045, y: 7.86, width: 2.875, height: 2.5972,
@@ -20,8 +20,8 @@ export const basaltSteps: DistrictPainting = {
     borders: [
         {neighbor: 67, neighborOffset: [12, 28],
             slices: [
-                {source: land + 'from-67.avif?v=64185c97', rect: [2, 7, 23, 7], gutter: 4},
-                {source: land + 'toward-67.avif?v=7a646d6d', rect: [2, 14, 23, 18], gutter: 4},
+                {source: land + 'from-67.avif?v=1287ce5a', rect: [2, 7, 23, 7], gutter: 4},
+                {source: land + 'toward-67.avif?v=317b24c4', rect: [2, 14, 23, 18], gutter: 4},
             ],
         },
     ],

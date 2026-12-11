@@ -5,7 +5,7 @@ const land = '/sector-map/jade-river-bridge/';
 export const jadeRiverBridge: DistrictPainting = {
     sector: 18,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=252b9167',
+    ground: land + 'ground.avif?v=7f32712f',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'bridge-watch.avif?v=d652782f', x: 8.0333, y: 7.95, width: 2.5407, height: 2.6124,
@@ -24,16 +24,16 @@ export const jadeRiverBridge: DistrictPainting = {
     borders: [
         {neighbor: 23, neighborOffset: [12, 44],
             slices: [
-                {source: land + 'from-23.avif?v=ff0cb8a2', rect: [-1, 13, 13, 21], gutter: 4},
-                {source: land + 'toward-23.avif?v=0ba476d7', rect: [-1, 34, 25, 16], gutter: 4},
+                {source: land + 'from-23.avif?v=98ceceef', rect: [-1, 13, 13, 21], gutter: 4},
+                {source: land + 'toward-23.avif?v=b2cf041b', rect: [-1, 34, 25, 16], gutter: 4},
             ],
         },
         {neighbor: 43, neighborOffset: [-32, -20],
             slices: [
-                {source: land + 'from-43-1.avif?v=31a1abe9', rect: [-26, -21, 16, 26], gutter: 4},
-                {source: land + 'from-43-2.avif?v=878cafb6', rect: [-10, -1, 9, 6], gutter: 4},
-                {source: land + 'toward-43-1.avif?v=b61725b0', rect: [-26, 5, 16, 7], gutter: 4},
-                {source: land + 'toward-43-2.avif?v=0b25e522', rect: [-10, 5, 9, 7], gutter: 4},
+                {source: land + 'from-43-1.avif?v=dfc972a2', rect: [-26, -21, 16, 26], gutter: 4},
+                {source: land + 'from-43-2.avif?v=737b95df', rect: [-10, -1, 9, 6], gutter: 4},
+                {source: land + 'toward-43-1.avif?v=214d39cc', rect: [-26, 5, 16, 7], gutter: 4},
+                {source: land + 'toward-43-2.avif?v=79608517', rect: [-10, 5, 9, 7], gutter: 4},
             ],
         },
     ],

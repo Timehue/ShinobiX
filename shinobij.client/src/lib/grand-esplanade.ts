@@ -5,7 +5,7 @@ const land = '/sector-map/grand-esplanade/';
 export const grandEsplanade: DistrictPainting = {
     sector: 50,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=f983eb8a',
+    ground: land + 'ground.avif?v=b3671af4',
     shadows: land + 'shadows.webp?v=c4eb663e',
     scenery: [
         {source: land + 'memorial.avif?v=45f3d947', x: 8.55, y: 2.78, width: 1.6938, height: 1.9952,
@@ -20,14 +20,14 @@ export const grandEsplanade: DistrictPainting = {
     borders: [
         {neighbor: 42, neighborOffset: [-28, 24],
             slices: [
-                {source: land + 'from-42.avif?v=7374521b', rect: [-23, -1, 30, 26], gutter: 4},
-                {source: land + 'toward-42.avif?v=44f9d915', rect: [-23, 25, 30, 14], gutter: 4},
+                {source: land + 'from-42.avif?v=b323b8f1', rect: [-23, -1, 30, 26], gutter: 4},
+                {source: land + 'toward-42.avif?v=e6a2378e', rect: [-23, 25, 30, 14], gutter: 4},
             ],
         },
         {neighbor: 48, neighborOffset: [-4, -36],
             slices: [
-                {source: land + 'from-48.avif?v=c28829ec', rect: [-5, -31, 17, 21], gutter: 4},
-                {source: land + 'toward-48.avif?v=0eaf4e59', rect: [-5, -10, 17, 17], gutter: 4},
+                {source: land + 'from-48.avif?v=06050ea7', rect: [-5, -31, 17, 21], gutter: 4},
+                {source: land + 'toward-48.avif?v=1adda1f6', rect: [-5, -10, 17, 17], gutter: 4},
             ],
         },
     ],

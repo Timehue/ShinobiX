@@ -5,7 +5,7 @@ const land = '/sector-map/west-gardens/';
 export const westGardens: DistrictPainting = {
     sector: 47,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=808b5342',
+    ground: land + 'ground.avif?v=dfb78d7c',
     shadows: land + 'shadows.webp?v=35628495',
     scenery: [
         {source: land + 'garden-wall.avif?v=f112b802', x: 0.18, y: 11.13, width: 11.7, height: 2.24,
@@ -22,8 +22,8 @@ export const westGardens: DistrictPainting = {
     borders: [
         {neighbor: 39, neighborOffset: [-32, 16],
             slices: [
-                {source: land + 'from-39.avif?v=171363c9', rect: [-27, -1, 9, 29], gutter: 4},
-                {source: land + 'toward-39.avif?v=a7ffa869', rect: [-18, -1, 25, 29], gutter: 4},
+                {source: land + 'from-39.avif?v=23113855', rect: [-27, -1, 9, 29], gutter: 4},
+                {source: land + 'toward-39.avif?v=7461d8b3', rect: [-18, -1, 25, 29], gutter: 4},
             ],
             scenery: [
                 {source: '/sector-map/crossway-hills/hawthorn.avif?v=5d403416', x: -22.25, y: 9.82, width: 2.17, height: 1.72,

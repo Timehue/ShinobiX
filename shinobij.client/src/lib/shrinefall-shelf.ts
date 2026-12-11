@@ -7,7 +7,7 @@ export const shrinefallShelf: DistrictPainting = {
     rect: [-3, -9, 18, 24],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=66efd5e5',
+    ground: land + 'ground.avif?v=2e265063',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'rescue-shrine.avif?v=b4c4fe6e', x: 2.95, y: 8.8, width: 2.8134, height: 2.799,
@@ -34,8 +34,8 @@ export const shrinefallShelf: DistrictPainting = {
     borders: [
         {neighbor: 26, neighborOffset: [-36, -2],
             slices: [
-                {source: land + 'from-26.avif?v=1a3eac3e', rect: [-20, -3, 9, 13], gutter: 4},
-                {source: land + 'toward-26.avif?v=b01464f6', rect: [-11, -3, 13, 15], gutter: 4},
+                {source: land + 'from-26.avif?v=79abf8cb', rect: [-20, -3, 9, 13], gutter: 4},
+                {source: land + 'toward-26.avif?v=56cdf139', rect: [-11, -3, 13, 15], gutter: 4},
             ],
         },
     ],

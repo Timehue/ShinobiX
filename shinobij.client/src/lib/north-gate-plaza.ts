@@ -5,7 +5,7 @@ const land = '/sector-map/north-gate-plaza/';
 export const northGatePlaza: DistrictPainting = {
     sector: 46,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=88ef98c2',
+    ground: land + 'ground.avif?v=e01e8578',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'western-curtain.avif?v=65904a72', x: 1.4282, y: 11.4402, width: 5.9856, height: 2.0813,
@@ -24,8 +24,8 @@ export const northGatePlaza: DistrictPainting = {
     borders: [
         {neighbor: 47, neighborOffset: [-32, 24],
             slices: [
-                {source: land + 'from-47.avif?v=979065ee', rect: [-27, -1, 34, 9], gutter: 4},
-                {source: land + 'toward-47.avif?v=1f8a33d1', rect: [-27, 8, 34, 28], gutter: 4},
+                {source: land + 'from-47.avif?v=e6ad04bf', rect: [-27, -1, 34, 9], gutter: 4},
+                {source: land + 'toward-47.avif?v=365bfbb1', rect: [-27, 8, 34, 28], gutter: 4},
             ],
         },
     ],

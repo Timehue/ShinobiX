@@ -6,7 +6,7 @@ const headland = '/sector-map/headland-woods/';
 
 export const headlandWoods: DistrictPainting = {
     sector:13, rect:[-5,-6,30,24], shadowRect:[-5,-5,22,22],
-    ground:headland+'spur-ground.avif?v=a3dcb4b7',
+    ground:headland+'spur-ground.avif?v=63dd480b',
     shadows:headland+'spur-shadows.webp?v=1d22af97',
     borders:headlandBorders,
     scenery:[

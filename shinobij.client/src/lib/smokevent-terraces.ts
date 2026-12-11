@@ -7,7 +7,7 @@ export const smokeventTerraces: DistrictPainting = {
     rect: [-3, -3, 18, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=c951c08b',
+    ground: land + 'ground.avif?v=3bc567ef',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'draft-house.avif?v=f5ae489b', x: 8.015, y: 3.85, width: 3.0278, height: 2.8194,
@@ -20,8 +20,8 @@ export const smokeventTerraces: DistrictPainting = {
     borders: [
         {neighbor: 68, neighborOffset: [14, 30],
             slices: [
-                {source: land + 'from-68.avif?v=d5b81d5e', rect: [-1, 6, 27, 8], gutter: 4},
-                {source: land + 'toward-68.avif?v=e0b6a359', rect: [0, 14, 26, 20], gutter: 4},
+                {source: land + 'from-68.avif?v=6b8c8f17', rect: [-1, 6, 27, 8], gutter: 4},
+                {source: land + 'toward-68.avif?v=29db58e7', rect: [0, 14, 26, 20], gutter: 4},
             ],
         },
     ],
