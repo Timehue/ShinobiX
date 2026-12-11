@@ -504,43 +504,42 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         ctx.drawImage(field, -radius, -radius, radius * 2, radius * 2);
         ctx.restore();
     }
-    let shadePair: [HTMLCanvasElement, HTMLCanvasElement] | undefined;
-    function shadeFields() {
-        return shadePair ??= (['#000000', '#ffffff'] as const).map(colour => {
-            const field = document.createElement('canvas'); field.width = field.height = 64;
-            const context = field.getContext('2d')!, fade = context.createRadialGradient(32, 32, 6, 32, 32, 32);
-            fade.addColorStop(0, colour); fade.addColorStop(1, colour + '00');
-            context.fillStyle = fade; context.fillRect(0, 0, 64, 64);
-            return field;
-        }) as [HTMLCanvasElement, HTMLCanvasElement];
-    }
     let overScratch: HTMLCanvasElement | undefined, overMask: HTMLCanvasElement | undefined;
+    /** A black field over a tile, one sample per cell with a cell of margin, ready to be drawn
+     * stretched smoothly. Filled a cell at a time: putImageData took 98% of the border blend's
+     * time in WebKit. `strength` must return 0..1. */
+    function cellField(left: number, top: number, right: number, bottom: number, strength: (x: number, y: number) => number) {
+        const mask = overMask ??= document.createElement('canvas'), mctx = mask.getContext('2d')!;
+        const gx = Math.floor(left) - 1, gy = Math.floor(top) - 1, columns = Math.ceil(right) + 2 - gx, rows = Math.ceil(bottom) + 2 - gy;
+        // Tiles are nearly always one size, and a new backing store per tile is slow in WebKit.
+        if (mask.width !== columns || mask.height !== rows) { mask.width = columns; mask.height = rows; }
+        else mctx.clearRect(0, 0, columns, rows);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+            mctx.globalAlpha = strength(gx + i, gy + j);
+            mctx.fillRect(i, j, 1, 1);
+        }
+        return [mask, gx - .5, gy - .5, columns, rows] as const;
+    }
     /** Lays one neighbouring terrain over a tile through a single smooth mask. Blending each
      * round patch at its own strength showed the patch lattice; the mask is one field. */
     function layOver(ctx: CanvasRenderingContext2D, source: string, list: readonly OverPatch[], left: number, top: number, right: number, bottom: number) {
         const m = ctx.getTransform?.();
         if (!m) return;
-        const scratch = overScratch ??= document.createElement('canvas'), mask = overMask ??= document.createElement('canvas');
-        const sctx = scratch.getContext('2d')!, mctx = mask.getContext('2d')!;
+        const scratch = overScratch ??= document.createElement('canvas'), sctx = scratch.getContext('2d')!;
         const x0 = Math.floor(m.a * left + m.e), y0 = Math.floor(m.d * top + m.f);
         const w = Math.ceil(m.a * right + m.e) - x0, h = Math.ceil(m.d * bottom + m.f) - y0;
         if (w <= 0 || h <= 0) return;
-        // Sizing a canvas also clears it and resets its drawing state.
-        scratch.width = w; scratch.height = h;
+        if (scratch.width !== w || scratch.height !== h) { scratch.width = w; scratch.height = h; }
+        else { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalCompositeOperation = 'source-over'; sctx.clearRect(0, 0, w, h); }
         sctx.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
         for (const p of list) drawField(sctx, p.field, p.px, p.py, p.radius, p.mirrored);
-        // One sample per cell, stretched smoothly: the share of this terrain at each place.
-        const gx = Math.floor(left) - 1, gy = Math.floor(top) - 1, columns = Math.ceil(right) + 2 - gx, rows = Math.ceil(bottom) + 2 - gy;
-        // Filled a cell at a time: putImageData here took 98% of this function's time in WebKit.
-        mask.width = columns; mask.height = rows;
-        for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
-            const at = selectGround(gx + i, gy + j);
-            mctx.globalAlpha = at.base.source === source ? 1 : at.over?.source === source ? at.mix
-                : at.more?.find(layer => layer.centre.source === source)?.mix ?? 0;
-            mctx.fillRect(i, j, 1, 1);
-        }
+        // The share of this terrain at each place.
         sctx.globalCompositeOperation = 'destination-in';
-        sctx.drawImage(mask, gx - .5, gy - .5, columns, rows);
+        sctx.drawImage(...cellField(left, top, right, bottom, (x, y) => {
+            const at = selectGround(x, y);
+            return at.base.source === source ? 1 : at.over?.source === source ? at.mix
+                : at.more?.find(layer => layer.centre.source === source)?.mix ?? 0;
+        }));
         ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scratch, x0, y0); ctx.restore();
     }
     function paintUnderlay(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number,
@@ -549,7 +548,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         ctx.fillStyle = '#3b4238'; ctx.fillRect(left, top, right - left, bottom - top);
         let interim = false;
         const overlays = new Map<string, OverPatch[]>();
-        const shades: { px: number; py: number; radius: number; tone: number }[] = [];
+        let shaded = false;
         for (let y = Math.floor((top - 6) / 4) * 4; y < bottom + 6; y += 4) for (let x = Math.floor((left - 6) / 4) * 4; x < right + 6; x += 4) {
             const radius = 3.9 + hash(x + 11, y) * .35;
             const px = x + (hash(x + 9, y) - .5) * 1.2, py = y + (hash(y - 8, x) - .5) * 1.2;
@@ -587,9 +586,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 };
                 if (blend.over) lay(blend.over.source);
                 if (blend.more) for (const layer of blend.more) lay(layer.centre.source);
-                // Broad, slow drifts of light and shade keep open land from reading as one stamp.
-                const tone = (waver(px, py, 19) - .5) * 1.3;
-                if (Math.abs(tone) > .06) shades.push({ px, py, radius, tone });
+                shaded = true;
             } else {
                 interim = true;
                 const color = colors[chunks.get(seed.sector)?.biome ?? sectorBiomeOf(seed.sector)] ?? colors.central;
@@ -600,16 +597,11 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         // Sorted like the blend's own layers: each mask is that terrain's share of everything under it.
         for (const source of [...overlays.keys()].sort()) layOver(ctx, source, overlays.get(source)!, left, top, right, bottom);
-        if (shades.length) {
-            const [dark, light] = shadeFields();
-            // Soft light scales with the ground under it, so dark ash is not fogged by a pale patch.
-            ctx.globalCompositeOperation = 'soft-light';
-            for (const s of shades) {
-                ctx.globalAlpha = Math.min(.2, (Math.abs(s.tone) - .06) * .6);
-                ctx.drawImage(s.tone < 0 ? dark : light, s.px - s.radius, s.py - s.radius, s.radius * 2, s.radius * 2);
-            }
-            ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-        }
+        // Broad, slow drifts of shade keep open land from reading as one stamp. Black scales the
+        // ground under it, so nothing is fogged, and one plain draw per tile is cheap: a
+        // soft-light pass of light and shade per patch cost WebKit 70% more per fresh frame.
+        if (shaded) ctx.drawImage(...cellField(left, top, right, bottom,
+            (x, y) => Math.max(0, Math.min(.11, (.44 - waver(x, y, 19)) * .45))));
         // Keep the first frame textured even if the full ground art is still decoding.
         const grain = interim && interimGrain();
         if (grain) { ctx.fillStyle = grain; ctx.fillRect(left, top, right - left, bottom - top); }
