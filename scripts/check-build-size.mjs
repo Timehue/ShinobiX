@@ -1839,8 +1839,15 @@ const coastExilesGrowthBytes = COAST_EXILES_FULL_JS_CSS_FAIL_BYTES - INTRO_FILM_
 // about 93 B above the client build, so the step is 4 KiB. The owner said "trim what you
 // can raise if needed" (UNIFIED_TERRAIN). Revert to drop it.
 const UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES = 4 * 1024;
+// 2026-12-11 SEAMLESS WORLD: the multi-terrain border blend drawn through one mask per
+// tile, the light and shade drifts over open land, and the night vignette on figure covers.
+// With main merged (#227) the build read 10,356,887 B, 1,100 B over; the same build with
+// main's renderer reads 10,352,687 B, so this pass costs 4,200 B after four rounds of
+// trimming (about 1,100 B saved). The owner said "raise the size its fine" (2026-12-11).
+// The step is 2 KiB. Revert to drop it.
+const SEAMLESS_WORLD_JS_CSS_FAIL_BYTES = 2 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
-    EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES);
+    EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

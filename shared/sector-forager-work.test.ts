@@ -15,7 +15,7 @@ const dawn=5*WORLD_HOUR_MS,actor=(now:number,weather='clear')=>lifeActorsAt(S.se
 
 test('reviewed fern edges and village gate retain the inspected painted floor and connected ground',()=>{
     assert.equal(sectorArtKey(S.sector),38);
-    assert.equal(createHash('sha256').update(readFileSync('shinobij.client/public/sector-map/ashen-leaf-gates/gate-ground.avif')).digest('hex'),'036fd8db12f9a86807b849032b24788a27abeb0a7a7feb926a45d63fc8b6cab3');
+    assert.equal(createHash('sha256').update(readFileSync('shinobij.client/public/sector-map/ashen-leaf-gates/gate-ground.avif')).digest('hex'),'0c85fbcc8894f3b7439f01f320c34cd9803932e2ce05f746fad3210e67d999a4');
     assert.deepEqual(S.patches,[25,36]);assert.equal(S.door,102);
     for(const tile of S.patches){assert.equal(sectorWalkMask(S.sector)![Math.floor(tile/12)][tile%12],'.');assert(walkPath(S.sector,S.door,tile));}
 });
