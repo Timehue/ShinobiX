@@ -24,7 +24,10 @@ describe('Clan Boss strength and terminal context', () => {
         for (const [size, mode, version] of [[1, 'clan-boss', 2], [2, 'clan-boss', 2], [3, 'clan-boss', 2], [4, 'clan-boss', 2], [1, 'clan-boss', 1], [1, 'celestial', 2]] as const) {
             const enemies = enemiesOf(encounter(size, mode, CLAN_BOSS_FLOORS[3]!, `cboss-${mode}-${version}`, version));
             assert.equal(enemies.length, reference.length);
-            assert.ok(enemies.every(actor => Number.isFinite(Number(actor.character.npcBodyLevel)) && actor.character.towerDmgScale === 1), `${mode} v${version} size ${size}`);
+            // The boss also carries its floor's authored damage multiplier (2026-12-11 clan tuning).
+            const authoredDamage = CLAN_BOSS_FLOORS[3]!.boss?.damageScale ?? 1;
+            assert.ok(enemies.every(actor => Number.isFinite(Number(actor.character.npcBodyLevel))
+                && actor.character.towerDmgScale === (actor.id === 'boss' ? authoredDamage : 1)), `${mode} v${version} size ${size}`);
             const level = Math.max(...enemies.map(actor => Number(actor.character.npcBodyLevel)));
             const budget = size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
             const total = enemies.reduce((sum, actor) => sum + actor.maxHp, 0);

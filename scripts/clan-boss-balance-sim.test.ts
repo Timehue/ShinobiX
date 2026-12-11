@@ -13,11 +13,16 @@ describe('Clan Boss version-two weekly campaign balance', () => {
             assert.ok(Object.values(row.attempts).every(n => n === 5));
         }
     });
-    it('a broader coordinated roster can complete all four bosses without exhausting its weekly budget', () => {
+    // Re-baselined 2026-12-11 after the owner made clan bosses harder: a weekly kill is
+    // no longer guaranteed ("players must be able to win" checks are not gates). At
+    // seed 71000 a 20-member roster leaves the Oni Warlord at 0.6% and kills the other
+    // three in 68-96 attempts. What stays pinned: the whole roster plays legally within
+    // its weekly budget (20 members x 5 attempts) and wears every boss down to 5% or less.
+    it('a broader coordinated roster wears every boss nearly down within its weekly budget', () => {
         for (let boss = 0; boss < CLAN_BOSSES.length; boss++) {
             const row = simulateClanBossCampaign({ boss, roster: 20, partySize: 4, profile: 'sustain', seed: 71000 });
-            assert.equal(row.killed, true, row.bossId);
-            assert.ok(row.participantAttempts <= 80, JSON.stringify({ boss: row.bossId, attempts: row.participantAttempts }));
+            assert.ok(row.damagePct >= 95, JSON.stringify({ boss: row.bossId, damage: row.damagePct }));
+            assert.ok(row.participantAttempts <= 20 * 5, JSON.stringify({ boss: row.bossId, attempts: row.participantAttempts }));
             assert.ok(row.distinctParticipants > 3); assert.equal(row.failedCommands, 0);
         }
     });

@@ -65,7 +65,10 @@ for (const [key,title,opponent,level,moveName] of cases) test(`${title} renders 
     await card.getByRole('button',{name:/Begin mission/}).click();
     const response=await start;expect(response.status()).toBe(200);
     const {session}=await response.json();
-    expect(session.encounter.id).toBe(key);expect(session.enemy.character.missionTactics).toBe(true);
+    // Since 2026-12-10 a mission opponent is a player body driven by the planner; the
+    // scripted-runner flag (missionTactics) is gone, but its authored signature move stays.
+    expect(session.encounter.id).toBe(key);
+    expect((session.enemy.character.jutsu as Array<{name?:string}>).some(j=>j.name===moveName)).toBe(true);
     const arena=page.locator('.mission-arena-fight');await expect(arena).toBeVisible();
     await expect(arena.getByText(opponent,{exact:true}).first()).toBeVisible();
     let demonstrated=false;

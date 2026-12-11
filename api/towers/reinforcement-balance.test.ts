@@ -62,9 +62,12 @@ test('Elite Shortcut phase summons inherit its HP/damage and sealed mastery exac
         const adds = [...session.actors, ...(session.pendingEnemyWaves ?? []).flatMap(wave => wave.actors)]
             .filter(actor => actor.id.startsWith('add-'));
         assert.equal(adds.length, floor.boss!.summonCount);
+        // A floor's authored boss damageScale (floor 15: 0.75, 2026-12-11) carries to its adds
+        // the same way the party and route scales do.
+        const authored = floor.boss!.damageScale ?? 1;
         for (const add of adds) {
-            assert.equal(add.maxHp, Math.ceil(beforeTemplate.hp * 1.18), `F${floorId}: route HP must reach spawned adds`);
-            assert.equal(add.character.towerDmgScale, 1.1, `F${floorId}: route damage must reach spawned adds`);
+            assert.equal(add.maxHp, Math.max(1, Math.round(Math.ceil(beforeTemplate.hp * 1.18) * Math.min(1, authored))), `F${floorId}: route HP must reach spawned adds`);
+            assert.ok(Math.abs(Number(add.character.towerDmgScale) - 1.1 * authored) < 1e-9, `F${floorId}: route damage must reach spawned adds`);
             assertMastery(add);
         }
         const sealed = structuredClone(session);

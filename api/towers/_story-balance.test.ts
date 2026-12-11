@@ -74,11 +74,17 @@ test('all public Story pods, bosses, delayed waves and summons keep their player
             const level = Math.max(...sized.map(actor => Number(actor.character.npcBodyLevel)));
             assert.equal(level, floor.recommendedLevel);
             const budget = size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
-            const total = sized.reduce((sum, actor) => sum + actor.maxHp, 0);
-            assert.ok(total <= budget && total > budget - sized.length, `floor ${floor.id}, size ${size}: ${total} vs ${budget}`);
+            // A floor's authored boss hpScale (floors 10 and 15, 2026-12-11) applies after the
+            // budget is shared out, so the budget is measured on the boss's unscaled HP.
+            const hpScale = floor.boss?.hpScale ?? 1;
+            const unscaled = (actor: (typeof sized)[number]) => actor.id === 'boss' ? actor.maxHp / hpScale : actor.maxHp;
+            const total = sized.reduce((sum, actor) => sum + unscaled(actor), 0);
+            const slack = sized.length + (hpScale === 1 ? 0 : 1 / hpScale);
+            assert.ok(total <= budget + (hpScale === 1 ? 0 : 1 / hpScale) && total > budget - slack, `floor ${floor.id}, size ${size}: ${total} vs ${budget}`);
             sized.forEach((actor, index) => {
                 const reference = full[index]!;
-                assert.ok(Math.abs(actor.maxHp - reference.maxHp * size / 4) <= 2, `floor ${floor.id}: authored proportions are kept`);
+                const tolerance = actor.id === 'boss' ? 2 * Math.max(1, hpScale) + 1 : 2;
+                assert.ok(Math.abs(actor.maxHp - reference.maxHp * size / 4) <= tolerance, `floor ${floor.id}: authored proportions are kept`);
                 const weight = actor.character.boss ? 4 : 1;
                 const uncapped = Number(reference.character.npcBodyDmgShare) < weight ? Number(reference.character.npcBodyDmgShare) * size / 4 : NaN;
                 if (Number.isFinite(uncapped)) assert.ok(Math.abs(Number(actor.character.npcBodyDmgShare) - uncapped) < 1e-9, `floor ${floor.id}: damage share`);
