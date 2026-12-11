@@ -1161,7 +1161,12 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // read 399,769 B in CI with 255 B left; the branch read 400,265 to 400,326 B. No safe
 // trim was found in that code (a smaller socket hook would save about 20 B), and a scan
 // for unused startup CSS found none. This leaves about 0.7 KB. Revert to drop it.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024;
+// 2026-12-11 NPC BLOODLINES (#228): owner-approved 1 KiB raise ("if there's not enough
+// to trim you can raise"). The four starter bloodlines are rebuilt as B-rank kits, and
+// their jutsu text lives in data/jutsu.ts on the startup path: 576 B more raw text.
+// Main read 400,896 B in CI; the branch read 401,297 B, 299 B over. Trimming it would
+// mean rewording owner-approved copy. This leaves about 0.7 KB. Revert to drop it.
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024 + 1024;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
@@ -1839,8 +1844,16 @@ const coastExilesGrowthBytes = COAST_EXILES_FULL_JS_CSS_FAIL_BYTES - INTRO_FILM_
 // about 93 B above the client build, so the step is 4 KiB. The owner said "trim what you
 // can raise if needed" (UNIFIED_TERRAIN). Revert to drop it.
 const UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES = 4 * 1024;
+// 2026-12-11 NPC BLOODLINES + SQUAD STRIKES (#228): the rebuilt starter bloodline kits
+// (their new wording is owner-approved) and the tower squad strikes (soak and channel
+// banners, board zones, the tower-only painted plates). Main read 10,355,153 B in CI;
+// the branch read 10,357,875 B, 2,088 B over. Packing the plate table and reusing the
+// server's strike names already cut about 660 B. The owner said "if there's not enough
+// to trim you can raise". Revert to drop it.
+const NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES = 4 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
-    EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES);
+    EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
+    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
