@@ -12,7 +12,7 @@ sys.path.insert(0, str(WORKER))
 from browser_motion import PACKAGE_BYTES, browser_motion_objects, worker_delivery_objects
 from publish_sprite import put_verified_public_object
 
-BUNDLED_MODEL_COUNT = 63
+BUNDLED_MODEL_COUNT = 73
 ENCOUNTER_IMAGE_BYTES = 8 * 1024**2
 
 

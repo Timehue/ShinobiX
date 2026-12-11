@@ -16,8 +16,8 @@ export const southernCrossroads: DistrictPainting = {
     borders: [
         {neighbor: 42, neighborOffset: [-4, -36],
             slices: [
-                {source: land + 'from-42.avif?v=969788d5', rect: [-5, -31, 17, 21], gutter: 4},
-                {source: land + 'toward-42.avif?v=96cc152a', rect: [-5, -10, 17, 17], gutter: 4},
+                {source: land + 'from-42.avif?v=07bc75e0', rect: [-5, -31, 17, 21], gutter: 4},
+                {source: land + 'toward-42.avif?v=a97e5709', rect: [-5, -10, 17, 17], gutter: 4},
             ],
         },
     ],

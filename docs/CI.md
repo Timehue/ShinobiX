@@ -111,10 +111,10 @@ run once, in the aggregate: each takes under a minute, and running them in every
 shard would only triple them. Require the stable `CI / server-contracts`
 aggregate rather than individual shards.
 
-Responsive coverage runs as twelve `e2e_responsive_matrix` shards, named
-`CI / e2e-responsive / 1-of-12` through `CI / e2e-responsive / 12-of-12`. Each has a
+Responsive coverage runs as sixteen `e2e_responsive_matrix` shards, named
+`CI / e2e-responsive / 1-of-16` through `CI / e2e-responsive / 16-of-16`. Each has a
 35-minute ceiling and runs only its slice of the complete Playwright suite,
-partitioned with `--shard=N/12`. The smoke step has its own 31-minute limit, so a
+partitioned with `--shard=N/16`. The smoke step has its own 31-minute limit, so a
 hung slice fails while there is still time to upload its evidence. On main in
 October 2026 a slice took 12 to 26 minutes and setup about 2.
 
@@ -213,9 +213,11 @@ suites left the slices after shards 2 and 5 reached 32 to 34 of their 35 minutes
 on main, and PR #407's shard 2 was cancelled at the ceiling with every test
 passing. Run `39433723955` exhausted the five-way first slice twice; its retry
 reached 634 of 700 cases before cancellation, prompting seven slices. As the
-inventory grew, run `39972028678` exhausted slice 3 at entry 485 of 547. Twelve
-slices retain every test/project case exactly once with the same step and job
-ceilings. Each change kept the whole suite. Require the stable
+inventory grew, run `39972028678` exhausted slice 3 at entry 485 of 547, prompting
+twelve. After the painted mainland rebuild, main run `48477596274` was cancelled
+at entry 477 of 504 of slice 5 with no test failed, so there are now sixteen.
+The slices retain every test/project case exactly once with the same step and
+job ceilings. Each change kept the whole suite. Require the stable
 `CI / e2e-responsive` aggregate rather than individual matrix children.
 
 The actual combat work runs as the `e2e_combat_matrix` job with the emitted names

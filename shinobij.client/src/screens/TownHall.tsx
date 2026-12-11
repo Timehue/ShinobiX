@@ -233,7 +233,9 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     const hushRequestRef = useRef(0);
     const [hushAppointmentInputs, setHushAppointmentInputs] = useState<string[]>(() => normalizeHushAppointees(loadVillageState(character.village).hushAppointees));
     // Authoritative Kage state (seat + active challenge) polled from the server.
-    const [serverKage, setServerKage] = useState<ServerKageState | null>(null);
+    const [kageResponse, setServerKage] = useState<(ServerKageState & { village: string }) | null>(null);
+    const serverKage = kageResponse?.village === character.village ? kageResponse : null;
+    const seat = serverKage ?? state;
     // (Removed: warTargetVillage state — Town Hall no longer has its own
     // "Start Village War" bypass. The single canonical declare flow lives
     // in VillageWarScreen, gated by its War Resources cost (Honor Seals while
@@ -300,22 +302,22 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
     // Static village lore names are NPC flavor, not an occupied player seat.
     // Keep every Town Hall summary on the same authoritative seat state so the
     // header cannot say "Unclaimed" while another panel names an NPC as Kage.
-    const displayedKage = state.seatedKage ?? (state.kageSystemUnlocked ? "Unclaimed" : "Acting Kage Council");
+    const displayedKage = seat.seatedKage ?? (seat.kageSystemUnlocked ? "Unclaimed" : "Acting Kage Council");
     // Before player succession unlocks, the acting council still represents
     // the village's story-era Kage administration, so keep the reviewed story
     // portrait on that civic card. Once succession is unlocked, a genuinely
     // vacant seat stays visibly vacant instead of implying the NPC still holds
     // office. Player Kage portraits always come from the player-avatar path.
-    const displayedKageImage = state.seatedKage
-        ? getLeaderImage(state.seatedKage, "")
-        : state.kageSystemUnlocked
+    const displayedKageImage = seat.seatedKage
+        ? getLeaderImage(seat.seatedKage, "")
+        : seat.kageSystemUnlocked
             ? ""
             : leadershipImages.kage ?? "";
-    const displayedKageIsNpc = !state.seatedKage && Boolean(displayedKageImage);
+    const displayedKageIsNpc = !seat.seatedKage && Boolean(displayedKageImage);
     // "Unclaimed" is a call to action, not a status. The only claim button in
     // the game lives in the Shinobi Council Hall, so the Town Hall has to say
     // where it is and take the player there.
-    const kageSeatVacant = Boolean(state.kageSystemUnlocked) && !state.seatedKage;
+    const kageSeatVacant = Boolean(seat.kageSystemUnlocked) && !seat.seatedKage;
     const villagePlayers = [
         character.name,
         ...allServerPlayers
@@ -556,8 +558,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
         finally { setWarStructBusy(""); }
     }
     // Poll authoritative kage state (seat + active challenge) so every player
-    // sees the same seated Kage and the live challenge. Replaces the old
-    // one-shot fetch; the seat still mirrors into `state` for the displays.
+    // sees the same seated Kage and the live challenge. The roster and treasury refresh independently.
     useEffect(() => {
         let alive = true;
         setServerKage(null);
@@ -565,15 +566,7 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
             .then(r => r.ok ? r.json() : null)
             .then((serverState: ServerKageState | null) => {
                 if (!alive || !serverState) return;
-                setServerKage(serverState);
-                {
-                    setState(prev => normalizeVillageState(character.village, {
-                        ...prev,
-                        kageSystemUnlocked: Boolean(serverState.kageSystemUnlocked),
-                        seatedKage: serverState.seatedKage,
-                        firstLiberator: serverState.firstLiberator,
-                    }));
-                }
+                setServerKage({ ...serverState, village: character.village });
             })
             .catch(() => {});
         const stop = visiblePoll(fetchKage, 12_000, 0.1, { immediate: true });
@@ -1214,10 +1207,10 @@ export function TownHall({ character, updateCharacter, onVersionedCharacter, onS
                 <article className="town-priority-card" data-state={mapControlClaimed ? "done" : heldSectorCount ? "ready" : "locked"}><div><span>Map Control</span><strong>{heldSectorCount} sector{heldSectorCount === 1 ? "" : "s"}</strong></div><p>+{mapControlRyo.toLocaleString()} ryo · {mapControlIsVanguard ? `+${mapControlHonor} Honor Seals` : `+${mapControlFateShards} Fate Shard${mapControlFateShards === 1 ? "" : "s"}`} · +{mapControlBone} Bone Charm{mapControlBone === 1 ? "" : "s"}</p><button disabled={!heldSectorCount || mapControlClaimed} onClick={claimMapControlRewards}>{mapControlClaimed ? "Claimed today" : heldSectorCount ? "Claim territory yield" : "No controlled sectors"}</button></article>
                 <article className="town-priority-card" data-state={character.guardQueued ? "ready" : "progress"}><div><span>Village Guard</span><strong>{character.guardQueued ? "On duty" : `${guardList.length} active`}</strong></div><p>Town defense bonus +{getTownDefenseGuardBonus(character).toFixed(2)}% while queued.</p><button onClick={() => setTab("guard")}>{character.guardQueued ? "Review guard post" : "Open guard post"}</button></article>
             </div></section>
-            <div className="town-secondary-grid"><section className={state.kageSystemUnlocked ? "summary-box kage-unlock-panel unlocked" : "summary-box kage-unlock-panel"}><h3>{state.kageSystemUnlocked ? "Kage system open" : "Kage system sealed"}</h3><p>{state.kageSystemUnlocked ? "Leadership, upgrades, war access, and policy control are active." : "Defeat the village’s level 100 Kage story encounter to unlock civic leadership."}</p>{state.firstLiberator && <p><strong>First Liberator:</strong> {state.firstLiberator}</p>}</section><section className="summary-box town-notice-board"><h3>Village notices</h3>{memberLoaded ? state.notices.map((notice, idx) => <p key={`${notice}-${idx}`}>• {notice}</p>) : <p className="hint" role="status">Reading the village record…</p>}</section></div>
+            <div className="town-secondary-grid"><section className={seat.kageSystemUnlocked ? "summary-box kage-unlock-panel unlocked" : "summary-box kage-unlock-panel"}><h3>{seat.kageSystemUnlocked ? "Kage system open" : "Kage system sealed"}</h3><p>{seat.kageSystemUnlocked ? "Leadership, upgrades, war access, and policy control are active." : "Defeat the village’s level 100 Kage story encounter to unlock civic leadership."}</p>{seat.firstLiberator && <p><strong>First Liberator:</strong> {seat.firstLiberator}</p>}</section><section className="summary-box town-notice-board"><h3>Village notices</h3>{memberLoaded ? state.notices.map((notice, idx) => <p key={`${notice}-${idx}`}>• {notice}</p>) : <p className="hint" role="status">Reading the village record…</p>}</section></div>
             <section className="summary-box"><h3>War records</h3>{endedVillageWars.length === 0 ? <p className="hint">No village wars have ended yet.</p> : <div className="war-record-grid">{endedVillageWars.map((war, idx) => <div key={`${war.opponent}-${idx}`} className="war-record-card"><strong>{war.winner} vs {war.opponent}</strong><span>{war.finalScore}</span><small>{war.date} · MVP {war.topDefender}</small><small>{war.rewards}</small></div>)}</div>}</section>
         </div>}
-        {tab === "upgrades" && <section className="summary-box town-upgrade-summary"><div className="town-section-heading"><p className="act-label">Development office</p><h3>Village Upgrades</h3></div><div className="town-upgrade-overview"><span><small>Authority</small><strong>{isSeatedKage ? "Kage access" : state.seatedKage ?? "Seat unclaimed"}</strong></span><span><small>Development</small><strong>{totalUpgradeLevel} / {VILLAGE_UPGRADE_MAX_LEVEL * villageUpgradeDefinitions.length}</strong></span><span><small>Treasury funds</small><strong>{memberShown(`${(state.treasury?.honorSeals ?? 0).toLocaleString()} seals`)}</strong></span></div><p className="hint">Upgrades you can authorize now appear first. Future and completed projects follow.</p>
+        {tab === "upgrades" && <section className="summary-box town-upgrade-summary"><div className="town-section-heading"><p className="act-label">Development office</p><h3>Village Upgrades</h3></div><div className="town-upgrade-overview"><span><small>Authority</small><strong>{isSeatedKage ? "Kage access" : seat.seatedKage ?? "Seat unclaimed"}</strong></span><span><small>Development</small><strong>{totalUpgradeLevel} / {VILLAGE_UPGRADE_MAX_LEVEL * villageUpgradeDefinitions.length}</strong></span><span><small>Treasury funds</small><strong>{memberShown(`${(state.treasury?.honorSeals ?? 0).toLocaleString()} seals`)}</strong></span></div><p className="hint">Upgrades you can authorize now appear first. Future and completed projects follow.</p>
             <div className="town-upgrade-grid">
                 <div className="town-upgrade-card hollow-gate-card" data-state={isSeatedKage && (state.treasury?.honorSeals ?? 0) >= HOLLOW_GATE_UNLOCK_COST ? "ready" : "locked"} style={{ order: isSeatedKage && (state.treasury?.honorSeals ?? 0) >= HOLLOW_GATE_UNLOCK_COST ? 0 : 1 }}>
                     <div className="town-upgrade-topline"><span className="town-upgrade-icon"><img src={HOLLOW_GATE_IMAGE} alt="Hollow Gate" /></span><div><strong>Hollow Gate</strong><p>{hollowGateOpen ? `Sealed Door Opened: ${hollowGateDaysLeft(state)}d left` : `Sealed Door: ${HOLLOW_GATE_UNLOCK_DAYS}-Day Unlock`}</p></div></div>

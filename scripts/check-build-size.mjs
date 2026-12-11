@@ -1832,7 +1832,15 @@ const EIGHTH_RING_JS_CSS_FAIL_BYTES = 10_261_579;
 // Carry the Coast's approved 8 + 80 KiB onto the 10,261,579 B mainland ceiling
 // approved on 2026-12-07. Both releases share the existing startup limits.
 const coastExilesGrowthBytes = COAST_EXILES_FULL_JS_CSS_FAIL_BYTES - INTRO_FILM_JS_CSS_FAIL_BYTES;
-const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES, EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes);
+// 2026-12-10 UNIFIED TERRAIN (#225): the painted ground transitions between districts,
+// the coastal tidal shore and the sector crossing dots. With main merged, the CI-env
+// build read 10,354,136 B, 2,445 B over. Packing the tidal-shore table saved 344 B; a
+// dead-CSS scan found nothing left (the 12-05 sweep took it). The Production Image reads
+// about 93 B above the client build, so the step is 4 KiB. The owner said "trim what you
+// can raise if needed" (UNIFIED_TERRAIN). Revert to drop it.
+const UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES = 4 * 1024;
+const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
+    EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

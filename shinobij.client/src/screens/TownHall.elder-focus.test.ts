@@ -21,8 +21,8 @@ test("AI elders have no focus action or bonus, and only the Kage sees appointmen
 });
 
 test("the acting council uses story art while an unlocked vacant Kage seat stays empty", () => {
-    assert.match(source, /const displayedKageImage = state\.seatedKage[\s\S]*\? getLeaderImage\(state\.seatedKage, ""\)[\s\S]*: state\.kageSystemUnlocked[\s\S]*\? ""[\s\S]*: leadershipImages\.kage \?\? ""/);
-    assert.match(source, /const displayedKageIsNpc = !state\.seatedKage && Boolean\(displayedKageImage\)/);
+    assert.match(source, /const displayedKageImage = seat\.seatedKage[\s\S]*\? getLeaderImage\(seat\.seatedKage, ""\)[\s\S]*: seat\.kageSystemUnlocked[\s\S]*\? ""[\s\S]*: leadershipImages\.kage \?\? ""/);
+    assert.match(source, /const displayedKageIsNpc = !seat\.seatedKage && Boolean\(displayedKageImage\)/);
     assert.equal(source.match(/<LeaderPortrait image=\{displayedKageImage\}/g)?.length, 2);
     assert.equal(source.match(/data-npc=\{displayedKageIsNpc\}/g)?.length, 2);
 });

@@ -18,14 +18,14 @@ export const southTerraces: DistrictPainting = {
     borders: [
         {neighbor: 48, neighborOffset: [-32, -12],
             slices: [
-                {source: land + 'from-48.avif?v=896238eb', rect: [-27, -13, 11, 25], gutter: 4},
-                {source: land + 'toward-48.avif?v=7e1ad8ea', rect: [-16, -13, 23, 25], gutter: 4},
+                {source: land + 'from-48.avif?v=f038a9d1', rect: [-27, -13, 11, 25], gutter: 4},
+                {source: land + 'toward-48.avif?v=046bdb29', rect: [-16, -13, 23, 25], gutter: 4},
             ],
         },
         {neighbor: 50, neighborOffset: [-28, 24],
             slices: [
-                {source: land + 'from-50.avif?v=e789d6bd', rect: [-23, -2, 30, 26], gutter: 4},
-                {source: land + 'toward-50.avif?v=40abaa3e', rect: [-23, 24, 30, 11], gutter: 4},
+                {source: land + 'from-50.avif?v=e5434cbd', rect: [-23, -2, 30, 26], gutter: 4},
+                {source: land + 'toward-50.avif?v=e5bd80aa', rect: [-23, 24, 30, 11], gutter: 4},
             ],
         },
     ],

@@ -16,14 +16,15 @@ export const westernPiers: DistrictPainting = {
     borders: [
         {neighbor: 1, neighborOffset: [36, 30],
             slices: [
-                {source: land + 'from-1.avif?v=a3bf865f', rect: [5, -1, 38, 10], gutter: 4},
-                {source: land + 'toward-1.avif?v=2c830eaa', rect: [5, 9, 38, 33], gutter: 4},
+                {source: land + 'from-1.avif?v=15e9b3b3', rect: [5, -1, 38, 10], gutter: 4},
+                {source: land + 'toward-1.avif?v=932e4b24', rect: [5, 9, 38, 33], gutter: 4},
             ],
         },
         {neighbor: 8, neighborOffset: [32, -16],
             slices: [
                 {source: land + 'from-8.avif?v=cdeb8a82', rect: [5, -18, 9, 29], gutter: 4},
                 {source: land + 'toward-8.avif?v=18c22621', rect: [14, -18, 25, 29], gutter: 4},
+                {source: land + 'quay-heath.avif?v=e2da07a2', rect: [4, -1.5, 22, 15]},
             ],
         },
     ],

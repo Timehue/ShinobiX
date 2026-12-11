@@ -20,14 +20,14 @@ export const grandEsplanade: DistrictPainting = {
     borders: [
         {neighbor: 42, neighborOffset: [-28, 24],
             slices: [
-                {source: land + 'from-42.avif?v=8e0a2591', rect: [-23, -1, 30, 26], gutter: 4},
-                {source: land + 'toward-42.avif?v=ec56c0c2', rect: [-23, 25, 30, 11], gutter: 4},
+                {source: land + 'from-42.avif?v=7374521b', rect: [-23, -1, 30, 26], gutter: 4},
+                {source: land + 'toward-42.avif?v=44f9d915', rect: [-23, 25, 30, 14], gutter: 4},
             ],
         },
         {neighbor: 48, neighborOffset: [-4, -36],
             slices: [
-                {source: land + 'from-48.avif?v=022c8bb9', rect: [-5, -31, 17, 21], gutter: 4},
-                {source: land + 'toward-48.avif?v=df018ed8', rect: [-5, -10, 17, 17], gutter: 4},
+                {source: land + 'from-48.avif?v=c28829ec', rect: [-5, -31, 17, 21], gutter: 4},
+                {source: land + 'toward-48.avif?v=0eaf4e59', rect: [-5, -10, 17, 17], gutter: 4},
             ],
         },
     ],

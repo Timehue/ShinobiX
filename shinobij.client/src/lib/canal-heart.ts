@@ -24,8 +24,9 @@ export const canalHeart: DistrictPainting = {
         },
         {neighbor: 3, neighborOffset: [0, -36],
             slices: [
-                {source: land + 'from-3.avif?v=b6496310', rect: [-2, -31, 13, 19], gutter: 4},
-                {source: land + 'toward-3.avif?v=8739989c', rect: [-2, -12, 13, 19], gutter: 4},
+                {source: land + 'from-3.avif?v=0884d8eb', rect: [-2, -31, 13, 19], gutter: 4},
+                {source: land + 'toward-3.avif?v=01ee45d0', rect: [-2, -12, 13, 19], gutter: 4},
+                {source: land + 'canal-verge.avif?v=ae31c7a0', rect: [-14, -1.5, 22, 15]},
             ],
         },
     ],

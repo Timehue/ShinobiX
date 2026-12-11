@@ -78,6 +78,7 @@ test('first contract is optional, accessible, responsive and survives a failed r
     await journal.getByRole('button', { name: /Combat Prove your technique/ }).click();
     await expect(journal).toHaveCount(0);
     await expect(page.locator('.app-shell')).toHaveAttribute('data-screen', 'missions');
+    await expect(page.getByRole('heading', { name: 'Mission Hall', exact: true })).toBeVisible();
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.locator('.fc-ribbon')).toContainText('Prove your technique');
     await page.locator('.fc-ribbon').getByRole('button').click();

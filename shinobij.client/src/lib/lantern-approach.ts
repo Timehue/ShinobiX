@@ -33,8 +33,8 @@ export const lanternApproach: DistrictPainting = {
     borders: [
         {neighbor: 57, neighborOffset: [40, -44],
             slices: [
-                {source: land + 'from-57.avif?v=d64cd186', rect: [-1, -38, 11, 37], gutter: 4},
-                {source: land + 'toward-57.avif?v=a9db8261', rect: [10, -38, 42, 37], gutter: 4},
+                {source: land + 'from-57.avif?v=6525f237', rect: [-1, -38, 11, 37], gutter: 4},
+                {source: land + 'toward-57.avif?v=27f420cf', rect: [10, -38, 42, 37], gutter: 4},
             ],
         },
     ],

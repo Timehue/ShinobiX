@@ -27,8 +27,8 @@ export const northDocks: DistrictPainting = {
         },
         {neighbor: 3, neighborOffset: [20, -12],
             slices: [
-                {source: land + 'from-3.avif?v=0c80de83', rect: [5, -13, 22, 9], gutter: 4},
-                {source: land + 'toward-3.avif?v=c8e991f0', rect: [5, -4, 22, 16], gutter: 4},
+                {source: land + 'from-3.avif?v=a7cb907a', rect: [5, -13, 22, 9], gutter: 4},
+                {source: land + 'toward-3.avif?v=bc6ef4d9', rect: [5, -4, 22, 16], gutter: 4},
             ],
         },
     ],

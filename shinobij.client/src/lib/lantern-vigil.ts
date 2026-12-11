@@ -51,8 +51,8 @@ export const lanternVigil: DistrictPainting = {
     borders: [
         {neighbor: 56, neighborOffset: [-32, -12],
             slices: [
-                {source: land + 'from-56.avif?v=3ec4a832', rect: [-27, -13, 11, 25], gutter: 4},
-                {source: land + 'toward-56.avif?v=8e2ff6fd', rect: [-16, -13, 23, 25], gutter: 4},
+                {source: land + 'from-56.avif?v=a3ad05d0', rect: [-27, -13, 11, 25], gutter: 4},
+                {source: land + 'toward-56.avif?v=4d1a81c2', rect: [-16, -13, 23, 25], gutter: 4},
             ],
         },
     ],

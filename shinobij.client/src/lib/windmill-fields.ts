@@ -16,14 +16,14 @@ export const windmillFields: DistrictPainting = {
     borders: [
         {neighbor: 49, neighborOffset: [-40, -4],
             slices: [
-                {source: land + 'from-49.avif?v=05fb52e0', rect: [-35, -5, 19, 17], gutter: 4},
-                {source: land + 'toward-49.avif?v=4e13e2b0', rect: [-16, -5, 23, 17], gutter: 4},
+                {source: land + 'from-49.avif?v=0162b2d8', rect: [-35, -5, 19, 17], gutter: 4},
+                {source: land + 'toward-49.avif?v=e9c1584c', rect: [-16, -5, 23, 17], gutter: 4},
             ],
         },
         {neighbor: 51, neighborOffset: [-24, -36],
             slices: [
-                {source: land + 'from-51.avif?v=d8b887fa', rect: [-25, -31, 7, 38], gutter: 4},
-                {source: land + 'toward-51.avif?v=10b2d9cc', rect: [-18, -31, 30, 38], gutter: 4},
+                {source: land + 'from-51.avif?v=d580b08b', rect: [-25, -31, 7, 38], gutter: 4},
+                {source: land + 'toward-51.avif?v=d0b3acb0', rect: [-18, -31, 30, 38], gutter: 4},
             ],
         },
     ],

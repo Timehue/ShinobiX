@@ -25,8 +25,8 @@ export const waymarkerRoad: DistrictPainting = {
     borders: [
         {neighbor: 50, neighborOffset: [-36, -4],
             slices: [
-                {source: land + 'from-50.avif?v=968aab8d', rect: [-31, -5, 21, 17], gutter: 4},
-                {source: land + 'toward-50.avif?v=4c9471b0', rect: [-10, -5, 17, 17], gutter: 4},
+                {source: land + 'from-50.avif?v=7a7707f3', rect: [-31, -5, 21, 17], gutter: 4},
+                {source: land + 'toward-50.avif?v=374798b3', rect: [-10, -5, 17, 17], gutter: 4},
             ],
         },
         {neighbor: 43, neighborOffset: [32, -24],
