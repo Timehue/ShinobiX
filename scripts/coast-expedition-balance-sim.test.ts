@@ -42,7 +42,8 @@ test('a party of 2 or 3 meets a player-body boss sized to the party', () => {
         const size = index + 1;
         const level = Number(boss.character.npcBodyLevel);
         assert.ok(Number.isFinite(level), 'the champion is a player body');
-        assert.equal(boss.maxHp, Math.floor(size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER), `size ${size}`);
+        // HP follows the coast's own party curve (one pool plus COAST_PARTY_HP_PCT), not one pool per member.
+        assert.equal(boss.maxHp, Math.floor((100 + coastPartyHpPct(size)) / 100 * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER), `size ${size}`);
         assert.equal(boss.character.npcBodyDmgShare, Math.min(1, size * TOWER_BODY_DAMAGE_PER_PLAYER), `size ${size}`);
     });
     assert.deepEqual(bosses[2]!.character.stats, bosses[0]!.character.stats, 'stats are not scaled');
