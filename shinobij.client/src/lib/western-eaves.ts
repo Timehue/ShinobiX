@@ -5,7 +5,7 @@ const land = '/sector-map/western-eaves/';
 export const westernEaves: DistrictPainting = {
     sector: 19,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=cfe7f340',
+    ground: land + 'ground.avif?v=b7e880a0',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'leaning-violet-eave.avif?v=976a43af', x: 4.0333, y: 6.6667, width: 6.9761, height: 5.4402,
@@ -24,10 +24,10 @@ export const westernEaves: DistrictPainting = {
     borders: [
         {neighbor: 18, neighborOffset: [-28, 20],
             slices: [
-                {source: land + 'from-18-1.avif?v=42a192f5', rect: [-15, 19, 7, 4], gutter: 4},
-                {source: land + 'from-18-2.avif?v=d115b81c', rect: [-8, -1, 14, 24], gutter: 4},
-                {source: land + 'toward-18-1.avif?v=7ca667aa', rect: [-15, 23, 7, 9], gutter: 4},
-                {source: land + 'toward-18-2.avif?v=b6a1a757', rect: [-8, 23, 14, 9], gutter: 4},
+                {source: land + 'from-18-1.avif?v=4712d9b6', rect: [-15, 19, 7, 4], gutter: 4},
+                {source: land + 'from-18-2.avif?v=f6505a3f', rect: [-8, -1, 14, 24], gutter: 4},
+                {source: land + 'toward-18-1.avif?v=a900deed', rect: [-15, 23, 7, 9], gutter: 4},
+                {source: land + 'toward-18-2.avif?v=ed27ab72', rect: [-8, 23, 14, 9], gutter: 4},
             ],
         },
     ],

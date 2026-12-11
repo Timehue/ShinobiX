@@ -5,7 +5,7 @@ const land = '/sector-map/southern-crossroads/';
 export const southernCrossroads: DistrictPainting = {
     sector: 45,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=4611ddb8',
+    ground: land + 'ground.avif?v=bc914200',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'roadside-inn.avif?v=20af5aa0', x: 8.51, y: 5.77, width: 3.8612, height: 3.1435,
@@ -16,8 +16,8 @@ export const southernCrossroads: DistrictPainting = {
     borders: [
         {neighbor: 42, neighborOffset: [-4, -36],
             slices: [
-                {source: land + 'from-42.avif?v=07bc75e0', rect: [-5, -31, 17, 21], gutter: 4},
-                {source: land + 'toward-42.avif?v=a97e5709', rect: [-5, -10, 17, 17], gutter: 4},
+                {source: land + 'from-42.avif?v=70a61d25', rect: [-5, -31, 17, 21], gutter: 4},
+                {source: land + 'toward-42.avif?v=fff4b126', rect: [-5, -10, 17, 17], gutter: 4},
             ],
         },
     ],

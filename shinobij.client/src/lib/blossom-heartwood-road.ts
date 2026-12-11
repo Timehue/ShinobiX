@@ -7,7 +7,7 @@ import { sectorFloorLayout } from './sector-floor-layout';
 const grove = '/sector-map/blossom-grove/';
 export const blossomMeadowDetail = grove+'keeper-meadow.avif?v=53d57dea';
 export const blossomRoadSlices = [
-    { source: grove+'east-bank.avif?v=a3a63ee2', x:15, y:6, width:22, height:13 },
+    { source: grove+'east-bank.avif?v=46b6326c', x:15, y:6, width:22, height:13 },
     { source: grove+'south-bank.avif?v=ce7a7669', x:23, y:19, width:14, height:17 },
 ] as const;
 const species = {

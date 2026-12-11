@@ -5,7 +5,7 @@ const land = '/sector-map/reedmarsh-boardwalk/';
 export const reedmarshBoardwalk: DistrictPainting = {
     sector: 5,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=576ea160',
+    ground: land + 'ground.avif?v=d2b02790',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'reed-lookout.avif?v=83c1d87c', x: 2.01, y: 2.92, width: 2.9569, height: 3.9617,
@@ -16,8 +16,8 @@ export const reedmarshBoardwalk: DistrictPainting = {
     borders: [
         {neighbor: 6, neighborOffset: [-28, 4],
             slices: [
-                {source: land + 'from-6.avif?v=c12b978b', rect: [-23, -1, 13, 17], gutter: 4},
-                {source: land + 'toward-6.avif?v=98c74bb4', rect: [-10, -1, 17, 17], gutter: 4},
+                {source: land + 'from-6.avif?v=d4c9261a', rect: [-23, -1, 13, 17], gutter: 4},
+                {source: land + 'toward-6.avif?v=baf3899b', rect: [-10, -1, 17, 17], gutter: 4},
             ],
         },
     ],

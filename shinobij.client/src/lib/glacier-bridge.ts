@@ -6,7 +6,7 @@ export const glacierBridge: DistrictPainting = {
     sector: 35,
     rect: [-7, -9, 22, 24],
     shadowRect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=b6b812cb',
+    ground: land + 'ground.avif?v=b3d0bdb8',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'southern-arch.avif?v=065ff89a', x: 2.5, y: 6.03, width: 3.7464, height: 1.134,
@@ -27,9 +27,9 @@ export const glacierBridge: DistrictPainting = {
     borders: [
         {neighbor: 34, neighborOffset: [28, 28],
             slices: [
-                {source: land + 'from-34-1.avif?v=4c0fc9b5', rect: [6, -1, 13, 28], gutter: 4},
-                {source: land + 'toward-34-1.avif?v=6268f81f', rect: [6, 27, 14, 13], gutter: 4},
-                {source: land + 'toward-34-2.avif?v=ebe1557f', rect: [20, 27, 7, 13], gutter: 4},
+                {source: land + 'from-34-1.avif?v=d257e30b', rect: [6, -1, 13, 28], gutter: 4},
+                {source: land + 'toward-34-1.avif?v=acbb72e1', rect: [6, 27, 14, 13], gutter: 4},
+                {source: land + 'toward-34-2.avif?v=3c96e147', rect: [20, 27, 7, 13], gutter: 4},
             ],
         },
     ],

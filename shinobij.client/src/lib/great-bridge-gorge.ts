@@ -6,7 +6,7 @@ const land = '/sector-map/great-bridge-gorge/';
 export const greatBridgeGorge: DistrictPainting = {
     sector: 38,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=a0a9f9f5',
+    ground: land + 'ground.avif?v=86877954',
     shadows: land + 'shadows.webp?v=62e6183e',
     scenery: [
         {source: land + 'broken-storm-dragon.avif?v=c0761873', x: 3.77, y: 0.9, width: 1.49, height: 1.27,
@@ -22,8 +22,8 @@ export const greatBridgeGorge: DistrictPainting = {
     borders: [
         {neighbor: 16, neighborOffset: [-36, -12],
             slices: [
-                {source: land + 'from-16.avif?v=b0d4a01f', rect: [-31, -13, 13, 25], gutter: 4},
-                {source: land + 'toward-16.avif?v=26a7951e', rect: [-18, -13, 25, 25], gutter: 4},
+                {source: land + 'from-16.avif?v=18486edd', rect: [-31, -13, 13, 25], gutter: 4},
+                {source: land + 'toward-16.avif?v=1bc9eb46', rect: [-18, -13, 25, 25], gutter: 4},
             ],
             scenery: [
                 woodlandPlant('grove-cedar', -24.75, -0.38, 3.45),
@@ -39,8 +39,8 @@ export const greatBridgeGorge: DistrictPainting = {
         },
         {neighbor: 36, neighborOffset: [12, -40],
             slices: [
-                {source: land + 'from-36.avif?v=664396ce', rect: [-1, -35, 25, 27], gutter: 4},
-                {source: land + 'toward-36.avif?v=fe42760a', rect: [-1, -8, 25, 15], gutter: 4},
+                {source: land + 'from-36.avif?v=2a9ed1c3', rect: [-1, -35, 25, 27], gutter: 4},
+                {source: land + 'toward-36.avif?v=623fcac4', rect: [-1, -8, 25, 15], gutter: 4},
             ],
         },
     ],

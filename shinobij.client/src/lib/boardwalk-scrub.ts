@@ -5,7 +5,7 @@ const land = '/sector-map/boardwalk-scrub/';
 export const boardwalkScrub: DistrictPainting = {
     sector: 53,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=350e3042',
+    ground: land + 'ground.avif?v=4080058b',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'wayside-cairn.avif?v=436556a4', x: 8.39, y: 2.72, width: 1.0335, height: 0.9187,
@@ -22,16 +22,16 @@ export const boardwalkScrub: DistrictPainting = {
     borders: [
         {neighbor: 5, neighborOffset: [-20, -40],
             slices: [
-                {source: land + 'from-5.avif?v=038db522', rect: [-10, -36, 19, 4], gutter: 4},
-                {source: land + 'toward-5.avif?v=38263a1b', rect: [-21, -32, 18, 12], gutter: 4},
-                {source: land + 'crossing-5-3.avif?v=bf8e2a52', rect: [-3, -32, 16, 16], gutter: 4},
-                {source: land + 'crossing-5-4.avif?v=af358d2b', rect: [-3, -16, 16, 15], gutter: 4},
+                {source: land + 'from-5.avif?v=2434e165', rect: [-10, -36, 19, 4], gutter: 4},
+                {source: land + 'toward-5.avif?v=32288a67', rect: [-21, -32, 18, 12], gutter: 4},
+                {source: land + 'crossing-5-3.avif?v=8c4a8988', rect: [-3, -32, 16, 16], gutter: 4},
+                {source: land + 'crossing-5-4.avif?v=635f764d', rect: [-3, -16, 16, 15], gutter: 4},
             ],
         },
         {neighbor: 45, neighborOffset: [44, -24],
             slices: [
-                {source: land + 'from-45.avif?v=cca1aff0', rect: [5, -25, 11, 37], gutter: 4},
-                {source: land + 'toward-45.avif?v=414bfa4f', rect: [16, -25, 35, 37], gutter: 4},
+                {source: land + 'from-45.avif?v=690671fb', rect: [5, -25, 11, 37], gutter: 4},
+                {source: land + 'toward-45.avif?v=de4a6c9e', rect: [16, -25, 35, 37], gutter: 4},
             ],
         },
     ],

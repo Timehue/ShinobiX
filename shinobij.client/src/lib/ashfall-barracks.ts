@@ -7,7 +7,7 @@ export const ashfallBarracks: DistrictPainting = {
     rect: [-3, -3, 18, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=1f52bd18',
+    ground: land + 'ground.avif?v=c48ef98b',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'ashfall-barracks.avif?v=6b236aa4', x: 9.03, y: 3.83, width: 3.6806, height: 4.2778,
@@ -20,8 +20,8 @@ export const ashfallBarracks: DistrictPainting = {
     borders: [
         {neighbor: 70, neighborOffset: [-24, 0],
             slices: [
-                {source: land + 'from-70.avif?v=575a4670', rect: [-17, -1, 11, 13], gutter: 4},
-                {source: land + 'toward-70.avif?v=670b51df', rect: [-6, -1, 11, 13], gutter: 4},
+                {source: land + 'from-70.avif?v=6dda65e2', rect: [-17, -1, 11, 13], gutter: 4},
+                {source: land + 'toward-70.avif?v=8055a56a', rect: [-6, -1, 11, 13], gutter: 4},
             ],
         },
     ],

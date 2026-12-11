@@ -28,7 +28,7 @@ export const cliffsideDeepwood: DistrictPainting = {
     sector:10, rect:[-14,-14,30,42], shadowRect:[-8,-5,24,23],
     nativeRimRect:[-12,-5,28,23],
     paintedRimAt:offshore,
-    ground:coast+'headland-ground.avif?v=f90ad930',
+    ground:coast+'headland-ground.avif?v=0a06760b',
     shadows:coast+'headland-shadows.webp?v=e6859b81',
     borders:cliffsideBorders,
     scenery:[
