@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { fetchClanBoss, type ClanBossView } from "../lib/clan-boss-api";
 import { ACTIVITY_SECTION_EVENT } from "../lib/activity-spine-navigation";
+import { serverNow } from "../lib/server-clock";
 import { visiblePoll } from "../lib/poll";
 import { sameJsonValue } from "../lib/pvp-session-runtime";
 import type { Screen } from "../types/core";
@@ -29,20 +30,24 @@ export function useClanBossMap(enabled: boolean, playerName: string, navigate: (
         }
         let alive = true;
         const load = () => {
-            void fetchClanBoss(playerName)
+            return fetchClanBoss(playerName)
                 .then(data => { if (alive) setView(prev => sameJsonValue(prev, data) ? prev : data); })
                 .catch(() => { /* Best effort: no figure if unavailable. */ });
         };
-        load();
-        const stop = visiblePoll(load, 60_000);
+        const stop = visiblePoll(load, 60_000, 0.1, { immediate: true });
         return () => { alive = false; stop(); };
     }, [enabled, playerName]);
 
-    const live = view?.active && view.inClan && view.boss && view.myClan && !view.myClan.killed ? view : null;
+    useEffect(() => {
+        if (!view?.active || !view.endsAt) return;
+        const timer = window.setTimeout(() => setView(prev => prev === view ? null : prev), Math.max(0, view.endsAt - serverNow()));
+        return () => window.clearTimeout(timer);
+    }, [view]);
+    const live = enabled && view?.active && (!view.endsAt || view.endsAt > serverNow()) && view.inClan && view.boss && view.myClan && !view.myClan.killed ? view : null;
     const sector = live?.boss?.sectorId ?? null;
     /** The Clan Boss standing in `selectedSector`, clickable to open the lobby, or null. */
     const standeeIn = (selectedSector: number | null): WorldSectorClanBossMarker | null => live?.boss && live.myClan && sector === selectedSector
         ? { bossId: live.boss.id, name: live.boss.name, clanName: live.myClan.clanName, onOpen: () => openClanBossLobby(navigate) }
         : null;
-    return { sector, standeeIn };
+    return { sector, name: live?.boss?.name, standeeIn };
 }

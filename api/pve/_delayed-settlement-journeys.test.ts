@@ -2,6 +2,7 @@ process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'delayed-settlement-journeys-secret-32b';
 
+import { weeklyBossRoamState } from '../../shared/weekly-boss-roam.js';
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, type TestContext } from 'node:test';
 import type { SoloPveSession } from '../solo-pve/_session.js';
@@ -309,7 +310,8 @@ describe('a new fight is sealed only after the fights a player is holding are se
 
     it('a Weekly Boss attempt held back is written before a mission is seeded; logging it banks the damage only', async (t) => {
         const now = freezeClock(t);
-        await seedPlayer('heldweekly');
+        const position = weeklyBossRoamState({ weekKey: 'delayed-week', startedAt: now - 60_000 }, now)!;
+        await seedPlayer('heldweekly', {}, { currentSector: position.currentSector });
         const { runId, weekKey } = await startWeeklyBoss('heldweekly', now);
         await finish(runId, 'loss', { hp: 520 });
 

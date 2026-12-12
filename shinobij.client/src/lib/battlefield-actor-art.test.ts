@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { battlefieldAiSprite, defaultAiRivalSprite } from "./battlefield-actor-art";
+import { weeklyBossFigure } from "./weekly-boss-art";
 import { NARRATIVE_ENEMY_IDENTITIES } from "../../../shared/narrative-enemy-identity";
 import { PERSONAL_HUNT_PORTRAITS } from "../../../shared/story-combat-identity";
 
@@ -73,6 +74,16 @@ test("the established rival miner keeps his own body before the generic defensiv
         readFileSync(join(clientRoot, "src", "assets", "wanderers", "rival-miner.webp")),
         "the miner's established portrait remains unchanged",
     );
+});
+
+test("every built-in weekly boss stands on the map in its own battle painting", () => {
+    const source = readFileSync(join(repoRoot, "api", "weekly-boss.ts"), "utf8");
+    const roster = source.slice(source.indexOf("const BUILTIN_WEEKLY_BOSSES"), source.indexOf("function seededWeeklyBossIndex"));
+    const ids = [...roster.matchAll(/id: '([^']+)'/g)].map(match => match[1]!);
+    assert.ok(ids.length >= 5);
+    for (const id of ids) assert.equal(weeklyBossFigure(id), battlefieldAiSprite(id), id);
+    assert.equal(new Set(ids.map(weeklyBossFigure)).size, ids.length);
+    assert.equal(weeklyBossFigure("custom"), undefined);
 });
 
 test("authoritative creature and boss catalogs have exhaustive sprite policies", () => {

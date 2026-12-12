@@ -653,6 +653,19 @@ export default defineConfig({
                 if (compacted) return { code: compacted.code, map: null };
             },
         },
+        {
+            // Let the production bundler use short local bindings for JSX calls
+            // across the map, boss rooms and other TSX screens. Keep the actual
+            // React runtime and development transform unchanged.
+            name: 'jsx-runtime-bindings',
+            apply: 'build',
+            enforce: 'pre',
+            resolveId(source, importer) {
+                if (source === 'react/jsx-runtime' && importer?.endsWith('.tsx') && !importer.includes('node_modules/')) {
+                    return path.resolve(CLIENT_ROOT, 'src/lib/jsx-runtime.ts');
+                }
+            },
+        },
         plugin(),
         runtimePublicAssetsPlugin(),
         ViteImageOptimizer({
@@ -1600,7 +1613,8 @@ export default defineConfig({
                     if (normalizedId.includes('vite/preload-helper') || normalizedId.includes('importAnalysisBuild')) {
                         return 'preload-helper';
                     }
-                    if (normalizedId.includes('node_modules/react-dom/') || normalizedId.includes('node_modules/react/')) {
+                    if (normalizedId.includes('node_modules/react-dom/') || normalizedId.includes('node_modules/react/')
+                        || normalizedId.endsWith('/src/lib/jsx-runtime.ts')) {
                         return 'react-vendor';
                     }
                     if (normalizedId.includes('node_modules/@sentry/')) {

@@ -18,11 +18,29 @@
     50% { box-shadow: 0 0 0 5px rgba(106, 244, 218, .62), 0 0 34px rgba(58, 218, 198, .9), 0 4px 14px rgba(0,0,0,.58); }
 }
 
-/* The boss patrols on a one-tile track: a percentage translate moves the track
-   in whole tiles (lib/world-boss-patrol). Taps pass through the track; only
-   the figure and its name pill take them. It walks past trail signs (z 5), wanderers (z 6),
-   structures and the village entrance (z 7) and story markers (z 8), so it
-   sits under all of them and never takes their taps. */
+/* Separate corners keep both bosses reachable on a narrow camera. */
+.continuous-world-map > .sector-boss-beacon {
+    position: absolute;
+    top: 8px;
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 2px 10px 2px 5px;
+    color: #ffe3ac;
+    font-size: 11px;
+    border: 1px solid #d7a350;
+    border-radius: 10px;
+    background: linear-gradient(#301f1b, #160f10);
+    box-shadow: 0 2px 6px #0008;
+}
+.sector-boss-beacon.is-clan { left: 8px; }
+.continuous-world-map > .sector-boss-beacon.is-world { right: 8px; border-color: #8bded1; color: #bcfff6; }
+.sector-boss-beacon > span { width: 30px; height: 40px; background-size: 400% 100%; }
+/* The one-tile patrol track moves in tile units. Taps pass through to
+   the board except on the figure and its name. Keep both beneath signs,
+   wanderers, structures, village entrances and story markers. */
 .sector-world-boss-track {
     position: absolute;
     left: 0;
@@ -132,7 +150,58 @@
     filter: drop-shadow(0 0 8px rgba(255, 190, 92, .72)) drop-shadow(0 5px 5px rgba(0, 0, 0, .75));
 }
 .sector-world-boss-name.is-clan-boss { border-color: rgba(255, 206, 120, .65); }
-.atlas-sector-clan-boss { box-shadow: 0 0 0 3px rgba(255, 190, 92, .5), 0 0 18px rgba(255, 170, 70, .6), 0 4px 10px rgba(0,0,0,.52); }
+.atlas-sector-clan-boss:not(.atlas-sector-world-boss, .atlas-sector-weekly-boss, .atlas-sector-current) {
+    border-color: #ffce78;
+    box-shadow: 0 0 0 3px rgba(255, 190, 92, .5), 0 0 18px rgba(255, 170, 70, .6), 0 4px 10px rgba(0,0,0,.52);
+}
+.atlas-clan-flag {
+    position: absolute;
+    bottom: -10px;
+    right: -10px;
+    display: grid;
+    place-items: center;
+    background: #301809;
+    border: 1px solid #ffce78;
+    border-radius: 50%;
+    box-shadow: 0 2px 4px #130905;
+    pointer-events: none;
+}
+.weekly-boss-challenge {
+    width: min(88%, 380px);
+    padding: 20px;
+    text-align: center;
+    border: 1px solid #bd6845;
+    border-radius: 14px;
+    color: #e5d6ca;
+    font-size: .86rem;
+    line-height: 1.45;
+    background: radial-gradient(ellipse at 50% 12%, #552c21, #211619 48%, #100f16);
+    box-shadow: 0 16px 48px #000b;
+}
+.weekly-boss-challenge > img {
+    display: block;
+    width: 100%;
+    height: clamp(74px, 19dvh, 158px);
+    margin-bottom: 10px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px #080407) drop-shadow(0 0 9px #ff784844);
+}
+.weekly-boss-challenge > strong { color: #ffd692; }
+.weekly-boss-challenge > p { margin: 8px 0 12px; }
+.weekly-boss-challenge button { min-height: 44px; }
+.sector-weekly-boss .sector-wanderer-label {
+    width: max-content;
+    top: auto;
+    bottom: 100%;
+    font-size: 11px;
+    background: rgba(33, 9, 6, .93);
+    border-color: #ed895a;
+    padding: 2px 7px;
+}
+.sector-weekly-boss .sector-wanderer-figure:focus-visible {
+    outline: 2px solid #ffce78;
+    outline-offset: 3px;
+}
 @keyframes world-boss-walk {
     to { background-position: 100% 0; }
 }

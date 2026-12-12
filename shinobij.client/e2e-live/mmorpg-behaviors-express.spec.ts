@@ -145,8 +145,7 @@ test('an online shinobi knocked out in the field is on their village ward, and a
     await page.screenshot({ path: info.outputPath('ward-treated.png'), animations: 'disabled' });
 });
 
-test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns the hunter to the same sector', async ({ page, request }, info) => {
-    test.setTimeout(180_000);
+async function activeWeeklyBoss(request: APIRequestContext) {
     // One boss per in-memory server: spawn it once, and every later project hunts
     // the same one. Projects can run on parallel workers, so a spawn that lost the
     // race (409 stale-generation) simply hunts the boss the other worker spawned.
@@ -159,6 +158,64 @@ test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns
         boss = spawned.status() === 200 ? (await spawned.json()).boss : (await (await request.get('/api/weekly-boss')).json()).boss;
         expect(boss?.weekKey, 'a live Weekly Boss is roaming').toBeTruthy();
     }
+    return boss;
+}
+
+test('Weekly co-op practice seats two signed-in players and survives a reload', async ({ browser, page, request, baseURL }, info) => {
+    test.setTimeout(180_000);
+    const boss = await activeWeeklyBoss(request);
+    const tag = uniqueNameStamp(stamp => [`teamone${stamp}`, `teamtwo${stamp}`], { head: info.project.name.includes('mobile') ? 'm' : 'd' });
+    const host = await seedShinobi(request, `teamone${tag}`, { sector: 0, tile: 60 });
+    const ally = await seedShinobi(request, `teamtwo${tag}`, { sector: 0, tile: 65 });
+    const peer = await browser.newPage({ baseURL, reducedMotion: 'reduce' });
+    async function openRoom(client: Page, account: Account) {
+        await signIn(client, account);
+        await client.goto('/#/centralHub', { waitUntil: 'domcontentloaded' });
+        const bosses = client.locator('.central-card').filter({ hasText: 'World Bosses' });
+        await waitForResumedDestination(bosses);
+        await bosses.click();
+        await client.getByRole('button', { name: /Open co-op practice/ }).click();
+        return client.getByRole('region', { name: 'Weekly boss tactics and practice' });
+    }
+    try {
+        const [room, team] = await Promise.all([openRoom(page, host), openRoom(peer, ally)]);
+        await room.getByRole('button', { name: 'Create room' }).click();
+        const code = await room.locator('.weekly-practice-code').innerText();
+        await team.getByRole('textbox', { name: 'Join code' }).fill(code);
+        await team.getByRole('button', { name: 'Join', exact: true }).click();
+        await expect(room).toContainText(ally.name, { timeout: 20_000 });
+        await room.getByRole('button', { name: 'Ready up' }).click();
+        await expect(team.getByText('Ready', { exact: true })).toBeVisible({ timeout: 20_000 });
+        await team.getByRole('button', { name: 'Ready up' }).click();
+        const start = room.getByRole('button', { name: 'Start practice' });
+        await expect(start).toBeEnabled({ timeout: 20_000 });
+        await start.click();
+        for (const actor of [page, peer]) {
+            await expect(actor.locator('.screen-battleTowerFight')).toContainText('Co-op practice', { timeout: 40_000 });
+        }
+        const status = async (member: Account) => (await (await request.get('/api/weekly-boss-party', { headers: member.headers })).json()).party;
+        const run = await status(host);
+        expect(run.runId).toBeTruthy();
+        expect((await status(ally)).runId).toBe(run.runId);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        const resume = page.getByRole('button', { name: 'Resume co-op practice' });
+        await waitForResumedDestination(resume);
+        await resume.click();
+        await expect(page.locator('.screen-battleTowerFight')).toContainText('Co-op practice', { timeout: 30_000 });
+        const current = (await (await request.get('/api/weekly-boss')).json()).boss;
+        expect(current.spawnId).toBe(boss.spawnId);
+        for (const member of [host, ally]) {
+            expect(current.attemptsByPlayer?.[member.name.toLowerCase()] ?? 0).toBe(0);
+            expect(current.damageByPlayer?.[member.name.toLowerCase()] ?? 0).toBe(0);
+        }
+    } finally {
+        await peer.close();
+    }
+});
+
+test('Stand & Fight starts the roaming Weekly Boss fight, and leaving it returns the hunter to the same sector', async ({ page, request }, info) => {
+    test.setTimeout(180_000);
+    const boss = await activeWeeklyBoss(request);
     // The boss hops sectors on a timer. Never start a hunt it will leave mid-test.
     let roam = weeklyBossRoamState(boss, Date.now());
     expect(roam?.active, 'the spawned boss is roaming').toBe(true);

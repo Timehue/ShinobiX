@@ -18,15 +18,15 @@
  */
 import type { Screen } from "../types/core";
 
-export type WeeklyBossLaunch = { returnScreen: Screen; stagedAt: number };
+export type WeeklyBossLaunch = { returnScreen: Screen; stagedAt: number; spawnId?: string };
 
 /** A launch is consumed by the very next mount; anything older is stale. */
 export const WEEKLY_BOSS_LAUNCH_TTL_MS = 30_000;
 
 let staged: WeeklyBossLaunch | null = null;
 
-export function stageWeeklyBossFight(returnScreen: Screen, now: number = Date.now()): void {
-    staged = { returnScreen, stagedAt: now };
+export function stageWeeklyBossFight(returnScreen: Screen, now: number = Date.now(), spawnId?: string): void {
+    staged = { returnScreen, stagedAt: now, ...(spawnId ? { spawnId } : {}) };
 }
 
 /**

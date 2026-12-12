@@ -223,7 +223,7 @@ export function hollowGateEnemyTemplate(params: {
     };
 }
 
-export function weeklyBossEnemyTemplate(profile: Record<string, unknown> | null | undefined, fallback: { id: string; name?: string }): EnemyTemplate {
+export function weeklyBossEnemyTemplate(profile: Record<string, unknown> | null | undefined, fallback: { id: string; name?: string }, school?: EnemySpecialty): EnemyTemplate {
     const level = clampInt(profile?.level, 30, 100, 70);
     const stats = profile?.stats && typeof profile.stats === 'object' ? profile.stats as Record<string, unknown> : {};
     const axes: Array<[EnemySpecialty, string]> = [
@@ -232,9 +232,10 @@ export function weeklyBossEnemyTemplate(profile: Record<string, unknown> | null 
         ['Ninjutsu', 'ninjutsuOffense'],
         ['Genjutsu', 'genjutsuOffense'],
     ];
-    const specialty = axes.sort((a, b) => Number(stats[b[1]] ?? 0) - Number(stats[a[1]] ?? 0))[0]?.[0] ?? 'Ninjutsu';
-    const offense = clampInt(stats[`${specialty.toLowerCase()}Offense`], 700, 3200, 1700);
-    const defense = clampInt(stats[`${specialty.toLowerCase()}Defense`], 500, 2800, 1400);
+    const primary = axes.sort((a, b) => Number(stats[b[1]] ?? 0) - Number(stats[a[1]] ?? 0))[0]?.[0] ?? 'Ninjutsu';
+    const specialty = school ?? primary;
+    const offense = clampInt(stats[`${primary.toLowerCase()}Offense`], 700, 3200, 1700);
+    const defense = clampInt(stats[`${primary.toLowerCase()}Defense`], 500, 2800, 1400);
     return {
         // Keep this spawn's announced identity if its source profile is renamed.
         name: (fallback.name?.trim() || (typeof profile?.name === 'string' ? profile.name.trim() : '') || 'Weekly Boss').slice(0, 80),

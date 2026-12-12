@@ -7,7 +7,8 @@ import { riftPlacement, strongholdPlacement } from "../data/sector-structure-pla
 import { SectorShrineStandee, SectorTraceMarkers } from "./SectorTraces";
 import { SectorWanderer } from "./SectorWanderer";
 import { SectorWeeklyBossActor } from "./SectorWeeklyBossActor";
-import { SectorWorldBossStandee, type WorldSectorWorldBossMarker } from "./SectorWorldBossStandee"; import { SectorClanBossStandee, type WorldSectorClanBossMarker } from "./SectorClanBossStandee";
+import { SectorWorldBossStandee, type WorldSectorWorldBossMarker } from "./SectorWorldBossStandee";
+import { SectorClanBossStandee, type WorldSectorClanBossMarker } from "./SectorClanBossStandee";
 import { SectorStoryFieldMarker, type SectorStoryFieldMarkerProps } from "./SectorStoryFieldMarker";
 import { SectorGroundLandmarks } from "./SectorGroundLandmarks";
 import { sectorFloorLayout } from "../lib/sector-floor-layout";
@@ -30,8 +31,10 @@ export type WorldSectorShrineMarker = Readonly<{
 }>;
 
 export type WorldSectorBossMarker = Readonly<{
+    spawnId?: string;
     name: string;
     portrait: string;
+    figure?: string;
     onEngage: () => boolean | void;
 }>;
 
@@ -143,18 +146,11 @@ export function WorldSectorOverlayLayer({
                 />
             )}
 
-            {boss && (
-                <SectorWeeklyBossActor
-                    sector={sector}
-                    playerIndex={playerTile}
-                    biome={biome}
-                    portrait={boss.portrait}
-                    name={boss.name}
-                    onEngage={boss.onEngage}
-                />
-            )}
+            {boss && <SectorWeeklyBossActor key={boss.spawnId} sector={sector}
+                playerIndex={playerTile} biome={biome} {...boss} />}
 
-            {worldBoss && <SectorWorldBossStandee sector={sector} {...worldBoss} />}{clanBoss && <SectorClanBossStandee sector={sector} {...clanBoss} />}
+            {worldBoss && <SectorWorldBossStandee sector={sector} {...worldBoss} />}
+            {clanBoss && <SectorClanBossStandee sector={sector} {...clanBoss} worldRoute={worldBoss} />}
         </>
     );
 }

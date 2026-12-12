@@ -2,6 +2,7 @@ process.env.NODE_ENV = 'test';
 process.env.SHINOBIX_QA_MEMORY_KV = '1';
 process.env.SESSION_SECRET = 'held-fights-routes-secret-32-bytes!';
 
+import { weeklyBossRoamState } from '../../shared/weekly-boss-roam.js';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -209,6 +210,9 @@ describe('each route that seals a fight from the save settles a held fight first
         {
             route: 'Weekly Boss',
             async start(name, now) {
+                const record = await kv.get<Json>(`save:${name}`);
+                const position = weeklyBossRoamState({ weekKey: 'held-routes-week', startedAt: now - 60_000 }, now)!;
+                await kv.set(`save:${name}`, { ...record, currentSector: position.currentSector });
                 await kv.set('game:weekly-boss-state', {
                     weekKey: 'held-routes-week', aiId: 'ashen-dragon', bossName: 'Ashen Dragon', hpMax: 100_000, hpRemaining: 100_000,
                     scaleFactor: 1, damageByPlayer: {}, attemptsByPlayer: {}, startedAt: now - 60_000, expiresAt: now + 60 * 60_000,

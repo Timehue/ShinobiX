@@ -1,3 +1,4 @@
+import { advanceWeeklySignature } from '../_weekly-boss-phase.js';
 import { clanBossGuardMultiplier, syncClanBossGuard, clanBossGuardSnapshot, noteClanBossGuardAction, openClanBossGuard, isHuman, clanBossPhasePercent } from '../clan-boss/_combat-guard.js';
 import { petSignatureMastery } from '../../shared/pet-ability-mastery.js';
 import { sealedPetSummonApCost } from '../../shared/pet-summon.js';
@@ -2510,6 +2511,10 @@ function expireCompanions(session: TowerSession): void {
 
 export function startRound(session: TowerSession): void {
     const beforeStart = snapshotActors(session);
+    if (session.towerId === 'weekly-practice') {
+        const boss = session.actors.find(a => a.id === session.phaseState.bossId);
+        advanceWeeklySignature(boss?.character.jutsu, session.round, session.log);
+    }
     reviveCompanions(session);
     syncClanBossGuard(session);
     if (session.clanBossGuard) tickBossPhases(session);

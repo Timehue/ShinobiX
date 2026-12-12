@@ -5,6 +5,7 @@ import { useSectorObstacles } from "../lib/sector-obstacles";
 import { worldBossServerNow } from "../lib/world-boss-event-api";
 import { worldBossPatrol, worldBossPatrolElapsed, type WorldBossPatrolClock, type WorldBossPatrolPose } from "../lib/world-boss-patrol";
 import "../styles/world-boss-map.css";
+import { SectorBossBeacon } from "./SectorBossBeacon";
 
 export type WorldSectorWorldBossMarker = Readonly<{
     bossId: string;
@@ -150,6 +151,7 @@ export function SectorWorldBossStandee({ sector, bossId, name, paused, fromSecto
                 </span>
                 <span ref={pill} className="sector-world-boss-name">{name}<small>{paused ? "Team forming" : "Join the raid"}</small></span>
             </button>
+            <SectorBossBeacon target={button} sheet={boss.mapSprite} name={name} onOpen={onOpen} />
         </div>
     );
 }

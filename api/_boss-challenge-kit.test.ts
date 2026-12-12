@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bossChallengeCatalogKit, sealTeamBossChallengeKit } from './_boss-challenge-kit.js';
 import { weeklyBossChallengeProfile } from './_weekly-boss-profile.js';
+import { advanceWeeklySignature } from './_weekly-boss-phase.js';
+import { weeklyStyle } from '../shared/weekly-boss-styles.js';
 import { builtinAiProfile } from './_ai-profile-catalog.js';
 import { buildSoloPveAiEncounter } from './solo-pve/_ai-encounter.js';
 import { CATALOG_CHALLENGE_WEAPON_POLICY, WEEKLY_BOSS_AI_POLICY } from './solo-pve/_ai-turn-policy.js';
@@ -36,8 +38,14 @@ test('new clan kits honor both existing mastery rollback switches', () => {
 });
 
 test('weekly score attacks use fixed level-legal weapons and bounded trained kits without an apex policy', () => {
+    const elements = new Set<string>();
     for (const id of ['ashen-dragon', 'moonshadow-oni', 'frostfang-warlord', 'stormveil-beast', 'deathsgate-revenant']) {
-        const p = weeklyBossChallengeProfile(builtinAiProfile(id), { id });
+        const p = weeklyBossChallengeProfile(null, { id });
+        const style = weeklyStyle(id)!;
+        assert.equal(p.level, builtinAiProfile(id)!.level);
+        assert.equal(p.specialty, style.school);
+        assert.ok(p.jutsu!.filter(move => move.element === style.element).length >= 5);
+        elements.add(style.element);
         const s = buildSoloPveAiEncounter({ sessionId: id, playerName: 'test', now: 1, save: { character: { level: 100, hp: 10000, maxHp: 10000, stats: {}, equippedJutsuIds: [], inventory: [], equipment: {} } }, profile: p, admin: null,
             difficultyMode: false, encounter: { kind: 'weekly-boss', id }, weeklyBossRoundBudget: 20, aiTurnPolicy: WEEKLY_BOSS_AI_POLICY });
         assert.equal(s.enemy.character.aiTurnPolicy, WEEKLY_BOSS_AI_POLICY);
@@ -48,10 +56,24 @@ test('weekly score attacks use fixed level-legal weapons and bounded trained kit
         // Owner ruling 2026-12-10: NPCs carry a Bloodline Maker kit, counted inside a player's 14.
         assert.ok(kit.length <= 14 && kit.length > 6);
         assert.ok(kit.some(j => j.id === `weekly-${id}-signature`));
+        const signature = (s.enemy.character.jutsu as NonNullable<typeof p.jutsu>).find(j => j.id === `weekly-${id}-signature`)!;
+        const log: string[] = [];
+        advanceWeeklySignature(kit, 6, log);
+        assert.equal(signature.name, style.signature);
+        advanceWeeklySignature(kit, 7, log);
+        assert.deepEqual(signature.tags, [style.effect]);
+        assert.equal(signature.method, 'SINGLE');
+        advanceWeeklySignature(kit, 14, log);
+        advanceWeeklySignature(kit, 15, log);
+        assert.equal(log.length, 2);
+        assert.equal(signature.method, 'AOE_BURST');
+        assert.equal(signature.range, style.range + 1);
+        assert.equal(signature.cooldown, 2);
         const weapon = (s.enemy.character.equipment as { hand: string }).hand;
         assert.ok(effectiveItemLevelReq(ITEM_CATALOG[weapon]) <= Number(s.enemy.character.level));
         assert.ok(kit.every(j => Number(j.chakraCost ?? 0) <= s.enemy.maxChakra && Number(j.staminaCost ?? 0) <= s.enemy.maxStamina));
     }
+    assert.equal(elements.size, 5);
 });
 
 test('cooperative kit sealing preserves health, armor, level and telegraphs while spending the legal boss stat budget', () => {

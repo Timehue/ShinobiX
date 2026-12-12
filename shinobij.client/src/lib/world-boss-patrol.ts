@@ -225,17 +225,34 @@ export function worldBossPatrol(
  * to the best far ground it can reach, holds there, and walks back. Run on the server's clock, so every clan member sees it at
  * the same point. A cramped sector leaves it standing on its spot.
  */
-export function clanBossPatrol(sector: number, isWalkable: (tile: number) => boolean): WorldBossPatrol {
+export function clanBossPatrol(sector: number, isWalkable: (tile: number) => boolean, world?: WorldBossPatrol): WorldBossPatrol {
     const ground = worldBossGround(sector, isWalkable);
-    const home = clanBossSectorTile(sector, isWalkable);
+    const usual = clanBossSectorTile(sector, isWalkable);
+    let home = usual;
+    let pass = ground.standable;
+    if (world) {
+        // The raid can pause anywhere. Leave its full route and reduced-motion
+        // position clear of the clan figure, including both buttons' tap tiles.
+        const sweep = [...new Set([world.restTile, ...world.waypoints.flatMap((t, i, path) => tilesAlong(path[i - 1] ?? t, t))])];
+        const clear = Array.from({ length: GRID * GRID }, (_, t) => t)
+            .filter(t => ground.standable(t) && ground.clearOfExits(t) && ground.footprint(t).length
+                && sweep.every(w => Math.abs(colOf(w) - colOf(t)) >= 3 || Math.abs(rowOf(w) - rowOf(t)) >= 4));
+        if (clear.length) {
+            const available = new Set(clear);
+            pass = tile => available.has(tile);
+            const cost = (t: number) => distance(t, usual) + (ground.roomy(t) ? 0 : 3) + (ground.clear(t) ? 0 : 2)
+                + (colOf(t) === 0 || colOf(t) === GRID - 1 || rowOf(t) === GRID - 1 ? 5 : 0);
+            home = clear.reduce((best, t) => cost(t) < cost(best) ? t : best);
+        }
+    }
     // The far end is the best ground it can reach from its spot: far away,
     // open for the whole figure, clear of markers and road exits, and low
     // enough that its head stays in a camera that follows the player.
     const score = (tile: number) => distance(home, tile) + (ground.roomy(tile) ? 1.5 : 0) + (ground.clear(tile) ? 1 : 0)
         - Math.max(0, HIGH_ROW - rowOf(tile)) * 0.7 - (ground.clearOfExits(tile) ? 0 : 8);
-    const end = [...reachableFrom(home, ground.standable)].reduce((best, tile) => score(tile) > score(best) || (score(tile) === score(best) && tile < best) ? tile : best, home);
+    const end = [...reachableFrom(home, pass)].reduce((best, tile) => score(tile) > score(best) || (score(tile) === score(best) && tile < best) ? tile : best, home);
     let waypoints: number[] = [home];
-    if (distance(home, end) >= MIN_PATROL_TILES) waypoints = routeBetween(ground, home, end, [ground.standable]) ?? waypoints;
+    if (distance(home, end) >= MIN_PATROL_TILES) waypoints = routeBetween(ground, home, end, [pass]) ?? waypoints;
     const restFacing: -1 | 1 = colOf(end) < colOf(home) ? -1 : 1;
     return assemblePatrol(ground, waypoints, home, waypoints.length < 2 ? home : end, 0, restFacing);
 }

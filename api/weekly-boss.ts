@@ -16,6 +16,7 @@ import { announce } from './_announce.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { weeklyBossGuardEnabled } from './_release-flags.js';
 import { weeklyBossChallengeProfile } from './_weekly-boss-profile.js';
+import { weeklyBossRoamState } from '../shared/weekly-boss-roam.js';
 import { loadAdminCombatContent } from './_admin-content.js';
 import { loadAdminAiObjects } from './_admin-ai-catalog.js';
 import { buildSoloPveAiEncounter } from './solo-pve/_ai-encounter.js';
@@ -59,7 +60,7 @@ import { recordEconomyTxn } from './_economy.js';
 // New ISO week → boss is auto-reset (picks a random non-boss AI, or uses
 // the admin-set weeklyBossOverride if present).
 
-const WEEKLY_BOSS_STATE_KEY = 'game:weekly-boss-state';
+export const WEEKLY_BOSS_STATE_KEY = 'game:weekly-boss-state';
 const WEEKLY_BOSS_OVERRIDE_KEY = 'game:weekly-boss-override';
 const WEEKLY_BOSS_RUN_TTL_SECONDS = 2 * 60 * 60;
 // Fight window after an admin spawns the boss. Widened 24h → 72h (gameplay-loop
@@ -1010,6 +1011,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
             if (kind === 'startFight' || kind === 'resumeFight') {
                 const recoveryOnly = kind === 'resumeFight';
+                if (!recoveryOnly && body.spawnId !== undefined && body.spawnId !== weeklyBossSpawnIdentity(boss)) {
+                    return res.status(409).json({ error: 'The weekly boss has changed. Check the map before engaging again.', code: 'weekly-boss-changed' });
+                }
                 const requestedRunId = recoveryOnly ? String(body.runId ?? '').slice(0, 96) : '';
                 if (recoveryOnly && !requestedRunId) {
                     return res.status(400).json({ error: 'Missing Weekly Boss run.', code: 'weekly-boss-recovery-run-required' });
@@ -1064,6 +1068,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     // (api/pve/_held-fights.ts). Reconnecting to the run already
                     // sealed (below) does not.
                     if (!run || !session) {
+                        // Movement after entry never strands a paid fight. For a
+                        // fresh attempt, verify the saved location before settling
+                        // any held battles or reserving an attempt.
+                        if (!identity.admin) {
+                            const save = await kv.get<{ currentSector?: number }>(`save:${actorName}`);
+                            const position = weeklyBossRoamState(boss, Date.now());
+                            if (save && (!position?.active || Number(save.currentSector) !== position.currentSector)) {
+                                return { status: 409 as const, body: { code: 'weekly-boss-moved',
+                                    error: position?.active ? `The weekly boss is in Sector ${position.currentSector}. Find it there to challenge it.`
+                                        : 'The weekly boss is no longer roaming.' } };
+                            }
+                        }
                         const held = await settleHeldFights(actorName);
                         if (!held.ok) return { status: 409 as const, body: { error: held.error, errorCode: held.reason } };
                     }
@@ -1176,7 +1192,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                     const reserved = await withKvLock(WEEKLY_BOSS_STATE_KEY, async () => {
                         const fresh = await kv.get<WeeklyBossState>(WEEKLY_BOSS_STATE_KEY);
-                        if (!fresh || fresh.weekKey !== run!.weekKey || fresh.startedAt !== run!.bossStartedAt) return null;
+                        if (!fresh || fresh.weekKey !== run!.weekKey || fresh.startedAt !== run!.bossStartedAt
+                            || weeklyBossSpawnIdentity(fresh) !== weeklyBossSpawnIdentity(boss!)
+                            || fresh.rewardsDistributed || Date.now() >= fresh.expiresAt) return null;
                         const applied = reserveWeeklyBossAttemptReceipt(fresh, run!.runId, actorName, !identity.admin);
                         if (applied && !applied.replayed) await kv.set(WEEKLY_BOSS_STATE_KEY, applied.boss);
                         return applied;
