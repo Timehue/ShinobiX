@@ -1324,6 +1324,17 @@ async function settleVillageWarSpoils(war: VillageWar, now: number): Promise<boo
     return true;
 }
 
+// Every online client polls the GET below, and inside one 3s frame-cache window
+// each poll sees the same overdue territory or war and queues the same repair
+// behind the same lock. The repairs re-read under their lock and are idempotent,
+// so one in flight per row is enough; later polls skip it instead of piling up.
+const worldStateRepairsInFlight = new Set<string>();
+function repairOnce(key: string, run: () => Promise<unknown>): Promise<unknown> | undefined {
+    if (worldStateRepairsInFlight.has(key)) return undefined;
+    worldStateRepairsInFlight.add(key);
+    return run().finally(() => { worldStateRepairsInFlight.delete(key); });
+}
+
 async function settleVillageWar(war: VillageWar, now: number): Promise<void> {
     if (!warIsMutableGameplayActive(war) || !war.endedAt || !war.winnerVillage) return;
     // Frozen with Cinderhold closed (bringVillageWarCurrent): a war that ended
@@ -2076,7 +2087,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             projectedTerritories.push(settled.row as SectorTerritory);
             if (settled.changed) {
                 const territoryKey = `${TERRITORY_KEY_PREFIX}${territory.sector}`;
-                writes.push(withKvLock(territoryKey, async () => {
+                const repair = repairOnce(territoryKey, () => withKvLock(territoryKey, async () => {
                     const fresh = await kv.get<SectorTerritory>(territoryKey);
                     if (!fresh) return;
                     const refreshed = settleExpiredTerritoryBreach(fresh, now);
@@ -2091,6 +2102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         await recordTerritoryBreachLoss(fresh as never, now);
                     }
                 }, { failClosed: true }).catch(() => undefined));
+                if (repair) writes.push(repair);
             }
         }
         territories = projectedTerritories;
@@ -2103,7 +2115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             currentWars.push(war);
             wars.push(publicVillageWar(war));
             if (changed) {
-                writes.push(
+                const repair = repairOnce(`${VILLAGE_WAR_KEY_PREFIX}${war.id}`, () =>
                     withKvLock(`${VILLAGE_WAR_KEY_PREFIX}${war.id}`, async () => {
                         // Re-read under the lock so we don't clobber a
                         // concurrent raid write that just landed.
@@ -2122,6 +2134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         }
                     }, { failClosed: true }).catch(() => undefined),
                 );
+                if (repair) writes.push(repair);
             }
         }
         // Lazily apply the losing penalty (treasury spoils + W/L standing) to any
@@ -2130,7 +2143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // offline. Runs on the full rows: the settlement is keyed on the war's
         // generation, which the public projection must not be trusted to keep.
         for (const w of currentWars) {
-            if (w.endedAt && w.winnerVillage && !w.settled) void settleVillageWar(w, now);
+            if (w.endedAt && w.winnerVillage && !w.settled) void repairOnce(`settle:${w.id}`, () => settleVillageWar(w, now));
         }
         // Don't block the GET response on the persist — let writes run in
         // background. The response already shows the decayed state.

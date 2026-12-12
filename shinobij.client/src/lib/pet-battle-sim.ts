@@ -13,6 +13,7 @@
 import { buildArenaTiles, isAdjacentToAny, petArchetypeFor, petPairBond, petHighGroundTiles, petPickupTiles, petBushTiles, petShrineSeekGoal, makeArena, type PetBattleActor, type BattleStatus, type PetPairBond, type ArenaTile } from "./pet-tactics";
 import { petMoveset, jutsuToPetMove, petMoveAccuracy } from "./pet-moves";
 import { petAccuracyEnabled } from "./pet-coliseum-flag";
+import { PET_CRIT_MULT } from "./pet-crit";
 import { choosePetAction, choosePartyTarget, type PetAiState } from "./pet-ai";
 import { roleMultiplier, petRoleOf } from "./pet-roles";
 import {
@@ -591,7 +592,7 @@ function petBasicDamage(attacker: PetBattleFighter, defender: PetBattleFighter) 
 // ── Speed & swing helpers — make all four stats (HP/ATK/DEF/SPD) matter and
 // keep pet battles dramatic. Every roll uses the battle's seeded RNG so synced
 // (ranked) battles stay deterministic. ──────────────────────────────────────
-export const PET_CRIT_MULT = 1.85; // a crit hits for nearly double — big, visible spikes
+export { PET_CRIT_MULT };
 
 // How much raw SPEED converts to crit chance (ownSpeed / this). At base SPD it's
 // a small bump; a Speed-focused build climbs toward the cap. Gives Speed a payoff

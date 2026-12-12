@@ -825,20 +825,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // stood on, not the road they arrived by. `currentTile` is server-owned
         // (the client never sends it back), so this is a read-only projection
         // of walked-tile.ts over the arrival tile the travel settle persisted.
-        if (canReadFullSave && !combatOnly && !isClanSave) {
-            const walked = await readWalkedTile(kv, name).catch(() => null);
-            const resume = resumeTileFor(walked, Number(payload.currentSector), payload.currentTile);
-            if (resume !== undefined) payload = { ...payload, currentTile: resume };
-            const position = resumeWorldPositionFor(walked, Number(payload.currentSector), payload.worldPosition);
-            if (position || payload.worldPosition) payload = { ...payload, worldPosition: position ?? null };
-        }
+        //
         // Owner reads (the login / restore pull) also carry the account-side
         // mirror of un-settled World explore/chest request ids, so a new device
         // can replay them from the server receipt. Read-only piggyback: it is
         // not part of the save record and the sanitizer never sees it.
+        //
+        // The two reads are independent, so they run together.
         if (canReadFullSave && !combatOnly && !isClanSave) {
-            const pendingWorldRewards = await readPendingWorldRewards(name)
-                .catch((err) => { console.error('[save] pending world rewards', safeLogValue(err)); return []; });
+            const [walked, pendingWorldRewards] = await Promise.all([
+                readWalkedTile(kv, name).catch(() => null),
+                readPendingWorldRewards(name)
+                    .catch((err) => { console.error('[save] pending world rewards', safeLogValue(err)); return []; }),
+            ]);
+            const resume = resumeTileFor(walked, Number(payload.currentSector), payload.currentTile);
+            if (resume !== undefined) payload = { ...payload, currentTile: resume };
+            const position = resumeWorldPositionFor(walked, Number(payload.currentSector), payload.worldPosition);
+            if (position || payload.worldPosition) payload = { ...payload, worldPosition: position ?? null };
             if (pendingWorldRewards.length) payload = { ...payload, pendingWorldRewards };
         }
         return reply(200, payload);

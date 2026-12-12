@@ -85,6 +85,20 @@ the public surface, so do them opportunistically while touching those files.
 Measure 3.1 and 3.2 with the production-env build and `check-build-size.mjs` before
 claiming bytes.
 
+**Wave 3 outcome (2026-12-12):**
+
+- **Done:** 3.1 (`lib/pet-crit.ts`), 3.2 (count loaded on demand; `STARTING_LIFE_POINTS`
+  moved to `shared/chronicle-life-points.ts` and re-exported), 3.4, 3.5 (one repair in
+  flight per row, via `repairOnce`), 3.6 and 3.9.
+- **Dropped on inspection:**
+  - 3.3: the hook already returns before fetching while `document.hidden`, so a hidden
+    tab costs a timer wake and no request.
+  - 3.7 and 3.8: a 30s stringify of a small cache, and a cheap 1s timer rebuild. Not
+    worth the churn.
+  - 3.10: neither endpoint is polled. ClanHall re-fetches the guard list right after
+    `guardQueued` changes and expects to see the new guard. The clan-boss read order is
+    a documented consistency choice.
+
 ## Wave 4: render performance on the busiest screens
 
 - **WorldMap re-renders the whole 4,900-line component every 5s** (`setMapClockTick`,

@@ -6,7 +6,7 @@ import type { Screen } from "../types/core";
 import type { Character } from "../types/character";
 import type { Pet } from "../types/pet";
 import { PET_CONSUMABLE_PVE_HEAL_PCT, petConsumableById, petPveGearById, petPveHealOnSummonPct, petPveLifestealPct, petPveLoyalty, petPveSummonDamageMult } from "../data/pet-config";
-import { PET_CRIT_MULT } from "../lib/pet-battle-sim";
+import { PET_CRIT_MULT } from "../lib/pet-crit";
 import { boostAmount } from "../lib/village-upgrades";
 import { gameConfirm } from "../components/GameAlert";
 import { getActiveAuraSphereBonuses } from "../lib/aura-sphere";

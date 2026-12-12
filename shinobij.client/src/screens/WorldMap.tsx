@@ -129,10 +129,9 @@ import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
 import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
 import { usePetMentorGuide } from "../lib/use-pet-mentor-guide";
 const CodexOpening = lazyWithRetry(() => import('./world-map/CodexOpening').then(m => ({ default: m.CodexOpening })));
-// The RAW count, not lib/chronicle-duel's ownedChronicleCounts: that one applies
-// the permanent starter floor, so it would report the whole teaching set as
-// already owned and every card in Ihara's hand-off would lose its NEW badge.
-import { countChronicleCards } from "../../../shared/chronicle-duel";
+// The Codex reveal counts cards with shared/chronicle-duel's countChronicleCards,
+// loaded on demand: that module carries the whole card catalog, and the map only
+// needs it when Ihara hands the Codex over.
 import { cardGameLockStatus } from "../lib/chronicle-lock";
 import { hushInfiltrationAdmissionEnabled } from "../lib/hush-infiltration-api";
 import {
@@ -4014,13 +4013,21 @@ function WorldMapContent({
                         // badges are honest.
                         codexSceneClosedRef.current = false;
                         pendingCodexRevealRef.current = null;
-                        const ownedBeforeCodex = countChronicleCards(character.tileCards ?? []);
+                        // The RAW count, not lib/chronicle-duel's ownedChronicleCounts: that one
+                        // applies the permanent starter floor, so it would report the whole
+                        // teaching set as already owned and every card in Ihara's hand-off
+                        // would lose its NEW badge. The ids are captured now, before the grant.
+                        const tileCardsBeforeCodex = character.tileCards ?? [];
+                        const ownedBeforeCodexLoad = import("../../../shared/chronicle-duel")
+                            .then(m => m.countChronicleCards(tileCardsBeforeCodex))
+                            // A failed chunk load only costs the NEW badges, never the grant.
+                            .catch(() => new Map<string, number>());
                         // Leave the scene up so Ihara's send-off conclusion plays
                         // (closing here would eat the beat — see the rift-abandon
                         // note below). The server grant is idempotent: it tops the
                         // collection up to the same starter floor the first duel
                         // would grant anyway, then latches starterCardsClaimed.
-                        void claimTravelersCodex(character.name).then((resp) => {
+                        void claimTravelersCodex(character.name).then(async (resp) => {
                             if (resp.ok) {
                                 // Adopt the mutation version before the local
                                 // mirror changes so an autosave cannot echo the
@@ -4035,6 +4042,7 @@ function WorldMapContent({
                                 const granted = resp.granted ?? [];
                                 const faces = codexRevealCards(granted);
                                 if (faces.length > 0) {
+                                    const ownedBeforeCodex = await ownedBeforeCodexLoad;
                                     const reveal = { nonce: makeId(), cards: faces, ownedBefore: ownedBeforeCodex, grantedCount: granted.length };
                                     if (codexSceneClosedRef.current) setCodexReveal(reveal);
                                     else pendingCodexRevealRef.current = reveal;
