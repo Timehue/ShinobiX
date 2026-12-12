@@ -15,6 +15,7 @@
  * with the miner or the creature is an ordinary World fight under the shared
  * daily AI-fight cap.
  */
+import { onDutyName } from "./road-duties.js";
 import { isPlayableWildSector, playableFieldObjectiveSector } from "./sector-geo.js";
 import { RESOURCE_NODES, resourceNodePosition, type ResourceNode } from "./resource-nodes.js";
 import { isWalkableTile, tileNeighbors, walkPath } from "./sector-walk-mask.js";
@@ -57,11 +58,12 @@ function slotWanderer(
     home: number,
     waypoints: number[],
     rng: () => number,
+    dayBucket = 0,
 ): Wanderer {
     const meta = WANDERER_ARCHETYPES[archetype];
     return {
         id,
-        name: meta.names[Math.floor(rng() * meta.names.length)],
+        name: onDutyName(archetype, sector, dayBucket, meta.names[Math.floor(rng() * meta.names.length)]),
         archetype,
         verb: meta.verb,
         level: wandererLevelFor(sector, rng),
@@ -110,7 +112,7 @@ export function rollTradeWanderer(sector: number, dayBucket: number): Wanderer |
     // Stillwater's compact pond needs extra portrait headroom; retain the
     // authored encounter positions of every other trader.
     const home = archetype === 'angler' && sector === 6 ? anglerBank(sector, nodes, preferred) : free;
-    return placeWanderer(slotWanderer(archetype, `w-${sector}-${dayBucket}-${WANDERER_TRADE_INDEX}`, sector, home, [home], rng), sector);
+    return placeWanderer(slotWanderer(archetype, `w-${sector}-${dayBucket}-${WANDERER_TRADE_INDEX}`, sector, home, [home], rng, dayBucket), sector);
 }
 
 /** Read a rift quest's id and target sector, or null. The client reads its

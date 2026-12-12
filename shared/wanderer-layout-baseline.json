@@ -13,7 +13,7 @@
     "cast": [
       {
         "id": "w-1-80000-0",
-        "name": "Hibiki the Restless",
+        "name": "Cargo Thief",
         "archetype": "bandit",
         "level": 7,
         "greeting": "Far from home. That makes this easy."
@@ -28,7 +28,7 @@
     "cast": [
       {
         "id": "w-9-10000-0",
-        "name": "Brother Yuki",
+        "name": "Grove Visitor",
         "archetype": "pilgrim",
         "level": 22,
         "greeting": "Rest a moment, traveler. The road is long."
@@ -50,7 +50,7 @@
     "cast": [
       {
         "id": "w-17-10000-0",
-        "name": "Frostfang Scout",
+        "name": "Moonshadow Sentry",
         "archetype": "patrol",
         "level": 28,
         "greeting": "State your village and your business."
@@ -58,7 +58,7 @@
     ],
     "night": {
       "id": "w-17-10000-2",
-      "name": "Oboro Three-Shadows",
+      "name": "Canopy Stalker",
       "archetype": "nightblade",
       "level": 30,
       "greeting": "I've followed you since the moon came up. Turn around."
@@ -78,7 +78,7 @@
     "cast": [
       {
         "id": "w-31-10000-0",
-        "name": "Wandering Aki",
+        "name": "Brother Yuki",
         "archetype": "pilgrim",
         "level": 49,
         "greeting": "Take it, take it. An old man needs a lighter pack more than he needs ryo."
@@ -100,7 +100,7 @@
     "cast": [],
     "night": {
       "id": "w-66-10000-2",
-      "name": "Sumi of the Unlit Road",
+      "name": "Ash Stalker",
       "archetype": "nightblade",
       "level": 95,
       "greeting": "I've followed you since the moon came up. Turn around."

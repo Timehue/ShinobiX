@@ -26,13 +26,11 @@ export const BOAT_LANDMARK = { name: "The Shuttered Boat", type: "boat", biome: 
 
 /** What a player is told when they try the boat before it will sail. */
 export function mooredBoatToast() {
-    return { id: Date.now(), kicker: "The shuttered boat", text: "Her hatches are shut, and nobody on the pier will say why. A Wandering Sage may have noticed more." };
+    return { id: Date.now(), kicker: "The shuttered boat", text: "At level 75, look up the Wandering Sage under Find people on the world map. He knows why the hatches are shut." };
 }
 
 /**
- * True while the Wandering Sage carries a quest the player has not taken (The Shuttered Boat). He has no
- * counter: until it is taken he stands in the home map's field sectors and offers it himself, beside his
- * Legacy offer when that is waiting too.
+ * The Sage introduces the crossing at Western Piers or his current Legacy appointment.
  */
 export function coastSageWaiting(list: QuestLinesList | null): boolean {
     return !!list?.lines.some(line => line.state === "open" && line.giver === "wandering-sage");

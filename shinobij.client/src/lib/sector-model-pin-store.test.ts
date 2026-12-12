@@ -47,3 +47,19 @@ test("both built and public portraits resolve after the registry arrives", async
     await store.loadPins();
     assert.deepEqual([...store.portraitModels], [["/assets/built.webp", "guard"], ["/portraits/medic.webp", "medic"]]);
 });
+
+test("a Coast costume resolves the exact resident stride without claiming any player portrait", async () => {
+    const key = "cinderhold-weaver";
+    const asset = "a".repeat(32);
+    const version = "b".repeat(64);
+    const store = createSectorModelPinStore([null], async () => [[key, version, asset]]);
+    await store.loadPins();
+    assert.equal(store.residentAssets[key], asset);
+    assert.equal(store.revisions[key], version);
+    assert.equal(store.portraitModels.size, 0);
+    for (const invalid of [[key, version], [key, version, "../asset"], ["medic", version, asset]]) {
+        const bad = createSectorModelPinStore([null], async () => [invalid]);
+        await assert.rejects(bad.loadPins(), /Invalid model registry/);
+        assert.deepEqual(Object.keys(bad.residentAssets), []);
+    }
+});

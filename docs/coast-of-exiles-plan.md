@@ -1,5 +1,7 @@
 # Coast of Exiles: plan for the coast world (levels 75-100)
 
+The [NPC placement guide](npc-world-placement-plan.md) maps the keepers, crews and faction bosses across all five regions.
+
 Written 2026-12-06. Source: the 12-page "Coast of Exiles / owner review" deck posted in Discord #random on 2026-12-06, plus the owner's rulings on it the same day. Most of it was built on 2026-12-06 to 12-08; the italic notes under each phase in section 13 say what is built and what still waits for art.
 
 This plan turns the deck into work on the coast world we already have (sectors 101-150, code namespace `coast`). It reuses the coast quests, cast, land contests, Landings, Clan Objectives, tournaments and the Hollow Gate run model wherever they fit, and says plainly where something new must be built.

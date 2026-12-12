@@ -10,7 +10,7 @@ import '../styles/sector-hud.css';
 type Props = {
     sector: number; present: boolean; biome: Biome; chatName: string;
     weather?: ReactNode; name?: string; region?: string; claimable?: boolean; questHere?: boolean;
-    explore: ReactNode; context?: ReactNode; nearby: ReactNode; details: ReactNode;
+    explore: ReactNode; context?: ReactNode; nearby: ReactNode; details: ReactNode | ((close: () => void) => ReactNode);
     /** Where "Quest step here" leads when the step has its own place in the sector (a quest gathering site); Sector Info otherwise. */
     onQuestStep?: () => void;
 };
@@ -38,6 +38,8 @@ export function SectorHudFrame({ sector, present, chatName, claimable, questHere
     return <div className="sector-hud" ref={rootRef} data-sector-hud=""
         onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
         onClick={event => event.stopPropagation()} onKeyDown={event => {
+            // Portaled dialogs own their focus trap and Escape at the window.
+            if (!event.currentTarget.contains(event.target as Node)) return;
             if (compact && open && event.key === 'Escape') { event.preventDefault(); close(true); }
             event.stopPropagation();
         }}
@@ -64,7 +66,7 @@ export function SectorHudFrame({ sector, present, chatName, claimable, questHere
                 <strong id={`${id}-info-title`}>Sector Info</strong>
                 <button type="button" aria-label="Close Sector Info" onClick={() => close(true)}>×</button>
             </header>
-            {details}
+            {typeof details === "function" ? details(() => setSheet(null)) : details}
         </section>}
         <section className="sector-nearby" aria-label="Nearby players">
             {nearby}
@@ -72,7 +74,7 @@ export function SectorHudFrame({ sector, present, chatName, claimable, questHere
                 sheetOpen={sheet === 'chat'} onSheet={setChatSheet} inline={compact} />
         </section>
         {!compact && open && <SectorHudPanel id={`${id}-info`} rootRef={rootRef} onClose={close} title="Sector Info">
-            {details}
+            {typeof details === "function" ? details(() => setSheet(null)) : details}
         </SectorHudPanel>}
     </div>;
 }

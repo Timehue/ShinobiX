@@ -18,6 +18,8 @@ import { type CSSProperties, useCallback, useContext, useEffect, useLayoutEffect
 import { WorldPlayerPosition } from '../lib/world-player-position';
 import type { Biome } from "../types/core";
 import type { Wanderer } from "../lib/wanderers";
+import { postRhythm } from "../lib/npc-rest";
+import { useNpcLook } from "../lib/npc-looks";
 import { wandererAvatar } from "../lib/wanderer-art";
 import { loiterPositionAt } from "../lib/wanderer-loiter";
 import { serverNow } from "../lib/server-clock";
@@ -33,6 +35,7 @@ import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { useSectorModelPins } from '../lib/sector-model-pins';
 import { WorldStandingFigure } from './WorldStandingFigure';
 import { RoadBeastFigure } from './RoadBeastFigure';
+import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { sectorTrackerAway } from '../lib/sector-life-art';
 import { isCoveredByCombat, subscribeCombatCover } from '../lib/combat-cover';
 import {useSectorServiceRoutine} from '../lib/sector-service-routine';
@@ -188,9 +191,12 @@ export function SectorWanderer({
     const fittedTravel = useRef(false);
     useLayoutEffect(() => { fittedTravel.current = worldPlayer !== null && playerGaits; }, [worldPlayer,playerGaits]);
     const img = wanderer.avatarImage || wandererAvatar(wanderer.avatarKey);
-    const modelKind = wanderer.roadBeastArt ? undefined : portraitModels.get(img);
-    const standingKind = modelKind ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
-        ?? (wanderer.avatarKey === 'beast' ? 'ember-fox' : wanderer.avatarKey === 'riftspawn' ? 'riftspawn' : 'patrol');
+    const preferred = portraitModels.get(img) ?? portraitModels.get(wandererAvatar(wanderer.avatarKey))
+        ?? ({ beast: "ember-fox", bandit: "world-bandit", wanderingSage: "wandering-sage", bountyHunter: "bounty-hunter", rivalMiner: "rival-miner" } as Record<string, string>)[wanderer.avatarKey] ?? wanderer.avatarKey;
+    const standingKind = useNpcLook(wanderer.id, wanderer.name, preferred,
+        wanderer.avatarImage || wanderer.verb === "legacyQuest" ? 1 : routine ? 2 : wanderer.verb === "quest" ? 3 : 4, !!wanderer.roadBeastArt);
+    const modelKind = wanderer.roadBeastArt ? undefined : standingKind;
+    const rhythm = postRhythm(wanderer.id);
     const modelWalking = useRef(false);
     const remainingRoadTiles = useRef<number | undefined>(undefined);
     const travelGait = useRef<SectorGait | undefined>(undefined);
@@ -229,7 +235,10 @@ export function SectorWanderer({
         travelGait.current = gait;
         if (!modelMoving) modelRef.current?.stop();
     }
-    function applyFacing() { spriteRef.current?.style.setProperty("--face", String(facingRef.current)); }
+    function applyFacing() {
+        spriteRef.current?.style.setProperty("--face", String(facingRef.current));
+        if (wanderer.id === PET_MENTOR_WANDERER_ID) figRef.current?.style.setProperty("--kuro-facing", String(-facingRef.current));
+    }
 
     // Measure the parent .pixel-map grid (same approach as SectorAvatar).
     useLayoutEffect(() => {
@@ -266,7 +275,7 @@ export function SectorWanderer({
             reduced || modelWalking.current || (modelRef.current?.roadDepartureReady(dx, dy, speed) ?? true);
         let armedAt: number | undefined;
         const schedule = () => {
-            if ((routineRef.current||nativeWork) && (document.hidden || isCoveredByCombat())) return;
+            if (document.hidden || isCoveredByCombat()) return;
             if (reduced) stepTimerRef.current = window.setTimeout(() => tick(performance.now()), REDUCED_STEP_MS);
             else rafRef.current = requestAnimationFrame(tick);
         };
@@ -429,7 +438,6 @@ export function SectorWanderer({
 
         let paused=document.hidden||isCoveredByCombat();
         const syncRoutine = () => {
-            if (!routineRef.current&&!nativeWork) return;
             cancelAnimationFrame(rafRef.current); window.clearTimeout(stepTimerRef.current); lastTsRef.current = 0;
             routineDebtMs = 0;
             const nextPaused=document.hidden||isCoveredByCombat();
@@ -440,11 +448,11 @@ export function SectorWanderer({
             paused=nextPaused;
             schedule();
         };
-        const stopCover = routine||nativeWork ? subscribeCombatCover(syncRoutine) : () => {};
-        if (routine||nativeWork) document.addEventListener('visibilitychange', syncRoutine);
+        const stopCover = subscribeCombatCover(syncRoutine);
+        document.addEventListener('visibilitychange', syncRoutine);
         schedule();
         return () => {
-            stopCover(); if (routine||nativeWork) document.removeEventListener('visibilitychange', syncRoutine);
+            stopCover(); document.removeEventListener('visibilitychange', syncRoutine);
             cancelAnimationFrame(rafRef.current);
             window.clearTimeout(stepTimerRef.current);
             window.clearTimeout(bubbleTimer.current);
@@ -484,17 +492,20 @@ export function SectorWanderer({
                 className="sector-avatar-figure sector-wanderer-figure"
                 ref={figRef}
                 role="button"
-                tabIndex={routine ? 0 : -1}
+                tabIndex={0}
                 aria-label={routine ? `${routine.name}: ${presentation!.activity}. Talk` : wanderer.name}
                 data-life-resident={routine?.id}
-                onKeyDown={routine ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick(); } } : undefined}
+                data-npc-look={modelKind ?? wanderer.roadBeastArt?.speciesId}
+                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); if (!event.repeat) handleClick(); } }}
+                onPointerDown={event => { if (event.isPrimary) event.currentTarget.setPointerCapture(event.pointerId); }}
                 onClick={handleClick}
-                style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: wanderer.tellTint,
+                style={{ ["--post-cycle"]: rhythm.period + "ms", ["--post-offset"]: -rhythm.offset + "ms", ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: wanderer.tellTint,
                     visibility:nativeWork&&service===null?'hidden':undefined } as CSSProperties}
             >
                 {bubble && <span className="sector-wanderer-bubble">{bubble}</span>}
                 <span className="sector-avatar-shadow" />
-                {modelKind && modelArtBase && <SectorModelFigure idleAtPost key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
+                {wanderer.id === PET_MENTOR_WANDERER_ID && <span className="tomoe-companion" aria-hidden="true" />}
+                {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={wanderer.id} key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
@@ -504,9 +515,9 @@ export function SectorWanderer({
                     </span>
                 </span>
                 <span className="sector-wanderer-label" style={{ ["--label-lane"]: labelLane } as CSSProperties}>
+                    {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
                     {wanderer.name}
                 </span>
-                {!routine && questMarker && <NpcQuestMarker marker={questMarker} />}
             </div>
 
         </div>

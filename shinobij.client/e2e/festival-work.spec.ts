@@ -57,7 +57,7 @@ for(const mode of ['square steps','opening','packing','rain','cached closure','m
     const talk=async(actor:typeof eda,line:string)=>{await actor.click();await expect(page.getByRole('dialog')).toContainText(line);await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();};
     await check();await capture(`${mode.replaceAll(' ','-')}-initial`);
     if(mode==='crowded counter'){
-        await expect(page.locator('.sector-wanderer-label').filter({hasText:'Scribe Ihara'})).toBeVisible();
+        await expect(page.locator('.sector-wanderer-label').filter({hasText:'Scribe Ihara'})).toHaveCount(0);
         const geometry=await map.evaluate(root=>{const rect=(node:Element)=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height};};return Array.from(root.querySelectorAll<HTMLElement>('.sector-wanderer-label,.sector-wanderer-bubble')).filter(node=>node.offsetParent&&node.parentElement!.style.visibility!=='hidden').map(node=>({text:node.textContent,speech:node.classList.contains('sector-wanderer-bubble'),rect:rect(node),body:rect(node.parentElement!.querySelector('.sector-avatar-body')!)}));});
         writeFileSync(`${evidence}/${info.project.name}-crowded-counter-geometry.json`,JSON.stringify(geometry,null,2));
         for(const {rect:r,body:b,text,speech}of geometry)if(!speech)expect(Math.hypot(Math.max(b.x-r.x-r.width,r.x-b.x-b.width,0),Math.max(b.y-r.y-r.height,r.y-b.y-b.height,0)),`${text}: name stays near its actual owner`).toBeLessThanOrEqual(Math.max(28,b.height*1.2));

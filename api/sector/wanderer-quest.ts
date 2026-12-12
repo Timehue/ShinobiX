@@ -14,6 +14,7 @@ import { bumpEraDiscoveryContribution } from '../_era.js';
 import { sectorPresenceBlock } from '../_sector-presence-gate.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
+import { ROAD_CLERK } from '../../shared/wanderer-quest-offer.js';
 
 /*
  * /api/sector/wanderer-quest — POST { action: 'accept' | 'claim', playerName, questId? }
@@ -75,6 +76,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ ok: false, reason: 'invalid-wanderer' });
         }
         const sector = Math.max(1, Math.min(MAX_WILD_SECTOR, Math.floor(Number(body.sector ?? 0)) || 0));
+        // A local hand-in only. Presence, the durable seal, objective check and
+        // single-use receipt below are the same ones used at an emissary.
+        if (wandererId === ROAD_CLERK.id && (action !== 'claim' || body.sector !== ROAD_CLERK.sector)) {
+            return res.status(200).json({ ok: false, reason: 'invalid-wanderer' });
+        }
 
         const identity = await authedPlayerOrAdmin(req, playerName);
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });

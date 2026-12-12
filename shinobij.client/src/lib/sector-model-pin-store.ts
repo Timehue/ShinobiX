@@ -1,6 +1,7 @@
 /** Load roster metadata separately from executable game code. */
 export function createSectorModelPinStore(portraits: readonly (string | null)[], read: () => Promise<unknown>) {
     const revisions: Record<string,string> = Object.create(null);
+    const residentAssets: Record<string,string> = Object.create(null);
     const portraitModels = new Map<string,string>();
     const listeners = new Set<() => void>();
     let pending: Promise<void> | undefined;
@@ -13,16 +14,24 @@ export function createSectorModelPinStore(portraits: readonly (string | null)[],
             const rows = value as unknown[];
             const seen = new Set<string>();
             for (const row of rows) {
-                if (!Array.isArray(row) || !(row.length === 2 || (row.length === 3 && typeof row[2] === "string" &&
-                    /^\/(?!\/)[\w./-]+\.webp$/.test(row[2]) && !row[2].includes('..'))) || typeof row[0] !== "string" ||
+                if (!Array.isArray(row) || typeof row[0] !== "string" ||
                     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row[0]) || typeof row[1] !== "string" ||
                     !/^[a-f0-9]{64}$/.test(row[1]) || seen.has(row[0])) throw new Error("Invalid model registry");
+                const valid = row[0].startsWith("cinderhold-")
+                    ? row.length === 3 && typeof row[2] === "string" && /^[a-f0-9]{32}$/.test(row[2])
+                    : row.length === 2 || (row.length === 3 && typeof row[2] === "string" &&
+                        /^\/(?!\/)[\w./-]+\.webp$/.test(row[2]) && !row[2].includes('..'));
+                if (!valid) throw new Error("Invalid model registry");
                 seen.add(row[0]);
             }
             rows.forEach((value, index) => {
-                const [slug, revision, publicPortrait] = value as [string,string,string?];
+                const [slug, revision, source] = value as [string,string,string?];
                 revisions[slug] = revision;
-                const portrait = publicPortrait ?? portraits[index];
+                if (slug.startsWith("cinderhold-")) {
+                    residentAssets[slug] = source!;
+                    return;
+                }
+                const portrait = source ?? portraits[index];
                 if (portrait) portraitModels.set(portrait, slug);
             });
             ready = 1;
@@ -40,5 +49,5 @@ export function createSectorModelPinStore(portraits: readonly (string | null)[],
         attempt();
         return () => { active = false; clearTimeout(retry); listeners.delete(listener); };
     }
-    return {revisions, portraitModels, loadPins, subscribe, snapshot:() => ready};
+    return {revisions, residentAssets, portraitModels, loadPins, subscribe, snapshot:() => ready};
 }

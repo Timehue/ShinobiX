@@ -4,6 +4,6 @@
 .npc-quest-marker[data-tier=event]{--f:#a66bff}
 .npc-quest-marker[data-tier=boss]{--f:#e5483f}
 .npc-quest-marker[data-tier=side]{--f:#3cc4b4;--i:#04201c}
-.sector-wanderer-figure>.npc-quest-marker{top:calc(-16% - var(--label-lane,0)*1.95em - 2em)}
-.has-sector-model>.npc-quest-marker{top:calc(100% - var(--sector-model-height) - 3.75em - var(--label-lane,0)*1.95em)}
+/* The name and its mark travel together when crowded labels change lanes. */
+.sector-wanderer-label>.npc-quest-marker{position:static;display:inline-grid;vertical-align:middle;transform:none;font-size:.78rem;width:1.32em;height:1.32em;border-width:1px;margin:0 .28em 0 -.36em}
 .coast-site>.npc-quest-marker{top:-1.4em}

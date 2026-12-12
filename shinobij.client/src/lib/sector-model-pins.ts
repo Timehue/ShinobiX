@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { revisions, portraitModels, subscribe, snapshot } from "virtual:sector-model-pins";
+import { revisions, residentAssets, portraitModels, subscribe, snapshot } from "virtual:sector-model-pins";
 
 export function useSectorModelPins() {
     useSyncExternalStore(subscribe, snapshot, snapshot);
-    return {revisions, portraitModels};
+    return {revisions, residentAssets, portraitModels};
 }

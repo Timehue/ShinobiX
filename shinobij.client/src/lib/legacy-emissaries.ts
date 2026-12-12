@@ -15,9 +15,9 @@
 import type { WandererQuestMetric } from "./wanderers";
 import type { Wanderer } from "./wanderers";
 import { wandererLevelFor, wandererHash32 as hash32, mulberry32 } from "./wanderers";
-import { clearOfSectorResidents } from "./wanderer-placement";
-import { FESTIVAL_SECTOR } from "../../../shared/sector-geo";
-import {frontierEmissaryHomeTile} from './frontier-emissary-placement';
+import { sectorWandererHomeTile } from "./wanderer-placement";
+
+
 
 export type EmissarySlug =
     | "storm-caller-ryn" | "veil-mother-suzu" | "iron-pilgrim-daigo" | "blade-keeper-hana"
@@ -210,14 +210,11 @@ export const EMISSARY_WANDERER_PREFIX = "legacy-emissary-";
 /** Minimum level before emissaries start appearing (the pre-Sage hint arc). */
 export const EMISSARY_MIN_LEVEL = 40;
 
-const GRID = 12;
-const SECTOR_COUNT = 60;
-/** Fraction of 6h windows in which the player's emissary is out roaming. */
 const EMISSARY_SPAWN_CHANCE = 0.55;
-/** Pre-acceptance: chance the roaming harbinger crosses a given sector the
- *  player enters (per 6h window). Before the 2026-07 balance pass they hid in
- *  ONE unhinted sector of 59 — effectively never met organically. */
-const EMISSARY_ROAM_SECTOR_CHANCE = 0.07;
+const teachingPosts: Record<EmissarySlug, number> = {
+    'storm-caller-ryn': 4, 'veil-mother-suzu': 23, 'iron-pilgrim-daigo': 40, 'blade-keeper-hana': 29,
+    'duel-broker-kesshi': 46, 'hollow-warden': 56, 'lantern-warden-mei': 64, 'mapless-ojii': 25,
+};
 
 export interface EmissarySpawn {
     def: EmissaryDef;
@@ -225,22 +222,7 @@ export interface EmissarySpawn {
     wanderer: Wanderer;
 }
 
-/**
- * Where (and whether) an emissary roams in this 6h window. Deterministic from
- * (dayBucket) and, for the roaming harbinger, (sector, dayBucket) — NOT from the
- * player: `playerName` only decides eligibility (an empty name = no account), so
- * two players in the same sector always see the same emissary. No server
- * round-trip, no flicker — the same pattern as the natural wanderer roster.
- *
- * Post-acceptance the player's own category emissary walks a FIXED sector for
- * the window (the Legacy panel's "last seen in…" hint points there, so it must
- * stay deterministic per window). Pre-acceptance (level 40+) the eight take
- * turns as a ROAMING harbinger instead: with no hint pointing at them, a fixed
- * 1-of-59 sector meant players never met one — now the window's emissary
- * occasionally crosses whatever sector the player enters (`currentSector` +
- * a per-sector presence gate), which is what the rumor promises: "find the
- * right one and it finds you back."
- */
+/** The world window selects the teacher on duty. Their teaching post stays fixed. */
 export function rollEmissarySpawn(
     playerName: string,
     level: number,
@@ -259,31 +241,10 @@ export function rollEmissarySpawn(
     const randomDef = EMISSARY_DEFS[Math.floor(rng() * EMISSARY_DEFS.length)];
     const categoryDef = emissaryForCategory(legacyCategory);
     const def = categoryDef ?? randomDef;
-    let sector = 1 + Math.floor(rng() * (SECTOR_COUNT - 1)); // 1..59 (always drawn: rng parity)
-    if (sector === FESTIVAL_SECTOR) sector = FESTIVAL_SECTOR + 1;
-    if (!categoryDef) {
-        // Pre-acceptance roaming branch — only meaningful on the world map,
-        // where the caller supplies the sector being viewed.
-        if (currentSector == null || currentSector < 1 || currentSector === FESTIVAL_SECTOR) return null;
-        const gate = mulberry32(hash32(`emissary-roam#${def.slug}#${currentSector}#${dayBucket}`))();
-        if (gate > EMISSARY_ROAM_SECTOR_CHANCE) return null;
-        sector = currentSector;
-    }
-
-    const col = 2 + Math.floor(rng() * 8);
-    const row = 2 + Math.floor(rng() * 8);
-    const id = `${EMISSARY_WANDERER_PREFIX}${def.slug}`;
-    // The rolled tile can be a resident's rest stop; step off it, the way every
-    // other story and service character does. The Hollow Road's painted gear
-    // is cleared first, so the resident check starts from a tile that leaves it.
-    const home = clearOfSectorResidents(id, sector, frontierEmissaryHomeTile(sector, id, row * GRID + col));
-    const waypoints = [home];
-    for (let i = 0; i < 2; i++) {
-        const nc = Math.max(1, Math.min(10, col + (Math.floor(rng() * 5) - 2)));
-        const nr = Math.max(1, Math.min(10, row + (Math.floor(rng() * 5) - 2)));
-        waypoints.push(nr * GRID + nc);
-    }
-
+    const sector = teachingPosts[def.slug];
+    if (!categoryDef && currentSector != null && currentSector !== sector) return null;
+    const id = EMISSARY_WANDERER_PREFIX + def.slug;
+    const home = sectorWandererHomeTile(id, sector);
     return {
         def,
         sector,

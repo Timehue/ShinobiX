@@ -28,6 +28,7 @@ import { insideVillageWall } from '../../../shared/village-wall-outline';
 type SectorViewProps = Pick<WorldSectorCanvasProps, 'sector' | 'playerName' | 'playerTile' | 'playerAvatarImage' | 'playerModel' | 'starterWorldModel' | 'suspended' | 'paused' | 'onWorldAuthority' | 'worldMovementBlocked' | 'biome' | 'showLivePeers' | 'sharedImages' | 'sleeperPeers'> & Partial<WorldSectorCanvasProps> & {
     children?: import('react').ReactNode;
     inspectTile?: (tile: number) => void;
+    onWalkReady?: () => void;
     /** Crops of the sector painting, in fractions of its width. Feet are measured from its top. */
     foreground?: readonly import('../../../shared/coast-world-rules').CoastForegroundCrop[];
     space?: import('../../../shared/continuous-world-space').VersionedWorldSpace;
@@ -116,6 +117,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
         return () => { alive = false; abort.abort(); engine.current?.dispose(); engine.current = null; };
     }, [name, retry, onRunWindow, space, runningUntilRef, lastRunResponseRef]);
     useEffect(() => { void engine.current?.externalSector(props.sector); }, [props.sector, props.suspended]);
+    // Issue the last leg only after the controller has adopted the destination.
+    useEffect(() => { if (ready) latest.current.onWalkReady?.(); }, [ready, props.sector]);
     // Stable across renders (reads the engine ref at click time), so the memoized grid below can bail.
     const go = useCallback((sector: number, tile: number) => { engine.current?.go(sector, tile); }, []);
     // Coast landmarks and their panel actions both send walks to the mounted controller.

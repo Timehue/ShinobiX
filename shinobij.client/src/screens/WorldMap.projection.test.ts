@@ -225,14 +225,14 @@ test("WorldMap keeps one exhaustive early chest flow and no unreachable overview
     assert.equal(worldMapSource.split(chestRevealBranch).length - 1, 1);
     assertOrdered(worldMapSource, [chestVnBranch, chestRevealBranch, travelingBranch], "early chest returns before travel");
 
-    const overviewStart = worldMapSource.indexOf("{wmZoom.active ? (");
+    const overviewStart = worldMapSource.indexOf('<div className="card world-atlas-card">');
     assert.ok(overviewStart > worldMapSource.indexOf(travelingBranch), "final overview must follow the traveling return");
     const finalOverview = worldMapSource.slice(overviewStart);
     assert.doesNotMatch(finalOverview, /\bactiveChest\b/u);
 });
 
 test("world overview keeps live charting before sector markers without retired drawing layers", () => {
-    const overviewStart = worldMapSource.indexOf("{wmZoom.active ? (");
+    const overviewStart = worldMapSource.indexOf('<div className="card world-atlas-card">');
     assert.ok(overviewStart >= 0, "missing final world overview");
     const finalOverview = worldMapSource.slice(overviewStart);
 

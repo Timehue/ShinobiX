@@ -66,7 +66,7 @@ export const QUEST_BOOK: Record<string, QuestBookEntry> = {
                     { key: "cleanse", label: "Quiet the seals first", blurb: "Disable the alarm seals before carrying the clapper. The Bell-Wraith will be weaker; this choice adds no extra Fate Shard.", standing: "bell-cleansed" },
                 ] } },
             { key: "carry",  text: "Use Explore 4 times within 30 minutes to carry the clapper to safety. If time runs out, this stage starts over.", metric: "totalTilesExplored", count: 4,
-                timer: { durationMs: 30 * 60 * 1000, failResetToStage: 2 } },
+                timer: { durationMs: 1_800_000, failResetToStage: 2 } }, // 30 minutes
             { key: "wraith", text: "Defeat the Bell-Wraith using this quest's Fight button to stop the temple guardian.", metric: "totalAiKills", count: 1, bossId: "bell-wraith" },
         ],
     },

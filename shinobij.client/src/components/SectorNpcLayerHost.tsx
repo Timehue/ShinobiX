@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { NpcCast } from "./NpcCast";
 import { SectorNpcLayer } from "../lib/sector-npc-layer";
 import "./sector-npc-layer.css";
 
@@ -11,6 +12,6 @@ export function SectorNpcLayerHost({ children }: { children: ReactNode }) {
     const [layer, setLayer] = useState<HTMLDivElement | null>(null);
     return <>
         <div className="sector-npc-layer" ref={setLayer} />
-        <SectorNpcLayer.Provider value={layer}>{children}</SectorNpcLayer.Provider>
+        <SectorNpcLayer.Provider value={layer}><NpcCast>{children}</NpcCast></SectorNpcLayer.Provider>
     </>;
 }

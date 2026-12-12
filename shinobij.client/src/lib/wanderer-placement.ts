@@ -23,13 +23,22 @@ export function sectorStrideTile(id: string, sector: number): number {
     return row * 12 + col;
 }
 
+// Authored post keys are finite. Cache their terrain searches across atlas and sector renders.
+const postTiles = new Map<string, number>();
+
 /** Where a story or service character stands: its stride tile, moved off the
  *  sector's residents when it would stand on or beside one. `walkerId` is the
  *  wanderer id its loiter walk follows, when that differs from the placement key. */
 export function sectorWandererHomeTile(id: string, sector: number, walkerId = id): number {
+    const key = sector + "/" + id + "/" + walkerId;
+    const cached = postTiles.get(key);
+    if (cached !== undefined) return cached;
     // The open verge below the Waymarker shelter clears the pack inspector and both cedar crowns.
     const preferred = sector === 55 && id === 'story-road-border-smoke' ? 111 : sectorStrideTile(id, sector);
-    return clearOfSectorResidents(walkerId, sector, preferred);
+    const tile = clearOfSectorResidents(walkerId, sector, preferred);
+    if (postTiles.size >= 512) postTiles.clear();
+    postTiles.set(key, tile);
+    return tile;
 }
 
 const tileGap = (a: number, b: number) =>

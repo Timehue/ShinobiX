@@ -11,10 +11,9 @@
  * named characters who are met in the same sector, and never by two keepers
  * (shared/coast-cast.test.ts).
  *
- * Only generic models are recast: wanderer archetypes, patrols and bandits.
- * Story characters, the Cinderhold NPCs and the First Pact cast are never
- * reused, because players know those faces by name. The one exception is the
- * Wandering Sage, who appears as himself.
+ * The quest cast uses generic models. The Sage appears as himself.
+ * Only the five faction leaders in api/quests/_coast-leaders.ts have
+ * explicit Cinderhold costume bindings. Their Coast identities are separate.
  *
  * Names settled 2026-11-20 (the owner asked for them to be decided for the
  * game and its players). Each is a plain word for the character's work or

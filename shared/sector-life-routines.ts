@@ -11,7 +11,8 @@ import {festivalCrewActors} from './sector-festival-work.js';
 export const LIFE_TRAINING_LINES={practice:"We step forward and back together, then return to our road posts.",approach:"I'm heading to the practice patch. Leave us room for the steps."} as const;
 export const LIFE_ROAD_CREWS:Readonly<Record<number,{names:readonly[string,string];roles:readonly[LifeActor['art'],LifeActor['art']];jobs:readonly[string,string];lines:readonly[string,string];meeting:readonly[number,number];handover?:{activity:string;lines:readonly[string,string]};clearance?:readonly number[];training?:readonly[number,number];night?:boolean;pavedOnly?:boolean}>>={
     2:{names:['Dock Runner Yori','Dock Runner Hana'],roles:['courier','courier'],jobs:['Watching the incoming dock road','Checking the outgoing dock road'],lines:["I'm watching for people coming down to the docks.","I check the outgoing road before the next dock run."],meeting:[54,42],pavedOnly:true},
-    9:{names:['Scout Riku','Pathfinder Aya'],roles:['forager','forager'],jobs:['Watching the forest approach','Checking the outward path'],lines:["I watch this approach while Aya checks the other path.","Riku and I meet to compare the paths before the next round."],meeting:[130,131],training:[118,119]},
+    // The eastern bend leaves the courier’s post and the lower maple clear.
+    9:{names:['Scout Riku','Pathfinder Aya'],roles:['forager','forager'],jobs:['Watching the forest approach','Checking the outward path'],lines:["I watch this approach while Aya checks the other path.","Riku and I meet to compare the paths before the next round."],meeting:[106,107],training:[118,119]},
     24:{names:['Keeper Yui','Keeper Sho'],roles:['caretaker','caretaker'],jobs:['Walking the evening round','Watching the other crossing'],lines:["Sho and I check opposite approaches, then meet to compare what we've seen.","I meet Yui between rounds. It's easier to miss a turn after dark."],meeting:[77,78],night:true},
     31:{names:['Trail Watch Emi','Trail Watch Ryo'],roles:['guard','guard'],jobs:['Watching the snow approach','Checking the outward snow path'],lines:["I come back to the brazier between road checks.","Emi and I compare the paths before we go back out."],meeting:[125,126],clearance:[101,102,113,114],handover:{activity:'Warming up between road rounds',lines:["I'm warming up by the brazier and comparing the snow paths with Trail Watch Ryo.","I'm warming up by the brazier and comparing the snow paths with Trail Watch Emi."]}},
     42:{names:['Field Runner Suzu','Road Courier Kota'],roles:['forager','courier'],jobs:['Watching the field road','Checking the eastern road'],lines:["I tend the ground beside the road between crossing checks.","I check the southern road, then return to the eastern road between our handovers."],meeting:[124,125]},
@@ -54,6 +55,16 @@ function crewRoute(sector:number,posts:readonly[number,number],occupied:readonly
     const result={paths,meetingAt,trainingAt,leavingAt,period,drills};routeCache.set(key,result);return result;
 }
 
+// A passing player can hear what this stop is for without opening Talk.
+const roadCalls: Readonly<Record<number, readonly [string, string]>> = {
+    2: ["Cargo for the piers?", "Mind the mooring line."],
+    9: ["Grove? Take the shrine road.", "Those are Kuro’s tracks."],
+    24: ["Keep the lanterns lit.", "I’ll check the crossing."],
+    31: ["Stay in our tracks.", "Ice on the bend."],
+    46: ["Keep the gate clear.", "City traffic this way."],
+    50: ["Decks at the Record House.", "Errands at the Record House."],
+};
+
 export function roadCrewActors(sector:number,now:number,weather:string,posts:readonly[number,number],occupied:readonly number[]):LifeActor[] {
     const crew=LIFE_ROAD_CREWS[sector],night=isWorldNight(now);
     if(!crew||night!==!!crew.night)return [];
@@ -82,13 +93,14 @@ export function roadCrewActors(sector:number,now:number,weather:string,posts:rea
             {at:60_000,...walking},
             {at:60_000+travel,activity:'Waiting for the other worker',line:`I'm waiting for ${crew.names[1-index]} to finish the other approach.`},
             {at:meetingAt,activity:crew.handover?.activity??'Exchanging road news',line:crew.handover?.lines[index]??`I'm comparing the approaches with ${crew.names[1-index]}. We check different parts of the road.`,workTile:rest,approach:walking},
-            ...(drills?[{at:trainingAt,activity:'Practising footwork',line:LIFE_TRAINING_LINES.practice,workArea:{col:rest%12,row:Math.floor(drills[index]/12),columns:1,rows:2},approach:{activity:'Walking to the practice patch',line:LIFE_TRAINING_LINES.approach}}]:[]),
+            ...(drills?[{at:trainingAt,activity:'Practising footwork',line:LIFE_TRAINING_LINES.practice,workArea:{col:rest%12,row:Math.floor(Math.min(rest,drills[index])/12),columns:1,rows:2},approach:{activity:'Walking to the practice patch',line:LIFE_TRAINING_LINES.approach}}]:[]),
             {at:leavingAt,activity:'Returning to the road post',line:"I'm going back to my road post."},
             {at:leavingAt+travel,activity:crew.jobs[index],line:crew.lines[index]},
         ];
         const actor:LifeActor={id:`crew:${sector}:${index}`,name:crew.names[index],art:crew.roles[index],tile:rest,workTile:path[0],restTile:rest,
             activity:wet?'Waiting out the weather':crew.jobs[index],line:wet?"We've stopped here while the view of the road is poor.":crew.lines[index],
-            bark:!closing&&phase>=meetingAt&&phase<trainingAt?'Your turn on the road.':undefined,atRest:wet||closing,motion,phases,cyclePhases,clearance:crew.clearance,hideAt:finish,hideTile:posts[index]};
+            bark:closing?'Last round.':wet?'Watch your step.':phase>=meetingAt&&phase<trainingAt?'Your turn on the road.':roadCalls[sector]?.[index],
+            atRest:wet||closing,motion,phases,cyclePhases,clearance:crew.clearance,hideAt:finish,hideTile:posts[index]};
         const current=lifeActivityAt(actor,now);return {...actor,activity:current.activity,line:current.line};
     });
 }
