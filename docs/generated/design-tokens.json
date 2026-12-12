@@ -3939,6 +3939,10 @@
             "line": 804
           },
           {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1176
+          },
+          {
             "source": "shinobij.client/src/screens/PetShowdown.css",
             "line": 1645
           },
@@ -4048,12 +4052,68 @@
             "line": 804
           },
           {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1176
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1199
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1263
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1290
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1297
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1317
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1331
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1347
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1359
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1380
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1404
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1413
+          },
+          {
             "source": "shinobij.client/src/styles/index/39-civic-facilities.css",
             "line": 715
           },
           {
             "source": "shinobij.client/src/styles/inventory-aaa.css",
             "line": 615
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 1022
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 1115
           },
           {
             "source": "shinobij.client/src/styles/pet-skin.css",
@@ -4145,6 +4205,18 @@
           {
             "source": "shinobij.client/src/components/first-contract.css",
             "line": 262
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 950
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 965
+          },
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1105
           },
           {
             "source": "shinobij.client/src/features/clanWar/clan-shrine.css",
@@ -4744,6 +4816,10 @@
           {
             "source": "shinobij.client/src/styles/landing-home.css",
             "line": 232
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 433
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
@@ -5422,6 +5498,10 @@
         "axis": "width",
         "valuePx": 1100,
         "occurrences": [
+          {
+            "source": "shinobij.client/src/features/character-creator/character-creator.css",
+            "line": 1316
+          },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
             "line": 2289

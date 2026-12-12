@@ -327,7 +327,11 @@ const worldGroundQualityGrowthBytes = 12_229_707;
 // the build measured 718,318,935 B: 3,347,981 B over. That plus 512 KiB of slack takes
 // the ceiling to 718,843,223 B.
 const seamlessWorldPaintingGrowthBytes = 3_347_981 + 512 * 1024;
-const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes;
+// 2026-12-12 INK RESTYLE (#232): owner-approved runtime art allowance. The
+// new landing, guides and creator art measured 726,164,347 B with a ceiling of
+// 718,843,223 B. Revisit this allowance with the planned UI cleanup.
+const inkRestyleArtGrowthBytes = 7 * 1024 * 1024 + 256 * 1024;
+const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
 const maxPetPortraitBytes = 16 * 1024 * 1024;
@@ -630,7 +634,9 @@ const unexpectedPetFile = clientRelativeFiles.find((file) =>
 if (unexpectedPetFile) fail(`client dist copied an unselected pet asset: ${unexpectedPetFile}`);
 console.log(`[verify:dist] Pets: ${expectedPetFiles.size} runtime files match exact certified delivery bytes.`);
 const clientIndex = readFileSync(join(clientDist, 'index.html'), 'utf8');
-const referencedClientAssets = [...clientIndex.matchAll(/(?:src|href)=["']\/([^"']+)["']/g)].map((match) => match[1]);
+// A local asset URL may have a cache key or fragment; only its path exists on disk.
+const referencedClientAssets = [...clientIndex.matchAll(/(?:src|href)=["']\/([^"']+)["']/g)]
+    .map((match) => match[1].split(/[?#]/u, 1)[0]);
 const missingReferencedClientAsset = referencedClientAssets.find((file) => !clientRelativeFileSet.has(file));
 if (missingReferencedClientAsset) fail(`client index references a missing built asset: ${missingReferencedClientAsset}`);
 /*

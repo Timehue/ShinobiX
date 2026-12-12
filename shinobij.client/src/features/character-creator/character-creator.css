@@ -603,8 +603,8 @@
     text-underline-offset: 2px;
 }
 
-.cc-legal-consent a:hover {
-    color: #f3e7c6;
+@media (hover: hover) {
+    .cc-legal-consent a:hover { color: #f3e7c6; }
 }
 
 .cc-actions {
@@ -1338,7 +1338,7 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 .cc-scene + .cc-review-list div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 132px; padding: 16px 14px; border: 1px solid rgba(209, 167, 88, 0.3); background: linear-gradient(180deg, rgba(14, 13, 13, 0.2) 0%, rgba(14, 13, 13, 0.55) 45%, rgba(14, 13, 13, 0.94) 100%), var(--cc-fact-art) center 35% / cover no-repeat #161514; overflow: hidden; transition: border-color 0.3s; }
 .cc-scene + .cc-review-list div.is-portrait { background-position: center, center 18%; }
 .cc-scene + .cc-review-list div:first-child { border-left: 1px solid rgba(209, 167, 88, 0.3); }
-.cc-scene + .cc-review-list div:hover { border-color: rgba(209, 167, 88, 0.7); }
+@media (hover: hover) { .cc-scene + .cc-review-list div:hover { border-color: rgba(209, 167, 88, 0.7); } }
 .cc-scene + .cc-review-list div::before { display: none; }
 .cc-scene + .cc-review-list dt { text-shadow: 0 1px 6px #000; }
 .cc-scene + .cc-review-list dd { text-shadow: 0 1px 8px #000; }
@@ -1350,7 +1350,7 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 /* The record is written in ink on one strip of parchment. */
 .cc-scene + .cc-review-list { gap: 0; margin-top: 14px; padding: 6px 10px; background: none; border: solid transparent; border-width: 16px 22px; border-image: url("/creator/parchment.webp?v=20261211") 34 46 fill / 16px 22px / 4px 6px stretch; }
 .cc-scene + .cc-review-list div, .cc-scene + .cc-review-list div:first-child { min-height: 0; padding: 12px 14px 14px; border: 0 !important; background: none; justify-content: center; position: relative; }
-.cc-scene + .cc-review-list div:hover { border-color: transparent; }
+@media (hover: hover) { .cc-scene + .cc-review-list div:hover { border-color: transparent; } }
 /* A dry-brush ink stroke between entries. */
 .cc-scene + .cc-review-list div + div::before { content: ""; display: block; position: absolute; left: 0; top: 14%; width: 2px; height: 72%; rotate: none; translate: none; background: linear-gradient(180deg, rgba(28, 23, 18, 0), rgba(28, 23, 18, 0.7) 18%, rgba(28, 23, 18, 0.45) 60%, rgba(28, 23, 18, 0.75) 82%, rgba(28, 23, 18, 0)); border-radius: 2px; }
 .cc-scene + .cc-review-list dt { color: #8c2f22; text-shadow: none; font-weight: 700; }
