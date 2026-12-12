@@ -5,7 +5,9 @@ import { CHRONICLE_EFFECT_IMPACT_MS, ChronicleBeatQueue, chronicleBeatDuration, 
 import { playChronicleSfx } from "../lib/chronicle-sfx";
 import { ChronicleCardView } from "./ChronicleCardView";
 
-type Point = { x: number; y: number; width: number; height: number };
+/** `figure`: the zone shows a standing Monster figure, which the effect's
+ *  marks must not paint across. */
+type Point = { x: number; y: number; width: number; height: number; figure: boolean };
 type Target = Point & ChronicleEffectTarget;
 type Playing = { beat: ChronicleBeat; source?: Point; targets: Target[]; remaining: number; calloutRight: boolean; phase: "reveal" | "impact" | "settle" };
 type Active = { beat: ChronicleBeat; start: number; until: number; impacted: boolean; settled: boolean };
@@ -36,9 +38,11 @@ export function ChronicleResolutionDirector({ events, cards, viewer, names, zone
       const bounds = mat.current?.parentElement?.getBoundingClientRect();
       const point = (side: "p1" | "p2" | undefined, row: string, index?: number | null): Point | undefined => {
         if (!bounds || !side || index == null) return;
-        const rect = zones.current.get(`${side === viewer ? "me" : "foe"}-${row}-${index}`)?.getBoundingClientRect();
-        if (!rect) return;
-        return { x: rect.left + rect.width / 2 - bounds.left, y: rect.top + rect.height / 2 - bounds.top, width: rect.width, height: rect.height };
+        const zone = zones.current.get(`${side === viewer ? "me" : "foe"}-${row}-${index}`);
+        const rect = zone?.getBoundingClientRect();
+        if (!zone || !rect) return;
+        return { x: rect.left + rect.width / 2 - bounds.left, y: rect.top + rect.height / 2 - bounds.top, width: rect.width, height: rect.height,
+          figure: Boolean(zone.querySelector(".chronicle-figure-wrap.loaded")) };
       };
       const event = beat.event;
       const source = point(event.actor ?? event.side, event.kind.startsWith("trap-") || (event.kind === "card-destroyed" && beat.card?.cardClass !== "monster") ? "backrow" : "monster", event.sourceZoneIndex);
@@ -117,8 +121,8 @@ export function ChronicleResolutionDirector({ events, cards, viewer, names, zone
   const pointStyle = (point: Point) => ({ left: point.x, top: point.y, "--target-w": `${point.width}px`, "--target-h": `${point.height}px` } as CSSProperties);
   return createPortal(<div className={`chronicle-effect-stage ${beat.tone} ${beat.motif}${playing.calloutRight ? " callout-right" : ""}`} key={beat.id} data-beat={beat.id} data-phase={phase}>
     <div className="chronicle-effect-paths" aria-hidden="true">
-      {source ? <span className="chronicle-effect-source" style={pointStyle(source)}><i /></span> : null}
-      {phase !== "reveal" ? targets.map((target, index) => <span key={index} className={`chronicle-effect-target ${target.motif}`} style={pointStyle(target)}>
+      {source ? <span className={`chronicle-effect-source${source.figure ? " on-figure" : ""}`} style={pointStyle(source)}><i /></span> : null}
+      {phase !== "reveal" ? targets.map((target, index) => <span key={index} className={`chronicle-effect-target ${target.motif}${target.figure ? " on-figure" : ""}`} style={pointStyle(target)}>
         <svg className="chronicle-effect-sigil" viewBox="0 0 120 120">
           <circle className="sigil-outer" cx="60" cy="60" r="55" />
           <circle className="sigil-inner" cx="60" cy="60" r="44" />

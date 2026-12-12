@@ -1,5 +1,6 @@
 import { getChronicleCard, type ChronicleDisplayCard, type ChroniclePresentationEvent, type ChronicleProjection } from "./chronicle-duel";
 import type { ChronicleSfx } from "./chronicle-sfx";
+import { chronicleMotionTier, chronicleTierHoldMs } from "./chronicle-clash";
 
 type Side = "p1" | "p2";
 export type ChronicleBeat = {
@@ -22,7 +23,10 @@ export const CHRONICLE_EFFECT_IMPACT_MS = 360;
 export function chronicleBeatDuration(event: ChroniclePresentationEvent): number {
   if (event.kind === "duel-ended") return 0;
   if (event.kind === "trap-activated" || event.kind === "magic-activated") return 2_200;
-  return event.kind === "attack-declared" || event.kind === "response-passed" ? 1_500 : 1_100;
+  // A 3000+ ATK Monster's entrance and blow run longer (lib/chronicle-clash).
+  const card = event.cardId && ["monster-summoned", "monster-flipped", "attack-declared"].includes(event.kind) ? getChronicleCard(event.cardId) : undefined;
+  const hold = card?.cardClass === "monster" ? chronicleTierHoldMs(chronicleMotionTier(card.attack)) : 0;
+  return hold + (event.kind === "attack-declared" || event.kind === "response-passed" ? 1_500 : 1_100);
 }
 
 /** Both AI hosts wait for exactly the same beats the board will present. */
