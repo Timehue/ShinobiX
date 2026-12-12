@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { createPetMouthTracker } from "../lib/pet-mouth-anchor";
+import { PET_WARD_BASE, PET_WARD_MIN_RADIUS, petWardFit, statusAuraPlacement } from "../lib/pet-ward-fit";
 import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
@@ -89,7 +90,31 @@ const PROJECTILE_SPRITES: Record<string, string> = {
     wind: new URL("../assets/fx/projectiles-v2/wind.webp", import.meta.url).href,
     earth: new URL("../assets/fx/projectiles-v2/earth.webp", import.meta.url).href,
     lightning: new URL("../assets/fx/projectiles-v2/lightning.webp", import.meta.url).href,
+    none: new URL("../assets/fx/projectiles-v2/none.webp", import.meta.url).href,
+    shadow: new URL("../assets/fx/projectiles-v2/shadow.webp", import.meta.url).href,
+    blood: new URL("../assets/fx/projectiles-v2/blood.webp", import.meta.url).href,
 };
+
+// ─── Painted plates (gen-pet-battle-plates.mjs → assets/fx/plates/) ──────────
+// One high-resolution painting per cast/impact flipbook key. The 64px frames
+// keep their motion; the plate under them gives the burst a painted
+// silhouette at battle size. Element and material plates carry their own
+// colors (normal-blended); mechanic plates are painted pale and take the
+// caster's element tint additively, like the frames they sit under.
+const PLATE_URLS = import.meta.glob<string>("../assets/fx/plates/*.webp", { eager: true, query: "?url", import: "default" });
+const COLOR_PLATES = new Set(["fire", "water", "wind", "earth", "lightning", "none", "explosion", "ice", "poison", "blood", "burn", "magma"]);
+const plateTexCache = new Map<string, THREE.Texture | null>();
+function plateTexture(key: string): THREE.Texture | null {
+    if (plateTexCache.has(key)) return plateTexCache.get(key)!;
+    const url = PLATE_URLS[`../assets/fx/plates/${key}.webp`];
+    let t: THREE.Texture | null = null;
+    if (url) {
+        t = new THREE.TextureLoader().load(url);
+        t.colorSpace = THREE.SRGBColorSpace;
+    }
+    plateTexCache.set(key, t);
+    return t;
+}
 
 const projectileTexCache = new Map<string, THREE.Texture>();
 function projectileTexture(element: string): THREE.Texture | null {
@@ -162,16 +187,39 @@ export interface VfxSpawn {
      *  simulation atlases: additive erases their dark smoke body entirely,
      *  which is exactly what happened to the set-piece layers in round 42. */
     normalBlend?: boolean;
+    /** Draw only the painted plate for this key, not its flipbook frames. */
+    plateOnly?: boolean;
 }
 
 function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
-    const textures = useMemo(() => flipbookTextures(spawn.frames), [spawn.frames]);
+    const textures = useMemo(() => (spawn.plateOnly ? null : flipbookTextures(spawn.frames)), [spawn.frames, spawn.plateOnly]);
+    const plate = useMemo(() => plateTexture(spawn.frames), [spawn.frames]);
+    const colorPlate = COLOR_PLATES.has(spawn.frames);
+    // A per-spawn turn so repeated hits never stamp the identical painting.
+    const turn = useMemo(() => ((spawn.key * 2654435761) % 1000) / 1000 * Math.PI * 2, [spawn.key]);
     const mesh = useRef<THREE.Mesh>(null);
     const mat = useRef<THREE.MeshBasicMaterial>(null);
+    const plateMesh = useRef<THREE.Mesh>(null);
+    const plateMat = useRef<THREE.MeshBasicMaterial>(null);
     useFrame(() => {
-        if (!textures || !mesh.current || !mat.current) return;
         const t = (performance.now() - spawn.startedAt) / spawn.durationMs;
-        if (t < 0 || t >= 1) {
+        const live = t >= 0 && t < 1;
+        if (plateMesh.current && plateMat.current && plate) {
+            plateMesh.current.visible = live;
+            if (live) {
+                if (plateMat.current.map !== plate) setPetEffectTexture(plateMat.current, plate);
+                // The painting blooms out fast and keeps swelling slowly while
+                // it fades, turning a little, so it reads as an event rather
+                // than a sticker.
+                const bloom = 1 - Math.pow(1 - Math.min(1, t / 0.32), 3);
+                const s = 0.55 + bloom * 0.5 + t * 0.12;
+                plateMesh.current.scale.set(s, s, 1);
+                plateMesh.current.rotation.z = turn + t * 0.45;
+                plateMat.current.opacity = (t < 0.08 ? t / 0.08 : t > 0.55 ? Math.max(0, (1 - t) / 0.45) : 1) * (colorPlate ? 0.95 : 0.85);
+            }
+        }
+        if (!textures || !mesh.current || !mat.current) return;
+        if (!live) {
             mesh.current.visible = false;
             return;
         }
@@ -180,21 +228,39 @@ function FlipbookOnce({ spawn }: { spawn: VfxSpawn }) {
         if (mat.current.map !== frame) {
             setPetEffectTexture(mat.current, frame);
         }
-        // Ease in fast, linger, fade at the tail.
-        mat.current.opacity = t < 0.12 ? t / 0.12 : t > 0.78 ? (1 - t) / 0.22 : 1;
+        // Ease in fast, linger, fade at the tail. Over a painted plate the
+        // frames are texture, not the picture: they sit back a little.
+        mat.current.opacity = (t < 0.12 ? t / 0.12 : t > 0.78 ? (1 - t) / 0.22 : 1) * (plate ? 0.6 : 1);
     });
-    if (!textures) return null;
+    if (!textures && !plate) return null;
     return (
         <Billboard position={spawn.pos} lockX lockZ>
-            <mesh ref={mesh} visible={false}>
-                <planeGeometry args={[spawn.scale, spawn.scale * (spawn.aspect ?? 1)]} />
-                <meshBasicMaterial
-                    ref={mat}
-                    {...ADDITIVE_MATERIAL_PROPS}
-                    color={spawn.tint ?? "#ffffff"}
-                    blending={spawn.normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending}
-                />
-            </mesh>
+            {plate && (
+                // Under its own frames; over an authored technique's shader
+                // burst, which would otherwise wash the painting out. The
+                // billboard faces the lens, so local +Z lifts the painting out
+                // of the body it lands on instead of burying it inside.
+                <mesh ref={plateMesh} visible={false} renderOrder={spawn.plateOnly ? 5 : -1} position={[0, 0, spawn.scale * 0.45]}>
+                    <planeGeometry args={[spawn.scale * 1.15, spawn.scale * 1.15 * (spawn.aspect ?? 1)]} />
+                    <meshBasicMaterial
+                        ref={plateMat}
+                        {...ADDITIVE_MATERIAL_PROPS}
+                        color={colorPlate ? "#ffffff" : spawn.tint ?? "#ffffff"}
+                        blending={colorPlate ? THREE.NormalBlending : THREE.AdditiveBlending}
+                    />
+                </mesh>
+            )}
+            {textures && (
+                <mesh ref={mesh} visible={false}>
+                    <planeGeometry args={[spawn.scale, spawn.scale * (spawn.aspect ?? 1)]} />
+                    <meshBasicMaterial
+                        ref={mat}
+                        {...ADDITIVE_MATERIAL_PROPS}
+                        color={spawn.tint ?? "#ffffff"}
+                        blending={spawn.normalBlend ? THREE.NormalBlending : THREE.AdditiveBlending}
+                    />
+                </mesh>
+            )}
         </Billboard>
     );
 }
@@ -543,7 +609,7 @@ const STATUS_AURA: Record<string, { frames: string; scale: number; y: number; op
  *  than a buff purely because of insertion order. */
 const AURA_PRIORITY = ["stun", "freeze", "confuse", "protect", "shield", "movelock", "burn", "wound", "taunt", "slow", "debuff", "crush", "mark", "steadfast", "buff", "haste"];
 
-export function StatusAuraFx({ statuses }: { statuses: readonly { kind: string }[] }) {
+export function StatusAuraFx({ statuses, actorId }: { statuses: readonly { kind: string }[]; actorId?: string }) {
     // At most two auras so a debuff-stacked pet doesn't become a bonfire.
     const active = statuses
         .filter((s) => STATUS_AURA[s.kind])
@@ -555,21 +621,29 @@ export function StatusAuraFx({ statuses }: { statuses: readonly { kind: string }
     return (
         <group>
             {active.map((status, i) => status.kind === "shield" || status.kind === "protect"
-                ? <DefenseStatusAura key={status.kind} kind={status.kind} />
-                : <StatusAuraLoop key={`${status.kind}-${i}`} aura={STATUS_AURA[status.kind]} phase={i * 0.5} />)}
+                ? <DefenseStatusAura key={status.kind} kind={status.kind} actorId={actorId} />
+                : <StatusAuraLoop key={`${status.kind}-${i}`} aura={STATUS_AURA[status.kind]} phase={i * 0.5} actorId={actorId} />)}
         </group>
     );
 }
 
-function DefenseStatusAura({ kind }: { kind: "shield" | "protect" }) {
+function DefenseStatusAura({ kind, actorId }: { kind: "shield" | "protect"; actorId?: string }) {
     const color = kind === "shield" ? "#7dd3fc" : "#c4f2ff";
+    // Drawn at one size it cut big pets off; it grows to the measured body.
+    const fit = useRef<THREE.Group>(null);
+    useFrame(() => {
+        if (!fit.current) return;
+        const ward = petWardFit(actorId);
+        const wide = ward.radius / PET_WARD_MIN_RADIUS, tall = ward.height / PET_WARD_MIN_RADIUS;
+        fit.current.scale.set(wide, tall, wide);
+    });
     return (
-        <group>
-            <mesh position={[0, 0.26, 0]}>
+        <group ref={fit} position={[0, PET_WARD_BASE, 0]}>
+            <mesh>
                 <sphereGeometry args={[1.36, kind === "protect" ? 8 : 24, kind === "protect" ? 5 : 14, 0, Math.PI * 2, 0, Math.PI * 0.54]} />
                 <meshBasicMaterial color={color} wireframe={kind === "protect"} transparent opacity={kind === "protect" ? 0.48 : 0.15} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
             </mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.25, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
                 <torusGeometry args={[1.35, 0.023, 6, 48]} />
                 <meshBasicMaterial color={color} transparent opacity={0.63} depthWrite={false} toneMapped={false} />
             </mesh>
@@ -577,11 +651,18 @@ function DefenseStatusAura({ kind }: { kind: "shield" | "protect" }) {
     );
 }
 
-function StatusAuraLoop({ aura, phase }: { aura: { frames: string; scale: number; y: number; opacity: number }; phase: number }) {
+function StatusAuraLoop({ aura, phase, actorId }: { aura: { frames: string; scale: number; y: number; opacity: number }; phase: number; actorId?: string }) {
     const textures = useMemo(() => flipbookTextures(aura.frames), [aura.frames]);
     const mat = useRef<THREE.MeshBasicMaterial>(null);
+    const place = useRef<THREE.Group>(null);
     const LOOP_MS = 900;
     useFrame(() => {
+        const body = actorId ? petWardFit(actorId).body : undefined;
+        if (place.current && body) {
+            const at = statusAuraPlacement(aura, body.top, body.reach);
+            place.current.position.y = at.y;
+            place.current.scale.setScalar(at.scale / aura.scale);
+        }
         if (!textures || !mat.current) return;
         const t = ((performance.now() / LOOP_MS + phase) % 1);
         const frame = textures[Math.floor(t * textures.length) % textures.length];
@@ -591,16 +672,18 @@ function StatusAuraLoop({ aura, phase }: { aura: { frames: string; scale: number
     });
     if (!textures) return null;
     return (
-        <Billboard position={[0, aura.y, 0]} lockX lockZ>
-            <mesh>
-                <planeGeometry args={[aura.scale, aura.scale]} />
-                <meshBasicMaterial
-                    ref={mat}
-                    {...ADDITIVE_MATERIAL_PROPS}
-                    opacity={aura.opacity}
-                />
-            </mesh>
-        </Billboard>
+        <group ref={place} position={[0, aura.y, 0]}>
+            <Billboard lockX lockZ>
+                <mesh>
+                    <planeGeometry args={[aura.scale, aura.scale]} />
+                    <meshBasicMaterial
+                        ref={mat}
+                        {...ADDITIVE_MATERIAL_PROPS}
+                        opacity={aura.opacity}
+                    />
+                </mesh>
+            </Billboard>
+        </group>
     );
 }
 

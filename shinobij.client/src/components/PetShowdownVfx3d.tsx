@@ -34,6 +34,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Billboard } from "@react-three/drei";
 import * as THREE from "three";
 import { setPetEffectTexture } from "../lib/pet-effect-texture";
+import type { PetWardFit } from "../lib/pet-ward-fit";
 import { epicTexture, type SetPieceSpawn, type VfxBeat } from "./PetShowdownVfx";
 import { showdownAttackRhythm, showdownChargeEnvelope } from "../lib/pet-showdown-choreography";
 import { showdownBeatProgress } from "../lib/showdown-playback";
@@ -791,6 +792,8 @@ export interface KindAccentSpawn {
     startedAt: number;
     durationMs: number;
     reducedMotion?: boolean;
+    /** The target's measured body; defensive wards grow to hold all of it. */
+    ward?: PetWardFit;
 }
 
 function accentT(spawn: KindAccentSpawn) {
@@ -1201,6 +1204,12 @@ function AccentDefense({ spawn, family }: { spawn: KindAccentSpawn; family: Move
     const root = useRef<THREE.Group>(null);
     const panels = useRef<Array<THREE.Group | null>>([]);
     const count = family === 20 ? 1 : family === 21 ? 3 : 6;
+    // Drawn at one size these cut big pets off; they grow to the target's body
+    // (never below the classic size, so small pets look as they did).
+    const top = spawn.ward ? spawn.ward.base + spawn.ward.height : 0;
+    const wide = Math.max(1, (spawn.ward?.radius ?? 0) / 1.3);
+    const tall = Math.max(1, (top - .45) / 1.3);
+    const whole = Math.max(wide, top / 1.75);
     useFrame(() => {
         const t = pieceT(spawn), open = spawn.reducedMotion ? 1 : Math.min(1, Math.max(0, t) * 5);
         if (!root.current) return;
@@ -1209,11 +1218,13 @@ function AccentDefense({ spawn, family }: { spawn: KindAccentSpawn; family: Move
         panels.current.forEach((panel, i) => {
             if (!panel) return;
             const angle = i * Math.PI / 3 + Math.atan2(spawn.dirX, spawn.dirZ);
-            panel.position.set(family === 26 ? Math.sin(angle) * 1.15 : family === 21 ? (i - 1) * .95 : 0,
-                family === 20 ? .45 : family === 21 ? 1.05 + (i === 1 ? .38 : 0) : .85,
-                family === 26 ? Math.cos(angle) * 1.15 : 0);
+            panel.position.set(family === 26 ? Math.sin(angle) * 1.15 * wide : family === 21 ? (i - 1) * .95 * whole : 0,
+                family === 20 ? .45 : family === 21 ? (1.05 + (i === 1 ? .38 : 0)) * whole : .85 * Math.max(1, top / 1.75),
+                family === 26 ? Math.cos(angle) * 1.15 * wide : 0);
             panel.rotation.set(family === 20 ? 0 : .1, family === 26 ? angle : Math.atan2(spawn.dirX, spawn.dirZ) + (i - 1) * .35, 0);
-            panel.scale.setScalar(.7 + open * .3);
+            const s = .7 + open * .3;
+            if (family === 20) panel.scale.set(s * wide, s * tall, s * wide);
+            else panel.scale.setScalar(s * (family === 21 ? whole : Math.max(1, top / 1.75)));
             panel.traverse(object => { if (object instanceof THREE.Mesh) (object.material as THREE.MeshBasicMaterial).opacity = fade * (object.userData.outline ? .65 : .13); });
         });
     });

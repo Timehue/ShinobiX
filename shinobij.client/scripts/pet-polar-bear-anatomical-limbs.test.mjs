@@ -10,6 +10,7 @@ import {repairReviewedPetSkull} from './repair-reviewed-pet-skull.mjs';
 import {repairPolarBearAnatomicalLimbs} from './lib/pet-polar-bear-anatomical-limbs.mjs';
 import {repairPolarBearAnatomicalCoordinatedActions} from './lib/pet-polar-bear-coordinated-actions.mjs';
 import {retargetFittedPetPerformances} from './lib/pet-retarget-fitted-performances.mjs';
+import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
 import {loadPetDeformationProbe,snapshotPetPose,petClipSampleTimes} from './lib/pet-deformation-probe.mjs';
 import {createIndependentFaceProbe} from '../src/pet-independent-face-probe.ts';
 import {createCharacterRig,readCharacterTake,finishCharacterTake} from './lib/pet-character-motion.mjs';
@@ -79,7 +80,8 @@ test('Polar Bear three-stage recipe exactly reproduces the reviewed candidate an
 });
 
 test('Polar Bear shipping source reproduces the anatomical stages and restored original limb performances',async()=>{
- const shipping=await readFile(new URL('../public/pet-models/roster/legendary-13.glb',import.meta.url));
+ // The shipped file carries the move takes after the reviewed bank.
+ const shipping=stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/legendary-13.glb',import.meta.url)));
  assert.equal(createHash('sha256').update(final.bytes).digest('hex'),expectedSha);
  const restored=await retargetFittedPetPerformances(final.bytes,{expectedSha256:expectedSha});
  assert.equal(restored.report.sha256,'ace7249f33d8223b8d87fb1b0abedf60e6be96ffca1fd33495826e701a54939d');

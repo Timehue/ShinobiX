@@ -497,6 +497,20 @@ async function mockSubmitTurn(commands: ShowdownCommand[]): Promise<ShowdownTurn
             });
             continue;
         }
+        // Mirror the engine's SELF_KINDS: a ward or a self-buff lands on the
+        // caster and deals nothing. The mock used to throw every one of them at
+        // the foe as a hit, so Iron Brace drew its ward on the enemy it "struck".
+        if (peeked && c.kind !== "super" && ["buff", "haste", "move", "shield", "barrier", "absorb"].includes(peeked.kind)) {
+            const staminaAfterS = spendStamina(actor.id, peeked.cost);
+            const stored = peeked.kind === "barrier" || peeked.kind === "absorb" ? "shield" : peeked.kind === "move" ? "haste" : peeked.kind;
+            events.push({
+                t: "action", actorId: actor.id, actorSide: "player", moveName: peeked.name,
+                moveKind: peeked.kind, element: peeked.element ?? actor.element ?? "None", delivery: "self", weight: "light", super: false,
+                targets: [{ id: actor.id, damage: 0, heal: 0, effectiveness: "neutral", guarded: false, ko: false, applied: stored }],
+                staminaAfter: staminaAfterS, meterAfter: world.meter.get(actor.id) ?? 0, overexerted: false,
+            });
+            continue;
+        }
         if (!target) break;
         const kit = mockKit(actor);
         const superCast = c.kind === "super";

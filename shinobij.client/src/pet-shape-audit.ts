@@ -87,7 +87,34 @@ const api = {
         focus=swept.getCenter(new THREE.Vector3());radius=Math.max(...swept.getSize(new THREE.Vector3()).toArray())*.66;
         return { clips: clips.map(c => ({ name: c.name, duration: c.duration })), vertices: points.length, sha256,normalizedSize:size.clone().multiplyScalar(2 / Math.max(size.x,size.y,size.z)).toArray() };
     },
-    region(config: { y: number[]; z?: number[]; x?: number[]; cameraPadding?: number; bounds?: number[]; union?: {y:number[];z?:number[];x?:number[]}[]; exclude?:number[][] }) {
+    /** Paint each vertex by its dominant skin bone (`colors` maps bone name →
+     * CSS colour; other bones grey) or, with `boxes`, paint vertices whose
+     * normalized bind position lies in a box. Review-only: the material is
+     * swapped for a flat vertex-colour one. */
+    tint(colors: Record<string, string>, boxes: { box: number[]; color: string }[] = [], marked: { indices: number[]; color: string } | null = null) {
+        const markedSet = new Set(marked?.indices ?? []);
+        let painted = 0;
+        root?.traverse(node => { if (node instanceof THREE.SkinnedMesh) {
+            const g = node.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bind = bindPoints.get(node)!;
+            const out = new Float32Array(g.attributes.position.count * 3), c = new THREE.Color();
+            for (let v = 0; v < g.attributes.position.count; v++) {
+                let best = 0, w = -1; for (let k = 0; k < 4; k++) if (sw.getComponent(v, k) > w) { w = sw.getComponent(v, k); best = si.getComponent(v, k); }
+                const p = bind[v], hit = boxes.find(({ box: b }) => p.x >= b[0] && p.x <= b[1] && p.y >= b[2] && p.y <= b[3] && p.z >= b[4] && p.z <= b[5]);
+                c.set(markedSet.has(v) ? marked!.color : hit?.color ?? colors[node.skeleton.bones[best].name] ?? '#777'); if (markedSet.has(v) || hit || colors[node.skeleton.bones[best].name]) painted++;
+                out.set([c.r, c.g, c.b], v * 3);
+            }
+            g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+            if (marked?.color === 'hide' && g.index) {
+                // Preview a surgical removal: drop every triangle touching a marked vertex.
+                const kept: number[] = [], index = g.index.array;
+                for (let t = 0; t < index.length; t += 3) if (!markedSet.has(index[t]) && !markedSet.has(index[t + 1]) && !markedSet.has(index[t + 2])) kept.push(index[t], index[t + 1], index[t + 2]);
+                g.setIndex(kept);
+            }
+            node.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+        } });
+        return { painted };
+    },
+    region(config:{ y: number[]; z?: number[]; x?: number[]; cameraPadding?: number; bounds?: number[]; union?: {y:number[];z?:number[];x?:number[]}[]; exclude?:number[][] }) {
         mixer?.stopAllAction(); restore(); update();
         const selected: THREE.Vector3[] = [];
         regionVertices = [];
@@ -160,7 +187,12 @@ const api = {
             target=bounds.getCenter(new THREE.Vector3());extent=Math.max(...bounds.getSize(new THREE.Vector3()).toArray())*.66;
         }
         const distance = extent / Math.tan(THREE.MathUtils.degToRad(17.5)) * 1.15;
-        const direction = view === 'back' ? new THREE.Vector3(0, extent * .2, -distance)
+        // 'top' looks straight down with the head toward the top of the frame;
+        // it is the clearest read of how many tails/limbs actually leave the body.
+        if (view === 'top') camera.up.set(0, 0, -1); else camera.up.set(0, 1, 0);
+        const direction = view === 'top' ? new THREE.Vector3(0, distance, 0.0001)
+            : view === 'rear-three-quarter' ? new THREE.Vector3(distance * .707, extent * .35, -distance * .707)
+            : view === 'back' ? new THREE.Vector3(0, extent * .2, -distance)
             : view === 'other-side' || view === 'head-other-side' ? new THREE.Vector3(-distance, extent * .2, 0)
                 : view === 'three-quarter' ? new THREE.Vector3(distance * .707, extent * .2, distance * .707)
                     : view.endsWith('side') ? new THREE.Vector3(distance, extent * .2, 0) : new THREE.Vector3(0, extent * .2, distance);

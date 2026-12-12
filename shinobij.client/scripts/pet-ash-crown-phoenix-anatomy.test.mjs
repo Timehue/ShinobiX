@@ -1,3 +1,4 @@
+import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
@@ -114,5 +115,5 @@ test('Ash Crown Phoenix source retention boundary includes every current geometr
 });
 
 test('Ash Crown Phoenix shipping source equals the reviewed anatomical recipe',async()=>{
- assert.equal(sha(await readFile(new URL('../public/pet-models/roster/mythic-10.glb',import.meta.url))),expectedSha);
+ assert.equal(sha(stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/mythic-10.glb',import.meta.url)))),expectedSha);
 });

@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { APPROVED_ROSTER_MODEL_IDS } from "./pet-3d-roster";
 import { INDIVIDUAL_PET_ANIMATION_MODEL_IDS } from "./pet-proper-animation-assets";
+import { PET_TECHNIQUE_TAKES } from "./pet-technique-pose";
 
 interface GltfPrimitive {
     attributes?: Record<string, number>;
@@ -13,6 +14,7 @@ interface GltfPrimitive {
 
 interface GltfDocument {
     animations?: Array<{ name?: string }>;
+    extras?: { techniqueTakes?: string[] };
     images?: Array<{ bufferView?: number; uri?: string }>;
     materials?: Array<{ pbrMetallicRoughness?: { baseColorTexture?: { index: number } } }>;
     meshes?: Array<{ primitives?: GltfPrimitive[] }>;
@@ -59,6 +61,7 @@ test("all approved roster models are colored, skinned, animated single-pet asset
     assert.deepEqual(modelIds, [...APPROVED_ROSTER_MODEL_IDS].sort(), "disk assets and the approval list must match");
     assert.deepEqual(Object.keys(manifest.entries).sort(), modelIds, "manifest and production assets must match");
 
+    let withTakes = 0;
     for (const id of modelIds) {
         const file = readFileSync(resolve(rosterDirectory, `${id}.glb`));
         const entry = manifest.entries[id];
@@ -71,7 +74,14 @@ test("all approved roster models are colored, skinned, animated single-pet asset
         assert.equal(gltf.meshes?.length, 1, `${id}: multiple meshes can indicate an untrimmed reconstruction`);
         assert.equal(gltf.nodes?.filter((node) => Number.isInteger(node.mesh)).length, 1, `${id}: model must contain one visible pet mesh`);
         assert.equal(gltf.skins?.length, 1, `${id}: model is missing its production skeleton`);
-        const expectedClips = INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(id) ? CORE_CLIPS : IDENTITY_CLIPS;
+        // Move takes (scripts/author-pet-technique-takes.mjs) ride on top of the
+        // identity bank, always as the full set the renderer picks from.
+        const takes = gltf.extras?.techniqueTakes ?? [];
+        if (takes.length) {
+            assert.deepEqual(takes, [...PET_TECHNIQUE_TAKES], `${id}: move takes must be the complete set`);
+            withTakes += 1;
+        }
+        const expectedClips = [...(INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(id) ? CORE_CLIPS : IDENTITY_CLIPS), ...takes];
         assert.deepEqual(
             gltf.animations?.map((animation) => animation.name).sort(),
             [...expectedClips].sort(),
@@ -91,4 +101,6 @@ test("all approved roster models are colored, skinned, animated single-pet asset
         }
 
     }
+    // Every four-legged and two-legged roster model plays the move takes.
+    assert.ok(withTakes >= 90, `only ${withTakes} roster models carry move takes`);
 });

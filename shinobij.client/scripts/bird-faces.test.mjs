@@ -140,7 +140,8 @@ for (const [id, envelope] of Object.entries(BIRD_FACE_REPAIRS)) {
         const posed = new Map(vertices.map(vertex => [vertex, new THREE.Vector3()]));
         const bind = mesh.skeleton.bones.map(bone => ({ p: bone.position.clone(), q: bone.quaternion.clone(), s: bone.scale.clone() }));
         const mixer = new THREE.AnimationMixer(after.scene);
-        assert.equal(after.animations.length, 13);
+        // 13 reviewed clips, then the listed move takes; the face check runs on all of them.
+        assert.equal(after.animations.length, 13 + (after.parser.json.extras?.techniqueTakes?.length ?? 0));
         for (const clip of after.animations) {
             mixer.stopAllAction();
             mesh.skeleton.bones.forEach((bone, index) => { bone.position.copy(bind[index].p); bone.quaternion.copy(bind[index].q); bone.scale.copy(bind[index].s); });

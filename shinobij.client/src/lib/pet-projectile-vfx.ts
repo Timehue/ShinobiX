@@ -109,14 +109,15 @@ const SUPPORT_TINT = { core: "#dcfce7", glow: "#34d399" };
 const SUPPORT_KINDS = new Set(["heal", "shield", "barrier", "absorb", "buff", "haste"]);
 
 // Element (incl. bloodline natures) → the bundled high-resolution projectile
-// sprite. Lava rides the fireball, Iron the
-// boulder; Blood/Shadow/None have no painted sprite and keep the procedural glow.
+// sprite. Lava rides the fireball, Iron the boulder; Blood, Shadow and the
+// neutral chakra orb have their own paintings (gen-pet-battle-plates.mjs).
 const SPRITE_FOR: Record<string, string> = {
     fire: "fire", lava: "fire",
     water: "water",
     wind: "wind",
     earth: "earth", iron: "earth",
     lightning: "lightning",
+    none: "none", shadow: "shadow", blood: "blood",
 };
 
 /** Apply the arena role's DELIVERY feel on top of the element body — silhouette

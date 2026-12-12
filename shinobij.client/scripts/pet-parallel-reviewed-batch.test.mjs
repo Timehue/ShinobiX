@@ -1,3 +1,4 @@
+import {assertReviewedBattleChain} from './lib/pet-reviewed-payload.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -34,15 +35,15 @@ function sweep(model,annotation){
  for(const from of model.animations)for(const to of model.animations)if(from!==to)for(const blend of [.25,.5,.75]){
   mixer.stopAllAction();restore();for(const[clip,weight,progress]of [[from,1-blend,.75],[to,blend,.25]]){const action=mixer.clipAction(clip).reset().setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.setEffectiveWeight(weight).play();action.time=clip.duration*progress;}mixer.update(0);model.update();probe.measure(blend);blends++;
  }
- assert.equal(blends,468);mixer.stopAllAction();restore();model.update();return probe.report();
+ assert.equal(blends,3*model.animations.length*(model.animations.length-1));mixer.stopAllAction();restore();model.update();return probe.report();
 }
 for(const row of selection.selected){
  const asset=manifest.find(e=>e.sourceUrl.endsWith('/'+row.id+'.glb'));assert.ok(asset,row.id);
  const replacement=supersededIds.has(row.id)?finalReview.pets.find(p=>p.id===row.id):null;
  const replacementAtlas=replacement?finalAtlases.find(e=>e.sourceUrl.endsWith('/'+row.id+'.glb')):null;
  if(supersededIds.has(row.id)){assert.ok(replacement,row.id);assert.ok(replacementAtlas,row.id);}
- for(const[stage,path,expected]of [['source',asset.sourceUrl,replacement?.sourceSha256??row.sha256],['battle',asset.lodUrl,replacement?.battleSha256??row.lodSha256]])test(`${row.id} ${stage}: frozen independent anatomy passes all 13 clips and 468 transitions`,async()=>{
-  const model=await loadPetDeformationProbe(publicFile(path));assert.equal(model.sha256,expected);assert.equal(model.animations.length,13);
+ for(const[stage,path,expected]of [['source',asset.sourceUrl,replacement?.sourceSha256??row.sha256],['battle',asset.lodUrl,replacement?.battleSha256??row.lodSha256]])test(`${row.id} ${stage}: frozen independent anatomy passes all clips and transitions`,async()=>{
+  const model=await loadPetDeformationProbe(publicFile(path));if(stage==='source')assert.equal(model.coreSha256,expected);else assertReviewedBattleChain(row.id,model.sha256,expected);assert.equal(model.coreClipCount,13);
   if(stage==='source')assert.equal(petFaceGeometryFingerprint(model),annotations[row.id].geometrySha256);
   assert.equal(sweep(model,annotations[row.id]).failed,false,row.id+' '+stage);
  });

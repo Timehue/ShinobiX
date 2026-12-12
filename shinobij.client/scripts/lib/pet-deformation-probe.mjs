@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { encodeGlb } from '../repair-bird-faces.mjs';
+import { stripTechniqueTakes } from './pet-animation-authoring.mjs';
 
 /** CPU copy of the actual shipping skin. Only image decoding is removed. */
 export async function loadPetDeformationProbe(path) {
@@ -23,7 +24,14 @@ export async function loadPetDeformationProbeBytes(bytes) {
     gltf.scene.traverse(node => { if (node.isSkinnedMesh) meshes.push(node); });
     const update = () => { gltf.scene.updateMatrixWorld(true); meshes.forEach(mesh => mesh.skeleton.update()); };
     update();
-    return { ...gltf, meshes, json, binary: bytes.subarray(28 + length), update, sha256: createHash('sha256').update(bytes).digest('hex') };
+    // Move takes (author-pet-technique-takes.mjs) are appended after the
+    // reviewed bank. coreSha256 is the file without them, i.e. the exact bytes
+    // older recipes and receipts pinned; coreClipCount counts the bank alone.
+    const takes = json.extras?.techniqueTakes ?? [];
+    return { ...gltf, meshes, json, binary: bytes.subarray(28 + length), update,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        coreSha256: createHash('sha256').update(stripTechniqueTakes(bytes)).digest('hex'),
+        takes, coreClipCount: gltf.animations.length - takes.length };
 }
 
 export function snapshotPetPose(scene) {

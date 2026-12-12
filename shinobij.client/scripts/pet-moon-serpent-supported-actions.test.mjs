@@ -1,3 +1,4 @@
+import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -83,5 +84,5 @@ test('Moon Serpent author rejects an unexpected source instead of applying the r
 
 test('supported action recipe is deterministic from the pinned face-repaired source',async()=>{assert.deepEqual((await repairMoonSerpentSupportedActions(input)).bytes,result.bytes);});
 test('shipping Moon Serpent is the exact supported action recipe applied after the face repair',async()=>{
- assert.deepEqual(await readFile(new URL('../public/pet-models/roster/legendary-7.glb',import.meta.url)),result.bytes);
+ assert.deepEqual(stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/legendary-7.glb',import.meta.url))),result.bytes);
 });
