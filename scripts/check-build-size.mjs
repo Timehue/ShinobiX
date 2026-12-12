@@ -1166,7 +1166,10 @@ const INITIAL_GRAPH_FAIL_BYTES = 1_500_000;
 // their jutsu text lives in data/jutsu.ts on the startup path: 576 B more raw text.
 // Main read 400,896 B in CI; the branch read 401,297 B, 299 B over. Trimming it would
 // mean rewording owner-approved copy. This leaves about 0.7 KB. Revert to drop it.
-const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024 + 1024;
+// 2026-12-12 INK RESTYLE (#232): owner-approved 2 KiB for the startup styles.
+// CI measured 403,178 B against 402,072 B. Keep the rest of the startup gates.
+const INK_RESTYLE_INITIAL_GZIP_BYTES = 2 * 1024;
+const INITIAL_GRAPH_GZIP_FAIL_BYTES = 399_000 + 1024 + 1024 + 1024 + INK_RESTYLE_INITIAL_GZIP_BYTES;
 const SENTRY_VENDOR_FAIL_BYTES = 100_000;
 const SENTRY_VENDOR_RE = /^assets\/sentry-vendor-[^/]+\.js$/;
 // Three.js, React Three Fiber, Drei, and postprocessing are intentionally one
@@ -1861,9 +1864,13 @@ const SEAMLESS_WORLD_JS_CSS_FAIL_BYTES = 4 * 1024;
 // server's strike names already cut about 660 B. The owner said "if there's not enough
 // to trim you can raise". Revert to drop it.
 const NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES = 4 * 1024;
+// 2026-12-12 INK RESTYLE (#232): owner-approved allowance for the landing,
+// login, guides, leaderboard and creator UI. The local build measured
+// 10,417,280 B against 10,363,979 B. Revisit with the planned UI cleanup.
+const INK_RESTYLE_JS_CSS_FAIL_BYTES = 54 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
-    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES);
+    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }

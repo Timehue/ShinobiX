@@ -1,4 +1,4 @@
-/* The Unmapped Coast. Veiled Steel tokens (styles/tokens.css); the art is the
+/* The Unmapped Coast. Charcoal and gold tokens (styles/tokens.css); the art is the
    painting, and nothing drawn here sits on top of it but the traveller's own
    portrait, the painted site markers and the focus ring. */
 .coast-world { width: min(1180px, 100%); margin: 0 auto; padding: 12px 14px 28px; color: var(--sj-text-primary); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

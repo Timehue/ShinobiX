@@ -7,13 +7,17 @@ Roboto
   Copyright 2011 Google Inc.
   Apache License 2.0 - /fonts/roboto-LICENSE.txt
 
-Inter (latin subset, variable weight 400-800)
-  Copyright 2020 The Inter Project Authors
-  SIL Open Font License 1.1 - /fonts/inter-LICENSE.txt
+Source Sans 3 (latin subset, variable weight 400-900)
+  Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+  SIL Open Font License 1.1 - /fonts/source-sans-3-LICENSE.txt
 
 Marcellus (latin subset, regular 400)
   Copyright 2012 The Marcellus Project Authors
   SIL Open Font License 1.1 - /fonts/marcellus-LICENSE.txt
+
+Nanum Brush Script (latin subset, regular 400)
+  Copyright (c) 2010, NHN Corporation, with Reserved Font Name Nanum
+  SIL Open Font License 1.1 - /fonts/nanum-brush-script-LICENSE.txt
 
 fflate
   Copyright (c) Arjun Barrett

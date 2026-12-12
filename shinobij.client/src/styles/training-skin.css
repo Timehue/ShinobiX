@@ -25,7 +25,7 @@
 .card:has(.stat-group-list) > p {
     text-align: center;
     color: rgba(232,212,150,0.85) !important;
-    font: 400 12px Inter, sans-serif !important;
+    font: 400 12px "Source Sans 3", sans-serif !important;
     margin: 0 0 18px 0;
 }
 .card:has(.stat-group-list) > p strong {
@@ -89,7 +89,7 @@
     margin: 0 !important;
 }
 .card:has(.stat-group-list) .stat-group-heading span {
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.04em !important;
     color: rgba(196,162,90,0.7) !important;
     text-transform: none !important;
@@ -144,7 +144,7 @@
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.7));
 }
 .card:has(.stat-group-list) .location-button small {
-    font: 500 9px Inter, sans-serif !important;
+    font: 500 9px "Source Sans 3", sans-serif !important;
     text-transform: none !important;
     letter-spacing: 0.04em !important;
     color: rgba(196,162,90,0.7) !important;
@@ -157,7 +157,7 @@
     border-left: 4px solid #e8d496 !important;
     border-radius: 6px !important;
     color: #eef6ff !important;
-    font: 600 13px/1.45 Inter, sans-serif !important;
+    font: 600 13px/1.45 "Source Sans 3", sans-serif !important;
     margin: 12px 0 14px !important;
     padding: 12px 14px !important;
     box-shadow: 0 0 18px rgba(232,212,150,0.12), inset 0 1px 0 rgba(255,255,255,0.05) !important;
@@ -197,7 +197,7 @@
 
 .training-guide-panel li {
     color: var(--slate-300);
-    font: 500 12px/1.4 Inter, sans-serif;
+    font: 500 12px/1.4 "Source Sans 3", sans-serif;
 }
 
 .training-guide-panel > p {

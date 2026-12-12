@@ -144,7 +144,9 @@ test("the client pins each fitted model to the original portrait and published r
         assert.ok(!model.portrait.split("/").includes(".."));
         assert.equal(hash(await readFile(new URL(model.portrait, client))), model.portraitSha256);
         if (file.startsWith("starter-")) {
-            assert.equal(model.portrait, "public/starter-avatar-" + file.slice("starter-".length, -5) + ".webp");
+            // The starters' pinned source is the portrait their models were fitted from. It is kept
+            // apart from the public avatar, which was repainted in the ink style (2026-12-11).
+            assert.equal(model.portrait, "src/assets/sector-model-sources/" + file.slice(0, -5) + ".webp");
         }
         if (file === "tsukika.json") assert.equal(model.portrait, "public/portraits/pve/tsukika.webp");
         assert.match(model.manifestSha256, /^[a-f0-9]{64}$/);

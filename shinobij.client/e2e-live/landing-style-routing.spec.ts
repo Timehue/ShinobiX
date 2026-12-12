@@ -44,7 +44,7 @@ test('fresh mobile landing keeps its complete brand and entry action usable with
     });
     await info.attach('mobile-initial-placement', { body: JSON.stringify(initial, null, 2), contentType: 'application/json' });
     expect(initial.horizontalOverflow).toBe(false);
-    expect(initial.background).toContain('hero-shinobi-mobile.webp');
+    expect(initial.background).toContain('hero-ink-mobile.webp');
     expect(initial.logo.bottom).toBeLessThanOrEqual(initial.title.bottom + 1);
     expect(initial.entry.bottom).toBeLessThan(initial.notice.top);
     expect(initial.explore.bottom, 'the secondary entry action must also fully clear the notice').toBeLessThan(initial.notice.top);

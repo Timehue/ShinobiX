@@ -98,7 +98,7 @@
 .jutsu-hall-stats strong {
     overflow: hidden;
     color: #f4e4ad;
-    font: 700 13px/1.25 Inter, sans-serif;
+    font: 700 13px/1.25 "Source Sans 3", sans-serif;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -117,7 +117,7 @@
     border-radius: 999px;
     background: rgba(15, 23, 42, 0.72);
     color: #b8c4d6 !important;
-    font: 600 11px/1.3 Inter, sans-serif !important;
+    font: 600 11px/1.3 "Source Sans 3", sans-serif !important;
     text-align: left !important;
 }
 
@@ -142,7 +142,7 @@
 .jutsu-notice.success { border-color: rgba(74, 222, 128, 0.42); border-left-color: #4ade80; background: rgba(6, 35, 27, 0.94); }
 .jutsu-notice.error { border-color: rgba(248, 113, 113, 0.46); border-left-color: #f87171; background: rgba(45, 12, 20, 0.95); }
 .jutsu-notice strong { color: #f8fafc; font: 800 10px var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; }
-.jutsu-notice span { font: 600 12px/1.4 Inter, sans-serif; }
+.jutsu-notice span { font: 600 12px/1.4 "Source Sans 3", sans-serif; }
 .jutsu-training-screen .jutsu-notice button {
     min-width: 32px;
     min-height: 32px;
@@ -259,14 +259,14 @@
 
 .jutsu-session-metrics strong,
 .jutsu-plan-metrics strong,
-.jutsu-detail-metrics strong { color: #e7edf7; font: 700 12px/1.3 Inter, sans-serif; }
+.jutsu-detail-metrics strong { color: #e7edf7; font: 700 12px/1.3 "Source Sans 3", sans-serif; }
 
 .jutsu-training-screen .jutsu-session-message,
 .jutsu-training-screen .jutsu-plan-footnote,
 .jutsu-training-screen .jutsu-plan-empty {
     margin: 11px 0 !important;
     color: #9dacbf !important;
-    font: 500 11px/1.45 Inter, sans-serif !important;
+    font: 500 11px/1.45 "Source Sans 3", sans-serif !important;
     text-align: left !important;
 }
 
@@ -290,7 +290,7 @@
     border-radius: 8px;
     background: rgba(10, 28, 54, 0.58);
     color: #aebcd0;
-    font: 600 11px/1.35 Inter, sans-serif;
+    font: 600 11px/1.35 "Source Sans 3", sans-serif;
 }
 
 .jutsu-queue-card > div,
@@ -302,7 +302,7 @@
 .jutsu-queue-card { grid-template-columns: minmax(88px, 1.2fr) auto minmax(0, auto) auto; }
 .jutsu-queue-card > span { min-width: 0; }
 .jutsu-queue-empty { grid-template-columns: minmax(0, 1fr) auto; }
-.jutsu-training-screen .jutsu-queue-empty p { margin: 0 !important; color: #9dacbf !important; font: 500 11px/1.35 Inter, sans-serif !important; text-align: left !important; }
+.jutsu-training-screen .jutsu-queue-empty p { margin: 0 !important; color: #9dacbf !important; font: 500 11px/1.35 "Source Sans 3", sans-serif !important; text-align: left !important; }
 
 .jutsu-plan-preview {
     display: grid;
@@ -327,10 +327,10 @@
 
 .jutsu-plan-art img { width: 100%; height: 100%; object-fit: contain; }
 .jutsu-plan-preview > div { display: grid; gap: 5px; min-width: 0; }
-.jutsu-plan-preview > div > span { color: #91a3ba; font: 700 10px Inter, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+.jutsu-plan-preview > div > span { color: #91a3ba; font: 700 10px "Source Sans 3", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
 .jutsu-plan-preview .jutsu-plan-bloodline { color: #d8b4fe; font-style: normal; }
 .jutsu-plan-preview > div > strong { color: #f3e3aa; font: 800 15px var(--font-display); letter-spacing: 0.06em; }
-.jutsu-plan-preview > div > small { color: #a9b7ca; font: 500 11px Inter, sans-serif; }
+.jutsu-plan-preview > div > small { color: #a9b7ca; font: 500 11px "Source Sans 3", sans-serif; }
 .jutsu-plan-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .jutsu-training-screen .jutsu-start-action { width: 100%; min-height: 44px; margin-top: 12px; }
 
@@ -357,7 +357,7 @@
     max-width: 460px;
     margin: 0 !important;
     color: #8f9eb3 !important;
-    font: 500 11px/1.4 Inter, sans-serif !important;
+    font: 500 11px/1.4 "Source Sans 3", sans-serif !important;
     text-align: right !important;
 }
 
@@ -406,7 +406,7 @@
 .jutsu-training-screen .technique-card.selected .technique-thumb { box-shadow: inset 0 0 0 1px rgba(232, 212, 150, 0.26); }
 .jutsu-training-screen .technique-name { color: #dbe4f1; font: 800 10px/1.18 var(--font-display); letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
 .jutsu-training-screen .technique-cost { right: 5px; top: 5px; min-width: 25px; height: 25px; border: 1px solid rgba(232, 212, 150, 0.58); background: rgba(5, 10, 24, 0.88); color: #f3e3aa; font-size: 10px; }
-.jutsu-training-screen .technique-bloodline { position: absolute; z-index: 1; left: 5px; top: 5px; padding: 3px 6px; border: 1px solid rgba(167, 139, 250, 0.55); border-radius: 999px; background: rgba(12, 6, 28, 0.88); color: #d8b4fe; font: 800 8px/1 Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.jutsu-training-screen .technique-bloodline { position: absolute; z-index: 1; left: 5px; top: 5px; padding: 3px 6px; border: 1px solid rgba(167, 139, 250, 0.55); border-radius: 999px; background: rgba(12, 6, 28, 0.88); color: #d8b4fe; font: 800 8px/1 "Source Sans 3", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 
 .jutsu-training-screen .technique-filter-panel {
     gap: 6px;
@@ -427,10 +427,10 @@
 
 .jutsu-detail-stack { display: grid; gap: 9px; }
 .jutsu-detail-badges { display: flex; flex-wrap: wrap; gap: 5px; }
-.jutsu-detail-badges span { padding: 4px 7px; border: 1px solid rgba(96, 165, 250, 0.28); border-radius: 999px; background: rgba(30, 64, 175, 0.14); color: #bfdbfe; font: 700 9px Inter, sans-serif; }
+.jutsu-detail-badges span { padding: 4px 7px; border: 1px solid rgba(96, 165, 250, 0.28); border-radius: 999px; background: rgba(30, 64, 175, 0.14); color: #bfdbfe; font: 700 9px "Source Sans 3", sans-serif; }
 .jutsu-detail-badges .is-bloodline { border-color: rgba(167, 139, 250, 0.5); background: rgba(109, 40, 217, 0.18); color: #d8b4fe; }
 .jutsu-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.jutsu-training-screen .jutsu-detail-stack > p { margin: 0 !important; color: #9faec1 !important; font: 500 11px/1.45 Inter, sans-serif !important; text-align: left !important; }
+.jutsu-training-screen .jutsu-detail-stack > p { margin: 0 !important; color: #9faec1 !important; font: 500 11px/1.45 "Source Sans 3", sans-serif !important; text-align: left !important; }
 .jutsu-training-screen .jutsu-detail-stack > p strong { color: #d9e4f2 !important; font-weight: 750; }
 .jutsu-detail-description { padding: 9px 10px; border-left: 3px solid rgba(96, 165, 250, 0.65); background: rgba(30, 64, 175, 0.10); color: #cbd9eb !important; }
 
@@ -453,8 +453,8 @@
 .jutsu-mobile-info-hero img { width: 100%; height: 100%; object-fit: contain; }
 .jutsu-mobile-info-hero > div { display: grid; gap: 5px; min-width: 0; }
 .jutsu-mobile-info-hero strong { color: #f3e3aa; font: 800 17px/1.2 var(--font-display); letter-spacing: 0.06em; }
-.jutsu-mobile-info-hero small { color: #93a4ba; font: 650 11px/1.35 Inter, sans-serif; }
-.jutsu-mobile-info-modal .jutsu-detail-stack > p { margin: 0; color: #aebdd0; font: 500 12px/1.5 Inter, sans-serif; text-align: left; }
+.jutsu-mobile-info-hero small { color: #93a4ba; font: 650 11px/1.35 "Source Sans 3", sans-serif; }
+.jutsu-mobile-info-modal .jutsu-detail-stack > p { margin: 0; color: #aebdd0; font: 500 12px/1.5 "Source Sans 3", sans-serif; text-align: left; }
 .jutsu-mobile-info-modal .jutsu-detail-stack > p strong { color: #e3ebf6; }
 .jutsu-mobile-info-modal .jutsu-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .jutsu-mobile-info-modal .jutsu-mobile-train-action { width: 100%; min-height: 48px; border: 1px solid var(--sj-gold-bright); border-radius: 8px; background: linear-gradient(180deg, var(--sj-gold-bright), var(--sj-gold)); color: #17130d; font: 800 12px var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -536,7 +536,7 @@
     border-radius: 0 !important;
     background: rgba(6, 13, 22, 0.72) !important;
     color: #8d98a8 !important;
-    font: 400 16px/1 Inter, sans-serif !important;
+    font: 400 16px/1 "Source Sans 3", sans-serif !important;
     letter-spacing: 0 !important;
     box-shadow: none !important;
 }
@@ -579,7 +579,7 @@
         background: transparent !important;
         box-shadow: none !important;
         color: #f3e3aa !important;
-        font: 800 12px/1 Inter, sans-serif !important;
+        font: 800 12px/1 "Source Sans 3", sans-serif !important;
         letter-spacing: 0 !important;
         transform: none !important;
     }

@@ -8,6 +8,7 @@ export type StarterAvatar = {
     id: StarterAvatarId;
     label: string;
     stance: string;
+    /** The avatar the save stores. Its path is also what picks the starter's in-world model. */
     image: string;
     alt: string;
     hook: string;

@@ -127,7 +127,7 @@
 
 .pet-arena-eyebrow { display: block; margin-bottom: .75rem; color: var(--arena-cyan); font-size: .65rem; font-weight: 950; letter-spacing: .22em; text-transform: uppercase; text-shadow: 0 2px 14px #02060c; }
 .pet-arena-command h1 { margin: 0; color: #fff4d5; font: 800 clamp(2.7rem, 6vw, 5.6rem)/.87 Georgia,serif; letter-spacing: -.045em; text-shadow: 0 4px 30px rgba(0,0,0,.9), 0 0 42px rgba(240,202,121,.16); }
-.pet-arena-command-copy > p { max-width: 620px; margin: 1rem 0 0; color: #c2d1d8; font: 500 clamp(.86rem, 1.35vw, 1.02rem)/1.65 Inter,sans-serif; text-shadow: 0 2px 12px #02060c; }
+.pet-arena-command-copy > p { max-width: 620px; margin: 1rem 0 0; color: #c2d1d8; font: 500 clamp(.86rem, 1.35vw, 1.02rem)/1.65 "Source Sans 3",sans-serif; text-shadow: 0 2px 12px #02060c; }
 
 .pet-arena-readiness { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
 .pet-arena-readiness > div { display: flex; align-items: center; gap: .55rem; min-width: 145px; border: 1px solid rgba(173,207,224,.14); border-radius: 11px; color: var(--arena-gold); background: rgba(4,11,21,.72); padding: .55rem .7rem; backdrop-filter: blur(10px); }
@@ -369,7 +369,7 @@
     border-radius: 999px;
     background: rgba(9, 15, 24, .82);
     color: #f8dda9;
-    font: 800 .68rem/1 Inter, system-ui, sans-serif;
+    font: 800 .68rem/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: .04em;
 }
 

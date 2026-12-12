@@ -12,19 +12,19 @@ export const CREATOR_STEPS: { id: CreatorStep; label: string }[] = [
 export const STARTER_AVATARS: StarterAvatar[] = [
     {
         id: "avatar-one",
-        label: "Avatar One",
-        stance: "Forward guard stance",
-        image: "/starter-avatar-one.webp?v=2",
+        label: "Navy Coat",
+        stance: "Dark blue and gold",
+        image: "/starter-avatar-one.webp?v=3",
         alt: "Masked male shinobi warrior in dark armor",
-        hook: "A disciplined front-line silhouette built for players who want a direct, battle-ready look.",
+        hook: "Spiky hair, a steel headband and a high-collared navy coat with plated shoulders. This is how you look in the world and in fights.",
     },
     {
         id: "avatar-two",
-        label: "Avatar Two",
-        stance: "Blade and shadow stance",
-        image: "/starter-avatar-two.webp?v=2",
+        label: "Crimson Armor",
+        stance: "Black and red",
+        image: "/starter-avatar-two.webp?v=3",
         alt: "Masked female shinobi warrior in crimson armor",
-        hook: "A sharp, agile silhouette built for players who want a fast, tactical look.",
+        hook: "A long ponytail, a steel headband and red lacquered armor over black. This is how you look in the world and in fights.",
     },
 ];
 

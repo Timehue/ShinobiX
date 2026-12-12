@@ -9,7 +9,7 @@ import { DISCORD_INVITE_URL } from "../../constants/game";
 import { artBackdropStyle } from "../../lib/card-art-backdrop";
 import "../../styles/art-backdrop.css";
 
-const LOGIN_ART = "/login-shinobi-legacy.webp";
+const LOGIN_ART = "/landing/login-shinobi-ink.webp?v=20261211";
 
 /*
  * The gate: the screen a returning player actually meets.
@@ -179,8 +179,8 @@ export function LoginGate({
                         <img className="art-backdrop-feather" src={LOGIN_ART} alt="" aria-hidden="true" />
                     </span>
                     <div className="landing-login-art-copy">
-                        <p className="landing-kicker">Village Gates</p>
-                        <h2 className="start-card-title landing-login-art-title">Enter the Village</h2>
+                        <p className="landing-kicker">Village gates</p>
+                        <h2 className="start-card-title landing-login-art-title">Enter the village</h2>
                     </div>
                 </div>
             </div>

@@ -9,7 +9,7 @@
     overflow: auto;
     color: var(--wbe-ink);
     background: #07111f;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 .world-boss-event-backdrop {
     position: fixed;

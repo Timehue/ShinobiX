@@ -678,7 +678,7 @@ test("open Fold landing uses compact navigation and keeps both entry actions cle
     await menu.click();
     await expect(navigation).toBeVisible();
     await expect(navigation.getByRole("button", { name: "The world" })).toBeVisible();
-    await expect(navigation.getByRole("button", { name: "Log In" })).toBeVisible();
+    await expect(page.locator(".landing-nav-actions").getByRole("button", { name: "Log in" })).toBeVisible(); // Log in sits beside Play for free in the top bar at every width
 });
 
 test("an open game menu stays usable through split-window resize and rotation", async ({ page }, testInfo) => {
