@@ -48,7 +48,7 @@ import petColosseumArt from "../assets/central/destinations/pet-colosseum.webp";
 import relicDungeonArt from "../assets/central/destinations/relic-dungeons.webp";
 import celestialTowerArt from "../assets/central/destinations/celestial-tower.webp";
 import firstPactArt from "../assets/first-pact/sunken-court-key-art.webp";
-import { weeklyBossFigure } from "../lib/weekly-boss-art";
+import { weeklyBossCardFallback, weeklyBossFigure } from "../lib/weekly-boss-art";
 // Inline glyph style for section headers — sized to the heading text, nudged onto the baseline.
 const HDR_ICON = { verticalAlign: "-0.12em", marginRight: "0.35rem" } as const;
 // Small inline glyph for currency/cost lines.
@@ -622,7 +622,7 @@ export function CentralHub({
     const useCustomBossPortrait = customBossPortrait && customBossPortrait !== failedBossPortrait;
     const weeklyBossArtwork = useCustomBossPortrait
         ? customBossPortrait
-        : weeklyBossFigure(weeklyBoss.bossId) ?? "/portraits/hollow-warden.webp";
+        : weeklyBossFigure(weeklyBoss.bossId) ?? weeklyBossCardFallback;
     // Idle regen replaces `character` every second while a vital is below max,
     // so the catalog and the owned counts are keyed on what they actually read.
     const allHubItems = useMemo(() => getAllItems(creatorItems), [creatorItems]);

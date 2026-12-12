@@ -4,6 +4,9 @@ import revenant from "../assets/combat-actors/bosses/tower-spectral-boss-idle.we
 import warlord from "../assets/combat-actors/bosses/tower-armored-boss-idle.webp";
 import oni from "../assets/combat-actors/bosses/clan-boss-oni-idle.webp";
 
+// The hub's clearing needs a full figure even when custom artwork is missing.
+export const weeklyBossCardFallback = oni;
+
 // Only these transparent, full-length paintings can stand directly on the floor.
 // A custom portrait may be a headshot and needs its own fitted model.
 const figures = new Map([
