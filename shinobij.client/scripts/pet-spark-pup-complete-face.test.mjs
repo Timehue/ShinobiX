@@ -118,11 +118,11 @@ test('Spark Pup: independent full-surface measurement detects original authored 
 });
 
 for(const stage of ['source','battle']){
-    test(`Spark Pup ${stage}: twelve independent face regions survive every clip and 468 blends`,async()=>{
+    test(`Spark Pup ${stage}: twelve independent face regions survive every clip and every blend`,async()=>{
         const model=await loadPetDeformationProbe(asset(stage));
-        if(stage==='source')assert.equal(model.sha256,recipe.sha256);
+        if(stage==='source')assert.equal(model.coreSha256,recipe.sha256);
         const result=sweep(model);assert.equal(result.failed,false,JSON.stringify(result));
-        assert.ok(result.clips>=600);assert.equal(result.blends,468);assert.equal(result.regions.length,12);
+        assert.equal(model.coreClipCount,13);assert.ok(result.clips>=600);assert.equal(result.blends,3*model.animations.length*(model.animations.length-1));assert.equal(result.regions.length,12);
         for(const region of result.regions){
             assert.ok(region.vertices>=20);assert.ok(region.edges>=3);assert.ok(region.maxDrift<.00002,region.name);
         }

@@ -79,7 +79,9 @@ test("each replacement preserves its reviewed model but carries a full identity 
         assert.match(authored.json.extras?.showdownAnimationIdentity?.fingerprint, /^[A-F0-9]{24}$/u);
         fingerprints.add(authored.json.extras.showdownAnimationIdentity.fingerprint);
         assert.match(authored.json.asset?.generator ?? "", new RegExp(id));
-        assert.deepEqual(authored.json.animations.map((animation: { name: string }) => animation.name), EXPECTED_CLIPS);
+        // Move takes (author-pet-technique-takes.mjs) follow the reviewed bank.
+        const takes: string[] = authored.json.extras?.techniqueTakes ?? [];
+        assert.deepEqual(authored.json.animations.map((animation: { name: string }) => animation.name), [...EXPECTED_CLIPS, ...takes]);
         if (id === "starter-lightning-l") {
             assert.equal(authored.json.extras?.showdownAnimationArtPass, "20260923-raijin-articulated-v1");
             assert.ok(authored.json.animations.some((animation: { channels: unknown[] }) => animation.channels.length > 8), "Raijin's polished pass must articulate more than the original blockout");
@@ -87,7 +89,7 @@ test("each replacement preserves its reviewed model but carries a full identity 
         for (const [index, animation] of authored.json.animations.entries()) {
             assert.ok(animation.channels.length >= 4, `${id}/${animation.name}: performance is too sparse`);
             const originalCount = authored.json.extras.performanceRefinement.sourceBoundary.channels[index];
-            assert.ok(originalCount <= (id === "starter-lightning-l" ? 16 : 8), `${id}/${animation.name}: original identity performance must stay focused`);
+            if (index < EXPECTED_CLIPS.length) assert.ok(originalCount <=(id === "starter-lightning-l" ? 16 : 8), `${id}/${animation.name}: original identity performance must stay focused`);
             assert.equal(authored.json.extras.characterMotion?.revision, PET_CHARACTER_MOTION_ASSET_REVISION);
             assert.ok(animation.channels.length <= authored.json.skins[0].joints.length + 1, `${id}/${animation.name}: bank exceeds the measured skeleton's channel budget`);
             assert.equal(new Set(animation.channels.map((channel: { target: { node: number; path: string } }) => `${channel.target.node}:${channel.target.path}`)).size, animation.channels.length, 'joint tracks cannot compete');

@@ -94,8 +94,8 @@ for(const stage of ['source','battle'])test(`Oni shipping ${stage}: actual gener
     const model=await loadPetDeformationProbe(new URL(`../public/pet-models/${stage==='battle'?'warfront-lod/':''}roster/mythic-4.glb`,import.meta.url));
     const selected=selectVisibleSoleRegions(model,regions,{original,stage});
     const measured=measureVisibleLimbPerformances(model,selected),reference=cases.find(r=>r.stage===stage);
-    assert.equal(measured.length,13);requireRetainedAuthoredPawMotion(measured,reference.originalMotion);
-    if(stage==='source')assert.equal(model.sha256,reference.candidate.report.sha256);
+    assert.equal(model.coreClipCount,13);assert.equal(measured.length,model.animations.length);requireRetainedAuthoredPawMotion(measured,reference.originalMotion);
+    if(stage==='source')assert.equal(model.coreSha256,reference.candidate.report.sha256);
     // LOD generation can repack accessors; decoded pose curves must match.
     for(const clip of reference.after.animations){const actual=model.animations.find(c=>c.name===clip.name);assert.equal(actual.tracks.length,clip.tracks.length);for(const t of clip.tracks){const u=actual.tracks.find(u=>u.name===t.name);assert.ok(u);assert.deepEqual(u.times,t.times);assert.deepEqual(u.values,t.values);}}
 });

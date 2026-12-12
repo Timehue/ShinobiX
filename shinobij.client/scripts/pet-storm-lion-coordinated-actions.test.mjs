@@ -82,7 +82,9 @@ test('Storm Lion author rejects an unexpected source instead of applying the rec
  await assert.rejects(()=>repairStormLionCoordinatedActions(Buffer.from('wrong asset')),/Unexpected Storm Lion source/);
 });
 
-test('Storm Lion recipe deterministically reproduces the shipping model',async()=>{
+// The duplicate-tail repair (pet-storm-lion-single-tail.test.mjs) starts from
+// this recipe's output and reproduces the shipping model byte for byte.
+test('Storm Lion recipe deterministically reproduces the input of the single-tail repair',async()=>{
  assert.deepEqual((await repairStormLionCoordinatedActions(input)).bytes,result.bytes);
- assert.deepEqual(await readFile(new URL('../public/pet-models/roster/legendary-8.glb',import.meta.url)),result.bytes);
+ assert.deepEqual(await readFile(new URL('./fixtures/pet-storm-lion-single-tail-20261210/original.glb',import.meta.url)),result.bytes);
 });

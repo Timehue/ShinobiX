@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {stripTechniqueTakes} from './pet-glb-core.mjs';
 import {AnimationMixer,LoopOnce,Vector3} from 'three';
 import {loadPetDeformationProbe,snapshotPetPose} from './pet-deformation-probe.mjs';
 import {stablePetModelPresentationBounds} from '../../src/lib/pet-model-bounds.ts';
@@ -8,7 +11,9 @@ import {stablePetModelPresentationBounds} from '../../src/lib/pet-model-bounds.t
  * treating an imported ankle pivot as the bottom of a paw. */
 export async function snowRabbitVisibleSupportProbe(path){
     const model=await loadPetDeformationProbe(path);
-    assert.equal(model.sha256,'9b6aa18cddbeeede40e785e339be1c4c30b0b8c3ab84cca211d95947a93f7fce','Visible sole annotation needs fresh review for a changed Rabbit');
+    // Pins the reviewed sculpt and 13-clip bank; appended move takes
+    // (author-pet-technique-takes.mjs) have their own review receipt.
+    assert.equal(createHash('sha256').update(stripTechniqueTakes(readFileSync(path))).digest('hex'),'9b6aa18cddbeeede40e785e339be1c4c30b0b8c3ab84cca211d95947a93f7fce','Visible sole annotation needs fresh review for a changed Rabbit');
     assert.equal(model.meshes.length,1);
     const mesh=model.meshes[0],floor=stablePetModelPresentationBounds(model.scene).groundY,point=new Vector3(),soles={left:[],right:[]};
     for(let v=0;v<mesh.geometry.attributes.position.count;v++){

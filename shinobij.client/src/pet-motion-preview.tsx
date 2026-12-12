@@ -30,20 +30,30 @@ function Fighter({ pet, motion, paused, victorious, sequence }: {pet: typeof ini
     const phrase = useRef({ motion, time: 0 });
     useFrame((state, delta) => {
         if (params.has('time')) {
-            const reviewTime = Number(params.get('time'));
+            // A capture script may step `window.__petReviewTime` without reloading.
+            const reviewTime = Number((window as { __petReviewTime?: number }).__petReviewTime ?? params.get('time'));
             elapsed.current = Number.isFinite(reviewTime) ? Math.max(0, reviewTime) : 0;
         }
         else if (!paused) elapsed.current += Math.min(delta, .05);
         if (phrase.current.motion !== motion) phrase.current = { motion, time: elapsed.current };
+        // A capture script may also pin the facing, move and motion without a reload.
+        const review = window as { __petReviewFace?: number; __petReviewMove?: string; __petReviewKind?: string; __petReviewCasting?: boolean; __petReviewMotion?: PetModelMotion };
         const age = elapsed.current - phrase.current.time, beat = age % 1.7;
-        const shownMotion = sequence ? beat < .38 ? 'windup' : beat < .64 ? 'strike' : beat < 1.15 ? 'recover' : 'idle' : motion;
+        const shownMotion = review.__petReviewMotion ? review.__petReviewMotion : sequence ? beat < .38 ? 'windup' : beat < .64 ? 'strike' : beat < 1.15 ? 'recover' : 'idle' : motion;
         const progress = sequence ? beat < .38 ? beat / .38 : beat < .64 ? (beat - .38) / .26 : (beat - .64) / .51
             : age / (motion === 'windup' ? .38 : motion === 'strike' ? .26 : .51);
         state.gl.domElement.dataset.motion = shownMotion;
         state.gl.domElement.dataset.motionAge = String(age);
         Object.assign(frame.current, { motion: shownMotion, moving: shownMotion === 'run' || shownMotion === 'dash', speed: shownMotion === 'dash' ? 5 : 3,
-            timeline: elapsed.current, faceX: params.get('view') === 'front' ? 0 : .7, faceZ: params.get('view') === 'front' ? 1 : .7,
+            timeline: elapsed.current,
+            // `face=<degrees>` turns the fighter (0 = toward the camera, 90 = profile).
+            faceX: review.__petReviewFace !== undefined ? Math.sin(review.__petReviewFace * Math.PI / 180) : params.has('face') ? Math.sin(Number(params.get('face')) * Math.PI / 180) : params.get('view') === 'front' ? 0 : .7,
+            faceZ: review.__petReviewFace !== undefined ? Math.cos(review.__petReviewFace * Math.PI / 180) : params.has('face') ? Math.cos(Number(params.get('face')) * Math.PI / 180) : params.get('view') === 'front' ? 1 : .7,
             contactPose: shownMotion === 'strike' || shownMotion === 'stagger',
+            // `move=<name>&kind=<kind>` picks the technique take a battle would.
+            moveName: review.__petReviewMove ?? params.get('move') ?? undefined, moveKind: review.__petReviewKind ?? params.get('kind') ?? undefined,
+            // `casting` marks an elemental cast, which plays the blast take.
+            casting: review.__petReviewCasting ?? params.has('casting'),
             attackPhaseProgress: ['windup', 'strike', 'recover'].includes(shownMotion) ? Math.min(1, progress) : undefined, victorious });
     }, -1);
     return <PetModel3D config={config} frame={frame} quality={quality} element={pet.element} showIdentity={false} />;
@@ -84,7 +94,66 @@ function Probe({ petId }: { petId: string }) {
                 }
             }
         });
+        // `postureProbe`: world-space skinned bounds, so a KO can be measured
+        // (lying = short and long) instead of judged from one camera angle.
+        if (params.has('postureProbe')) {
+            scene.updateMatrixWorld(true);
+            const box = new THREE.Box3(), point = new THREE.Vector3();
+            scene.traverse(object => {
+                if (!(object instanceof THREE.SkinnedMesh) || !object.visible) return;
+                object.skeleton.update();
+                const position = object.geometry.attributes.position;
+                const step = Math.max(1, Math.floor(position.count / 4000));
+                for (let v = 0; v < position.count; v += step) box.expandByPoint(object.getVertexPosition(v, point).applyMatrix4(object.matrixWorld));
+            });
+            const boneY: Record<string, number> = {}, up = new THREE.Vector3();
+            scene.traverse(object => {
+                if (!(object instanceof THREE.Bone) || boneY[object.name] !== undefined) return;
+                if (!/^(head|neck|chest|pelvis|spine)$/.test(object.name)) return;
+                boneY[object.name] = object.getWorldPosition(up).y;
+            });
+            // World direction of the torso's geometry-space up (+Y) and length
+            // axes through the pelvis/chest skinning transform.
+            const torso: Record<string, number[]> = {};
+            scene.traverse(object => {
+                if (!(object instanceof THREE.SkinnedMesh) || torso.up) return;
+                const m = new THREE.Matrix4(), q = new THREE.Quaternion(), r = new THREE.Matrix4();
+                object.geometry.computeBoundingBox();
+                const size = object.geometry.boundingBox!.getSize(new THREE.Vector3());
+                const length = size.x > size.z * 1.1 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+                object.skeleton.bones.forEach((bone, i) => {
+                    if (!/^(pelvis|hips|chest)$/i.test(bone.name)) return;
+                    m.copy(object.matrixWorld).multiply(object.bindMatrixInverse).multiply(bone.matrixWorld).multiply(object.skeleton.boneInverses[i]).multiply(object.bindMatrix);
+                    q.setFromRotationMatrix(r.extractRotation(m));
+                    torso[`${bone.name}Up`] = new THREE.Vector3(0, 1, 0).applyQuaternion(q).toArray().map(n => +n.toFixed(2));
+                    torso[`${bone.name}Len`] = length.clone().applyQuaternion(q).toArray().map(n => +n.toFixed(2));
+                });
+                torso.up = [1];
+                const si = object.geometry.getAttribute('skinIndex'), sw = object.geometry.getAttribute('skinWeight'), p = new THREE.Vector3();
+                let low = Infinity;
+                for (let v = 0; v < si.count; v += 7) {
+                    let best = 0, bone = -1;
+                    for (let k = 0; k < 4; k++) if (sw.getComponent(v, k) > best) { best = sw.getComponent(v, k); bone = si.getComponent(v, k); }
+                    if (!/^(pelvis|hips|spine\d*|chest)$/i.test(object.skeleton.bones[bone]?.name ?? '')) continue;
+                    low = Math.min(low, object.getVertexPosition(v, p).applyMatrix4(object.matrixWorld).y);
+                }
+                torso.torsoMinY = [+low.toFixed(2)];
+                torso.parentY = [+(object.parent?.getWorldPosition(new THREE.Vector3()).y ?? 0).toFixed(2)];
+            });
+            if (!box.isEmpty()) gl.domElement.dataset.posture = JSON.stringify({ minY: box.min.y, height: box.max.y - box.min.y, spanX: box.max.x - box.min.x, spanZ: box.max.z - box.min.z, boneY, torso });
+        }
         gl.domElement.dataset.bones = JSON.stringify(bones);
+        if (params.has('koProbe')) {
+            // World-space pelvis and chest positions: a KO body that turns on
+            // the floor, or stands back up, shows up here frame by frame.
+            const world: Record<string, number[]> = {};
+            scene.traverse(object => {
+                if (object instanceof THREE.Bone && /^(pelvis|chest|head)$/.test(object.name) && !world[object.name]) {
+                    world[object.name] = object.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(2));
+                }
+            });
+            gl.domElement.dataset.koProbe = JSON.stringify(world);
+        }
         gl.domElement.dataset.renderCalls = String(gl.info.render.calls);
         gl.domElement.dataset.renderTriangles = String(gl.info.render.triangles);
         gl.domElement.dataset.petReady = petId;
@@ -120,7 +189,7 @@ function Preview() {
             <button onClick={() => setPaused(p => !p)}>{paused ? 'Resume' : 'Pause'}</button>
             <button onClick={() => setGeneration(g => g + 1)}>Reset rig</button>
         </div>
-        <div style={{flex:1, minHeight:0}}><Canvas dpr={1} camera={{ position:[0,3.5,window.innerWidth < 500 ? 17 : 11], fov:38 }} onCreated={({camera}) => camera.lookAt(0,1.5,0)}>
+        <div style={{flex:1, minHeight:0}}><Canvas dpr={1} camera={params.has('close') ? { position:[0,params.has('high') ? 6 : 2.6,8.5], fov:38 } : { position:[0,3.5,window.innerWidth < 500 ? 17 : 11], fov:38 }} onCreated={({camera}) => camera.lookAt(0,params.has('close') ? 1 : 1.5,0)}>
             <RendererRetirement />
             <color attach="background" args={['#101726']}/><ambientLight intensity={1.4}/>
             <directionalLight position={[3,6,4]} intensity={2.2}/><directionalLight position={[-3,2,-3]} color="#8bc5ff" intensity={1.2}/>

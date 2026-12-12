@@ -8,6 +8,29 @@ const cache = new WeakMap<Object3D, Mouth>();
 // Reviewed against the painted surface from the front and side. Coordinates
 // are fractions of the neutral model bounds (side, height, forward).
 const reviewedMouths: Record<string, readonly [number, number, number]> = {
+    // 2026-12-11 audit of every pet in its turned battle frame: the automatic
+    // pick found headbands, eyes, or (on birds) the chest. Front of the mouth/beak.
+    "standard-0": [.637, .500, .975], // Red Fox, under the snout tip (the jaw band found the headband)
+    "standard-16": [.578, .591, 1], // headband
+    "standard-21": [.592, .563, 1], // headband
+    "standard-40": [.580, .630, 1], // headband
+    "standard-45": [.513, .617, 1], // eye
+    "rare-0": [.435, .572, 1], // headband
+    "rare-1": [.608, .717, .942], // Frost Hare, crown of the head
+    "rare-2": [.692, .679, 1], // eye
+    "rare-3": [.501, .762, 1], // chest; beak tip
+    "rare-17": [.228, .621, 1], // eye; hooked beak
+    "rare-18": [.554, .643, .981], // brow
+    "rare-27": [.499, .760, 1], // chest; beak tip
+    "rare-29": [.366, .593, 1], // eye
+    "rare-35": [.354, .731, 1], // eye; beak
+    "rare-37": [.671, .547, 1], // eye; beak
+    "rare-41": [.653, .667, .998], // eye mask
+    "legendary-10": [.255, .690, 1], // Void Raven, chest; beak tip
+    "legendary-11": [.737, .577, 1], // eye; end of the snout
+    "legendary-15": [.327, .534, 1], // eye; jaw
+    "starter-fire-r": [.403, .537, .999], // Ember Wolf, mid-face; snout
+    "starter-wind-r": [.653, .549, 1], // forehead; beak
     "standard-13": [.502, .377, .970], // Iron Beetle, between the mandibles
     "standard-31": [.530, .378, .941], // Pebble Crab
     "rare-13": [.491, .368, .750], // Steel Beetle, under the horn

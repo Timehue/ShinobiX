@@ -693,7 +693,7 @@
       ],
       "referenceSha256": [
         "21721e0d05b69e2abd48e244afaab9e56d035e1c53895dae3789e7a4a0d22049",
-        "8c34b46a2be5af39d1f2f0df632bb70cfa69194b6a243b604ca2d3fcf0793539"
+        "c8b2538fb0a2349fa54ceafed3d73285a1d830c9cd856939fcc0058c06a2a9e3"
       ],
       "scene": "a mountain shinobi watchtower roof, dramatic distant storm clouds, restrained background lightning, cool rim light and windblown mist",
       "prompt": "Use case: precise-object-removal edit. Image 1 is the finished game companion portrait and the ONLY edit target. Remove the forbidden spiral-with-pointed-leaf village emblem everywhere in this image, including tiny, distant or partial versions. Specifically: Spiral village insignia on the upper-right watchtower flag; clear every flag. Make ALL background banners, flags, lantern faces and carved emblem panels completely plain, unmarked surfaces of the same original material and color. Make any marked metal forehead plate blank metal, retaining its existing shape and rivets. No replacement emblem, no spiral crest, no close variation, no watermark, no writing. This is a small cleanup, not a redesign: preserve the exact existing creature identity, face, body, pose, limb and tail count, anatomy, clothing, equipment, colors, scene geometry, scenery, lighting, composition and generous safe margins. Keep all existing high-quality detail outside removed insignias. Retain the same square finished professional anime game-art style. Return the cleaned single portrait.",
@@ -728,7 +728,16 @@
         "outputSha256": "e233fdc40f7a76ccbfae4132306707253b6d2c7be46b56cb3c21b88dce63f1c9",
         "notes": "Visually reviewed full native correction: Plain distant watchtower flag verified; hawk blue feathers, blank headplate and complete talons preserved.",
         "reviewedAt": "2026-10-15T23:34:52.101Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/legendary-1.webp",
+          "previousSha256": "8c34b46a2be5af39d1f2f0df632bb70cfa69194b6a243b604ca2d3fcf0793539",
+          "sha256": "c8b2538fb0a2349fa54ceafed3d73285a1d830c9cd856939fcc0058c06a2a9e3",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "legendary-2",
@@ -1174,7 +1183,7 @@
       ],
       "referenceSha256": [
         "584c6bbcbc037526741f7f3bf3758744d8f722f9bd78602de870b6ced53a9d11",
-        "9e958e482549b4a025845c2df68a4d823b7c9a3568b2ec5b6b3c34751148890f"
+        "58c5983304190289b266e5762462e13e7adeff6015187761541c0d157a65364a"
       ],
       "scene": "a mountain shrine terrace beneath gathering storm clouds, old stone lanterns, windswept cedar branches and a restrained cool rim light",
       "prompt": "Use case: precise-object-edit. Asset: finished square Void Raven companion portrait for a polished shinobi RPG. Image 1 is the edit target. Full-size audit versus current model: remove obsolete separate fist-like arm under the near shoulder. Use only the current raven's two feathered folded wings and two taloned legs, no separate humanoid arms or hands. Preserve face, headwrap, purple effects and temple setting. Image 2 is a grid of poses of ONE actual current production model and is the authority for anatomy and silhouette, not a grid to reproduce. Preserve the character's established face, colors, markings, texture, proportions and correct existing outfit. Preserve the same full scenic shinobi environment, lighting, crisp anime ink and refined rounded cel shading. Do not redesign the companion or add wearables. Clear complete silhouette and grounded contact. One creature in one square portrait. No text, watermark, frame, collage, duplicate heads, extra limbs or new weapons.",
@@ -1204,7 +1213,16 @@
         "outputSha256": "57702c82c97d87689e3858b1745880aa8a43576f8fa17f8f062286442251aaab",
         "notes": "Right banner has three-comma crest, not a single village spiral; wraps are plain.",
         "reviewedAt": "2026-10-15T23:34:52.128Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/legendary-10.webp",
+          "previousSha256": "9e958e482549b4a025845c2df68a4d823b7c9a3568b2ec5b6b3c34751148890f",
+          "sha256": "58c5983304190289b266e5762462e13e7adeff6015187761541c0d157a65364a",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "legendary-11",
@@ -1564,7 +1582,7 @@
       ],
       "referenceSha256": [
         "ddf9343ef648ea42a094d1478c793ac6471628b507339007901d27b1f4f1b0f7",
-        "cf7967c15bf63e18bab8e02f84b1a9ad50f56230bacb97fceaaf558754964c0c"
+        "5c5a66a6e141000dbb35a4bb8e297e2987b62ad5929e618f9c01ee419bbc9f25"
       ],
       "scene": "a quiet terracotta-roofed village lookout at sunset, carved wooden beams, hazy mountain silhouettes and amber clouds",
       "prompt": "Use case: precise-object-removal edit. Image 1 is the finished game companion portrait and the ONLY edit target. Remove the forbidden spiral-with-pointed-leaf village emblem everywhere in this image, including tiny, distant or partial versions. Specifically: Exact spiral-leaf emblem on the left red banner; remove it entirely. Make ALL background banners, flags, lantern faces and carved emblem panels completely plain, unmarked surfaces of the same original material and color. Make any marked metal forehead plate blank metal, retaining its existing shape and rivets. No replacement emblem, no spiral crest, no close variation, no watermark, no writing. This is a small cleanup, not a redesign: preserve the exact existing creature identity, face, body, pose, limb and tail count, anatomy, clothing, equipment, colors, scene geometry, scenery, lighting, composition and generous safe margins. Keep all existing high-quality detail outside removed insignias. Retain the same square finished professional anime game-art style. Return the cleaned single portrait.",
@@ -1616,6 +1634,13 @@
           "sha256": "cf7967c15bf63e18bab8e02f84b1a9ad50f56230bacb97fceaaf558754964c0c",
           "animationReview": "docs/audits/pet-behemoth-all-clips-v2-final-review-2026-10-18.json",
           "reason": "Update reference to twice visually reviewed animation atlas. Preserve all portrait master, delivery and quality/symbol review records; this is not a new portrait review."
+        },
+        {
+          "reference": "pet-models/warfront-impostors/roster/legendary-17.webp",
+          "previousSha256": "cf7967c15bf63e18bab8e02f84b1a9ad50f56230bacb97fceaaf558754964c0c",
+          "sha256": "5c5a66a6e141000dbb35a4bb8e297e2987b62ad5929e618f9c01ee419bbc9f25",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
         }
       ]
     },
@@ -1786,7 +1811,7 @@
       ],
       "referenceSha256": [
         "3366cb87b2b7a9deb9e44652b6a952ba8a66f4d188d577d3a7680cb34b9c9286",
-        "3248336ada7561129d59f4703aa79ba99f3715741db7d63b836daf4ae2c926c9"
+        "7e6a71812c204ade9b06f345bbd98ceccc9d5806ed28f3c35bc79db27cb7ad00"
       ],
       "scene": "a mountain village rooftop training terrace, weathered tiles, distant pagoda eaves, hazy green peaks and a few windblown leaves",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Spiral-centered flame-ring crest on large left red banner. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -1830,7 +1855,16 @@
         "outputSha256": "a7a410ac61de55e8f74451315488a0d2922eb1a2da5f86c22b832566d6077454",
         "notes": "Left red banner is plain textured cloth with no spiral remaining. Roc keeps two full wings, two separately planted feet, feather patterns, purple scarf and safe scenic margins.",
         "reviewedAt": "2026-10-15T23:34:52.164Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/legendary-21.webp",
+          "previousSha256": "3248336ada7561129d59f4703aa79ba99f3715741db7d63b836daf4ae2c926c9",
+          "sha256": "7e6a71812c204ade9b06f345bbd98ceccc9d5806ed28f3c35bc79db27cb7ad00",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "legendary-22",
@@ -1968,7 +2002,7 @@
       ],
       "referenceSha256": [
         "e9580eb69e768097ae59dd2eaac40f55d2ecf38921c5435d1c4ba1cc331c79a9",
-        "53a915ce72c693cacd6a2d42756ee2c9be579a061402481de45aa0bdbad98938"
+        "d3177c76fb60c7698c0095e1f4901195b073dcce520be5e122ce54e01e43420a"
       ],
       "scene": "a shinobi training courtyard after rain at blue hour, wet stone paving, a softly blurred tiled gate, bamboo, a warm lantern and distant storm glow",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Single-spiral crest inside pointed medallion on blue banner at upper left. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -2020,6 +2054,13 @@
           "sha256": "53a915ce72c693cacd6a2d42756ee2c9be579a061402481de45aa0bdbad98938",
           "animationReview": "docs/audits/pet-raiju-all-clips-v2-final-review-2026-10-18.json",
           "reason": "Update reference to twice visually reviewed animation atlas. Preserve all portrait master, delivery and quality/symbol review records; this is not a new portrait review."
+        },
+        {
+          "reference": "pet-models/warfront-impostors/roster/legendary-24.webp",
+          "previousSha256": "53a915ce72c693cacd6a2d42756ee2c9be579a061402481de45aa0bdbad98938",
+          "sha256": "d3177c76fb60c7698c0095e1f4901195b073dcce520be5e122ce54e01e43420a",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
         }
       ]
     },
@@ -2675,7 +2716,7 @@
       ],
       "referenceSha256": [
         "a896179d96e030a3dba42ed89e13800fd6d23b432c8f3ae955d886bb89823840",
-        "41b3c21ade171eafaa76072aaa7ddefd1175a112b17842d73e1c09d9babe3882"
+        "a1e44763c2ef139fb4f7e3e105fad1cd521b278a4936f1706edc33b723387aee"
       ],
       "scene": "a quiet terracotta-roofed village lookout at sunset, carved wooden beams, hazy mountain silhouettes and amber clouds",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Single-spiral flame-shaped crest on large left red banner; remove matching spiral lantern print if present. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -2713,7 +2754,16 @@
         "outputSha256": "4acd6a75fa7108950633d156d689f49a55b5ba8c1fb7b227b48afddfd93e7b98",
         "notes": "Left red banner and nearby lantern are unmarked. Bird retains two legs, folded wings, single tail fan, orange feather detail and sunset watchtower composition.",
         "reviewedAt": "2026-10-15T23:34:52.211Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/mythic-5.webp",
+          "previousSha256": "41b3c21ade171eafaa76072aaa7ddefd1175a112b17842d73e1c09d9babe3882",
+          "sha256": "a1e44763c2ef139fb4f7e3e105fad1cd521b278a4936f1706edc33b723387aee",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "mythic-6",
@@ -3502,7 +3552,7 @@
       ],
       "referenceSha256": [
         "84d115caa615bb2e066c202ffdd829e208db86ffc4d8d52cc9d29914463b2fa8",
-        "274f49508f44766e6ffc5da0d9c6e9c826a94d1cbfea5043de10fee5533a7a61"
+        "1ad91d58514ac4a66672326350bd81b75667f97f9d6784a48478419370c913b1"
       ],
       "scene": "a quiet bamboo grove with a narrow stone shinobi trail, distant shrine gate, sunlit drifting leaves and layered atmospheric depth",
       "prompt": "Use case: identity-preserve. Make one new professionally illustrated square Sky Falcon companion portrait. Image 1 is a pose grid of ONE approved 3D game character, used only as a species/color/anatomy reference; return exactly ONE large falcon in ONE scene, no grid. Sky Falcon is a stylized compact peregrine with slate-blue back and wings, cream cheeks and oval breast with dark spots, amber-gold eyes, short hooked beak with gold base and dark tip, gold scaled lower legs and talons, and a navy shinobi headband with a small completely blank silver plate and tidy rivets. Keep its expressive alert face. Use coherent natural BIRD anatomy with one tapered feathered torso, two bird legs and two folded wings. Pose as a sentinel perched upright on a broad mossy stone ledge, compact breast above two short separated scaled legs, with natural relaxed bird proportions instead of a humanoid stance. The near-side folded wing must be ONE continuous sleek feather shape from the shoulder to its pointed tip alongside the body; no additional detached feather pad, mini-wing or second lobe over the thigh. The far-side folded wing appears only as a narrow edge behind the torso. Lower breast is one smooth cream-spotted belly silhouette tapering toward the legs, without two bulky cream-spotted thighs, hanging pouches or trouser-like shapes. Both feet grip the stone naturally, with distinct toes, rear toe and curved claws. One short tail fan emerges at the rear and is clearly separate from the wing tip. Scene: softly painted bamboo grove and shinobi monastery trail in warm dappled morning light, mossy steps and one plain stone lantern, distant torii amid mist. Clean polished anime ink, restrained refined cel shading, rounded volume, crisp face and feather detail, consistent with high-quality game-studio companion art. Full creature at about 73 percent canvas height, all feather and talon tips at least7 percent away from the square edges. Background softer and lower contrast. All metal, cloth, wood and stone are plain with no emblem, spiral or village crest. No symbols, text, logo, weapon, human arms, hands, clothing trousers, extra wings, extra limbs, extra character, border or UI.",
@@ -3540,7 +3590,16 @@
         "outputSha256": "46dd9b0d4ee8c55e050f7cc4fb556660595e3ea945c95ad9e79276d5287cf49a",
         "notes": "Full-size scene inspected: silver headplate is entirely blank, cloth wrap and tie ends are plain, and shrine lantern, torii, stone ledge and background surfaces carry no village spiral or substitute crest. Natural breast spots remain character markings.",
         "reviewedAt": "2026-10-15T23:53:15.052Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-3.webp",
+          "previousSha256": "274f49508f44766e6ffc5da0d9c6e9c826a94d1cbfea5043de10fee5533a7a61",
+          "sha256": "1ad91d58514ac4a66672326350bd81b75667f97f9d6784a48478419370c913b1",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-4",
@@ -3706,7 +3765,7 @@
       ],
       "referenceSha256": [
         "fd43874d79c09da6b63622a75dcbc934965c36f63b3b33ad68f83f2976bda471",
-        "5ea5ae917198e151462899e46c3024add2cb3f6be49ef5fd88e54ece0977f0ab"
+        "ef4d7ba1a228fa804a1af17cec4996141b70a46a0c952e25f894f51f8021b6da"
       ],
       "scene": "a quiet terracotta-roofed village lookout at sunset, carved wooden beams, hazy mountain silhouettes and amber clouds",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Spiral/flame carving around right wooden support post. Preserve the unrelated three-comma banner crest above. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -3744,7 +3803,16 @@
         "outputSha256": "66bc511ffd2cea87be05384f1527608e1132d2584b43a9812510eee0f9a4ea50",
         "notes": "Visually checked full native output: right timber carving is removed; unrelated three-comma flag remains, with raven silhouette, feathers and talons intact.",
         "reviewedAt": "2026-10-15T23:34:52.266Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-7.webp",
+          "previousSha256": "5ea5ae917198e151462899e46c3024add2cb3f6be49ef5fd88e54ece0977f0ab",
+          "sha256": "ef4d7ba1a228fa804a1af17cec4996141b70a46a0c952e25f894f51f8021b6da",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-8",
@@ -3872,7 +3940,7 @@
       ],
       "referenceSha256": [
         "47f7cf2c3a18aa7d58bb33823cc5d2c6a63a26c6935ad4711c295ae7986fb083",
-        "35059f70eb624a69016d374e25539dc55ca42d342f62d959900923040a292f5c"
+        "5d657b36e9e5fcd8c02f2fd3cf153aa088491e5835578b0ff8a654d9ec60efbe"
       ],
       "scene": "a cliffside shinobi watchtower, old timber rails, rolling mountain mist and pale moving clouds",
       "prompt": "Use case: precise-object-edit. Image 1 is the candidate Silver Owl portrait. Image 2 is a pose grid of ONE current production model, anatomy authority. Change ONLY the torso/wing anatomy: REMOVE the two bent humanoid arm shapes, fingers, clasped hands and hand-like knot across the front of the chest. Replace them with exactly TWO natural feathered owl wings FOLDED DOWN vertically along the SIDES of the body, like a normal perched owl in Image 2. Each folded wing attaches at a shoulder and tapers to layered feather tips at the flank, with NO HANDS, FINGERS, FISTS, extra arms or grasping gesture. The central chest must be unobstructed continuous silver-gray owl breast feathers. Retain the existing navy neck scarf and headwrap, rigid sheathed back sword, exact gray feather face/ear tufts, large gold eyes, beak, two taloned legs/feet, pose, high-quality ink/shading and complete mountain shinobi lookout environment. Preserve full-body framing/margins. One owl with only two wings and two legs; no duplicated wings. No added equipment, text, watermark or frame.",
@@ -3903,7 +3971,16 @@
         "outputSha256": "fdb793ecf3783bf50b0e2b0ad9219f366a9428f2a92856045c8424e3fb3cec27",
         "notes": "Mountain silhouette in circular banner crest is unrelated; no village spiral.",
         "reviewedAt": "2026-10-15T23:34:52.274Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-10.webp",
+          "previousSha256": "35059f70eb624a69016d374e25539dc55ca42d342f62d959900923040a292f5c",
+          "sha256": "5d657b36e9e5fcd8c02f2fd3cf153aa088491e5835578b0ff8a654d9ec60efbe",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-11",
@@ -4211,7 +4288,7 @@
       ],
       "referenceSha256": [
         "d915e82dd28bef3645f1f5dec6625cb5ca5aa56ecfcfc264ca883c24d79b14d1",
-        "982fb4540efa1c5f5e2a163e299d2829f5ea560127da86627da7ec96bb776408"
+        "033e9dd72631ca14ae657bdd6b022716db724056fd22d94a77db980a10878f80"
       ],
       "scene": "a mountain village rooftop training terrace, weathered tiles, distant pagoda eaves, hazy green peaks and a few windblown leaves",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Single spiral with pointed flame-like continuation on large left blue banner. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -4250,7 +4327,16 @@
         "outputSha256": "88388923ec218684dace374b0c093155cda18cfcb911fca314aa578a0e43a15e",
         "notes": "Visually inspected full edited image: Left blue banner now plain, preserving the falcon pose, beak, bandana and complete feet in the full-size native output.",
         "reviewedAt": "2026-10-15T23:34:52.294Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-17.webp",
+          "previousSha256": "982fb4540efa1c5f5e2a163e299d2829f5ea560127da86627da7ec96bb776408",
+          "sha256": "033e9dd72631ca14ae657bdd6b022716db724056fd22d94a77db980a10878f80",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-18",
@@ -5188,7 +5274,7 @@
       ],
       "referenceSha256": [
         "29b295910be932bace9e3de684c9ada7803c8325166b20568a7341b84e8557c1",
-        "ef3e000e33f6f1edd65a77da03a649f79660702af2f97380a22f714aeac0c06a"
+        "799c8adff001eacff3b41735bfae0ad5b7ade9b70abeef43e39fbe261ca56f2c"
       ],
       "scene": "a mountain village rooftop training terrace, weathered tiles, distant pagoda eaves, hazy green peaks and a few windblown leaves",
       "prompt": "Edit this finished Cyclone Harrier portrait. Remove ONLY the two separate dark muscular arms ending in clenched fists that hang below the existing feathered wings beside its belly. Delete those arms entirely and fill their area with correct body feathers or the courtyard background. Keep the TWO existing natural folded slate feather wings, attached at the shoulders and ending in long feathers pointed backward near the tail; do not replace them with hands. Exactly two natural wings and the two existing golden bird legs. Preserve its navy head wrap, orange neck scarf, cream chest, face, tail, shrine training terrace, composition, lighting, scale and all safe margins. Image 2 is the production-model anatomy reference, not a collage to reproduce. One finished square portrait, no text.",
@@ -5219,7 +5305,16 @@
         "outputSha256": "8d27afd3f828f5e3cf5ef7010bbcb267c38b80e1c0902753a572da60222c4c6a",
         "notes": "Cyclone Harrier has an unrelated three-part comma crest on its left banner; no village single spiral.",
         "reviewedAt": "2026-10-15T23:34:52.348Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-35.webp",
+          "previousSha256": "ef3e000e33f6f1edd65a77da03a649f79660702af2f97380a22f714aeac0c06a",
+          "sha256": "799c8adff001eacff3b41735bfae0ad5b7ade9b70abeef43e39fbe261ca56f2c",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-36",
@@ -5232,7 +5327,7 @@
       ],
       "referenceSha256": [
         "b655cc13ced9977dac4b4b4fd823e05a6e0dbd5825d3477addad90007b1df2eb",
-        "46d53194efc92fc848bad47a4fa2d7af236f5f6cdda9f822c10706d2cd6db2e5"
+        "83113a104f9e48fd4d7b053d093988c94212069c01b20171ddb9b1d7c3cef9a7"
       ],
       "scene": "a quiet bamboo grove with a narrow stone shinobi trail, distant shrine gate, sunlit drifting leaves and layered atmospheric depth",
       "prompt": "Use case: identity-preserve. Asset: one finished square companion hero portrait for Shinobi Journey, a polished shinobi RPG. Image 1 is the edit target and main character reference: Zephyr Osprey (rare-36). Keep this exact companion recognizable and faithful to the game: preserve species, face, colors, markings, silhouette, proportions, costume and equipment. If Image 2 is supplied it is a grid of poses of the ONE production model, provided only to confirm the anatomy and outfit; never reproduce the grid or duplicate the creature. Resolve old illustration details against that production identity. Add no new wearable equipment. Replace the empty or old backdrop with a complete, professionally painted setting: a quiet bamboo grove with a narrow stone shinobi trail, distant shrine gate, sunlit drifting leaves and layered atmospheric depth. The scene fills the entire image edge to edge, with a grounded contact shadow or a physically appropriate perch/water surface. Unified collection style: clean anime ink, refined restrained cel shading with convincing rounded volume, tactile cloth and fur/feathers/scales, softly painted environments, indigo shadows and natural atmospheric depth. Retain the existing stylized character design; do not turn it photorealistic or generic. One complete creature dominates at about 75-80 percent of canvas height; keep all ears, feet, wings, weapons and tails inside safe margins for square and slightly wide card crops. Face and eyes read clearly at 200px. Background has lower detail and contrast than the subject. Use elegant grounded environmental lighting and subtle atmosphere, avoiding excessive magic effects. No additional characters, duplicate heads, extra limbs, new weapons, redesigned armor, text, watermark, logo, UI frame, border, collage or multiple panels. Return one finished portrait. Approved current production identity: Zephyr Osprey is a complete cream-and-brown anime osprey with black eye mask, navy scarf, two layered wings, two taloned legs and a coherent short tail. Body profile: avian. The approved model identity takes priority over obsolete accessories or anatomy in Image 1. Do not invent new physical features. Avian anatomy lock: use exactly two hind legs and the model's existing two wing/forelimbs. Preserve anthropomorphic wing-hands only if present in Image 2. Do not add a separate extra pair of arms, wings, hands or taloned limbs. Equipment and limb forms must follow the current production model. Preserve the compact cream osprey crest, dark eye mask and navy neck wrap. Two brown feathered wings fold down the flanks with natural tips, without separate human arms or fists. Exactly two attached taloned legs. Framing: use about 70-75 percent of canvas height with breathing room around every extremity; no tip closer than 6 percent to the image edge.",
@@ -5260,7 +5355,16 @@
         "outputSha256": "3a2bdcbbb7c28eb528105d72364036195be29d874db94ee38baa4d4f2020776f",
         "notes": "Zephyr Osprey has plain wraps and an unmarked bamboo shrine environment.",
         "reviewedAt": "2026-10-15T23:34:52.351Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-36.webp",
+          "previousSha256": "46d53194efc92fc848bad47a4fa2d7af236f5f6cdda9f822c10706d2cd6db2e5",
+          "sha256": "83113a104f9e48fd4d7b053d093988c94212069c01b20171ddb9b1d7c3cef9a7",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-37",
@@ -5371,7 +5475,7 @@
       ],
       "referenceSha256": [
         "2cddbde17d16cdfc50b348a53436004a923ce5da9305530c867df522b6d22dcf",
-        "de579ddcb6f9bd3e56556d88f1f849d895c6bd1926edc8d813957b7b91cba7c7"
+        "daddaa834f524121f415907314ecd350c7bcf2c589545c52786adc404a1d98a2"
       ],
       "scene": "a coastal shinobi lookout above misty water, weathered timber and stone, distant signal pennants and pale sea light",
       "prompt": "Use case: identity-preserve. Asset: one finished square companion hero portrait for Shinobi Journey, a polished shinobi RPG. Image 1 is the edit target and main character reference: Drift Albatross (rare-39). Keep this exact companion recognizable and faithful to the game: preserve species, face, colors, markings, silhouette, proportions, costume and equipment. If Image 2 is supplied it is a grid of poses of the ONE production model, provided only to confirm the anatomy and outfit; never reproduce the grid or duplicate the creature. Resolve old illustration details against that production identity. Add no new wearable equipment. Replace the empty or old backdrop with a complete, professionally painted setting: a coastal shinobi lookout above misty water, weathered timber and stone, distant signal pennants and pale sea light. The scene fills the entire image edge to edge, with a grounded contact shadow or a physically appropriate perch/water surface. Unified collection style: clean anime ink, refined restrained cel shading with convincing rounded volume, tactile cloth and fur/feathers/scales, softly painted environments, indigo shadows and natural atmospheric depth. Retain the existing stylized character design; do not turn it photorealistic or generic. One complete creature dominates at about 75-80 percent of canvas height; keep all ears, feet, wings, weapons and tails inside safe margins for square and slightly wide card crops. Face and eyes read clearly at 200px. Background has lower detail and contrast than the subject. Use elegant grounded environmental lighting and subtle atmosphere, avoiding excessive magic effects. No additional characters, duplicate heads, extra limbs, new weapons, redesigned armor, text, watermark, logo, UI frame, border, collage or multiple panels. Return one finished portrait. Identity reconciliation: follow the current production-model reference (Image 2): dark navy head and wings, white chest/front, orange hooked beak, compact brown-gray scarf, two legs and one feather tail. Do not carry over a large white hood or back-mounted sword from older illustrations; the approved current model has neither. Preserve its compact seabird anatomy.",
@@ -5396,7 +5500,16 @@
         "outputSha256": "898817556e9f88e5e82078d2d67f0869718a04b3b82aa0beca58693f59ce0d5f",
         "notes": "Drift Albatross and distant walkway flags use a three-part comma crest, not the forbidden village leaf spiral.",
         "reviewedAt": "2026-10-15T23:34:52.359Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-39.webp",
+          "previousSha256": "de579ddcb6f9bd3e56556d88f1f849d895c6bd1926edc8d813957b7b91cba7c7",
+          "sha256": "daddaa834f524121f415907314ecd350c7bcf2c589545c52786adc404a1d98a2",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-40",
@@ -5638,7 +5751,7 @@
       ],
       "referenceSha256": [
         "2729d4cbd41d231d0be978942c6670dd043ef25d86a560f98b7cef9b25ef272b",
-        "e8ffcba6c8d23381e47c5ae59ea51c55bbf11e6ebf7b0722d94df817b889c42f"
+        "630dfaee6004a9f3ced91347c81b0093693b1be0ea639f7abd3f992a60de71f3"
       ],
       "scene": "a shinobi training courtyard after rain at blue hour, wet stone paving, a softly blurred tiled gate, bamboo, a warm lantern and distant storm glow",
       "prompt": "Use case: identity-preserve. Asset: one finished square companion hero portrait for Shinobi Journey, a polished shinobi RPG. Image 1 is the edit target and main character reference: Arc Buzzard (rare-44). Keep this exact companion recognizable and faithful to the game: preserve species, face, colors, markings, silhouette, proportions, costume and equipment. If Image 2 is supplied it is a grid of poses of the ONE production model, provided only to confirm the anatomy and outfit; never reproduce the grid or duplicate the creature. Resolve old illustration details against that production identity. Add no new wearable equipment. Replace the empty or old backdrop with a complete, professionally painted setting: a shinobi training courtyard after rain at blue hour, wet stone paving, a softly blurred tiled gate, bamboo, a warm lantern and distant storm glow. The scene fills the entire image edge to edge, with a grounded contact shadow or a physically appropriate perch/water surface. Unified collection style: clean anime ink, refined restrained cel shading with convincing rounded volume, tactile cloth and fur/feathers/scales, softly painted environments, indigo shadows and natural atmospheric depth. Retain the existing stylized character design; do not turn it photorealistic or generic. One complete creature dominates at about 75-80 percent of canvas height; keep all ears, feet, wings, weapons and tails inside safe margins for square and slightly wide card crops. Face and eyes read clearly at 200px. Background has lower detail and contrast than the subject. Use elegant grounded environmental lighting and subtle atmosphere, avoiding excessive magic effects. No additional characters, duplicate heads, extra limbs, new weapons, redesigned armor, text, watermark, logo, UI frame, border, collage or multiple panels. Return one finished portrait. Approved current production identity: Arc Buzzard is one compact slate anime raptor with red eyes, ochre hooked beak, navy wrap, red sash, exactly two feathered wings, two taloned legs and one coherent tail. Body profile: avian. The approved model identity takes priority over obsolete accessories or anatomy in Image 1. Do not invent new physical features. Avian anatomy lock: use exactly two hind legs and the model's existing two wing/forelimbs. Preserve anthropomorphic wing-hands only if present in Image 2. Do not add a separate extra pair of arms, wings, hands or taloned limbs. Equipment and limb forms must follow the current production model. Omit the obsolete back sword/sheath in Image 1: the current production model has none. One slate-gray bird with two natural feathered wings only, two golden taloned legs and one feather tail. NO separate fist-arms. Use a simple folded-wing pose with pointed feather tips along its flanks, open breast with red sash, navy head wrap and ochre hooked beak. Full figure about 70-75 percent image height with generous scenic margins around every extremity.",
@@ -5666,7 +5779,16 @@
         "outputSha256": "59be90d7f366727e048b28645bff0bc5d215c22ed70dad096f2fb7a191e8d46c",
         "notes": "Arc Buzzard has plain scarf and headwrap in an unmarked training courtyard.",
         "reviewedAt": "2026-10-15T23:34:52.374Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/rare-44.webp",
+          "previousSha256": "e8ffcba6c8d23381e47c5ae59ea51c55bbf11e6ebf7b0722d94df817b889c42f",
+          "sha256": "630dfaee6004a9f3ced91347c81b0093693b1be0ea639f7abd3f992a60de71f3",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "rare-45",
@@ -6373,7 +6495,7 @@
       ],
       "referenceSha256": [
         "7fb2c784d2e91cabd90efd2a54884cdfe6de6864563bccd2bcf89ba688426c57",
-        "d7eb1e6265c8cca1187da72cdea25b3381e3ca0464cb3df43c53e86a8ac62396"
+        "ca18bc742a2a8d05fa3bd2e1f042eb41b4640d65c19207055ff92e66750c99b2"
       ],
       "scene": "an old mountain shrine approach in warm late afternoon, mossy stone steps, cedar trees and distant tiled gates",
       "prompt": "Use case: identity-preserve. Asset: one finished square companion hero portrait for Shinobi Journey, a polished shinobi RPG. Image 1 is the edit target and main character reference: Ashen Crow (standard-7). Keep this exact companion recognizable and faithful to the game: preserve species, face, colors, markings, silhouette, proportions, costume and equipment. If Image 2 is supplied it is a grid of poses of the ONE production model, provided only to confirm the anatomy and outfit; never reproduce the grid or duplicate the creature. Resolve old illustration details against that production identity. Add no new wearable equipment. Replace the empty or old backdrop with a complete, professionally painted setting: an old mountain shrine approach in warm late afternoon, mossy stone steps, cedar trees and distant tiled gates. The scene fills the entire image edge to edge, with a grounded contact shadow or a physically appropriate perch/water surface. Unified collection style: clean anime ink, refined restrained cel shading with convincing rounded volume, tactile cloth and fur/feathers/scales, softly painted environments, indigo shadows and natural atmospheric depth. Retain the existing stylized character design; do not turn it photorealistic or generic. One complete creature dominates at about 75-80 percent of canvas height; keep all ears, feet, wings, weapons and tails inside safe margins for square and slightly wide card crops. Face and eyes read clearly at 200px. Background has lower detail and contrast than the subject. Use elegant grounded environmental lighting and subtle atmosphere, avoiding excessive magic effects. No additional characters, duplicate heads, extra limbs, new weapons, redesigned armor, text, watermark, logo, UI frame, border, collage or multiple panels. Return one finished portrait. Approved current production identity: Ashen Crow is a complete charcoal anime avian ninja with ember eyes, layered feathers, navy scarf and headband, sword, clawed wing-arms, talons, and tail fan. Body profile: avian. The approved model identity takes priority over obsolete accessories or anatomy in Image 1. Do not invent new physical features. Avian anatomy lock: use exactly two hind legs and the model's existing two wing/forelimbs. Preserve anthropomorphic wing-hands only if present in Image 2. Do not add a separate extra pair of arms, wings, hands or taloned limbs. Equipment and limb forms must follow the current production model. Follow the CURRENT model atlas for wing anatomy: exactly two feathered wing/forelimbs, with only their existing clawed tips, and two taloned hind legs. No extra pair of human arms, fists, or separate hands below the wings. Keep charcoal feathers, ember eyes, dark beak, navy headband/scarf, one tail fan and one securely mounted sheathed sword. Frame the whole figure about 70-75 percent image height with 6-10 percent scenic margin around every extremity.",
@@ -6401,7 +6523,16 @@
         "outputSha256": "4474329230277ce7686b5cf5d0a8693619031dfba931268500b013eeb7702135",
         "notes": "Ashen Crow has plain headwrap and unmarked autumn shrine architecture.",
         "reviewedAt": "2026-10-15T23:34:52.414Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/showdown-v2/standard-7.webp",
+          "previousSha256": "d7eb1e6265c8cca1187da72cdea25b3381e3ca0464cb3df43c53e86a8ac62396",
+          "sha256": "ca18bc742a2a8d05fa3bd2e1f042eb41b4640d65c19207055ff92e66750c99b2",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "standard-8",
@@ -6515,7 +6646,7 @@
       ],
       "referenceSha256": [
         "56cc4a36ae044838b242a49caf0c0cbb0e7c8c2a766d2a9a0f707997e6464d68",
-        "742a12eea80d373df08cb981280d8054d8f1ff1947b753cda5ab84277dc8555c"
+        "c2beb9baf01793ce9c604b58045a1561e8ef9256f6d40c006a733327c0a31db9"
       ],
       "scene": "a quiet bamboo grove with a narrow stone shinobi trail, distant shrine gate, sunlit drifting leaves and layered atmospheric depth",
       "prompt": "Use case: identity-preserve. Asset: one finished square companion hero portrait for Shinobi Journey, a polished shinobi RPG. Image 1 is the edit target and main character reference: Pine Owl (standard-10). Keep this exact companion recognizable and faithful to the game: preserve species, face, colors, markings, silhouette, proportions, costume and equipment. If Image 2 is supplied it is a grid of poses of the ONE production model, provided only to confirm the anatomy and outfit; never reproduce the grid or duplicate the creature. Resolve old illustration details against that production identity. Add no new wearable equipment. Replace the empty or old backdrop with a complete, professionally painted setting: a quiet bamboo grove with a narrow stone shinobi trail, distant shrine gate, sunlit drifting leaves and layered atmospheric depth. The scene fills the entire image edge to edge, with a grounded contact shadow or a physically appropriate perch/water surface. Unified collection style: clean anime ink, refined restrained cel shading with convincing rounded volume, tactile cloth and fur/feathers/scales, softly painted environments, indigo shadows and natural atmospheric depth. Retain the existing stylized character design; do not turn it photorealistic or generic. One complete creature dominates at about 75-80 percent of canvas height; keep all ears, feet, wings, weapons and tails inside safe margins for square and slightly wide card crops. Face and eyes read clearly at 200px. Background has lower detail and contrast than the subject. Use elegant grounded environmental lighting and subtle atmosphere, avoiding excessive magic effects. No additional characters, duplicate heads, extra limbs, new weapons, redesigned armor, text, watermark, logo, UI frame, border, collage or multiple panels. Return one finished portrait. Approved current production identity: Pine Owl is a compact professional anime avian ninja with expressive gold eyes, layered brown feathers, blue hood and scarf, talons, wing-arms, and a clean rear-mounted weapon silhouette. Body profile: avian. The approved model identity takes priority over obsolete accessories or anatomy in Image 1. Do not invent new physical features. Avian anatomy lock: use exactly two hind legs and the model's existing two wing/forelimbs. Preserve anthropomorphic wing-hands only if present in Image 2. Do not add a separate extra pair of arms, wings, hands or taloned limbs. Equipment and limb forms must follow the current production model. Use the CURRENT model's two feathered wing/forelimbs and two bird legs; no separate extra arms or human hands. Preserve brown layered feathers, cream face disk, huge gold eyes, blue hood/scarf/tunic, one rear-mounted sheathed sword and a short tail fan. Reconstruct continuous feathers rather than source holes. Full-body framing about 70-75 percent height with scenic margins at all tips and feet.",
@@ -6543,7 +6674,16 @@
         "outputSha256": "254dd10d7747c8a5ef2081d5ae4fc1d83b33b886161da3a726b7efa894e8dba6",
         "notes": "Pine Owl has plain ninja clothing and unmarked bamboo forest shrine.",
         "reviewedAt": "2026-10-15T23:34:52.423Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/standard-10.webp",
+          "previousSha256": "742a12eea80d373df08cb981280d8054d8f1ff1947b753cda5ab84277dc8555c",
+          "sha256": "c2beb9baf01793ce9c604b58045a1561e8ef9256f6d40c006a733327c0a31db9",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "standard-11",
@@ -7844,7 +7984,7 @@
       ],
       "referenceSha256": [
         "a162790a2cd119c752cf6c4308c9d7ef610401d7a85059424491aac7bc4e07ad",
-        "3bee42a4edddcf6f5485a6e6086740dadc454aa11753c69a0fd251079f573b25"
+        "f719a2a388b90e421efa2b4fa1d0bad1ebf01ed189919246145330ff42e3fb46"
       ],
       "scene": "a cliffside shinobi watchtower, old timber rails, rolling mountain mist and pale moving clouds",
       "prompt": "Edit ONLY the wings in this Breeze Finch portrait. Replace both large round clenched-fist-like feather bowls across its belly with TWO NATURAL FOLDED BIRD WINGS resting DOWN along its flanks. Each begins at the existing shoulder, curves down its own side, and tapers to layered pointed feather tips aimed backward toward the tail, leaving the center of the blue-gray breast visible. No fingers, knuckles, fists, crossed arms or separate hands. Exactly two wings and the two existing coral bird legs. Preserve face, coral beak, navy wraps, continuous slate-blue belly, one tail fan, entire mountain terrace scene, lighting, camera and safe margins. Image 2 confirms the current natural-wing model. No text.",
@@ -7875,7 +8015,16 @@
         "outputSha256": "f6ee945940e967c10bc920be7e4131ed4e45265d71211e70c1395ab0445bdbb5",
         "notes": "Breeze Finch uses a bird silhouette within a circular frame; this unrelated crest is retained.",
         "reviewedAt": "2026-10-15T23:34:52.503Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/standard-35.webp",
+          "previousSha256": "3bee42a4edddcf6f5485a6e6086740dadc454aa11753c69a0fd251079f573b25",
+          "sha256": "f719a2a388b90e421efa2b4fa1d0bad1ebf01ed189919246145330ff42e3fb46",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "standard-36",
@@ -7888,7 +8037,7 @@
       ],
       "referenceSha256": [
         "e68f006685c5c5f03d420938d5193e2f9bf3af543238f091b5c4e4e735c2b155",
-        "6b43d8ee08efa82191e88b49120633431da815ee893d870a8d386109d49ad903"
+        "4a5a4cd8bdf4a96dd44559e92c19263ec77d328ae9b236213d9f5bd8550bf1e8"
       ],
       "scene": "a mountain village rooftop training terrace, weathered tiles, distant pagoda eaves, hazy green peaks and a few windblown leaves",
       "prompt": "Use case: precise-object-edit. Image 1 is the finished companion game portrait and only edit target. Remove the single-spiral village insignia and its pointed, leaf-shaped, flame-ring or carved-stone variations everywhere they appear in this image. Specifically: Remove spiral-leaf crests on the upper-left and small lower-right village banners. Make only the affected emblem-bearing cloth, paper, metal or stone surface plain and unmarked with matching texture, lighting, weathering and folds. Leave unrelated three-comma crests, throwing stars, geometric wheel emblems and natural creature markings unchanged. No replacement sigil, no residual spiral, no logo or writing. Preserve the exact existing creature identity, face, anatomy, limbs, wings, tail count, pose, proportions, gear, colors, scene, lighting, composition and safe margins. Preserve all high-quality detail outside the removed motif. Return the same polished square anime game portrait with these local insignia removals only.",
@@ -7926,7 +8075,16 @@
         "outputSha256": "f936b80b414226ee82f0f895e54098a2edadc54a4594765a03b4950f5d202eaa",
         "notes": "Full native output visually inspected: Large left and distant right blue flags are plain. Magnified inspection confirms the separate small gold hanging ornament is stacked geometry, without an inward spiral; bird pose and feathers retained.",
         "reviewedAt": "2026-10-15T23:34:52.506Z"
-      }
+      },
+      "referenceHistory": [
+        {
+          "reference": "pet-models/warfront-impostors/roster/standard-36.webp",
+          "previousSha256": "6b43d8ee08efa82191e88b49120633431da815ee893d870a8d386109d49ad903",
+          "sha256": "4a5a4cd8bdf4a96dd44559e92c19263ec77d328ae9b236213d9f5bd8550bf1e8",
+          "animationReview": "docs/audits/pet-move-takes-review-2026-12-11.json",
+          "reason": "Battle LOD rebuilt with the reviewed move takes, which regenerates its impostor atlas; source and battle sheets plus all 13 raw clips were re-inspected. Portrait master, delivery and quality/symbol review records are unchanged; this is not a new portrait review."
+        }
+      ]
     },
     {
       "id": "standard-37",

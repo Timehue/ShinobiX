@@ -20,7 +20,7 @@ import { createPetCombatRigMotion } from "../lib/pet-combat-rig-motion";
 import { INDIVIDUAL_PET_ANIMATION_MODEL_IDS } from "../lib/pet-proper-animation-assets";
 import { disposePetModelResources } from "../lib/pet-model-resources";
 import { petModelGroundY } from '../lib/pet-model-ground-contact';
-import { petTechniquePose, petTechniqueStyle, type PetTechniqueStyle } from '../lib/pet-technique-pose';
+import { petTechniquePose, petTechniqueStyle, petTechniqueTake, type PetTechniqueStyle } from '../lib/pet-technique-pose';
 
 export type PetModelMotion =
     | "idle"
@@ -66,6 +66,9 @@ export type PetModelFrame = {
      * selects species-specific posing inside that state. */
     moveStyle?: PetHeroMoveStyle;
     moveName?: string;
+    /** The engine's move kind (damage, debuff, heal...). It picks the body
+     * language of the move ahead of its name. */
+    moveKind?: string;
     /** Attack-take pacing multiplier for windup/strike/recover playback —
      * jabs snap (>1), heavies grind (<1), signatures crawl majestically
      * through their long beat. Omit for the neutral authored pacing. */
@@ -111,6 +114,7 @@ export const DEFAULT_PET_MODEL_FRAME: PetModelFrame = {
     victorious: false,
     moveStyle: "generic",
     moveName: undefined,
+    moveKind: undefined,
     performanceVariant: 0,
     signature: undefined,
     entranceProgress: undefined,
@@ -149,6 +153,9 @@ type PreparedModel = {
     clipsByName: ReadonlyMap<string, THREE.AnimationClip>;
     authoredCombatRig: boolean;
     quadrupedRig: boolean;
+    /** Torso landmarks that lay a KO'd body on its flank (see petKoSpine).
+     * Null when the rig has no torso-weighted (pelvis/spine/chest) surface. */
+    spine: PetKoSpine | null;
 };
 
 const ELEMENT_LIGHT: Record<string, string> = {
@@ -595,6 +602,7 @@ function prepareModel(
         surface, outline, offset, scale, materials, uniforms, clips, clipsByName,
         authoredCombatRig: isAuthoredCombatRig(config.visualId, clipsByName),
         quadrupedRig,
+        spine: petKoSpine(surface, KO_LONG_AXIS[config.visualId]),
     };
 }
 
@@ -616,7 +624,7 @@ function findClip(clips: ReadonlyMap<string, THREE.AnimationClip>, candidates: r
     return null;
 }
 
-function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetModelFrame, profile: PetCombatModelConfig["profile"], previousClip = ''): THREE.AnimationClip | null {
+function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetModelFrame, profile: PetCombatModelConfig["profile"], previousClip = '', techniqueStyle: PetTechniqueStyle = 'neutral'): THREE.AnimationClip | null {
     if (frame.motion === "dead") return findClip(clips, ["death"]);
     if (frame.victorious) return findClip(clips, ["victory", "idle", "walk"]);
     if (frame.entranceProgress !== undefined && frame.entranceProgress < 1) {
@@ -626,7 +634,12 @@ function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetM
     // Previously `windup -> strike -> recover` reset/cross-faded the same clip on
     // every state edge, so only its first few frames ever appeared in battle.
     if (frame.motion === "strike" || frame.motion === "windup" || frame.motion === "recover") {
-        return frame.casting ? findClip(clips, ["cast", "attack"]) : findClip(clips, ["attack"]);
+        // A bite, a claw rake, a slam or a roar plays its own take when the
+        // pet has one (see author-pet-technique-takes.mjs); every take keeps
+        // the attack's contact beat, and a pet without it keeps its attack.
+        const take = petTechniqueTake(techniqueStyle);
+        const authored = frame.casting ? findClip(clips, ["cast", "attack"]) : findClip(clips, ["attack"]);
+        return (take ? clips.get(take) : undefined) ?? authored;
     }
     if (frame.motion === "stagger") return findClip(clips, ["idle_hitreact1", "out_of_water", "idle_hitreact2"]);
     if (frame.motion === "dodge") return findClip(clips, ["gallop_jump", "swimming_impulse", "jump_toidle", "swimming_fast"]);
@@ -652,7 +665,249 @@ function combatClip(clips: ReadonlyMap<string, THREE.AnimationClip>, frame: PetM
     return findClip(clips, ["idle", "swimming_normal", "idle_2"]);
 }
 
-type CombatAnimationFamily = "idle" | "entrance" | "locomotion" | "attack" | "dodge" | "hit" | "death" | "victory" | "guard";
+type PetKoSamples = { mesh: THREE.SkinnedMesh; indices: number[] }[];
+
+/** KO pose landmarks, measured once from the rig's bind pose. The torso's
+ * live rotation is the skinning transform of its pelvis and chest bones (the
+ * exact rotation the renderer applies to torso vertices), and `up`/`length`
+ * are the body's up axis and long horizontal axis in geometry space. Both
+ * axes come from the MESH, not the bone chain: several generated rigs put an
+ * upright biped skeleton inside a four-legged body, or run the bone chain
+ * crosswise to the mesh, and a bone-chain "spine" lays those on their heads. */
+interface PetKoSpine {
+    mesh: THREE.SkinnedMesh;
+    bones: number[];
+    up: THREE.Vector3;
+    length: THREE.Vector3;
+    /** Lay the body on its back instead of its flank. */
+    supine: boolean;
+    /** Sampled trunk vertices (see KO_TORSO_BONE), for floor contact. */
+    torso: PetKoSamples;
+}
+
+// The lying body rests on its trunk mass: torso, neck and the upper limbs
+// that bulge at the shoulders and hips. Paws, lower legs, head gear, horns,
+// antlers, wings and tails may dip into the floor instead of propping it up.
+// Insect and crab rigs name their trunk `thorax`/`abdomen`.
+const KO_TORSO_BONE = /^(pelvis|hips|spine\d*|chest|thorax|abdomen|neck|(front|hind)_upper[._]?[LR])$/i;
+const KO_FRAME_BONE = /^(pelvis|hips|chest|thorax|abdomen)$/i;
+/** Trunk core, for the body's long axis: wings, limbs and tails left out. */
+const KO_CORE_BONE = /^(pelvis|hips|spine\d*|chest|thorax|abdomen)$/i;
+/** Last-resort trunk for meshes skinned whole to the head (see petKoSpine). */
+const KO_HEAD_BODY = /^(head|neck)$/i;
+/**
+ * Bodies whose trunk box points the wrong way, so the KO pitched them onto
+ * their heads instead of rolling them onto a flank. Wing, mane or shell
+ * vertices ride the chest bone and widen the box sideways. Each entry was
+ * checked front and side in the production renderer (2026-12-11); the rest
+ * of the roster keeps the measured axis, which no single rule beats: some
+ * meshes run crosswise to their own skeleton.
+ */
+const KO_LONG_AXIS: Readonly<Record<string, "x" | "z">> = {
+    "mythic-15": "z", // Celestial Lion: wing feathers on the chest
+    "mythic-0": "z",
+    "mythic-14": "z",
+    "legendary-0": "z",
+    "rare-0": "z",
+    "standard-45": "z", // shell on the chest
+    // The simplified battle mesh measured the other way from its source, so
+    // the same pet fell two different ways. Pin the reviewed one.
+    "standard-10": "z",
+    "standard-11": "z",
+    "standard-27": "x",
+    "standard-31": "x",
+    "rare-22": "z",
+    "legendary-17": "z",
+    "legendary-23": "z",
+    // Battle birds skinned whole to the head (see KO_HEAD_BODY): spread
+    // wings widen that mass, so name the axis their source copy measures.
+    "standard-35": "z",
+    "rare-3": "z",
+    "rare-7": "z",
+    "rare-10": "z",
+    "legendary-1": "z",
+};
+const koVertex = new THREE.Vector3();
+
+function petKoSpine(surface: THREE.Object3D, longAxis?: "x" | "z"): PetKoSpine | null {
+    let spine: PetKoSpine | null = null;
+    const torso: PetKoSamples = [];
+    // Measure in the surface's frame, which stands upright like the pet.
+    // Some meshes carry a node rotation, so their geometry axes are not.
+    surface.updateMatrixWorld(true);
+    const surfaceInverse = surface.matrixWorld.clone().invert();
+    surface.traverse(node => {
+        if (!(node instanceof THREE.SkinnedMesh)) return;
+        const skinIndex = node.geometry.getAttribute("skinIndex");
+        const skinWeight = node.geometry.getAttribute("skinWeight");
+        if (!skinIndex || !skinWeight) return;
+        const bones = node.skeleton.bones;
+        const torsoBones = new Set(bones.flatMap((bone, i) => KO_TORSO_BONE.test(bone.name) ? [i] : []));
+        if (!torsoBones.size) return;
+        const position = node.geometry.getAttribute("position");
+        const indices: number[] = [];
+        const core = new THREE.Box3();
+        // Simplified battle meshes can hand the whole body to the head bone,
+        // leaving no vertex the trunk dominates; those pets then never fell.
+        // Vertices with a real trunk share stand in for them.
+        const shared = new THREE.Box3();
+        const sharedIndices: number[] = [];
+        // Failing even that, the body is skinned whole to the head (some
+        // battle birds): measure that mass, which the collapse lays down
+        // with everything else.
+        const headBody = new THREE.Box3();
+        const headBodyIndices: number[] = [];
+        let coreCount = 0;
+        const toSurface = surfaceInverse.clone().multiply(node.matrixWorld);
+        for (let v = 0; v < skinIndex.count; v++) {
+            let best = 0, bone = -1, trunk = 0, coreShare = 0;
+            for (let k = 0; k < 4; k++) {
+                const w = skinWeight.getComponent(v, k);
+                const b = skinIndex.getComponent(v, k);
+                if (w > best) { best = w; bone = b; }
+                if (torsoBones.has(b)) trunk += w;
+                if (w > 0 && KO_CORE_BONE.test(bones[b]?.name ?? "")) coreShare += w;
+            }
+            if (coreShare >= 0.25) shared.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
+            if (trunk >= 0.25) sharedIndices.push(v);
+            else if (KO_HEAD_BODY.test(bones[bone]?.name ?? "")) {
+                headBody.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
+                headBodyIndices.push(v);
+            }
+            if (!torsoBones.has(bone)) continue;
+            indices.push(v);
+            if (KO_CORE_BONE.test(bones[bone].name) && ++coreCount) core.expandByPoint(koVertex.fromBufferAttribute(position, v).applyMatrix4(toSurface));
+        }
+        if (core.isEmpty() && !shared.isEmpty() && sharedIndices.length >= 200) {
+            core.copy(shared);
+            if (!indices.length) indices.push(...sharedIndices);
+        } else if (core.isEmpty() && !headBody.isEmpty()) {
+            core.copy(headBody);
+            indices.push(...headBodyIndices);
+        } else if (bones.some(bone => /^thorax$/i.test(bone.name)) && headBodyIndices.length > coreCount) {
+            // A crab's shell rides its head bone. Lying on its back, that
+            // shell must rest on the floor too, or the battle copy's sank
+            // out of sight, leaving only its legs above ground. Only where
+            // the head carries more of the body than the trunk: a beetle's
+            // horn or a moth's head otherwise propped the body off the floor.
+            indices.push(...headBodyIndices);
+        }
+        const stride = Math.max(1, Math.ceil(indices.length / 600));
+        if (indices.length) torso.push({ mesh: node, indices: indices.filter((_, i) => i % stride === 0) });
+        // Where the head carries most of the body (a crab's shell), the
+        // trunk bones barely turn with what is seen, so orient by the head.
+        // Only bug/crab rigs: big-headed mammals and birds stay trunk-led.
+        const headLed = bones.some(bone => /^thorax$/i.test(bone.name)) && headBodyIndices.length > 3 * coreCount;
+        const frameBones = bones.flatMap((bone, i) => (headLed ? KO_HEAD_BODY : KO_FRAME_BONE).test(bone.name) ? [i] : []);
+        if (spine || !frameBones.length || core.isEmpty()) return;
+        const size = core.getSize(new THREE.Vector3());
+        // The long axis is the trunk's larger horizontal extent (spread wings
+        // would otherwise make a winged body read as wide), and a tall biped's
+        // is its facing, as good an axis as any for lying on its side. A few
+        // bodies defeat the measurement (see KO_LONG_AXIS), so a reviewed
+        // list names theirs. Both axes go back into geometry space, where
+        // skinning applies.
+        const alongX = longAxis ? longAxis === "x" : size.x > size.z * 1.1;
+        const toGeometry = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(toSurface)).invert();
+        spine = { mesh: node, bones: frameBones, up: new THREE.Vector3(0, 1, 0).applyQuaternion(toGeometry),
+            length: (alongX ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)).applyQuaternion(toGeometry),
+            // Bugs and crabs read as fainted lying on their backs, legs up.
+            supine: bones.some(bone => /^thorax$/i.test(bone.name)), torso };
+    });
+    return spine;
+}
+
+/** Bring the rig's world matrices up to this frame's transforms. Ancestors
+ * first, then `updateMatrixWorld` on the rig itself: only that path refreshes
+ * an attached SkinnedMesh's bindMatrixInverse. Left stale, it still holds the
+ * previous frame's root and collapse transforms, and every skinned
+ * measurement then feeds the last correction back into the next one. */
+function petKoRefresh(surface: THREE.Object3D): void {
+    surface.parent?.updateWorldMatrix(true, false);
+    surface.updateMatrixWorld(true);
+}
+
+/** Lowest world height of the posed torso, or null without torso samples. */
+function petKoTorsoGroundY(spine: PetKoSpine, surface: THREE.Object3D): number | null {
+    let low = Infinity;
+    petKoRefresh(surface);
+    for (const { mesh, indices } of spine.torso) {
+        mesh.skeleton.update();
+        for (const v of indices) low = Math.min(low, mesh.getVertexPosition(v, koVertex).applyMatrix4(mesh.matrixWorld).y);
+    }
+    return Number.isFinite(low) ? low : null;
+}
+
+const koMatrix = new THREE.Matrix4();
+const koRotation = new THREE.Matrix4();
+const koFrameInverse = new THREE.Quaternion();
+const koBone = new THREE.Quaternion();
+const koTorso = new THREE.Quaternion();
+const koLength = new THREE.Vector3();
+const koUpNow = new THREE.Vector3();
+const koHeading = new THREE.Vector3();
+const koSide = new THREE.Vector3();
+const koCross = new THREE.Vector3();
+const koCurrent = new THREE.Matrix4();
+const koTarget = new THREE.Matrix4();
+const koFull = new THREE.Quaternion();
+const KO_UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Rotation for `frame` (the group that holds the posed rig) that lays the
+ * KO'd body on its flank: its long axis ends level with the floor and its
+ * back ends facing sideways, whatever the death take left it doing.
+ * Generated takes end rearing, sitting, twisted ~90 degrees or belly-up; a
+ * fixed roll about one axis cannot correct all of those, so this reads the
+ * live torso rotation and solves for the rotation onto the lying pose. The
+ * torso is measured in `frame`'s own space, so its current rotation cancels.
+ * `progress` (0..1) blends from no correction to the full one. `memory.side`
+ * keeps the flank it chose, so the body never flips over midway.
+ */
+function petKoRestingQuaternion(
+    spine: PetKoSpine,
+    frame: THREE.Object3D,
+    surface: THREE.Object3D,
+    progress: number,
+    memory: { side: number },
+    target = new THREE.Quaternion(),
+): THREE.Quaternion {
+    // `target` is usually `frame.quaternion` itself: measure with the frame
+    // as it stands and write the result only at the end.
+    petKoRefresh(surface);
+    frame.getWorldQuaternion(koFrameInverse).invert();
+    const { mesh } = spine;
+    // An attached skinned mesh maps geometry-space directions to world space
+    // through boneWorld * boneInverse * bindMatrix (its own world matrix and
+    // bindMatrixInverse cancel).
+    spine.bones.forEach((index, i) => {
+        koMatrix.copy(mesh.skeleton.bones[index].matrixWorld)
+            .multiply(mesh.skeleton.boneInverses[index]).multiply(mesh.bindMatrix);
+        koBone.setFromRotationMatrix(koRotation.extractRotation(koMatrix)).premultiply(koFrameInverse);
+        if (i === 0) koTorso.copy(koBone);
+        else koTorso.slerp(koBone, 1 / (i + 1));
+    });
+    koLength.copy(spine.length).applyQuaternion(koTorso);
+    koUpNow.copy(spine.up).applyQuaternion(koTorso);
+    // Lay the long axis down along its own heading. One left near vertical
+    // has no heading of its own, so the body falls back, away from its belly.
+    koHeading.set(koLength.x, 0, koLength.z);
+    if (koHeading.lengthSq() < 0.04) koHeading.set(koUpNow.x, 0, koUpNow.z);
+    if (koHeading.lengthSq() < 1e-4) koHeading.set(0, 0, 1);
+    koHeading.normalize();
+    if (spine.supine) koSide.set(0, -1, 0);
+    else {
+        koSide.crossVectors(koHeading, KO_UP).normalize();
+        if (memory.side === 0) memory.side = koUpNow.dot(koSide) < -0.05 ? -1 : 1;
+        koSide.multiplyScalar(memory.side);
+    }
+    koCurrent.makeBasis(koLength, koUpNow, koCross.crossVectors(koLength, koUpNow));
+    koTarget.makeBasis(koHeading, koSide, koCross.crossVectors(koHeading, koSide));
+    koFull.setFromRotationMatrix(koTarget.multiply(koCurrent.transpose()));
+    return target.identity().slerp(koFull, THREE.MathUtils.clamp(progress, 0, 1));
+}
+
+type CombatAnimationFamily ="idle" | "entrance" | "locomotion" | "attack" | "dodge" | "hit" | "death" | "victory" | "guard";
 
 function combatAnimationFamily(frame: PetModelFrame): CombatAnimationFamily {
     if (frame.motion === "dead") return "death";
@@ -860,10 +1115,16 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     const animationEpoch = useMemo(() => createPetAnimationEpoch<CombatAnimationFamily>("idle"), []);
     const root = useRef<THREE.Group>(null);
     const body = useRef<THREE.Group>(null);
+    const collapse = useRef<THREE.Group>(null);
+    // KO pose state: blend progress toward lying down, the flank chosen for
+    // this KO, and the lift that keeps the lying body on the floor.
+    const koProgress = useRef(0);
+    const koMemory = useRef({ side: 0 });
+    const koLift = useRef(0);
     const aura = useRef<THREE.PointLight>(null);
     const lastMotion = useRef<PetModelFrame["motion"]>("idle");
     const authoredDeathRecoveryUntil = useRef(-Infinity);
-    const technique = useRef<{ name?: string; casting: boolean; style: PetTechniqueStyle }>({ casting: false, style: 'neutral' });
+    const technique = useRef<{ name?: string; kind?: string; casting: boolean; style: PetTechniqueStyle }>({ casting: false, style: 'neutral' });
     const motionStart = useRef(0);
     const lastVictorious = useRef(false);
     const victoryStart = useRef(0);
@@ -990,8 +1251,11 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         // exact visual signature of a teleport/glitch. Every dodge now has one
         // planted launch, airborne read, and landing; seals stay lower than paws.
         const dodgeHeight = dodgeArc * config.targetHeight * (aquaticSeal ? 0.075 : config.profile === "heavy" ? 0.085 : 0.13) * (signatureDirection?.dodgeLift ?? 1);
+        if (technique.current.name !== f.moveName || technique.current.kind !== f.moveKind || technique.current.casting !== f.casting) {
+            technique.current = { name: f.moveName, kind: f.moveKind, casting: f.casting, style: petTechniqueStyle(f.moveName, f.casting, f.moveKind) };
+        }
         if (mixer) {
-            const clip = combatClip(prepared.clipsByName, f, config.profile, animation.activeClip ? normalizedClipName(animation.activeClip) : '');
+            const clip = combatClip(prepared.clipsByName, f, config.profile, animation.activeClip ? normalizedClipName(animation.activeClip) : '', technique.current.style);
             const family = combatAnimationFamily(f);
             // NO idle_2 QUIRK. Round 38 broke the idle loop every ~9s with the
             // rig's second idle take to keep pets alive between beats; owner
@@ -1268,9 +1532,6 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
             attackPulse,
             casting: f.casting,
         });
-        if (technique.current.name !== f.moveName || technique.current.casting !== f.casting) {
-            technique.current = { name: f.moveName, casting: f.casting, style: petTechniqueStyle(f.moveName, f.casting) };
-        }
         const techniquePose = petTechniquePose(technique.current.style, f.motion,
             f.attackPhaseProgress ?? motionAge / (f.motion === 'windup' ? .38 : f.motion === 'strike' ? .26 : .51));
         const deathPose = petDeathChoreography(motionAge, config.targetHeight, config.profile);
@@ -1328,7 +1589,11 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         // package used to lift the whole actor every loop, which read as constant
         // hopping and made the contact shadow slide despite a stationary sim.
         const actionLift = idle || bakedSupport ? 0 : heroPose.lift;
-        const rootHeight = authoredTerminalDeath ? 0 : bob + dodgeHeight + avianDiveArc + victoryArc + actionLift + utilityLift + entryLift + (dead ? deathPose.lift - deathPose.sink : 0);
+        // The KO pose lays every rig with a spine on its flank (see below).
+        const koOwnsBody = dead && prepared.spine !== null && !bakedSupport && !authoredTerminalDeath;
+        if (!koOwnsBody) koLift.current = 0;
+        if (!koOwnsBody && koProgress.current < 1e-3) koMemory.current.side = 0;
+        const rootHeight = authoredTerminalDeath ? 0 : bob + dodgeHeight + avianDiveArc + victoryArc + actionLift + utilityLift + entryLift + (dead ? deathPose.lift - deathPose.sink + koLift.current : 0);
         r.position.y = THREE.MathUtils.lerp(r.position.y, dead ? rootHeight : Math.max(0, rootHeight), petAnimationBlend(presentationDelta, avianDive || dodge || dead ? 18 : 12));
         // The generated roster takes provide leg/head motion but their attack clip
         // has almost no centre-of-mass commitment. Layer one smooth, restrained
@@ -1377,14 +1642,18 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         // Skeletal poses own the silhouette. Host steering adds only restrained
         // weight transfer; stacking full torso rotations made every species rock.
         const bodyAccent = authoredCombatRig ? 0.3 : 1;
-        b.rotation.x = THREE.MathUtils.lerp(b.rotation.x, bakedSupport || authoredTerminalDeath ? 0 : authoredPitch * bodyAccent + techniquePose.pitch, petAnimationBlend(presentationDelta, dead ? 4 : 15));
+        b.rotation.x = THREE.MathUtils.lerp(b.rotation.x, bakedSupport || authoredTerminalDeath || koOwnsBody ? 0 : authoredPitch * bodyAccent + techniquePose.pitch, petAnimationBlend(presentationDelta, dead ? 4 : 15));
         b.rotation.y = THREE.MathUtils.lerp(b.rotation.y, bakedSupport || authoredTerminalDeath ? 0 : (heroPose.yaw + personalityYaw + entryYaw + victoryYaw) * bodyAccent + techniquePose.yaw, petAnimationBlend(presentationDelta, 13));
-        // Generic quadruped banks fold the limbs but leave the shoulder mass
-        // upright. Roll the complete body onto its flank for a readable KO;
-        // bespoke showcase deaths already contain their own complete collapse.
-        const flankCollapse = dead && (prepared.quadrupedRig || config.profile === 'serpentine') && !INDIVIDUAL_PET_ANIMATION_MODEL_IDS.has(config.visualId)
-            ? deathPose.fall * 1.05 : 0;
-        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, bakedSupport || authoredTerminalDeath ? 0 : authoredRoll * bodyAccent + techniquePose.roll + flankCollapse, petAnimationBlend(presentationDelta, 11));
+        b.rotation.z = THREE.MathUtils.lerp(b.rotation.z, bakedSupport || authoredTerminalDeath || koOwnsBody ? 0 : authoredRoll * bodyAccent + techniquePose.roll, petAnimationBlend(presentationDelta, 11));
+        // Lay the KO'd body on its flank. Generated death takes end rearing,
+        // sitting, twisted sideways or belly-up, so the target is solved from
+        // the live pose each frame instead of adding one fixed roll.
+        koProgress.current = THREE.MathUtils.lerp(koProgress.current, koOwnsBody ? deathPose.fall : 0, petAnimationBlend(presentationDelta, 11));
+        const c = collapse.current;
+        if (c) {
+            if (koProgress.current < 1e-3 || !prepared.spine) c.quaternion.identity();
+            else petKoRestingQuaternion(prepared.spine, c, prepared.surface, koProgress.current, koMemory.current, c.quaternion);
+        }
         const sx = authoredCombatRig
             ? dead ? 1 + 0.06 * deathPose.fall + 0.045 * deathPose.impact : f.victorious ? 1.025 + victoryLift * 0.012 : strike ? 1 - 0.04 * attackPulse : stagger ? 1.035 : running ? (groundedAuthoredQuadruped ? 1 : 1 + authoredRunWave * 0.012) : 1 + breath * 0.12
             : f.victorious ? (aquaticSeal ? 1.055 : 1.035) : dead ? 1 + 0.08 * deathPose.fall + 0.055 * deathPose.impact : stagger ? 1.07 : strike ? (aquaticSeal ? 0.965 : 0.94) : aquaticSeal && running ? 1 + breath * 0.45 + sealCompression * 0.025 : 1 + breath;
@@ -1437,7 +1706,24 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
         b.position.z = THREE.MathUtils.lerp(b.position.z, bakedSupport || authoredTerminalDeath ? 0 : driveZ, weightBlend);
         const authoredCollapseContact = gltf.userData?.deathPoseRepair?.revision === '20261021-azure-terminal-collapse-v3'
             && (dead || timeline < authoredDeathRecoveryUntil.current);
-        if (authoredCollapseContact || (dead && authoredCombatRig && deathPose.fall > 0.3)) {
+        if (koOwnsBody && deathPose.fall > 0.3 && motionAge < 4) {
+            // Rotating the body onto its flank moves its lowest point, so a
+            // lying pet would float or sink. Rest it on the floor exactly, and
+            // fold the correction into the root target so later frames keep it.
+            // After the take has settled the measured lift is simply reused.
+            const groundY = (prepared.spine && petKoTorsoGroundY(prepared.spine, prepared.surface)) ?? petModelGroundY(prepared.surface);
+            if (groundY !== null) {
+                const parent = r.parent;
+                const floorY = parent ? parent.getWorldPosition(new THREE.Vector3()).y : 0;
+                const parentScale = parent ? parent.getWorldScale(new THREE.Vector3()).y : 1;
+                const correction = (floorY - groundY) / Math.max(.001, Math.abs(parentScale));
+                koLift.current += correction;
+                r.position.y += correction;
+            }
+        } else if (!koOwnsBody && (authoredCollapseContact || (dead && authoredCombatRig && deathPose.fall > 0.3))) {
+            // (A KO laid on its flank keeps the lift measured above: its paws,
+            // wings and tail may dip into the floor, and lifting the lowest
+            // vertex clear of it floated the whole body ~0.8 units at 4 s.)
             // The death take already folds its legs and lowers the pelvis.
             // Imported root motion plus the host fall used to bury the torso.
             // Measure the posed surface once per KO frame and land it on the
@@ -1520,15 +1806,17 @@ function LoadedPetModel3D({ config, frame, element, showIdentity = true, surface
     return (
         <group ref={root}>
             <group ref={body}>
-                {prepared.outline && (
-                    <group scale={prepared.scale * config.outlineScale}>
-                        <primitive object={prepared.outline} position={prepared.offset} dispose={null} />
+                <group ref={collapse}>
+                    {prepared.outline && (
+                        <group scale={prepared.scale * config.outlineScale}>
+                            <primitive object={prepared.outline} position={prepared.offset} dispose={null} />
+                        </group>
+                    )}
+                    <group scale={prepared.scale}>
+                        <primitive object={prepared.surface} position={prepared.offset} dispose={null} />
                     </group>
-                )}
-                <group scale={prepared.scale}>
-                    <primitive object={prepared.surface} position={prepared.offset} dispose={null} />
+                    {showIdentity && <PetIdentityEffects3D config={config} frame={frame} quality={quality} elementColor={lightColor} signature={signature} />}
                 </group>
-                {showIdentity && <PetIdentityEffects3D config={config} frame={frame} quality={quality} elementColor={lightColor} signature={signature} />}
             </group>
             {quality.dynamicPetLight && <pointLight ref={aura} color={lightColor} intensity={0} distance={3.2} decay={2} position={[0, config.targetHeight * 0.55, 0]} />}
         </group>

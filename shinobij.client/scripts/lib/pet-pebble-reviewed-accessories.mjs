@@ -11,7 +11,7 @@ export const PEBBLE_REVIEWED_ACCESSORIES=[
  {role:'upper headband seam',triangles:1548,vertices:1244,bone:'head',bounds:[[-.464521,.628024,-.272055],[.464521,.703207,.519228]]},
 ];
 export function reviewedPebbleAccessory(glb,primitive,id,component,reader){
- if(id!=='starter-earth'||createHash('sha256').update(glb.file).digest('hex')!=='e3c992fa17abf531f99572620499560295a9a99b3d4518eee180f13a0b69890b')return false;
+ if(id!=='starter-earth'||createHash('sha256').update(glb.file).digest('hex')!=='006bb99173f0c93e61262d68464fda504e32615f9345858c860cdd58514a599f')return false;
  const recipe=glb.json.extras?.pebbleFullRemake;
  if(recipe?.revision!=='20261019-full-sculpt-reviewed-v9'||!recipe.geometryEntirelyNew||!recipe.uvAtlasEntirelyNew)return false;
  const match=PEBBLE_REVIEWED_ACCESSORIES.find(a=>a.triangles===component.triangles&&a.vertices===component.vertices.size);if(!match)return false;

@@ -634,7 +634,18 @@ async function processAsset(sourcePath) {
             ratio = Math.min(maxRatio, ratio + 0.025);
         }
         await mkdir(dirname(lodPath), { recursive: true });
-        await io.write(lodPath, document);
+        // On Windows a just-written GLB can be held briefly by a scanner, and
+        // the next open fails with UNKNOWN/EBUSY/EPERM. Retry a few times
+        // rather than abort a 100-model rebuild on one transient lock.
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await io.write(lodPath, document);
+                break;
+            } catch (error) {
+                if (attempt >= 5 || !["UNKNOWN", "EBUSY", "EPERM"].includes(error?.code)) throw error;
+                await new Promise((done) => setTimeout(done, 400 * attempt));
+            }
+        }
     }
     await stat(lodPath);
     const lod = await readDocument(lodPath);

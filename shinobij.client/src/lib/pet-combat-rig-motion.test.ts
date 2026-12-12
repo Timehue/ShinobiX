@@ -205,7 +205,10 @@ test('all four actual showcase banks retain every authored take through fast sam
         const gltf = await rig(id, 'showdown-v2'), mixer = new THREE.AnimationMixer(gltf.scene);
         const layer = createPetCombatRigMotion([gltf.scene], true), bones: THREE.Bone[] = [];
         gltf.scene.traverse(node => { if (node instanceof THREE.Bone) bones.push(node); });
-        assert.equal(gltf.animations.length, 13);
+        // 13 reviewed clips, then the move takes the asset lists (author-pet-technique-takes.mjs).
+        const takes: string[] = gltf.parser.json.extras?.techniqueTakes ?? [];
+        assert.equal(gltf.animations.length, 13 + takes.length);
+        assert.deepEqual(gltf.animations.slice(13).map(clip => clip.name), takes);
         for (const clip of gltf.animations) {
             layer.restore(); mixer.stopAllAction();
             const action = mixer.clipAction(clip).reset().play(); action.paused = true;

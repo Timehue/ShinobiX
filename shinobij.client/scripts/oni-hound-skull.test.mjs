@@ -1,3 +1,4 @@
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import {retargetFittedPetPerformances} from './lib/pet-retarget-fitted-performances.mjs';
 import {repairOniAnatomicalLimbs} from './lib/pet-oni-anatomical-limbs.mjs';
 import {repairOniCoordinatedActions} from './lib/pet-oni-anatomical-actions.mjs';
@@ -28,7 +29,7 @@ const faceLandmarks = {
 for (const version of ['roster', 'warfront-lod/roster']) test(`Oni Hound ${version}: skull stays coherent through every clip and blended transition`, async () => {
     const model = await loadPetDeformationProbe(new URL(`../public/pet-models/${version}/mythic-4.glb`, import.meta.url));
     assert.equal(model.json.extras.skullBindingRepair?.revision, ONI_SKULL_REPAIR_REVISION);
-    assert.equal(model.animations.length, 13);
+    assert.equal(model.coreClipCount, 13);
     if (version === 'roster') {
         const json = model.json, boundary = json.extras.properAnimationSourceBoundary;
         const weightAccessor = json.meshes[0].primitives[0].attributes.WEIGHTS_0;
@@ -127,7 +128,7 @@ test('complete-face repair replays exactly from its pinned pre-repair fixture', 
         const final=await repairOniCoordinatedAttack(faceBytes);
         assert.deepEqual(final.bytes,await readFile(new URL('./fixtures/pet-oni-anatomical-limbs/mythic-4.glb',import.meta.url)));
         const gaits=await repairOniAnatomicalLimbs(final.bytes),actions=await repairOniCoordinatedActions(gaits.bytes),anatomical=await retargetFittedPetPerformances(actions.bytes,{expectedSha256:'d6f30574c4e1f0d0b6f004fc08f38db254bc40cb3fe6f775593d97472aa6804c'});
-        assert.deepEqual(anatomical.bytes,await readFile(new URL('../public/pet-models/roster/mythic-4.glb',import.meta.url)));
+        assert.deepEqual(anatomical.bytes,stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/mythic-4.glb',import.meta.url))));
     } finally {
         assert.equal(dirname(resolve(directory)),resolve(tmpdir()));
         assert.ok(basename(directory).startsWith('oni-full-face-'));

@@ -83,7 +83,7 @@ const REPAIRED_RIG_REVISIONS: Readonly<Record<string, string>> = {
     'legendary-4': SHARED_RIG_REPAIR_REVISION_2,
     'legendary-5': SHARED_RIG_REPAIR_REVISION_0,
     'legendary-7': '20261017-moon-serpent-supported-actions-v2',
-    'legendary-8': '20261017-storm-lion-coordinated-actions-v1',
+    'legendary-8': '20261210-storm-lion-single-tail-4bc5db6505a2',
     'legendary-11': '20261017-thunder-drake-coordinated-actions-v1',
     'legendary-12': '20261017-frost-lynx-supported-actions-v1',
     'legendary-13': '20261018-polar-bear-all-authored-limb-performances-v2',

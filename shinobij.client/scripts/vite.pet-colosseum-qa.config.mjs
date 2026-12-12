@@ -5,8 +5,18 @@ import { resolve } from "node:path";
 import { PET_CATALOG } from "../../api/pet/_catalog.ts";
 import { createShowdownSession, resolveShowdownRound, showdownStateView } from "../../api/_pet-showdown/engine.ts";
 import { chooseShowdownAiCommands } from "../../api/_pet-showdown/ai.ts";
+import { jutsuFxFrames } from "./jutsu-fx-frames.ts";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
+
+/** Every catalog pet's real engine loadout, keyed by pet id. */
+function actualShowdownKits() {
+    return Object.fromEntries(Object.values(PET_CATALOG).map(pet => {
+        const session = createShowdownSession({ sessionId: "vfx-preview", playerName: "Review", format: "1v1", tier: "warrior", seed: 7,
+            playerPets: [{ ...pet, templateId: pet.id, level: 30 }], enemyPets: [{ ...pet, id: "enemy", templateId: pet.id, level: 30 }], enemyTeamName: "Review" });
+        return [pet.id, showdownStateView(session).player[0].moves];
+    }));
+}
 
 /**
  * Build the development-only production Showdown harness into the already-created
@@ -19,15 +29,18 @@ export default defineConfig({
     // Serve the real portraits and rigs in dev too. Production still uses the
     // curated assets already in dist (copyPublicDir stays false below).
     publicDir: "public",
-    plugins: [react(), {
+    plugins: [react(), jutsuFxFrames(projectRoot), {
         name: "actual-showdown-loadouts",
+        // The dev server (scripts/pet-motion-dev.mjs) serves the same loadouts,
+        // so `?vfxreview` works there without a production build first.
+        configureServer(server) {
+            server.middlewares.use("/showdown-moves-qa.json", (_req, res) => {
+                res.setHeader("content-type", "application/json");
+                res.end(JSON.stringify(actualShowdownKits()));
+            });
+        },
         generateBundle() {
-            const kits = Object.fromEntries(Object.values(PET_CATALOG).map(pet => {
-                const session = createShowdownSession({ sessionId: "vfx-preview", playerName: "Review", format: "1v1", tier: "warrior", seed: 7,
-                    playerPets: [{ ...pet, templateId: pet.id, level: 30 }], enemyPets: [{ ...pet, id: "enemy", templateId: pet.id, level: 30 }], enemyTeamName: "Review" });
-                return [pet.id, showdownStateView(session).player[0].moves];
-            }));
-            this.emitFile({ type: "asset", fileName: "showdown-moves-qa.json", source: JSON.stringify(kits) });
+            this.emitFile({ type: "asset", fileName: "showdown-moves-qa.json", source: JSON.stringify(actualShowdownKits()) });
             const templates = { fire: "standard-0", earth: "standard-2", wind: "standard-3", blizzard: "standard-1", thunder: "mythic-8" };
             const scenarios = ["guard", "protect", "dodge-melee", "dodge-ranged", "blizzard", "blizzard-dodge", "thunder", "fire", "earth", "wind", "fire-regular", "earth-regular", "wind-regular", "fire-dodge", "earth-dodge", "wind-dodge"];
             const rounds = Object.fromEntries(scenarios.map(scenario => {

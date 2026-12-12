@@ -1,0 +1,2931 @@
+{
+  "reviewedAt": "2026-12-12",
+  "reviewer": "Claude (Opus 5.5) with three helper reviewers",
+  "method": "Move and faint sheets rendered by the production PetModel3D renderer (capture-pet-move-review-sheets.mjs, smooth faint clock), source and battle LOD, every tile inspected; changed bodies also got 13-clip raw sheets.",
+  "rendererSha256": "1c42a0132b1d36d83cec756f8036a4d8c335494c43ca54770cf4ef8f4f1f8df3",
+  "pets": {
+    "standard-0": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-0-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-0-battle.webp"
+      ]
+    },
+    "standard-1": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-1-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-1-battle.webp"
+      ]
+    },
+    "standard-2": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-2-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-2-battle.webp"
+      ]
+    },
+    "standard-3": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-3-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-3-battle.webp"
+      ]
+    },
+    "standard-4": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-4-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-4-battle.webp"
+      ]
+    },
+    "standard-5": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-5-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-5-battle.webp"
+      ]
+    },
+    "standard-6": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-6-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-6-battle.webp"
+      ]
+    },
+    "standard-7": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-7-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-7-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-7-battle-clips.webp"
+      ]
+    },
+    "standard-8": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-8-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-8-battle.webp"
+      ]
+    },
+    "standard-9": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-9-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-9-battle.webp"
+      ]
+    },
+    "standard-10": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-10-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-10-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-10-battle-clips.webp"
+      ]
+    },
+    "standard-11": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-11-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-11-battle.webp"
+      ]
+    },
+    "standard-12": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-12-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-12-battle.webp"
+      ]
+    },
+    "standard-13": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Beetle ends on its back, legs up.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-13-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-13-battle.webp"
+      ]
+    },
+    "standard-14": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-14-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-14-battle.webp"
+      ]
+    },
+    "standard-15": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-15-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-15-battle.webp"
+      ]
+    },
+    "standard-16": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-16-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-16-battle.webp"
+      ]
+    },
+    "standard-17": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-17-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-17-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-17-battle-clips.webp"
+      ]
+    },
+    "standard-18": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-18-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-18-battle.webp"
+      ]
+    },
+    "standard-19": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-19-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-19-battle.webp"
+      ]
+    },
+    "standard-20": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-20-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-20-battle.webp"
+      ]
+    },
+    "standard-21": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-21-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-21-battle.webp"
+      ]
+    },
+    "standard-22": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-22-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-22-battle.webp"
+      ]
+    },
+    "standard-23": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-23-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-23-battle.webp"
+      ]
+    },
+    "standard-24": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-24-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-24-battle.webp"
+      ]
+    },
+    "standard-25": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-25-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-25-battle.webp"
+      ]
+    },
+    "standard-26": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-26-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-26-battle.webp"
+      ]
+    },
+    "standard-27": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Moth ends on its back lying flat (no longer upright on its wings).",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-27-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-27-battle.webp"
+      ]
+    },
+    "standard-28": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-28-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-28-battle.webp"
+      ]
+    },
+    "standard-29": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-29-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-29-battle.webp"
+      ]
+    },
+    "standard-30": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-30-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-30-battle.webp"
+      ]
+    },
+    "standard-31": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Crab ends on its back, legs up; one claw dips slightly under the floor line in the side view, same in source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-31-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-31-battle.webp"
+      ]
+    },
+    "standard-32": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-32-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-32-battle.webp"
+      ]
+    },
+    "standard-33": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-33-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-33-battle.webp"
+      ]
+    },
+    "standard-34": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-34-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-34-battle.webp"
+      ]
+    },
+    "standard-35": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-35-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-35-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-35-battle-clips.webp"
+      ]
+    },
+    "standard-36": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-36-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-36-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-36-battle-clips.webp"
+      ]
+    },
+    "standard-37": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-37-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-37-battle.webp"
+      ]
+    },
+    "standard-38": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-38-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-38-battle.webp"
+      ]
+    },
+    "standard-39": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-39-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-39-battle.webp"
+      ]
+    },
+    "standard-40": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-40-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-40-battle.webp"
+      ]
+    },
+    "standard-41": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-41-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-41-battle.webp"
+      ]
+    },
+    "standard-42": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-42-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-42-battle.webp"
+      ]
+    },
+    "standard-43": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-43-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-43-battle.webp"
+      ]
+    },
+    "standard-44": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-44-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-44-battle.webp"
+      ]
+    },
+    "standard-45": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-45-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-45-battle.webp"
+      ]
+    },
+    "standard-46": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-46-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-46-battle.webp"
+      ]
+    },
+    "standard-47": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-47-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-47-battle.webp"
+      ]
+    },
+    "standard-48": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-48-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-48-battle.webp"
+      ]
+    },
+    "standard-49": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-49-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/standard-49-battle.webp"
+      ]
+    },
+    "rare-0": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-0-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-0-battle.webp"
+      ]
+    },
+    "rare-1": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-1-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-1-battle.webp"
+      ]
+    },
+    "rare-2": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-2-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-2-battle.webp"
+      ]
+    },
+    "rare-3": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-3-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-3-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-3-battle-clips.webp"
+      ]
+    },
+    "rare-4": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-4-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-4-battle.webp"
+      ]
+    },
+    "rare-5": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-5-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-5-battle.webp"
+      ]
+    },
+    "rare-6": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-6-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-6-battle.webp"
+      ]
+    },
+    "rare-7": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-7-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-7-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-7-battle-clips.webp"
+      ]
+    },
+    "rare-8": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-8-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-8-battle.webp"
+      ]
+    },
+    "rare-9": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-9-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-9-battle.webp"
+      ]
+    },
+    "rare-10": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-10-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-10-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-10-battle-clips.webp"
+      ]
+    },
+    "rare-11": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-11-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-11-battle.webp"
+      ]
+    },
+    "rare-12": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-12-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-12-battle.webp"
+      ]
+    },
+    "rare-13": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Beetle ends on its back resting on its shell (horn no longer props it up).",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-13-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-13-battle.webp"
+      ]
+    },
+    "rare-14": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-14-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-14-battle.webp"
+      ]
+    },
+    "rare-15": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-15-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-15-battle.webp"
+      ]
+    },
+    "rare-16": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-16-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-16-battle.webp"
+      ]
+    },
+    "rare-17": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-17-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-17-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-17-battle-clips.webp"
+      ]
+    },
+    "rare-18": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Pale wing underside shows while lying; attached and still.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-18-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-18-battle.webp"
+      ]
+    },
+    "rare-19": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-19-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-19-battle.webp"
+      ]
+    },
+    "rare-20": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-20-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-20-battle.webp"
+      ]
+    },
+    "rare-21": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-21-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-21-battle.webp"
+      ]
+    },
+    "rare-22": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-22-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-22-battle.webp"
+      ]
+    },
+    "rare-23": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-23-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-23-battle.webp"
+      ]
+    },
+    "rare-24": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-24-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-24-battle.webp"
+      ]
+    },
+    "rare-25": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-25-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-25-battle.webp"
+      ]
+    },
+    "rare-26": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-26-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-26-battle.webp"
+      ]
+    },
+    "rare-27": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-27-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-27-battle.webp"
+      ]
+    },
+    "rare-28": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-28-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-28-battle.webp"
+      ]
+    },
+    "rare-29": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-29-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-29-battle.webp"
+      ]
+    },
+    "rare-30": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-30-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-30-battle.webp"
+      ]
+    },
+    "rare-31": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-31-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-31-battle.webp"
+      ]
+    },
+    "rare-32": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-32-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-32-battle.webp"
+      ]
+    },
+    "rare-33": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-33-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-33-battle.webp"
+      ]
+    },
+    "rare-34": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-34-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-34-battle.webp"
+      ]
+    },
+    "rare-35": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-35-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-35-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-35-battle-clips.webp"
+      ]
+    },
+    "rare-36": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-36-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-36-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-36-battle-clips.webp"
+      ]
+    },
+    "rare-37": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-37-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-37-battle.webp"
+      ]
+    },
+    "rare-38": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-38-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-38-battle.webp"
+      ]
+    },
+    "rare-39": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-39-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-39-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-39-battle-clips.webp"
+      ]
+    },
+    "rare-40": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-40-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-40-battle.webp"
+      ]
+    },
+    "rare-41": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-41-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-41-battle.webp"
+      ]
+    },
+    "rare-42": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-42-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-42-battle.webp"
+      ]
+    },
+    "rare-43": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-43-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-43-battle.webp"
+      ]
+    },
+    "rare-44": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-44-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-44-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-44-battle-clips.webp"
+      ]
+    },
+    "rare-45": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-45-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-45-battle.webp"
+      ]
+    },
+    "rare-46": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-46-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-46-battle.webp"
+      ]
+    },
+    "rare-47": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-47-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-47-battle.webp"
+      ]
+    },
+    "rare-48": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-48-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-48-battle.webp"
+      ]
+    },
+    "rare-49": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-49-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/rare-49-battle.webp"
+      ]
+    },
+    "legendary-0": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-0-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-0-battle.webp"
+      ]
+    },
+    "legendary-1": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-1-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-1-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-1-battle-clips.webp"
+      ]
+    },
+    "legendary-2": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-2-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-2-battle.webp"
+      ]
+    },
+    "legendary-3": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Deer curls up in the faint; accepted.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-3-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-3-battle.webp"
+      ]
+    },
+    "legendary-4": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-4-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-4-battle.webp"
+      ]
+    },
+    "legendary-5": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Lies partly on its back with the tail curled to the floor; attached, matches.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-5-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-5-battle.webp"
+      ]
+    },
+    "legendary-6": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-6-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-6-battle.webp"
+      ]
+    },
+    "legendary-7": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-7-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-7-battle.webp"
+      ]
+    },
+    "legendary-8": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": false,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-8-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-8-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-8-source-clips.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-8-battle-clips.webp"
+      ]
+    },
+    "legendary-9": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-9-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-9-battle.webp"
+      ]
+    },
+    "legendary-10": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-10-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-10-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-10-battle-clips.webp"
+      ]
+    },
+    "legendary-11": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-11-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-11-battle.webp"
+      ]
+    },
+    "legendary-12": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-12-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-12-battle.webp"
+      ]
+    },
+    "legendary-13": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-13-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-13-battle.webp"
+      ]
+    },
+    "legendary-14": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-14-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-14-battle.webp"
+      ]
+    },
+    "legendary-15": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-15-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-15-battle.webp"
+      ]
+    },
+    "legendary-16": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-16-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-16-battle.webp"
+      ]
+    },
+    "legendary-17": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-17-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-17-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-17-battle-clips.webp"
+      ]
+    },
+    "legendary-18": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-18-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-18-battle.webp"
+      ]
+    },
+    "legendary-19": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-19-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-19-battle.webp"
+      ]
+    },
+    "legendary-20": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-20-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-20-battle.webp"
+      ]
+    },
+    "legendary-21": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-21-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-21-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-21-battle-clips.webp"
+      ]
+    },
+    "legendary-22": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-22-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-22-battle.webp"
+      ]
+    },
+    "legendary-23": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-23-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-23-battle.webp"
+      ]
+    },
+    "legendary-24": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-24-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-24-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-24-battle-clips.webp"
+      ]
+    },
+    "legendary-25": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-25-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-25-battle.webp"
+      ]
+    },
+    "legendary-26": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-26-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-26-battle.webp"
+      ]
+    },
+    "legendary-27": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-27-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-27-battle.webp"
+      ]
+    },
+    "legendary-28": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-28-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-28-battle.webp"
+      ]
+    },
+    "legendary-29": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-29-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/legendary-29-battle.webp"
+      ]
+    },
+    "mythic-0": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-0-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-0-battle.webp"
+      ]
+    },
+    "mythic-1": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-1-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-1-battle.webp"
+      ]
+    },
+    "mythic-2": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-2-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-2-battle.webp"
+      ]
+    },
+    "mythic-3": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-3-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-3-battle.webp"
+      ]
+    },
+    "mythic-4": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-4-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-4-battle.webp"
+      ]
+    },
+    "mythic-5": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-5-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-5-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-5-battle-clips.webp"
+      ]
+    },
+    "mythic-6": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Authored death take: lies fully down with the smooth review clock (the earlier sheet stepped time too coarsely).",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-6-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-6-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-6-battle-clips.webp"
+      ]
+    },
+    "mythic-7": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-7-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-7-battle.webp"
+      ]
+    },
+    "mythic-8": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-8-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-8-battle.webp"
+      ]
+    },
+    "mythic-9": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-9-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-9-battle.webp"
+      ]
+    },
+    "mythic-10": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Thin tail tip reads detached for one bite tile when seen edge-on; it is attached.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-10-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-10-battle.webp"
+      ]
+    },
+    "mythic-11": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-11-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-11-battle.webp"
+      ]
+    },
+    "mythic-12": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-12-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-12-battle.webp"
+      ]
+    },
+    "mythic-13": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-13-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-13-battle.webp"
+      ]
+    },
+    "mythic-14": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-14-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-14-battle.webp"
+      ]
+    },
+    "mythic-15": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Low bite dive is cropped by the tile edge; framing only.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-15-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/mythic-15-battle.webp"
+      ]
+    },
+    "starter-fire": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-battle.webp"
+      ]
+    },
+    "starter-water": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-battle.webp"
+      ]
+    },
+    "starter-wind": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-battle.webp"
+      ]
+    },
+    "starter-lightning": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-battle.webp"
+      ]
+    },
+    "starter-earth": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-battle.webp"
+      ]
+    },
+    "starter-fire-r": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-r-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-r-battle.webp"
+      ]
+    },
+    "starter-fire-l": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-l-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-fire-l-battle.webp"
+      ]
+    },
+    "starter-water-r": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-r-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-r-battle.webp"
+      ]
+    },
+    "starter-water-l": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Head dip in bite looks crumpled at one tile; same in source, accepted.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-l-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-water-l-battle.webp"
+      ]
+    },
+    "starter-wind-r": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Side view of the faint reads as a low crouch; front view lies forward. Accepted.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-r-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-r-battle.webp"
+      ]
+    },
+    "starter-wind-l": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Roar throws the head far back; same in source, accepted.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-l-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-wind-l-battle.webp"
+      ]
+    },
+    "starter-lightning-r": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. One wing stays raised while lying on its side; attached. Accepted.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-r-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-r-battle.webp"
+      ]
+    },
+    "starter-lightning-l": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": false,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Paw fur and claws were skinned to the neck, chest, pelvis and the other paw, so lifted legs left pieces on the floor; 908 floor-level vertices re-owned to the nearest clean leg vertex, 269 vertices just above smoothed from their neighbours, and foreleg lift scaled to 0.4. Re-checked all 13 raw clips and every move: no pieces left on the floor; a hairline at one paw in two attack frames only (the original model dropped whole paw chunks there).",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-l-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-l-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-l-source-clips.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-lightning-l-battle-clips.webp"
+      ]
+    },
+    "starter-earth-r": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": false,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-r-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-r-battle.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-r-battle-clips.webp"
+      ]
+    },
+    "starter-earth-l": {
+      "takes": [
+        "bite",
+        "swipe",
+        "slam",
+        "roar",
+        "blast",
+        "rise"
+      ],
+      "koPose": true,
+      "sourceCoreUnchanged": true,
+      "battleCoreUnchanged": true,
+      "finding": "Looked at every tile of the source and battle sheets (bite, swipe, slam, roar, blast cast, rise and faint, front and side): moves read and release correctly, the faint collapses and settles on the floor, nothing detaches, battle matches source. Foreleg lift scaled to 0.55 for paw slivers seen in slam; re-checked clean.",
+      "evidence": [
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-l-source.webp",
+        "docs/screenshots/pet-move-takes-review-2026-12-11/starter-earth-l-battle.webp"
+      ]
+    }
+  }
+}

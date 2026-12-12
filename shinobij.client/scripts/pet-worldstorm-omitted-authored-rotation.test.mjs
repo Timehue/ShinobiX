@@ -1,3 +1,4 @@
+import {assertReviewedBattleChain} from './lib/pet-reviewed-payload.mjs';
 import {repairWorldstormDragonHeadMotion} from './lib/pet-worldstorm-head-motion.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +36,7 @@ for(const row of cases)for(const stage of ['source','battle'])test(`${row.id} ${
   const shipping=await loadPetDeformationProbe(new URL(privateCandidateRoot ? `../${privateCandidateRoot}/${stage==='battle'?'direct-battle/':''}roster/${row.id}.glb` : `../public/pet-models/${stage==='battle'?'warfront-lod/':''}roster/${row.id}.glb`, import.meta.url)),shippingSelection=selectVisibleSoleRegions(shipping,regions,{original,stage});
   const deliveredBefore=await readFile(fixture(`pet-terminal-action-20261021/mythic-1-${stage}.glb`)),priorDelivered=await loadPetDeformationProbeBytes(deliveredBefore);
   for(const clip of after.animations){const prior=priorDelivered.animations.find(c=>c.name===clip.name);assert.equal(prior.tracks.length,clip.tracks.length);for(const track of clip.tracks){const actual=prior.tracks.find(t=>t.name===track.name);assert.deepEqual(actual.times,track.times);assert.deepEqual(actual.values,track.values);}}
-  const finalExpected=await loadPetDeformationProbeBytes((await repairWorldstormDragonHeadMotion(deliveredBefore)).bytes);assert.equal(shipping.sha256,finalExpected.sha256);
+  const finalExpected=await loadPetDeformationProbeBytes((await repairWorldstormDragonHeadMotion(deliveredBefore)).bytes);if(stage==='source'||privateCandidateRoot)assert.equal(shipping.coreSha256,finalExpected.sha256);else assertReviewedBattleChain(row.id,shipping.sha256,finalExpected.sha256);
   for(const clip of finalExpected.animations){const actual=shipping.animations.find(c=>c.name===clip.name);assert.equal(actual.tracks.length,clip.tracks.length);for(const t of clip.tracks){const u=actual.tracks.find(u=>u.name===t.name);assert.ok(u);assert.deepEqual(u.times,t.times);assert.deepEqual(u.values,t.values);assert.equal(u.getInterpolation(),t.getInterpolation());}}
   for(const name of Object.keys(before.meshes[0].geometry.attributes))assert.deepEqual(after.meshes[0].geometry.attributes[name].array,before.meshes[0].geometry.attributes[name].array);
   before.meshes[0].skeleton.boneInverses.forEach((m,i)=>assert.deepEqual(after.meshes[0].skeleton.boneInverses[i].toArray(),m.toArray()));

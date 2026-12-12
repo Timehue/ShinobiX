@@ -1,3 +1,4 @@
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -91,5 +92,5 @@ test('Thunder Drake author rejects an unexpected source instead of applying the 
 
 test('Thunder Drake recipe deterministically reproduces the visually reviewed candidate',async()=>{
  assert.deepEqual((await repairThunderDrakeCoordinatedActions(input)).bytes,result.bytes);
- assert.deepEqual(await readFile(new URL('../public/pet-models/roster/legendary-11.glb',import.meta.url)),result.bytes);
+ assert.deepEqual(stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/legendary-11.glb',import.meta.url))),result.bytes);
 });
