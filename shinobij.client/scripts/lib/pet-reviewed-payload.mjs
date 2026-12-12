@@ -42,6 +42,16 @@ export function assertReviewedBattleChain(id,shippingSha256,pinnedLodSha256){
     assert.equal(shippingSha256,receipt.lodSha256,`${id}: battle LOD changed after the move-take review`);
 }
 
+// The impostor atlas is re-rendered from that rebuilt LOD, so an older pinned
+// atlas follows the same chain: unchanged, or the move-take review started from
+// it and the shipping atlas is the one that review receipted.
+export function assertReviewedAtlasChain(id,shippingSha256,pinnedAtlasSha256){
+    if(shippingSha256===pinnedAtlasSha256)return;
+    const receipt=receipts[id];assert.ok(receipt?.moveTakeReview,`${id}: atlas changed without a move-take review receipt`);
+    assert.equal(receipt.moveTakeReview.prior.atlasSha256,pinnedAtlasSha256,`${id}: move-take review did not start from the pinned atlas`);
+    assert.equal(shippingSha256,receipt.atlasSha256,`${id}: atlas changed after the move-take review`);
+}
+
 // The earlier detached-scalp attempt was explicitly rejected by the user.
 export function assertReviewedDistinctPebblePayload(path,bytes,json){
     assert.fail(`${path}: rejected Pebble scalp replacement requires the complete new sculpt`);

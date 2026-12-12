@@ -1,4 +1,4 @@
-import {assertReviewedBattleChain} from './lib/pet-reviewed-payload.mjs';
+import {assertReviewedBattleChain,assertReviewedAtlasChain} from './lib/pet-reviewed-payload.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -47,7 +47,7 @@ for(const row of selection.selected){
   if(stage==='source')assert.equal(petFaceGeometryFingerprint(model),annotations[row.id].geometrySha256);
   assert.equal(sweep(model,annotations[row.id]).failed,false,row.id+' '+stage);
  });
- test(`${row.id}: reviewed atlas fingerprint remains exact`,async()=>assert.equal(sha(await readFile(publicFile(asset.atlasUrl))),replacementAtlas?.atlasSha256??row.atlasSha256));
+ test(`${row.id}: reviewed atlas fingerprint remains exact`,async()=>assertReviewedAtlasChain(row.id,sha(await readFile(publicFile(asset.atlasUrl))),replacementAtlas?.atlasSha256??row.atlasSha256));
  if(!selection.changedSourceIds.includes(row.id))continue;
  test(`${row.id}: immutable original reproduces the historical reviewed skull-repair baseline`,async()=>{
   const directory=await mkdtemp(join(tmpdir(),'pet-reviewed-batch-'));
