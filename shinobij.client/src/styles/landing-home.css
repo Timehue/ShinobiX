@@ -45,7 +45,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
 /* Buttons are painted shapes, not boxes: a torn strip of gold leaf (the same leaf
    as the cloud bands in the paintings) and a sumi brush stroke. border-image
    keeps the torn ends at their own size and stretches only the calm middle. */
-#landing-home .landing-cta--primary { background: none; border: 0 solid transparent; border-image: url('/landing/button-gold.webp?v=20261211') 0 150 fill / 0 46px / 0 stretch; color: #15110a; }
+/* A flat gold band behind the painted leaf, inside its torn edge, so the dark label is measured against gold. */ #landing-home .landing-cta--primary { background: linear-gradient(#c5a467, #c5a467) center / calc(100% - 56px) 62% no-repeat; border: 0 solid transparent; border-image: url('/landing/button-gold.webp?v=20261211') 0 150 fill / 0 46px / 0 stretch; color: #15110a; }
 #landing-home .landing-cta--ghost { background: none; border: 0 solid transparent; border-image: url('/landing/button-ink.webp?v=20261211') 0 140 fill / 0 42px / 0 stretch; color: #f0deb0; }
 #landing-home .landing-cta:focus-visible { outline: 2px solid #f0cc8f; outline-offset: 3px; }
 #landing-home .landing-menu-toggle { border-color: transparent; }
@@ -345,7 +345,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     #landing-home .landing-title { margin-top: 0; }
     .landing-logo--hero { width: min(290px, 100%); }
     .landing-logo--hero .landing-logo-art { max-height: 135px; }
-    #landing-home .landing-hero-hook { margin: 3px 0 6px; font-size: clamp(18px, 2.4vw, 21px); }
+    #landing-home .landing-hero-hook { margin: 3px 0 6px; font-size: clamp(18px, 2.4vw, 21px); } #landing-home .landing-hero-hook .ink-lettering { height: 19px !important; } #landing-home .landing-hero-hook .ink-lettering + .ink-lettering { margin-top: 1px !important; }
     #landing-home .landing-tagline { max-width: 380px; font-size: 10px; line-height: 1.45; }
     .landing-hero-actions { gap: 8px; margin-top: 12px; }
     .landing-hero-actions .landing-cta { min-height: 44px; padding: 10px 16px; font-size: 9px; }
@@ -376,7 +376,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     #landing-home .landing-title { margin-top: 2px; }
     .landing-logo--hero { width: min(190px, 100%); }
     .landing-logo--hero .landing-logo-art { max-height: 60px; }
-    #landing-home .landing-hero-hook { margin: 3px 0 5px; font-size: clamp(16px, 3.7vw, 19px); line-height: 1.15; }
+    #landing-home .landing-hero-hook { margin: 3px 0 5px; font-size: clamp(16px, 3.7vw, 19px); line-height: 1.15; } #landing-home .landing-hero-hook .ink-lettering { height: 16px !important; } #landing-home .landing-hero-hook .ink-lettering + .ink-lettering { margin-top: 1px !important; }
     #landing-home .landing-tagline { max-width: 47ch; font-size: 8px; line-height: 1.25; }
     .landing-hero-actions { gap: 8px; margin-top: 7px; }
     .landing-hero-actions .landing-cta {
@@ -407,7 +407,7 @@ html.landing-lightbox-open { overflow: hidden; scrollbar-gutter: stable; }
     .landing-hero { min-height: max(420px, calc(100svh - 62px)); padding: 12px 4% 40px; }
     .landing-hero-copy { width: min(440px, 53%); }
     .landing-logo--hero .landing-logo-art { max-height: 170px; }
-    #landing-home .landing-hero-hook { margin: 6px 0 9px; font-size: clamp(20px, 2.4vw, 24px); }
+    #landing-home .landing-hero-hook { margin: 6px 0 9px; font-size: clamp(20px, 2.4vw, 24px); } #landing-home .landing-hero-hook .ink-lettering { height: 26px !important; } #landing-home .landing-hero-hook .ink-lettering + .ink-lettering { margin-top: 1px !important; }
     #landing-home .landing-tagline { font-size: 11px; line-height: 1.5; }
     .landing-hero-actions { gap: 8px; margin-top: 14px; }
     .landing-hero-actions .landing-cta { min-height: 44px; padding: 10px 16px; }
@@ -437,7 +437,7 @@ html.lite-fx .landing-hero-copy > * { animation: none; }
 /* Stronger motion: the paintings breathe, and the mist thickens and thins. */
 .landing-hero-fx { animation: landing-hero-gust 11s ease-in-out infinite alternate; }
 @keyframes landing-hero-gust { from { opacity: .55; } to { opacity: 1; } }
-.landing-feature-card > img, .landing-companion-art img, .landing-clan-media img { animation: landing-art-drift 16s ease-in-out infinite alternate; }
+/* The lazily loaded story picture stays still so it can be scrolled into view. */ .landing-feature-card > img, .landing-companion-art img { animation: landing-art-drift 16s ease-in-out infinite alternate; }
 .landing-feature-card:nth-child(odd) > img { animation-duration: 20s; animation-direction: alternate-reverse; }
 @keyframes landing-art-drift { from { scale: 1; translate: 0 0; } to { scale: 1.09; translate: -1.5% -1%; } }
 .landing-companion-art, .landing-clan-media { overflow: hidden; }
