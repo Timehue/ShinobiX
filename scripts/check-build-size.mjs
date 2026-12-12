@@ -1868,9 +1868,20 @@ const NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES = 4 * 1024;
 // login, guides, leaderboard and creator UI. The local build measured
 // 10,417,280 B against 10,363,979 B. Revisit with the planned UI cleanup.
 const INK_RESTYLE_JS_CSS_FAIL_BYTES = 54 * 1024;
+// 2026-12-12 CHRONICLE MOTION: Card Hall duel animation. The bone-mesh engine that
+// moves the painted Monsters (lib/chronicle-motion.ts, ~55 KB of logic before
+// minifying), the summon cut-in and clash (lib/chronicle-clash.ts) and their duel CSS
+// (~12.5 KB). The client build read 10,393,945 B, 38,158 B over. A dead-code check
+// found nothing to cut: no unused CSS classes, no uncalled functions, no literal
+// tables to pack (the rigs already ship as public/chronicle/motion/rigs.json), and
+// removing the yellow element glow is already counted. The owner said "trim what you
+// can then raise" (CHRONICLE_MOTION). All of it loads only inside the Card Hall; the
+// startup gate is unchanged. Revert to drop it.
+const CHRONICLE_MOTION_JS_CSS_FAIL_BYTES = 40 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
-    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES);
+    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
+    + CHRONICLE_MOTION_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
