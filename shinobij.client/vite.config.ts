@@ -36,7 +36,6 @@ const STATIC_LITERAL_TABLES: ReadonlyArray<readonly [string, readonly string[]]>
     ['/src/lib/chronicle-figure-facing.ts', ['FIGURE_FACING']],
     ['/src/lib/live-service-notice.ts', ['FEATURE_COPY']],
     ['/src/screens/start/GameplayGallery.tsx', ['SCENES']],
-    ['/src/data/admin-icons.ts', ['adminIconOptions']],
     ['/src/lib/nindo-backgrounds.ts', ['NINDO_BACKGROUNDS']],
     ['/src/lib/pet-warfront-garden.ts', ['GARDEN_MASKS']],
     ['/src/lib/combat-vfx.ts', ['COMBAT_VFX_REGISTRY']],
