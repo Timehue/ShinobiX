@@ -82,7 +82,7 @@
     text-overflow: ellipsis;
 }
 .achievement-toast.secret .achievement-toast-body strong { color: #f0c9ff; }
-.achievement-toast-body small { font: 400 11px/1.35 Inter, sans-serif; color: #c8cfdc; margin-top: 2px; }
+.achievement-toast-body small { font: 400 11px/1.35 "Source Sans 3", sans-serif; color: #c8cfdc; margin-top: 2px; }
 
 @keyframes achievement-toast-in {
     from { opacity: 0; transform: translateY(12px) scale(0.96); }

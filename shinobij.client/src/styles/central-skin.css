@@ -140,7 +140,7 @@
     gap: 8px;
     margin-bottom: 10px;
     color: var(--central-azure);
-    font: 700 10px/1.2 Inter, sans-serif;
+    font: 700 10px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.19em;
     text-transform: uppercase;
 }
@@ -183,7 +183,7 @@
     max-width: 640px;
     margin: 0 !important;
     color: #cbd5e1 !important;
-    font: 450 13px/1.6 Inter, sans-serif !important;
+    font: 450 13px/1.6 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.015em;
 }
 
@@ -218,7 +218,7 @@
 
 .central-level-seal span,
 .central-passport-copy > span {
-    font: 700 8px/1 Inter, sans-serif;
+    font: 700 8px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.18em;
     text-transform: uppercase;
 }
@@ -243,7 +243,7 @@
 }
 .central-passport-copy small {
     color: var(--central-gold-bright);
-    font: 500 10px/1.35 Inter, sans-serif;
+    font: 500 10px/1.35 "Source Sans 3", sans-serif;
     overflow-wrap: anywhere;
 }
 
@@ -270,7 +270,7 @@
 
 .central-passport-signals small {
     color: #7f91aa;
-    font: 650 8px/1.15 Inter, sans-serif;
+    font: 650 8px/1.15 "Source Sans 3", sans-serif;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -283,7 +283,7 @@
 .central-passport-signals strong em {
     margin-left: 2px;
     color: #8ba0bc;
-    font: 700 8px/1 Inter, sans-serif;
+    font: 700 8px/1 "Source Sans 3", sans-serif;
     font-style: normal;
 }
 
@@ -316,12 +316,12 @@
     display: grid;
     min-width: 0;
     gap: 2px;
-    font: 500 11px/1.45 Inter, sans-serif;
+    font: 500 11px/1.45 "Source Sans 3", sans-serif;
 }
 
 .central-log-copy strong {
     color: var(--central-azure);
-    font: 750 9px/1.2 Inter, sans-serif;
+    font: 750 9px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.16em;
     text-transform: uppercase;
 }
@@ -356,7 +356,7 @@
 .central-war-metrics {
     margin-top: 5px;
     color: #cbd5e1;
-    font: 500 11px/1.45 Inter, sans-serif;
+    font: 500 11px/1.45 "Source Sans 3", sans-serif;
 }
 .central-war-metrics { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .central-war-actions { display: grid; flex: 0 0 auto; gap: 5px; }
@@ -431,14 +431,14 @@
     border: 1px solid rgba(var(--district-accent-rgb), 0.34);
     border-radius: 9px;
     background: rgba(var(--district-accent-rgb), 0.07);
-    font: 800 11px/1 Inter, sans-serif;
+    font: 800 11px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.1em;
 }
 
 .central-district-title { display: grid; gap: 3px; }
 .central-district-title > span {
     color: var(--district-accent);
-    font: 750 8px/1.2 Inter, sans-serif;
+    font: 750 8px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.17em;
     text-transform: uppercase;
 }
@@ -452,7 +452,7 @@
 .central-district-heading > p {
     margin: 0;
     color: #9eacc0;
-    font: 450 10.5px/1.5 Inter, sans-serif;
+    font: 450 10.5px/1.5 "Source Sans 3", sans-serif;
 }
 
 .central-hub .central-grid {
@@ -594,7 +594,7 @@
 
 .central-card-kicker {
     color: var(--district-accent);
-    font: 800 8px/1.2 Inter, sans-serif;
+    font: 800 8px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.17em;
     text-transform: uppercase;
 }
@@ -606,7 +606,7 @@
     border: 1px solid rgba(148, 163, 184, 0.17);
     border-radius: 999px;
     background: rgba(4, 9, 20, 0.5);
-    font: 700 8px/1.2 Inter, sans-serif;
+    font: 700 8px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.04em;
     text-align: right;
     overflow: hidden;
@@ -642,7 +642,7 @@
 
 .central-hub .central-card small {
     color: #b6c0cf !important;
-    font: 450 10.5px/1.45 Inter, sans-serif !important;
+    font: 450 10.5px/1.45 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.005em;
 }
 
@@ -714,7 +714,7 @@
 }
 .celestial-panel-sub {
     color: rgba(232,212,150,0.75) !important;
-    font: 400 12px Inter, sans-serif !important;
+    font: 400 12px "Source Sans 3", sans-serif !important;
     text-align: center;
     margin: 6px 0 14px 0 !important;
 }
@@ -758,7 +758,7 @@
     color: var(--bsv2-gold-bright, #e8d496) !important;
 }
 .celestial-option-btn small {
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     color: #c8cfdc !important;
     text-align: center;
     line-height: 1.4;
@@ -974,7 +974,7 @@
     isolation: isolate;
     color: #f7efd8;
     background: #030608;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
     animation: caEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1303,7 +1303,7 @@
     display: block;
     margin-bottom: 9px;
     color: #c9b477;
-    font: 600 clamp(9px, 0.85vw, 12px)/1.2 Inter, sans-serif;
+    font: 600 clamp(9px, 0.85vw, 12px)/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.38em;
     text-indent: 0.38em;
     text-transform: uppercase;
@@ -1353,7 +1353,7 @@
 
 .ca-title strong {
     color: var(--aw-color);
-    font: 600 clamp(11px, 1.05vw, 14px)/1.2 Inter, sans-serif;
+    font: 600 clamp(11px, 1.05vw, 14px)/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.29em;
     text-indent: 0.29em;
     text-transform: uppercase;
@@ -1371,7 +1371,7 @@
     border-radius: 4px;
     color: rgba(244, 236, 215, 0.75);
     background: rgba(3, 6, 8, 0.72);
-    font: 600 10px/1 Inter, sans-serif;
+    font: 600 10px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     backdrop-filter: blur(8px);
@@ -2128,7 +2128,7 @@
     background: rgba(3, 8, 18, 0.66);
     backdrop-filter: blur(10px);
     cursor: pointer;
-    font: 800 19px/1 Inter, sans-serif;
+    font: 800 19px/1 "Source Sans 3", sans-serif;
     transition: border-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
@@ -2171,7 +2171,7 @@
     align-items: center;
     gap: 7px;
     color: #70d7ff;
-    font: 800 9px/1.2 Inter, sans-serif;
+    font: 800 9px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.17em;
     text-transform: uppercase;
 }
@@ -2191,7 +2191,7 @@
     max-width: 650px;
     margin: 0;
     color: #c2cedd;
-    font: 450 12px/1.55 Inter, sans-serif;
+    font: 450 12px/1.55 "Source Sans 3", sans-serif;
 }
 
 .relic-key-balance {
@@ -2209,7 +2209,7 @@
     backdrop-filter: blur(10px);
 }
 
-.relic-key-balance > span { display: grid; gap: 3px; color: #8fa3ba; font: 700 8px/1 Inter, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
+.relic-key-balance > span { display: grid; gap: 3px; color: #8fa3ba; font: 700 8px/1 "Source Sans 3", sans-serif; letter-spacing: 0.12em; text-transform: uppercase; }
 .relic-key-balance strong { color: #f8f0d6; font: 800 22px/1 var(--font-display); }
 
 .relic-command-grid {
@@ -2277,9 +2277,9 @@
 }
 
 .relic-command-card-copy { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.relic-command-card-copy small { color: rgb(var(--vault-rgb)); font: 800 8px/1.2 Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
+.relic-command-card-copy small { color: rgb(var(--vault-rgb)); font: 800 8px/1.2 "Source Sans 3", sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
 .relic-command-card-copy strong { color: #f6edd6; font: 750 14px/1.2 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; }
-.relic-command-card-copy > span { color: #a7b5c6; font: 450 10px/1.45 Inter, sans-serif; }
+.relic-command-card-copy > span { color: #a7b5c6; font: 450 10px/1.45 "Source Sans 3", sans-serif; }
 
 .relic-command-card-footer {
     grid-column: 1 / -1;
@@ -2290,7 +2290,7 @@
     padding-top: 11px;
     border-top: 1px solid rgba(var(--vault-rgb), 0.15);
     color: #74879e;
-    font: 700 9px/1.2 Inter, sans-serif;
+    font: 700 9px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.04em;
 }
 
@@ -2425,7 +2425,7 @@
 }
 
 .ui-modal-card.dlg-aw .aw-section h3 > span:last-child { display: grid; gap: 3px; }
-.ui-modal-card.dlg-aw .aw-section h3 small { color: #66788f; font: 750 7px/1 Inter, sans-serif; letter-spacing: 0.18em; }
+.ui-modal-card.dlg-aw .aw-section h3 small { color: #66788f; font: 750 7px/1 "Source Sans 3", sans-serif; letter-spacing: 0.18em; }
 
 .ui-modal-card.dlg-aw .aw-section-icon {
     display: grid;
@@ -2468,7 +2468,7 @@
     border: 1px solid rgba(222, 194, 127, 0.2);
     border-radius: 7px;
     background: rgba(3, 8, 17, 0.58);
-    font: 750 7px/1 Inter, sans-serif;
+    font: 750 7px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.11em;
     text-transform: uppercase;
 }
@@ -2513,12 +2513,12 @@
     border: 1px solid rgba(141, 160, 184, 0.2);
     border-radius: 50%;
     background: rgba(3, 8, 17, 0.72);
-    font: 800 7px/1 Inter, sans-serif;
+    font: 800 7px/1 "Source Sans 3", sans-serif;
 }
 
-.ui-modal-card.dlg-aw .aw-forge-journey small { color: #66788e; font: 750 6px/1 Inter, sans-serif; letter-spacing: 0.13em; text-transform: uppercase; }
-.ui-modal-card.dlg-aw .aw-forge-journey strong { overflow: hidden; color: #aebccb; font: 700 9px/1.2 Inter, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-.ui-modal-card.dlg-aw .aw-forge-journey > i { color: #58697e; font: 400 12px/1 Inter, sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-journey small { color: #66788e; font: 750 6px/1 "Source Sans 3", sans-serif; letter-spacing: 0.13em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-journey strong { overflow: hidden; color: #aebccb; font: 700 9px/1.2 "Source Sans 3", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.ui-modal-card.dlg-aw .aw-forge-journey > i { color: #58697e; font: 400 12px/1 "Source Sans 3", sans-serif; }
 .ui-modal-card.dlg-aw .aw-forge-journey .is-active b { color: #efd98f; border-color: rgba(231, 201, 124, 0.5); box-shadow: 0 0 13px rgba(231, 201, 124, 0.1); }
 .ui-modal-card.dlg-aw .aw-forge-journey .is-active strong { color: #efe3c3; }
 
@@ -2538,7 +2538,7 @@
     border-radius: 7px;
     color: #8fa0b4;
     background: rgba(2, 7, 15, 0.45);
-    font: 750 7px/1 Inter, sans-serif;
+    font: 750 7px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
@@ -2598,8 +2598,8 @@
 }
 .ui-modal-card.dlg-aw .aw-action-seal { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(244, 216, 147, 0.32); border-radius: 50%; background: rgba(3, 8, 16, 0.43); box-shadow: inset 0 0 0 4px rgba(244, 216, 147, 0.035); font-size: 18px; }
 .ui-modal-card.dlg-aw .aw-action-copy { display: grid; gap: 4px; min-width: 0; }
-.ui-modal-card.dlg-aw .aw-action-copy strong { color: #f6e9c0; font: 760 12px/1.15 Inter, sans-serif; letter-spacing: 0.015em; }
-.ui-modal-card.dlg-aw .aw-action-copy small { color: #b9a984; font: 600 9px/1.2 Inter, sans-serif; opacity: 1; }
+.ui-modal-card.dlg-aw .aw-action-copy strong { color: #f6e9c0; font: 760 12px/1.15 "Source Sans 3", sans-serif; letter-spacing: 0.015em; }
+.ui-modal-card.dlg-aw .aw-action-copy small { color: #b9a984; font: 600 9px/1.2 "Source Sans 3", sans-serif; opacity: 1; }
 .ui-modal-card.dlg-aw .aw-action-arrow { position: relative; z-index: 1; color: #e8cd89; font-size: 18px; transition: transform 150ms ease; }
 @media (hover: hover) {
     .ui-modal-card.dlg-aw button:hover:not(:disabled) .aw-action-arrow { transform: translateX(3px); }
@@ -2653,7 +2653,7 @@
 }
 .ui-modal-card.dlg-aw .aw-forge-card-header { display: flex; align-items: center; gap: 10px; }
 .ui-modal-card.dlg-aw .aw-forge-card-header > div { display: grid; gap: 3px; }
-.ui-modal-card.dlg-aw .aw-forge-card-header small { color: #66788d; font: 750 7px/1 Inter, sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-card-header small { color: #66788d; font: 750 7px/1 "Source Sans 3", sans-serif; letter-spacing: .15em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-tier { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; color: var(--forge-color); border: 1px solid rgba(var(--forge-rgb), .45); border-radius: 50%; background: radial-gradient(circle, rgba(var(--forge-rgb), .17), rgba(3,8,17,.88) 68%); box-shadow: inset 0 0 0 4px rgba(3,8,17,.64), 0 0 17px rgba(var(--forge-rgb), .11); font: 820 17px/1 var(--font-display); }
 .ui-modal-card.dlg-aw .aw-forge-rank { font: 800 18px/1.2 var(--font-display); }
 .ui-modal-card.dlg-aw .aw-forge-readiness {
@@ -2663,7 +2663,7 @@
     border: 1px solid rgba(139, 158, 182, 0.16);
     border-radius: 5px;
     background: rgba(2, 7, 15, 0.55);
-    font: 750 6px/1 Inter, sans-serif;
+    font: 750 6px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.09em;
     text-transform: uppercase;
 }
@@ -2690,12 +2690,12 @@
     border-right: 1px solid rgba(var(--forge-rgb), 0.13);
 }
 .ui-modal-card.dlg-aw .aw-forge-builder-spec > span:last-child { border-right: 0; }
-.ui-modal-card.dlg-aw .aw-forge-builder-spec b { overflow: hidden; color: var(--forge-color); font: 800 10px/1 Inter, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-.ui-modal-card.dlg-aw .aw-forge-builder-spec small { color: #718398; font: 700 6px/1 Inter, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-builder-spec b { overflow: hidden; color: var(--forge-color); font: 800 10px/1 "Source Sans 3", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.ui-modal-card.dlg-aw .aw-forge-builder-spec small { color: #718398; font: 700 6px/1 "Source Sans 3", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-material { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid rgba(var(--forge-rgb), .14); border-radius: 8px; background: rgba(2, 7, 15, .5); }
 .ui-modal-card.dlg-aw .aw-forge-material > div { display: grid; gap: 3px; min-width: 0; }
-.ui-modal-card.dlg-aw .aw-forge-material strong { color: #d9e3ed; font: 700 10px/1.2 Inter, sans-serif; }
-.ui-modal-card.dlg-aw .aw-forge-material small { color: #6f8196; font: 600 8px/1.2 Inter, sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-material strong { color: #d9e3ed; font: 700 10px/1.2 "Source Sans 3", sans-serif; }
+.ui-modal-card.dlg-aw .aw-forge-material small { color: #6f8196; font: 600 8px/1.2 "Source Sans 3", sans-serif; }
 .ui-modal-card.dlg-aw .aw-forge-meter {
     height: 5px;
     overflow: hidden;
@@ -2725,8 +2725,8 @@
     box-shadow: inset 0 1px rgba(255,255,255,.04);
     text-align: left;
 }
-.ui-modal-card.dlg-aw .aw-forge-btn > span { align-self: end; font: 800 10px/1 Inter, sans-serif; letter-spacing: .025em; }
-.ui-modal-card.dlg-aw .aw-forge-btn > small { grid-column: 1; align-self: start; color: #73859a; font: 700 7px/1 Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+.ui-modal-card.dlg-aw .aw-forge-btn > span { align-self: end; font: 800 10px/1 "Source Sans 3", sans-serif; letter-spacing: .025em; }
+.ui-modal-card.dlg-aw .aw-forge-btn > small { grid-column: 1; align-self: start; color: #73859a; font: 700 7px/1 "Source Sans 3", sans-serif; letter-spacing: .09em; text-transform: uppercase; }
 .ui-modal-card.dlg-aw .aw-forge-btn > b { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 17px; transition: transform 150ms ease; }
 @media (hover: hover) {
     .ui-modal-card.dlg-aw .aw-forge-btn:hover:not(:disabled) > b { transform: translateX(3px); }
@@ -2773,7 +2773,7 @@
     border-radius: 9px;
     color: #8190a5;
     background: transparent;
-    font: 750 10px/1.2 Inter, sans-serif;
+    font: 750 10px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }

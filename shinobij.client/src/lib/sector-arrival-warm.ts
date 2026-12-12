@@ -1,4 +1,4 @@
-import { loadPins, portraitModels, revisions } from "virtual:sector-model-pins";
+import { loadPins, portraitModels, revisions, residentAssets } from "virtual:sector-model-pins";
 import type { Wanderer } from "../../../shared/wanderer-roster";
 import { isPlayableWildSector } from "../../../shared/sector-geo";
 import { loadContinuousWorld } from "./continuous-world-client";
@@ -22,7 +22,7 @@ const modelForPerson = (person: Wanderer) => portraitModels.get(person.avatarIma
 async function warmFigure(artBase: string, figure: ArrivalFigure, budget: number): Promise<number> {
     const revision = figure.equipped?.version ?? revisions[figure.kind];
     if (!revision) return 0;
-    const folder = sectorModelFolder(artBase, figure.kind, figure.equipped?.assetId);
+    const folder = sectorModelFolder(artBase, figure.kind, figure.equipped?.assetId ?? residentAssets[figure.kind]);
     const model = await loadSectorModel(folder, revision, "low");
     if (!model.packed) return 0;
     const delivery = await import("./sector-pose-delivery");

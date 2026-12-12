@@ -14,6 +14,7 @@
  */
 
 import { TAILED_BEASTS, type TailedBeastDef } from '../../shared/tailed-beasts.js';
+import type { EnemyJutsu } from './_enemy-templates.js';
 
 /** Increment only when shipped Story-Tower rules/rewards change. Active runs seal this value. */
 export const TOWER_CATALOG_VERSION = 'story-tower-v7' as const;
@@ -141,7 +142,13 @@ export type TowerTargetMode = (typeof TOWER_TARGET_MODES)[number];
 // melee stacking); 'volley' centres on the nearest squad member's tile (forces them to scatter);
 // 'slam' is a boss-centred blast that ALSO knocks the caught squad away from the boss (combos
 // with hazards — a slam into a geyser/hazard tile).
-export const TOWER_STRIKE_KINDS = ['nova', 'volley', 'slam'] as const;
+// Squad strikes (owner 2026-12-10), for bosses that fight more than one player:
+// 'soak' marks a circle on a fighter; its hit is SPLIT among everyone standing
+// in it (worth `soakers` fighters' share), and nobody inside means the whole
+// squad takes it. 'channel' is a round-long charge: the squad breaks it by dealing
+// `breakPct`% of the boss's max HP, or by landing a Stun, before round end;
+// unbroken, it hits every fighter for `pct`% of max HP.
+export const TOWER_STRIKE_KINDS = ['nova', 'volley', 'slam', 'soak', 'channel'] as const;
 export type TowerStrikeKind = (typeof TOWER_STRIKE_KINDS)[number];
 export type TowerBossStrike = {
     kind: TowerStrikeKind;
@@ -153,6 +160,10 @@ export type TowerBossStrike = {
     everyRounds?: number;
     /** first round it can fire (default = everyRounds, so never round 1) */
     firstRound?: number;
+    /** soak: fighters the hit is meant for (2–4, capped by the living squad) */
+    soakers?: number;
+    /** channel: % of the boss's max HP the squad must deal this round to break it */
+    breakPct?: number;
 };
 
 export type TowerBoss = {
@@ -184,6 +195,19 @@ export type TowerBoss = {
     /** Multi-stage transformation plan id (api/towers/_boss-forms.ts TOWER_BOSS_TRANSFORMATIONS).
      *  Independent of `phases`: the gates keep their mechanics, the form changes the fight. */
     transformation?: string;
+    /** Extra area moves this floor's boss learns when a squad (2+) enters
+     *  (owner 2026-12-10: tougher multi-player bosses). Solo runs never see them. */
+    squadAreaJutsu?: readonly EnemyJutsu[];
+    /** Against a squad, this boss casts an affordable area move whenever it can,
+     *  even on one fighter, before its ground fields. */
+    squadAreaFirst?: boolean;
+    /** Against a squad (2+), the boss's strike rotation instead of `strike`: each
+     *  firing uses the next entry; the cadence comes from the first entry. */
+    squadStrikes?: readonly TowerBossStrike[];
+    /** Multiplies the boss's damage (its hits and strikes) after any party scaling. Absent = 1. */
+    damageScale?: number;
+    /** Multiplies the boss's sealed max HP after any party scaling. Absent = 1. */
+    hpScale?: number;
 };
 
 export type TowerNpc = {
@@ -304,7 +328,19 @@ function ph(w: number, h: number): number[] {
 //       squishiest-hunt (NO strike yet)         + spring
 //                                           F10 CONVERGENCE: enrage + nova + phase
 //                                               pillars + closing ring (everything).
-const pylon = (w: number, h: number): TowerFeature => ({ kind: 'pylon', tiles: ph(w, h), element: 'Fire', weakenElement: 'Water', percent: 25, label: 'Pylon' });
+/** A squad boss's strike rotation: its own strike, a channel, its own strike, a soak.
+ *  Soak (radius 2, on the fighter nearest the rest of the squad): 5% per soaker × 3,
+ *  so 15% taken alone or by everyone when nobody stands in it, 8% each for two,
+ *  5% each for three. Channel: 12% to every fighter unless the squad deals 4% of
+ *  the boss's max HP, or lands a Stun, that round. Tuned 2026-12-10 against four
+ *  and two level-matched Rills (owner target: bosses leave 5-30% HP). */
+const squadRotation = (lead: TowerBossStrike): readonly TowerBossStrike[] => [
+    lead,
+    { kind: 'channel', pct: 12, breakPct: 4 },
+    lead,
+    { kind: 'soak', pct: 5, radius: 2, soakers: 3 },
+];
+const pylon = (w: number, h: number): TowerFeature =>({ kind: 'pylon', tiles: ph(w, h), element: 'Fire', weakenElement: 'Water', percent: 25, label: 'Pylon' });
 const ward = (w: number, h: number, percent = 22): TowerFeature => ({ kind: 'ward', tiles: ph(w, h), percent, label: 'Warded Stone' });
 const hazard = (w: number, h: number, percent = 12): TowerFeature => ({ kind: 'hazard', tiles: ph(w, h), percent, label: 'Hazard' });
 const CHAPTER_ONE_PRESENTATION = {
@@ -411,7 +447,8 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         // the player's first boss teaches "break the guards, burn the shield, protect your
         // squishy" — strikes debut on floor 7.
         enemies: [{ aiId: 'grunt-bandit', count: 3 }, { aiId: 'grunt-acolyte', count: 2, spawnRound: 2 }],
-        boss: { aiId: 'boss-warden', hp: 30000, phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest', aegis: { shieldPct: 17 }, transformation: 'warden-obsidian-colossus' },
+        boss: { aiId: 'boss-warden', hp: 30000, phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest', aegis: { shieldPct: 17 }, transformation: 'warden-obsidian-colossus',
+            squadStrikes: [{ kind: 'soak', pct: 5, radius: 2, soakers: 3, everyRounds: 4, firstRound: 3 }, { kind: 'channel', pct: 12, breakPct: 4 }] },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), ward(14, 10, 25)],
         firstClearReward: { ryo: 2000, xp: 800, fateShards: 10, milestone: 'tower-floor-5' },
         ...CHAPTER_ONE_PRESENTATION,
@@ -463,7 +500,11 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         enemies: [{ aiId: 'grunt-acolyte', count: 3 }],
         // VOLLEY — telegraphed strikes DEBUT here: a barrage at the nearest shinobi every 3
         // rounds. Violet tiles + a full round to scatter teach the read on a forgiving 11%.
-        boss: { aiId: 'boss-revenant', hp: 38000, phases: [66, 33], mechanic: 'regen', regenFlatCap: 650, targetMode: 'support', strike: { kind: 'volley', pct: 11, radius: 1, everyRounds: 3 } },
+        boss: { aiId: 'boss-revenant', hp: 38000, phases: [66, 33], mechanic: 'regen', regenFlatCap: 650, targetMode: 'support', strike: { kind: 'volley', pct: 11, radius: 1, everyRounds: 3 },
+            squadStrikes: squadRotation({ kind: 'volley', pct: 11, radius: 1, everyRounds: 3 }),
+            squadAreaJutsu: [
+                { id: 'revenant-grave-tide', name: 'Grave Tide', type: 'Genjutsu', element: 'Water', ap: 60, range: 4, effectPower: 46, method: 'AOE_BURST', burstRadius: 2, cooldown: 3, tags: [{ name: 'Decrease Damage Given', percent: 10 }], aiPriority: 64 },
+            ] },
         features: [pylon(12, 10), pylon(12, 10), pylon(12, 10), ward(12, 10, 25)],
         firstClearReward: { ryo: 2400, xp: 950, fateShards: 12 },
         ...CHAPTER_ONE_PRESENTATION,
@@ -508,7 +549,8 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         dynamicHazards: [{ kind: 'geyser', count: 4, pct: 5, everyRounds: 3, firstRound: 2 }], // the pit erupts
         enemies: [{ aiId: 'grunt-brute', count: 2 }],
         // NOVA debut: the Ravager erupts a boss-centred blast — melee learns to back off mid-swarm.
-        boss: { aiId: 'boss-ravager', phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 3, targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 14, radius: 1, everyRounds: 2, firstRound: 2 } },
+        boss: { aiId: 'boss-ravager', phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 3, targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 14, radius: 1, everyRounds: 2, firstRound: 2 },
+            squadStrikes: squadRotation({ kind: 'nova', pct: 14, radius: 1, everyRounds: 2, firstRound: 2 }) },
         features: [pylon(12, 10), pylon(12, 10), pylon(12, 10), hazard(12, 10), hazard(12, 10)],
         firstClearReward: { ryo: 3000, xp: 1200, fateShards: 15 },
         ...CHAPTER_ONE_PRESENTATION,
@@ -535,7 +577,13 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         // The chips are flat %-maxHp OUTSIDE wMult, so nothing compounds the uncapped story enrage.
         // NOT a slam: a knockback would un-cluster the party away from the Sovereign's radius nuke,
         // trivializing the final wall. Its threat is the collapsing ring squeezing you IN — a nova fits.
-        boss: { aiId: 'boss-sovereign', hp: 60000, phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 14, radius: 1, everyRounds: 2 }, phasePillars: 2, transformation: 'sovereign-eclipse-brand' },
+        boss: { aiId: 'boss-sovereign', hp: 60000, phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 14, radius: 1, everyRounds: 2 }, phasePillars: 2,
+            squadStrikes: squadRotation({ kind: 'nova', pct: 14, radius: 1, everyRounds: 2 }), transformation: 'sovereign-eclipse-brand',
+            // Level-75 Rill squads won with ~42% HP left; tuned 2026-12-10 toward 5-30%.
+            hpScale: 1.5, damageScale: 1.2,
+            squadAreaFirst: true,
+            squadAreaJutsu: [
+                { id: 'sovereign-ashfall-crown', name: 'Ashfall Crown', type: 'Ninjutsu', element: 'Fire', ap: 60, range: 5, effectPower: 54, method: 'AOE_BURST', burstRadius: 2, cooldown: 3, tags: [{ name: 'Ignition', percent: 30 }], aiPriority: 60 },            ] },
         closingRing: { pct: 3, fromRound: 11, minRadius: 3 },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), pylon(14, 10), ward(14, 10, 25), hazard(14, 10)],
         firstClearReward: { ryo: 6000, xp: 2500, fateShards: 30, milestone: 'tower-floor-10' },
@@ -597,7 +645,11 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
         boss: {
             aiId: 'boss-thunder-archivist', phases: [75, 50, 25], mechanic: 'bulwark',
             targetMode: 'support', strike: { kind: 'volley', pct: 12, radius: 1, everyRounds: 3, firstRound: 3 },
+            squadStrikes: squadRotation({ kind: 'volley', pct: 12, radius: 1, everyRounds: 3, firstRound: 3 }),
             phasePillars: 1, aegis: { shieldPct: 12 },
+            squadAreaJutsu: [
+                { id: 'archivist-thunder-codex', name: 'Thunder Codex', type: 'Ninjutsu', element: 'Lightning', ap: 60, range: 5, effectPower: 50, method: 'AOE_BURST', burstRadius: 2, cooldown: 3, tags: [{ name: 'Increase Damage Taken', percent: 12 }], aiPriority: 64 },
+            ],
         },
         features: [pylon(12, 10), pylon(12, 10), pylon(12, 10), ward(12, 10, 25)],
         firstClearReward: { ryo: 4500, xp: 1800, fateShards: 14 },
@@ -691,7 +743,11 @@ const AUTHORED_STORY_FLOORS: readonly TowerFloor[] = [
             aiId: 'boss-stormglass-regent', phases: [70, 40], mechanic: 'summon',
             summonAiId: 'stormglass-weaver', summonCount: 2, targetMode: 'support',
             strike: { kind: 'slam', pct: 12, radius: 1, everyRounds: 3, firstRound: 2 },
+            squadStrikes: squadRotation({ kind: 'slam', pct: 12, radius: 1, everyRounds: 3, firstRound: 2 }),
             phasePillars: 2, aegis: { shieldPct: 10 }, transformation: 'regent-storm-hermit',
+            // Level-100 Rill squads never won here (boss left at ~78%, 3 in 4 wiped).
+            // Tuned 2026-12-10 to 3 in 4 wins with ~24% HP left.
+            hpScale: 0.55, damageScale: 0.75,
         },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), pylon(14, 10), ward(14, 10, 25), hazard(14, 10, 12), hazard(14, 10, 12)],
         firstClearReward: { ryo: 9000, xp: 3600, fateShards: 45, boneCharms: 15, milestone: 'tower-floor-15' },
@@ -739,7 +795,7 @@ export const CLAN_BOSS_FLOORS: readonly TowerFloor[] = [
         // Elite kit: focus-fires the wounded + a periodic SEISMIC SLAM — the Warlord's ground-pound
         // hurls the caught back (fits a melee brute, and scatter costs less here than on the razor-tuned
         // story floors). Gentle cadence (every 4) keeps the weekly chip economy intact — tune with clan balance.
-        boss: { aiId: 'clan-boss-oni', phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'lowest-hp', strike: { kind: 'slam', pct: 8, radius: 1, everyRounds: 4 } },
+        boss: { aiId: 'clan-boss-oni', phases: [75, 50, 25], mechanic: 'enrage', targetMode: 'lowest-hp', strike: { kind: 'slam', pct: 12, radius: 1, everyRounds: 3 }, squadStrikes: squadRotation({ kind: 'slam', pct: 12, radius: 1, everyRounds: 3 }), damageScale: 2 },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), ward(14, 10, 25)],
         balanceFor: 3, firstClearReward: {},
     },
@@ -747,7 +803,7 @@ export const CLAN_BOSS_FLOORS: readonly TowerFloor[] = [
         id: CLAN_BOSS_FLOOR_BASE + 1, name: 'Abyssal Leviathan', biome: 'snow', objective: 'defeat-boss',
         roundBudget: 18, map: towerArenaMap('major'), fieldRule: { kind: 'none' },
         enemies: [{ aiId: 'grunt-acolyte', count: 2 }],
-        boss: { aiId: 'clan-boss-leviathan', phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 2, targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 8, radius: 1, everyRounds: 4 } },
+        boss: { aiId: 'clan-boss-leviathan', phases: [66, 33], mechanic: 'summon', summonAiId: 'grunt-bandit', summonCount: 2, targetMode: 'lowest-hp', strike: { kind: 'nova', pct: 12, radius: 1, everyRounds: 3 }, squadStrikes: squadRotation({ kind: 'nova', pct: 12, radius: 1, everyRounds: 3 }), damageScale: 1.2 },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), hazard(14, 10)],
         balanceFor: 3, firstClearReward: {},
     },
@@ -758,7 +814,7 @@ export const CLAN_BOSS_FLOORS: readonly TowerFloor[] = [
         // The operation can be entered solo. Cap regeneration below a competent
         // solo player's per-round pressure so the low-population fallback always
         // banks progress instead of hitting a binary percentage-heal wall.
-        boss: { aiId: 'clan-boss-kage', phases: [66, 33], mechanic: 'regen', regenFlatCap: 150, targetMode: 'support', strike: { kind: 'volley', pct: 8, radius: 1, everyRounds: 4 } },
+        boss: { aiId: 'clan-boss-kage', phases: [66, 33], mechanic: 'regen', regenFlatCap: 150, targetMode: 'support', strike: { kind: 'volley', pct: 12, radius: 1, everyRounds: 3 }, squadStrikes: squadRotation({ kind: 'volley', pct: 12, radius: 1, everyRounds: 3 }) },
         features: [pylon(14, 10), pylon(14, 10), pylon(14, 10), ward(14, 10, 25)],
         balanceFor: 3, firstClearReward: {},
     },
@@ -769,7 +825,7 @@ export const CLAN_BOSS_FLOORS: readonly TowerFloor[] = [
         // Elite kit hunts the softest guard + a periodic nova (no aegis — a shield would absorb
         // boss-HP damage and shrink the weekly chip pool).
         enemies: [{ aiId: 'grunt-blocker', count: 3 }],
-        boss: { aiId: 'clan-boss-golem', phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest', strike: { kind: 'nova', pct: 8, radius: 1, everyRounds: 4 } },
+        boss: { aiId: 'clan-boss-golem', phases: [60, 30], mechanic: 'bulwark', targetMode: 'squishiest', strike: { kind: 'nova', pct: 12, radius: 1, everyRounds: 3 }, squadStrikes: squadRotation({ kind: 'nova', pct: 12, radius: 1, everyRounds: 3 }), damageScale: 1.2 },
         features: [pylon(14, 10), pylon(14, 10), ward(14, 10, 25), ward(14, 10, 25)],
         balanceFor: 3, firstClearReward: {},
     },

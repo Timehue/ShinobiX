@@ -2,14 +2,7 @@
  * chronicle-scribe — the one-time "traveler's codex" road event that introduces
  * the Shinobi Chronicle card game in-fiction.
  *
- * A wandering Chronicle scribe (Scribe Ihara) finds the player once they've
- * found their feet on the road (level 17+, the quiet band after the academy
- * arc), tells them where the cards come from — the Chronicle predates the
- * villages, begun during the Sunken Court's final age — and hands
- * over the traveler's codex: the old academy teaching set.
- *
- * Sibling of lib/hollow-rifts.ts (same roaming-giver pattern: client-derived
- * spawn, presence gate, TriggeredVisualNovel, sentinel choice marker). The
+ * Scribe Ihara keeps the starter decks at the Esplanade Record House. The
  * grant is server-authoritative: POST /api/card-clash/claim-starter tops the
  * collection up to the SAME starter floor the lazy first-duel grant already
  * applies (api/card-clash/_starter-cards.ts) and sets the one-time
@@ -20,8 +13,7 @@ import type { Biome } from "../types/core";
 import type { CreatorEvent } from "../types/vn";
 import type { Wanderer } from "./wanderers";
 import { sectorWandererHomeTile } from "./wanderer-placement";
-// No presence-gate import: the scribe is intentionally always present (see
-// scribeWandererFor). Everything else about her rides the normal wanderer path.
+import { SCRIBE_SECTOR } from "./chronicle-lock";
 
 export const SCRIBE_WANDERER_ID = "chronicle-scribe";
 /** Sentinel choice trait WorldMap intercepts (never stored as a story trait). */
@@ -40,28 +32,13 @@ export function scribeEligible(character: Pick<Character, "level" | "starterCard
     return character.starterCardsClaimed !== true;
 }
 
-/**
- * The scribe for the player's current sector, or [].
- *
- * DELIBERATELY UNGATED — she is the ONLY roaming NPC that does not roll a
- * presence chance, and the only one exempt from the one-giver-per-sector cap and
- * the decline cooldown. The other givers offer optional content, so making them
- * rare is a kindness; Ihara is the KEY TO A LOCKED SYSTEM. The card game, the
- * pack storefronts, and (since the content-lock pass) the gambler wanderer are
- * all sealed until she hands over the traveler's codex, so a player who never
- * bumps into her never sees the Chronicle at all. Hit the level, and she finds
- * you — every sector, until you take the codex, after which she retires for good
- * (`starterCardsClaimed`). Owner call, 2026-07-24.
- *
- * `now` is unused but kept in the signature: callers pass it, and it keeps the
- * door open for re-introducing a window-based rhythm without touching them.
- */
+/** A guaranteed desk visit, independent of the road roster and time of day. */
 export function scribeWandererFor(character: Character, sector: number | null, _now: Date = new Date()): Wanderer[] {
-    if (sector == null || !scribeEligible(character)) return [];
+    if (sector !== SCRIBE_SECTOR || !scribeEligible(character)) return [];
     return [synthChronicleScribe(sector)];
 }
 
-/** Ihara as a roaming sector wanderer; talking to her opens the codex VN. */
+/** Ihara at the Record House; talking to her opens the codex VN. */
 export function synthChronicleScribe(sector: number): Wanderer {
     const home = sectorWandererHomeTile(SCRIBE_WANDERER_ID, sector);
     return {
@@ -73,7 +50,7 @@ export function synthChronicleScribe(sector: number): Wanderer {
         homeTile: home,
         waypoints: [home],
         movement: "stationary",
-        greeting: "Hold up, you. I've walked three sectors to catch you. Don't make it four.",
+        greeting: "I've kept your deck dry under the register. Come and see whose names made the cut.",
         tellTint: "#f0c463",
         avatarKey: "courier",
         avatarImage: SCRIBE_PORTRAIT,
@@ -89,10 +66,10 @@ type ScribePage = { title: string; scene: string; dialogue: string[] };
 // LIVING record that changes as the world does.
 const SCRIBE_PAGES: ScribePage[] = [
     {
-        title: "The Scribe on the Road",
-        scene: "An old traveler with an enormous satchel waves you down, then sits on the satchel to catch her breath.",
+        title: "The Record House",
+        scene: "An old scribe waves you over from the Record House steps. A bulging satchel rests at her feet.",
         dialogue: [
-            "Hold up, you. The academy lists said I'd find you out this way. I've walked three sectors, so humor me a minute.",
+            "There you are. I have your name on the academy list and a parcel for you. Humor me a minute.",
             "Ihara. Chronicle scribe, forty years. The satchel is the Chronicle. Well, a corner of it.",
         ],
     },
@@ -155,12 +132,12 @@ export function scribeIntroEvent(biome: Biome): CreatorEvent {
                         text: "Take the traveler's codex",
                         nextPage: last,
                         trait: SCRIBE_ACCEPT_MARKER,
-                        conclusion: "She presses the deck into your hands and stands with a grunt. \"The Card Hall will deal you in now. Tell them Ihara sent you. And if you ever do something worth pressing, I'll find you. I found you this time, didn't I?\"",
+                        conclusion: "She presses the deck into your hands and stands with a grunt. \"The Card Hall will deal you in now. Tell them Ihara sent you. Next time you do something worth pressing, send me the witnesses. I have enough ink for their arguments.\"",
                     },
                     {
                         text: "Not now",
                         nextPage: last,
-                        conclusion: "\"Ha. They all say that.\" She heaves the satchel back up. \"The satchel and I will find you again. We always do.\"",
+                        conclusion: "\"Ha. They all say that.\" She heaves the satchel back up. \"Come back to the Record House when you're ready. I'll keep your deck here.\"",
                     },
                 ]
                 : undefined,

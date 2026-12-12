@@ -15,6 +15,7 @@ import type { Character } from "../types/character";
 
 /** Mirrors STARTER_CARDS_MIN_LEVEL in api/card-clash/_starter-cards.ts. */
 export const SCRIBE_MIN_LEVEL = 17;
+export const SCRIBE_SECTOR = 50;
 
 export type CardGameLockStatus = { locked: boolean; title: string; body: string };
 
@@ -26,12 +27,12 @@ export function cardGameLockStatus(character: Pick<Character, "level" | "starter
         return {
             locked: true,
             title: "The Chronicle is sealed for now",
-            body: `The Chronicle scribes don't come looking for a shinobi until they've made a name on the road. Reach level ${SCRIBE_MIN_LEVEL}, and word is one of them will come looking for you.`,
+            body: `At level ${SCRIBE_MIN_LEVEL}, pick up your first deck from Scribe Ihara at the Esplanade Record House in sector ${SCRIBE_SECTOR}.`,
         };
     }
     return {
         locked: true,
-        title: "A scribe is asking after you",
-        body: "Word around the tavern: an old Chronicle scribe named Ihara is walking the wild sectors with a heavy satchel, asking after you by name. Find her out on the world map. She carries your first deck.",
+        title: "Your deck is ready",
+        body: `On the world map, select Find people and visit Scribe Ihara at the Esplanade Record House (sector ${SCRIBE_SECTOR}). She has your first deck.`,
     };
 }

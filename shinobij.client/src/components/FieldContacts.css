@@ -1,0 +1,35 @@
+.field-contacts-open {
+    min-height: 44px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 12px;
+    font-size: .82rem;
+}
+.field-contacts {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.field-contacts > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    text-align: left;
+    white-space: normal;
+    font-size: .82rem;
+    line-height: 1.35;
+}
+.field-contacts > button > span:last-child {
+    text-align: right;
+    color: #f5d18a;
+}
+.field-contacts small {
+    display: block;
+    font-size: .76rem;
+    font-weight: normal;
+    color: #d5cfbf;
+}

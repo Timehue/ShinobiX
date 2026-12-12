@@ -22,7 +22,7 @@
 .pet-circuit-card-heading small {
     display: block;
     color: rgba(230, 189, 112, .82);
-    font: 800 9px/1.25 var(--font-display), Inter, sans-serif;
+    font: 800 9px/1.25 var(--font-display), "Source Sans 3", sans-serif;
     letter-spacing: .1em;
     text-transform: uppercase;
 }
@@ -30,7 +30,7 @@
 .pet-battle-readiness h4 {
     margin: .2rem 0 0;
     color: #f2dda0;
-    font: 900 13px/1.15 var(--font-display), Inter, sans-serif;
+    font: 900 13px/1.15 var(--font-display), "Source Sans 3", sans-serif;
     letter-spacing: .12em;
     text-transform: uppercase;
 }
@@ -40,7 +40,7 @@
     align-items: center;
     gap: .3rem;
     width: fit-content;
-    font: 800 9px/1.2 Inter, sans-serif;
+    font: 800 9px/1.2 "Source Sans 3", sans-serif;
     white-space: nowrap;
 }
 
@@ -80,7 +80,7 @@
     display: block;
     margin-top: .16rem;
     color: #f3f7fa;
-    font: 850 12px/1.2 var(--font-display), Inter, sans-serif;
+    font: 850 12px/1.2 var(--font-display), "Source Sans 3", sans-serif;
     letter-spacing: .04em;
 }
 
@@ -102,8 +102,8 @@
     border-block: 1px solid var(--br-line);
     padding: .5rem .08rem;
 }
-.pet-circuit-summary b { color: #f1d18e; font: 850 10px/1.2 var(--font-display), Inter, sans-serif; }
-.pet-circuit-summary span { overflow: hidden; color: #8498a9; font: 650 9px/1.25 Inter, sans-serif; text-align: right; text-overflow: ellipsis; }
+.pet-circuit-summary b { color: #f1d18e; font: 850 10px/1.2 var(--font-display), "Source Sans 3", sans-serif; }
+.pet-circuit-summary span { overflow: hidden; color: #8498a9; font: 650 9px/1.25 "Source Sans 3", sans-serif; text-align: right; text-overflow: ellipsis; }
 
 .pet-circuit-card .pet-home-primary {
     display: flex;

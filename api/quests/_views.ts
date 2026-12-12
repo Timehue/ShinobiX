@@ -17,7 +17,8 @@ import { coastSectorName, coastSite } from '../../shared/coast-world.js';
 import { sectorBuilding } from '../../shared/sector-buildings.js';
 import { sectorName } from '../../shared/sector-geo.js';
 import { questDeliveryReservation, questLineViews, questResupplyDrop, questSaysHeard, type QuestEngineDeps, type QuestLineView } from './_engine.js';
-import { coastQuestPresence, type CoastFigure, type CoastQuestMark } from './_coast-presence.js';
+import { coastFightSite, coastQuestPresence, type CoastFigure, type CoastQuestMark } from './_coast-presence.js';
+import { coastLeaders, type CoastLeader } from "./_coast-leaders.js";
 import { coastResidents, type CoastResident } from './_coast-residents.js';
 import { hasQuestLineUnlock, openedCoastRegion, type ActiveQuestLine, type QuestLinesRecord } from './_record.js';
 import { aggregateStageChoiceEffects } from './_stage-core.js';
@@ -30,6 +31,8 @@ export interface QuestItemCount { itemId: string; name: string; count: number; h
 export interface QuestRecipeView { stageKey: string; place?: QuestPlaceView; inputs: QuestItemCount[]; output: { itemId: string; name: string; count: number } }
 export interface QuestFightView {
     name: string;
+    /** This button recovers a lost ingredient before the waiting boss. */
+    resupply?: { boss: string; item: string };
     /** An existing world model the client already has a portrait for. */
     model: string;
     /** That model's painted face, by name (castFaceOf). */
@@ -74,7 +77,7 @@ export interface QuestLineClientView extends Omit<QuestLineView, 'stage'> {
      * the closing scene once every step is passed. Absent when nothing is said.
      */
     talk?: QuestTalkLine[];
-    /** Where the quest is offered. Absent when its giver finds the player, as the Wandering Sage does. */
+    /** Where the quest is offered. The Sage has a variable appointment shown on the atlas. */
     offerAt?: QuestPlaceView;
     stage?: QuestStageView;
     /** An earlier recipe that can be made again, when the tool it makes has run out. */
@@ -156,7 +159,7 @@ export function questStateNote(view: Pick<QuestLineView, 'state' | 'reason' | 'n
                 : 'An earlier quest comes first.';
     }
     if (view.state !== 'open') return undefined;
-    if (!offerAt) return `${giverName} has noticed something. Find him out in the sectors.`;
+    if (!offerAt) return `${giverName} waits at Western Piers (sector 7) or your Legacy meeting. Use Find people on the world map to travel to him.`;
     // A site often carries its sector's own name; say it once.
     const place = offerAt.name && offerAt.name !== offerAt.sectorName ? `${offerAt.name}, ${offerAt.sectorName}` : offerAt.sectorName;
     return `${giverName} offers this at ${place}.`;
@@ -183,7 +186,7 @@ function buildingPlace(buildingId: string): QuestPlaceView | undefined {
     return place ? { sector: place.sector, sectorName: sectorLabel(place.sector), name: place.name } : undefined;
 }
 
-function stagePlace(deps: Pick<QuestEngineDeps, 'catalogue'>, stage: QuestLineStage): QuestPlaceView | undefined {
+function stagePlace(deps: Pick<QuestEngineDeps, 'catalogue'>, stage: QuestLineStage, choices?: Record<string, string>): QuestPlaceView | undefined {
     switch (stage.kind) {
         case 'speak':
         case 'reach':
@@ -198,8 +201,10 @@ function stagePlace(deps: Pick<QuestEngineDeps, 'catalogue'>, stage: QuestLineSt
         }
         case 'drop':
         case 'boss': {
-            const fight = deps.catalogue.fights[stage.fightId];
-            return fight ? { sector: fight.sector, sectorName: sectorLabel(fight.sector) } : undefined;
+            const fight = deps.catalogue.fights[questStageFightId(stage, choices)];
+            if (!fight) return undefined;
+            const site = coastFightSite(fight.sector);
+            return { sector: fight.sector, sectorName: sectorLabel(fight.sector), ...(site ? { name: site.name } : {}) };
         }
         default:
             return undefined;
@@ -217,7 +222,7 @@ function recipeView(stage: MakeStage, recipe: QuestLineRecipe, character: Charac
 }
 
 function stageView(deps: Pick<QuestEngineDeps, 'catalogue'>, stage: QuestLineStage, index: number, character: Character, choices?: Record<string, string>, found?: readonly string[]): QuestStageView {
-    const place = stagePlace(deps, stage);
+    const place = stagePlace(deps, stage, choices);
     const view: QuestStageView = { index, kind: stage.kind, text: stage.text, ...(place ? { place } : {}) };
     if (stage.kind === 'enter' && stage.clues?.length) {
         view.clues = stage.clues.map(clue => ({ key: clue.key, floor: clue.floor, station: clue.station, found: !!found?.includes(clue.key) }));
@@ -367,7 +372,7 @@ export function questLineClientViews(
     record: QuestLinesRecord,
     character: Character,
     ctx: { level: number; inClan: boolean },
-): { marks: number; lines: QuestLineClientView[]; coast: { level: number; boat: boolean; region: number; docks: CoastBoatLanding[]; sealed: number[]; figures?: CoastFigure[]; places?: CoastQuestMark[]; people?: CoastResident[] } } {
+): { marks: number; lines: QuestLineClientView[]; coast: { level: number; boat: boolean; region: number; docks: CoastBoatLanding[]; sealed: number[]; figures?: CoastFigure[]; places?: CoastQuestMark[]; people?: CoastResident[]; leaders?: CoastLeader[] } } {
     const base = questLineViews(deps, record, ctx);
     const standings = standingsOf(character);
     const atClaim = journalAtClaim(deps, record, standings);
@@ -408,9 +413,10 @@ export function questLineClientViews(
             const supply = missing ? questResupplyDrop(deps, line, active, character, missing.breakerItemId) : null;
             const supplyFight = supply ? deps.catalogue.fights[supply.stage.fightId] : undefined;
             const cast = supplyFight && supplyFight.sector === fight?.sector ? coastCastMember(supplyFight.castId) : undefined;
-            if (supplyFight && cast) {
+            if (supplyFight && cast && supply) {
                 stage.fight = {
-                    ...stage.fight, name: cast.name, model: cast.model,
+                    ...stage.fight, resupply: { boss: stage.fight.name, item: itemName(supply.stage.itemId) },
+                    name: cast.name, model: cast.model,
                     face: coastCastPortrait(supplyFight.castId) ?? castFaceOf(cast.model),
                     level: Math.max(1, Math.min(100, Math.floor(Number(character.level) || 1) + supplyFight.levelOffset)),
                 };
@@ -451,6 +457,7 @@ export function questLineClientViews(
         secondDock: hasQuestLineUnlock(record, COAST_SECOND_DOCK.unlock),
         lastGarrison: hasQuestLineUnlock(record, COAST_LAST_GARRISON.unlock),
     };
+    const people = admission.boat ? coastResidents(deps, record) : undefined;
     return {
         marks: base.marks,
         lines,
@@ -462,7 +469,7 @@ export function questLineClientViews(
             level: admission.level, boat: admission.boat, region: admission.region,
             docks: coastBoatLandings(admission), sealed: coastSealedSectors(admission),
             // `people` is who else stands on the coast for this player, and the one line each says (_coast-residents.ts).
-            ...(admission.boat ? (({ figures, marks }) => ({ figures, places: marks, people: coastResidents(deps, record) }))(coastQuestPresence(deps, record, base.lines)) : {}),
+            ...(people ? (({ figures, marks }) => ({ figures, places: marks, people, leaders: coastLeaders(record, people) }))(coastQuestPresence(deps, record, base.lines)) : {}),
         },
     };
 }

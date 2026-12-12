@@ -1,5 +1,7 @@
 import test from 'node:test';
 import {cellCentre, sectorGridSpacing} from '../lib/sector-marker.ts';
+import {postRhythm} from '../lib/npc-rest.ts';
+import {PET_MENTOR_WANDERER_ID} from '../lib/pet-tutorial-mentor.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -15,7 +17,8 @@ const end = source.lastIndexOf('    return inNpcLayer(npcLayer, (\n');
 assert.ok(start >= 0 && end > start, 'component fixture boundaries must exist');
 const executable = stripTypeScriptTypes(source.slice(start, end).replace('export function SectorWanderer', 'function SectorWanderer') + '\n}\nSectorWanderer;', { mode: 'strip' });
 
-function mount({ reduced = false, width = 0, height = width, near = false, routine = false, native = false, unconsumedMs = 0 } = {}) {
+function mount({ reduced = false, width = 0, height = width, near = false, routine = false, native = false, unconsumedMs = 0,
+    worldPlayer = true, movement = 'pursue', playerCol = near ? 4 : 1 } = {}) {
     let now = 100, reads = 0, nextId = 0, refIndex = 0;
     let rect = { width, height };
     const queue = new Map<number, (at: number) => void>();
@@ -37,7 +40,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
             return { current: index === 0 ? { parentElement: grid } : index === 1 ? figure : index === 2 ? { style } : value };
         },
         useCallback: (fn: unknown) => fn,
-        useContext: () => ({ current: { sector: native ? 6 : 24, col: near ? 4 : 1, row: 5 } }),
+        useContext: () => worldPlayer ? ({ current: { sector: native ? 6 : 24, col: playerCol, row: 5 } }) : null,
         useLayoutEffect: (fn: () => unknown) => layouts.push(fn),
         useEffect: (fn: () => unknown) => effects.push(fn),
         useState: (initial: unknown) => [initial, () => { greetings++; }],
@@ -46,6 +49,7 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
         useSectorServiceRoutine: () => undefined,
         lifeActorPosition: () => ({ col: 4, row: 5 }), loiterPositionAt: () => ({ col: 4, row: 5, facing: 1 }),
         serverNow: () => now, useSectorModelPins: () => ({ portraitModels: new Map() }),
+        postRhythm, PET_MENTOR_WANDERER_ID, useNpcLook: (_id: string, _name: string, kind: string) => kind,
         useWorldModelArtBase: () => undefined, usePlayerGaits: () => true, wandererAvatar: () => 'actor.webp',
         SECTOR_MARKER_ANCHOR: 80, SECTOR_RING_AI: 'ring',
         sectorMarkerBox: (tile: number) => ({ w: tile * 0.58, h: tile }),
@@ -70,8 +74,8 @@ function mount({ reduced = false, width = 0, height = width, near = false, routi
     };
     const Component = runInNewContext(executable, context);
     Component({ wanderer: { id: `bandit-${native ? 6 : 24}`, name: 'Road shinobi', homeTile: 64,
-        waypoints: [64], movement: 'pursue', verb: native ? 'angler' : 'attack', avatarKey: 'bandit' },
-        sector: native ? 6 : 24, playerIndex: near ? 64 : 61, biome: 'forest', routine: life,
+        waypoints: [64, 67], movement, verb: native ? 'angler' : 'attack', avatarKey: 'bandit' },
+        sector: native ? 6 : 24, playerIndex: worldPlayer ? (near ? 64 : 61) : 60 + playerCol, biome: 'forest', routine: life,
         onEngage: () => { engagements++; return true; } });
     for (const effect of [...layouts, ...effects]) { const cleanup = effect(); if (typeof cleanup === 'function') cleanups.push(cleanup as () => void); }
     return {
@@ -119,6 +123,27 @@ for (const native of [false, true]) {
         host.dispose();
     });
 }
+
+for (const worldPlayer of [true, false]) {
+    test(`a patrolling NPC walks at its authored pace (${worldPlayer ? 'road view' : 'sector board'})`, () => {
+        // Off the road view this used to be WALK_TILES_PER_SEC (5 tiles/s), which
+        // played the run clip at 3.75x: arms swinging at player speed.
+        const host = mount({ worldPlayer, movement: 'patrol', playerCol: 11 });
+        host.resize(637);
+        host.tick(1000); host.tick(1016);
+        assert.ok(host.motion.length > 0, 'fixture must move the patrol');
+        assert.equal(host.motion.at(-1)!.speed, 1, 'patrol travels at sectorGaitTilesPerSecond.walk');
+        host.dispose();
+    });
+}
+
+test('a hunter locked on off the road view still closes at the old pace', () => {
+    const host = mount({ worldPlayer: false, playerCol: 2 });
+    host.resize(637);
+    host.tick(1000); host.tick(4000); host.tick(4016);
+    assert.equal(host.motion.at(-1)!.speed, 5, 'the encounter on the sector board plays out as before');
+    host.dispose();
+});
 
 for (const reduced of [false, true]) {
     test(`initial readiness guard and first-valid arming stay intact (${reduced ? 'reduced' : 'animated'})`, () => {

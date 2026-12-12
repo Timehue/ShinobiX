@@ -5,7 +5,7 @@ const land = '/sector-map/milestone-vale/';
 export const milestoneVale: DistrictPainting = {
     sector: 41,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=b3193580',
+    ground: land + 'ground.avif?v=7f491e14',
     shadows: land + 'shadows.webp?v=b1d6c016',
     scenery: [
         {source: land + 'distance-stone.avif?v=853caa82', x: 5.12, y: 5.45, width: 0.68, height: 2.08,
@@ -18,9 +18,9 @@ export const milestoneVale: DistrictPainting = {
     borders: [
         {neighbor: 40, neighborOffset: [-32, -32],
             slices: [
-                {source: land + 'from-40.avif?v=660752d6', rect: [-19, -34, 25, 5], gutter: 4},
-                {source: land + 'toward-40.avif?v=e9635577', rect: [-19, -29, 26, 16], gutter: 4},
-                {source: land + 'crossing-40-3.avif?v=f6c0f7c4', rect: [-8, -13, 15, 24], gutter: 4},
+                {source: land + 'from-40.avif?v=cd65de13', rect: [-19, -34, 25, 5], gutter: 4},
+                {source: land + 'toward-40.avif?v=8584b582', rect: [-19, -29, 26, 16], gutter: 4},
+                {source: land + 'crossing-40-3.avif?v=d2913526', rect: [-8, -13, 15, 24], gutter: 4},
             ],
         },
     ],

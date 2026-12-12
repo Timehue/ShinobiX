@@ -18,7 +18,7 @@
  */
 import { buildTowerEncounter, type SquadMemberInput } from '../api/towers/_encounter.js';
 import {
-    applyAction, endTurn, startRound, pickAiAction, towerNeighbors,
+    applyAction, endTurn, startRound, pickAiAction, towerNeighbors, activeSquadStrike,
     nextStepToward, towerBarrierTiles, towerAdjustedApCost, isElementallySealed,
     BASIC_ATTACK_AP, MOVE_AP, HEAL_AP, HEAL_CHAKRA, MAX_ACTIONS, MAX_ROUNDS,
     CLEAR_AP, CLEANSE_AP,
@@ -86,8 +86,10 @@ function bestJutsu(session: TowerSession, actor: TowerActor, dist: number, utili
         .filter(j => !isElementallySealed(session, actor, j))
         .filter(j => session.activeAp >= towerAdjustedApCost(session, actor, Number(j.ap ?? 40)) && session.actionsThisTurn < MAX_ACTIONS)
         .filter(j => actor.chakra >= Math.max(0, Number(j.chakraCost ?? 0)) && actor.stamina >= Math.max(0, Number(j.staminaCost ?? 0)))
-        .filter(j => (utility ? Number(j.ap) === 40 && Number(j.effectPower ?? 0) === 0 : Number(j.effectPower ?? 0) > 0)
-            && j.target !== 'EMPTY_GROUND' && j.target !== 'SELF')
+        // A self-buff utility (a starter guard such as Anvil Breath) is part of the
+        // same legal 40 + 60 AP rotation; only damage picks skip SELF techniques.
+        .filter(j => (utility ? Number(j.ap) === 40 && Number(j.effectPower ?? 0) === 0 : Number(j.effectPower ?? 0) > 0 && j.target !== 'SELF')
+            && j.target !== 'EMPTY_GROUND')
         .sort((a, b) => Number(b.effectPower ?? 0) - Number(a.effectPower ?? 0) || (String(a.id) < String(b.id) ? -1 : 1))[0];
 }
 function priorityTarget(session: TowerSession, actor: TowerActor, catalogUtility = false): TowerActor | undefined {
@@ -187,10 +189,20 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
     const w = session.map.width, h = session.map.height;
     // A competent squad responds to the same visible hazards/counters as players.
     // Standing in a sealed signature while spamming damage no longer models play.
-    const danger = new Set([...(session.map.hazardTiles ?? []), ...(session.map.nextRoundHazardTiles ?? []), ...(session.bossStrike?.tiles ?? [])]);
+    // A soak circle is shared on purpose and a channel hits everyone wherever
+    // they stand, so neither is ground to flee.
+    const soak = activeSquadStrike(session, 'soak');
+    const fleeStrike = session.bossStrike && session.bossStrike.kind !== 'soak' && session.bossStrike.kind !== 'channel'
+        ? session.bossStrike.tiles : [];
+    const danger = new Set([...(session.map.hazardTiles ?? []), ...(session.map.nextRoundHazardTiles ?? []), ...fleeStrike]);
     if (danger.has(actor.pos)) {
         const escape = pickAiAction(session, actor, () => 0.5);
         if (escape.type === 'move') return escape;
+    }
+    const soakers = soak ? session.actors.filter(a => a.side === 'squad' && a.hp > 0 && soak.tiles.includes(a.pos)).length : 0;
+    if (soak && soakers < (soak.soakers ?? 1) && !soak.tiles.includes(actor.pos)) {
+        const join = pickAiAction(session, actor, () => 0.5);
+        if (join.type === 'move') return join;
     }
     const pylon = session.towerTactics && session.map.features?.find(feature => feature.kind === 'pylon'
         && !session.towerTactics!.disruptedPylons.includes(feature.tiles[0]!)
@@ -214,7 +226,10 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
         && actor.chakra >= HEAL_CHAKRA && session.activeAp >= towerAdjustedApCost(session, actor, HEAL_AP) && session.actionsThisTurn < MAX_ACTIONS) {
         return { actorId: actor.id, type: 'heal' };
     }
-    const target = priorityTarget(session, actor, catalogUtility);
+    // While the boss channels, a competent squad turns on it to break it.
+    const channelBoss = activeSquadStrike(session, 'channel')
+        ? session.actors.find(a => a.id === session.phaseState.bossId && a.hp > 0) : undefined;
+    const target = channelBoss ?? priorityTarget(session, actor, catalogUtility);
     if (!target) return { actorId: actor.id, type: 'wait' };
     if (useItems) {
         const item = squadItemAction(session, actor, target);
@@ -246,13 +261,14 @@ export function smartSquadAction(session: TowerSession, actor: TowerActor, catal
         if (chosen?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: chosen.id, targetId: chosen.target === 'SELF' ? actor.id : target.id };
     }
     const utility = catalogUtility && !useItems && room ? bestJutsu(session, actor, dist, true) : undefined;
-    if (utility?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: utility.id, targetId: target.id };
+    if (utility?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: utility.id, targetId: utility.target === 'SELF' ? actor.id : target.id };
     const j = bestJutsu(session, actor, dist);
     if (j?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: j.id, targetId: target.id };
     if (dist <= 1 && session.activeAp >= towerAdjustedApCost(session, actor, BASIC_ATTACK_AP) && session.actionsThisTurn < MAX_ACTIONS) {
         return { actorId: actor.id, type: 'attack', targetId: target.id };
     }
-    if (session.activeAp >= towerAdjustedApCost(session, actor, MOVE_AP) && session.actionsThisTurn < MAX_ACTIONS) {
+    if (!(soak && soak.tiles.includes(actor.pos))
+        && session.activeAp >= towerAdjustedApCost(session, actor, MOVE_AP) && session.actionsThisTurn < MAX_ACTIONS) {
         // Preserve the calibrated direct approach while it makes progress, then use the
         // production Tower pathfinder as the terrain dead-end fallback. The former policy
         // waited forever at a local minimum; replacing every tie-break with BFS, however,

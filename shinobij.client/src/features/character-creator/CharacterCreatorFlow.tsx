@@ -1,14 +1,71 @@
 import { createCharacter } from "../../lib/create-character";
 import { displayPlayerName } from "../../../../shared/player-name";
 import { starterBloodlineOffense, starterBloodlines, starterSavedBloodlines } from "../../data/jutsu";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import {
     type Character
 } from "../../App";
 import { villages } from "../../data/sectors";
 import { BLOODLINE_PRESENTATION, CREATOR_STEPS, STARTER_AVATARS, getVillageTheme } from "./characterCreatorCopy";
 import type { CreatorStep, IdentityErrors, StarterAvatarId } from "./characterCreatorTypes";
-import { hasIdentityErrors, validateIdentity } from "./characterCreatorUtils";
+import { CreatorPanelSelect, type CreatorPanelLayers, type CreatorPanelWeather } from "./CreatorPanelSelect";
+import { CreatorPreviewScene, type CreatorSceneElement } from "./CreatorPreviewScene";
+
+// The painted layers behind each village and bloodline panel.
+const V = "?v=20261211g";
+function panelArt(folder: string, accent: string, weather: CreatorPanelWeather, weatherArt: string, cloth?: string, effect?: NonNullable<CreatorPanelLayers["effect"]>["kind"]): { art: string; accent: string; layers: CreatorPanelLayers } {
+    return {
+        art: `/creator/${folder}/bg.webp${V}`,
+        accent,
+        layers: {
+            // A village shows one of its shinobi beside its banner. A bloodline
+            // shows its element, so its painting has no figure to lift out.
+            figure: cloth ? `/creator/${folder}/figure.webp${V}` : undefined,
+            banner: cloth ? { pole: `/creator/banner/pole.webp${V}`, cloth: `/creator/banner/cloth-${cloth}.webp${V}` } : undefined,
+            weather: { art: `/creator/fx/${weatherArt}.webp${V}`, motion: weather },
+            effect: effect ? { kind: effect, art: effect === "shadow" ? `/creator/fx/shadow.webp${V}` : effect === "slam" ? `/creator/fx/dust.webp${V}` : `/creator/${folder}/mask.webp${V}`, subject: effect === "slam" ? `/creator/${folder}/fist.webp${V}` : undefined } : undefined,
+        },
+    };
+}
+const VILLAGE_PANELS: Record<string, ReturnType<typeof panelArt>> = {
+    "Stormveil Village": panelArt("stormveil", "#5f7fb8", "rain", "rain", "indigo"),
+    "Ashen Leaf Village": panelArt("ashenleaf", "#c2543a", "leaves", "wind-leaves", "vermilion"),
+    "Frostfang Village": panelArt("frostfang", "#a9c8dc", "snow", "snow", "ice"),
+    "Moonshadow Village": panelArt("moonshadow", "#8fb39a", "smoke", "mist", "jade"),
+};
+/** Words that exist as painted brush lettering in /creator/ink. Anything else falls back to type. */
+const INK_WORDS = new Set([
+    "village", "rank", "starter-bloodline", "combat-type", "academy-student",
+    "stormveil-village", "ashen-leaf-village", "frostfang-village", "moonshadow-village",
+    "ashen-eyes", "inferno-cataclysm", "shadow-lotus", "iron-fang",
+    "genjutsu", "ninjutsu", "bukijutsu", "taijutsu",
+    "blood-gaze-rupture", "crimson-hallucination", "vein-mirror-nightmare", "hematoma-veil",
+    "lava-burst-coffin", "molten-rainfall", "crater-lance", "obsidian-afterglow",
+    "umbra-senbon-bloom", "night-petal-cutter", "eclipse-wire-blossom", "black-petal-guard",
+    "ferrous-fang-crash", "steel-maw-breaker", "magnet-knuckle-rend", "anvil-breath-guard",
+]);
+function InkWord({ text }: { text: string }) {
+    const slug = text.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+    if (!INK_WORDS.has(slug)) return <>{text}</>;
+    // The text stays for screen readers and tests; the painting is what shows.
+    return <><span className="cc-ink-text">{text}</span><img className="cc-ink" src={`/creator/ink/${slug}.webp?v=20261211`} alt="" /></>;
+}
+/** One entry of the record, written by hand on the parchment. */
+function InkFact({ label, value }: { label: string; value: string }) {
+    return <div><dt><InkWord text={label} /></dt><dd><InkWord text={value} /></dd></div>;
+}
+const SCENE_ELEMENTS: Record<string, CreatorSceneElement> = {
+    "Ashen Eyes": "blood",
+    "Inferno Cataclysm": "lava",
+    "Shadow Lotus": "shadow",
+    "Iron Fang": "iron",
+};
+const BLOODLINE_PANELS: Record<string, ReturnType<typeof panelArt>> = {
+    "Ashen Eyes": panelArt("ashen-eyes", "#b0453f", "mist", "mist-red", undefined, "blood"),
+    "Inferno Cataclysm": panelArt("inferno-cataclysm", "#cf7440", "plume", "smoke", undefined, "lava"),
+    "Shadow Lotus": panelArt("shadow-lotus", "#9d93b3", "mist", "mist-dark", undefined, "shadow"),
+    "Iron Fang": panelArt("iron-fang", "#aab2ba", "dust", "dust", undefined, "slam"),
+};import { hasIdentityErrors, validateIdentity } from "./characterCreatorUtils";
 import { PLAYER_PASSWORD_MAX_LENGTH, PLAYER_PASSWORD_MIN_LENGTH, PLAYER_NAME_MAX_LENGTH } from "../../lib/player-auth-policy";
 import type { SignupCredential } from "../../lib/guest-play";
 import "./character-creator.css";
@@ -139,7 +196,8 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
         switch (step) {
             case "welcome":
                 return (
-                    <div className="cc-copy-stack">
+                    <div className="cc-copy-stack cc-gate">
+                        <div className="cc-gate-art" aria-hidden="true" />
                         <p className="cc-kicker">Academy Gate</p>
                         <h2>Begin as a Shinobi</h2>
                         <p>
@@ -161,26 +219,26 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                         <p className="cc-kicker">Choose Your Village</p>
                         <h2>Where Your Record Begins</h2>
                         <p>Village choice defines your origin and story flavor. It does not add hidden stat bonuses.</p>
-                        <div className="cc-village-grid">
-                            {villages.map((v) => {
+                        <CreatorPanelSelect
+                            label="Village choices"
+                            optionClassName="cc-village-card"
+                            chosenLabel="Your village"
+                            selectedId={village}
+                            onSelect={setVillage}
+                            options={villages.map((v) => {
                                 const theme = getVillageTheme(v);
-                                const selected = village === v;
-                                return (
-                                    <button
-                                        key={v}
-                                        type="button"
-                                        className={`cc-village-card ${selected ? "is-selected" : ""}`}
-                                        aria-pressed={selected}
-                                        onClick={() => setVillage(v)}
-                                    >
-                                        <span className="cc-village-card-kicker">{theme.tone}</span>
-                                        <span className="cc-village-card-name">{v}</span>
-                                        <span className="cc-village-card-record">{theme.record}</span>
-                                        <span className="cc-village-card-summary">{theme.summary}</span>
-                                    </button>
-                                );
+                                const panel = VILLAGE_PANELS[v] ?? VILLAGE_PANELS["Stormveil Village"];
+                                return {
+                                    id: v,
+                                    name: v.replace(/ Village$/, ""),
+                                    kicker: "Village",
+                                    art: panel.art,
+                                    accent: panel.accent,
+                                    layers: panel.layers,
+                                    children: <span className="cc-village-card-summary">{theme.summary}</span>,
+                                };
                             })}
-                        </div>
+                        />
                     </div>
                 );
 
@@ -295,37 +353,43 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                     <div className="cc-copy-stack">
                         <p className="cc-kicker">Choose Your Bloodline</p>
                         <h2>Your First Jutsu Kit</h2>
-                        <p>Each starter bloodline begins with four learned jutsu. Choose the combat flavor you want to start with.</p>
-                        <div className="cc-bloodline-grid" aria-label="Starter bloodline choices">
-                            {starterBloodlines.map((bloodlineName) => {
+                        <p>Each starter bloodline has its own element and begins with four learned jutsu. Open one to see what its jutsu do.</p>
+                        <CreatorPanelSelect
+                            tall
+                            label="Starter bloodline choices"
+                            optionClassName="cc-bloodline-card"
+                            chosenLabel="Your bloodline"
+                            selectedId={bloodline}
+                            onSelect={setBloodline}
+                            options={starterBloodlines.map((bloodlineName) => {
                                 const bloodlineData = starterSavedBloodlines.find((b) => b.name === bloodlineName);
-                                const art = BLOODLINE_PRESENTATION[bloodlineName];
-                                const selected = bloodline === bloodlineName;
+                                const copy = BLOODLINE_PRESENTATION[bloodlineName];
+                                const panel = BLOODLINE_PANELS[bloodlineName] ?? BLOODLINE_PANELS["Ashen Eyes"];
                                 const offense = starterBloodlineOffense[bloodlineName] ?? "Ninjutsu";
-                                return (
-                                    <button
-                                        key={bloodlineName}
-                                        type="button"
-                                        className={`cc-bloodline-card ${selected ? "is-selected" : ""}`}
-                                        aria-pressed={selected}
-                                        onClick={() => setBloodline(bloodlineName)}
-                                    >
-                                        <span className="cc-bloodline-art">
-                                            <img src={art.image} alt={art.alt} />
-                                            <span>{offense} / {bloodlineData?.specialElement ?? "Element"}</span>
-                                        </span>
-                                        <span className="cc-bloodline-body">
-                                            <strong>{bloodlineName}</strong>
-                                            <span>{art.tagline}</span>
-                                            <small>{art.flavor}</small>
-                                            <span className="cc-jutsu-list">
-                                                {(bloodlineData?.jutsus ?? []).map((jutsu) => <i key={jutsu.id}>{jutsu.name}</i>)}
+                                return {
+                                    id: bloodlineName,
+                                    name: bloodlineName,
+                                    kicker: `${offense} · ${bloodlineData?.specialElement ?? "Element"}`,
+                                    art: panel.art,
+                                    accent: panel.accent,
+                                    layers: panel.layers,
+                                    children: (
+                                        <>
+                                            <span className="cc-panel-text">{copy.flavor}</span>
+                                            <span className="cc-panel-moves">
+                                                {(bloodlineData?.jutsus ?? []).map((jutsu) => (
+                                                    <span key={jutsu.id} className="cc-panel-move">
+                                                        <strong>{jutsu.name}</strong>
+                                                        <em>{jutsu.tags.map((tag) => (tag.percent ? `${tag.name} ${tag.percent}%` : tag.name)).join(" · ")}</em>
+                                                        <span>{jutsu.description}</span>
+                                                    </span>
+                                                ))}
                                             </span>
-                                        </span>
-                                    </button>
-                                );
+                                        </>
+                                    ),
+                                };
                             })}
-                        </div>
+                        />
                     </div>
                 );
 
@@ -334,7 +398,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                     <div className="cc-copy-stack">
                         <p className="cc-kicker">Choose Your Look</p>
                         <h2>Two Starter Shinobi Portraits</h2>
-                        <p>Pick the masked portrait that should represent your first save. You can still build the character however you want.</p>
+                        <p>Pick how your shinobi looks. The choice is only about looks, so it changes nothing about your stats or jutsu.</p>
                         <div className="cc-avatar-grid" aria-label="Starter avatar choices">
                             {STARTER_AVATARS.map((avatar) => {
                                 const selected = avatar.id === avatarId;
@@ -366,17 +430,37 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                     <div className="cc-copy-stack">
                         <p className="cc-kicker">Preview Your Shinobi</p>
                         <h2>Check the First Record</h2>
-                        <p>
-                            This is the shinobi record so far. Review the village, starter bloodline,
-                            combat type, jutsu kit, and portrait before naming the save.
-                        </p>
+                        <p>This is your shinobi so far. Go back to change anything before you name them.</p>
+                        <CreatorPreviewScene
+                            villageArt={(VILLAGE_PANELS[village] ?? VILLAGE_PANELS["Stormveil Village"]).art}
+                            villageWeather={(VILLAGE_PANELS[village] ?? VILLAGE_PANELS["Stormveil Village"]).layers.weather}
+                            accent={(BLOODLINE_PANELS[bloodline] ?? BLOODLINE_PANELS["Ashen Eyes"]).accent}
+                            figure={avatarId === "avatar-two" ? "two" : "one"}
+                            element={SCENE_ELEMENTS[bloodline] ?? "blood"}
+                            elementHaze={(BLOODLINE_PANELS[bloodline] ?? BLOODLINE_PANELS["Ashen Eyes"]).layers.weather?.art}
+                            village={village}
+                            bloodline={bloodline}
+                            combatType={starterBloodlineOffense[bloodline] ?? "Ninjutsu"}
+                        />
                         <dl className="cc-review-list">
-                            <div><dt>Village</dt><dd>{village}</dd></div>
-                            <div><dt>Rank</dt><dd>Academy Student</dd></div>
-                            <div><dt>Starter Bloodline</dt><dd>{bloodline}</dd></div>
-                            <div><dt>Combat Type</dt><dd>{starterBloodlineOffense[bloodline] ?? "Ninjutsu"}</dd></div>
-                            <div><dt>Starter Jutsu</dt><dd>{selectedJutsuNames.slice(0, 2).join(", ")} +{Math.max(0, selectedJutsuNames.length - 2)} more</dd></div>
+                            <InkFact label="Village" value={village} />
+                            <InkFact label="Rank" value="Academy Student" />
+                            <InkFact label="Starter bloodline" value={bloodline} />
+                            <InkFact label="Combat type" value={starterBloodlineOffense[bloodline] ?? "Ninjutsu"} />
                         </dl>
+                        <section className="cc-kit is-tags" aria-label="Starter jutsu" style={{ "--cc-kit-accent": (BLOODLINE_PANELS[bloodline] ?? BLOODLINE_PANELS["Ashen Eyes"]).accent } as CSSProperties}>
+                            <h3>Your four starter jutsu</h3>
+                            <ol>
+                                {selectedBloodline.jutsus.map((jutsu) => (
+                                    <li key={jutsu.id}>
+                                        <b>{jutsu.ap} AP</b>
+                                        <strong><InkWord text={jutsu.name} /></strong>
+                                        <em>{jutsu.tags.map((tag) => (tag.percent ? `${tag.name} ${tag.percent}%` : tag.name)).join(" · ")}</em>
+                                        <span>{jutsu.description}</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </section>
                     </div>
                 );
         }
@@ -423,7 +507,7 @@ export function CharacterCreatorFlow({ onCreate, onBack, compact = false, google
                     </div>
                 </div>
 
-                <div className="cc-layout">
+                <div className={`cc-layout${step === "village" || step === "bloodline" || step === "preview" ? " is-wide" : ""}`}>
                     <main className="cc-stage">
                         {renderStep()}
                         {step === "identity" && (

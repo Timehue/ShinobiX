@@ -206,7 +206,7 @@ test("the desktop wordmark and turn timer stay in separate contained rails", () 
     );
     assert.match(
         battleSkinCss,
-        /#combat \.combat-brand-mark\s*\{[^}]*max-height:\s*calc\(100% - 8px\)\s*!important;[^}]*aspect-ratio:\s*706 \/ 190\s*!important;[^}]*url\("\/shinobi-journey-hud-wordmark\.webp"\)/s,
+        /#combat \.combat-brand-mark\s*\{[^}]*max-height:\s*calc\(100% - 8px\)\s*!important;[^}]*aspect-ratio:\s*706 \/ 190\s*!important;[^}]*url\("\/shinobi-journey-hud-wordmark\.webp\?v=[\w-]+"\)/s,
         "the wordmark must use the compact transparent crop and remain contained in its rail",
     );
 });

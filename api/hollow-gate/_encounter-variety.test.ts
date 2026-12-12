@@ -25,12 +25,15 @@ test('named boss honors its authored kit and opener while retaining shrine numbe
         const generic = buildHollowGateSoloPveEncounter(p);
         const actual = buildHollowGateSoloPveEncounter({ ...p, namedBossProfile: named });
         assert.equal(actual.encounter.metadata?.namedBossProfileId, named.id);
-        assert.deepEqual((actual.enemy.character.jutsu as Array<{ id: string }>).map(j => j.id), named.jutsuIds);
+        // The authored kit leads; the rest is the NPC's Bloodline Maker kit (owner ruling 2026-12-10).
+        const kitIds = (actual.enemy.character.jutsu as Array<{ id: string }>).map(j => j.id);
+        assert.deepEqual(kitIds.slice(0, named.jutsuIds.length), named.jutsuIds);
+        assert.ok(kitIds.slice(named.jutsuIds.length).every(id => id.startsWith('npc-bl-')) && kitIds.length <= 14);
         assert.deepEqual(actual.enemy.character.aiRules, named.rules, 'the named boss retains its validated thematic script');
         for (const key of ['level', 'stats', 'armorRawDR', 'jutsuMastery', 'aiTurnPolicy'])
             if (key !== 'jutsuMastery') assert.deepEqual(actual.enemy.character[key], generic.enemy.character[key], key);
         assert.deepEqual(actual.enemy.character.jutsuMastery,
-            named.jutsuIds.map(jutsuId => ({ jutsuId, level: (generic.enemy.character.jutsuMastery as Array<{ level: number }>)[0].level })));
+            kitIds.map(jutsuId => ({ jutsuId, level: (generic.enemy.character.jutsuMastery as Array<{ level: number }>)[0].level })));
         for (const key of ['hp', 'maxHp', 'chakra', 'maxChakra', 'stamina', 'maxStamina'] as const) assert.equal(actual.enemy[key], generic.enemy[key], key);
         assert.deepEqual(actual.shrineAi, generic.shrineAi);
         actual.activeSide = 'enemy'; actual.ap.enemy = 100; actual.enemy.pos = 27; actual.player.pos = 26;

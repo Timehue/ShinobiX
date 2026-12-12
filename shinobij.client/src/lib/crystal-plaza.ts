@@ -5,7 +5,7 @@ const land = '/sector-map/crystal-plaza/';
 export const crystalPlaza: DistrictPainting = {
     sector: 24,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=fc374cf2',
+    ground: land + 'ground.avif?v=b5e56b6d',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'standing-amethyst.avif?v=a65f9ce9', x: 4.66, y: 4.77, width: 3.6172, height: 3.1579,
@@ -20,10 +20,10 @@ export const crystalPlaza: DistrictPainting = {
     borders: [
         {neighbor: 21, neighborOffset: [18, -32],
             slices: [
-                {source: land + 'from-21-1.avif?v=2e9b0d44', rect: [-2, -26, 16, 7], gutter: 4},
-                {source: land + 'from-21-2.avif?v=e000fe48', rect: [14, -26, 15, 7], gutter: 4},
-                {source: land + 'toward-21-1.avif?v=dcac4000', rect: [-2, -19, 16, 23], gutter: 4},
-                {source: land + 'toward-21-2.avif?v=1a429828', rect: [14, -19, 15, 6], gutter: 4},
+                {source: land + 'from-21-1.avif?v=7553ea77', rect: [-2, -26, 16, 7], gutter: 4},
+                {source: land + 'from-21-2.avif?v=d12d9cc2', rect: [14, -26, 15, 7], gutter: 4},
+                {source: land + 'toward-21-1.avif?v=dd3b30b2', rect: [-2, -19, 16, 23], gutter: 4},
+                {source: land + 'toward-21-2.avif?v=3aeeaa20', rect: [14, -19, 15, 6], gutter: 4},
             ],
         },
     ],

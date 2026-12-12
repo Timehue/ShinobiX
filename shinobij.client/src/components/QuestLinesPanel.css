@@ -37,7 +37,7 @@
 .quest-lines--journal .mh-fetch-info strong { font-size: 1.05rem; line-height: 1.25; color: #f8fafc; }
 .quest-line-series { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sj-text-secondary, #94a3b8); }
 .quest-line-series i { font-size: 0; }
-.mission-hall .quest-lines--journal .mh-fetch-meta { font: 400 .82rem/1.45 Inter, sans-serif !important; color: var(--sj-text-secondary, #cbd5e1) !important; }
+.mission-hall .quest-lines--journal .mh-fetch-meta { font: 400 .82rem/1.45 "Source Sans 3", sans-serif !important; color: var(--sj-text-secondary, #cbd5e1) !important; }
 .mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-text { color: var(--sj-text-primary, #e2e8f0) !important; }
 .mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-reward { color: var(--sj-gold-bright, #f2cf7d) !important; }
 .quest-line-state {

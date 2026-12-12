@@ -7,7 +7,7 @@ export const goatstoneTerraces: DistrictPainting = {
     // The spring gully was painted beneath this existing stone span.
     roadFurniture: [{kind: 'overpass', x: 12.5, y: 4.5}],
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=c067ee0d',
+    ground: land + 'ground.avif?v=a8bf1c0a',
     shadows: land + 'shadows.webp?v=a1b31a21',
     scenery: [
         {source: '/sector-map/blossom-grove/keepers-hut-v1.webp?v=2c9fbeb9', x: 3.5, y: 4.86, width: 2.65, height: 2.05,
@@ -22,15 +22,15 @@ export const goatstoneTerraces: DistrictPainting = {
     borders: [
         {neighbor: 39, neighborOffset: [32, -16],
             slices: [
-                {source: land + 'from-39.avif?v=35c081e0', rect: [5, -17, 9, 29], gutter: 4},
-                {source: land + 'toward-39.avif?v=48344928', rect: [14, -17, 25, 29], gutter: 4},
+                {source: land + 'from-39.avif?v=85bdd5aa', rect: [5, -17, 9, 29], gutter: 4},
+                {source: land + 'toward-39.avif?v=129d24b2', rect: [14, -17, 25, 29], gutter: 4},
                 {source: land + 'spring-gully.webp?v=55ef6950', rect: [10, -1, 8, 13]},
             ],
         },
         {neighbor: 61, neighborOffset: [-48, -20],
             slices: [
-                {source: land + 'from-61.avif?v=0d710fdc', rect: [-43, -21, 35, 33], gutter: 4},
-                {source: land + 'toward-61.avif?v=18259189', rect: [-8, -21, 15, 33], gutter: 4},
+                {source: land + 'from-61.avif?v=1167737b', rect: [-43, -21, 35, 33], gutter: 4},
+                {source: land + 'toward-61.avif?v=59e24fbe', rect: [-8, -21, 15, 33], gutter: 4},
             ],
         },
     ],

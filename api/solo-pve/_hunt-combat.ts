@@ -82,7 +82,8 @@ export function attachHuntCombat(session: SoloPveSession, context: WorldAiFightC
     battle.floorProvenance = { kind: 'embedded', mintedBy: 'authoritative-pve', contentVersion: 'hunt.1', floorId: floor.id };
     if (formation.kind === 'waves') battle.pendingEnemyWaves = enemies.slice(1).map(actor => ({ round: 1, afterClear: true, actors: [actor] }));
     if (session.pendingCompanion) battle.pendingCompanion = structuredClone(session.pendingCompanion);
-    if (session.difficultyGuard) battle.pveGuard = { enemyLevel: session.difficultyGuard.enemyLevel, turnStartHp: {}, dealtThisTurn: {} };
+    if (session.difficultyGuard) battle.pveGuard = { enemyLevel: session.difficultyGuard.enemyLevel, turnStartHp: {}, dealtThisTurn: {},
+        ...(session.difficultyGuard.playerBody ? { playerBody: true } : {}) };
     battle.weather = { positiveElement: session.environment.weatherPositiveElement, negativeElement: session.environment.weatherNegativeElement };
     battle.log.push(`${label}: ${session.enemy.name}.`);
     const heavyRound = !pveEasyBandHoldsBurst(Number(session.enemy.character.level), 1) ? 1 : 3;

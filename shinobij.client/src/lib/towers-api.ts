@@ -201,7 +201,13 @@ export type TowerSession = {
     modifierStack?: TowerModifier[];
     /** the boss's currently-primed telegraphed strike: the exact tiles that detonate at the
      *  END of `round` (painted violet, distinct from the crimson spire hazards) */
-    bossStrike?: { tiles: number[]; round: number; pct: number; kind: string; label: string };
+    bossStrike?: {
+        tiles: number[]; round: number; pct: number; kind: string; label: string; center?: number;
+        /** soak: fighters meant to share the hit */
+        soakers?: number;
+        /** channel: damage needed this round to break it, and the boss's HP + shield when it began */
+        breakHp?: number; hpAtPrime?: number;
+    };
     /** Sealed multi-stage boss transformation state (shared/boss-transformations.ts). */
     bossForms?: import('../../../shared/boss-transformations').BossTransformationState;
     /** Narrow client view of the run-sealed catalog truth used by tactical HUD copy. */
@@ -337,6 +343,8 @@ export type TowerFloorMeta = {
         firstRound: number;
         radius: number;
     } | null;
+    /** Strikes only a squad meets: 'soak' and/or 'channel' (absent on older servers). */
+    bossSquadStrikes?: Array<'soak' | 'channel'>;
     closingRing: { fromRound: number; minRadius: number; percent: number } | null;
     dynamicHazards: Array<{ kind: string; everyRounds: number; firstRound: number; count: number }>;
     fieldRule: { kind: 'hazard' | 'debuff' | 'buff'; tag: string; percent?: number } | null;

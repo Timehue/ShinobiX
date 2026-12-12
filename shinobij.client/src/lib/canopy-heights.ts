@@ -18,7 +18,7 @@ function giant(kind:keyof typeof giants, x:number, y:number, height:number):Scen
 
 export const canopyHeights: DistrictPainting = {
     sector:12, rect:[-4,-4,20,20],
-    ground: grove+'rootwood-ground.avif?v=d0fc6a26',
+    ground: grove+'rootwood-ground.avif?v=c9c3317e',
     shadows: grove+'canopy-shadows.webp?v=09c47520',
     borders: canopyBorders,
     scenery: [

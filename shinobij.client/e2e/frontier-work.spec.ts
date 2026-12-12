@@ -7,9 +7,6 @@ import {lifeActorsAt,lifeSceneView,parseLifeState,LIFE_WINDOW_MS} from '../../sh
 import {FRONTIER_SITES,FRONTIER_LINES,frontierWorkPlan,FRONTIER_ROUND_MS} from '../../shared/sector-frontier-work';
 import {WORLD_DAY_MS,WORLD_HOUR_MS} from '../../shared/world-clock';
 import {isWalkableTile} from '../../shared/sector-walk-mask';
-import {wandererPresenceGate,wandererDayBucketFromMs} from '../../shared/wanderer-roster';
-import {QUEST_GIVER_PRESENCE} from '../src/lib/wanderers';
-import {storyRoadEvents} from '../src/data/story-road-events';
 import {sectorBox,walkUntilOnMap} from './helpers/world-camera';
 
 type Pose={col:number;row:number;activity?:string;visible:boolean;original:boolean};
@@ -19,20 +16,20 @@ const evidence=process.env.FRONTIER_WORK_EVIDENCE_DIR??'../output/living-world/f
 for(const sector of [55,60])for(const mode of ['inspection','weather','task','fallback'] as const)test(`Frontier ${sector}: ${mode}`,async({page},info)=>{
     test.setTimeout(600_000);page.setDefaultTimeout(15_000);
     const site=FRONTIER_SITES[sector],plan=frontierWorkPlan(sector)!;
-    // This window brings Mapless Ojii onto Gen's road. Keep their coexistence
-    // in the review instead of letting the wall clock remove that regression.
+    // Check the caravan post during Gen's shift so both must remain reachable.
     let day=FRONTIER_SCENARIO_EPOCH;
-    // The Hollow inspection retains the naturally visiting Gen; no extra
-    // witness or invented crowd is inserted into either sparse region.
     if(sector===55)for(let i=0;i<500;i++,day+=WORLD_DAY_MS){
         const at=day+10*WORLD_HOUR_MS+plan.gearAt-2000;
-        if(lifeActorsAt(sector,at,'clear').some(a=>a.id==='gen')&&(mode!=='inspection'||wandererPresenceGate(`road#${storyRoadEvents[0].id}#55#${wandererDayBucketFromMs(at)}`,QUEST_GIVER_PRESENCE.road)))break;
+        if(lifeActorsAt(sector,at,'clear').some(a=>a.id==='gen'))break;
     }
     const start=day+10*WORLD_HOUR_MS,now=start+plan.gearAt-2000,id=`resident:${sector}`;
     const reduced=mode==='fallback'&&info.project.name==='phone';if(reduced)await page.emulateMedia({reducedMotion:'reduce'});
     await page.clock.install({time:new Date(now)});await page.clock.setFixedTime(now);
     const save=uiAuditSave();save.currentSector=sector;save.currentTile=90;
-    save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([sector],now)};await installUiAuditRuntime(page,save);
+    save.character={...save.character,starterCardsClaimed:true,wandererCooldowns:quietRoadCooldowns([sector],now),
+        ...(sector===55?{level:30}:{}), // Eligible for The Hollow Caravan.
+    };
+    await installUiAuditRuntime(page,save);
     await page.addInitScript(()=>localStorage.setItem('legacyRumors.seen.v1:auditninja',JSON.stringify([10,20,30,40,45])));
     let weather='clear',offline=false,step=3,updatedAt=now-300_000;
     const scene=(at:number)=>lifeSceneView(sector,{...parseLifeState(null,at),step,updatedAt},at,weather);
@@ -43,7 +40,11 @@ for(const sector of [55,60])for(const mode of ['inspection','weather','task','fa
     await page.route('**/api/sector/life**',async r=>{if(r.request().method()!=='GET')mutations.push(r.request().method());if(offline){await r.abort();return;}const at=await page.evaluate(()=>Date.now());await r.fulfill({json:{ok:true,serverNow:at,view:scene(at)}});});
     await page.goto('/#/worldMap',{waitUntil:'domcontentloaded'});const map=page.locator('.continuous-world-map');
     await waitForCurrentSectorMap(page,sector);
-    if(sector===55&&mode!=='inspection')await expect(map.locator('.sector-wanderer-label').filter({hasText:'Mapless Ojii'})).toBeVisible();
+    const quest=map.getByRole('button',{name:'Caravan-master Doteki',exact:true});
+    if(sector===55){
+        await expect(quest).toBeVisible();
+        await expect(map.locator('.sector-wanderer-label').filter({hasText:/Mapless Ojii|Pell Marrow/})).toHaveCount(0);
+    }
     const actor=page.locator(`[data-life-resident="${id}"]`);await expect(actor).toBeVisible();
     // Freeze the functional clock after bootstrap; these samples make no
     // browser performance claim. Real native timing has a separate fixture.
@@ -63,8 +64,7 @@ for(const sector of [55,60])for(const mode of ['inspection','weather','task','fa
     await talk(mode==='fallback'?FRONTIER_LINES.fallback:sector===55?FRONTIER_LINES.pack:FRONTIER_LINES.frame);
     if(sector===55&&mode==='inspection'){
         await walkUntilOnMap(page,page.locator('[data-life-resident="gen"]'),ms=>page.clock.runFor(ms));await page.locator('[data-life-resident="gen"]').click();await expect(page.getByRole('dialog').getByRole('heading',{name:'Gen',exact:true})).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
-        const quest=map.locator('.sector-wanderer-figure').filter({has:page.locator('.sector-wanderer-label').filter({hasText:'Pell Marrow'})});
-        await walkUntilOnMap(page,quest,ms=>page.clock.runFor(ms));expect(await quest.evaluate(node=>{const body=node.querySelector('.sector-avatar-body')!,r=body.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.sector-wanderer-figure')===node;}),'the original quest giver remains independently reachable').toBe(true);
+        await walkUntilOnMap(page,quest,ms=>page.clock.runFor(ms));expect(await quest.evaluate(node=>{const body=node.querySelector('.sector-avatar-body')!,r=body.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.sector-wanderer-figure')===node;}),'Doteki stays reachable after talking to Gen').toBe(true);
     }
     const capture=async(name:string)=>{await page.mouse.move(2,2);await map.screenshot({path:`${evidence}/${info.project.name}-${sector}-${name}.png`});};
     const geometry=await map.locator('.sector-wanderer-label').evaluateAll(labels=>labels.filter(n=>n.parentElement!.style.visibility!=='hidden').map(n=>{const rect=(element:Element)=>{const r=element.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height};};return{name:n.textContent,rect:rect(n),body:rect(n.parentElement!.querySelector('.sector-avatar-body')!)};}));

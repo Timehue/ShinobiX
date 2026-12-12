@@ -67,7 +67,7 @@
 .pet-yard-screen .hint,
 .pet-arena-screen .hint {
     color: rgba(196,162,90,0.7) !important;
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.04em;
 }
 
@@ -205,7 +205,7 @@
 }
 .pet-yard-screen .pet-description {
     color: #c8cfdc !important;
-    font: 400 12px/1.5 Inter, sans-serif !important;
+    font: 400 12px/1.5 "Source Sans 3", sans-serif !important;
 }
 
 /* ----- Stats grid ----- */
@@ -236,7 +236,7 @@
     border-left: 3px solid var(--bsv2-player) !important;
     border-radius: 4px !important;
     margin-bottom: 4px;
-    font: 500 11px Inter, sans-serif !important;
+    font: 500 11px "Source Sans 3", sans-serif !important;
     color: #c8cfdc !important;
     min-width: 0;
 }
@@ -275,7 +275,7 @@
     color: rgba(232,212,150,0.85) !important;
     padding: 2px 6px !important;
     border-radius: 3px !important;
-    font: 600 9px Inter, sans-serif !important;
+    font: 600 9px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.04em !important;
     white-space: nowrap !important;
     font-variant-numeric: tabular-nums !important;
@@ -322,7 +322,7 @@
 }
 .pet-yard-screen .pet-trait-display {
     color: #c8cfdc !important;
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
 }
 
 /* ----- Happiness meter ----- */
@@ -439,7 +439,7 @@
     justify-content: center;
     background: rgba(20, 28, 46, 0.85);
     color: var(--slate-300);
-    font: 700 11px Inter, sans-serif;
+    font: 700 11px "Source Sans 3", sans-serif;
     line-height: 1;
     box-shadow: none;
 }
@@ -462,7 +462,7 @@
     border-radius: 6px !important;
     color: #e8edf5 !important;
     padding: 6px 8px !important;
-    font: 500 11px Inter, sans-serif !important;
+    font: 500 11px "Source Sans 3", sans-serif !important;
 }
 
 /* Prismatic swatch — a spinning rainbow wheel instead of a single color. */
@@ -499,7 +499,7 @@
     color: var(--bsv2-gold-bright) !important;
 }
 .pet-yard-screen .pet-loadout-value {
-    font: 600 11px Inter, sans-serif !important;
+    font: 600 11px "Source Sans 3", sans-serif !important;
     color: #e8edf5 !important;
 }
 .pet-yard-screen .pet-loadout-slot:not(.pet-loadout-filled) .pet-loadout-value {
@@ -507,7 +507,7 @@
     font-style: italic;
 }
 .pet-yard-screen .pet-loadout-hint {
-    font: 400 9px Inter, sans-serif !important;
+    font: 400 9px "Source Sans 3", sans-serif !important;
     color: rgba(200,207,220,0.55) !important;
 }
 
@@ -576,7 +576,7 @@
 }
 .pet-yard-screen .training-timer {
     color: var(--bsv2-gold-bright) !important;
-    font-family: Inter, sans-serif !important;
+    font-family: "Source Sans 3", sans-serif !important;
     font-variant-numeric: tabular-nums;
 }
 
@@ -585,7 +585,7 @@
     text-align: center;
     padding: 24px;
     color: rgba(196,162,90,0.55) !important;
-    font: 400 12px Inter, sans-serif !important;
+    font: 400 12px "Source Sans 3", sans-serif !important;
     font-style: italic;
 }
 
@@ -690,7 +690,7 @@
     border-radius: 999px;
     border: 1px solid currentColor;
     background: rgba(0,0,0,0.28);
-    font: 700 10px Inter, sans-serif !important;
+    font: 700 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.03em;
     white-space: nowrap;
 }
@@ -777,7 +777,7 @@
 .pet-arena-screen .wf-pregame-readout-grid small {
     margin-top: 3px;
     color: #8094a5;
-    font: 500 10px/1.35 Inter, sans-serif;
+    font: 500 10px/1.35 "Source Sans 3", sans-serif;
 }
 .pet-arena-screen .wf-pregame-readout > p {
     display: flex;
@@ -786,7 +786,7 @@
     padding: 8px 11px;
     border-top: 1px solid rgba(148,163,184,0.1);
     color: #b7c7d5;
-    font: 600 10px/1.4 Inter, sans-serif;
+    font: 600 10px/1.4 "Source Sans 3", sans-serif;
 }
 @media (max-width: 620px) {
     .pet-arena-screen .wf-pregame-readout-grid { grid-template-columns: 1fr; }
@@ -827,7 +827,7 @@
     border: 1px solid currentColor;
     border-radius: 8px;
     background: rgba(0,0,0,0.25);
-    font: 600 12px Inter, sans-serif !important;
+    font: 600 12px "Source Sans 3", sans-serif !important;
 }
 .pet-arena-screen .pet-battle-plan .bp-role.empty { opacity: 0.42; border-style: dashed; }
 .pet-arena-screen .pet-battle-plan .bp-role img {
@@ -842,7 +842,7 @@
     display: flex; flex-wrap: wrap; gap: 10px;
     margin-top: 10px; padding-top: 10px;
     border-top: 1px solid var(--bsv2-gold-faint);
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
     color: var(--text-dim);
 }
 .pet-arena-screen .pet-battle-plan .bp-stats strong { color: #e8edf5; }
@@ -850,7 +850,7 @@
     display: grid; gap: 5px;
     margin-top: 10px; padding-top: 10px;
     border-top: 1px solid var(--bsv2-gold-faint);
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
     color: #b9c2d0; line-height: 1.45;
 }
 
@@ -862,7 +862,7 @@
     border-radius: 8px;
     background: rgba(0,0,0,0.28);
     border: 1px solid var(--bsv2-gold-faint);
-    font: 600 11px Inter, sans-serif !important;
+    font: 600 11px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.02em;
 }
 .pet-arena-screen .pet-matchup-hint .el  { color: var(--bsv2-gold-bright); }
@@ -893,7 +893,7 @@
     background: linear-gradient(180deg, rgba(0,0,0,0.3), rgba(0,0,0,0.16));
     border: 1px solid var(--bsv2-gold-faint);
     border-left: 2px solid var(--bsv2-gold-soft);
-    font: 400 11.5px Inter, sans-serif !important;
+    font: 400 11.5px "Source Sans 3", sans-serif !important;
     color: #b9c2d0; line-height: 1.5;
 }
 .pet-arena-screen .pet-arena-tips > div {
@@ -910,7 +910,7 @@
     gap: 10px;
     margin: 0 0 10px;
     color: var(--bsv2-gold-bright) !important;
-    font: 600 12px var(--font-display), Inter, sans-serif !important;
+    font: 600 12px var(--font-display), "Source Sans 3", sans-serif !important;
     letter-spacing: 0.19em;
     text-transform: uppercase;
 }
@@ -928,7 +928,7 @@
     margin: 12px 0;
 }
 .pet-arena-screen .pet-arena-verdict strong {
-    font: 700 20px var(--font-display), Inter, sans-serif;
+    font: 700 20px var(--font-display), "Source Sans 3", sans-serif;
     letter-spacing: 0.16em;
     text-transform: uppercase;
 }
@@ -943,7 +943,7 @@
     border-radius: 50%;
     background: linear-gradient(180deg, #5eead4, #0e7490) !important;
     color: #03222b !important;
-    font: 800 13px Inter, sans-serif !important;
+    font: 800 13px "Source Sans 3", sans-serif !important;
     border: 2px solid #04161c;
     box-shadow: 0 2px 7px rgba(0,0,0,0.55);
 }

@@ -121,10 +121,14 @@ export interface DistrictPainting {
 }
 
 /** The standard 18-cell plate has a three-cell blended shoulder around its
- * 12-cell interior. The alpha check decodes every qualifying ground file. */
+ * 12-cell interior. The seamless-world pass carried that fade a further 2.5
+ * cells in, with a wandering edge, so only the middle still skips its
+ * underpainting. The alpha check decodes every qualifying ground file. */
+const WANDERING_FADE = 2.5;
 export function opaqueGroundInset(painting: DistrictPainting) {
     const [,, width, height] = painting.rect;
-    return painting.opaqueInset ?? (width === 18 && height === 18 ? 3 : undefined);
+    const shoulder = painting.opaqueInset ?? (width === 18 && height === 18 ? 3 : undefined);
+    return shoulder === undefined ? undefined : shoulder + WANDERING_FADE;
 }
 const ridge = '/sector-map/watchruin/';
 const hills = '/sector-map/midlands/';
@@ -133,7 +137,7 @@ const summit = '/sector-map/moonstone-rise/';
 const moonwood = '/sector-map/moonshadow/';
 
 export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...deepwoodDistricts, slagwaterCrossing, calderaRim, obsidianDrillYard, ashfallBarracks, magmaCistern, smokeventTerraces, basaltSteps, cinderholdGates, emberspineRidge, eastwindCirque, knifeEdgeSummit, highpassPeaks, needleSpires, farGlacierShelf, glacierTerraces, cinderfrostDivide, shrinefallShelf, frostfangGates, ashbrookHills, northroadSaddle, glacierBridge, icefallCliffs, moonshadowGates, moonlitCoveCliffs, crystalPlaza, amethystCanopy, westernEaves, jadeRiverBridge, moongrotto, fallswood, tallgrassBend, festivalGrounds, lanternVigil, lanternApproach, boardwalkScrub, windmillFields, reedmarshBoardwalk, easternStilts, westernPiers, harborGates, southernCrossroads, eastRingRoad, southTerraces, waymarkerRoad, hollowTemple, grandEsplanade, canalHeart, northGatePlaza, northDocks, upperTerraces, walledGarden, teahouseFields, westGardens, clocktowerHill, greycliffLanding, milestoneVale, goatstoneTerraces, fallsOverlook, crosswayHills, westfurrowFields, greatBridgeGorge, northReach, {
-    sector: 44, ground: ridge + 'ridge-ground.avif?v=ce25d9db', rect: [-4,-4,20,20],
+    sector: 44, ground: ridge + 'ridge-ground.avif?v=20acd39c', rect: [-4,-4,20,20],
     shadows: ridge + 'cast-shadow.webp?v=5c0a9705',
     scenery: [
         // The old tower has fallen from the spine towards the bend in the road.
@@ -150,7 +154,7 @@ export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...
         {source:ridge+'guardian.webp', x:11.45, y:10.65, width:1.94, height:1.16, anchorX:.57, anchorY:.91},
     ],
 }, {
-    sector: 58, ground: cinder + 'battle-ground.avif?v=20a26b3c', rect: [-6.5,-4,22.5,20], shadowRect: [-4,-4,20,20],
+    sector: 58, ground: cinder + 'battle-ground.avif?v=c57e70b0', rect: [-6.5,-4,22.5,20], shadowRect: [-4,-4,20,20],
     shadows: cinder + 'cast-shadow.webp?v=ec2223fa',
     scenery: [
         ...cinderEarthworks,
@@ -161,7 +165,7 @@ export const districtPaintings: readonly DistrictPainting[] = [blossomGrove, ...
         ...cinderGraves,
     ],
 }, {
-    sector: 21, ground: summit + 'shrine-ground.avif?v=71e0f532', rect: [-8,-5,24,23], shadowRect: [-8,-4,24,20],
+    sector: 21, ground: summit + 'shrine-ground.avif?v=55ea938c', rect: [-8,-5,24,23], shadowRect: [-8,-4,24,20],
     nativeRimRect: [-4,-4,20,20],
     shadows: summit + 'cast-shadow.webp?v=19451b2d',
     scenery: [

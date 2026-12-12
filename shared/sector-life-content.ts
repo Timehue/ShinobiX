@@ -42,7 +42,7 @@ const teaStop: LifeRegion = { ...LIFE_REGIONS.midlands, resident:'Tea Seller Mak
     greeting:"The kettle's on. I'm setting out cups for the next travelers.",night:"I'm washing the last cups before I pack up.",shelter:"I'll wait before making more tea. It's hard to keep the kettle hot in this weather." };
 export const LIFE_STOP_REGIONS: Readonly<Record<number,LifeRegion>> = {
     2:{...LIFE_REGIONS.stormveil,resident:'Dockhand Ume',work:'Checking cargo ropes',greeting:"These crates go to the north docks. I'm checking the ropes before we move them.",night:"We're done hauling for tonight. Mind the ropes on your way out.",shelter:"The cargo can wait. I'll check the ropes again when the weather settles."},
-    15:{...teaStop,resident:'Tea Seller Ren'},
+    15:{...teaStop,resident:'Tea Seller Ren',greeting:"I'll mind the kettle. Kuro came by with petals in his fur. Follow the path to Blossom Grove (11) if you're looking for Tamer Tomoe."},
     31:{...LIFE_REGIONS.frostfang,resident:'Quartermaster Ise',role:'cook',work:'Checking winter stores',greeting:"I'm checking the blankets and parcel on this sled. Keep the gap by the brazier clear.",night:"You can stop beside the brazier. Leave the path to the sled clear.",shelter:"I'm waiting by the windbreak until the weather eases."},
     42:teaStop,
 };

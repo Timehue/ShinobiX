@@ -31,6 +31,15 @@ export function pointAlong(points: readonly WorldPoint[],distance: number): Worl
     }
     return {...points.at(-1)!};
 }
+/** Roads whose painting turns somewhere other than the searched corridor. The walk path
+ *  follows the painted road: same exits and the same length, a different corner. */
+const PAINTED_ROUTES: Record<string, readonly WorldPoint[]> = {
+    // The painted road leaves the Glacier Bridge gate northward before it turns east.
+    '33>35': [{x:267.5,y:97.5},{x:267.5,y:125.5},{x:263.5,y:125.5},{x:263.5,y:134.5}],
+    // The painted road climbs beside Icefall and crosses the snowfield four cells further north.
+    // It still passes over the Watchruin road first, one cell out from the gate.
+    '34>35': [{x:286.5,y:167.5},{x:284.5,y:167.5},{x:284.5,y:163.5},{x:270.5,y:163.5},{x:270.5,y:139.5},{x:269.5,y:139.5}],
+};
 function compact(points: WorldPoint[]) {
     const result:WorldPoint[]=[];
     for(const p of points){
@@ -100,7 +109,12 @@ export function buildContinuousWorldSpace(): ContinuousWorldSpace {
         const first=approach(byId.get(aId)!,a,start), last=approach(byId.get(bId)!,b,end);
         const middle=route(first.at(-1)!,last.at(-1)!);
         for(const p of [...first,...last])used[Math.floor(p.y)*width+Math.floor(p.x)]=1;
-        const points=compact([start,...first,...middle,...last.reverse(),end]);
+        const searched=compact([start,...first,...middle,...last.reverse(),end]);
+        // The search above still claims its own cells, so every other road keeps its corridor.
+        const painted=PAINTED_ROUTES[`${aId}>${bId}`];
+        if(painted&&(worldDistance(painted[0]!,searched[0]!)||worldDistance(painted.at(-1)!,searched.at(-1)!)))
+            throw new Error(`Painted route ${aId}>${bId} must keep both exits`);
+        const points=painted?painted.map(p=>({...p})):searched;
         roads.push({a,b,points,length:lineLength(points)});
     }
     return {chunks,roads};

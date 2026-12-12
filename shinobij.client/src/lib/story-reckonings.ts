@@ -2,6 +2,7 @@ import type { Character } from "../types/character";
 import type { Biome } from "../types/core";
 import type { CreatorEvent } from "../types/vn";
 import type { Wanderer } from "./wanderers";
+import { VILLAGE_OUTSKIRTS } from "../../../shared/sector-geo";
 import { villageForOutskirtsSector } from "../data/sectors";
 import { defaultVnPortrait } from "./vn";
 import type { StoryReckoning, StoryReckoningPage } from "../data/story-reckonings";
@@ -32,7 +33,7 @@ export function storyReckoningEligible(character: Character, quest: StoryReckoni
     if (storyFieldReckoningRedeemed(character, quest.id)) return false;
     if ((character.level ?? 0) < quest.levelReq) return false;
     if ((character.storyProgress ?? 0) < quest.ownProgress) return false;
-    // A cross-village figure (Kite Harrow) stands at ANY village's outskirts once
+    // Harrow works with any village once
     // the player has reached the required progress; own-village arcs additionally
     // require the player to be on that village's story.
     return quest.crossVillage === true || character.storyVillage === quest.village;
@@ -42,8 +43,9 @@ export function visibleStoryReckonings(character: Character, sector: number): Wa
     const village = villageForOutskirtsSector(sector);
     if (!village) return [];
     const activeId = character.activeStoryReckoning?.id;
+    const home = VILLAGE_OUTSKIRTS[character.village] ?? VILLAGE_OUTSKIRTS[character.storyVillage ?? ""] ?? 1;
     return readStoryFieldContent().reckonings
-        .filter((quest) => (quest.crossVillage === true || quest.village === village)
+        .filter((quest) => (quest.crossVillage ? sector === home : quest.village === village)
             && storyReckoningEligible(character, quest))
         .sort((a, b) => (Number(b.id === activeId) - Number(a.id === activeId))
             || (b.levelReq - a.levelReq)

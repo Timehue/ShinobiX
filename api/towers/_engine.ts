@@ -392,7 +392,8 @@ export function computeDamage(attacker: TowerActor, defender: TowerActor, jutsu:
         attackerCharacter,
         defenderCharacter: defender.character as Record<string, unknown>,
         masteryLevel,
-        partyDamageScale: Math.max(0, Number(attacker.character.towerDmgScale ?? 1)),
+        partyDamageScale: Math.max(0, Number(attacker.character.towerDmgScale ?? 1))
+            * Math.max(0, Number(attacker.character.npcBodyDmgShare ?? 1)),
     });
     return Math.max(0, Math.floor(result.baseDmg * (1 - result.effectiveDR)));
 }
@@ -618,7 +619,10 @@ function computeHazardTelegraph(session: TowerSession): number[] {
     // erupting this round so the squad gets this round to step off. Absent → adds nothing.
     for (const t of closingRingTiles(session, session.round)) out.add(t);
     for (const t of dynamicHazardTiles(session, session.round)) out.add(t);
-    if (session.bossStrike && session.bossStrike.round === session.round) for (const t of session.bossStrike.tiles) out.add(t);
+    // A soak is a circle to stand IN and a channel hits everyone wherever they
+    // stand, so neither belongs in the "step off these tiles" telegraph.
+    const strike = session.bossStrike;
+    if (strike && strike.round === session.round && strike.kind !== 'soak' && strike.kind !== 'channel') for (const t of strike.tiles) out.add(t);
     return [...out].sort((a, b) => a - b);
 }
 
@@ -805,6 +809,15 @@ function applyBossPhaseMechanic(session: TowerSession, boss: TowerActor): void {
  *  any regen/stall risk. Total live shield is hard-capped at AEGIS_SHIELD_MAX_PCT of maxHp
  *  so back-to-back gates can't stack a wall. Bosses without `aegis` never enter (byte-identical). */
 export const AEGIS_SHIELD_MAX_PCT = 25;
+/** A boss's HP or shield moved by a rule mid-round (a phase-gate aegis, a form
+ *  change), not by the squad. Shift a live channel's starting mark by the same
+ *  amount so that change never counts for or against breaking it. */
+export function creditChannelRestore(session: TowerSession, boss: TowerActor, delta: number): void {
+    const strike = session.bossStrike;
+    if (!delta || !strike || strike.kind !== 'channel' || strike.round !== session.round) return;
+    if (boss.id !== session.phaseState.bossId || typeof strike.hpAtPrime !== 'number') return;
+    strike.hpAtPrime += delta;
+}
 function applyBossAegis(session: TowerSession, boss: TowerActor): number {
     const cfg = boss.character.aegis as { shieldPct?: number } | undefined;
     const pct = Math.max(0, Math.min(AEGIS_SHIELD_MAX_PCT, Math.floor(Number(cfg?.shieldPct ?? 0))));
@@ -814,6 +827,7 @@ function applyBossAegis(session: TowerSession, boss: TowerActor): number {
     const grant = Math.min(Math.floor((healthBudget * pct) / 100), Math.max(0, ceiling - boss.shield));
     if (grant <= 0) return 0;
     boss.shield += grant;
+    creditChannelRestore(session, boss, grant);
     if (grant > 0) boss.shieldExpiresAtRound = shieldExpiryForGrant(session.round);
     session.log.push(`${boss.name} raises an aegis. A shield of ${grant} forms around it!`);
     return grant;
@@ -861,17 +875,57 @@ function applyExtraPhaseShockwave(session: TowerSession, boss: TowerActor): void
 // so settle recompute reproduces them; a boss/floor with no config never sets state → byte-identical.
 export const BOSS_STRIKE_MAX_PCT = 14; // hard ceiling on a single strike's chip
 
-function bossStrikeConfig(boss: TowerActor): { kind: string; pct: number; radius: number; everyRounds: number; firstRound: number } | undefined {
-    const c = boss.character.bossStrike as { kind?: string; pct?: number; radius?: number; everyRounds?: number; firstRound?: number } | undefined;
-    if (!c || !c.kind) return undefined;
-    const everyRounds = Math.max(2, Math.floor(Number(c.everyRounds ?? 3)));
+type RawBossStrike = { kind?: string; pct?: number; radius?: number; everyRounds?: number; firstRound?: number; soakers?: number; breakPct?: number };
+type BossStrikeCfg = { kind: string; pct: number; radius: number; everyRounds: number; firstRound: number; soakers: number; breakPct: number };
+/** Per-fighter ceilings for the squad strikes: a soak taken alone, or an
+ *  unbroken channel, hurts more than a dodgeable strike but never one-shots. */
+export const SOAK_MAX_PCT = 30;
+export const CHANNEL_MAX_PCT = 22;
+/** A broken channel leaves the boss taking this much more damage for two rounds. */
+export const BROKEN_CHANNEL_EXPOSE_PCT = 15;
+/** The boss's strike config. A squad boss carries a rotation (an array): the
+ *  cadence comes from its first entry and each firing uses the next entry, so
+ *  `index` picks which one. A single object behaves exactly as before. */
+function bossStrikeCadence(boss: TowerActor, index = 0): BossStrikeCfg | undefined {
+    const raw = boss.character.bossStrike as RawBossStrike | RawBossStrike[] | undefined;
+    const list = Array.isArray(raw) ? raw.filter(c => c && c.kind) : raw && raw.kind ? [raw] : [];
+    const first = list[0];
+    if (!first) return undefined;
+    const c = list[((index % list.length) + list.length) % list.length]!;
+    const everyRounds = Math.max(2, Math.floor(Number(first.everyRounds ?? 3)));
+    const kind = String(c.kind);
+    const cap = kind === 'soak' ? SOAK_MAX_PCT : kind === 'channel' ? CHANNEL_MAX_PCT : BOSS_STRIKE_MAX_PCT;
     return {
-        kind: String(c.kind),
-        pct: Math.max(1, Math.min(BOSS_STRIKE_MAX_PCT, Math.floor(Number(c.pct ?? 8)))),
+        kind,
+        pct: Math.max(1, Math.min(cap, Math.floor(Number(c.pct ?? 8)))),
         radius: Math.max(0, Math.min(2, Math.floor(Number(c.radius ?? 1)))),
         everyRounds,
-        firstRound: Math.max(1, Math.floor(Number(c.firstRound ?? everyRounds))),
+        firstRound: Math.max(1, Math.floor(Number(first.firstRound ?? everyRounds))),
+        soakers: Math.max(2, Math.min(4, Math.floor(Number(c.soakers ?? 3)))),
+        breakPct: Math.max(1, Math.min(25, Number(c.breakPct ?? 6))),
     };
+}
+/** True when a Stun landed on `actor` during `round` (a fresh Stun waits for the next round). */
+function stunnedDuringRound(actor: TowerActor, round: number): boolean {
+    return actor.statuses.some(s => (s.name === 'Stun' || s.name === 'Stunned') && Number(s.activeRound ?? 0) > round);
+}
+/** A primed squad strike of `kind` this round, or undefined. */
+export function activeSquadStrike(session: TowerSession, kind: 'soak' | 'channel'): NonNullable<TowerSession['bossStrike']> | undefined {
+    const strike = session.bossStrike;
+    return strike && strike.kind === kind && strike.round === session.round ? strike : undefined;
+}
+/** Soak: on the squad member with the least total distance to the rest of the
+ *  squad (id tie-break). Sharing it costs a step or two, not a march into the
+ *  boss's reach, which turned every soak into a free area hit on the pile. */
+function soakCenter(session: TowerSession, _boss: TowerActor): number | undefined {
+    const w = session.map.width;
+    const squad = livingOnSide(session, 'squad').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    let best: TowerActor | undefined, bestSum = Infinity;
+    for (const s of squad) {
+        const sum = squad.reduce((t, o) => t + hexDistance(s.pos, o.pos, w), 0);
+        if (sum < bestSum) { bestSum = sum; best = s; }
+    }
+    return best?.pos;
 }
 /** Where a strike centres, snapshotted at prime time: on the boss ('nova') or the nearest living
  *  squad member ('volley'). Deterministic (min distance, id tie-break). */
@@ -890,24 +944,64 @@ function bossStrikeCenter(session: TowerSession, boss: TowerActor, kind: string)
  *  even if the boss moves. No-op when the boss is dead / has no strike / is off-cadence. */
 function primeBossStrike(session: TowerSession): void {
     primeCatacombsSignature(session);
-    if (primeTowerSignature(session)) return;
     const id = session.phaseState.bossId;
-    const boss = id ? getActor(session, id) : undefined;
-    if (!boss || boss.hp <= 0) return;
-    const cfg = bossStrikeConfig(boss);
-    if (!cfg) return;
+    const living = id ? getActor(session, id) : undefined;
+    const boss = living && living.hp > 0 ? living : undefined;
+    // A squad boss's rotation (soak / channel) takes its own rounds first; the
+    // public Tower signature keeps every other round. A single authored strike
+    // keeps the old order exactly (signature first).
+    const squadRotation = !!boss && Array.isArray(boss.character.bossStrike);
+    if (squadRotation && primeFloorStrike(session, boss!)) return;
+    if (primeTowerSignature(session)) return;
+    if (!boss || squadRotation) return;
+    primeFloorStrike(session, boss);
+}
+/** Prime the boss's authored strike when its cadence hits this round. True when primed. */
+function primeFloorStrike(session: TowerSession, boss: TowerActor): boolean {
+    const cadence = bossStrikeCadence(boss);
+    if (!cadence) return false;
     const round = session.round;
-    if (round < cfg.firstRound || (round - cfg.firstRound) % cfg.everyRounds !== 0) return;
+    if (round < cadence.firstRound || (round - cadence.firstRound) % cadence.everyRounds !== 0) return false;
+    // A rotation fires its entries in order; a single strike is index 0 every time.
+    const cfg = bossStrikeCadence(boss, Math.floor((round - cadence.firstRound) / cadence.everyRounds))!;
+    if (cfg.kind === 'soak') {
+        const center = soakCenter(session, boss);
+        if (center === undefined) return false;
+        const blocked = new Set(session.map.blockedTiles);
+        const tiles = [...filledDiskTiles(center, cfg.radius, session.map.width, session.map.height)]
+            .filter(t => !blocked.has(t)).sort((a, b) => a - b);
+        const soakers = Math.min(cfg.soakers, livingOnSide(session, 'squad').length);
+        session.bossStrike = { tiles, round, pct: cfg.pct, kind: 'soak', center, soakers, label: `${boss.name}'s crushing mark` };
+        session.log.push(`⚠ ${boss.name} marks the ground for a crushing blow. Stand in the circle together to share it: ${soakers} fighters split the hit, and if nobody stands in it, it hits everyone!`);
+        return true;
+    }
+    if (cfg.kind === 'channel') {
+        // A boss that cannot be damaged yet (its adds still stand) cannot be
+        // broken by damage, so it does not channel until it can be.
+        if (objectiveBossDamageLocked(session, boss)) return false;
+        // A world boss's max HP is the shared event pool; break against this
+        // raid's HP budget instead, as its aegis does.
+        const healthBudget = Math.min(boss.maxHp, session.worldBossEvent?.defenseHpBudget ?? boss.maxHp);
+        const breakHp = Math.max(1, Math.ceil(healthBudget * cfg.breakPct / 100));
+        session.bossStrike = {
+            tiles: [boss.pos], round, pct: cfg.pct, kind: 'channel', center: boss.pos,
+            breakHp, hpAtPrime: boss.hp + Math.max(0, boss.shield),
+            label: `${boss.name}'s gathering storm`,
+        };
+        session.log.push(`⚠ ${boss.name} begins channelling. Deal ${breakHp} damage or land a Stun this round to break it, or it hits every fighter at round's end!`);
+        return true;
+    }
     const center = bossStrikeCenter(session, boss, cfg.kind);
     const blocked = new Set(session.map.blockedTiles);
     const tiles = [...filledDiskTiles(center, cfg.radius, session.map.width, session.map.height)]
         .filter(t => !blocked.has(t)).sort((a, b) => a - b);
-    if (tiles.length === 0) return;
+    if (tiles.length === 0) return false;
     session.bossStrike = {
         tiles, round, pct: cfg.pct, kind: cfg.kind, center,
         label: cfg.kind === 'volley' ? `${boss.name}'s barrage` : cfg.kind === 'slam' ? `${boss.name}'s seismic slam` : `${boss.name}'s nova`,
     };
     session.log.push(`⚠ ${session.bossStrike.label} charges. The marked ground erupts at round's end!`);
+    return true;
 }
 /** Max hex distance from the board centre to any corner — the ring's fully-open start radius. */
 function boardRingRadius(w: number, h: number): number {
@@ -983,12 +1077,59 @@ function pushAwayFrom(session: TowerSession, actor: TowerActor, centerTile: numb
     }
     if (pos !== actor.pos) { actor.pos = pos; session.log.push(`${actor.name} is hurled back by the shockwave!`); }
 }
+/** Round-end resolution of a soak or a channel. Flat % of each fighter's max HP,
+ *  outside the damage multipliers like every other telegraphed strike. */
+function resolveSquadStrike(session: TowerSession, strike: NonNullable<TowerSession['bossStrike']>, scale: number, plates: TowerVfxEvent[]): void {
+    const boss = session.actors.find(a => a.id === session.phaseState.bossId && a.hp > 0);
+    if (!boss) return;
+    const squad = session.actors.filter(a => a.hp > 0 && a.side === 'squad');
+    const hit = (a: TowerActor, pct: number, what: string) => {
+        const dmg = Math.max(1, Math.floor((a.maxHp * pct / 100) * scale));
+        a.hp = Math.max(0, a.hp - dmg);
+        session.log.push(`${a.name} takes ${dmg} damage from ${what} (${a.hp}/${a.maxHp} HP remaining).`);
+    };
+    if (strike.kind === 'soak') {
+        const zone = new Set(strike.tiles);
+        const inside = squad.filter(a => zone.has(a.pos));
+        const total = strike.pct * Math.max(1, strike.soakers ?? 1);
+        if (inside.length === 0) {
+            session.log.push(`Nobody shares ${strike.label}. It crashes down on the whole squad!`);
+            for (const a of squad) hit(a, Math.min(SOAK_MAX_PCT, total), strike.label);
+            plates.push({ key: 'squadSoakCrush', anchor: 'area', tiles: [...new Set(squad.map(a => a.pos))].sort((x, y) => x - y) });
+            return;
+        }
+        const share = Math.min(SOAK_MAX_PCT, Math.ceil(total / inside.length));
+        session.log.push(inside.length > 1
+            ? `${inside.length} fighters share ${strike.label}.`
+            : `${inside[0]!.name} takes ${strike.label} alone!`);
+        for (const a of inside) hit(a, share, strike.label);
+        plates.push({ key: 'squadSoakCrush', anchor: 'area', tiles: strike.tiles });
+        return;
+    }
+    // Channel: broken by enough damage this round, or by a Stun landed this round.
+    const dealt = Math.max(0, Number(strike.hpAtPrime ?? 0) - (boss.hp + Math.max(0, boss.shield)));
+    const stunned = stunnedDuringRound(boss, session.round);
+    if (stunned || dealt >= Number(strike.breakHp ?? Infinity)) {
+        boss.statuses = boss.statuses.filter(s => s.source !== 'Broken channel');
+        boss.statuses.push({ name: 'Increase Damage Taken', percent: BROKEN_CHANNEL_EXPOSE_PCT, rounds: 2, activeRound: session.round + 1, kind: 'negative', source: 'Broken channel' });
+        session.log.push(`${boss.name}'s channel is broken${stunned ? ' by the Stun' : ''}! It reels, exposed for two rounds.`);
+        plates.push({ key: 'squadChannelBreak', target: boss.id, anchor: 'target' });
+        return;
+    }
+    session.log.push(`${boss.name} unleashes ${strike.label}! The squad dealt ${dealt} of the ${strike.breakHp} damage needed to break it.`);
+    for (const a of squad) hit(a, Math.min(CHANNEL_MAX_PCT, strike.pct), strike.label);
+    plates.push({ key: 'squadChannelRelease', anchor: 'area', tiles: [...new Set([boss.pos, ...squad.map(a => a.pos)])].sort((x, y) => x - y) });
+}
 /** Round-end: detonate a primed boss strike + chip anyone caught outside the closing ring. Squad
  *  only (boss/adds/escort exempt), flat %-maxHp outside wMult; the strike is cleared so it fires once. */
 function applyBossStrikeAndRing(session: TowerSession): void {
     const plates: TowerVfxEvent[] = [];
+    const beforeSignatures = snapshotActors(session);
     resolveTowerSignature(session);
     resolveCatacombsSignature(session);
+    // A pillar-shattering charge, a missed mark, a catacombs swap/revive/toll:
+    // draw what each did to the board.
+    plates.push(...ruleChangePlates(session, beforeSignatures));
     const strike = session.bossStrike;
     const eventBossDamageScale = session.worldBossEvent
         ? Number(session.worldBossEvent.bossDamageDealtMultiplier ?? 1)
@@ -996,7 +1137,10 @@ function applyBossStrikeAndRing(session: TowerSession): void {
     const strikeDamageScale = Number.isFinite(eventBossDamageScale)
         ? Math.max(0, Math.min(1, eventBossDamageScale))
         : 1;
-    if (strike && strike.round === session.round) {
+    if (strike && strike.round === session.round && (strike.kind === 'soak' || strike.kind === 'channel')) {
+        resolveSquadStrike(session, strike, strikeDamageScale, plates);
+        session.bossStrike = undefined;
+    } else if (strike && strike.round === session.round) {
         const zone = new Set(strike.tiles);
         const isSlam = strike.kind === 'slam';
         for (const a of session.actors) {
@@ -1006,7 +1150,11 @@ function applyBossStrikeAndRing(session: TowerSession): void {
             session.log.push(`${a.name} is caught in ${strike.label} for ${dmg} damage (${a.hp}/${a.maxHp} HP remaining).`);
             // Seismic slam: hurl the caught shinobi away from the blast centre (can toss them into a
             // hazard/geyser — the combo). Only when the boss is alive to have thrown it.
-            if (isSlam && a.hp > 0 && typeof strike.center === 'number') pushAwayFrom(session, a, strike.center, 2);
+            if (isSlam && a.hp > 0 && typeof strike.center === 'number') {
+                const from = a.pos;
+                pushAwayFrom(session, a, strike.center, 2);
+                if (a.pos !== from) plates.push({ key: 'ruleSwap', anchor: 'tile', tiles: [a.pos] }); // where the shockwave threw them
+            }
         }
         // The telegraph is useful only if its payoff reads as an impact. Publish the
         // exact sealed footprint so every client sees the same neutral boss burst.
@@ -1147,6 +1295,7 @@ function pveHitCapFor(session: TowerSession, actor: TowerActor, target: TowerAct
         playerMaxHp: target.maxHp,
         playerHpTurnStart: guard.turnStartHp[target.id] ?? target.hp,
         dealtThisTurn: guard.dealtThisTurn[target.id] ?? 0,
+        playerBody: guard.playerBody === true,
     });
     // The peer band is uncapped by design — pveGuardedEnemyHit hands back the
     // raw input there, so treat a saturated result as "no ceiling" and skip the
@@ -1877,6 +2026,7 @@ function resolveHit(
         * attackerEnrageMult(session, actor) * bulwarkMult(session, target)
         * shrineAttackMult(session, actor)
         * Math.max(0, Number(actor.character.towerDmgScale ?? 1))
+        * Math.max(0, Number(actor.character.npcBodyDmgShare ?? 1))
         * ascensionDmgMult * incomingDebuffMult
         * relicDealtMult * relicTakenMult
         * weatherMult(session, jutsu)
@@ -1947,6 +2097,7 @@ function applyRoundStatusTicks(session: TowerSession): void {
                     playerMaxHp: a.maxHp,
                     playerHpTurnStart: session.pveGuard.turnStartHp[a.id] ?? hpBefore,
                     dealtThisTurn: session.pveGuard.dealtThisTurn[a.id] ?? 0,
+                    playerBody: session.pveGuard.playerBody === true,
                 });
                 if (allowed < dealt) a.hp = Math.max(0, Math.min(a.maxHp, hpBefore - allowed));
                 notePveGuardDamage(session, a, allowed);
@@ -2358,6 +2509,7 @@ function expireCompanions(session: TowerSession): void {
 }
 
 export function startRound(session: TowerSession): void {
+    const beforeStart = snapshotActors(session);
     reviveCompanions(session);
     syncClanBossGuard(session);
     if (session.clanBossGuard) tickBossPhases(session);
@@ -2379,8 +2531,11 @@ export function startRound(session: TowerSession): void {
     expireCompanions(session);
     if (session.map.goalOpensRound && session.round === session.map.goalOpensRound) session.log.push('The exit opens. Reach it!');
     deployPendingEnemyWaves(session);
+    // A revived companion or a fresh wave arrives with a plate (shield expiry is routine).
+    const startPlates = ruleChangePlates(session, beforeStart, { shields: false });
     refreshObjectiveProgress(session);
     applyFieldRuleAtRoundStart(session);
+    const beforePrime = snapshotActors(session);
     // A transformed boss releases last round's charge (the squad had a full round to break
     // it) or begins a new one, before the turn queue is built so a knockout drops out of it.
     if (session.bossForms) {
@@ -2398,6 +2553,13 @@ export function startRound(session: TowerSession): void {
     // Prime the boss's telegraphed strike (if its cadence hits this round) BEFORE computing the
     // telegraph, so the freshly-snapshotted blast is surfaced to the squad this round.
     primeBossStrike(session);
+    // Catacombs marks applied at the prime, then the squad strikes' own warning:
+    // the soak circle seals onto the ground, the boss draws power into a channel.
+    startPlates.push(...ruleChangePlates(session, beforePrime, { shields: false }));
+    const primed = session.bossStrike?.round === session.round ? session.bossStrike : undefined;
+    if (primed?.kind === 'soak') startPlates.push({ key: 'squadSoak', anchor: 'area', tiles: primed.tiles });
+    if (primed?.kind === 'channel' && session.phaseState.bossId) startPlates.push({ key: 'squadChannel', target: session.phaseState.bossId, anchor: 'caster' });
+    publishTowerVfx(session, startPlates);
     // Surface the tiles that will burn at THIS round's end (spire hazards + closing ring + boss
     // strike) so the squad can pre-position during their turns. Deterministic hazards only
     // (proximity is reactive). Floors with none leave the field undefined → unchanged wire.
@@ -2588,7 +2750,10 @@ function tickBossPhases(session: TowerSession): void {
     if (!boss || boss.maxHp <= 0) return;
     // Multi-stage transformation (sealed plans only): break an answered charge and enter
     // any crossed form exactly once, before the floor's own gates fire their mechanics.
-    if (session.bossForms && advanceTowerBossForms(session, { summon: (template, count) => summonAdds(session, { template, count }) })) {
+    if (session.bossForms && advanceTowerBossForms(session, {
+        summon: (template, count) => summonAdds(session, { template, count }),
+        channelRestore: (formBoss, delta) => creditChannelRestore(session, formBoss, delta),
+    })) {
         publishTowerVfx(session, [
             { key: 'buff', target: boss.id, anchor: 'caster' },
             { key: 'shadow', anchor: 'area', tiles: [boss.pos, ...towerNeighbors(boss.pos, session.map.width, session.map.height)] },
@@ -2634,12 +2799,50 @@ function tickBossPhases(session: TowerSession): void {
 }
 
 // ─── Action application ──────────────────────────────────────────────────────
+/** True while the round-end beat rolls straight into the next round's start:
+ *  the start's plates (a charge armed, a strike primed) join the round-end
+ *  batch instead of wiping it before any client sees it. */
+let appendRoundStartVfx = false;
 /** Replace the session's VFX plates and bump the sequence the client watches. */
 function publishTowerVfx(session: TowerSession, plates: TowerVfxEvent[]): void {
     if (!plates.length) return;
     // This limits event count; a single ground event may still carry the full board footprint.
-    session.vfx = plates.slice(0, 18);
+    session.vfx = appendRoundStartVfx ? [...(session.vfx ?? []), ...plates].slice(-18) : plates.slice(0, 18);
     session.vfxSeq = (session.vfxSeq ?? 0) + 1;
+}
+
+// ─── Rule-event plates ───────────────────────────────────────────────────────
+// Board rules (signature resolves, catacombs marks, hazard chips, fonts, waves,
+// revives) change fighters without a jutsu to draw. Snapshot the board before a
+// rule runs and draw a painted plate for what visibly changed after it.
+type ActorSnapshot = { hp: number; shield: number; pos: number; stun: boolean; negatives: number };
+function snapshotActors(session: TowerSession): Map<string, ActorSnapshot> {
+    const out = new Map<string, ActorSnapshot>();
+    for (const a of session.actors) {
+        out.set(a.id, {
+            hp: a.hp, shield: Math.max(0, a.shield), pos: a.pos,
+            stun: a.statuses.some(s => s.name === 'Stun' || s.name === 'Stunned'),
+            negatives: a.statuses.filter(s => s.kind === 'negative').length,
+        });
+    }
+    return out;
+}
+function ruleChangePlates(session: TowerSession, before: Map<string, ActorSnapshot>, opts: { shields?: boolean } = {}): TowerVfxEvent[] {
+    const plates: TowerVfxEvent[] = [];
+    for (const a of session.actors) {
+        const was = before.get(a.id);
+        if (!was) { if (a.hp > 0) plates.push({ key: 'ruleRise', target: a.id, anchor: 'caster' }); continue; }
+        if (was.hp <= 0 && a.hp > 0) { plates.push({ key: 'ruleRise', target: a.id, anchor: 'caster' }); continue; }
+        if (a.hp <= 0 && was.hp <= 0) continue;
+        if (a.pos !== was.pos) plates.push({ key: 'ruleSwap', anchor: 'tile', tiles: [a.pos] });
+        if (a.hp < was.hp) plates.push({ key: 'impact', target: a.id, anchor: 'target' });
+        else if (a.hp > was.hp) plates.push({ key: 'heal', target: a.id, anchor: 'caster' });
+        if (opts.shields !== false && Math.max(0, a.shield) < was.shield && a.hp >= was.hp) plates.push({ key: 'debuff', target: a.id, anchor: 'target' });
+        const stun = a.statuses.some(s => s.name === 'Stun' || s.name === 'Stunned');
+        if (stun && !was.stun) plates.push({ key: 'spark', target: a.id, anchor: 'target' });
+        else if (a.statuses.filter(s => s.kind === 'negative').length > was.negatives && a.hp >= was.hp) plates.push({ key: 'debuff', target: a.id, anchor: 'target' });
+    }
+    return plates;
 }
 
 /**
@@ -3423,7 +3626,9 @@ export function endTurn(session: TowerSession, floor: TowerFloor): void {
     applyRoundStatusTicks(session); // bleed Wound/Poison/Drain + expire statuses (PvP DoT math)
     reconcileTowerGroundStatuses(session); // re-grant buff tiles to whoever still stands on one
     collectRoundPlates();
+    const beforeHazards = snapshotActors(session);
     applyRoundHazards(session); // chip anyone standing on a hazard tile at round end
+    roundPlates.push(...ruleChangePlates(session, beforeHazards));
     const avoidedBefore = session.towerTactics?.avoidedStrikes ?? 0;
     const baitsBefore = session.towerTactics?.chargeBaits ?? 0;
     applyBossStrikeAndRing(session);
@@ -3437,10 +3642,14 @@ export function endTurn(session: TowerSession, floor: TowerFloor): void {
     // Resolve every HP gate before fonts/regen can heal the boss back above a threshold.
     // checkTowerWinner also ticks defensively, but that later call is deliberately after
     // healing and cannot prove that a transient round-end crossing actually occurred.
+    const beforeBurn = snapshotActors(session);
     towerBossFormRoundEnd(session); // a released limiter burns the boss (never below 1 HP)
+    roundPlates.push(...ruleChangePlates(session, beforeBurn));
     tickBossPhases(session);
     collectRoundPlates();
+    const beforeFonts = snapshotActors(session);
     applyRoundFonts(session);   // fonts restore whoever holds them (capped; heal-cut honoured)
+    roundPlates.push(...ruleChangePlates(session, beforeFonts));
     const regenPlate = applyBossRegen(session); // a 'regen' boss heals each round
     if (regenPlate) roundPlates.push(regenPlate);
     // Round-end systems resolve sequentially, but their feedback is one beat. Preserve
@@ -3459,7 +3668,8 @@ export function endTurn(session: TowerSession, floor: TowerFloor): void {
         return;
     }
     session.round += 1;
-    startRound(session);
+    appendRoundStartVfx = roundPlates.length > 0; // only onto this beat's own plates
+    try { startRound(session); } finally { appendRoundStartVfx = false; }
 }
 
 // ─── Easy-band AI pacing (api/_pve-difficulty.ts behaviour helpers) ──────────
@@ -3704,7 +3914,8 @@ function bestGapClosingJutsu(session: TowerSession, actor: TowerActor, target: T
 }
 
 // ─── Deterministic AI policy (v1 — nearest-target; richer policy = P1.A3) ─────
-function bestAffordableJutsu(session: TowerSession, actor: TowerActor, dist: number, target?: TowerActor): JutsuLike | undefined {
+function bestAffordableJutsu(session: TowerSession, actor: TowerActor, dist: number, target?: TowerActor,
+    only?: (jutsu: JutsuLike) => boolean): JutsuLike | undefined {
     const list = actor.character.jutsu;
     if (!Array.isArray(list)) return undefined;
     const band = pveBandFor(session, actor);
@@ -3726,6 +3937,7 @@ function bestAffordableJutsu(session: TowerSession, actor: TowerActor, dist: num
         .filter(j => Number(j.effectPower ?? 0) > 0 && !['EMPTY_GROUND', 'SELF'].includes(String(j.target ?? '')))
         .filter(j => !aiTagNames(j).has('Move'))
         .filter(j => !holdsBurst || !pveIsBurstJutsuAp(Number(j.ap ?? 40)))
+        .filter(j => !only || only(j))
         // deterministic: highest effectPower, ties by id
         .sort((a, b) => (Number(b.aiPriority ?? 0) - Number(a.aiPriority ?? 0))
             || (Number(b.effectPower ?? 0) - Number(a.effectPower ?? 0))
@@ -3766,6 +3978,21 @@ function bestTargetedAoe(
         if (radius <= 0 || ['EMPTY_GROUND', 'SELF'].includes(String(jutsu.target ?? ''))) continue;
         const caught = opponents.filter(other => hexDistance(candidate.pos, other.pos, w) <= radius).length;
         choices.push({ jutsu, target: candidate, caught });
+    }
+    // A boss facing a squad (sealed `aiAoeSpread`) also weighs its best area move
+    // even when a single-target hit outranks it, and takes it when it catches two
+    // or more fighters. Bosses sealed before this flag existed never reach here,
+    // so their settle recompute stays byte-identical.
+    if (actor.character.aiAoeSpread === true && actor.side === 'enemy' && actor.ownerSlug == null) {
+        const isArea = (j: JutsuLike) => jutsuAreaRadius(j, actor, session) > 0;
+        for (const candidate of opponents) {
+            const dist = hexDistance(actor.pos, candidate.pos, w);
+            const area = bestAffordableJutsu(session, actor, dist, candidate, isArea);
+            if (!area) continue;
+            const radius = jutsuAreaRadius(area, actor, session);
+            const caught = opponents.filter(other => hexDistance(candidate.pos, other.pos, w) <= radius).length;
+            if (caught >= (actor.character.aiAreaFirst === true ? 1 : 2)) choices.push({ jutsu: area, target: candidate, caught });
+        }
     }
     return choices.sort((a, b) => (b.caught - a.caught)
         || (Number(b.target.id === preferredTarget.id) - Number(a.target.id === preferredTarget.id))
@@ -3907,8 +4134,8 @@ function aiSafeStepToward(session: TowerSession, actor: TowerActor, dest: number
 
 /**
  * Deliberately limited Story recruit policy. It takes at most one action, never
- * evaluates roles, AOE clusters, buffs, cleansing, fonts, shrines, or telegraphs,
- * and occasionally hesitates. Terrain pathing remains legal so the helper cannot
+ * evaluates roles, AOE clusters, buffs, cleansing, fonts, shrines, or telegraphs
+ * (except stepping into a soak it is asked to share), and occasionally hesitates. Terrain pathing remains legal so the helper cannot
  * wedge a run, but it is visibly less competent than authored enemies or players.
  */
 function pickNoviceRecruitAction(session: TowerSession, actor: TowerActor): TowerAction {
@@ -3919,6 +4146,18 @@ function pickNoviceRecruitAction(session: TowerSession, actor: TowerActor): Towe
         ^ stableTextHash(actor.id)
         ^ Math.imul(Math.max(1, session.round), 0x9e3779b9)) >>> 0;
     if (hesitation % 5 === 0) return { actorId: actor.id, type: 'wait' };
+    // The one telegraph a recruit answers: a soak it is asked to share. It walks
+    // in when the circle still needs fighters, and does not wander out of it.
+    const soak = activeSquadStrike(session, 'soak');
+    const inSoak = !!soak && soak.tiles.includes(actor.pos);
+    if (soak && !inSoak && canAct(session, MOVE_AP, actor)
+        && livingOnSide(session, 'squad').filter(a => soak.tiles.includes(a.pos)).length < (soak.soakers ?? 1)) {
+        const w = session.map.width;
+        const spot = soak.tiles.filter(t => !isTileBlocked(session, t, actor.id))
+            .sort((a, b) => hexDistance(actor.pos, a, w) - hexDistance(actor.pos, b, w) || a - b)[0];
+        const step = spot === undefined ? actor.pos : nextStepToward(session, actor.pos, spot, actor.id);
+        if (step !== actor.pos) return { actorId: actor.id, type: 'move', tile: step };
+    }
     const distance = hexDistance(actor.pos, target.pos, session.map.width);
     if (distance <= 1 && canAct(session, BASIC_ATTACK_AP, actor)) {
         return { actorId: actor.id, type: 'attack', targetId: target.id };
@@ -3927,7 +4166,7 @@ function pickNoviceRecruitAction(session: TowerSession, actor: TowerActor): Towe
     if (distance <= 2 && technique?.id) {
         return { actorId: actor.id, type: 'jutsu', jutsuId: technique.id, targetId: target.id };
     }
-    if (canAct(session, MOVE_AP, actor)) {
+    if (!inSoak && canAct(session, MOVE_AP, actor)) {
         const step = nextStepToward(session, actor.pos, target.pos, actor.id);
         if (step !== actor.pos) return { actorId: actor.id, type: 'move', tile: step };
     }
@@ -4005,6 +4244,17 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
     if (actor.character.towerGenericAiProfile === 'story-recruit-v1') {
         return pickNoviceRecruitAction(session, actor);
     }
+    // Squad strikes: a fighter outside a soak circle walks in to share the hit.
+    // Only as many as the soak is meant for: a fuller pile is just an area target.
+    const soak = actor.side === 'squad' ? activeSquadStrike(session, 'soak') : undefined;
+    const soakFull = !!soak && livingOnSide(session, 'squad').filter(a => soak.tiles.includes(a.pos)).length >= (soak.soakers ?? 1);
+    if (soak && !soakFull && !soak.tiles.includes(actor.pos) && canAct(session, MOVE_AP, actor)) {
+        const w = session.map.width;
+        const spot = soak.tiles.filter(t => !isTileBlocked(session, t, actor.id))
+            .sort((a, b) => hexDistance(actor.pos, a, w) - hexDistance(actor.pos, b, w) || a - b)[0];
+        const step = spot === undefined ? actor.pos : nextStepToward(session, actor.pos, spot, actor.id);
+        if (step !== actor.pos) return { actorId: actor.id, type: 'move', tile: step };
+    }
     const teamwork = aiTeamworkAction(session, actor);
     if (teamwork) return teamwork;
     // A boss/enemy with an authored aiTargetMode focus-fires by priority; everyone else keeps
@@ -4024,7 +4274,10 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
     const guardTarget = session.towerTactics && actor.side === 'squad'
         ? session.actors.filter(a => a.side === 'enemy' && a.hp > 0 && a.id !== session.phaseState.bossId)
             .sort((a,b) => hexDistance(actor.pos,a.pos,session.map.width)-hexDistance(actor.pos,b.pos,session.map.width) || a.id.localeCompare(b.id))[0] : undefined;
-    const target = guardTarget ?? isolated ?? (focusMode ? pickFocusTarget(session, actor, focusMode as TowerTargetMode) : undefined)
+    // While the boss channels, the squad turns on it to break the channel.
+    const channelBoss = actor.side === 'squad' && activeSquadStrike(session, 'channel')
+        ? session.actors.find(a => a.id === session.phaseState.bossId && a.hp > 0) : undefined;
+    const target = channelBoss ?? guardTarget ?? isolated ?? (focusMode ? pickFocusTarget(session, actor, focusMode as TowerTargetMode) : undefined)
         ?? nearestOpponent(session, actor);
     if (!target) return { actorId: actor.id, type: 'wait' };
     if (session.towerTactics && actor.side === 'enemy' && actor.character.combatRole === 'controller' && (actor.cooldowns['support'] ?? 0) <= 0 && canAct(session, 60, actor)) {
@@ -4099,6 +4352,11 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
     if (gapCloser && !ranged && !(selfUtility && aiTagNames(selfUtility).has('Heal'))) return gapCloser;
     if (selfUtility?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: selfUtility.id };
     if (gapCloser && !ranged) return gapCloser;
+    // An area-first squad boss (floor-sealed aiAreaFirst) spends its turn on an
+    // area strike before laying a ground field.
+    if (actor.character.aiAreaFirst === true && aoe?.jutsu.id) {
+        return { actorId: actor.id, type: 'jutsu', jutsuId: aoe.jutsu.id, targetId: aoe.target.id };
+    }
     if (ground?.id) return { actorId: actor.id, type: 'jutsu', jutsuId: ground.id, tile: isTowerOccupantTile(ground) ? actor.pos : target.pos };
     // Hired war NPCs are sealed by _merc-fighters, never by a player save.
     // Their catalog weapon is a real cooldown action, allowing a 40+60 turn.
@@ -4125,7 +4383,9 @@ export function pickAiAction(session: TowerSession, actor: TowerActor, rng: () =
         // else approach the target — and step there while dodging danger tiles.
         const danger = aiDangerTiles(session, actor);
         let dest = target.pos;
-        if (!danger.has(actor.pos) && aiOnHeldShrine(session, actor)) {
+        if (soak && soak.tiles.includes(actor.pos)) {
+            dest = actor.pos; // stay in the soak circle until it lands
+        } else if (!danger.has(actor.pos) && aiOnHeldShrine(session, actor)) {
             dest = actor.pos; // hold contested ground instead of wandering off it
         } else {
             const boon = aiBeneficialGoal(session, actor);

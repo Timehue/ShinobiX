@@ -7,7 +7,7 @@ const land = '/sector-map/festival-grounds/';
 export const festivalGrounds: DistrictPainting = {
     sector: 52,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=c3990264',
+    ground: land + 'ground.avif?v=29d5266b',
     shadows: land + 'shadows.webp?v=b0eef6b1',
     scenery: [
         // The divider and both verges are walkable. The welcome house's stone
@@ -43,16 +43,16 @@ export const festivalGrounds: DistrictPainting = {
     borders: [
         {neighbor: 56, neighborOffset: [0, -64],
             slices: [
-                {source: land + 'from-56.avif?v=e523e225', rect: [-1, -59, 13, 33], gutter: 4},
-                {source: land + 'toward-56.avif?v=6984e918', rect: [-1, -26, 13, 33], gutter: 4},
+                {source: land + 'from-56.avif?v=d3d4b79e', rect: [-1, -59, 13, 33], gutter: 4},
+                {source: land + 'toward-56.avif?v=21a2bda7', rect: [-1, -26, 13, 33], gutter: 4},
             ],
         },
         {neighbor: 57, neighborOffset: [40, -108],
             slices: [
-                {source: land + 'temple-lane.avif?v=b70aed22', rect: [41, -103, 13, 57], gutter: 4},
-                {source: land + 'from-57.avif?v=4cdb2a1d', rect: [1, -46, 27, 14], gutter: 4},
-                {source: land + 'toward-57.avif?v=1c3c2aba', rect: [28, -48, 16, 16], gutter: 4},
-                {source: land + 'crossing-57-3.avif?v=86c8f030', rect: [44, -46, 10, 13], gutter: 4},
+                {source: land + 'temple-lane.avif?v=a177c4e8', rect: [41, -103, 13, 57], gutter: 4},
+                {source: land + 'from-57.avif?v=bd5f7975', rect: [1, -46, 27, 14], gutter: 4},
+                {source: land + 'toward-57.avif?v=2553f08f', rect: [28, -48, 16, 16], gutter: 4},
+                {source: land + 'crossing-57-3.avif?v=960de917', rect: [44, -46, 10, 13], gutter: 4},
             ],
         },
     ],

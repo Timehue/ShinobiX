@@ -159,8 +159,11 @@ test('a clan member mining on the coast fills the Hidden Training Grounds dojo b
     // Extraction is a skill roll, and only ore that comes out counts for the clan; a miss mines again.
     const report=job.getByRole('region',{name:'Mining result'});
     for(let attempt=0;;attempt++){
-        await job.getByRole('radio',{name:/Watch animation/}).check();
-        await job.getByRole('button',{name:/Begin mining/}).click();
+        // Only the first attempt asks for the mode: "Mine again" opens the seam in the mode already chosen.
+        if(attempt===0){
+            await job.getByRole('radio',{name:/Watch animation/}).check();
+            await job.getByRole('button',{name:/Begin mining/}).click();
+        }
         await job.getByRole('button',{name:'Collect result'}).click();
         await expect(report).toBeVisible();
         if(await report.evaluate(node=>node.classList.contains('gather-report--success')))break;

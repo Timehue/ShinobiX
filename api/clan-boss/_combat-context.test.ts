@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildTowerEncounter } from '../towers/_encounter.js';
+import { buildTowerEncounter, TOWER_BODY_DAMAGE_PER_PLAYER, TOWER_BODY_HP_PER_PLAYER } from '../towers/_encounter.js';
+import { maxHpForLevel } from '../_xp-engine.js';
 import { checkTowerWinner, endTurn, startRound } from '../towers/_engine.js';
 import { CLAN_BOSS_FLOORS, getFloor } from '../towers/_floor-catalog.js';
 import { clanBossOutcomeLog } from '../../shared/clan-boss-operation.js';
@@ -12,16 +13,29 @@ function encounter(partySize: number, mode: 'clan-boss' | 'celestial' = 'clan-bo
 }
 
 describe('Clan Boss strength and terminal context', () => {
-    it('keeps authored enemy strength for solo through four-player clan assaults only', () => {
-        const reference = encounter(3).actors.filter(actor => actor.side === 'enemy');
-        for (const size of [1, 2, 3, 4]) {
-            const enemies = encounter(size).actors.filter(actor => actor.side === 'enemy');
-            assert.deepEqual(enemies.map(actor => [actor.maxHp, actor.character.towerDmgScale]), reference.map(actor => [actor.maxHp, actor.character.towerDmgScale]));
+    // Re-pinned 2026-12-10 (NPC player-body rebalance): every enemy is a player
+    // body; the floor's HP is partySize * maxHpForLevel * TOWER_BODY_HP_PER_PLAYER
+    // in authored proportions, damage is shared, and the legacy party discount
+    // (towerDmgScale < 1) no longer applies on top of that.
+    it('sizes player-body clan enemies to the party instead of the legacy discount', () => {
+        const enemiesOf = (session: ReturnType<typeof encounter>) => [...session.actors, ...(session.pendingEnemyWaves ?? []).flatMap(wave => wave.actors)]
+            .filter(actor => actor.side === 'enemy');
+        const reference = enemiesOf(encounter(3));
+        for (const [size, mode, version] of [[1, 'clan-boss', 2], [2, 'clan-boss', 2], [3, 'clan-boss', 2], [4, 'clan-boss', 2], [1, 'clan-boss', 1], [1, 'celestial', 2]] as const) {
+            const enemies = enemiesOf(encounter(size, mode, CLAN_BOSS_FLOORS[3]!, `cboss-${mode}-${version}`, version));
+            assert.equal(enemies.length, reference.length);
+            // The boss also carries its floor's authored damage multiplier (2026-12-11 clan tuning).
+            const authoredDamage = CLAN_BOSS_FLOORS[3]!.boss?.damageScale ?? 1;
+            assert.ok(enemies.every(actor => Number.isFinite(Number(actor.character.npcBodyLevel))
+                && actor.character.towerDmgScale === (actor.id === 'boss' ? authoredDamage : 1)), `${mode} v${version} size ${size}`);
+            const level = Math.max(...enemies.map(actor => Number(actor.character.npcBodyLevel)));
+            const budget = size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
+            const total = enemies.reduce((sum, actor) => sum + actor.maxHp, 0);
+            assert.ok(total <= budget && total > budget - enemies.length, `${mode} v${version} size ${size}: ${total} vs ${budget}`);
+            enemies.forEach((actor, index) => assert.ok(Math.abs(actor.maxHp / reference[index]!.maxHp - size / 3) < 0.01, 'authored proportions are kept'));
+            const shares = enemies.reduce((sum, actor) => sum + Number(actor.character.npcBodyDmgShare), 0);
+            assert.ok(shares <= size * TOWER_BODY_DAMAGE_PER_PLAYER + 1e-9);
         }
-        const legacy = encounter(1, 'clan-boss', CLAN_BOSS_FLOORS[3]!, 'cboss-legacy', 1);
-        assert.ok(legacy.actors.filter(actor => actor.side === 'enemy').every(actor => Number(actor.character.towerDmgScale) < 1), 'legacy clan sessions retain their party discount');
-        const ordinary = encounter(1, 'celestial');
-        assert.ok(ordinary.actors.filter(actor => actor.side === 'enemy').every(actor => Number(actor.character.towerDmgScale) < 1), 'ordinary party discounts are unchanged');
     });
 
     for (const mode of ['clan-boss', 'celestial'] as const) it(`uses clan victory and wipe logs for ${mode} accepted assaults`, () => {

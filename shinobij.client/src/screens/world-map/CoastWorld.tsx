@@ -26,7 +26,9 @@ import {
     coastTravel, loadCoastWorld, loadQuestLines, questLineAction, questRefusal, questSiteGather,
     type CoastSector, type CoastSite, type CoastWorld as CoastWorldData, type QuestLinesList,
 } from "../../lib/quest-lines-api";
-import { HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
+import { COAST_LANDING_SECTOR, HOME_HARBOR_SECTOR, coastRegionOf } from "../../../../shared/world-maps";
+import { sectorName } from "../../../../shared/sector-geo";
+import { setSectorTravelIntent, takeSectorTravelIntent } from "../../lib/sector-return";
 import { COAST_HIDEOUT_SITES, coastFactionAtSite } from "../../../../shared/coast-factions";
 import { TIDE_RUN_SITES } from "../../../../shared/coast-tide-run";
 import { HILLS } from "../../../../shared/coast-hill";
@@ -42,6 +44,8 @@ import { CoastWeather } from "./CoastWeather";
 import { SectorHudFrame } from "../../components/SectorHudFrame";
 import { CoastNearby } from "./CoastNearby";
 import type { GameItem } from "../../types/combat";
+import { FindPeople } from "../../components/FieldContacts";
+import { NpcCast } from "../../components/NpcCast";
 import { CoastFigure, CoastPatrols } from "./CoastPatrols";
 import { GameArtIcon } from "../../components/GameArtIcon";
 import CoastExplore from "./CoastExplore";
@@ -57,7 +61,8 @@ import { coastAtlasGoals } from "./coast-atlas-goals";
 import "./CoastWorld.css";
 
 
-import { footprintStyle, GRID } from "./coast-grid";
+import { coastDoorSign, coastPosts } from "./coast-posts";
+import { footprintStyle } from "./coast-grid";
 import { coastFigureMarker } from "../../lib/npc-quest-marker";
 
 const ResourceWorld = lazy(() => import("../../components/ResourceWorld").then(module => ({ default: module.ResourceWorld })));
@@ -115,19 +120,6 @@ export type CoastWorldProps = Readonly<{
 
 
 const ART = "/coast-map/";
-// Distance in tiles from the crop or footprint top to the painted ridge.
-const roofOffsets: Readonly<Record<string, number>> = {
-    "brackwater-counter-113": 0.28, "briarwood-gate-121": 0.13,
-    "brackwater-counter-118": -0.62, "brackwater-tree-120": -0.32,
-    "briarwood-counter-122": -0.22, "briarwood-fort-126": -0.33,
-    "whitecrown-counter-134": 0.15, "whitecrown-counter-136": 0.18,
-    "whitecrown-fort-138": -0.54,
-    "hushcrown-trial-141": 0.30, "hushcrown-trial-143": 0.24,
-    "hushcrown-counter-144": 0.75, "hushcrown-trial-145": 0.68,
-    "hushcrown-gate-147": 0.16, "hushcrown-fort-148": -0.15,
-    "hushcrown-fort-150": -0.20, "hushcrown-throne-150": 0.24,
-};
-
 const TOOL = { harvesting: "harvest kama", mining: "pickaxe", fishing: "fishing kunai" } as const;
 const WORK = { harvesting: "Harvest", mining: "Mine", fishing: "Fish" } as const;
 const MARKER = { harvesting: "markers/harvest-v1.webp", mining: "markers/mine-v1.webp", fishing: "markers/fish-v1.webp" } as const;
@@ -154,6 +146,7 @@ function tileStore(initial: number): TileStore {
 }
 // Stable values for the sector view's props, so its peer layer is not handed a new one on every tile.
 const NO_IMAGES: Record<string, string> = {};
+type CoastStop = { sector: number; tile: number; arrive: () => void };
 const NO_SLEEPERS: never[] = [];
 /**
  * Renders its children with the current tile, and is the only thing that re-renders when it changes.
@@ -172,6 +165,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const [world, setWorld] = useState<CoastWorldData | null>(null);
     const [failed, setFailed] = useState(false);
     const [atlasOpen, setAtlasOpen] = useState(false);
+    const [homeTrip, setHomeTrip] = useState<number | null>(null);
+    const pendingStop = useRef<CoastStop | null>(null);
     const atlasFrame = useRef<HTMLDivElement>(null);
     const [tiles] = useState(() => tileStore(getLocalSectorTile()));
     const [siteId, setSiteId] = useState<string | null>(null);
@@ -192,8 +187,17 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     const [attempt, setAttempt] = useState(0);
     useEffect(() => {
-        void loadCoastWorld().then(next => { if (alive.current) { setWorld(next); setFailed(!next); } });
-    }, [attempt]);
+        let current = true;
+        void loadCoastWorld().then(next => {
+            if (!current) return;
+            setWorld(next);
+            setFailed(!next);
+            // A direction from Pets or the logbook starts with a real boat
+            // crossing. Canceling here must not trigger a later mainland trip.
+            if (next) setHomeTrip(takeSectorTravelIntent(character.name));
+        });
+        return () => { current = false; };
+    }, [attempt, character.name]);
     const load = () => { setFailed(false); setAttempt(count => count + 1); };
 
     // Narrow screens pan a wider atlas. Start at the player pin without
@@ -213,6 +217,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const layout: CoastSector | undefined = world?.sectors[sector];
     const site = layout?.sites.find(entry => entry.id === siteId) ?? null;
+    const leader = quests?.coast.leaders?.find(person => person.sector === sector);
     const entryQuest = site?.requiresQuest ? quests?.lines.find(line => line.id === site.requiresQuest) : undefined;
     const entryLocked = !!site?.requiresQuest && entryQuest?.state !== "done";
     const questSite = site ? quests?.sites.find(entry => entry.id === site.id) : undefined;
@@ -268,7 +273,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     }
 
     /** A timed crossing: the boat, or a pin on the atlas. The server mints the wait. */
-    async function travel(destination: number, label: string) {
+    async function travel(destination: number, label: string, continueTo?: number | CoastStop) {
         if (busy) return;
         setBusy({ kind: "travel", label });
         setStatus("");
@@ -282,6 +287,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         if (typeof reply.arrivalTile === "number") setLocalSectorTile(reply.arrivalTile);
         setPendingTravel(null);
         setTravelingUntil(0);
+        if (alive.current && continueTo) {
+            if (typeof continueTo === "number") setSectorTravelIntent(character.name, continueTo);
+            else pendingStop.current = continueTo;
+        }
         setCurrentSector(destination);
         if (alive.current) { setBusy(null); setAtlasOpen(false); }
     }
@@ -321,7 +330,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
 
     const atlasGoals = atlasOpen ? coastAtlasGoals(quests) : null;
     const avatar = resolveOwnAvatar(character, sharedImages);
-    const questPanel = (keeper?: { name: string; site: string }) => <QuestLinesPanel playerName={character.name} mode="sector" sector={sector} onVersionedCharacter={onVersionedCharacter} onLoaded={setQuests} refreshKey={questKey} character={character} sharedImages={sharedImages} keeper={keeper} />;
+    const questPanel = (target?: CoastSite) => <QuestLinesPanel playerName={character.name} mode="sector" sector={sector} onVersionedCharacter={onVersionedCharacter} onLoaded={setQuests} refreshKey={questKey} character={character} sharedImages={sharedImages} site={target} keeper={target && keeperOf(target)} />;
     // The keeper who works this site's counter, by name ("Orito"): the site's own hand-in is a report to them.
     const keeperOf = (target: CoastSite) => {
         const name = quests?.coast.figures?.find(figure => figure.site === target.id && figure.room && !figure.boss)?.label.split(",")[0];
@@ -380,6 +389,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const selectedJob = jobs.find(job => job.id === jobId);
     const localJobs = jobs.filter(job => job.steps[0].sector === sector);
     const workPoints = jobs.filter(job => job.steps[progress[job.id] ?? 0]?.sector === sector && (progress[job.id] ?? 0) > 0);
+    const posts = coastPosts(sector, layout, quests?.coast, jobs, progress);
     const jobDone = (job: CoastJob) => (progress[job.id] ?? 0) >= job.steps.length;
     function meet(job: CoastJob, at: number) {
         setJobId(null);
@@ -403,6 +413,9 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     const clanPanel = <CoastClanPanel ground={ground} key={sector} plot={site?.id === "saltstair-plot-108"}
         character={character} sector={sector} commit={onVersionedCharacter} enter={busy ? undefined : enterTown} />;
     const boatAt = (s: { id: string; boat?: boolean }) => s.boat || (s.id === "brackwater-dock-116" && quests?.coast.docks?.some(dock => dock.sector === sector));
+    const localBoat = layout.sites.find(boatAt);
+    const port = quests?.coast.docks?.find(d => d.sector === 116 && region >= 2 && isOpen(d.sector))?.sector ?? COAST_LANDING_SECTOR;
+    const mainland = homeTrip && sectorName(homeTrip) + " (" + homeTrip + ")";
     const boatArt = "/coast-map/boats/shuttered-boat-coast-v1.webp";
     // The slip's footprint is the boatwright's hut, on dry ground. The boat is drawn
     // moored in the water beside its pier (an offset in the boat's own size).
@@ -435,9 +448,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         })}
         {layout.sites.map(entry => {
             const [x, y, size] = entry.footprint;
-            const crop = layout.foreground?.find(piece => piece.image === ART + entry.sprite);
-            const roofX = crop ? (crop.left + crop.width / 2) * GRID : x + size / 2;
-            const roofY = (crop ? crop.top * GRID : y) + (roofOffsets[entry.id] ?? 0);
+            const { x: roofX, y: roofY } = coastDoorSign(layout, entry);
             return (
                 <button key={entry.id} type="button" className="coast-site" data-site={entry.id} title={entry.name} aria-label={`${entry.verb}: ${entry.name}`}
                     style={footprintStyle(x, y, size)}
@@ -454,8 +465,8 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         })}
         {quests && localJobs.map(job => {
             const done = jobDone(job);
-            const actorTile = done && job.prop === "tracks" ? job.steps.at(-1)!.tile : job.workerTile;
-            return <CoastFigure key={job.id} mask={layout.actorMask ?? layout.mask} tile={actorTile} speakingTile={job.steps[0].tile}
+            const post = posts.get(job.id);
+            return post && <CoastFigure key={job.id} {...post} speakingTile={job.steps[0].tile}
                 prop={{ kind: job.prop, done }} model={job.model} disabled={!!busy}
                 label={job.worker + " · " + (done ? job.finished : job.working)} pick={() => meet(job, job.steps[0].tile)} />;
         })}
@@ -474,16 +485,51 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
         {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
             disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
         {/* The keepers at their counters, and the boss a quest has brought the player to: choosing one goes to its place. */}
-        {quests?.coast.figures?.filter(figure => figure.sector === sector).map(figure => (
-            <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} mask={layout.actorMask ?? layout.mask} key={figure.label} tile={figure.site === "saltstair-dock-101" ? 90 : figure.tile} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
+        {quests?.coast.figures?.filter(figure => figure.sector === sector && posts.has(figure.label)).map(figure => (
+            <CoastFigure marker={figure.boss || questHere(sector, figure.site) ? coastFigureMarker(figure) : undefined} key={figure.label} {...posts.get(figure.label)!} model={figure.model} prop={figure.site === "saltstair-dock-101" ? { kind: "net", done: false } : undefined} label={figure.site === "saltstair-dock-101" ? figure.label + " · Tending the net rack" : figure.label} disabled={!!busy}
                 pick={() => { const place = layout.sites.find(entry => entry.id === figure.site); if (place) void visit(place); }} />
         ))}
+        {leader && posts.has(leader.id) && <CoastFigure key={leader.id} model={leader.standing}
+            {...posts.get(leader.id)!} label={leader.name + ", " + leader.title + " · " + leader.faction} disabled={!!busy}
+            pick={() => { const post = layout.sites.find(entry => entry.id === leader.site); if (post) visit(post); }} />}
         {/* The people of the coast (api/quests/_coast-residents.ts). Choosing one shows the line the server picked for this player. */}
-        {quests?.coast.people?.filter(person => !settlement && person.sector === sector && !localJobs.some(job => job.resident === person.label)).map(person => (
-            <CoastFigure prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} mask={layout.actorMask ?? layout.mask} key={person.label} tile={person.tile} model={person.model} label={person.label} disabled={!!busy}
+        {quests?.coast.people?.filter(person => !settlement && person.sector === sector && posts.has(person.label) && (sector !== 146 || ground.base.data?.landing?.sector === sector) && !localJobs.some(job => job.resident === person.label)).map(person => (
+            <CoastFigure prop={person.label === "A fisher on the rocks" && progress["mend-the-mesh"] >= 3 ? { kind: "net", done: true } : undefined} key={person.label} {...posts.get(person.label)!} model={person.model} label={person.label} disabled={!!busy}
                 pick={() => setStatus(person.label + ": " + person.say)} />
         ))}
     </>;
+    const goTo = (at: number, stop?: CoastStop) => {
+        if (busy || !isOpen(at)) return;
+        if (at !== sector) void travel(at, "Travelling to " + world.sectors[at].name, stop);
+        else if (atlasOpen) {
+            pendingStop.current = stop ?? null;
+            setAtlasOpen(false);
+        } else if (stop) walkToWork(stop.tile, stop.arrive);
+    };
+    const directions = (close?: () => void) => {
+        // A hidden map has no walker. Keep the selected counter or work step
+        // until the field returns, after a successful crossing if needed.
+        const route = (at: number, tile: number, arrive: () => void) => () => {
+            close?.();
+            goTo(at, { sector: at, tile, arrive });
+        };
+        const counter = (id: string, at: number, name: string, title?: string) => {
+            const place = world.sectors[at].sites.find(s => s.id === id);
+            return { name, sector: at, topic: title ?? place?.name ?? "Quest contact",
+                walk: place && route(at, place.approach, () => setSiteId(id)) };
+        };
+        return <FindPeople current={sector} travel={at => { close?.(); goTo(at); }} nameAt={at => world.sectors[at]?.name} errands={[
+            ...(quests?.coast.figures ?? []).filter(p => isOpen(p.sector)).map(p => counter(p.site, p.sector, p.label.split(",")[0])),
+            ...(quests?.coast.leaders ?? []).filter(p => isOpen(p.sector)).map(p => counter(p.site, p.sector, p.name + " · " + p.faction, p.title)),
+            ...jobs.flatMap(job => {
+                const index = progress[job.id] ?? 0;
+                const point = job.steps[index];
+                if (!point || !isOpen(point.sector)) return [];
+                return [{ name: job.worker, sector: point.sector, topic: index ? point.action : job.title,
+                    walk: route(point.sector, point.tile, () => setJobId(job.id)) }];
+            }),
+        ]} />;
+    };
     const hud = (
         <SectorHudFrame sector={sector} present={present} biome={layout.biome as Biome} chatName={character.name}
             weather={layout.contestable && !areas ? (ground.lands.error ? "Weather unavailable" : "Reading weather…") :
@@ -502,9 +548,16 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     setPvpBattleId(battleId); setPvpRole("p1"); setScreen("pvpBattle");
                 } : undefined} />}
             context={<><button type="button" onClick={() => setAtlasOpen(true)}>Coast map</button>
+                {mainland && <>
+                    <button type="button" disabled={!!busy} onClick={() => localBoat ? visit(localBoat) : goTo(port)}>
+                        {localBoat ? "Walk to the boat" : "Travel to " + world.sectors[port].name} for {mainland}
+                    </button>
+                    <button type="button" disabled={!!busy} onClick={() => setHomeTrip(null)}>Clear route</button>
+                </>}
                 {settlement && <button type="button" disabled={!!busy} onClick={() => void visit(settlement)}>Enter {settlement.name}</button>}
                 {statusLine}</>}
-            details={<div className="coast-side">
+            details={close => <div className="coast-side">
+                {directions(close)}
                 {layout.contestable && !site && clanPanel}
                 {!site && questPanel()}
                 <section>
@@ -520,13 +573,11 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 <button type="button" onClick={() => setScreen("village")}>Return to your home village</button>
             </div>} />
     );
-    const workRoutes = <CoastWorkRoutes world={world} quests={quests} sector={sector} inWhitecrown={region === 4} busy={!!busy} go={at => {
-        if (at === sector) setAtlasOpen(false);
-        else void travel(at, "Travelling to " + world.sectors[at].name);
-    }} />;
+    const workRoutes = <CoastWorkRoutes world={world} quests={quests} sector={sector} inWhitecrown={region === 4} busy={!!busy} go={goTo} />;
     return (
-        <div className={atlasOpen ? "coast-world" : "map-instance"} aria-busy={busy ? true : undefined}>
+        <NpcCast><div className={atlasOpen ? "coast-world" : "map-instance"} aria-busy={busy ? true : undefined}>
             {atlasOpen && <header className="coast-world-head"><h2>Coast map</h2>
+                {directions()}
                 <button type="button" onClick={() => setAtlasOpen(false)}>Sector</button></header>}
             {atlasOpen ? (
                 <section className="coast-atlas" aria-label="Map of the Unmapped Coast">
@@ -534,7 +585,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     {!!atlasGoals?.size && <div className="coast-atlas-goals">
                         <h3>Active quest destinations</h3>
                         <ul>{[...atlasGoals].map(([at, goals]) => goals.map(goal => <li key={at + ":" + goal.questId}>
-                            <strong>Sector {at}{world.sectors[at] ? " · " + world.sectors[at].name : ""}</strong> · {goal.text}
+                            <button type="button" disabled={!!busy || !isOpen(at)} onClick={() => goTo(at)}>Sector {at}{world.sectors[at] ? " · " + world.sectors[at].name : ""}</button> · {goal.text}
                         </li>))}</ul>
                     </div>}
                     <div className="coast-atlas-frame" ref={atlasFrame}><div className="coast-atlas-canvas">
@@ -574,6 +625,11 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                     playerModel={character.playerModel} starterWorldModel={character.starterWorldModel} paused={!!site || !!busy || !!selectedNode || !!selectedJob}
                     inspectTile={at => { const place = layout.sites.find(entry => entry.approach === at); if (place) visit(place); }}
                     worldMovementBlocked={() => !!busy || !!site || !!selectedNode || !!selectedJob} sharedImages={sharedImages ?? NO_IMAGES} sleeperPeers={NO_SLEEPERS} showLivePeers
+                    onWalkReady={() => {
+                        const stop = pendingStop.current;
+                        pendingStop.current = null;
+                        if (stop?.sector === sector) walkToWork(stop.tile, stop.arrive);
+                    }}
                     onWorldAuthority={(next, at) => {
                         setLocalSectorTile(at); tiles.set(at);
                         if (next !== sector) setCurrentSector(next);
@@ -614,6 +670,10 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                         <div className="coast-site-body">
                             <p className="coast-world-eyebrow">{site.role}</p>
                             <h3>{site.name}</h3>
+                            {leader?.site === site.id && <section className="coast-leader" aria-label={leader.faction + " leader"}>
+                                <span className="coast-leader-face" data-post={leader.id}><img src={leader.portrait} alt={leader.name} /></span>
+                                <div><strong>{leader.name}, {leader.title}</strong><small>{leader.faction}</small><p>“{leader.brief}”</p></div>
+                            </section>}
                             <p>{site.description}</p>
                             {quests?.notebook?.[site.id]?.result && <p>{quests.notebook[site.id].result}</p>}
                             {site.workshop && <p><strong>{site.workshop.worker}</strong> · {site.workshop.title}</p>}
@@ -633,8 +693,12 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                                 </div>
                             ) : <p className="hint">Story materials become available when a quest sends you here.</p>)}
                             {siteNode && <button type="button" disabled={!!busy} onClick={() => workNode(siteNode)}>{WORK[siteNode.activity]} {siteNode.name}</button>}
-                            {!isCoastActivitySite(site.role) && questPanel(keeperOf(site))}
+                            {(!isCoastActivitySite(site.role) || questHere(sector, site.id)) && questPanel(site)}
                             {site.boat && <section><h4>The boatwright’s crew</h4><p>The crew needs binding fibre from Wrack Strand (102), ore from Splitstone Seam (103), and fish from Needle Shoal (104). The net mender at the shoal can use a second pair of hands.</p><button type="button" onClick={openRack}>Visit the net rack</button></section>}
+                            {boatAt(site) && homeTrip && homeTrip !== HOME_HARBOR_SECTOR && <button type="button" disabled={!!busy}
+                                onClick={() => { setSiteId(null); void travel(HOME_HARBOR_SECTOR, "Sailing home", homeTrip); }}>
+                                Sail to the Western Piers and continue to {mainland}
+                            </button>}
                             {boatAt(site) && <button type="button" disabled={!!busy} onClick={() => { setSiteId(null); void travel(HOME_HARBOR_SECTOR, "Sailing home"); }}><img className="coast-slip-boat" src={boatArt} alt="" />Sail home to the Western Piers</button>}
                             {statusLine}
                             <button type="button" onClick={leaveSite}>Leave</button>
@@ -643,7 +707,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
                 </ModalDialogScrim>,
                 document.body,
             )}
-        </div>
+        </div></NpcCast>
     );
 }
 

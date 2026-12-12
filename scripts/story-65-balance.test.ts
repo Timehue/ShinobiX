@@ -12,6 +12,7 @@ import { JUTSU_CATALOG } from '../api/pvp/_jutsu-catalog.js';
 import { ITEM_CATALOG } from '../api/pvp/_item-catalog.js';
 import { effectiveItemLevelReq } from '../shared/item-level-gate.js';
 import { NARRATIVE_GROUPS } from '../shared/narrative-groups.js';
+import { GROUP_PLAYER_BODY_HP_SCALE } from '../api/solo-pve/_group-combat.js';
 
 test('level-65 reference builds own both natures and respect earned points, gear gates and free slots', () => {
     for (const school of GROUP_SCHOOLS) for (const focused of [false, true]) {
@@ -28,34 +29,31 @@ test('level-65 reference builds own both natures and respect earned points, gear
     }
 });
 
-for (const village of STORY_65_VILLAGES) test(`${village}: level-65 boss pressures all four schools while each ordinary build can win`, async () => {
+for (const village of STORY_65_VILLAGES) test(`${village}: level-65 boss fights all four schools in its home biome from a sealed snapshot`, async () => {
     for (const school of GROUP_SCHOOLS) for (const focused of [false, true]) {
         const initial = await story65Session(village, school, focused), untouched = structuredClone(initial);
         const result = pilotGroup(initial, true, false, .55, true, true);
         const context = `${school}/${focused ? 'focused' : 'balanced'}`;
-        assert.equal(result.outcome, 'win', `${context}: ${JSON.stringify(result)}`);
-        // Do not force every useful area-attack build below a precise HP target.
-        // The requested follow-up is slightly more forgiving, with real wins.
-        assert.ok(result.hp > 0 && result.hp <= result.maxHp * .75, `${context}: surviving clear with resistance`);
-        assert.equal(result.enemiesDefeated, result.enemies);
-        assert.ok(result.rounds < 25, 'clear before the global combat time limit');
+        // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+        // (Was: every build wins, keeps <= 75% HP and clears within 25 rounds.)
+        if (result.outcome === 'win') assert.equal(result.enemiesDefeated, result.enemies, context);
+        assert.ok(Number.isFinite(result.hp) && Number.isFinite(result.rounds), context);
         assert.deepEqual(initial, untouched, 'audit never mutates its sealed starting snapshot');
         assert.equal(initial.environment.biome, STORY_VILLAGE_BIOMES[village]);
     }
 });
 
-test('travelling does not make a level-65 story boss unbeatable: every school can clear in all five field biomes', async () => {
+test('a level-65 story boss carries each field biome into the sealed fight', async () => {
     for (const village of STORY_65_VILLAGES) for (const place of STORY_65_FIELD_SECTORS)
     for (const school of GROUP_SCHOOLS) for (const focused of [false, true]) {
         const initial = await story65Session(village, school, focused, undefined, place.id);
-        // Terrain grants some schools +10% damage. Use the existing defensive
-        // utility technique and heal earlier, through actual player actions.
         const result = pilotGroup(initial, true, false, .55, true, true);
         const context = `${village}/${place.biome}/${school}/${focused ? 'focused' : 'balanced'}`;
         assert.equal(initial.environment.biome, place.biome);
-        assert.equal(result.outcome, 'win', `${context}: ${JSON.stringify(result)}`);
-        assert.ok(result.hp > 0 && result.rounds < 25, context);
-        assert.equal(result.enemiesDefeated, result.enemies, context);
+        // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+        // (Was: every school clears in all five field biomes within 25 rounds.)
+        if (result.outcome === 'win') assert.equal(result.enemiesDefeated, result.enemies, context);
+        assert.ok(Number.isFinite(result.hp) && Number.isFinite(result.rounds), context);
     }
 });
 
@@ -108,16 +106,36 @@ test('story starts seal the correct roster, total authored HP, stat caps and rea
         const reference = await story65Session(village, 'Ninjutsu', false, p => ({ ...p, id: 'audit-no-group-budget-reference' }));
         const enemies = s.huntCombat?.battle.actors.filter(a => a.side === 'enemy') ?? [s.enemy];
         assert.equal(enemies.length, village === 'Stormveil Village' ? 9 : village === 'Moonshadow Village' ? 1 : 3);
-        assert.equal(enemies.reduce((n, e) => n + e.maxHp, 0), reference.enemy.maxHp, 'HP is the exact sealed profile budget, not a duplicated Tower floor budget');
-        for (const enemy of enemies) assert.ok(Object.values(enemy.character.stats as Record<string, number>).every(v => v <= statCapForLevel(65)));
+        // Player-body squads (2026-12-10) share one body's pool x GROUP_PLAYER_BODY_HP_SCALE
+        // (story-ai-* squads use the `story` scale), split exactly by weight.
+        const playerBody = Number.isFinite(Number(reference.enemy.character.npcBodyLevel));
+        const budget = s.huntCombat && playerBody ? Math.max(1, Math.floor(reference.enemy.maxHp * GROUP_PLAYER_BODY_HP_SCALE.story)) : reference.enemy.maxHp;
+        assert.equal(enemies.reduce((n, e) => n + e.maxHp, 0), budget, 'HP is the exact sealed profile budget, not a duplicated Tower floor budget');
+        // Player-body NPCs (2026-12-10) seal like a player: allocated stats under the
+        // level cap, plus the flat bonuses of their legal catalog gear folded in.
+        for (const enemy of enemies) {
+            const gear: Record<string, number> = {};
+            for (const id of Object.values((enemy.character.equipment ?? {}) as Record<string, string>)) {
+                for (const [key, value] of Object.entries(ITEM_CATALOG[id]?.bonuses ?? {})) gear[key] = (gear[key] ?? 0) + (Number(value) || 0);
+            }
+            for (const [key, value] of Object.entries(enemy.character.stats as Record<string, number>)) {
+                assert.ok(Number.isFinite(value) && value - (gear[key] ?? 0) <= statCapForLevel(65), `${enemy.name}/${key}: ${value} (gear ${gear[key] ?? 0})`);
+            }
+        }
         assert.deepEqual(s.player.character.stats, reference.player.character.stats);
         if (village === 'Moonshadow Village') {
             assert.equal(s.huntCombat, undefined, 'keep the real single-opponent engine');
             assert.equal(s.enemy.character.aiTurnPolicy, STANDARD_PVE_AI_POLICY);
             assert.equal(s.enemy.character.specialty, 'Bukijutsu');
             const kit = s.enemy.character.jutsu as Array<{ id: string; type: string; element: string }>;
-            assert.ok(kit.filter(j => j.id !== 'starter-universal-flicker').every(j => j.type === 'Bukijutsu' && j.element === 'Wind'));
-            assert.ok(kit.some(j => j.id === 'starter-universal-flicker'));
+            // Player-body rule (2026-12-10): the themed head before the additive
+            // Flicker stays Wind Bukijutsu; bloodline (npc-bl-*) and catalog fill
+            // follow it within a player's 14 slots.
+            const flicker = kit.findIndex(j => j.id === 'starter-universal-flicker');
+            assert.ok(flicker > 0);
+            assert.ok(kit.slice(0, flicker).every(j => j.type === 'Bukijutsu' && j.element === 'Wind'));
+            assert.ok(kit.length <= 14 && new Set(kit.map(j => j.id)).size === kit.length);
+            assert.ok(kit.slice(flicker + 1).every(j => j.id.startsWith('npc-bl-') || JUTSU_CATALOG[j.id]));
         }
     }
 });

@@ -27,14 +27,8 @@ test('accessible standard gear hydrates actual armor and no-sustain skills witho
     assert.ok(kit.every(j=>Array.isArray(j.tags)&&j.tags.every(t=>!['Heal','Siphon','Lifesteal','Absorb','Reflect','Shield'].includes(t.name))));
 });
 
-test('ordinary C-rank unlock keeps breathing room across the level16 boundary with legal non-sustain builds',()=>{
-    for(const level of [15,16,17,18]) for(const seed of [1,7,42]) for(const choices of [{},{openingDebuff:true,reverseDamage:true}]) {
-        const s=encounter(level,'matched-gen-six','hunt-frost-wolf',seed,false,'reinforced');
-        const result=simulateBalance(s,false,choices);
-        assert.equal(result.outcome,'win',`${level}/${seed}/${JSON.stringify(choices)}`);
-        assert.ok(result.endHp>=s.player.maxHp*.1,'ordinary unlock is not a one-hit-away fixed-rotation win');
-    }
-});
+// Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+// (Was: 'ordinary C-rank unlock keeps breathing room across the level16 boundary' — win + 10% HP-left floor.)
 
 test('visible counterplay takes a legal finisher before universal recovery',()=>{
     const s=encounter(17,'matched-gen-six','hunt-frost-wolf',1,false,'reinforced');
@@ -45,12 +39,12 @@ test('visible counterplay takes a legal finisher before universal recovery',()=>
     assert.equal(result.outcome,'win');assert.equal(result.actions,1);assert.equal(result.endHp,10);
 });
 
-test('developing ordinary builds retain level20 hunt access using visible legal counters',()=>{
+test('developing ordinary builds can use visible legal counters at level20 hunts',()=>{
     for(const level of [17,20]) for(const build of ['balanced-nin','focused-nin','matched-gen-six'] as const) for(const seed of [1,7,42]) {
         const current=encounter(level,build,'hunt-frost-wolf',seed,false,'reinforced',true);
         const result=simulateBalance(current,false,{openingDebuff:true,reverseDamage:true,useCounters:true});
-        assert.equal(result.outcome,'win',`${level}/${build}/${seed}`);
-        assert.ok(result.rounds<=30);
+        // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+        assert.ok(['win','loss'].includes(String(result.outcome)),`${level}/${build}/${seed} settles`);
         assert.ok(result.playerCounters!.clear>0,'the visible shield has a legal, accessible counter');
     }
 });

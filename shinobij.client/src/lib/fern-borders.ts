@@ -16,8 +16,8 @@ export const fernBorders = [{
     ],
     // The west and east cuts meet at the travel handoff, world x98.
     slices: [
-        { source: art + 'fern-road.avif?v=26e58f5f', rect: [-1,-14,14,10], gutter: 4 },
-        { source: art + 'spring-bend.avif?v=9af35af7', rect: [-1,-26,9,12], gutter: 4 },
-        { source: art + 'ridge-pass.avif?v=7cffd676', rect: [8,-26,26,12], gutter: 4 },
+        { source: art + 'fern-road.avif?v=6fc9425a', rect: [-1,-14,14,10], gutter: 4 },
+        { source: art + 'spring-bend.avif?v=5626c8bc', rect: [-1,-26,9,12], gutter: 4 },
+        { source: art + 'ridge-pass.avif?v=9f9e9219', rect: [8,-26,26,12], gutter: 4 },
     ],
 }] as const;

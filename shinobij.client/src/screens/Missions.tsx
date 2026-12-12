@@ -35,7 +35,8 @@ import { getSharedNow, subscribeSharedNow } from "../lib/shared-now-store";
 import { SharedClockLeaf } from "../components/SharedClockLeaf";
 import { commitAuthoritativeMissionClaim } from "../lib/versioned-mission-claim";
 import { normalizeOnboardingStep } from "../lib/onboarding-step";
-import { questbookEntry, questbookStage, metricLabel } from "../lib/questbook";
+import { epicPosts } from "../lib/world-posts";
+import { questbookEntry, questbookStage, questbookStageProgress, questbookStageText, metricLabel } from "../lib/questbook";
 import { WANDERER_QUEST_CATALOG, questMetricForId } from "../lib/wanderers";
 import { emissaryQuestById, emissaryByQuestId } from "../lib/legacy-emissaries";
 import { requireServerSettlement } from "../lib/server-settlement-gate";
@@ -468,7 +469,7 @@ export function Missions({
     const hasProfession = !!character.profession;
     const showRookieOrders = character.level < 20 && !(character.examsPassed ?? []).includes("genin");
     // Wandering quests (taken from sector wanderers): the single bounty + the active
-    // multi-stage epic. Display-only here — you continue/claim out at a Wandering Sage.
+    // multi-stage epic. Epic controls are also in Sector Info.
     const wanderEpic = character.activeQuestbook ?? null;
     const wanderEpicEntry = wanderEpic ? questbookEntry(wanderEpic.id) : null;
     const wanderEpicStage = wanderEpic && wanderEpicEntry ? questbookStage(wanderEpic.id, wanderEpic.stage) : null;
@@ -808,8 +809,8 @@ export function Missions({
             {activeMissionTab === "wandering" && (
             <section className="mh-section">
                 <h3 className="mh-section-title">World Quests</h3>
-                <p className="hint">Quests you pick up out in the world. Wanderers and rift-seers <strong>roam the sectors</strong>. Find a <strong>Wandering Sage</strong> (<GameArtIcon kind="scroll" size={14} />) on the World Map to continue or claim, or travel to a <strong>marked sector</strong> to enter a Hollow Gate rift. Epic boss stages start from the Sage's journal.</p>
-                {!hasWanderingQuest && !activeRift && <p className="hint">You haven't taken any world quests yet. Look for a wanderer or a rift-seer out in the sectors and accept one.</p>}
+                <p className="hint">Use <strong>Find people</strong> on the World Map to travel to a contact. Open <strong>Sector Info</strong> to talk, start an epic fight or claim an epic reward. For a Hollow Gate rift, enter the marked sector.</p>
+                {!hasWanderingQuest && !activeRift && <p className="hint">Talk to a local sage for an errand or look up a named contact for a longer quest.</p>}
                 {/* Quest lines: the long one-time quests that open the crossing (level 75 or higher). */}
                 {character.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><QuestLinesPanel playerName={character.name} mode="journal" sector={null} onVersionedCharacter={onVersionedCharacter} character={character} sharedImages={sharedImages} /></Suspense>}
 
@@ -828,7 +829,8 @@ export function Missions({
 
                 {wanderEpic && wanderEpicEntry && wanderEpicStage && (() => {
                     const metric = wanderEpicStage.metric;
-                    const got = Math.max(0, ((character[metric] as number | undefined) ?? 0) - wanderEpic.baseline);
+                    const got = questbookStageProgress(character, wanderEpic, wanderEpicStage);
+                    const post = epicPosts[wanderEpic.id]?.sector;
                     const isChoice = !!wanderEpicStage.choice;
                     const isBoss = !!wanderEpicStage.bossId && metric === "totalAiKills";
                     const pct = Math.min(100, (Math.min(got, wanderEpicStage.count) / Math.max(1, wanderEpicStage.count)) * 100);
@@ -837,17 +839,17 @@ export function Missions({
                             <div className="mh-fetch-info">
                                 <strong>{wanderEpicEntry.title}</strong>
                                 <span className="mh-fetch-meta">Epic · Stage {wanderEpic.stage + 1} of {wanderEpicEntry.stages.length}</span>
-                                <span className="mh-fetch-meta">{wanderEpicStage.text}</span>
+                                <span className="mh-fetch-meta">{questbookStageText(wanderEpicStage, wanderEpic.choices)}</span>
                             </div>
                             <div className="mh-fetch-progress-wrap">
                                 <div className="mh-fetch-progress-label">
                                     {isChoice
-                                        ? <span>You have a choice to make. Make it at a Wandering Sage.</span>
+                                        ? <span>Choose your next step in the epic journal.</span>
                                         : <span>{Math.min(got, wanderEpicStage.count)} / {wanderEpicStage.count} {metricLabel(metric)}</span>}
                                 </div>
                                 {!isChoice && <div className="mission-progress"><span style={{ width: `${pct}%` }} /></div>}
                             </div>
-                            <span className="hint">{isBoss ? "Start the boss fight from a Wandering Sage's journal." : "Continue at any Wandering Sage out in the sectors."}</span>
+                            <span className="hint">{post && <>{wanderEpicEntry.giver} · {sectorName(post)} ({post}). </>}{isBoss ? "Start the fight" : "Continue"} from the epic journal in Sector Info.</span>
                         </div>
                     );
                 })()}
@@ -863,7 +865,7 @@ export function Missions({
                                 <strong>{wanderBountyDef?.label ?? "Wanderer bounty"}</strong>
                                 <span className="mh-fetch-meta">{(() => {
                                     const em = emissaryByQuestId(wanderBounty.id);
-                                    return em ? `Errand for ${em.name}` : "Bounty from a Wandering Sage";
+                                    return em ? `Errand for ${em.name}` : "Bounty from a road sage";
                                 })()}</span>
                             </div>
                             <div className="mh-fetch-progress-wrap">
@@ -874,7 +876,7 @@ export function Missions({
                                 // Any quest-giving wanderer can settle the claim —
                                 // don't send the player hunting one specific NPC.
                                 const em = emissaryByQuestId(wanderBounty.id);
-                                const who = em ? `${em.name} (or any wandering sage)` : "any Wandering Sage";
+                                const who = `${em ? em.name + ", " : ""}a road sage or the Errand Clerk at 50 (World Map → Find people)`;
                                 return done ? `Done. Return to ${who} to claim your reward.` : `Return to ${who} once complete to claim.`;
                             })()}</span>
                         </div>

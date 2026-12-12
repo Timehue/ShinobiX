@@ -25,7 +25,7 @@ import { useSectorRoadWalk } from "../lib/use-sector-road-walk";
 import { useContinuousWorldAuthority } from "../lib/use-continuous-world-authority";
 import { requestContinuousWorldWalk } from "../lib/continuous-world-control";
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, lazy, Suspense, type ReactNode, type CSSProperties } from "react";
+import { useState, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, lazy, Suspense, type ReactNode, type CSSProperties } from "react";
 import "../styles/index/15-world-map-territory.css";
 import "../styles/index/29-clan-exchange-storefront.css";
 import "../styles/atlas-skin.css";
@@ -76,13 +76,17 @@ import { getSprintStyle, isPlayerModel, starterModel } from "../lib/player-model
 import { WorldSectorOverlayLayer } from "../components/WorldSectorOverlayLayer";
 import { npcMarkerResolver } from "../lib/npc-marker-resolver";
 import { ModalDialogScrim } from "../components/ModalDialogScrim";
+import { FindPeople, NearbyContacts } from "../components/FieldContacts";
+import { contactBodies, localContacts, nearbyChallenges, worldContacts } from "../lib/world-contacts";
+import { epicAtPost, epicCooldown } from "../lib/world-posts";
+import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { WorldWandererDialog, type WorldWandererDialogState } from "../components/WorldWandererDialog";
 import {
     type WorldSectorCommandHunt,
     type WorldSectorCommandTerritory,
 } from "../components/WorldSectorCommandPanel";
 import { resolveOwnAvatar } from "../lib/own-avatar";
-import { useSectorWanderers, sectorWandererCast, isWanderersEnabled, currentWandererDayBucket, wandererPresenceGate, questForWanderer, isWandererOnCooldown, withWandererCooldown, WANDERER_FLEE_COOLDOWN_MS, WANDERER_DECLINE_COOLDOWN_MS, QUEST_GIVER_PRESENCE, pickRoamingQuestGivers, capSectorWanderers, lockedQuestMetrics, parseWandererId, wandererRelocationSector, pruneWandererMoves,WANDERER_ARCHETYPES, type Wanderer } from "../lib/wanderers";
+import { useSectorWanderers, sectorWandererCast, isWanderersEnabled, currentWandererDayBucket, questForWanderer, isWandererOnCooldown, withWandererCooldown, WANDERER_FLEE_COOLDOWN_MS, WANDERER_DECLINE_COOLDOWN_MS, capSectorWanderers, lockedQuestMetrics, parseWandererId, wandererRelocationSector, pruneWandererMoves,WANDERER_ARCHETYPES, type Wanderer } from "../lib/wanderers";
 import { QUEST_BOSSES, questbookEntry, questbookStage, bossStatBonusFromChoices, rivalryEscalation } from "../lib/questbook";
 import { standingReaction } from "../lib/wanderer-standing";
 import {
@@ -111,17 +115,17 @@ import { wandererAvatar, wandererRobberPortrait, questBossPortrait, WANDERER_BOS
 import { anglerTip, roadFightAftermath, roadNemesisActorId, roadNemesisTier, roadNemesisTitle, useRoadCast, wandererForcesChoice, withOrdinaryPvePreview } from "../lib/road-cast";
 import { makeBuiltinAi } from "../lib/combat-ai";
 import { genericPetArenaOpponents, type PetArenaOpponent } from "../data/pet-arena-opponents";
-import { ROAD_WANDERER_PREFIX, nextRoadEvent, synthRoadWanderer, roadEventBySynthId, roadEventToCreatorEvent, reportStoryRoadEvent, applyRoadEventChoice } from "../lib/story-road-events";
+import { ROAD_WANDERER_PREFIX, roadEventBySynthId, roadEventToCreatorEvent, reportStoryRoadEvent, applyRoadEventChoice } from "../lib/story-road-events";
 import { readStoryRoadContent } from "../lib/story-road-content-loader";
-import { STORY_RECKONING_ACCEPT_TRAIT, visibleStoryReckonings, isStoryReckoningId, isStoryReckoningReturnEventId, storyReckoningForEventId, storyReckoningIntroEvent, storyReckoningPayoffEvent, acceptStoryReckoning, reportStoryReckoning, turnInStoryReckoning, abandonStoryReckoning } from "../lib/story-reckonings";
+import { STORY_RECKONING_ACCEPT_TRAIT, isStoryReckoningId, isStoryReckoningReturnEventId, storyReckoningForEventId, storyReckoningIntroEvent, storyReckoningPayoffEvent, acceptStoryReckoning, reportStoryReckoning, turnInStoryReckoning, abandonStoryReckoning } from "../lib/story-reckonings";
 import type { StoryReckoning } from "../data/story-reckonings";
 import { FIELD_STORY_PREFIX, storyFieldAftermathEvent, storyFieldObjective } from "../lib/story-field-work";
 import { StoryFieldScene } from "../components/StoryFieldScene";
 import { StoryFieldJournal } from "../components/StoryFieldJournal";
 import { StoryFieldRouteBoundary } from "../components/StoryFieldRouteBoundary";
-import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, nextRift, synthRiftGiver, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
+import { RIFT_GIVER_PREFIX, RIFT_ACCEPT_MARKER, RIFT_DESCEND_MARKER, RIFT_ABANDON_MARKER, riftBySynthId, riftIntroEvent, riftDescentEvent, riftByDescentEventId, isRiftDescentEventId, riftTargetSector, sectorPhrase, acceptRift, abandonRift } from "../lib/hollow-rifts";
 import { hollowRiftById, type HollowRift } from "../data/hollow-rifts";
-import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, scribeWandererFor, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
+import { SCRIBE_WANDERER_ID, SCRIBE_ACCEPT_MARKER, SCRIBE_MIN_LEVEL, scribeIntroEvent, claimTravelersCodex, codexRevealCards } from "../lib/chronicle-scribe";
 import { usePetMentorGuide } from "../lib/use-pet-mentor-guide";
 const CodexOpening = lazyWithRetry(() => import('./world-map/CodexOpening').then(m => ({ default: m.CodexOpening })));
 // The RAW count, not lib/chronicle-duel's ownedChronicleCounts: that one applies
@@ -250,8 +254,8 @@ import { postWandererService, type WandererFavor } from "../lib/wanderer-service
 import { exploreAmbushDialogState, exploreAmbushFightRequest, fleeRoadAmbush, roadFleePriceLine, type RoadFleeResult } from "../lib/road-flee-api";
 import { offersBanditToll } from '../../../shared/road-toll';
 import { homeVillageForSector } from "../data/war-map-sectors";
-import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, synthSageWanderer, LEGACY_SAGE_WANDERER_ID, type SageOfferView } from "../lib/legacy";
-import { rollEmissarySpawn, EMISSARY_BY_SLUG, type EmissarySlug, type EmissaryQuestDef } from "../lib/legacy-emissaries";
+import { isLegacyServerLive, useLegacyAvailability, useLegacyMutationAvailability, fetchSageState, fetchLegacyStatus, LEGACY_SAGE_WANDERER_ID, type SageOfferView } from "../lib/legacy";
+import { EMISSARY_BY_SLUG, type EmissarySlug, type EmissaryQuestDef } from "../lib/legacy-emissaries";
 import { EmissaryTrialPanel } from "../components/EmissaryTrialPanel";
 import { nextUnseenRumorMilestone, markLevelRumorSeen, recordRumorHeard, rememberedRumorCategory, rumorForCategory } from "../lib/legacy-rumors";
 import { SageWhisper } from "../components/SageWhisper";
@@ -1041,20 +1045,9 @@ function WorldMapContent({
         });
         return () => { alive = false; };
     }, [legacyAvailable, character.name, character.level]);
-    // He stands where his Legacy offer spawned, and in every home field sector while he carries the coast's first quest.
+    // The Legacy appointment also hosts the boat conversation while both are open.
     const sageLegacyHere = !!(legacyAvailable && sageOffer && sageOffer.status === "spawned" && selectedSector === sageOffer.sector);
     const openSageVn = () => { if (sageOffer) { setWandererDialog(null); setSageVnPage(0); setSageVnLine(0); setSageVnEvent(buildSageVnEvent(sageOffer, character.name)); } };
-    const sageWanderers = useMemo(
-        () => (selectedSector != null && (sageLegacyHere || (isWildSector(selectedSector) && coastSageWaiting(questList)))
-            ? [synthSageWanderer(selectedSector)] : []),
-        [sageLegacyHere, questList, selectedSector],
-    );
-    // Legacy Emissaries — the eight roaming quest-givers (lib/legacy-emissaries).
-    // Spawn is deterministic per (player, 6h window), like the natural roster;
-    // post-acceptance the player's own category emissary walks (their
-    // trial-giver), pre-acceptance (level 40+) the eight take turns. The
-    // category is server-resolved once (the status endpoint) so the client
-    // never ships the 100-def table.
     const [legacyCategory, setLegacyCategory] = useState<string | null>(null);
     // Emissaries are a Legacy-wave feature: they spawn only once the SERVER's
     // ENABLE_LEGACY is confirmed live (session-cached probe) — the client
@@ -1068,66 +1061,36 @@ function WorldMapContent({
         return () => { alive = false; };
     }, [legacyAvailable]);
     useEffect(() => {
-        if (!legacyAvailable || !characterLegacyId) { setLegacyCategory(null); return; }
+        if (!legacyAvailable || !legacyServerLive || !characterLegacyId) { setLegacyCategory(null); return; }
         let alive = true;
         void fetchLegacyStatus(character.name).then(s => { if (alive) setLegacyCategory(s?.legacyCategory ?? null); });
         return () => { alive = false; };
-    }, [legacyAvailable, character.name, characterLegacyId]);
-    const emissaryWanderers = useMemo(() => {
-        if (!legacyAvailable || !legacyServerLive || !isWanderersEnabled() || selectedSector == null) return [];
-        // A legacy holder's emissary is category-bound; until the category fetch
-        // resolves, don't fall into the pre-acceptance roaming branch by mistake.
-        if (characterLegacyId && !legacyCategory) return [];
-        const spawn = rollEmissarySpawn(character.name, character.level, legacyCategory, currentWandererDayBucket(), selectedSector);
-        return spawn && spawn.sector === selectedSector ? [spawn.wanderer] : [];
-    }, [legacyAvailable, legacyServerLive, character.name, character.level, characterLegacyId, legacyCategory, selectedSector]);
-    // Story road events (docs/fable-5-story-rebuild.md §10): the next eligible
-    // event's NPC walks WHATEVER sector the player is in — the road finds them.
-    // Completion is trait-presence, so the memo re-evaluates when traits change.
-    const roadWanderers = useMemo(() => {
-        if (!isWanderersEnabled() || selectedSector == null) return [];
-        const event = nextRoadEvent(character, readStoryRoadContent());
-        if (!event) return [];
-        // Balance: the road finds them — but not in EVERY sector. The NPC walks
-        // QUEST_GIVER_PRESENCE.road of sectors per 6h window (deterministic,
-        // reshuffles each window), so an ignored story beat stops reading as
-        // wallpaper yet stays a couple of hops away when the player goes looking.
-        // Keyed by (event, sector, window) — never the player — so everyone agrees.
-        const bucket = currentWandererDayBucket();
-        if (!wandererPresenceGate(`road#${event.id}#${selectedSector}#${bucket}`, QUEST_GIVER_PRESENCE.road)) return [];
-        return [synthRoadWanderer(event, selectedSector)];
-    }, [character.level, character.storyProgress, character.storyTraits, character.name, selectedSector]);
-    const npcMarkerFor = npcMarkerResolver(character); // the "!" / "?" over quest givers (lib/npc-marker-resolver)
-    // Named story reckonings: current-canon characters stand at their own
-    // village outskirts and offer one-shot server-sealed follow-up tasks.
-    const storyReckoningWanderers = useMemo(() => {
-        if (!isWanderersEnabled() || selectedSector == null) return [];
-        return visibleStoryReckonings(character, selectedSector);
-    }, [character.level, character.storyProgress, character.storyTraits, character.storyVillage, selectedSector]);
-    // Hollow Gate Rift givers (lib/hollow-rifts): a rattled NPC roams the player's
-    // current sector with a concrete field report from a target sector. Only while a
-    // rift is available (level-gated, none active, off cooldown).
-    const riftGiverWanderers = useMemo(() => {
-        if (!isWanderersEnabled() || selectedSector == null) return [];
-        const rift = nextRift(character);
-        if (!rift) return [];
-        // Balance: same presence gate as the road-event NPC, at the lowest rate of
-        // the three (QUEST_GIVER_PRESENCE.rift) — a rift being available shouldn't
-        // put the rattled messenger in every sector you enter. nextRift is fixed
-        // for a whole UTC day, so this is the giver that most easily turns into a
-        // fixture: one face, all day, in every gate-passing sector.
-        const bucket = currentWandererDayBucket();
-        if (!wandererPresenceGate(`rift#${rift.id}#${selectedSector}#${bucket}`, QUEST_GIVER_PRESENCE.rift)) return [];
-        return [synthRiftGiver(rift, selectedSector)];
-    }, [character.level, character.activeRiftQuest, character.riftCooldownUntil, character.name, selectedSector]);
-    // Chronicle Scribe (lib/chronicle-scribe): one-time roaming NPC who explains
-    // the card game in-fiction and hands over the traveler's codex. Retired for
-    // good once the server sets starterCardsClaimed.
-    const scribeWanderers = useMemo(() => {
-        if (!isWanderersEnabled()) return [];
-        return scribeWandererFor(character, selectedSector);
-    }, [character.level, character.starterCardsClaimed, character.name, selectedSector]);
+    }, [legacyAvailable, legacyServerLive, character.name, characterLegacyId]);
+    const [speakingTo, setSpeakingTo] = useState<{ name: string; sector: number } | null>(null);
     const petMentor = usePetMentorGuide({ character, selectedSector: isWanderersEnabled() ? selectedSector : null, updateCharacter, setScreen });
+    const appointment = legacyAvailable && sageOffer?.status === "spawned" ? sageOffer.sector : null;
+    const emissaryCategory = legacyAvailable && legacyServerLive && (!characterLegacyId || legacyCategory) ? legacyCategory : undefined;
+    const atWar = activeVillageWarsFor(character.village).length > 0;
+    const contactTime = Math.floor(serverNow() / 5000) * 5000;
+    const boatWaiting = coastSageWaiting(questList);
+    const contacts = useMemo(() => isWanderersEnabled() ? worldContacts(character, {
+        now: contactTime, bucket: currentWandererDayBucket(), atWar, tomoePortrait: petMentor.tomoePortrait,
+        boatWaiting, appointment, emissaryCategory, roadEvents: character.level >= 22 ? readStoryRoadContent() : [],
+    }) : [], [character, contactTime, atWar, petMentor.tomoePortrait, boatWaiting, appointment, emissaryCategory]);
+    // On the atlas the player's own sector isn't mounted. Open only the
+    // requested local topic once the field has its normal encounter guards.
+    const atlasTopic = useRef<string | null>(null);
+    const greetAtPost = useEffectEvent((id: string) => {
+        const post = contacts.find(c => c.sector === selectedSector && c.w.id === id);
+        if (post) handleWandererEngage(post.w);
+    });
+    useEffect(() => {
+        const id = atlasTopic.current;
+        atlasTopic.current = null;
+        if (id) greetAtPost(id);
+    }, [selectedSector]);
+
+    const npcMarkerFor = npcMarkerResolver(character, atWar, contactTime);
     // The codex hand-off ends on the pack-opening cinematic, so the scene closes
     // on the player actually seeing the cards instead of on an alert.
     //
@@ -1157,23 +1120,6 @@ function WorldMapContent({
                 grantedCount={codexReveal.grantedCount} onClose={() => setCodexReveal(null)} />
         </Suspense>
     ) : null;
-    // The rate-gated roaming givers, thinned to what actually stands here. Each
-    // memo above only knows its OWN odds, so before this they stacked — a sector
-    // could hold a story NPC AND a rift giver, and neither cared that you'd already
-    // turned them down. Priority is main story → repeatable: the story beat is
-    // finite, the rift giver comes back tomorrow.
-    //
-    // The Chronicle Scribe is NOT in here on purpose. She's rendered unconditionally
-    // (see the render list) so she never loses a coin-flip against the rift giver:
-    // she's the key to a locked system, not an offer.
-    const roamingQuestGivers = useMemo(
-        () => pickRoamingQuestGivers(
-            [...roadWanderers, ...riftGiverWanderers],
-            character.wandererCooldowns,
-            Date.now(),
-        ),
-        [roadWanderers, riftGiverWanderers, character.wandererCooldowns],
-    );
     // Turning a roaming giver down. Their VN closes through onCancel (backed out)
     // OR onComplete (played a decline choice's goodbye), and neither told us
     // whether the offer was TAKEN — so accepts stamp this ref and the close path
@@ -1201,7 +1147,7 @@ function WorldMapContent({
         coolWanderer(eventId, WANDERER_DECLINE_COOLDOWN_MS);
         // Communicated, not silent — the same rule the Sage's decline follows: the
         // player should know the NPC backs off AND that it circles back.
-        setWhisper({ kicker: "They move on", text: "You beg off, and they take it without argument. Whatever they were carrying will keep, and they will find you again once they have walked a while." });
+        setWhisper({ kicker: "Another time", text: "They go back to work. Check Find people on the atlas when you’re ready to talk again." });
     }
     // Put a wanderer on its anti-spam cooldown (functional update — composes with any
     // reward update in the same handler without clobbering it). `ms` defaults to the
@@ -2030,7 +1976,7 @@ function WorldMapContent({
             }
             return;
         }
-        if (petMentor.engage(w)) return;
+        if (epicAtPost(w.id)) { setWandererDialog({ w }); return; }
         // Mercenaries and contract hunters require Fight or a paid Flee.
         if (isMercAiId(w.id) || w.verb === "bountyHunter") { setWandererDialog({ w }); return; }
         if (w.archetype === "nemesis") { setWandererDialog({ w, nemesis: true }); return; } // Kagero walks his own sectors (lib/road-cast)
@@ -2206,7 +2152,7 @@ function WorldMapContent({
             if (data.ok && typeof data.baseline === "number") {
                 coolNaturalWanderer(w);
                 updateCharacter(prev => prev ? ({ ...prev, activeWandererQuest: { id: def.id, target: def.target, baseline: data.baseline! } }) : prev);
-                setWandererDialog({ w, msg: `Quest accepted: ${def.label.toLowerCase()}. Return when it's done.` });
+                setWandererDialog({ w, msg: `Quest accepted: ${def.label.toLowerCase()}. Report to a road sage or the Errand Clerk at 50. Use Find people on the map.` });
             } else if (data.reason === "busy") {
                 setWandererDialog({ w, msg: "“Finish the task you already carry first.”" });
             } else if (data.reason === "cooldown") {
@@ -2254,7 +2200,7 @@ function WorldMapContent({
             const res = await fetch("/api/sector/wanderer-quest", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "abandon", playerName: character.name }),
+                body: JSON.stringify({ action: "abandon", playerName: character.name, sector: selectedSector }),
             });
             const data = await res.json() as { ok?: boolean; character?: Character; _saveVersion?: number };
             if (!data.ok) throw new Error();
@@ -2279,7 +2225,7 @@ function WorldMapContent({
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "accept", playerName: character.name, questId }),
             });
-            const data = await res.json() as { ok?: boolean; reason?: string; target?: number; deadline?: number | null };
+            const data = await res.json() as { ok?: boolean; reason?: string; target?: number; cooldownUntil?: number; deadline?: number | null };
             const entry = questbookEntry(questId);
             if (data.ok && entry) {
                 coolNaturalWanderer(w);
@@ -2289,7 +2235,8 @@ function WorldMapContent({
             } else if (data.reason === "busy") {
                 setWandererDialog({ w, msg: "“Finish your current quest before taking another.”" });
             } else if (data.reason === "cooldown") {
-                setWandererDialog({ w, msg: "“You finished this quest today. Come back tomorrow.”" });
+                if (data.cooldownUntil) coolWanderer(epicCooldown(questId), Math.max(1, data.cooldownUntil - serverNow()));
+                setWandererDialog({ w, msg: data.cooldownUntil ? "You can take this quest again on " + new Date(data.cooldownUntil).toLocaleString() + "." : "This quest is still resting after your last run." });
             } else if (data.reason === "band") {
                 setWandererDialog({ w, msg: "“You need more field experience before I can give you this job.”" });
             } else {
@@ -2373,9 +2320,10 @@ function WorldMapContent({
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "claim", playerName: character.name }),
             });
-            const data = await res.json() as { ok?: boolean; reason?: string; ryo?: number; totalRyo?: number; fateShards?: number; title?: string; clearedRivalry?: boolean };
+            const data = await res.json() as { ok?: boolean; reason?: string; ryo?: number; totalRyo?: number; fateShards?: number; title?: string; clearedRivalry?: boolean; cooldownUntil?: number };
             if (data.ok && typeof data.totalRyo === "number") {
                 coolNaturalWanderer(w);
+                if (data.cooldownUntil && character.activeQuestbook) coolWanderer(epicCooldown(character.activeQuestbook.id), Math.max(1, data.cooldownUntil - serverNow()));
                 updateCharacter(prev => {
                     if (!prev) return prev;
                     const titles = prev.questTitles ?? [];
@@ -4120,7 +4068,7 @@ function WorldMapContent({
                                 updateCharacter(prev => prev ? ({ ...prev, starterCardsClaimed: true }) : prev);
                             } else {
                                 setTimeout(() => alert(resp.reason === "level"
-                                    ? "Ihara squints at you. \"A little more road experience first. Keep traveling. I'll find you when you're ready.\""
+                                    ? "Ihara squints at you. \"A little more road experience first. Come back to the Record House at level " + SCRIBE_MIN_LEVEL + ".\""
                                     : "The codex couldn't be claimed. Find Ihara again in a moment."), 40);
                             }
                         });
@@ -4368,6 +4316,25 @@ function WorldMapContent({
         );
     })();
 
+    function directions(close?: () => void) {
+        return <FindPeople contacts={contacts} current={currentSector}
+            travel={sector => {
+                // The walker ignores input while the contact sheet owns focus.
+                const stillHere = captureSectorAction(getWorldPosition().sector);
+                close?.();
+                requestAnimationFrame(() => { if (stillHere()) triggerTravelPoint(sector); });
+            }}
+            engage={w => {
+                if (close) { close(); handleWandererEngage(w); }
+                else travelToSector(currentSector, () => { atlasTopic.current = w.id; });
+            }}
+            errand={character.activeWandererQuest ? { character, origin: currentSector && roadExitsForSector(currentSector).length ? currentSector : villageOutskirtsSector(character.village) } : undefined}
+            errands={[
+                ...(character.activeWandererFavor && character.activeWandererFavor.expiresAt >= contactTime ? [{ name: "Road Courier", sector: playableFieldObjectiveSector(character.activeWandererFavor.targetSector), topic: "Deliver the package" }] : []),
+                ...(activeTrackerTrail && trackerTrailTarget != null ? [{ name: activeTrackerTrail.giver, sector: trackerTrailTarget, topic: "Follow the trail" }] : []),
+            ]} />;
+    }
+
     if (selectedSector && selectedSector !== FESTIVAL_SECTOR) {
         const biome = biomeForSector(selectedSector);
         const sectorWeather = weatherForSector(selectedSector, biome);
@@ -4483,23 +4450,20 @@ function WorldMapContent({
         const targetedHunters = bountyHunterWanderers.filter((wanderer) => wanderer.verb === "bountyHunter");
         const bystanderHunters = bountyHunterWanderers.filter((wanderer) => wanderer.verb === "watch");
         const hostileNaturals = sectorWanderers.filter(wandererForcesChoice); // bandits, night ninjas, Kagero, rift creatures, warring patrols
-        const ambientNaturals = sectorWanderers.filter((wanderer) => !wandererForcesChoice(wanderer));
-        // Priority is danger/current objective → pet onboarding → other system
-        // objectives → optional encounters → ambient life. Keep the field mentor
-        // beside the prompt that opens her lesson so a full road never advertises
-        // an NPC whose actor was crowded out. The Weekly Boss consumes one of the
-        // three ordinary slots; hired war mercenaries are appended afterwards.
+        const ambientNaturals = sectorWanderers.filter(w => !wandererForcesChoice(w)
+            && !(trackerTrailTarget != null && w.verb === "tracker" && w.name === activeTrackerTrail?.giver));
+        // A crowded road can suppress a figure, never its local interaction.
+        const here = localContacts(contacts, selectedSector, courierWanderers, trackerTrailWanderers, character.activeWandererQuest ? ambientNaturals : []);
+        const heldEpic = contacts.find(c => epicAtPost(c.w.id)?.id === character.activeQuestbook?.id && !!character.activeQuestbook);
+        const topics = speakingTo?.sector === selectedSector ? here.filter(c => c.w.name === speakingTo.name) : [];
+        const speak = (w: Wanderer) => {
+            if (here.filter(c => c.w.name === w.name).length > 1) setSpeakingTo({ name: w.name, sector: selectedSector });
+            else handleWandererEngage(w);
+        };
         const cappedSectorWanderers = capSectorWanderers([
             targetedHunters,
             hostileNaturals,
-            petMentor.wanderers,
-            courierWanderers,
-            trackerTrailWanderers,
-            storyReckoningWanderers,
-            scribeWanderers,
-            sageWanderers,
-            roamingQuestGivers,
-            emissaryWanderers,
+            contactBodies(here),
             bystanderHunters,
             ambientNaturals,
         ], sectorOverlayBoss ? 1 : 0);
@@ -4605,7 +4569,19 @@ function WorldMapContent({
                         traces={sectorTraces}
                         sectorContest={sectorWarContest} onOpenSectorContest={() => handleOpenSectorContest(false)}
                         sectorGarrisonReady={sectorContestGarrisonReady(sectorWarContest, Date.now())} onFightSectorGarrison={() => handleOpenSectorContest(true)}
-                        rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")} questHere={questStepHere(questList, selectedSector)}
+                        rosterState={rosterState} playerAction={playerAction} onPlayerAction={playerAction.run} chatName={character.name} quest={questLines("sector")}
+                        contacts={close => <>
+                            {directions(close)}
+                            {heldEpic && <button type="button" onClick={() => {
+                                close();
+                                if (!requiresWandererChoice(wandererChoiceRef.current) && !bossDialog && !worldBossQueueOpen && !combatActive && !isCombatActive()) {
+                                    setWandererDialog({ w: { ...heldEpic.w, id: "epic-journal", name: "Field journal", greeting: "From " + heldEpic.w.name + " · " + sectorName(heldEpic.sector) + " (" + heldEpic.sector + ")" } });
+                                }
+                            }}>Open epic journal</button>}
+                            <NearbyContacts contacts={[...here, ...nearbyChallenges(selectedSector, ambientNaturals, cappedSectorWanderers)]}
+                                engage={w => { close(); handleWandererEngage(w); }} />
+                        </>}
+                        questHere={questStepHere(questList, selectedSector) || here.some(c => npcMarkerFor(c.w) || c.w.verb === "courier" || c.w.verb === "trackerTrail")}
                         players={commandPlayers}
                         hunt={commandHunt}
                         onRaidEnemyVillage={handleSelectedSectorVillageWarRaid}
@@ -4637,7 +4613,7 @@ function WorldMapContent({
                                     pointId: fieldObjective.pointId, title: fieldObjective.name, tile: fieldObjective.tile,
                                     onOpen: () => setFieldScene({ questId: fieldObjective.questId, pointId: fieldObjective.pointId! }),
                                 } : null}
-                                onEngageWanderer={(w) => academyBear.engage(w, handleWandererEngage)}
+                                onEngageWanderer={(w) => academyBear.engage(w, speak)}
                                 markerFor={npcMarkerFor}
                                 onOpenTrace={(signId) => openSectorTraces({ view: "signs", focusSignId: signId })}
                                 onOpenShrine={handleOpenSectorShrine}
@@ -4651,7 +4627,7 @@ function WorldMapContent({
                                 onOpen={(questId, pointId) => setFieldScene({ questId, pointId })}
                                 onReview={(questId, pointId) => setFieldScene({ questId, pointId, review: true })}
                                 abandonBusy={storyReckoningAbandonBusy} onAbandon={() => void handleStoryReckoningAbandon()} />}
-                            {sectorIsCurrent ? petMentor.roadPrompt : null}
+                            {sectorIsCurrent && cappedSectorWanderers.some(w => w.id === PET_MENTOR_WANDERER_ID) ? petMentor.roadPrompt : null}
                             {tracesModal && sectorTraces && (
                                 <SectorTracesModal
                                     state={tracesModal}
@@ -4788,6 +4764,9 @@ function WorldMapContent({
                                     onClose={() => setWhisper(null)}
                                 />
                             )}
+                            {sectorIsCurrent && topics.length > 0 && !encounterDialog && <Modal open title={topics[0].w.name} size="md" onClose={() => setSpeakingTo(null)}>
+                                <NearbyContacts contacts={topics} engage={w => { setSpeakingTo(null); handleWandererEngage(w); }} />
+                            </Modal>}
                             {encounterDialog && createPortal(
                                 <ModalDialogScrim label={`${encounterDialog.w.name} — encounter`} onBackdrop={handleWandererBackdropClick} onEscape={dismissWandererDialog}>
                                     <WorldWandererDialog
@@ -4796,6 +4775,7 @@ function WorldMapContent({
                                         now={wandererDialogNow}
                                         emissaryDayBucket={wandererDialogDayBucket}
                                         atWar={wandererDialogAtWar}
+                                        studyTomoe={() => { setWandererDialog(null); petMentor.engage(encounterDialog.w); }}
                                         legacyTrial={wandererLegacyTrial} sageOffer={questLines("sage")}
                                         sageLegacy={sageLegacyHere ? openSageVn : undefined}
                                         closeWandererDialog={() => setWandererDialog(null)}
@@ -4971,19 +4951,13 @@ function WorldMapContent({
     return (
         <div className="card world-atlas-card">
             {savedFindsBanner}
-            {wmZoom.active ? (
-                <div className="wm-topbar">
-                    <BackToVillageButton
-                        onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
-                        label={currentSector === FESTIVAL_SECTOR ? "\u2190 Sunscar Festival" : isWildSector(currentSector) ? `\u2190 Return to Sector ${currentSector}` : "\u2190 Village"}
-                    />
-                </div>
-            ) : (
+            <div className="wm-topbar">
                 <BackToVillageButton
                     onClick={() => currentSector === FESTIVAL_SECTOR ? setScreen("sunscarFestival") : isWildSector(currentSector) ? setSelectedSector(currentSector) : setScreen("village")}
-                    label={currentSector === FESTIVAL_SECTOR ? "\u2190 Sunscar Festival" : isWildSector(currentSector) ? `\u2190 Return to Sector ${currentSector}` : "\u2190 Village"}
+                    label={currentSector === FESTIVAL_SECTOR ? "← Sunscar Festival" : isWildSector(currentSector) ? "← Return to Sector " + currentSector : "← Village"}
                 />
-            )}
+                {directions()}
+            </div>
             {hollowGateMenu && (
                 <HollowGateEntryMenu
                     playerName={character.name} hollowGateEventConfig={hollowGateEventConfig}
@@ -5101,7 +5075,7 @@ function WorldMapContent({
                                 title={scoutDotTitle(scoutedSectors.get(sector.id)!, (scoutInfo.tier || 1) as 1 | 2 | 3)}
                             ><span aria-hidden="true" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "#ef4444", boxShadow: "0 0 5px #ef4444" }} />{scoutedSectors.get(sector.id)!.length > 1 ? scoutedSectors.get(sector.id)!.length : ""}</span>
                         )}
-                        {legacyAvailable && sageOffer?.status === "spawned" && sageOffer.sector === sector.id && (
+                        {contacts.some(c => c.w.id === LEGACY_SAGE_WANDERER_ID && c.sector === sector.id) && (
                             <img
                                 src={worldStandingFigureUrl('wandering-sage')}
                                 alt=""

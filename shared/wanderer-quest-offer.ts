@@ -13,6 +13,9 @@
 
 export type WandererQuestOfferMetric = 'totalAiKills' | 'totalPetWins' | 'cardClashWins' | 'totalTilesExplored' | 'relicSurveyCount';
 
+/** The Record House can close an existing errand when all sages are away. */
+export const ROAD_CLERK = { id: 'record-house-errands', sector: 50 } as const;
+
 export const WANDERER_QUEST_OFFER_POOL: ReadonlyArray<{ readonly id: string; readonly metric: WandererQuestOfferMetric }> = [
     { id: 'wq-cull', metric: 'totalAiKills' },
     { id: 'wq-purge', metric: 'totalAiKills' },

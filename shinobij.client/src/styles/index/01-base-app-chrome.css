@@ -248,7 +248,7 @@ select optgroup:disabled {
     color: var(--sj-text-muted);
 }
 
-/* Default button = Veiled Steel "steel" material (see ui-btn--secondary in
+/* Default button = the charcoal and gold theme's "steel" material (see ui-btn--secondary in
    veiled-steel.css). Screens that skin their own buttons override this the
    same way they always overrode the old navy default — only the paint
    changed here, never the metrics. */

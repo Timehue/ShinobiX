@@ -6,7 +6,7 @@ export const hollowTemple: DistrictPainting = {
     sector: 57,
     opaqueInset: 4.5,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=14d51fd4',
+    ground: land + 'ground.avif?v=1a59aa86',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'hollow-temple.avif?v=e87d7b54', x: 5.395, y: 0.81, width: 4.378, height: 2.8708,
@@ -27,8 +27,8 @@ export const hollowTemple: DistrictPainting = {
     borders: [
         {neighbor: 55, neighborOffset: [-32, -4],
             slices: [
-                {source: land + 'from-55.avif?v=fef40cfa', rect: [-27, -5, 19, 17], gutter: 4},
-                {source: land + 'toward-55.avif?v=9e2bfceb', rect: [-8, -5, 15, 17], gutter: 4},
+                {source: land + 'from-55.avif?v=e3c476ff', rect: [-27, -5, 19, 17], gutter: 4},
+                {source: land + 'toward-55.avif?v=66a9560d', rect: [-8, -5, 15, 17], gutter: 4},
             ],
         },
     ],

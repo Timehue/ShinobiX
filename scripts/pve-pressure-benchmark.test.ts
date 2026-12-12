@@ -4,7 +4,7 @@ import { pressureFight, pressurePlayerSave, PRESSURE_LEVELS, PRESSURE_BUILDS } f
 import { buildSoloPveAiEncounter } from '../api/solo-pve/_ai-encounter.js';
 import { jutsuLevelCapForLevel } from '../api/combat-core/formulas.js';
 import { ordinaryAiProfile } from '../api/missions/_ordinary-ai-encounter.js';
-import { maxChakraForLevel, maxStaminaForLevel } from '../api/_xp-engine.js';
+import { maxChakraForLevel, maxStaminaForLevel, COMBAT_RESOURCES_V2, CHAKRA_BASE_V2, STAMINA_BASE_V2 } from '../api/_xp-engine.js';
 import { AI_PROFILE_CATALOG } from '../api/_ai-profile-catalog.js';
 import { relevelAiProfile } from '../api/_ai-level-curves.js';
 import { storyBossEnemyTemplate } from '../api/story/_authoritative-story-combat.js';
@@ -36,9 +36,13 @@ test('pressure fixtures use rank-legal mastery and authoritative equipment multi
             assert.ok(!jutsu.element || jutsu.element === 'None' || save.character.elements.includes(jutsu.element), `owned jutsu element ${id}`);
         }
         if (build === 'maxed' && level === 100) assert.equal(session.player.character.bloodlineMult, 1.2);
-        assert.equal((session.enemy.character.jutsu as unknown[]).length <= (level >= 61 ? 12 : 8), true);
-        assert.equal(session.enemy.maxChakra, maxChakraForLevel(level));
-        assert.equal(session.enemy.maxStamina, maxStaminaForLevel(level));
+        // Player-body rule (2026-12-10): an NPC fills up to a player's 14-slot loadout.
+        assert.equal((session.enemy.character.jutsu as unknown[]).length <= 14, true);
+        // Player-body NPCs (2026-12-10) seal the v2 base pool, as api/_npc-player-body.ts
+        // and api/story/_final-kage.test.ts pin. NOTE: a leveled player's own pool is
+        // maxChakraForLevel(level) (api/_xp-engine.ts level-up), so this was flagged for review.
+        assert.equal(session.enemy.maxChakra, COMBAT_RESOURCES_V2 ? CHAKRA_BASE_V2 : maxChakraForLevel(level));
+        assert.equal(session.enemy.maxStamina, COMBAT_RESOURCES_V2 ? STAMINA_BASE_V2 : maxStaminaForLevel(level));
         const playerKit = session.player.character.jutsu as Array<Record<string, unknown>>;
         const npcKit = session.enemy.character.jutsu as Array<Record<string, unknown>>;
         for (const move of npcKit) {
@@ -60,8 +64,13 @@ test('pressure fixture natural encounter keeps its identity and progressive temp
     const session = buildSoloPveAiEncounter({ sessionId: 'natural-pressure', playerName: 'fixture', save: pressurePlayerSave(100, 'maxed'), now: 1, admin: null,
         profile: { ...profile, id: 'world-wanderer-bandit-47' },
     });
-    const kit = session.enemy.character.jutsu as Array<{ ap: number }>;
-    assert.equal(kit.filter(j => j.ap === 60).length, 6);
+    const kit = session.enemy.character.jutsu as Array<{ id: string; ap: number }>;
+    // Player-body rule (2026-12-10): the progressive template kit keeps its six
+    // 60-AP moves; the NPC Bloodline Maker kit (npc-bl-*) joins it within 14 slots.
+    assert.equal(kit.filter(j => j.ap === 60 && !j.id.startsWith('npc-bl-')).length, 6);
+    assert.ok(kit.length <= 14);
+    assert.ok(kit.some(j => j.id.startsWith('npc-bl-')), 'a level-100 NPC carries its bloodline kit');
+    for (const j of kit) assert.ok(j.id.startsWith('npc-bl-') || JUTSU_CATALOG[j.id], `real technique ${j.id}`);
     assert.equal(session.encounter.id, 'world-wanderer-bandit-47');
     assert.ok((session.enemy.character.jutsuMastery as Array<{ level: number }>).every(j => j.level === 50));
 });

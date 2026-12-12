@@ -98,12 +98,14 @@ test("each village exposes its own reckoning NPCs at its outskirts", () => {
     }
 });
 
-test("cross-village Kite Harrow stands at any outskirts once own arc is done, and is gated below it", () => {
+test("cross-village Kite Harrow stands at the player’s gate once own arc is done, and is gated below it", () => {
     const harrow = storyReckoningById("story-reckoning-harrow-unbought");
     assert.ok(harrow?.crossVillage);
-    // Eligible: level 65, progress 9, at a DIFFERENT village's outskirts (Frostfang 26).
+    // A transferred player gets the meeting at the new gate.
     const ready = { level: 65, storyVillage: "Frostfang Village", storyProgress: 9, storyTraits: [] } as Character;
     assert.ok(visibleStoryReckonings(ready, 26).some((w) => w.name === "Kite Harrow"), "Harrow should appear cross-village when eligible");
+    const transferred = { ...ready, village: "Stormveil Village" };
+    assert.deepEqual([1, 9, 17, 26].filter(s => visibleStoryReckonings(transferred, s).some(w => w.name === "Kite Harrow")), [1]);
     // Gated: one progress short.
     const notYet = { level: 65, storyVillage: "Frostfang Village", storyProgress: 8, storyTraits: [] } as Character;
     assert.ok(!visibleStoryReckonings(notYet, 26).some((w) => w.name === "Kite Harrow"), "Harrow should be hidden below the progress gate");

@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { cinderholdBattleModels } from '../src/lib/cinderhold-battle-models.ts';
+import { COAST_LEADER_COSTUMES } from '../../shared/coast-factions.ts';
+import residents from '../../shared/cinderhold-world-models.json' with { type: 'json' };
 
 const registry = 'virtual:sector-model-pins';
 
@@ -107,6 +109,14 @@ export function sectorModelPins(client: string): Plugin {
                 }
                 portraits.push(url);
             }
+            // A borrowed resident uses a fixed roster pin, never the player's
+            // selected outfit or gait. Keep the hashes out of every quest refresh.
+            for (const costume of Object.values(COAST_LEADER_COSTUMES)) {
+                const resident = residents.find(row => row.id === costume);
+                if (!resident) throw Error('Missing Coast leader costume ' + costume);
+                models.push(['cinderhold-' + costume, resident.version, resident.assetId]);
+                portraits.push('null');
+            }
             const store = fileURLToPath(new URL('../src/lib/sector-model-pin-store.ts', import.meta.url)).replaceAll('\\','/');
             const reader = serving ? 'Promise.resolve('+JSON.stringify(models)+')' : (() => {
                 const reference = this.emitFile({type:'asset', name:'sector-model-pins.json', source:JSON.stringify(models)});
@@ -114,7 +124,7 @@ export function sectorModelPins(client: string): Plugin {
             })();
             const urls = imports.length ? '['+portraits.join(',')+']' : 'Array('+models.length+').fill(null)';
             return [...imports,'import {createSectorModelPinStore} from '+JSON.stringify(store)+';',
-                'export const {revisions,portraitModels,loadPins,subscribe,snapshot}=createSectorModelPinStore('+urls+',()=>'+reader+');'].join('\n');
+                'export const {revisions,residentAssets,portraitModels,loadPins,subscribe,snapshot}=createSectorModelPinStore('+urls+',()=>'+reader+');'].join('\n');
         },
     };
 }

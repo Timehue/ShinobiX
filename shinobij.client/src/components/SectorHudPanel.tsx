@@ -42,8 +42,8 @@ export function SectorHudPanel({ id, title, children, rootRef, onClose }: {
         window.addEventListener('scroll', scrolled, { capture: true, passive: true });
         window.visualViewport?.addEventListener('resize', size);
         let outsidePointer = false;
-        const questReader = () => document.querySelector('.coast-quest-scene');
-        const blocked = () => Boolean(questReader() || document.querySelector('[aria-modal="true"], dialog[open]'));
+        const ownedDialog = () => document.querySelector('.coast-quest-scene, .field-contacts-dialog');
+        const blocked = () => Boolean(ownedDialog() || document.querySelector('[aria-modal="true"], dialog[open]'));
         const contains = (event: Event) => event.target instanceof Node && rootRef.current?.contains(event.target);
         const consume = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
         const down = (event: PointerEvent) => {
@@ -75,9 +75,10 @@ export function SectorHudPanel({ id, title, children, rootRef, onClose }: {
         };
         // Existing modal primitives own their own focus and Escape. Retire this
         // surface when one takes over, without stealing focus from that dialog.
-        // A quest card owns its portaled reader. Its completion launches the fight, so keep the card mounted.
+        // The reader and Find people are portals owned by this panel. Keep
+        // their parent mounted through selection or a return to the panel.
         const dialogs = new MutationObserver(() => {
-            if (!questReader() && blocked()) closeRef.current(false);
+            if (!ownedDialog() && blocked()) closeRef.current(false);
         });
         dialogs.observe(document.body, { childList: true, subtree: true });
         document.addEventListener('pointerdown', down, true);

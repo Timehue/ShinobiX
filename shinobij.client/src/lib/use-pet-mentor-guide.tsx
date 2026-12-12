@@ -3,6 +3,7 @@ import type { Character } from "../types/character";
 import type { Screen } from "../types/core";
 import type { Wanderer } from "./wanderers";
 import {
+    fieldLessonFor,
     PET_MENTOR_WANDERER_ID,
     petMentorWandererFor,
 } from "./pet-tutorial-mentor";
@@ -77,7 +78,7 @@ export function usePetMentorGuide({
 
     const roadPrompt = mentor ? (
         <MapNotificationBanner
-            identity={`${selectedSector}:${mentor.greeting}:${JSON.stringify(character.petTutorialProgress)}`}
+            identity={fieldLessonFor(character)?.id ?? mentor.id}
             label="field lesson notice" className="pet-mentor-road-prompt"
         >
         <button
@@ -98,5 +99,5 @@ export function usePetMentorGuide({
         </MapNotificationBanner>
     ) : null;
 
-    return { wanderers, engage, guide, roadPrompt } as const;
+    return { wanderers, engage, guide, roadPrompt, tomoePortrait } as const;
 }

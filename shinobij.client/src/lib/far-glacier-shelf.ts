@@ -7,7 +7,7 @@ export const farGlacierShelf: DistrictPainting = {
     rect: [-6, -6, 24, 24],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=26445251',
+    ground: land + 'ground.avif?v=57c48554',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'winter-blockhouse.avif?v=6145d9af', x: 9.025, y: 4.08, width: 2.9139, height: 3.6459,
@@ -28,8 +28,8 @@ export const farGlacierShelf: DistrictPainting = {
     borders: [
         {neighbor: 31, neighborOffset: [-32, 12],
             slices: [
-                {source: land + 'from-31.avif?v=fcebe00c', rect: [-19, 1, 15, 23], gutter: 4},
-                {source: land + 'toward-31.avif?v=dd17d5aa', rect: [-4, 16, 10, 8], gutter: 4},
+                {source: land + 'from-31.avif?v=d722ef52', rect: [-19, 1, 15, 23], gutter: 4},
+                {source: land + 'toward-31.avif?v=4a4e5f3d', rect: [-4, 16, 10, 8], gutter: 4},
             ],
         },
     ],

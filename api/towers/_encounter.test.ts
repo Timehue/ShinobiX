@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { makeRng } from './_sim.js';
-import { buildTowerEncounter, pickTowerElements, scatterTerrain, type SquadMemberInput } from './_encounter.js';
+import { buildTowerEncounter, pickTowerElements, scatterTerrain, TOWER_BODY_DAMAGE_PER_PLAYER, TOWER_BODY_HP_PER_PLAYER, type SquadMemberInput } from './_encounter.js';
+import { maxHpForLevel } from '../_xp-engine.js';
 import { checkTowerWinner, runTowerFloor, startRound, towerNeighbors } from './_engine.js';
 import { getActor, type TowerMap } from './_tower-session.js';
 import { CLAN_BOSS_FLOORS, FLOOR_CATALOG, type TowerFloor } from './_floor-catalog.js';
@@ -75,7 +76,10 @@ describe('Battle Towers encounter builder (P1.B)', () => {
     });
 
     it('runs an end-to-end floor: a strong squad clears defeat-all', () => {
-        const s = runTowerFloor(build(smallFloor(), [strongMember('sq-0'), strongMember('sq-1')]), smallFloor(), makeRng(1));
+        // Enemies are player bodies of the floor's level (2026-12-10); the
+        // un-levelled fixture squad meets a level-5 floor so the clear path runs.
+        const floor = smallFloor({ recommendedLevel: 5 });
+        const s = runTowerFloor(build(floor, [strongMember('sq-0'), strongMember('sq-1')]), floor, makeRng(1));
         assert.equal(s.winner, 'squad');
         assert.equal(s.status, 'done');
         assert.ok(s.objectiveState.completed);
@@ -88,13 +92,27 @@ describe('Battle Towers encounter builder (P1.B)', () => {
     });
 
     it('party-scales enemy HP for a duo vs the 4-balance baseline', () => {
+        // Re-pinned 2026-12-10 (NPC player bodies): the floor's enemy HP is
+        // partySize * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER, damage is
+        // shared per player, and the legacy towerDmgScale discount stays at 1.
         const full = build(smallFloor({ balanceFor: 4 }), [strongMember('a'), strongMember('b'), strongMember('c'), strongMember('d')], { partySize: 4 });
         const duo = build(smallFloor({ balanceFor: 4 }), [strongMember('a'), strongMember('b')], { partySize: 2 });
+        for (const [session, size] of [[full, 4], [duo, 2]] as const) {
+            const enemies = session.actors.filter(a => a.side === 'enemy');
+            const level = Number(enemies[0]!.character.npcBodyLevel);
+            assert.equal(level, getEnemyTemplate('grunt-bandit').level, 'no recommended level: the template level');
+            const budget = size * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
+            const total = enemies.reduce((sum, a) => sum + a.maxHp, 0);
+            assert.ok(total <= budget && total > budget - enemies.length, `${total} vs ${budget}`);
+            for (const a of enemies) {
+                assert.equal(a.character.towerDmgScale, 1);
+                // Shared out, but one enemy never hits harder than one whole player.
+                assert.equal(a.character.npcBodyDmgShare, Math.min(1, size * TOWER_BODY_DAMAGE_PER_PLAYER / enemies.length));
+            }
+        }
         const fullHp = getActor(full, 'en-0')!.maxHp;
         const duoHp = getActor(duo, 'en-0')!.maxHp;
-        assert.equal(fullHp, getEnemyTemplate('grunt-bandit').hp, 'full party = unscaled template HP');
         assert.ok(duoHp < fullHp, `duo enemy HP ${duoHp} < full ${fullHp}`);
-        assert.equal(getActor(duo, 'en-0')!.character.towerDmgScale, 0.6);
     });
 
     it('seals delayed pods and deploys them only at their authored round', () => {
@@ -110,7 +128,11 @@ describe('Battle Towers encounter builder (P1.B)', () => {
         assert.equal(s.pendingEnemyWaves?.length, 1);
         assert.equal(s.pendingEnemyWaves?.[0]?.round, 2);
         assert.equal(s.pendingEnemyWaves?.[0]?.actors.length, 2);
-        assert.equal(s.pendingEnemyWaves?.[0]?.actors[0]?.character.towerDmgScale, 0.6, 'delayed actors are party-scaled too');
+        // Re-pinned 2026-12-10: delayed actors are player bodies sized to the party too.
+        const delayed = s.pendingEnemyWaves![0]!.actors[0]!;
+        assert.equal(delayed.character.towerDmgScale, 1);
+        assert.ok(Number.isFinite(Number(delayed.character.npcBodyLevel)), 'delayed actors get a player body');
+        assert.equal(delayed.character.npcBodyDmgShare, 2 * TOWER_BODY_DAMAGE_PER_PLAYER / 3, 'delayed actors share the party damage too');
 
         const first = s.actors.find(a => a.side === 'enemy')!;
         first.hp = 0;
@@ -129,7 +151,9 @@ describe('Battle Towers encounter builder (P1.B)', () => {
     });
 
     it('runs through delayed waves before awarding a defeat-all clear', () => {
+        // Level-5 player-body enemies, so the un-levelled squad survives to see the wave.
         const floor = smallFloor({
+            recommendedLevel: 5,
             enemies: [
                 { aiId: 'grunt-bandit', count: 1 },
                 { aiId: 'grunt-archer', count: 1, spawnRound: 2 },

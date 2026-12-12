@@ -61,7 +61,7 @@ describe("Tamer Tomoe curriculum", () => {
         assert.match(bondwake.body, /second/i);
         assert.match(bondwake.points.join(" "), /no hidden stat bonus/i);
 
-        const [firstVisit] = petMentorWandererFor(character(2, 1), 12);
+        const [firstVisit] = petMentorWandererFor(character(2, 1), 11);
         assert.match(firstVisit.greeting, /second tail/i);
         assert.match(firstVisit.greeting, /a change called Bondwake/i);
         assert.doesNotMatch(firstVisit.greeting, /bond worth studying|mature partnership/i);
@@ -76,18 +76,19 @@ describe("Tamer Tomoe curriculum", () => {
 
     it("Tomoe returns for an unlocked chapter and retires when every available chapter is complete", () => {
         const learner = character(5, 1, ["bond"]);
-        const found = petMentorWandererFor(learner, 12);
+        const found = petMentorWandererFor(learner, 11);
         assert.equal(found.length, 1);
         assert.equal(found[0].id, PET_MENTOR_WANDERER_ID);
         assert.match(found[0].greeting, /showdown/i);
 
         const done = { ...learner, petTutorialProgress: completePetTutorialLesson(learner.petTutorialProgress, "showdown") };
-        assert.deepEqual(petMentorWandererFor(done, 12), []);
+        assert.deepEqual(petMentorWandererFor(done, 11), []);
     });
 
-    it("keeps Tomoe's route inside the 12 by 12 sector grid", () => {
-        for (let sector = 1; sector <= 60; sector += 1) {
+    it("keeps Tomoe inside the grove and off every other sector", () => {
+        for (let sector = 1; sector <= 150; sector += 1) {
             const [tomoe] = petMentorWandererFor(character(40, 4), sector);
+            if (sector !== 11) { assert.equal(tomoe, undefined); continue; }
             assert.ok(tomoe);
             for (const tile of [tomoe.homeTile, ...tomoe.waypoints]) {
                 assert.ok(tile >= 0 && tile < 144, `sector ${sector} produced invalid tile ${tile}`);

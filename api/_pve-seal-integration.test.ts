@@ -3,13 +3,10 @@ import { strict as assert } from 'node:assert';
 import { missionEnemyTemplate, missionEnvironment } from './_authoritative-pve.js';
 import { combatMissionByKey } from './missions/_mission-catalog.js';
 import { buildSoloPveAiEncounter } from './solo-pve/_ai-encounter.js';
-import {
-    pveAiMasteryForLevel,
-    pveDifficultyHpMultiplier,
-    pveDifficultyStatMultiplier,
-    scaleStatsForPveDifficulty,
-} from './_pve-difficulty.js';
-import { perRankStatCap } from './combat-core/formulas.js';
+import { pveDifficultyHpMultiplier } from './_pve-difficulty.js';
+import { jutsuLevelCapForLevel } from './combat-core/formulas.js';
+import { npcBodyLevel, npcBossHpMultiplier, npcPlayerBody } from './_npc-player-body.js';
+import { maxHpForLevel } from './_xp-engine.js';
 
 /*
  * Mission authority integration on the live Solo-PvE encounter shape.
@@ -52,6 +49,21 @@ function makeSave(): Record<string, unknown> {
         },
         savedBloodlines: [], creatorJutsus: [], creatorItems: [],
     };
+}
+
+type Built = ReturnType<typeof buildSoloPveAiEncounter>;
+// Player-body NPC (owner ruling 2026-12-10): the mission enemy is a real player
+// of its body level, sealed by the player hydrator (./_npc-player-body.ts); the
+// old difficulty-band HP/stat multipliers no longer apply to it.
+function playerBodyHp(session: Built, profile: Record<string, unknown>): number {
+    const bodyLevel = Number(session.enemy.character.npcBodyLevel);
+    assert.equal(bodyLevel, npcBodyLevel(Number(session.enemy.character.level), profile));
+    return Math.max(50, Math.floor(maxHpForLevel(bodyLevel) * npcBossHpMultiplier(profile)));
+}
+function playerBodyStats(session: Built, profile: Record<string, unknown>): Record<string, number> {
+    return npcPlayerBody({ seed: String(profile.pveTemplateId ?? profile.id), specialty: String(session.enemy.character.specialty),
+        bodyLevel: Number(session.enemy.character.npcBodyLevel), authoredStats: completeStats(profile.stats as Record<string, number>),
+        signature: [], bloodline: null }).character.stats as Record<string, number>;
 }
 
 function buildMissionEncounter(env: NodeJS.ProcessEnv = {}) {
@@ -97,23 +109,16 @@ describe('PvE seals on the live Solo-PvE combat-mission encounter', () => {
         assert.equal(session.environment.weatherNegativeElement, 'Water');
     });
 
-    it('applies the mission difficulty band and arms the Solo guard', () => {
+    it('seals a player body for the mission enemy and arms the Solo guard', () => {
         const { profile, session } = buildMissionEncounter();
         const level = Number(profile.level);
-        const rawStats = completeStats(profile.stats as Record<string, number>);
-        const expectedStats = perRankStatCap(
-            scaleStatsForPveDifficulty(rawStats, pveDifficultyStatMultiplier(level)),
-            level,
-        );
-        assert.equal(
-            session.enemy.maxHp,
-            Math.max(50, Math.floor(Number(profile.hp) * pveDifficultyHpMultiplier(level))),
-        );
-        assert.deepEqual(session.enemy.character.stats, expectedStats);
+        assert.equal(session.enemy.maxHp, playerBodyHp(session, profile as unknown as Record<string, unknown>));
+        assert.deepEqual(session.enemy.character.stats, playerBodyStats(session, profile as unknown as Record<string, unknown>));
         assert.deepEqual(session.difficultyGuard, {
             enemyLevel: level,
             playerHpTurnStart: session.player.hp,
             dealtThisTurn: 0,
+            playerBody: true,
         });
         assert.ok(pveDifficultyHpMultiplier(level) < 1, 'fixture check: this mission is below the peer band');
     });
@@ -124,15 +129,16 @@ describe('PvE seals on the live Solo-PvE combat-mission encounter', () => {
         const mastery = session.enemy.character.jutsuMastery as Array<{ jutsuId: string; level: number }>;
         assert.ok(enemyJutsu.length > 0, 'the mission enemy has a server-authored loadout');
         assert.deepEqual(mastery.map((entry) => entry.jutsuId), enemyJutsu.map((jutsu) => jutsu.id));
-        assert.ok(mastery.every((entry) => entry.level === pveAiMasteryForLevel(Number(session.enemy.character.level))));
+        // Player-body NPC (2026-12-10): mastery is the body level's jutsu cap.
+        assert.ok(mastery.every((entry) => entry.level === jutsuLevelCapForLevel(Number(session.enemy.character.npcBodyLevel))));
         assert.notDeepEqual(session.player.character.jutsuMastery, mastery);
     });
 
     it('keeps the rollback switch scoped to the live Solo difficulty seal', () => {
         const { profile, session } = buildMissionEncounter({ DISABLE_PVE_DIFFICULTY_GUARD: '1' });
-        const level = Number(profile.level);
-        assert.equal(session.enemy.maxHp, Number(profile.hp));
-        assert.deepEqual(session.enemy.character.stats, perRankStatCap(completeStats(profile.stats as Record<string, number>), level));
+        // Player-body NPC (2026-12-10): the switch drops the guard; the body is a player's either way.
+        assert.equal(session.enemy.maxHp, playerBodyHp(session, profile as unknown as Record<string, unknown>));
+        assert.deepEqual(session.enemy.character.stats, playerBodyStats(session, profile as unknown as Record<string, unknown>));
         assert.equal(session.difficultyGuard, undefined);
         assert.ok(Array.isArray(session.enemy.character.jutsuMastery), 'AI mastery remains a separate live Solo seal');
     });

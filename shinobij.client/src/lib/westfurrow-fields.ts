@@ -6,7 +6,7 @@ const land = '/sector-map/westfurrow-fields/';
 export const westfurrowFields: DistrictPainting = {
     sector: 61,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=ec3f2804',
+    ground: land + 'ground.avif?v=58bbfbc8',
     shadows: land + 'shadows.webp?v=f045a777',
     scenery: [
         {source: '/sector-map/blossom-grove/keepers-hut-v1.webp?v=2c9fbeb9', x: 2.98, y: 8.78, width: 2.68, height: 2.06,
@@ -19,8 +19,8 @@ export const westfurrowFields: DistrictPainting = {
     borders: [
         {neighbor: 16, neighborOffset: [32, -48],
             slices: [
-                {source: land + 'from-16.avif?v=f40db173', rect: [-1, -43, 45, 41], gutter: 4},
-                {source: land + 'toward-16.avif?v=4b35adce', rect: [-1, -2, 45, 9], gutter: 4},
+                {source: land + 'from-16.avif?v=7cd756d1', rect: [-1, -43, 45, 41], gutter: 4},
+                {source: land + 'toward-16.avif?v=98941297', rect: [-1, -2, 45, 9], gutter: 4},
             ],
             scenery: [
                 woodlandPlant('grove-cedar', 33.25, -24.55, 3.95),

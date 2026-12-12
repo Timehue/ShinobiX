@@ -12,7 +12,7 @@ export type QuestPlace = { sector: number; sectorName: string; name?: string };
 export type QuestItemCount = { itemId: string; name: string; count: number; have: number };
 export type QuestRecipe = { stageKey: string; place?: QuestPlace; inputs: QuestItemCount[]; output: { itemId: string; name: string; count: number } };
 type QuestHold = { name: string; tool: string; toolItemId: string; have: number };
-export type QuestFight = { name: string; model: string; /** The foe's painted face, by name (lib/coast-quest-scene castPortrait). */ face: string; sector: number; level: number; hold?: QuestHold; thenHolds?: QuestHold[] };
+export type QuestFight = { name: string; model: string; /** The foe's painted face, by name (lib/coast-quest-scene castPortrait). */ face: string; sector: number; level: number; hold?: QuestHold; thenHolds?: QuestHold[]; resupply?: { boss: string; item: string } };
 export type QuestStage = {
     index: number;
     kind: "speak" | "reach" | "enter" | "gather" | "make" | "deliver" | "drop" | "boss" | "choice";
@@ -56,11 +56,12 @@ export type QuestLinesList = {
         level: number; boat: boolean; region: number; sealed?: number[]; docks?: { sector: number; name: string }[];
         /** Who stands where for this player: each keeper at their counter, and a boss a quest has reached (api/quests/_coast-presence.ts). */
         /** `room` is where a keeper stands inside their site's ground-floor room, in tiles from its top left. */
-        figures?: { sector: number; tile: number; label: string; model: string; site: string; image?: string; boss?: boolean; room?: [number, number] }[];
+        figures?: { sector: number; tile: number; label: string; model: string; site: string; image?: string; boss?: boolean; questIds?: string[]; room?: [number, number] }[];
         /** The people of the coast for this player: where each stands, the painted face to draw them with, and the one line they say. */
+        leaders?: { id: string; name: string; title: string; faction: string; site: string; sector: number; tile: number; portrait: string; standing: string; brief: string }[];
         people?: { sector: number; tile: number; label: string; model: string; face: string; say: string }[];
         /** Where a quest can be taken or moved on: a sector, and the site in it when there is one. */
-        places?: { sector: number; site?: string }[];
+        places?: { sector: number; site?: string; questIds?: string[] }[];
         /** The sector where the player's clan has rematch depots standing (api/coast/_rematch.ts). */
         rematchSector?: number;
     };

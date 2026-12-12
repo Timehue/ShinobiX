@@ -7,7 +7,7 @@ export const needleSpires: DistrictPainting = {
     rect: [-6, -6, 24, 24],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=399b18f6',
+    ground: land + 'ground.avif?v=a8c3efc4',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'needle-spine.avif?v=08530797', x: 7.626, y: 4.66, width: 6.3732, height: 7.6938,
@@ -24,8 +24,8 @@ export const needleSpires: DistrictPainting = {
     borders: [
         {neighbor: 30, neighborOffset: [16, 24],
             slices: [
-                {source: land + 'from-30.avif?v=c12a65bb', rect: [2, 6, 17, 14], gutter: 4},
-                {source: land + 'toward-30.avif?v=68e36e82', rect: [19, 6, 9, 14], gutter: 4},
+                {source: land + 'from-30.avif?v=9ca35a8a', rect: [2, 6, 17, 14], gutter: 4},
+                {source: land + 'toward-30.avif?v=13d4f047', rect: [19, 6, 9, 14], gutter: 4},
             ],
         },
     ],

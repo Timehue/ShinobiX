@@ -21,6 +21,11 @@
 export const COAST_FACTIONS = ['banner', 'sovereigns', 'wild', 'nameless', 'veil'] as const;
 export type CoastFaction = typeof COAST_FACTIONS[number];
 
+/** Art loans only. Each leader has their own name, post and dialogue on the Coast. */
+export const COAST_LEADER_COSTUMES: Readonly<Record<CoastFaction, string>> = {
+    banner: 'renji', sovereigns: 'riven', wild: 'roy', nameless: 'reika', veil: 'virath',
+};
+
 export const COAST_FACTION_NAMES: Readonly<Record<CoastFaction, string>> = {
     banner: 'Broken Banner',
     sovereigns: 'Iron Sovereigns',

@@ -7,7 +7,7 @@ export const frostfangGates: DistrictPainting = {
     rect: [-7, -7, 26, 26],
     opaqueInset: 3.25,
     shadowRect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=bd2138c1',
+    ground: land + 'ground.avif?v=7eb70638',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'upper-houses.avif?v=7852e08a', x: 5.624, y: 3.7608, width: 3.6352, height: 1.4976,
@@ -30,10 +30,10 @@ export const frostfangGates: DistrictPainting = {
     borders: [
         {neighbor: 35, neighborOffset: [-40, 18],
             slices: [
-                {source: land + 'from-35-1.avif?v=2be187a0', rect: [-34, -2, 11, 16], gutter: 4},
-                {source: land + 'from-35-2.avif?v=c7bbe3ac', rect: [-27, 14, 4, 15], gutter: 4},
-                {source: land + 'toward-35-1.avif?v=00fd8aad', rect: [-23, -2, 19, 16], gutter: 4},
-                {source: land + 'toward-35-2.avif?v=922b2293', rect: [-23, 14, 2, 12], gutter: 4},
+                {source: land + 'from-35-1.avif?v=b5d4b690', rect: [-34, -2, 11, 16], gutter: 4},
+                {source: land + 'from-35-2.avif?v=84b63a5d', rect: [-27, 14, 4, 15], gutter: 4},
+                {source: land + 'toward-35-1.avif?v=7f7f8d31', rect: [-23, -2, 19, 16], gutter: 4},
+                {source: land + 'toward-35-2.avif?v=042900f2', rect: [-23, 14, 2, 12], gutter: 4},
             ],
         },
     ],

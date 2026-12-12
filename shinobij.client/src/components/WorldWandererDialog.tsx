@@ -4,12 +4,13 @@ import { RoadBeastPreview } from "./RoadBeastPreview";
 import type { Character } from "../types/character";
 import {
     QUEST_BOSSES,
-    epicForWanderer,
     metricLabel,
     questbookEntry,
     questbookStage,
     questbookStageText, questbookStageProgress,
 } from "../lib/questbook";
+import { epicAtPost, canOfferEpic } from "../lib/world-posts";
+import { PET_MENTOR_WANDERER_ID, fieldLessonFor } from "../lib/pet-tutorial-mentor";
 import { EpicBellCountdown } from "./EpicBellCountdown";
 import {
     lockedQuestMetrics,
@@ -68,6 +69,7 @@ export type WorldWandererDialogProps = Readonly<{
     now: number;
     emissaryDayBucket: number;
     atWar: boolean;
+    studyTomoe?: () => void;
     legacyTrial: ReactNode;
     /** What a Wandering Sage has noticed for this player: the quest lines he offers. Only the sage shows it. */
     sageOffer?: ReactNode;
@@ -150,17 +152,18 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
     const claimQuestButton=actionButton('Claim reward',claimWandererQuest);
     const gained=(metric:keyof Character,baseline:number)=>Math.max(0,((character[metric] as number|undefined)??0)-baseline);
     const ordinary=ordinaryWandererActions(props);
+    const post = epicAtPost(w.id);
     const remembered = memoryLine(character, w);
     const toll = offersBanditToll(wandererDialog);
 
     return (
         <div className="card world-wanderer-dialog" style={{ "--wanderer-tint": w.tellTint, maxWidth: 360, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 16 } as CSSProperties} onClick={(event) => event.stopPropagation()}>
-            {w.roadBeastArt
+            {w.id === "epic-journal" ? <GameArtIcon kind="scroll" size={40} /> : w.roadBeastArt
                 ? <RoadBeastPreview key={w.roadBeastArt.speciesId} speciesId={w.roadBeastArt.speciesId} name={w.name} portraitUrl={w.avatarImage} />
                 : <img className="world-wanderer-portrait" src={w.avatarImage || wandererAvatar(w.avatarKey)} alt={w.name} />}
             <h3 style={{ margin: "0 0 2px" }}>{w.name}</h3>
             {wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
-            <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
+            <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
             <p style={{ fontStyle: "italic", margin: "0 0 14px" }}>{msg ?? w.greeting}</p>
             {!msg && remembered && <p style={{ fontSize: ".72rem", color: "#a7f3d0", margin: "-8px 0 12px", fontStyle: "italic" }}>{remembered}</p>}
             {!msg && standingLine && <p style={{ fontStyle: "italic", fontSize: ".8rem", color: peace ? "var(--green-300)" : "var(--slate-300)", margin: "-6px 0 14px" }}>{standingLine}</p>}
@@ -190,9 +193,14 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                 {/* The sage has two topics: the coast's first quest, and his Legacy offer when it waits here too. */}
                 {sageOffer}
                 <div style={choiceRow}>{sageLegacy && <button onClick={sageLegacy}>Ask about your Legacy</button>}{leaveButton}</div>
-            </> : !msg && w.verb === "quest" ? <>{(() => {
+            </> : !msg && w.verb === "quest" ? <>
+                {w.id === PET_MENTOR_WANDERER_ID && props.studyTomoe && <button disabled={busy} style={{ marginBottom: 10 }} onClick={props.studyTomoe}>
+                    {fieldLessonFor(character) ? "Study with Tomoe" : "Review the field guide"}
+                </button>}
+                {(() => {
                 const epic = character.activeQuestbook;
-                if (epic) {
+                if (post && epic?.id !== post.id && !canOfferEpic(post, character, atWar, now)) return <div style={choiceRow}>{leaveButton}</div>;
+                if (epic && (post || w.id === "epic-journal")) {
                     const entry = questbookEntry(epic.id);
                     const stage = questbookStage(epic.id, epic.stage);
                     if (entry && stage) {
@@ -262,19 +270,20 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                         </>
                     );
                 }
+                if (epic) return <><p style={shortNote}>Open your epic journal in Sector Info to continue your quest.</p>{leaveButton}</>;
+                if (post) return <>
+                    <p style={shortNote}><strong>{post.title}</strong></p>
+                    <p style={questHint}>{post.stages[0].text}</p>
+                    <div style={wrappingChoiceRow}>
+                        {actionButton('Begin epic', w => acceptEpic(w, post.id))}
+                        {leaveButton}
+                    </div>
+                </>;
                 const def = questForWanderer(w, lockedQuestMetrics(character));
-                const offer = epicForWanderer(w.id, character.level, { atWar, hasRivalry: !!character.wandererNemesis });
-                return (
-                    <>
-                        <p style={shortNote}>Task: {def.label}</p>
-                        {offer && <p style={{ fontSize: smallTextSize, color: "#c4b5fd", margin: noteMargin }}><GameArtIcon kind="scroll" size={15} /> {w.name} carries {offer.giver}'s sealed request: “{offer.title}”. It is a long, hard quest in several stages.</p>}
-                        <div style={wrappingChoiceRow}>
-                            {actionButton('Accept task',acceptWandererQuest)}
-                            {offer && actionButton('Begin epic',w=>acceptEpic(w,offer.id),{background:'linear-gradient(#3b2f6b,#1e1b3a)',borderColor:'#a78bfa'})}
-                            {leaveButton}
-                        </div>
-                    </>
-                );
+                return <>
+                    <p style={shortNote}>Task: {def.label}</p>
+                    <div style={wrappingChoiceRow}>{actionButton('Accept task', acceptWandererQuest)}{leaveButton}</div>
+                </>;
             })()}</> : !msg && w.verb === "legacyQuest" ? (() => {
                 const em = EMISSARY_BY_SLUG.get(w.archetype as EmissarySlug);
                 if (!em) return leaveButton;

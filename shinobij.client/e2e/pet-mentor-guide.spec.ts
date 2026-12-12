@@ -290,14 +290,17 @@ async function assertFitsViewport(page: Page) {
     expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(viewport.layoutWidth);
 }
 
-test("Tomoe appears on the active road while a paced lesson is waiting", async ({ page }, testInfo) => {
+test("Tomoe and Kuro wait in Blossom Grove while a paced lesson is ready", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "the road behavior only needs one browser certification");
-    await installApi(page, 1);
+    await installApi(page, 11);
     await page.goto("/#/worldMap", { waitUntil: "networkidle" });
     await page.reload({ waitUntil: "networkidle" });
 
     const tomoe = page.locator('.sector-wanderer-figure[aria-label^="Tamer Tomoe"]');
+    await expect(tomoe).toHaveCount(1);
     await expect(tomoe).toBeVisible();
+    await expect(tomoe).toHaveAttribute("data-npc-look", "pet-mentor-tomoe");
+    await expect(tomoe.locator(".tomoe-companion")).toHaveCSS("animation-name", "none");
     const roadPrompt = page.getByRole("button", { name: /Tamer Tomoe & Kuro/ });
     await expect(roadPrompt).toBeVisible();
     const roadArt = roadPrompt.locator("img");
@@ -318,9 +321,104 @@ test("Tomoe appears on the active road while a paced lesson is waiting", async (
     await expect(page.getByRole("dialog", { name: "Tamer Tomoe & Kuro" })).toBeVisible();
 });
 
+test.describe("Tomoe's training patch", () => {
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+    test("Kuro shares one local conversation with the lesson and the Colosseum quest", async ({ page }, info) => {
+        test.skip(!info.project.name.startsWith("chromium-"), "desktop and touch movement checks");
+        test.setTimeout(100_000);
+        await installApi(page, 11);
+        await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:petmentorqa', JSON.stringify([10, 20, 30, 40, 45])));
+        await gotoSettled(page, '/#/worldMap');
+        await reloadSettled(page);
+        const mentor = page.locator('[data-npc-look="pet-mentor-tomoe"]');
+        await expect(mentor).toHaveCount(1);
+        const kuro = mentor.locator('.tomoe-companion');
+        await expect(kuro).toBeVisible();
+        const label = mentor.locator('.sector-wanderer-label');
+        await expect(label).toContainText("Tamer Tomoe");
+        await expect(label.locator('.npc-quest-marker')).toBeVisible();
+        expect(await label.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+        await expect.poll(() => kuro.evaluate(el => getComputedStyle(el).animationName)).toMatch(/^kuro-(listens|walks)$/);
+        await expect.poll(() => kuro.evaluate(el => {
+            const image = new Image();
+            image.src = getComputedStyle(el).backgroundImage.split('"')[1];
+            return image.decode().then(() => image.naturalWidth, () => 0);
+        })).toBeGreaterThanOrEqual(160);
+        await page.locator('.continuous-world-map').screenshot({ path: info.outputPath("tomoe-and-kuro.png") });
+        // A moving world actor can be between animation frames when touched.
+        const bounds = (await kuro.boundingBox())!;
+        const point = [bounds.x + bounds.width / 2, bounds.y + bounds.height / 2] as const;
+        if (info.project.use.hasTouch) await page.touchscreen.tap(...point);
+        else await page.mouse.click(...point);
+        const conversation = page.getByRole("dialog", { name: /Tamer Tomoe.*encounter/ });
+        await expect(conversation.getByRole("button", { name: "Begin epic" })).toBeVisible();
+        await expect(conversation).toContainText("The Colosseum Gauntlet");
+        await conversation.getByRole("button", { name: "Study with Tomoe" }).click();
+        await expect(page.getByRole("dialog", { name: "Tamer Tomoe & Kuro" })).toBeVisible();
+    });
+});
+
+test("an unlocked lesson stays in the grove while Ihara waits at the Record House", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium-desktop", "one field visit checks both contacts");
+    await installApi(page, 50);
+    await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:petmentorqa', JSON.stringify([10, 20, 30, 40, 45])));
+    await gotoSettled(page, '/#/worldMap');
+    await reloadSettled(page);
+    await expect(page.locator('.sector-wanderer-label').filter({ hasText: "Scribe Ihara" })).toBeVisible();
+    await expect(page.locator('.sector-wanderer-label').filter({ hasText: "Tamer Tomoe" })).toHaveCount(0);
+    await expect(page.locator(".pet-mentor-road-prompt")).toHaveCount(0);
+    await page.getByRole('button', { name: /^Sector info/ }).click();
+    await page.getByRole('button', { name: 'Find people', exact: true }).click();
+    const finder = page.getByRole('dialog', { name: 'Find people' });
+    const tomoe = finder.getByRole('button', { name: /Tamer Tomoe/ });
+    await expect(tomoe).toHaveCount(1);
+    await expect(tomoe).toContainText('(11)');
+    await expect(tomoe).toContainText('Travel here');
+    await expect(finder.getByRole('button', { name: /Scribe Ihara/ })).toContainText('Talk here');
+});
+
+test("the home atlas opens a local conversation without a second search", async ({ page }, info) => {
+    test.skip(!info.project.name.startsWith("chromium-"), "desktop and touch atlas controls");
+    await installApi(page, 11);
+    await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:petmentorqa', JSON.stringify([10, 20, 30, 40, 45])));
+    await gotoSettled(page, '/#/worldMap');
+    const enter = page.getByRole('button', { name: 'Enter World Map' });
+    if (await enter.isVisible()) await enter.click();
+    await page.locator(".world-atlas-card").getByRole("button", { name: "Find people" }).click();
+    const tomoe = page.getByRole("dialog", { name: "Find people" }).getByRole("button", { name: /Tamer Tomoe/ });
+    await expect(tomoe).toContainText("Talk here");
+    await tomoe.click();
+    await expect(page.getByRole("dialog", { name: /Tamer Tomoe.*encounter/ }).getByRole("button", { name: "Study with Tomoe" })).toBeVisible();
+});
+
+test("Find people offers one conversation for Tomoe's local lessons and epic", async ({ page }, info) => {
+    test.skip(!info.project.name.startsWith("chromium-"), "desktop and touch sector controls");
+    await installApi(page, 11);
+    await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:petmentorqa', JSON.stringify([10, 20, 30, 40, 45])));
+    await gotoSettled(page, '/#/worldMap');
+    await reloadSettled(page);
+    await page.getByRole('button', { name: /^Sector info/ }).click();
+    await page.getByRole('button', { name: 'Find people', exact: true }).click();
+    const finder = page.getByRole('dialog', { name: 'Find people' });
+    const tomoe = finder.getByRole('button', { name: /Tamer Tomoe/ });
+    await expect(tomoe).toHaveCount(1);
+    await expect(tomoe).toContainText('Talk here');
+    await page.screenshot({ path: info.outputPath('find-people.png') });
+    await expect.poll(() => finder.evaluate(node => node.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(finder).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Sector info/ })).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Find people', exact: true }).click();
+    await tomoe.click();
+    await expect(finder).toHaveCount(0);
+    const conversation = page.getByRole('dialog', { name: /Tamer Tomoe.*encounter/ });
+    await expect(conversation.getByRole('button', { name: 'Study with Tomoe' })).toBeVisible();
+    await expect(conversation.getByRole('button', { name: 'Begin epic' })).toBeVisible();
+});
+
 test("the field lesson notice collapses without activating Study or moving the camera", async ({ page }, info) => {
     test.setTimeout(120_000);
-    await installApi(page, 1);
+    await installApi(page, 11);
     // This test targets Tomoe's controls; keep unrelated level-milestone whispers already heard.
     await page.addInitScript(() => localStorage.setItem('legacyRumors.seen.v1:petmentorqa', JSON.stringify([10, 20, 30, 40, 45])));
     await gotoSettled(page, '/#/worldMap');

@@ -1030,6 +1030,7 @@ function guardedDamageCap(session: SoloPveSession, side: SoloPveSide): number | 
         playerMaxHp: session.player.maxHp,
         playerHpTurnStart: session.difficultyGuard.playerHpTurnStart,
         dealtThisTurn: session.difficultyGuard.dealtThisTurn,
+        playerBody: session.difficultyGuard.playerBody === true,
     });
 }
 

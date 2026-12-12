@@ -48,8 +48,8 @@
     // Prefix of the session keys in src/authFetch.ts (ACTIVE_PLAYER_KEY etc.); the
     // suffixes are spelled where they are read below. Same literal-copy rule.
     var SESSION_KEY = 'shinobix:active';
-    var LANDING_HERO_DESKTOP = '/landing/hero-shinobi.webp?v=20261001-1440-q84';
-    var LANDING_HERO_MOBILE = '/landing/hero-shinobi-mobile.webp?v=20261001-mobile-q82';
+    var LANDING_HERO_DESKTOP = '/landing/hero-ink.webp?v=20261211-ink';
+    var LANDING_HERO_MOBILE = '/landing/hero-ink-mobile.webp?v=20261211-ink';
 
     /**
      * True only when this browser clearly holds a saved account, i.e. the player

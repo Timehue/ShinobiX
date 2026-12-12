@@ -15,7 +15,7 @@ export const ashenLeafGates: DistrictPainting = {
     rect: [-6, -4, 22, 20],
     nativeRimRect: [-6, -4, 22, 20],
     paintedRimAt: ashenLeafCoastRim,
-    ground: village + 'gate-ground.avif?v=0a7f4b3f',
+    ground: village + 'gate-ground.avif?v=0c85fbcc',
     shadows: village + 'gate-shadows.webp?v=c0f25e31',
     borders: ashenLeafBorders,
     scenery: [

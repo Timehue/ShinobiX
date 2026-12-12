@@ -7,7 +7,7 @@ export const glacierTerraces: DistrictPainting = {
     rect: [-6, -6, 24, 24],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=65dc70fc',
+    ground: land + 'ground.avif?v=66c31485',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'terrace-casemate.avif?v=8ba890ed', x: 8.0251, y: 3.93, width: 2.1167, height: 2.45,

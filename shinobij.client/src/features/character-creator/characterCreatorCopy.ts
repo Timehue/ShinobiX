@@ -12,19 +12,19 @@ export const CREATOR_STEPS: { id: CreatorStep; label: string }[] = [
 export const STARTER_AVATARS: StarterAvatar[] = [
     {
         id: "avatar-one",
-        label: "Avatar One",
-        stance: "Forward guard stance",
-        image: "/starter-avatar-one.webp?v=2",
+        label: "Navy Coat",
+        stance: "Dark blue and gold",
+        image: "/starter-avatar-one.webp?v=3",
         alt: "Masked male shinobi warrior in dark armor",
-        hook: "A disciplined front-line silhouette built for players who want a direct, battle-ready look.",
+        hook: "Spiky hair, a steel headband and a high-collared navy coat with plated shoulders. This is how you look in the world and in fights.",
     },
     {
         id: "avatar-two",
-        label: "Avatar Two",
-        stance: "Blade and shadow stance",
-        image: "/starter-avatar-two.webp?v=2",
+        label: "Crimson Armor",
+        stance: "Black and red",
+        image: "/starter-avatar-two.webp?v=3",
         alt: "Masked female shinobi warrior in crimson armor",
-        hook: "A sharp, agile silhouette built for players who want a fast, tactical look.",
+        hook: "A long ponytail, a steel headband and red lacquered armor over black. This is how you look in the world and in fights.",
     },
 ];
 
@@ -66,24 +66,24 @@ export const BLOODLINE_PRESENTATION: Record<string, BloodlinePresentation> = {
         image: "/bloodline-ashen-eyes.webp",
         alt: "Crimson ocular chakra sigil in a dark shrine",
         tagline: "Genjutsu pressure through Blood element illusions.",
-        flavor: "A cursed eye bloodline built around rupturing focus, worsening damage taken, and turning the target's own senses against them.",
+        flavor: "A cursed eye bloodline that slows the target's every move and drinks the fight: its hits and its veil heal you while the target falls behind.",
     },
     "Inferno Cataclysm": {
         image: "/bloodline-inferno-cataclysm.webp",
         alt: "Molten lava chakra eruption across an obsidian battlefield",
         tagline: "Ninjutsu pressure through Lava element damage.",
-        flavor: "A fire-and-earth lineage that plays loud: ignition, raw damage, wounds, and lava techniques that feel heavy from the first fight.",
+        flavor: "A fire-and-earth lineage that marks the target, heats up, then finishes with a lava lance that pierces armor and shields.",
     },
     "Shadow Lotus": {
         image: "/bloodline-shadow-lotus-v2.webp",
         alt: "Masked Shadow Lotus shinobi crouched before luminous violet chakra petals",
         tagline: "Bukijutsu pressure through Shadow element weapon arts.",
-        flavor: "A weapon bloodline that poisons enemies, reduces incoming damage, and turns some damage taken into healing.",
+        flavor: "A weapon bloodline that poisons the target and outlasts it, healing off its own strikes and turning blows against it into healing.",
     },
     "Iron Fang": {
         image: "/bloodline-iron-fang.webp",
         alt: "Iron chakra impact with armored fist and fang-shaped blades",
         tagline: "Taijutsu pressure through Iron element strikes.",
-        flavor: "A close-combat bloodline for players who want blunt impact, wounds, damage boosts, and defensive steel in their starter kit.",
+        flavor: "A close-combat bloodline that shuts the target down: it cannot buff up, nothing sticks to you, and iron plating keeps you standing.",
     },
 };

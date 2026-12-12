@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import {placeWandererLabel} from './wanderer-label-layout';
 const bounds={x:0,y:0,width:368,height:368};
 const overlaps=(a:typeof bounds,b:typeof bounds)=>a.x<b.x+b.width+4&&a.x+a.width+4>b.x&&a.y<b.y+b.height+4&&a.y+a.height+4>b.y;
+test('after the handover a name leaves its old lane above the other scout', () => {
+    const name = { x: 285, y: 192, width: 58, height: 15 };
+    const owner = { x: 304, y: 218, width: 22, height: 42 };
+    const neighbor = { x: 329, y: 192, width: 76, height: 15 };
+    const stale = { x: 46, y: -19 };
+    const shift = placeWandererLabel(name, { ...bounds, width: 630 }, [neighbor], stale, owner);
+    const placed = { ...name, x: name.x + shift.x, y: name.y + shift.y };
+    assert.ok(!overlaps(placed, neighbor));
+    assert.ok(Math.abs(placed.x + placed.width / 2 - owner.x - owner.width / 2) <= 20);
+});
 test('a caretaker name finds the close gap below speech instead of choosing a detached grid row',()=>{
     const name={x:128,y:170,width:74,height:15},owner={x:153,y:193,width:22,height:22};
     const occupied=[{x:157,y:197,width:14,height:14},{x:124,y:187,width:79,height:38},{x:140,y:159,width:41,height:36},{x:186,y:160,width:43,height:48}];
