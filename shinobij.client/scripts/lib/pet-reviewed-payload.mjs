@@ -14,7 +14,10 @@ export function assertPayloadPreservedOrReviewed(path,bytes,json,bin,proof){
     if(json.extras?.pebbleDistinctRebuild){assertReviewedDistinctPebblePayload(path,bytes,json);return;}
     const prefix=sha(bin.subarray(0,proof.preservedPayloadBytes));
     if(prefix===proof.preservedPayloadSha256)return;
-    assert.ok(json.extras?.reviewedSkullRepair||json.extras?.skullBindingRepair||json.extras?.reviewedRigScaleRepair||json.extras?.reviewedDetachedFragmentCleanup,`${path}: unreviewed payload change`);
+    // reviewedMoveTakeRebuild: a skin-weight repair or battle-LOD rebuild made
+    // during the move-take review (docs/audits/pet-move-takes-review-2026-12-11.json);
+    // like the others, it only passes while the bytes match the full receipt below.
+    assert.ok(json.extras?.reviewedSkullRepair||json.extras?.skullBindingRepair||json.extras?.reviewedRigScaleRepair||json.extras?.reviewedDetachedFragmentCleanup||json.extras?.reviewedMoveTakeRebuild,`${path}: unreviewed payload change`);
     const row=runtimePetModels.find(row=>resolve(path)===resolve(row.path)||resolve(path)===resolve(modelRoot,'warfront-lod',relative(modelRoot,row.path)));
     assert.ok(row,`${path}: changed payload is not a reviewed runtime asset`);
     const receipt=receipts[row.pet.id];assert.ok(receipt,`${path}: missing full review receipt`);
@@ -27,6 +30,26 @@ export function assertPayloadPreservedOrReviewed(path,bytes,json,bin,proof){
     assert.deepEqual(receipt.views,row.pet.id==='rare-6'
         ? ['front','side','other-side','back','top','rear-quarter']
         : ['front','side']);
+}
+
+// Battle LODs are rebuilt when move takes are appended, so stripping the takes
+// cannot reproduce an older pinned LOD byte for byte. The review chain does:
+// the move-take receipt names the pinned LOD as its prior, and the shipping
+// LOD is the one that review receipted.
+export function assertReviewedBattleChain(id,shippingSha256,pinnedLodSha256){
+    const receipt=receipts[id];assert.ok(receipt?.moveTakeReview,`${id}: missing move-take review receipt`);
+    assert.equal(receipt.moveTakeReview.prior.lodSha256,pinnedLodSha256,`${id}: move-take review did not start from the pinned battle LOD`);
+    assert.equal(shippingSha256,receipt.lodSha256,`${id}: battle LOD changed after the move-take review`);
+}
+
+// The impostor atlas is re-rendered from that rebuilt LOD, so an older pinned
+// atlas follows the same chain: unchanged, or the move-take review started from
+// it and the shipping atlas is the one that review receipted.
+export function assertReviewedAtlasChain(id,shippingSha256,pinnedAtlasSha256){
+    if(shippingSha256===pinnedAtlasSha256)return;
+    const receipt=receipts[id];assert.ok(receipt?.moveTakeReview,`${id}: atlas changed without a move-take review receipt`);
+    assert.equal(receipt.moveTakeReview.prior.atlasSha256,pinnedAtlasSha256,`${id}: move-take review did not start from the pinned atlas`);
+    assert.equal(shippingSha256,receipt.atlasSha256,`${id}: atlas changed after the move-take review`);
 }
 
 // The earlier detached-scalp attempt was explicitly rejected by the user.
@@ -44,7 +67,7 @@ export function assertReviewedFullRemakePebblePayload(path,bytes,json){
     assert.equal(recipe?.privateCandidateOnly,false);
     assert.equal(recipe?.geometryEntirelyNew,true);assert.equal(recipe?.uvAtlasEntirelyNew,true);
     const stage=resolve(path)===resolve(row.path)?'sha256':'lodSha256',receipt=receipts['starter-earth'];
-    assert.equal(sha(bytes),stage==='sha256'?'e3c992fa17abf531f99572620499560295a9a99b3d4518eee180f13a0b69890b':'0d32d4a122c8d5524a71489a420ed730986a95bce855bbe864b7dfb341f20bcc','Reviewed full remake Pebble payload is stale');
+    assert.equal(sha(bytes),stage==='sha256'?'006bb99173f0c93e61262d68464fda504e32615f9345858c860cdd58514a599f':'b7e8fde80d6a4eda21666b2ecbfb30775d7e9a10d2952f5e841017ff109dddcf','Reviewed full remake Pebble payload is stale');
     assert.equal(sha(bytes),receipt?.[stage]);
     assert.notEqual(receipt.acceptance,'rejected-by-user');
     assert.ok(receipt.reviewer&&receipt.reviewedAt&&receipt.fullBodyReviewed&&receipt.skullShapeReviewed&&receipt.transitionsReviewed&&receipt.independentFullFaceReviewed);

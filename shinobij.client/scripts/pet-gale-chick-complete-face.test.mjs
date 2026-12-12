@@ -61,11 +61,11 @@ test('Gale Chick: repair reproduces reviewed bytes while preserving sculpt, bind
     }finally{await rm(dir,{recursive:true,force:true});}
 });
 
-for(const stage of ['source','battle'])test(`Gale Chick ${stage}: eight independently frozen face regions survive all clips and 468 blends`,async()=>{
+for(const stage of ['source','battle'])test(`Gale Chick ${stage}: eight independently frozen face regions survive all clips and every blend`,async()=>{
     const privateRoot=process.env.PET_GALE_CANDIDATE_ROOT;
     const path=privateRoot?new URL(`../${privateRoot}/${stage==='battle'?'warfront-lod/':''}starter-wind.glb`,import.meta.url):new URL(`../public/pet-models/${stage==='battle'?'warfront-lod/':''}starter-wind.glb`,import.meta.url);
-    const model=await loadPetDeformationProbe(path);if(stage==='source')assert.equal(model.sha256,afterSha);
+    const model=await loadPetDeformationProbe(path);if(stage==='source')assert.equal(model.coreSha256,afterSha);
     const result=sweep(model);assert.equal(result.failed,false,JSON.stringify(result));
-    assert.equal(result.clips,966);assert.equal(result.blends,468);assert.equal(result.regions.length,8);
+    assert.equal(model.coreClipCount,13);assert.equal(result.clips,966+model.animations.slice(model.coreClipCount).reduce((n,c)=>n+petClipSampleTimes(c,24).length,0));assert.equal(result.blends,3*model.animations.length*(model.animations.length-1));assert.equal(result.regions.length,8);
     for(const region of result.regions){assert.ok(region.vertices>=20);assert.ok(region.edges>=3);assert.ok(region.maxDrift<.00002,region.name);}
 });

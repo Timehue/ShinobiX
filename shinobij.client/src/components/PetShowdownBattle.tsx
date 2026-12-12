@@ -49,6 +49,7 @@ import { petBloomEnabled } from "../lib/pet-coliseum-flag";
 import * as THREE from "three";
 import { PetModel3D, DEFAULT_PET_MODEL_FRAME, type PetModelFrame } from "./PetModel3D";
 import { calibratePetMouth, petCastModelName } from "../lib/pet-mouth-anchor";
+import { measurePetWard, PET_WARD_BASE, PET_WARD_MIN_RADIUS, petWardFit, releasePetWard } from "../lib/pet-ward-fit";
 import { PetCollarAura } from './PetCollarAura';
 import { petModelVariantSurface } from '../lib/pet-visual-variant';
 import type { PetModelSurfaceTreatment } from '../lib/pet-model-surface';
@@ -1214,6 +1215,17 @@ function PetMouthCalibration({ model }: { model: PetCombatModelConfig }) {
     return <group ref={ref} />;
 }
 
+/** Measures the posed model so its shields can enclose all of it. */
+function PetWardMeasure({ actorId }: { actorId: string }) {
+    const ref = useRef<THREE.Group>(null);
+    useFrame(() => { if (ref.current?.parent) measurePetWard(actorId, ref.current.parent); });
+    useEffect(() => {
+        const cast = ref.current?.parent;
+        return () => { if (cast) releasePetWard(actorId, cast); };
+    }, [actorId]);
+    return <group ref={ref} />;
+}
+
 function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, introActive, journeyArrival, onArrival, beatRef, fxRef, posRef, radii, benchedRef, restingTargetId, popups, highlight, targetable, quality, reduced, wildBinding, onPick, onHover }: {
     info: FighterSlotInfo;
     displayHp: number;
@@ -1254,6 +1266,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
     const guardMat = useRef<THREE.MeshBasicMaterial>(null);
     const reticle = useRef<THREE.Mesh>(null);
     const selRing = useRef<THREE.Mesh>(null);
+    const hitBox = useRef<THREE.Mesh>(null);
     /** Where this fighter currently stands — switches hold a fixed field mark. */
     const standing = useRef<[number, number, number] | null>(null);
     /** Hit-stop-aware presentation clock fed to the skeletal mixer. */
@@ -1471,11 +1484,13 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                 f.motion = frac < 0.88 ? "guard" : "idle";
                 f.moveStyle = baseStyle;
                 f.moveName = ev.moveName;
+                f.moveKind = ev.moveKind;
                 f.attackPace = undefined;
             } else if (ev.moveKind === "rest") {
                 f.motion = frac < 0.88 ? "rest" : "idle";
                 f.moveStyle = baseStyle;
                 f.moveName = ev.moveName;
+                f.moveKind = ev.moveKind;
                 f.attackPace = undefined;
             } else {
                 // The MOVE reshapes the species pose (a crush pounces, a cast
@@ -1491,6 +1506,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                 }
                 f.moveStyle = actionStyle.current.style;
                 f.moveName = ev.moveName;
+                f.moveKind = ev.moveKind;
                 const rhythm = actionRhythm(ev);
                 f.attackPhaseProgress = showdownAttackPhase(frac, rhythm, ev.delivery === "melee");
                 // Attack take pacing and pose windows use the same weight-aware
@@ -1562,6 +1578,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             f.motion = switchMotion.role === "seal" && switchFraction >= .2 && switchFraction < .59 ? "stagger" : "idle";
             f.moveStyle = baseStyle;
             f.moveName = undefined;
+            f.moveKind = undefined;
             f.attackPace = undefined;
             f.casting = switchMotion.role === "seal" && switchFraction < .6;
         } else if (reactionAge >= 0 && reactionAge < 520 && lastHit > 0) {
@@ -1570,12 +1587,14 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             f.impactPower = fx.hitPower.get(info.view.id) ?? 0.55;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
+            f.moveKind = undefined;
             f.attackPace = undefined;
         } else if (dodgeAge >= 0 && dodgeAge < 520 && lastDodge > 0) {
             f.motion = "dodge";
             f.hit = 0;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
+            f.moveKind = undefined;
             f.attackPace = undefined;
         } else if (walking) {
             f.motion = "run";
@@ -1585,6 +1604,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             faceX = walkX; faceZ = walkZ;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
+            f.moveKind = undefined;
             f.attackPace = undefined;
         } else {
             // Idle keeps the species personality alive — the pouncer stalks,
@@ -1594,6 +1614,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             f.hit = 0;
             f.moveStyle = baseStyle;
             f.moveName = undefined;
+            f.moveKind = undefined;
             f.attackPace = undefined;
         }
         // The skeleton folds on impact; the group travels away from its source.
@@ -1666,16 +1687,28 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
             const bob = 1 + Math.sin(now * 0.005) * 0.12;
             reticle.current.scale.setScalar(bob);
         }
+        // The ring, the tap box and the shells were one size for every pet;
+        // they follow the measured body, never smaller than before.
+        const body = petWardFit(info.view.id).body;
         if (selRing.current) {
-            const pulse = 1 + Math.sin(now * 0.006) * 0.05;
+            const pulse = (1 + Math.sin(now * 0.006) * 0.05) * Math.max(1, (body?.reach ?? 0) * 0.8 / 0.95);
             selRing.current.scale.set(pulse, pulse, pulse);
+        }
+        if (hitBox.current && body) {
+            // Capped so a long pet's box cannot reach over a neighbour in a lineup.
+            const tall = Math.max(1, body.top / 2.4), wide = Math.min(1.5, Math.max(1, body.reach * 2 / 2.1));
+            hitBox.current.scale.set(wide, tall, wide);
+            hitBox.current.position.y = 1.05 * tall;
         }
         // Guard bubble: a soft breathing shell while the pet holds Guard.
         if (guardBubble.current && guardMat.current) {
             guardBubble.current.visible = guarding && !ko;
             if (guarding && !ko) {
                 const pulse = 1 + Math.sin(now * 0.006) * 0.03;
-                guardBubble.current.scale.set(pulse, pulse, pulse);
+                // The shell (radius 1.35 about y 1.0) grows to hold the whole pet.
+                const ward = petWardFit(info.view.id);
+                const wide = Math.max(1, ward.radius / 1.35), tall = Math.max(1, (ward.base + ward.height - 1.0) / 1.35);
+                guardBubble.current.scale.set(pulse * wide, pulse * tall, pulse * wide);
                 guardMat.current.opacity = 0.16 + Math.sin(now * 0.006) * 0.04;
             }
         }
@@ -1696,6 +1729,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                 during playback). Attached to the moving group, so it tracks the
                 body through lunges and lineup repositioning. */}
             <mesh
+                ref={hitBox}
                 position={[0, 1.05, 0]}
                 visible={false}
                 onPointerOver={targetable ? (e) => { e.stopPropagation(); onHover(info.view.id); } : undefined}
@@ -1715,6 +1749,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                             their shared scale. */}
                         <group name={petCastModelName(info.view.id)} scale={(modelCalibration?.modelScale ?? 1) * rarityScale}>
                             <PetMouthCalibration model={info.model} />
+                            <PetWardMeasure actorId={info.view.id} />
                             <PetModel3D config={info.model} frame={frame} element={info.view.element} signature={signature} quality={quality} surfaceTreatment={info.surface} />
                             {!ko && info.collarId && <PetCollarAura collarId={info.collarId} timeline={timeline} haloVisible={quality.id !== 'low'} />}
                         </group>
@@ -1758,7 +1793,7 @@ function ShowdownFighter({ info, displayHp, ko, guarding, statuses, victorious, 
                 <meshBasicMaterial ref={guardMat} color="#8ecdf7" {...TRANSPARENT_UNLIT_PROPS} opacity={0.16} depthWrite={false} />
             </mesh>
             {/* Persistent painted status auras: burning pets burn, frozen pets frost. */}
-            {!ko && <StatusAuraFx statuses={statuses} />}
+            {!ko && <StatusAuraFx statuses={statuses} actorId={info.view.id} />}
             {highlight !== "none" && (
                 <mesh ref={selRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
                     <ringGeometry args={[0.95, 1.12, 32]} />
@@ -2675,14 +2710,14 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
         effectTimers.schedule(() => setSetPieces((list) => list.filter((s) => s.key !== key)), durationMs + 400);
     }, [effectTimers, fxStretch, renderQuality.translucentLayers]);
 
-    const spawnFlipbook = useCallback((petId: string, frames: string, scale: number, durationMs: number, yLift = 1.0, aspect = 1, tint?: string, normalBlend = false) => {
+    const spawnFlipbook = useCallback((petId: string, frames: string, scale: number, durationMs: number, yLift = 1.0, aspect = 1, tint?: string, normalBlend = false, plateOnly = false) => {
         // An empty key means "this action detonates nothing" (Rest).
         if (!frames) return;
         const at = posRef.current.get(petId);
         if (!at) return;
         const key = popupKey.current++;
         setVfx((list) => appendCapped(list, {
-            key, frames, scale, durationMs, aspect, tint, normalBlend,
+            key, frames, scale, durationMs, aspect, tint, normalBlend, plateOnly,
             pos: [at[0], at[1] + yLift, at[2]] as [number, number, number],
             startedAt: performance.now(),
         }, Math.max(6, renderQuality.impactDebris + renderQuality.impactSparks)));
@@ -2957,8 +2992,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                 let anySynergy = false;
                 let bestEffect: "super" | "weak" | null = null;
                 for (const target of event.targets) {
-                    const contactKind = showdownContactEffectKind(event.moveKind, target);
-                    // A hit the shield ate entirely arrives as damage 0, and the
+                    const contactKind = showdownContactEffectKind(event.moveKind, target);                    // A hit the shield ate entirely arrives as damage 0, and the
                     // whole impact block used to be gated on damage > 0 — so the
                     // attacker lunged, and the victim reacted in no way at all.
                     // `applied` excludes deliberate zero-damage casts: a
@@ -3074,6 +3108,20 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                             1,
                             physicalBasic ? "#f0dfc2" : elementVfxTint(event.element),
                         ), (staged ? (event.super ? 840 : 460) : 60) / speed);
+                        // An authored technique owns its contact, but its
+                        // shader burst has no painted body: the element's
+                        // painting blooms underneath it, without the frames.
+                        else later(() => spawnFlipbook(
+                            target.id,
+                            impactFlipbookKey(event.element, event.moveKind, event.super),
+                            burst * 1.25,
+                            (560 + Math.min(1, frac * 2.4) * 320) / speed,
+                            1.0,
+                            1,
+                            elementVfxTint(event.element),
+                            false,
+                            true,
+                        ), 40 / speed);
                         // A heavy or lethal blow gets a second, larger shell over
                         // the first — `explosion` and `bighit` ship in the bundle
                         // and nothing used to spawn them.
@@ -3141,6 +3189,13 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                         if (contactKind && !geometricDefense) {
                             spawnFlipbook(target.id, impactFlipbookKey(event.element, contactKind, false), 1.9, 620 / speed, 1.0, 1, contactKind === "protect" ? "#8ecdf7" : undefined);
                             if (target.guarded && target.applied === "protect") playPetSfx("shield");
+                        } else if (contactKind && geometricDefense && target.applied !== "failed") {
+                            // The geometric ward keeps its own shape; the
+                            // painted ward glows in the element's colour behind it.
+                            // Sized like the dome it backs, so a big pet is not cut off.
+                            const ward = petWardFit(target.id), top = ward.base + ward.height;
+                            const grow = Math.max(1, ward.radius / PET_WARD_MIN_RADIUS, top / (PET_WARD_BASE + PET_WARD_MIN_RADIUS));
+                            spawnFlipbook(target.id, "shield", 2.0 * grow, 760 / speed, Math.max(1.0, top * 0.62), 1, elementVfxTint(event.element), false, true);
                         }
                         if (event.moveKind === "weather" && target.applied === "weather") {
                             setWeatherPreview({ element: event.element });
@@ -3176,6 +3231,7 @@ function PetShowdownBattleView({ initialState, resumed = false, playerPets, shar
                                     startedAt: performance.now(),
                                     durationMs: 1000 / speed,
                                     reducedMotion,
+                                    ward: petWardFit(target.id),
                                 }, Math.max(2, renderQuality.translucentLayers * 2)));
                                 effectTimers.schedule(() => setKindFx((list) => list.filter((k) => k.key !== kKey)), 1400 / speed);
                             }

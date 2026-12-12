@@ -17,8 +17,9 @@ async function modelMetadata(path) {
 test('Raijin distant battle model carries the same complete action bank', async () => {
     const source = await modelMetadata('../public/pet-models/showdown-v2/starter-lightning-l.glb');
     const distant = await modelMetadata('../public/pet-models/warfront-lod/showdown-v2/starter-lightning-l.glb');
-    assert.deepEqual(source.animations.map(clip => clip.name), REQUIRED_CLIPS);
-    assert.deepEqual(distant.animations.map(clip => clip.name), REQUIRED_CLIPS);
+    // Move takes (author-pet-technique-takes.mjs) follow the reviewed bank.
+    assert.deepEqual(source.animations.map(clip => clip.name), [...REQUIRED_CLIPS, ...(source.extras?.techniqueTakes ?? [])]);
+    assert.deepEqual(distant.animations.map(clip => clip.name), [...REQUIRED_CLIPS, ...(distant.extras?.techniqueTakes ?? [])]);
     assert.equal(distant.extras?.showdownAnimationIdentity?.fingerprint, source.extras?.showdownAnimationIdentity?.fingerprint);
     assert.equal(distant.skins?.[0]?.joints?.length, 21);
 });
@@ -102,7 +103,8 @@ test('Raijin source and showcase retain the reviewed sculpt and certified seamle
 
 test('Raijin muzzle stays cohesive through every production animation', async () => {
     const model = await loadHound(true);
-    assert.deepEqual(model.animations.map(clip => clip.name).sort(), [...REQUIRED_CLIPS].sort());
+    // Every production clip, the move takes included, keeps the muzzle cohesive.
+    assert.deepEqual(model.animations.map(clip => clip.name).sort(), [...REQUIRED_CLIPS, ...(model.parser.json.extras?.techniqueTakes ?? [])].sort());
     const surface = model.meshes[0];
     const positions = surface.geometry.attributes.position;
     const bindPoints = Array.from({ length: positions.count }, (_,vertex) => surface.getVertexPosition(vertex, new THREE.Vector3()));

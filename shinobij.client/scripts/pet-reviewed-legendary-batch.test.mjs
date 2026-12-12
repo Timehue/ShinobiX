@@ -10,6 +10,7 @@ import {loadPetDeformationProbe,snapshotPetPose,petClipSampleTimes} from './lib/
 import {petFaceGeometryFingerprint} from './lib/pet-face-geometry-fingerprint.mjs';
 import {assertReviewedAnimationConservation} from './lib/pet-animation-conservation.mjs';
 import {repairReviewedPetSkull} from './repair-reviewed-pet-skull.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 
 const ids=[...[5,6,7,8,9,10,11,12,14,16,18,19,20,21,22,25].map(n=>'legendary-'+n),'standard-0'];
 const annotations=JSON.parse(await readFile(new URL('./pet-independent-face-landmarks.json',import.meta.url))).pets;
@@ -32,9 +33,9 @@ function sweep(model,annotation){
     mixer.stopAllAction();return {...probe.report(),clips,blends};
 }
 for(const id of ids){
-    for(const stage of ['roster','warfront-lod/roster'])test(`${id} ${stage}: frozen complete-face coverage survives all 13 takes and 468 blends`,async()=>{
+    for(const stage of ['roster','warfront-lod/roster'])test(`${id} ${stage}: frozen complete-face coverage survives every take and blend`,async()=>{
         const m=await loadPetDeformationProbe(new URL(`../public/pet-models/${stage}/${id}.glb`,import.meta.url));
-        try{const result=sweep(m,annotations[id]);assert.equal(result.clips,13);assert.equal(result.blends,468);assert.equal(result.failed,false,JSON.stringify(result));}
+        try{const result=sweep(m,annotations[id]);const clips=13+(m.json.extras?.techniqueTakes?.length??0);assert.equal(result.clips,clips);assert.equal(result.blends,clips*(clips-1)*3);assert.equal(result.failed,false,JSON.stringify(result));}
         finally{m.meshes.forEach(mesh=>mesh.geometry.dispose());}
     });
     if(!repairs[id])continue;
@@ -48,7 +49,8 @@ for(const id of ids){
         try{
             const destination=join(dir,'face.glb');await repairReviewedPetSkull(id,fileURLToPath(original(id)),destination,repairs[id]);
             const expected=intermediate[id]?new URL(`./fixtures/${intermediate[id]}/${id}.glb`,import.meta.url):new URL(`../public/pet-models/roster/${id}.glb`,import.meta.url);
-            assert.deepEqual(await readFile(destination),await readFile(expected));
+            // The shipped file carries the move takes after the reviewed bank.
+            assert.deepEqual(await readFile(destination),stripTechniqueTakes(await readFile(expected)));
             before=await loadPetDeformationProbe(original(id));after=await loadPetDeformationProbe(destination);
             assert.equal(petFaceGeometryFingerprint(after),petFaceGeometryFingerprint(before));assert.deepEqual(after.json.nodes,before.json.nodes);assertReviewedAnimationConservation(before,after,repairs[id].animationClearance);
         }finally{for(const m of [before,after])m?.meshes.forEach(mesh=>mesh.geometry.dispose());await rm(dir,{recursive:true,force:true});}

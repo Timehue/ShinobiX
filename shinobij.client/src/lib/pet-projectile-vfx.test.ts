@@ -82,7 +82,7 @@ test("charged (signature/crit) is the bigger, longer-tailed specialty tier", () 
     assert.ok(big.size > base.size && big.tail > base.tail);
 });
 
-test("core elements (and natures) get the real painted sprite; support/neutral do not", () => {
+test("core elements, natures and neutral get the real painted sprite; support does not", () => {
     assert.equal(projectileVisual({ element: "Fire" }).spriteKey, "fire");
     assert.equal(projectileVisual({ element: "Water" }).spriteKey, "water");
     assert.equal(projectileVisual({ element: "Wind" }).spriteKey, "wind");
@@ -93,11 +93,13 @@ test("core elements (and natures) get the real painted sprite; support/neutral d
     assert.equal(projectileVisual({ element: "Iron" }).spriteKey, "earth");
     // Role keeps the element sprite (delivery changes, not identity).
     assert.equal(projectileVisual({ element: "Fire", role: "assassin" }).spriteKey, "fire");
-    // Support shots and neutral/no-sprite natures stay procedural (no sprite).
+    // Support shots stay procedural (no sprite).
     assert.equal(projectileVisual({ element: "Fire", kind: "heal" }).spriteKey, undefined);
     assert.equal(projectileVisual({ element: "Fire", support: true }).spriteKey, undefined);
-    assert.equal(projectileVisual({ element: "Shadow" }).spriteKey, undefined);
-    assert.equal(projectileVisual({ element: "None" }).spriteKey, undefined);
+    // Shadow, Blood and neutral have their own painted heads now.
+    assert.equal(projectileVisual({ element: "Shadow" }).spriteKey, "shadow");
+    assert.equal(projectileVisual({ element: "Blood" }).spriteKey, "blood");
+    assert.equal(projectileVisual({ element: "None" }).spriteKey, "none");
 });
 
 test("crush reads heavier than a basic hit of the same element", () => {

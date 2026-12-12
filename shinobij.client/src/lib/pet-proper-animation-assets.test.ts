@@ -14,6 +14,7 @@ import {
 } from "./pet-proper-animation-assets.ts";
 import { PET_SHOWDOWN_ANIMATION_ASSET_REVISION } from "./pet-showdown-animation-assets.ts";
 import { petCombatModel } from "./pet-3d-models.ts";
+import { PET_TECHNIQUE_TAKES } from "./pet-technique-pose.ts";
 
 const CORE_CLIPS = [
     "idle", "idle_2", "walk", "gallop", "gallop_jump", "attack", "idle_hitreact1", "death",
@@ -21,6 +22,14 @@ const CORE_CLIPS = [
 const IDENTITY_CLIPS = [
     ...CORE_CLIPS, "entrance", "cast", "guard", "rest", "victory",
 ];
+// Move takes (scripts/author-pet-technique-takes.mjs) ride after the identity
+// bank as one complete set; the bank itself is checked clip for clip.
+function clipContract(json: { extras?: { techniqueTakes?: string[] } }): string[] {
+    const takes = json.extras?.techniqueTakes ?? [];
+    if (takes.length) assert.deepEqual(takes, [...PET_TECHNIQUE_TAKES]);
+    return [...IDENTITY_CLIPS, ...takes];
+}
+const TAKE_NAMES = new Set<string>(PET_TECHNIQUE_TAKES);
 const catalog = [
     ...rawPetPool,
     ...STARTER_PETS.map((option) => option.pet),
@@ -111,7 +120,7 @@ test("all 161 production pets have complete proper skeletal animation banks", ()
         }
         assert.deepEqual(
             json.animations?.map((animation: { name: string }) => animation.name),
-            IDENTITY_CLIPS,
+            clipContract(json),
             `${pet.id}: incomplete clip set`,
         );
 
@@ -145,6 +154,7 @@ test("all 161 production pets have complete proper skeletal animation banks", ()
         }
 
         for (const [index, animation] of json.animations.entries()) {
+            if (TAKE_NAMES.has(animation.name)) continue;
             assert.ok(animation.channels.length >= 4, `${pet.id}/${animation.name}: take is too sparse`);
             const originalCount = json.extras.performanceRefinement?.sourceBoundary.channels[index] ?? animation.channels.length;
             assert.ok(originalCount <= (pet.id === "starter-lightning-l" || distinctPebble ? 16 : pet.id === "mythic-15" ? 13 : 9), `${pet.id}/${animation.name}: original body take became generic`);
@@ -276,7 +286,7 @@ test("all 161 catalog identities resolve to a versioned runtime GLB with the ful
         const json = parseGlb(path);
         assert.deepEqual(
             json.animations?.map((animation: { name: string }) => animation.name),
-            IDENTITY_CLIPS,
+            clipContract(json),
             `${pet.id}: resolved runtime GLB has an incomplete state contract`,
         );
     }
@@ -287,7 +297,7 @@ test("Celestial Lion has the full pet animation bank and animated wings in every
     assert.equal(pet?.name, "Celestial Lion");
     assert.equal(pet?.element, "Wind");
     const json = parseGlb(resolve(import.meta.dirname, "../../public/pet-models/roster/mythic-15.glb"));
-    assert.deepEqual(json.animations.map((animation: { name: string }) => animation.name), IDENTITY_CLIPS);
+    assert.deepEqual(json.animations.map((animation: { name: string }) => animation.name), clipContract(json));
     assert.equal(json.extras.properAnimationIdentity.key, "mythic-15:celestial lion");
     assert.equal(json.extras.properAnimationIdentity.motif, "feather");
     const wingRoots = ["angel_wing_upper.L", "angel_wing_mid.L", "angel_wing_upper.R", "angel_wing_mid.R"];

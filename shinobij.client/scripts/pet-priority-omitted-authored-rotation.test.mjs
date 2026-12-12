@@ -23,7 +23,7 @@ for(const row of cases)for(const stage of ['source','battle'])test(`${row.id} ${
   const before=await loadPetDeformationProbe(path),after=await loadPetDeformationProbe(out),original=await loadPetDeformationProbe(fixture(row.original)),annotation=JSON.parse(await readFile(fixture(`pet-omitted-limb-performances/${row.id}-visible-paws.json`))),regions=freezeVisibleSoleRegions(original,annotation),selection=selectVisibleSoleRegions(after,regions,{original,stage});
   assert.deepEqual(after.json.nodes,before.json.nodes);
   const shipping=await loadPetDeformationProbe(new URL(`../public/pet-models/${stage==='battle'?'warfront-lod/':''}${row.id.startsWith('starter')?'':'roster/'}${row.id}.glb`,import.meta.url)),shippingSelection=selectVisibleSoleRegions(shipping,regions,{original,stage});
-  if(stage==='source')assert.equal(shipping.sha256,row.sourceGolden);
+  if(stage==='source')assert.equal(shipping.coreSha256,row.sourceGolden);
   for(const clip of after.animations){const actual=shipping.animations.find(c=>c.name===clip.name);assert.equal(actual.tracks.length,clip.tracks.length);for(const t of clip.tracks){const u=actual.tracks.find(u=>u.name===t.name);assert.ok(u);assert.deepEqual(u.times,t.times);assert.deepEqual(u.values,t.values);assert.equal(u.getInterpolation(),t.getInterpolation());}}
   for(const name of Object.keys(before.meshes[0].geometry.attributes))assert.deepEqual(after.meshes[0].geometry.attributes[name].array,before.meshes[0].geometry.attributes[name].array);
   before.meshes[0].skeleton.boneInverses.forEach((m,i)=>assert.deepEqual(after.meshes[0].skeleton.boneInverses[i].toArray(),m.toArray()));

@@ -81,18 +81,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "BAAFA7FFC02CC332369122F64A0205679263C71A3004214864594252A87E29F3",
+      "sha256": "7A9D34BC4193E079FF7967093CE299B8A9F5EC9F706C770098EC0DEA48255D4E",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 611336,
+        "bytes": 639568,
         "triangles": 40000,
         "vertices": 26107,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -113,7 +113,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -264,18 +270,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9B6AA18CDDBEEEDE40E785E339BE1C4C30B0B8C3AB84CCA211D95947A93F7FCE",
+      "sha256": "98A917DDC29653BE9968DF99A1B249873A9C6E65447B78FF524D76DCEECC717B",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 606708,
+        "bytes": 3086920,
         "triangles": 40000,
         "vertices": 25337,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -296,7 +302,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -425,18 +437,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "109CC8C38508D744CE5BF2DBF181E70D11F6B2A545B799DD4AC23F0F1F51131D",
+      "sha256": "CF854AA4493D91F486181BBD289C61813E60AFF6D1FE9F2F1EA254BEEFE9DA13",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 1147764,
+        "bytes": 1169352,
         "triangles": 40000,
         "vertices": 25624,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -457,7 +469,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -586,18 +604,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "56167F114C6650325944DE89162F2F899466A77BDEFDF118C84588A7F57788B6",
+      "sha256": "0A109A02B6CEF5855622DD1B38769CDC5BE56188B6BD12FAC951103A7641C432",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 1186872,
+        "bytes": 1219548,
         "triangles": 40000,
         "vertices": 26336,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -618,7 +636,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -747,18 +771,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "A1B39600032B987FF551F6F7B0A7250FE5D99CE0B6C3457E3129C0B37AB770A4",
+      "sha256": "8F8D9BAE708733CC6B542006956388CBF20E225D7A7B0B954778E8BCA4F87454",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 541712,
+        "bytes": 563260,
         "triangles": 40000,
         "vertices": 25231,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -779,7 +803,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -908,18 +938,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "EBE7F3606AB0D81AD1F3AE2A7B35D2AA9CC3342E03FB892F7FED71BBE37B9916",
+      "sha256": "E58646A84540C78BCE481866ABE08170D7F5688180137E180AAB8AAC3D2ECD34",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 594912,
+        "bytes": 843280,
         "triangles": 40000,
         "vertices": 26076,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -940,7 +970,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -1073,18 +1109,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "3687BFCE5CEDBB5FC52027DCF4308D7A28DDE9B9B8D6CBB8F082346609E5EADD",
+      "sha256": "D5CC45AFAAE037516ACDFED8E413DC59C8D50553C811DD71BB129EBEBB51EDC1",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 709320,
+        "bytes": 730868,
         "triangles": 40000,
         "vertices": 25801,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -1105,7 +1141,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -1329,18 +1371,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E8A46BCD978FF5DDE961F5AE2BE0FAADE27FA003DFCD02A46BAE45FB6264B8DA",
+      "sha256": "2562F6CC3A5174CE6B785A3CFDCA0E8B4364BCE3FEC1CECC66405587FEDDCDEC",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 587588,
+        "bytes": 609132,
         "triangles": 40000,
         "vertices": 25407,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -1361,7 +1403,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -1489,18 +1537,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6A7661E9BC64E93CAAC543B8C186E496A6BB78CA364D1D9E8CE1E85862FE8653",
+      "sha256": "4A806808F63EA08B21135A14C2E9EFF369C117A1DE4B97E90E3BAE07CDF8460E",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 653840,
+        "bytes": 675384,
         "triangles": 40000,
         "vertices": 27593,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -1521,7 +1569,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -1672,18 +1726,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "83DD07C44B4A85FC8F29A5A42351CB8C347673D29F135BB38C3A94A0F9428495",
+      "sha256": "7C8DDB3E820FABC1CF8F511CC6E3804B6B29AB93E424E060B77FC04490C22E1B",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 732808,
+        "bytes": 765536,
         "triangles": 40000,
         "vertices": 26381,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -1704,7 +1758,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -1801,18 +1861,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "CCD77ADDBD652E15834C5BA2BCCAAB4C9F7B3D20B9E8079E1D47A76C35D335E8",
+      "sha256": "7F39FE674B17418AB344D04994E6A83E78BAA780EBD5925F2E8A468AD100555F",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 594348,
+        "bytes": 623800,
         "triangles": 40000,
         "vertices": 24801,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -1833,7 +1893,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -1984,18 +2050,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "14B4D83EA9A72B96FB5A9420FBF937C121E743ECDF5A079E1E41F81795004739",
+      "sha256": "2BFDD017DDC65C8F71E8FDE3598A07E765EE9C86A6559C3C50EF27917A27C2F4",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 591932,
+        "bytes": 613476,
         "triangles": 40000,
         "vertices": 25702,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2016,7 +2082,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -2166,18 +2238,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6C8D1DA368A388F25B25A2F87B93E275853300A44BC5D443D7249AA2991C5578",
+      "sha256": "48D15E583B63E606A4E68942E0AA94491C70E2586D4A56366E82C43461EE8D24",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 691692,
+        "bytes": 718112,
         "triangles": 40000,
         "vertices": 25917,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2198,7 +2270,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -2330,18 +2408,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5F3B7677D80B6EF3DD0B1736B4209A9F9D489622380658B2622924DEEB73F850",
+      "sha256": "4CDE01F7707856593A0C107746EDC4369A46BE50DE754ED9D56FA84AB8EF293D",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 581672,
+        "bytes": 614296,
         "triangles": 40000,
         "vertices": 28130,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2362,7 +2440,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -2502,18 +2586,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "AB43D66D55404A9DCBEE9ABF6693522D84C987D85F2177002DE42CE6F9C8A03A",
+      "sha256": "3A9F768CFAB7DB26FB118134AB16D794BB62863475E32ED3B33D5F2738EFB9B5",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 1271908,
+        "bytes": 1293492,
         "triangles": 40000,
         "vertices": 26640,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2534,7 +2618,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -2711,18 +2801,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "034D198AFBA03BEE6B8B6CECBAA88C5F9DA39FB190C38C95443123BC12695549",
+      "sha256": "28DE03C91FBF0C2F5414E7958E9CEF3CA60D477120C99E919D1FC86B2EAE195F",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 561596,
+        "bytes": 589828,
         "triangles": 40000,
         "vertices": 24189,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2743,7 +2833,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -2894,18 +2990,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "51165945D7192F3654F8E7B1A5C3819233B024DEE0D949DF5C63B3E37991C769",
+      "sha256": "4E18ABCA11D2A6338495DC23F61285B9BF06210D642408D2A546877C716D778D",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 634176,
+        "bytes": 666804,
         "triangles": 40000,
         "vertices": 26500,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -2926,7 +3022,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -3086,18 +3188,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "236B6B4A0C05D7C62A06EC6317DEE7A2EA8522CD0B534BA2A2E083C8F3573084",
+      "sha256": "D5305039EEC4A6E782874C1BD8BFD1012DEEC63B71143EC47D0FD6A3CDAFE5B0",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 547704,
+        "bytes": 577772,
         "triangles": 40000,
         "vertices": 26286,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -3118,7 +3220,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -3297,18 +3405,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9D42F13E2936D827F73A630A13531B617701C0247ACB486FBA62F7809519EA0F",
+      "sha256": "C1BE111F9A5AE2ACC9CFFC3DF159CF0BD69803654DC70CB826450158F29CF890",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 601704,
+        "bytes": 623248,
         "triangles": 40000,
         "vertices": 25032,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -3329,7 +3437,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -3457,18 +3571,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "E75828A50E15FD599EC5198D2CB8CA5ACF46C6F0A3C42EFCAFAECE5B22675537",
+      "sha256": "31CCFB9CE25637B26EF32241DDABE2F01BA67A492987EF923827CA8CF0FA0AC1",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 571332,
+        "bytes": 592880,
         "triangles": 40000,
         "vertices": 24939,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -3489,7 +3603,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -3653,18 +3773,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "562EA00A6EF177BE8FCE3CF447CFBA0C360219916EE1FF944F7283563406BBD6",
+      "sha256": "65C758D3474047522D80A14585B6BE92B59CE9CEEE4D1517297C1F9E9A0F3671",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 745704,
+        "bytes": 773936,
         "triangles": 40000,
         "vertices": 29008,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -3685,7 +3805,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -3850,18 +3976,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "B16F46C23ED57A70CDA94A4B392532182A01902588D3981691CA2C5C9A8CAFD7",
+      "sha256": "1DEC32AFAD8C21E298E24CD98CEF2CEBE4B7BFCFBAF25B20121CD546363F2BA0",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 609372,
+        "bytes": 630912,
         "triangles": 40000,
         "vertices": 25136,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -3882,7 +4008,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4011,18 +4143,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "282036B6C262C9BA1B774BB5EA3BDE4F5DFF6BC309E027180DF69B653F7881F9",
+      "sha256": "1D387A36C3F582A0BC504845D1C6D58A2474223CCF2F2D12272CE7D7C6942553",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 561088,
+        "bytes": 582632,
         "triangles": 40000,
         "vertices": 26225,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4043,7 +4175,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4172,18 +4310,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "D2365907AA0A355A7C4F2DDDAF44423DB1247DAA2021694B16D975A15968308B",
+      "sha256": "BB2B4513B41E72BA665A42FDFCBF56444774402E7C1B12DC64DAD1582B352DFF",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 537300,
+        "bytes": 558844,
         "triangles": 40000,
         "vertices": 24699,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4204,7 +4342,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4341,18 +4485,18 @@
       "provider": "fal-ai/hunyuan3d/v2 single-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.92,
-      "sha256": "B5A7EF16B1A3C16FE87D6424B88CEA058440E34928B21F2712901779F10D1B69",
+      "sha256": "262755747FEC7972B576A1F2A3EFB174A62DD515784E4235D92D85B6018C8186",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 558192,
+        "bytes": 586424,
         "triangles": 40000,
         "vertices": 24656,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4373,7 +4517,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4502,18 +4652,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "A23BAF23FC2B50B335BB8CE4BE058AEB97581E3468E8214D3942D49E436D6894",
+      "sha256": "383DB28D9BB2D307F317EC3ED5F24D43318D9B93D027D80EE7DA94AC258B063B",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 601396,
+        "bytes": 622940,
         "triangles": 40000,
         "vertices": 27028,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4534,7 +4684,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4663,18 +4819,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "56CF3EF7F579A903458683150E9BD9D54FCE2252472B5AF5F7E6A1417EDE0B62",
+      "sha256": "D87B755BE21D40B280C25197DCEF51D001F2E287FFAE40CB8D0FD39B1F588C9A",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 662248,
+        "bytes": 691820,
         "triangles": 40000,
         "vertices": 27610,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4695,7 +4851,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -4839,18 +5001,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "0764B0E1D27638C188F4D4A81B5D72D6136F76E6BD95A9589E3DFBF36A089BDE",
+      "sha256": "48BC3057565E71DF1FADB6A00584591403A38718F6437F8BCDEC161AA2268503",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 617656,
+        "bytes": 639200,
         "triangles": 40000,
         "vertices": 25292,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -4871,7 +5033,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5006,18 +5174,18 @@
       "provider": "fal-ai/hunyuan3d/v2 single-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "7E6823CDC169326A8D13BD007882B9776DBC44E28F7985623CC3ACC4697E47E3",
+      "sha256": "DF5F4BA36CFF0D024E614531A0EEE99DB77BD4CDA988D40961532E14F6DE6061",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 575188,
+        "bytes": 603424,
         "triangles": 40000,
         "vertices": 24904,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5038,7 +5206,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5166,18 +5340,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6686CE65D4A3849EF7D318D6657605754EBEA9A562C6A7588FBEABE923D70D05",
+      "sha256": "90CA3A456209C390B9449AD203E8C0B26545EF43CF4C369328043C3CC6B071DD",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 572384,
+        "bytes": 593928,
         "triangles": 40000,
         "vertices": 24579,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5198,7 +5372,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5327,18 +5507,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "8503906FC7D12678FDE5B66619B391A3A8D674C347449D7C5A9A75DB07FC3AB7",
+      "sha256": "A576094C9A758EA0A6BBFB6E71D58B2D46653CBAAE05CE61DF7672EB39E88318",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 649428,
+        "bytes": 678896,
         "triangles": 40000,
         "vertices": 24522,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5359,7 +5539,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5487,18 +5673,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "4AC0FC7775EFF0738088702DB532E950CAB528A318BFB8B05D75BEE6C0D058DD",
+      "sha256": "9C50F52B62334890DBB9B51DA7E2BB10E7F3F2E4DA3A17111AA72EE122CEDEA4",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 532820,
+        "bytes": 562268,
         "triangles": 40000,
         "vertices": 24907,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5519,7 +5705,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5647,18 +5839,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "A5159F616B9605D87AFBA57F02347D6B706F96DB5AF71329862B9811E7FEC8AA",
+      "sha256": "071964A51FA43F8BFD62F6ED933F6C73012A36AE21AF1462EC53B836D512321D",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 619264,
+        "bytes": 651884,
         "triangles": 40000,
         "vertices": 28205,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5679,7 +5871,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5828,18 +6026,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "5A25C89B465E4B7C8A010D2BC9A289F1B89FA45E86F3351E16682EC040CFB27C",
+      "sha256": "3830AA03D3085519D3FFB6224FEE111B52E2DCE610216A111FBBF648AAB27D05",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 516188,
+        "bytes": 545640,
         "triangles": 40000,
         "vertices": 25019,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -5860,7 +6058,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -5993,18 +6197,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "BC72683D295861D9108BFB8D83B4B1A6026D8A0C73FFAE50DD0E1479D7BB1481",
+      "sha256": "0BB1DA56DF67A67CE7880EA1AB45936E3D41E3D584D2330E2EE2A02E89B7D194",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 751152,
+        "bytes": 783880,
         "triangles": 40000,
         "vertices": 25092,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6025,7 +6229,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -6124,18 +6334,18 @@
       "provider": "fal-ai/hunyuan3d/v2 single-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "5174CECD7803213D1F0C769E86EB765182D3A126629F8F02631075554D0D1469",
+      "sha256": "ACD8E330D9D46928E4F17D9D037F2A3C50A60AB69D76DF1B7098EA3488CC8ACE",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 717912,
+        "bytes": 750640,
         "triangles": 40000,
         "vertices": 25119,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6156,7 +6366,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -6257,18 +6473,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "2C9DA8C70216570EFC15E623CF1D65EEC69E3453C5E03DCE55C009169254B3AD",
+      "sha256": "C6D1F003B50DFD95E25D0CA78E9CC6BB03884995044828AD8515247304D30232",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 631592,
+        "bytes": 664320,
         "triangles": 40000,
         "vertices": 24196,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6289,7 +6505,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -6387,18 +6609,18 @@
       "provider": "fal-ai/hunyuan3d/v2 single-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "4734095C9C9E07D5C327D553CFBC6FB6B61C56D3C84BD1DCB7C1316728D7D7FF",
+      "sha256": "2624905F88E5B0F488588E53B4A594BACA241C84A9535C421D7FC355A3869971",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 561704,
+        "bytes": 594328,
         "triangles": 40000,
         "vertices": 25508,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6419,7 +6641,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -6587,18 +6815,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "BF17A7361F888BF943B1682E97D977150AB1F355AAEB68BBAE35E1A14E9E04EF",
+      "sha256": "A142CB40788D46962058958A2EB096160060451C163D57EC1F9D24B26D2587DB",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 522168,
+        "bytes": 554792,
         "triangles": 40000,
         "vertices": 26394,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6619,7 +6847,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -6801,18 +7035,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "0F282A23EBD75B4A14932DD078A6707951CF9E1F4237DE18DA12C2F2C1648F1E",
+      "sha256": "185F5E26EED5298C6C8C79B48BCD39A1015CE9A56C75195E9AAF5FCCA67CCB61",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 601276,
+        "bytes": 622820,
         "triangles": 40000,
         "vertices": 25841,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -6833,7 +7067,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -6997,18 +7237,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "84D61CD8C9DC415B57EDC25BF1060797CAB1E5FCFD37E13C8516F15811BFDD1C",
+      "sha256": "ADF51D66B77F2A7BA1783FEFF5470005B9B7F0BB2C23E82D6B5DF7FF8EC5EC64",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 576888,
+        "bytes": 598436,
         "triangles": 40000,
         "vertices": 24930,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -7029,7 +7269,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -7194,18 +7440,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E9DBFF6F68558E37137DE3B614A452CF3C144CF6DCD73951407E2A89B382AB09",
+      "sha256": "D5693704CD7BC1F610995CC66FD6836F5CD4A10A8E53640504DB6A4D3A2088EA",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 567144,
+        "bytes": 588688,
         "triangles": 40000,
         "vertices": 25322,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -7226,7 +7472,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -7409,18 +7661,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "90EFF515D44A535F5654480E03891ACE66F61773F76CFF74CCE02F549E386D7C",
+      "sha256": "F1AC1D0A0EE0F53E0B4EA2D8C33ECABE656F30E48CF0D88F8FBA505D0416F339",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 621392,
+        "bytes": 654016,
         "triangles": 40000,
         "vertices": 27001,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -7441,7 +7693,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -7610,18 +7868,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5CA40B90282E0284454C14BBA5796F0306C6FA974D6F8CE14E602D7F4D912781",
+      "sha256": "4F5D6A1F7BB5C77058E009B9BCA9F5C140A1C04F1F43EC85DDA0F5D429450E0F",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 550924,
+        "bytes": 583552,
         "triangles": 40000,
         "vertices": 24431,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -7642,7 +7900,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -7826,18 +8090,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "C15BBEE64FCC61E983682F5598F09166BDF0156F68BFEA2245F5BE0F5D0606D1",
+      "sha256": "0E713486F5B3356C664A9AA895A617F1AAD9DE6079CC206D08B384872438B7A4",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 553004,
+        "bytes": 581240,
         "triangles": 40000,
         "vertices": 23773,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -7858,7 +8122,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -8022,18 +8292,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "1632E696F813337726A590624DB235B74C5515AE52D4CFCE03FB4D2D278C006E",
+      "sha256": "E28A88E947B2D562BCA1D482AF7CABE17295844DD3B0EFD1571533E9991437F0",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 672796,
+        "bytes": 694344,
         "triangles": 40000,
         "vertices": 29424,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -8054,7 +8324,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -8219,18 +8495,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "BA6EE7361153EF576C5EF04C9EE8DEBC2F169B2EB61E879B146DCEEA06E1C925",
+      "sha256": "0E76B28C5BC67582878A694F467666A305E54F93215E7FA1A920AF12B44DD1EE",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 584912,
+        "bytes": 768664,
         "triangles": 40000,
         "vertices": 23430,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -8251,7 +8527,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -8424,18 +8706,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "22F5353ED724746372CCDCD095FA2652FC2136609995BBAD701A5D361E86249E",
+      "sha256": "AF105B772D88E0CBC79463FBA7CE740301D206B8EF0FF803F8664992E00EA9E8",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 588332,
+        "bytes": 756076,
         "triangles": 40000,
         "vertices": 24855,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -8456,7 +8738,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -8594,18 +8882,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "B0460AEA919ABB8BF18C368A57685C5BA599DDAF942D753A4EFFB2650EB496E7",
+      "sha256": "DE15C8198C677AC9064C821D9B42A0A09A80D31AEA06642E1E086F3DB2482B13",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 601676,
+        "bytes": 970484,
         "triangles": 40000,
         "vertices": 26930,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -8626,7 +8914,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -8760,18 +9054,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6DF0ACE2467866AA31640936C2CB9A309E0DA5AFD31FF443485EE242A9FB8991",
+      "sha256": "1F73542C29761697D26F62958724A02352C4F55D0F198BA0C797188F1D3C5C31",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 601060,
+        "bytes": 763368,
         "triangles": 40000,
         "vertices": 26267,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -8792,7 +9086,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -9064,18 +9364,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "3A8BAE0196B78E06C35884E98493AB6353D838EFB48F04131179ED84EE34FB7F",
+      "sha256": "D6FE0E660EB1A9AD930007A3C795EA9234B7F433CBD27F01427CD375EF39D183",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 533612,
+        "bytes": 555156,
         "triangles": 40000,
         "vertices": 25108,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9096,7 +9396,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -9225,18 +9531,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "BB79C492E29C5DCF4EC9C3FF97FE04AB6DA60A55F4727D07A0139D20D28F75C8",
+      "sha256": "4CDF596E8A66BF626AE989B2F5EAA2318285DE8A657EA391C1BA764D9DC920E5",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 942072,
+        "bytes": 974792,
         "triangles": 40000,
         "vertices": 27058,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9257,7 +9563,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -9354,18 +9666,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "DE73FDF2A8C038C6AAD54E6C99FB6FDACB7849D6FC25D73469F3D6CC5E7EB347",
+      "sha256": "2ABA3B06C823A36DAF858A985BB35CEE7105B4F804FE9623613F9DCAABB0C12F",
       "validation": {
         "ok": true,
         "reason": null,
-        "bytes": 526048,
+        "bytes": 547592,
         "triangles": 40000,
         "vertices": 25115,
         "materials": 1,
         "textures": 1,
         "images": 1,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9386,7 +9698,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -9446,7 +9764,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "822922EBB6A96378205D2ECC96FFD4B5D08356DD76DD19BEC0EDA7B4AE19D718",
+      "sha256": "26F442EF67368023B10498538294D7093EF656802FDA15E5E0B0551501600019",
       "visualReview": {
         "passed": true,
         "reason": "Ironback Turtle is a complete upright green anime turtle with rigid charcoal iron shell, cream plastron, red scarf, dark guards, paired limbs and short tail."
@@ -9496,11 +9814,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 579292,
+        "bytes": 773596,
         "triangles": 40000,
         "vertices": 24637,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9521,7 +9839,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -9630,7 +9954,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "99576C778214596FD055148B3CE0CB26EF2F5F112F521B3FE0A5C60D3232BB2B",
+      "sha256": "78E1FD2AF0DFBCC2E4570E967563AFB3C004767D65203364419CF744EE6B54A9",
       "visualReview": {
         "passed": true,
         "reason": "The user-requested remake has a lean golden serpent-drake torso, original S-neck/head/headwrap and cream ventral plates, four connected clawed limbs, and one tapered rearward tail without the coil. Two independent visual reviews cover all thirteen source and battle clips, medium/low runtime transitions, nine companion techniques, and all sixteen atlas cells."
@@ -9681,11 +10005,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 4981176,
+        "bytes": 5010680,
         "triangles": 34726,
         "vertices": 21582,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9706,7 +10030,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -9778,7 +10108,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "CA345FAB1F674D1CCA7E92628AEC8B154ED276E58DF2F0CC0BFB9E6986F9B09A",
+      "sha256": "5323D13F6F03F42B80AED5137C60638AD2C673AF6F410C1509EB725AB464C356",
       "visualReview": {
         "passed": true,
         "reason": "Ashwing Raven is one complete charcoal and midnight-blue raven with ember eyes, natural paired wings, black talons, pointed tail and attached headwrap; the source duplicate head is absent."
@@ -9828,11 +10158,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 715812,
+        "bytes": 748540,
         "triangles": 40000,
         "vertices": 27096,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9853,7 +10183,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -9881,7 +10217,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "EE1BA3AEFBC3BFC724B171F5491AE637F2C6DFC3BEF3B54F62F5D7FBCD1F121C",
+      "sha256": "F3448A738798C3E134928F274036F7CD94C289F1CCD0224372EDCC80806DD821",
       "visualReview": {
         "passed": true,
         "reason": "Azure Toad reconstructs the fragmented sprite as one complete cyan anime amphibian with gold eyes, navy vest, silver forehead plate, webbed hands and two connected frog legs."
@@ -9931,11 +10267,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 579988,
+        "bytes": 755408,
         "triangles": 40000,
         "vertices": 24782,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -9956,7 +10292,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10060,7 +10402,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "954D6063ADC9FD3D930E50BCB61C79F6915B2DBE7E88D930A461F3ADC6AE1742",
+      "sha256": "EAEA22125A71A8C9C5D56EACD883977F17E4E83AF27D9DDD2085EDCB4B95668A",
       "visualReview": {
         "passed": true,
         "reason": "Bristle Boar is a muscular four-legged russet anime boar with spiky gold mane, paired ivory tusks, pink snout, teal harness, dark hooves and one thin tufted tail."
@@ -10110,11 +10452,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 673188,
+        "bytes": 1414860,
         "triangles": 40000,
         "vertices": 27553,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10135,7 +10477,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10274,7 +10622,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "D75DA1A355E7F7D67F823F69A57DBA24C2D4EDF8AB619E4B1AB79356329C8303",
+      "sha256": "FB7C982D1AA1A488CA80B4DCED8323CF979E931DE8542A960EA28710F25B3B00",
       "visualReview": {
         "passed": true,
         "reason": "Silver Owl is a complete gray horned anime owl with gold eyes, paired wings and talons, dark scarf and rigid attached back sword; source transparency holes and floating scarf are removed."
@@ -10324,11 +10672,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 730644,
+        "bytes": 763368,
         "triangles": 40000,
         "vertices": 26695,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10349,7 +10697,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -10377,7 +10731,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E70572C105DE027280A9DAF795AA12A9D3D92604258C7817E4C5EE1390BE7011",
+      "sha256": "E7811D93A8C887E88B393BC56AA9E3885D7D5C127DB2BE94F5403B3AEFD3349D",
       "visualReview": {
         "passed": true,
         "reason": "Glass Serpent is a solid game-ready cyan glass-styled serpent-drake with long crest, pale belly, paired arms and legs and one continuous curled tail."
@@ -10427,11 +10781,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 630764,
+        "bytes": 660212,
         "triangles": 40000,
         "vertices": 25832,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10452,7 +10806,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10513,7 +10873,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "1E60128EC3126B5E682D046272C26401D9494ACCCDA78DCCA7956CF3186D329F",
+      "sha256": "7B3B33F0D83C9860DDE6075482E0C1259B1988BCBE558F967F7EBE64931C0CBC",
       "visualReview": {
         "passed": true,
         "reason": "Mist Lynx is a clean pale-blue spotted quadruped with gold eyes, navy scarf, four complete paws and one continuous cloud-curl tail."
@@ -10563,11 +10923,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 564624,
+        "bytes": 592852,
         "triangles": 40000,
         "vertices": 24696,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10588,7 +10948,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10651,7 +11017,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "995BE2445F3232D2CF8D54A5CAC7880F447412767C8B8DA3C2CCE9E501863458",
+      "sha256": "B88154DC42434937B510F4EBA7E5FA165CE0E7414FD000672333FEEF59F69B53",
       "visualReview": {
         "passed": true,
         "reason": "Steel Beetle is a glossy gunmetal anime rhinoceros beetle with exactly six armored legs, paired rigid wing cases, one forked horn and a crimson scarf band."
@@ -10701,11 +11067,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 605252,
+        "bytes": 631672,
         "triangles": 40000,
         "vertices": 25285,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10726,7 +11092,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10789,7 +11161,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "33FD4DD6B48666570A5C30344FBE3E55DFC6AB3A8C2F19C08C84389091BE9205",
+      "sha256": "A017AE547A9C27FC68205E38055612F6230C251527ED30F0B1ACAD61FC79E62A",
       "visualReview": {
         "passed": true,
         "reason": "Pearl Crane is an elegant complete white-and-navy crane with coral beak, violet sash, paired natural wings, two stable long legs and a layered tail."
@@ -10839,11 +11211,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 633812,
+        "bytes": 666436,
         "triangles": 40000,
         "vertices": 28220,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -10864,7 +11236,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -10936,7 +11314,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5DE061171449C3C646C435F920C66E1DCB2FCB31BA86BFB293924408A521A1D4",
+      "sha256": "AA179B64C6266821C7F15600078F4C2D640CCE6B439698C9206808BEDCB7D950",
       "visualReview": {
         "passed": true,
         "reason": "Cinder Weasel is a complete upright orange anime mustelid ninja with cream face and tail tip, sharp eyes, dark headband and scarf, paired limbs and one large coherent curled tail."
@@ -10986,11 +11364,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 584624,
+        "bytes": 606168,
         "triangles": 40000,
         "vertices": 25682,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11011,7 +11389,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -11071,7 +11455,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6DA6A41597804F10D3D8A1B4A1255BF4DD456DAF44DCB3D4ED05B534208E6B5C",
+      "sha256": "4C40627FA2FBB9CC50A1B1E9048136E44C43E2606F79C43E00450206D699456D",
       "visualReview": {
         "passed": true,
         "reason": "Thorn Stag is a complete midnight-blue elemental quadruped with gold eyes, dark mane, four grounded legs, one raised tail and one symmetrical branching antler pair."
@@ -11121,11 +11505,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 575620,
+        "bytes": 603856,
         "triangles": 40000,
         "vertices": 25958,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11146,7 +11530,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -11205,7 +11595,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "AEFE954561CF9DFAA75EB635AE60B8B282D068569203CD70AE98A83D1CF2F065",
+      "sha256": "BB74377AD86BBCB660354F8A5C9593D63CC743C99A79116EC9DE6C122A4CF35C",
       "visualReview": {
         "passed": true,
         "reason": "Stormfin Gull is one complete blue-and-gray anime ninja bird with determined eyes, gold beak and talons, paired layered wings, streamer hood, tail feathers and one rigid sheathed sword."
@@ -11255,11 +11645,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 801880,
+        "bytes": 834608,
         "triangles": 40000,
         "vertices": 25009,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11280,7 +11670,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -11308,7 +11704,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "C02FE42732D50323E69E9D2DDD97E43FDCD48AD05E6D25E0725BA73C2BE4999C",
+      "sha256": "D3C11CE20713559553CC7D11941D0EEA6F1D90393BE2289E48F4695972C80034",
       "visualReview": {
         "passed": true,
         "reason": "Duskwings Bat is a complete charcoal anime bat ninja with huge ears, orange eyes, metal brow plate, two separate arms, two membrane wings, two clawed legs and one tail membrane."
@@ -11358,11 +11754,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 707788,
+        "bytes": 737912,
         "triangles": 40000,
         "vertices": 25239,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11383,7 +11779,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -11410,7 +11812,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "0948CAF8D68E53627D4E49299F25858FD57965E96CECF9C96CB8F05F77C6E0CA",
+      "sha256": "EF45EBE6F99CBA598292CDB9A9F8D1B25CA7B2457878CC337E48E1576E5FDFFC",
       "visualReview": {
         "passed": true,
         "reason": "Mossback Toad is a complete olive spotted anime amphibian with red-lidded eyes, leafy moss crown, teal tunic, navy scarf, webbed hands and feet and one rigid sheathed sword."
@@ -11460,11 +11862,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 657552,
+        "bytes": 679096,
         "triangles": 40000,
         "vertices": 26259,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11485,7 +11887,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -11581,7 +11989,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "47E9E68528D22BEF0DDCC2B7D4B519C22C1536928F65F7091C6A50F21F48F9D3",
+      "sha256": "839E95972087A584EF7D33CCF144905F847D1EE4C6C6B66606377BB29FB87562",
       "visualReview": {
         "passed": true,
         "reason": "Bamboo Ape is a complete brown anime ape ninja with tan face, stern eyes, teal gi, red belt, paired hands and feet and a rigid attached bamboo bundle."
@@ -11631,11 +12039,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 586944,
+        "bytes": 608488,
         "triangles": 40000,
         "vertices": 26170,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11656,7 +12064,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -11751,7 +12165,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "7F6F76DA7133B7C5076E65FD2C5D5DC494493A031650B086A6DAFEBC488BA10A",
+      "sha256": "C6528EE14DD851D391D429E414B46EE365967C4B7C9C93B0B531F9125234A0AC",
       "visualReview": {
         "passed": true,
         "reason": "Frostbite Cub is a complete silver-white anime cub with huge icy eyes, navy ninja wraps, paired upright limbs and one coherent fluffy tail."
@@ -11801,11 +12215,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1194904,
+        "bytes": 1216492,
         "triangles": 40000,
         "vertices": 25175,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11826,7 +12240,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -11922,7 +12342,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "F50D9633162CA2E010369E6AB0151C0C27601B4DBF891CC187F688E28FA1D86D",
+      "sha256": "9994E363894CE48D769851A3E920FA2111E3715382CDF7662B6CFCB98CA0D5E9",
       "visualReview": {
         "passed": true,
         "reason": "Shrine Salamander is a complete glossy ember-orange elemental lizard with exactly four webbed limbs, large gold eyes, dark wraps and one continuous tail ending in an attached flame."
@@ -11972,11 +12392,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 576756,
+        "bytes": 760820,
         "triangles": 40000,
         "vertices": 25252,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -11997,7 +12417,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -12101,7 +12527,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "FAFBC902F2EB7F596B8D18C6EA2062E46E591DF9B71893E4B681977C56283806",
+      "sha256": "DB8235F373A9131DD1C64CCADFF63BED2DED77ADD019984147C15783E555379A",
       "visualReview": {
         "passed": true,
         "reason": "Granite Badger reconstructs the tiny source as a complete stocky charcoal anime badger with cream face mask, navy ninja layers, sturdy paws, one tail and one rigid back sword."
@@ -12151,11 +12577,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 525448,
+        "bytes": 546992,
         "triangles": 40000,
         "vertices": 24948,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -12176,7 +12602,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -12271,7 +12703,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9564BA7609B5740E1905AE915A745AA3A30E92EA41A7B9E804A0282711BE2F6A",
+      "sha256": "BA6F0BF1784226CE6B224239047736AA57A55C3A858480BD5692BC45FCA5370B",
       "visualReview": {
         "passed": true,
         "reason": "Young Direwolf is an anime battle wolf rather than an ordinary dog, with gold eyes, shaggy charcoal coat, blue scarf, red ribbon, four complete legs and one raised tail."
@@ -12321,11 +12753,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 509724,
+        "bytes": 537956,
         "triangles": 40000,
         "vertices": 25969,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -12346,7 +12778,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -12442,7 +12880,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "69DB0D99C4259C8343DAFA9B3B93D01F671904A541C258DABBA9E41CE5962FFD",
+      "sha256": "FDAEC8A25A3A345D5E7FF32A0F04452E0C61518DF397A340C7FB8EDD32012ED1",
       "visualReview": {
         "passed": true,
         "reason": "Magma Hyena is a complete charcoal elemental quadruped with fierce amber eyes, sculpted mane, four grounded paws, one tail and restrained molten-orange crack accents."
@@ -12492,11 +12930,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 574568,
+        "bytes": 602804,
         "triangles": 40000,
         "vertices": 27666,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -12517,7 +12955,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -12613,7 +13057,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5D018D1191F4ABBC79147E6E9CB3C4555469946229CBF009291E6C1E60ED2466",
+      "sha256": "80D055C4D1FE77CB1E6874D110FD3C9112B08B29902A54C4D07B137CC49A3EEB",
       "visualReview": {
         "passed": true,
         "reason": "Ember Ocelot is a polished orange anime wildcat with dark rosettes, navy ninja wraps, four feline legs and one coherent ringed tail."
@@ -12663,11 +13107,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 551216,
+        "bytes": 723972,
         "triangles": 40000,
         "vertices": 25339,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -12688,7 +13132,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -12791,7 +13241,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "C5DDC0770236D507B70C93BA56AD587C87DA9345322B6DEB25A98D84BE2268EA",
+      "sha256": "1D842CA0CEF07571903913D693DD32D1E44A3CA6D1CC418437599F9FF1849DF5",
       "visualReview": {
         "passed": true,
         "reason": "Pyre Kestrel reconstructs the tiny source as one rust-red anime raptor with spotted orange breast, cream face, two layered wings, two taloned legs and no floating flame halo."
@@ -12841,11 +13291,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 606252,
+        "bytes": 638880,
         "triangles": 40000,
         "vertices": 28029,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -12866,7 +13316,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -12948,7 +13404,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "0AFB178A6301A49E0AA650A329DBF2BFBF5681781F152CF2B626AD150E6D4BDF",
+      "sha256": "F2BAA5CBEC1C62B50CB391B280ABFA98C334E08F8F8C9CE82982E507D7C255FA",
       "visualReview": {
         "passed": true,
         "reason": "Scoria Mongoose is a complete low orange quadruped ninja with metal brow plate, navy scarf, dark limb guards and one large coherent curled tail."
@@ -12998,11 +13454,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 548632,
+        "bytes": 576864,
         "triangles": 40000,
         "vertices": 24765,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -13023,7 +13479,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -13155,7 +13617,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "2B54C6728CB11057B0F92BACD91F990BFA4D44A6C2C6E933FAC08E11F31C1BD9",
+      "sha256": "5685EA64AB147F9F01F609AFCE562B46A08E0FB763E86F5A54F6987848BD8102",
       "visualReview": {
         "passed": true,
         "reason": "Blaze Caracal is a premium russet anime wildcat with tall tufted ears, cream chest, dark ninja wraps, four feline legs and one continuous tail ending in an attached flame."
@@ -13205,11 +13667,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 536204,
+        "bytes": 703632,
         "triangles": 40000,
         "vertices": 25098,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -13230,7 +13692,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -13407,7 +13875,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "4C2532BA15EA925613D3BCBBCB1197C23E62FD14F0390DD628CFCF65A09CCC46",
+      "sha256": "7572BE4684D3DF7ADA43C46B328F5550FEAD4420168E052C43D82545AB7DD771",
       "visualReview": {
         "passed": true,
         "reason": "Tidal Mink is a complete upright brown anime mustelid with cream face, bright blue martial-arts uniform, paired limbs and one thick tapering tail."
@@ -13457,11 +13925,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 631816,
+        "bytes": 653360,
         "triangles": 40000,
         "vertices": 25547,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -13482,7 +13950,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -13542,7 +14016,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "8C102514D48C26ECB6D7D67B5EB224636C444FBA97018DA5EE6064ECAF1B633D",
+      "sha256": "50D4832D05EA2EA7DE23B8B917A6741C576F3B9A9CAB95D074A241F84CD69D40",
       "visualReview": {
         "passed": true,
         "reason": "Frost Seal preserves the source's unusual icy seal-lion identity with star markings, crystalline crest, four powerful legs, short tail and paired saber fangs."
@@ -13592,11 +14066,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 545164,
+        "bytes": 723732,
         "triangles": 40000,
         "vertices": 25705,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -13617,7 +14091,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -13769,7 +14249,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "C3646E4509D29640744C284D5ECDD8986B30E838A5454546EE3ED8CD2EA8EF00",
+      "sha256": "6250F52FC4BB39506ECD6C40862673845E21E0703E212A3167BE7DA8AE50976E",
       "visualReview": {
         "passed": true,
         "reason": "Coral Serval v2 is a clean golden spotted anime serval with four complete legs, ringed tail, navy scarf and one compact rigid coral ridge attached to the upper back. Multi-view v1 was rejected for a large projection slab; its side-view fallback was rejected for an elongated head and floating fragment."
@@ -13819,11 +14299,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 569800,
+        "bytes": 731028,
         "triangles": 40000,
         "vertices": 23723,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -13844,7 +14324,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -13950,7 +14436,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "4F804E92CC7BF9C8DD7F8F800146D39513451A4C91038D44242027A62EA6F178",
+      "sha256": "D15F396173C8E267C96A98EA8281F492F8BBE4F532AFEB5B73EF4E596FA901A3",
       "visualReview": {
         "passed": true,
         "reason": "Brine Cormorant is one complete navy anime bird with long cream beak, red headband, two folded wings, two webbed feet and two rigid crossed back sheaths."
@@ -14000,11 +14486,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 590936,
+        "bytes": 623560,
         "triangles": 40000,
         "vertices": 25747,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14025,7 +14511,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -14089,7 +14581,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "6A5ED5ED8C973A90E4A3EFF13BE12FF2328B45856A5DA2EC1F3D6664874E78BE",
+      "sha256": "BFCD1C100715EB17566D91BBDA4C37AEF95EB2821386094A31EC341CD45AA740",
       "visualReview": {
         "passed": true,
         "reason": "Glacier Marten reconstructs the source as a complete silver-white low quadruped with vivid green eyes, layered navy wraps, four paws and one oversized fluffy tail."
@@ -14139,11 +14631,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 571896,
+        "bytes": 741120,
         "triangles": 40000,
         "vertices": 25775,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14164,7 +14656,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -14274,7 +14772,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "CDFB9381C35E7A235621C6C4DD61B850ABA94B72A6E640F868F81CAB3BD75E40",
+      "sha256": "93EAE16EBA103CB6D8F14231E4F2CCC26B163D42347144CD72860562407F3FEF",
       "visualReview": {
         "passed": true,
         "reason": "Cyclone Harrier is one complete slate anime raptor with warm orange hood, bright eye mask, navy head ties and scarf, two folded wings, two taloned legs and one compact feather tail."
@@ -14324,11 +14822,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1153028,
+        "bytes": 1185812,
         "triangles": 40000,
         "vertices": 27554,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14349,7 +14847,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -14377,7 +14881,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "921D037FF87BC5047C6F2F0388583B5E8B96131876981FEC4CCF92528321B936",
+      "sha256": "A72F24D943D7690A7BA49CBA6BE0DA02E325579C79C7CFE71355B4DF5D9F6107",
       "visualReview": {
         "passed": true,
         "reason": "Zephyr Osprey is a complete cream-and-brown anime osprey with black eye mask, navy scarf, two layered wings, two taloned legs and a coherent short tail."
@@ -14427,11 +14931,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 769044,
+        "bytes": 801772,
         "triangles": 40000,
         "vertices": 27485,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14452,7 +14956,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -14480,7 +14990,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E30E21FA7BCEC9DB410A677C136916B0A77F4DA43B923FA2C4155D5279A3CB1C",
+      "sha256": "10AC4C8DD9B2778004199592058B4C5843627304415FE8D67F3E1BDBDA6CEDD2",
       "visualReview": {
         "passed": true,
         "reason": "Gust Tern is one compact white-and-navy anime seabird with coral beak, bright eyes, two folded wings, two feet and one clean pointed feather tail."
@@ -14530,11 +15040,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 646748,
+        "bytes": 679372,
         "triangles": 40000,
         "vertices": 27832,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14555,7 +15065,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -14672,7 +15188,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "57FBB0F30059CA7DB6496A582455755B68DED1FB45C3F0FA13DE81BCE748CEB6",
+      "sha256": "30413F63C1C8E310609FCB78D9B02F860EFC55D9A96A6A813E167697A0E7236F",
       "visualReview": {
         "passed": true,
         "reason": "Squall Plover is a complete round rust-brown anime shorebird with cream face, navy head wrap and scarf, two layered wings, two tiny taloned legs and one short tail."
@@ -14722,11 +15238,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 539600,
+        "bytes": 572224,
         "triangles": 40000,
         "vertices": 25266,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14747,7 +15263,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -14832,7 +15354,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "A53C36E27CA6B8B5BCBAD74BDD2AC73B96411A96FC3B040CA8717FB999F724F3",
+      "sha256": "340819E0DA43FF01A103D1018BF8DA4B2E3511EFBF2065D54C5F96FEA51EDB44",
       "visualReview": {
         "passed": true,
         "reason": "Drift Albatross v2 is a clean navy-and-white anime seabird with orange hooked beak, stern eyes, compact scarf, two wings, two legs and one feather tail. Turnaround v1 reconstruction was rejected because its back weapon became two large flat projection slabs."
@@ -14882,11 +15404,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 718212,
+        "bytes": 750940,
         "triangles": 40000,
         "vertices": 26657,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -14907,7 +15429,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -14935,7 +15463,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9FE9EA4A4DD5840BAB7E5A0BEEE10DF2752B3E2C4E52C6F701F1C34E9294A2AB",
+      "sha256": "2D2CEDA9482E6EAD3BA33F97CC3BDB1A7BBF0CE35067EDF65D1E9B30FD1CB539",
       "visualReview": {
         "passed": true,
         "reason": "Volt Polecat is a complete upright midnight-blue anime polecat ninja with cream face mask, paired limbs, layered cloth and one thick striped tail ending in an attached pale-yellow tip."
@@ -14985,11 +15513,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 530024,
+        "bytes": 551572,
         "triangles": 40000,
         "vertices": 25231,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15010,7 +15538,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15071,7 +15605,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "02F8F37E9A1A6728B9E0E7719BE32F22FE4B1B6D2DB843F793B5A729FCD36D7E",
+      "sha256": "C340BA1D6FAC73D4353A7CA8B89D291C22D63E66590E7A497A721F907BB17736",
       "visualReview": {
         "passed": true,
         "reason": "Surge Stoat is one complete orange anime mustelid with large eyes, navy mask and tunic, paired upright limbs and one oversized fluffy tail with no weapon or floating accessory."
@@ -15121,11 +15655,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 618796,
+        "bytes": 640340,
         "triangles": 40000,
         "vertices": 25393,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15146,7 +15680,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15211,7 +15751,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "778B0163155152D9E2730491CBDDF0F0CA54D021BDC2BE2A8EF49A289029E4CD",
+      "sha256": "E3D08D700E8E5ADE176D76A429B0C9F2DD9C7B52B3B92881D8B655651DA05FF9",
       "visualReview": {
         "passed": true,
         "reason": "Thunder Jerboa is a complete golden anime jerboa with two huge ears, paired forepaws and hind legs, navy wraps and one long tail ending in a small attached solid bulb."
@@ -15261,11 +15801,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 583652,
+        "bytes": 727228,
         "triangles": 40000,
         "vertices": 24686,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15286,7 +15826,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15393,7 +15939,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "93F4672B61D9361B7A54C6C10B2598122871B23DC6A6196C6494587F3C5EC0CD",
+      "sha256": "302B1D71B15F2D717AF04236EB0CADDD9BC95549B23318FBAA18A6FE783F189A",
       "visualReview": {
         "passed": true,
         "reason": "Static Meerkat is a complete upright tan anime meerkat with dark paws, navy hooded shinobi layers, red sash, paired limbs and one long attached tapering tail."
@@ -15443,11 +15989,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 510848,
+        "bytes": 532392,
         "triangles": 40000,
         "vertices": 25261,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15468,7 +16014,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15533,7 +16085,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "8A30B4D8DE61632F496E8AAAA17D1390DAB09E23A3D59DD1D99037DBD8FAE539",
+      "sha256": "BF2FDFD6D90524FE8968BD385116E982F274B5353148DD590946ACC99295D1A2",
       "visualReview": {
         "passed": true,
         "reason": "Arc Buzzard is one compact slate anime raptor with red eyes, ochre hooked beak, navy wrap, red sash, exactly two feathered wings, two taloned legs and one coherent tail."
@@ -15583,11 +16135,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 721120,
+        "bytes": 753848,
         "triangles": 40000,
         "vertices": 27116,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15608,7 +16160,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -15636,7 +16194,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "05740C3EC598BD047C0B5BF558F04D67F1BA0835A4F54D1CDB1F8A6E411ACA55",
+      "sha256": "C441D2D8E8A9C3DB35EBF73AA4C0B2A0753E649F6DC5752C2AFB6A30A12C0589",
       "visualReview": {
         "passed": true,
         "reason": "Granite Wombat is a complete stocky gray anime wombat with metal head plate, purple scarf, paired upright limbs, heavy claws and one tiny attached tail, without source weapons."
@@ -15686,11 +16244,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 565104,
+        "bytes": 727880,
         "triangles": 40000,
         "vertices": 25579,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15711,7 +16269,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15818,7 +16382,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "1D7CBDB33614B1105E00E9326BB7F35599BD23B268416322F776E9460D54756E",
+      "sha256": "178B861BBBC2BAB22C063575536DCD1F23BBC906DBB0395BD22EDF19C3CFB705",
       "visualReview": {
         "passed": true,
         "reason": "Stoneback Tapir v2 is a complete heavy charcoal anime tapir with long rounded snout, cream belly confined to the front, navy wraps, paired limbs and a tiny rear tail. Turnaround v1 was rejected because its rear panel incorrectly repeated the belly and misplaced the tail."
@@ -15868,11 +16432,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 502816,
+        "bytes": 524360,
         "triangles": 40000,
         "vertices": 23899,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -15893,7 +16457,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -15954,7 +16524,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "467821BCF5CE59A69AEEA8F0624F3BA589EB53E0E5D61B5F862581DB1489E5B3",
+      "sha256": "CB6B8A52DF996F6D146996897DCD02B2558CEF3080EF1C08DF39D3DDD854680D",
       "visualReview": {
         "passed": true,
         "reason": "Quartz Aardvark is a complete low pale-lavender quadruped with crystalline pattern, huge ears, long pink-tipped snout, red eyes, four clawed legs and one short curved tail."
@@ -16004,11 +16574,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 554144,
+        "bytes": 731284,
         "triangles": 40000,
         "vertices": 25167,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16029,7 +16599,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -16136,7 +16712,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "2BEAE9892D3EA25B5EC79D07B7B01F446A0CC0026EE1663867800B2622458A24",
+      "sha256": "978CB66A73F20D17B6210DA89A48244AC378F0375264CCBA0842D6F25ED751EB",
       "visualReview": {
         "passed": true,
         "reason": "Terra Porcupine is one complete upright brown anime porcupine with navy tunic, red scarf, paired limbs and a dense symmetrical fan of attached tapered quills kept stable by conservative weighting."
@@ -16186,11 +16762,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 933780,
+        "bytes": 1103724,
         "triangles": 40000,
         "vertices": 39119,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16211,7 +16787,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -16317,7 +16899,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "7C03B5408685BD54E5B362A7CD75862B52C00A33D0CF18D38BDCC42667DE670E",
+      "sha256": "F132CF61268D5B8A9F7A5CD10CEA5F3C59B10FB27525A943777EDE7E81B4EF86",
       "visualReview": {
         "passed": true,
         "reason": "Bramble Capybara is one complete round golden anime capybara with navy martial-arts wrap, paired limbs, tiny tail and a symmetrical short bramble crown attached directly to the head."
@@ -16367,11 +16949,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 567604,
+        "bytes": 747464,
         "triangles": 40000,
         "vertices": 25288,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16392,7 +16974,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -16582,7 +17170,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "A640A2ECE20460E01753B856AECCBC954DA3324D4B79A48C2877805C5DD8A164",
+      "sha256": "E30DB6C5A3B4C198AC1A0F94898C14DB2B68E3DC49EAAF6A758B9A7060F8F272",
       "visualReview": {
         "passed": true,
         "reason": "Glacier Wolf v4 is a complete pale ice-blue anime wolf with navy blindfold and scarf, four coherent legs and one curled tail. Tall-crystal v2 produced giant white slabs and low-ridge v3 still produced a cyan projection bar, so accepted v4 moves crystal identity to runtime VFX and keeps the mesh clean."
@@ -16632,11 +17220,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 635876,
+        "bytes": 810672,
         "triangles": 40000,
         "vertices": 26981,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16657,7 +17245,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -16765,7 +17359,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "2C278B1A19D1B9BAE8321D19126E0BB42EAFCEAE237E47789A2416C6EAC1F931",
+      "sha256": "2B1A8364C6C64183ADB127E59D23205D421A31D349BB91BE1B98CF69E8A8C03B",
       "visualReview": {
         "passed": true,
         "reason": "Tempest Hawk is one complete deep-navy legendary anime raptor with gold eyes, silver forehead plate, white chest chevron, two layered wings, two taloned legs and a coherent tail fan; lightning remains runtime VFX."
@@ -16815,11 +17409,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 752896,
+        "bytes": 785624,
         "triangles": 40000,
         "vertices": 27149,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16840,7 +17434,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -16868,7 +17468,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "021B07DBD72A3E57F14D7BFE6777220EEA18FC26A1C804038D1F3818A3339DE3",
+      "sha256": "5CECFFC4CCA4FB2574D258468D7FBA79CC5926A4C5F9B994D89179477F43D3F2",
       "visualReview": {
         "passed": true,
         "reason": "Umbra Fox is a sleek complete midnight-navy anime fox with red eyes and inner ears, four legs, dark scarf and one large raised tail whose cyan tip is solid attached stylized fur."
@@ -16918,11 +17518,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 574716,
+        "bytes": 602948,
         "triangles": 40000,
         "vertices": 27105,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -16943,7 +17543,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -17003,7 +17609,7 @@
       "provider": "fal-ai/hunyuan3d/v2 side-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.92,
-      "sha256": "C741C96A065D5CC5E4CD47BC0103471EA4AF37F1AAD51D724CF729DAE7B18E3E",
+      "sha256": "C1A7C7D4EDA938A447E057DC0DBD9BF2A29DE8A0B5DC64F391949F347E6A7BDD",
       "visualReview": {
         "passed": true,
         "reason": "Spirit Deer is a clean cyan spirit quadruped with pale eyes, solid antlers, compact neck scarf, four legs and a small tail. Multi-view v1 had cloth slivers, v2 duplicated slender hind legs, and stockier v3 created full-height slabs; the accepted v3 prepared side-view fallback was normalized +90 degrees and has coherent anatomy."
@@ -17053,11 +17659,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 499204,
+        "bytes": 527436,
         "triangles": 40000,
         "vertices": 23368,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17078,7 +17684,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -17138,7 +17750,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 2.4,
-      "sha256": "B872C2147CBFD3A65AF21A8ADA66F8F6EB142B2C4C96173EDB62F258503E0CE3",
+      "sha256": "0CE0BB94BBF5A214B9FFC57DD2D4E249CE264A44A5AB78744A499FC6BD61EB77",
       "visualReview": {
         "passed": true,
         "reason": "Ironfang Tiger v4 returns to the source sprite's muscular upright fighter identity with fierce face, saber fangs, painted stripes, compact navy gear, paired arms and legs and a tiny attached tail nub. Three quadruped multi-view attempts and one side-view fallback were rejected for detached rear fragments or malformed far legs."
@@ -17188,11 +17800,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 618696,
+        "bytes": 640240,
         "triangles": 40000,
         "vertices": 24497,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17213,7 +17825,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -17273,7 +17891,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "0E1570AFD4D45779B5562AD2205947776876909DB93DAA6E2BE9AD0D69308753",
+      "sha256": "C023793F1AEA0B742D9CBC7103A1DE0F1383B6DA33BE4732B29C7BDD4EC78D9F",
       "visualReview": {
         "passed": true,
         "reason": "Azure Kirin is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -17323,11 +17941,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 588792,
+        "bytes": 617024,
         "triangles": 40000,
         "vertices": 25770,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17348,7 +17966,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -17445,7 +18069,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "4217158F2180C8311F0A2A8C987AC11754113C6B7A4636A91D3402337D924716",
+      "sha256": "66106D4B408B25D09D544B602624413F7F4E4BE67D96E77507328B9E118CB629",
       "visualReview": {
         "passed": true,
         "reason": "Ember Phoenix is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -17495,11 +18119,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 648340,
+        "bytes": 680964,
         "triangles": 40000,
         "vertices": 27397,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17520,7 +18144,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -17623,7 +18253,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "618FAD8EB756DFE7619B95C460D548FCCEAEB127BF12B3BDDFE75177FF1AC506",
+      "sha256": "5A11A6B09A9DC80C18E0928C64601D05007AAC1922883DC47E7D9C5223F04265",
       "visualReview": {
         "passed": true,
         "reason": "Moon Serpent is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation. Accepted after 3 paid reconstruction attempts; rejected candidates remain quarantined for audit."
@@ -17673,11 +18303,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 715732,
+        "bytes": 745204,
         "triangles": 40000,
         "vertices": 25652,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17698,7 +18328,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -17822,10 +18458,18 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "A76A85088F0B27F682581591BACF25F9C8DC79BA1A57B923D1C4CC446D93FDD4",
+      "sha256": "4A0B422A283C98CABF5868B9610341A588D5377B8B56FA2D1FC923D7F558B199",
       "visualReview": {
         "passed": true,
-        "reason": "Storm Lion is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
+        "reason": "Storm Lion is a complete anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and one tail curling up from the hip into the pale tuft of its concept art. A second, leg-weighted tail that drooped from the rump was removed on 2026-12-10."
+      },
+      "duplicateTailRepair": {
+        "revision": "20261210-single-tail-v1",
+        "script": "scripts/lib/pet-storm-lion-single-tail.mjs",
+        "regression": "scripts/pet-storm-lion-single-tail.test.mjs",
+        "sourceSha256": "a76a85088f0b27f682581591bacf25f9c8dc79ba1a57b923d1c4cc446d93fdd4",
+        "removedTriangles": 2182,
+        "capTriangles": 18
       },
       "multiViewProof": {
         "source": "public\\pet-models\\roster-concepts\\legendary-8-turnaround-v1.png",
@@ -17872,11 +18516,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 786940,
-        "triangles": 40000,
-        "vertices": 28093,
+        "bytes": 967444,
+        "triangles": 37836,
+        "vertices": 26639,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -17897,7 +18541,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -18022,7 +18672,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5FD5E2341D7AC185DDF2019A8C5A912A226A845C301E9242A7CF7E1AA582E5C7",
+      "sha256": "D1DE6B409FEA57FEB364E09A4A30EEBD80730D9AD460FF82438B36B0ACB77E9D",
       "visualReview": {
         "passed": true,
         "reason": "Crystal Bear is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -18072,11 +18722,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 570220,
+        "bytes": 586304,
         "triangles": 40000,
         "vertices": 24821,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -18097,7 +18747,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -18195,7 +18851,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E2004F7851EA0637AD18F0DDA36A02040CA27F75F5F19F56BDCF9DE0CA7FCB89",
+      "sha256": "638FA30DCD201F308DCC468097D4DB620061BB4BCBE639C0AD4A2A63E6F69FCD",
       "visualReview": {
         "passed": true,
         "reason": "Void Raven is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -18245,11 +18901,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 875084,
+        "bytes": 907808,
         "triangles": 40000,
         "vertices": 36410,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -18270,7 +18926,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -18298,7 +18960,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E3CCAB815A6D28FCE0AC53BA3FAF7227254F15E7F849B76ADAE5DC22ABDEE148",
+      "sha256": "ED7691B699E3BE93BFAEB5C4B65D6D97E0B411EDC265A2F1E93B3059174B9F59",
       "visualReview": {
         "passed": true,
         "reason": "Thunder Drake is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -18348,11 +19010,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 788184,
+        "bytes": 817676,
         "triangles": 40000,
         "vertices": 25841,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -18373,7 +19035,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -18587,7 +19255,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "721352C7763347D534E717DAAB5169690F7B375973699EF5557A786903D9ADD0",
+      "sha256": "A8551F1BE459652FA0CD3ECE1521C30A63938CA4DD7C84890B1DF419DE4EE922",
       "visualReview": {
         "passed": true,
         "reason": "Frost Lynx is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -18637,11 +19305,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 616156,
+        "bytes": 637700,
         "triangles": 40000,
         "vertices": 25684,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -18662,7 +19330,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -18754,7 +19428,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "ACE7249F33D8223B8D87FB1B0ABEDF60E6BE96FFCA1FD33495826E701A54939D",
+      "sha256": "ED7F9A61CE628CE1E37AB598176497594D2BAA56B8E5F23258141DB09501131B",
       "visualReview": {
         "passed": true,
         "reason": "Armored Polar Bear is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -18804,11 +19478,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1223764,
+        "bytes": 1252112,
         "triangles": 40000,
         "vertices": 25245,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -18829,7 +19503,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -19816,7 +20496,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "8984DD3599BE8F8C414BDA9BF29736ED0429458473E93AABEEB6EC5EE154BB2D",
+      "sha256": "10499FE1979993D16A6C164ED12DDB9B6D0597BDF2E7D4634BBC8EC388160808",
       "visualReview": {
         "passed": true,
         "reason": "Ancient Crane is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -19866,11 +20546,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 697492,
+        "bytes": 730116,
         "triangles": 40000,
         "vertices": 31935,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -19891,7 +20571,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -19977,7 +20663,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "FA777C9224E77932162A34CE408665E567EA61030BBD1C334E0D01FFE7F63E7E",
+      "sha256": "030F5CFEE220CA7331CD8FFFF285E67A990DBAD000FBB2DF53F79C0BA0A58287",
       "visualReview": {
         "passed": true,
         "reason": "Inferno Chimera is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -20027,11 +20713,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1623816,
+        "bytes": 1652168,
         "triangles": 40000,
         "vertices": 28432,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -20052,7 +20738,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -21420,7 +22112,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "94BF5F1002BE52DB84C0A003C6EA0D65EC05B2FB76799355C99D9B710F79079C",
+      "sha256": "D02B62C07C51F3B8642435CDE7A359074BB32A983FB67974FB495F8BD5DCC123",
       "visualReview": {
         "passed": true,
         "reason": "Ash Garuda is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -21470,11 +22162,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 652284,
+        "bytes": 684908,
         "triangles": 40000,
         "vertices": 28133,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -21495,7 +22187,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -21597,7 +22295,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "5D2FED896AE1DFF63B633602B3C671CAEBA43F6B66B92D614936C09833E1B25F",
+      "sha256": "B38042578E2BDFF34901609F0ED156FB7EC2E11D7A25287069191B1D72993F1B",
       "visualReview": {
         "passed": true,
         "reason": "Magma Behemoth is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -21647,11 +22345,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1580092,
+        "bytes": 1608444,
         "triangles": 40000,
         "vertices": 26229,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -21672,7 +22370,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -23882,7 +24586,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "E2004734882733F76EF2AF1BDD0735239241B93AA1BEF14F6CBA50E4867BCF64",
+      "sha256": "464C60C7246DA2A906B73CB90858B2DFD161D45A8C3C2D3C174F8BFD55B0A02B",
       "visualReview": {
         "passed": true,
         "reason": "Tidelord Leviathan is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -23932,11 +24636,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 634024,
+        "bytes": 663472,
         "triangles": 40000,
         "vertices": 26595,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -23957,7 +24661,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -24047,7 +24757,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "FCBC8F58FCA4ABA4364223F1C3CE716B63CE8F42F4D4BE43CC9CB3A73CE3C8B7",
+      "sha256": "F91EA7BF334E1EC3FB45CFFCC619DE995722173E0F666E6E38BDF597B8E29107",
       "visualReview": {
         "passed": true,
         "reason": "Frost Wyrm is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -24097,11 +24807,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 772968,
+        "bytes": 802420,
         "triangles": 40000,
         "vertices": 27777,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -24122,7 +24832,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -24236,7 +24952,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9B753E40BE53383FB9A4E8837B9E211791E9C3C2DADB198F1CE477E6B842C23D",
+      "sha256": "2D597A99FB8A2198C902ED865FAB6577313A0D5A3E072747300A5194BCA31E25",
       "visualReview": {
         "passed": true,
         "reason": "Abyss Kraken is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -24286,11 +25002,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 567092,
+        "bytes": 596596,
         "triangles": 40000,
         "vertices": 24787,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -24311,7 +25027,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -24412,7 +25134,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "935FC433B764D41546BC34619CED3B9708EA84D4E305EEC3835CB8D29AC084EC",
+      "sha256": "05DD28C3002872C7075B3D6E9E50644608AE59497F185362367853A72909B9A5",
       "visualReview": {
         "passed": true,
         "reason": "Storm Roc is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -24462,11 +25184,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 997868,
+        "bytes": 1030596,
         "triangles": 40000,
         "vertices": 27181,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -24487,7 +25209,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -24515,7 +25243,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS + reviewed geometry cleanup",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "AA709684DC66EE7457B4EBA48B3A88C279B6E40AC412B3E79B914A1E9BC5B6F7",
+      "sha256": "9D2EF4B32E732503EFCCD7FD38D959400C5A5EFA9FBB2E7E04973F43FDA5F9A0",
       "visualReview": {
         "passed": true,
         "reason": "Tempest Pegasus now contains one coherent head, neck, torso and four-legged silhouette. The detached duplicate head island was removed while preserving its authored atlas, wings, mane, skeleton and eight animation clips; front, side, rear and three-quarter QA pass."
@@ -24566,11 +25294,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 500940,
+        "bytes": 529176,
         "triangles": 35854,
         "vertices": 24152,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -24591,7 +25319,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -24652,7 +25386,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "A56A5FD114088D462C9A46A2C632AE664D19A2565D6D33E0178206486F64192B",
+      "sha256": "D6BCC1B86456C777FCC6F3310D4806DCAC603DACA43A8F62A9864382BDFAD55C",
       "visualReview": {
         "passed": true,
         "reason": "Cyclone Sphinx is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -24702,11 +25436,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1318144,
+        "bytes": 1346492,
         "triangles": 40000,
         "vertices": 27383,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -24727,7 +25461,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -25767,7 +26507,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "29643A8D667AA4B3D1B7672A0EF4391FB305D87A814E2FECCA0C053A0A16DA8E",
+      "sha256": "D95C922B9709EB992A44F628229E945599CA6E14ACB128C07A1373B9072263D0",
       "visualReview": {
         "passed": true,
         "reason": "Thunder Raiju is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation. Accepted after 2 paid reconstruction attempts; rejected candidates remain quarantined for audit."
@@ -25817,11 +26557,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1240284,
+        "bytes": 1268636,
         "triangles": 40000,
         "vertices": 25789,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -25842,7 +26582,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -26918,7 +27664,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "1AC2BAF54B8A724E8564B1422A6F28496B50349FCD285D1DA8044551F419F2B6",
+      "sha256": "104D4AFD177042EA4B51CB4F71C87C41C40738C0899DBE025723355467F912A9",
       "visualReview": {
         "passed": true,
         "reason": "Storm Wyvern is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -26968,11 +27714,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 603644,
+        "bytes": 625192,
         "triangles": 40000,
         "vertices": 27170,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -26993,7 +27739,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -27090,7 +27842,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS + reviewed geometry cleanup",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "5BC12FE1BB6B8143AEF155775AF127AE9EBF25469D03521A46EFAF4E72BC0DC7",
+      "sha256": "3AF47509E539BA91BCA1D113654BAF2834F54A918C1B48B1D38D8E878556434C",
       "visualReview": {
         "passed": true,
         "reason": "Galvanic Manticore now contains one coherent head, neck, torso and four-legged silhouette. The detached duplicate head island was removed while preserving its authored atlas, mane plates, tail, skeleton and eight animation clips; front, side, rear and three-quarter QA pass."
@@ -27141,11 +27893,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1067188,
+        "bytes": 1095484,
         "triangles": 34434,
         "vertices": 24811,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -27166,7 +27918,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -28238,7 +28996,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9141785C1E330A917682BD2D5E77477A0B68C625A55D5629245671577580EBEA",
+      "sha256": "637733B32FD0D595887001BBCEEEDB5327960BF62B3BB7A084F6E2B350BD8F54",
       "visualReview": {
         "passed": true,
         "reason": "Titan Golem is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -28288,11 +29046,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 612328,
+        "bytes": 628412,
         "triangles": 40000,
         "vertices": 24289,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -28313,7 +29071,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -28414,7 +29178,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "75DB1C34EFF1EFB6A80F3521924327736B63F6481D7ECC09A9C3919DB767ECE2",
+      "sha256": "120300F563239F43448AE21B91D7B35624E9D9C8FDA8F0D38499F761E0A35034",
       "visualReview": {
         "passed": true,
         "reason": "Granite Gargoyle is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -28464,11 +29228,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 565512,
+        "bytes": 587056,
         "triangles": 40000,
         "vertices": 25343,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -28489,7 +29253,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -28590,7 +29360,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "CE15611E2781054C1978438F3FD63B76B2CEFE54E1EC43D37B38EBAE847E1C20",
+      "sha256": "05CB0C4236B77AD53A83F064FFE594B4796BD056D0474C974CBEF5E3BF75647E",
       "visualReview": {
         "passed": true,
         "reason": "Verdant Treant is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -28640,11 +29410,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 708152,
+        "bytes": 724236,
         "triangles": 40000,
         "vertices": 33314,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -28665,7 +29435,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -28794,7 +29570,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "F1F9966AF3BB7941C4EAE4AA73A1F0E05AEE3A124F93BA59907BC329A31CC156",
+      "sha256": "EC83223E998958524F3D29D7F40F0EDAF222F24637E2036F5BA6B6A8D7288EE0",
       "visualReview": {
         "passed": true,
         "reason": "Eclipse Kitsune is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -28844,11 +29620,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1181936,
+        "bytes": 1210288,
         "triangles": 40000,
         "vertices": 25547,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -28869,7 +29645,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -29910,7 +30692,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "AD04FF49992B7C02633938346D50CF83F448F638A376A486BB5CE747F88EE3B9",
+      "sha256": "3147B31CB89B984D5FAEC3F9983DF6F3346DDDC84D2F9FC104D63ED25BFC632E",
       "visualReview": {
         "passed": true,
         "reason": "Worldstorm Dragon is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation. Accepted after 2 paid reconstruction attempts; rejected candidates remain quarantined for audit."
@@ -29960,11 +30742,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1187116,
+        "bytes": 1231956,
         "triangles": 40000,
         "vertices": 25145,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -29985,7 +30767,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -31031,7 +31819,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "38F9908108DB7D18EE739A3D4E7A17B8FADDC80E55410CCEB454A367CD49F512",
+      "sha256": "A650E6BC4471593A2D85CE8A5566B94C01BC967374029822BFDD51D5B0ECCBDC",
       "visualReview": {
         "passed": true,
         "reason": "Ancient Frost Titan is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -31081,11 +31869,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 661576,
+        "bytes": 677660,
         "triangles": 40000,
         "vertices": 26621,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -31106,7 +31894,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -31207,7 +32001,7 @@
       "provider": "fal-ai/hunyuan3d/v2 side-view fallback + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 1.44,
-      "sha256": "4FD4B4F5A38F1FD02C7A63C6091768A6396BFA973C4FEB9CE8F838CB4632D498",
+      "sha256": "9FE39EE0A6CC72BE69E5CBBEB611055618A9C00C987FC2181F26A7856323D4E4",
       "visualReview": {
         "passed": true,
         "reason": "Solar Stag is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation. Accepted after 3 paid reconstruction attempts; rejected candidates remain quarantined for audit."
@@ -31257,11 +32051,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1209540,
+        "bytes": 1237896,
         "triangles": 40000,
         "vertices": 23832,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -31282,7 +32076,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -32423,7 +33223,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS + reviewed geometry cleanup",
       "textured": true,
       "estimatedGenerationCostUsd": 0.96,
-      "sha256": "267989E9D70D963616798EE87C55D6887E9680A864C53FEBEBD84AC61062CD96",
+      "sha256": "85FC04BD2492CEF88E63F9258189E9441B74DA3D63099EC86DC56347343854A3",
       "visualReview": {
         "passed": true,
         "reason": "Abyssal Oni Hound now contains one coherent head, neck, torso, and four-legged silhouette. The disconnected duplicate head, neck, and front-leg island was removed without changing the approved atlas, primary anatomy, skeleton, or animation set; front, side, rear, and three-quarter QA pass."
@@ -32475,11 +33275,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1152260,
+        "bytes": 1180608,
         "triangles": 30422,
         "vertices": 28087,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -32500,7 +33300,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -33499,7 +34305,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9936F40F9C7C76A0A8F28E2E14D838052EE115D932A95759A5131919BB8D056F",
+      "sha256": "85B08E44D53CBF133ECAD4F26BBACE3678B9E1D6016C70385AC711DBEC66E229",
       "visualReview": {
         "passed": true,
         "reason": "Vermillion Suzaku is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -33549,11 +34355,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 845044,
+        "bytes": 877772,
         "triangles": 40000,
         "vertices": 30076,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -33574,7 +34380,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "faceBindingRepair": {
@@ -33602,7 +34414,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "CCBD1932C455BAB07859FCA73B5C9B75C6197087BEB35FBFBF602477ED0BA723",
+      "sha256": "E96AB6B4BE0CF30E105F9533322F70F2B437BEB0CC120BB07648CED45BFF3AFB",
       "visualReview": {
         "passed": true,
         "reason": "Azure Ryujin is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -33652,11 +34464,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1405460,
+        "bytes": 1439672,
         "triangles": 40000,
         "vertices": 28380,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -33677,7 +34489,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -34452,7 +35270,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "941B3299378AD850E734AD1898A84E6087E521DBD074992FE2C1CDB2CA0679E7",
+      "sha256": "E285CBD4CAE1CC796929A55CD4B86BEDB7EE4320A79A7487A960AAC0DBD77482",
       "visualReview": {
         "passed": true,
         "reason": "Turtle Duck is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -34502,11 +35320,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 568972,
+        "bytes": 590516,
         "triangles": 40000,
         "vertices": 24185,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -34527,7 +35345,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -34629,7 +35453,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "9A757096DB2F43C59D1441A8AECD2A9A461833393ECCBC304C61ABE48F73ED95",
+      "sha256": "CD3670F72CEAF0124CA885F1BC597B30A7DC550B99141A10F9487EAD673A527C",
       "visualReview": {
         "passed": true,
         "reason": "Stormgod Raijin is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -34679,11 +35503,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 628132,
+        "bytes": 649680,
         "triangles": 40000,
         "vertices": 25744,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -34704,7 +35528,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -34802,7 +35632,7 @@
       "provider": "fal-ai/hunyuan3d/v2/multi-view + Blender 4.5 LTS",
       "textured": true,
       "estimatedGenerationCostUsd": 0.48,
-      "sha256": "B9A703DE5751CBEB02139FCB63AB9CC286A0A4637C2A3D6AEBAB1A7624D14C29",
+      "sha256": "1F23F627C29CAA79A80A9E1D020D56D05009D8FB323743A1099D7FDD1AE74575",
       "visualReview": {
         "passed": true,
         "reason": "Worldroot Colossus is a complete, professionally reviewed anime-styled battle model with coherent silhouette, species-appropriate anatomy, stable accessories, and clean animation deformation."
@@ -34852,11 +35682,11 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 722752,
+        "bytes": 738840,
         "triangles": 40000,
         "vertices": 32196,
         "skins": 1,
-        "animations": 13
+        "animations": 19
       },
       "animationBank": {
         "revision": "20260825-identity-v5",
@@ -34877,7 +35707,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -34987,7 +35823,7 @@
       "generatedAt": "2026-08-03T12:00:00.000Z",
       "provider": "fal-ai/hunyuan3d-v3/multi-view + deterministic 21-bone production rig",
       "textured": true,
-      "sha256": "FD4F4F9DB5A9B048706A8A9D59FF72F3E55B42D164E903DB9C6998C31CFC1762",
+      "sha256": "B9F53E7102E751C272466E64ACC4A3C791E6A9AC56F60CC301C0731C769C0B4C",
       "visualReview": {
         "passed": true,
         "views": [
@@ -35000,14 +35836,14 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1637664,
+        "bytes": 1670420,
         "triangles": 15558,
         "vertices": 16648,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 21
       },
       "animationBank": {
@@ -35029,7 +35865,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "skinSeamRepair": {
@@ -35397,7 +36239,7 @@
       "generatedAt": "2026-08-03T12:00:00.000Z",
       "provider": "fal-ai/hunyuan3d-v3/multi-view + deterministic 21-bone production rig",
       "textured": true,
-      "sha256": "1330AD1D1678BD1E9C1148D70DEF3FC33CB1E84AF64D81E52D7F444DAA158DA6",
+      "sha256": "6E72E7DBADCA854C45EECBCC92BC55C2B69ECCE727DFA4E7CEBCCC122868496F",
       "visualReview": {
         "passed": true,
         "views": [
@@ -35410,14 +36252,14 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1144952,
+        "bytes": 1174452,
         "triangles": 12992,
         "vertices": 10347,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 21
       },
       "animationBank": {
@@ -35439,7 +36281,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "reviewedSkullRepair": {
@@ -35898,7 +36746,7 @@
       "generatedAt": "2026-08-03T12:00:00.000Z",
       "provider": "fal-ai/hunyuan3d-v3/multi-view + deterministic 21-bone production rig",
       "textured": true,
-      "sha256": "731BA7E1C37B6C24AD0F57BA430FD82B418105925CD255B044D7A8524563ABF0",
+      "sha256": "AE0BCDB0FF1BB66883D90017E109B60E48F5EEFD68B00D6C51FC83390DD881A1",
       "visualReview": {
         "passed": true,
         "views": [
@@ -35911,14 +36759,14 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1597604,
+        "bytes": 1625944,
         "triangles": 20063,
         "vertices": 19753,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 21
       },
       "animationBank": {
@@ -35940,7 +36788,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "reviewedSkullRepair": {
@@ -36971,7 +37825,7 @@
       "generatedAt": "2026-08-03T12:00:00.000Z",
       "provider": "fal-ai/hunyuan3d-v3/multi-view + deterministic 21-bone production rig",
       "textured": true,
-      "sha256": "156D4F2A07834897A42F15A72BFFB4A323DB781801EEF6B9FE2DAE2B149E09B8",
+      "sha256": "32E8EDAFBFB416C136EAA786DD34E1F82C639C6E03109071A96E04139A9BC127",
       "visualReview": {
         "passed": true,
         "views": [
@@ -36984,14 +37838,14 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1626792,
+        "bytes": 1655140,
         "triangles": 16142,
         "vertices": 14752,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 21
       },
       "animationBank": {
@@ -37013,7 +37867,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "reviewedSkullRepair": {
@@ -38155,7 +39015,7 @@
       "generatedAt": "2026-08-03T12:00:00.000Z",
       "provider": "fal-ai/hunyuan3d-v3/multi-view + deterministic 21-bone production rig",
       "textured": true,
-      "sha256": "0E90A9AA485040FB7FCF0D7307C8165FD8976283FE10F163C89D7446D1FF2470",
+      "sha256": "5C24CC5367869F844EFCAEFC2C56EF244EA43C4BE25C68639133049B4E058D6F",
       "visualReview": {
         "passed": true,
         "views": [
@@ -38168,14 +39028,14 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 1602440,
+        "bytes": 1630788,
         "triangles": 22328,
         "vertices": 15743,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 21
       },
       "animationBank": {
@@ -38197,7 +39057,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "reviewedSkullRepair": {
@@ -39345,17 +40211,17 @@
       },
       "validation": {
         "ok": true,
-        "bytes": 2278436,
+        "bytes": 2309360,
         "triangles": 39718,
         "vertices": 45222,
         "materials": 1,
         "textures": 3,
         "images": 3,
         "skins": 1,
-        "animations": 13,
+        "animations": 19,
         "bones": 27
       },
-      "sha256": "A7DC5A71C0F5B25290A349CF0AD1AC4090D2DAF5FEB6A42A417742741D7D5075",
+      "sha256": "18AA72B6C3322AD90280A894E807184FA7D7F15D839417DB2CCEFFDAA8BFEA26",
       "animationBank": {
         "revision": "20260825-identity-v5",
         "family": "pouncer",
@@ -39375,7 +40241,13 @@
           "cast",
           "guard",
           "rest",
-          "victory"
+          "victory",
+          "bite",
+          "swipe",
+          "slam",
+          "roar",
+          "blast",
+          "rise"
         ]
       },
       "reviewedSkullRepair": {

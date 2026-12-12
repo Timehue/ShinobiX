@@ -24,7 +24,11 @@ test('every live pet and battle LOD keeps its reviewed mesh payload and polished
         assert.equal(performance?.revision, PET_PERFORMANCE_ASSET_REVISION, path);
         assertPayloadPreservedOrReviewed(path,bytes,json,binary,performance);
         assert.ok(performance.addedTracks > 0, path);
+        // Move takes (author-pet-technique-takes.mjs) are appended after the
+        // refined bank, so they have no source boundary of their own.
+        const takes = new Set(json.extras.techniqueTakes ?? []);
         for (const [i, clip] of json.animations.entries()) {
+            if (takes.has(clip.name)) continue;
             assert.ok(clip.channels.length >= performance.sourceBoundary.channels[i], path);
             assert.equal(new Set(clip.channels.map(channel => `${channel.target.node}:${channel.target.path}`)).size, clip.channels.length, path);
         }

@@ -1,3 +1,4 @@
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
@@ -91,5 +92,5 @@ test('Frost Lynx author rejects an unexpected source instead of applying the rec
 test('Frost Lynx recipe deterministically reproduces the visually reviewed candidate',async()=>{
  assert.deepEqual((await repairFrostLynxSupportedActions(input)).bytes,result.bytes);
  assert.equal(createHash('sha256').update(result.bytes).digest('hex'),'721352c7763347d534e717daab5169690f7b375973699ef5557a786903d9add0');
- assert.deepEqual(await readFile(new URL('../public/pet-models/roster/legendary-12.glb',import.meta.url)),result.bytes);
+ assert.deepEqual(stripTechniqueTakes(await readFile(new URL('../public/pet-models/roster/legendary-12.glb',import.meta.url))),result.bytes);
 });

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { reduceReviewedRotationExcursion } from './pet-animation-clearance.mjs';
 
 export function assertReviewedAnimationConservation(before, after, clearance) {
-    assert.equal(after.animations.length, before.animations.length);
+    // Move takes (author-pet-technique-takes.mjs) may follow the reviewed bank;
+    // they are reviewed separately, so the bank itself must be conserved.
+    const takes = after.takes ?? [];
+    assert.equal(after.animations.length - takes.length, before.animations.length - (before.takes?.length ?? 0));
+    assert.deepEqual(after.animations.slice(after.animations.length - takes.length).map(c => c.name), takes);
     const allowed = new Set((clearance?.bones ?? []).map(b => `${b.replace(/[.]/g, '')}.quaternion`));
     let corrected = 0;
     for (let i = 0; i < before.animations.length; i++) {
