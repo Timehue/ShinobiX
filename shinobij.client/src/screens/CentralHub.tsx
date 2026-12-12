@@ -48,11 +48,7 @@ import petColosseumArt from "../assets/central/destinations/pet-colosseum.webp";
 import relicDungeonArt from "../assets/central/destinations/relic-dungeons.webp";
 import celestialTowerArt from "../assets/central/destinations/celestial-tower.webp";
 import firstPactArt from "../assets/first-pact/sunken-court-key-art.webp";
-import weeklyAshenDragonArt from "../assets/combat-actors/creatures/apex-ai-ember-drake-idle.webp";
-import weeklyStormveilBeastArt from "../assets/combat-actors/creatures/apex-ai-ancient-chakra-beast-idle.webp";
-import weeklyDeathsgateArt from "../assets/combat-actors/bosses/tower-spectral-boss-idle.webp";
-import weeklyFrostfangArt from "../assets/combat-actors/bosses/tower-armored-boss-idle.webp";
-import weeklyMoonshadowArt from "../assets/combat-actors/bosses/clan-boss-oni-idle.webp";
+import { weeklyBossFigure } from "../lib/weekly-boss-art";
 // Inline glyph style for section headers — sized to the heading text, nudged onto the baseline.
 const HDR_ICON = { verticalAlign: "-0.12em", marginRight: "0.35rem" } as const;
 // Small inline glyph for currency/cost lines.
@@ -114,13 +110,6 @@ import { primeCentralAwakeningArtwork } from "../lib/central-awakening-artwork";
 import { IMAGE_GUARD_ATTRIBUTE } from "../lib/imageErrorGuard";
 import { dailyMissionsCompleted } from "../lib/character-progress";
 
-const WEEKLY_BOSS_ART: Record<string, string> = {
-    "ashen-dragon": weeklyAshenDragonArt,
-    "moonshadow-oni": weeklyMoonshadowArt,
-    "frostfang-warlord": weeklyFrostfangArt,
-    "stormveil-beast": weeklyStormveilBeastArt,
-    "deathsgate-revenant": weeklyDeathsgateArt,
-};
 
 // Fantasy glyph per craft material — gives the forge's material list real
 // imagery instead of plain rows, with the catalog rarity as its accent colour.
@@ -633,7 +622,7 @@ export function CentralHub({
     const useCustomBossPortrait = customBossPortrait && customBossPortrait !== failedBossPortrait;
     const weeklyBossArtwork = useCustomBossPortrait
         ? customBossPortrait
-        : WEEKLY_BOSS_ART[weeklyBoss.bossId] || weeklyMoonshadowArt;
+        : weeklyBossFigure(weeklyBoss.bossId) ?? "/portraits/hollow-warden.webp";
     // Idle regen replaces `character` every second while a vital is below max,
     // so the catalog and the owned counts are keyed on what they actually read.
     const allHubItems = useMemo(() => getAllItems(creatorItems), [creatorItems]);

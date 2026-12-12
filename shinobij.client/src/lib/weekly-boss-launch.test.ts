@@ -25,6 +25,14 @@ describe("weekly-boss launch handoff", () => {
         assert.equal(peekWeeklyBossLaunch(now + 30), null);
     });
 
+    it("carries the exact spawn selected on the map across navigation", () => {
+        stageWeeklyBossFight("worldMap", 5000, "spawn-a");
+        const launch = peekWeeklyBossLaunch(5010)!;
+        assert.equal(launch.spawnId, "spawn-a");
+        clearWeeklyBossLaunch(launch);
+        assert.match(source("../screens/WeeklyBossArena.tsx"), /spawnId: launch\?\.spawnId/);
+    });
+
     it("ignores a stale launch", () => {
         const now = 1_800_000_000_000;
         stageWeeklyBossFight("worldMap", now);
@@ -44,8 +52,8 @@ describe("weekly-boss launch handoff", () => {
     it("is wired: the map stages before it navigates, and the arena starts the fight and returns", () => {
         const worldMap = source("../screens/WorldMap.tsx");
         const stand = worldMap.slice(worldMap.indexOf("function standBossFight()"), worldMap.indexOf("function fleeBoss()"));
-        assert.ok(stand.indexOf('stageWeeklyBossFight("worldMap")') >= 0, "Stand & Fight stages the launch");
-        assert.ok(stand.indexOf('stageWeeklyBossFight("worldMap")') < stand.indexOf("onLaunchWeeklyBoss?.("), "and stages it BEFORE navigating");
+        assert.ok(stand.indexOf('stageWeeklyBossFight("worldMap", Date.now(), roamingBoss.spawnId)') >= 0, "Stand & Fight stages the launch");
+        assert.ok(stand.indexOf('stageWeeklyBossFight("worldMap", Date.now(), roamingBoss.spawnId)') < stand.indexOf("onLaunchWeeklyBoss?.("), "and stages it BEFORE navigating");
 
         const arena = source("../screens/WeeklyBossArena.tsx");
         assert.match(arena, /useState\(\(\) => peekWeeklyBossLaunch\(\)\)/, "the arena reads the launch once, on mount");

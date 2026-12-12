@@ -53,13 +53,15 @@ function prefersReducedMotion(): boolean {
 }
 const colOf = (t: number) => t % GRID_W;
 const rowOf = (t: number) => Math.floor(t / GRID_W);
-const HOME_TILE = 5; // top-centre — it walks DOWN into the sector toward the player
+// Leave room above its feet for the full painting and the name during the wind-up.
+const HOME_TILE = 4 * GRID_W + 5;
 
 export function SectorWeeklyBossActor({
     sector,
     playerIndex,
     biome,
     portrait,
+    figure,
     name,
     onEngage,
 }: {
@@ -67,6 +69,7 @@ export function SectorWeeklyBossActor({
     playerIndex: number;
     biome: Biome;
     portrait?: string;
+    figure?: string;
     name: string;
     onEngage: () => boolean | void;
 }) {
@@ -82,8 +85,8 @@ export function SectorWeeklyBossActor({
     // Unrelated administrator portraits must not acquire a different character's body.
     const canonical = wandererAvatar("hollow-warden");
     const modelPortrait = !portrait || portrait === "/portraits/hollow-warden.webp" ? canonical : portrait;
-    const modelKind = portraitModels.get(modelPortrait);
-    const standingKind = useNpcLook('weekly-' + name, name, modelKind ?? (modelPortrait === canonical ? 'hollow-warden' : 'patrol'), 0);
+    const modelKind = figure ? undefined : portraitModels.get(modelPortrait);
+    const standingKind = useNpcLook('weekly-' + name, name, modelKind ?? (modelPortrait === canonical ? 'hollow-warden' : 'patrol'), 0, !!figure);
 
     const home = sector === undefined ? HOME_TILE : safeSectorTile(sector, HOME_TILE);
     const posRef = useRef({ col: colOf(home), row: rowOf(home) });
@@ -221,12 +224,18 @@ export function SectorWeeklyBossActor({
     }, [sector, worldPlayer, paint]);
 
     return inNpcLayer(npcLayer, (
-        <div className="sector-wanderer-overlay sector-weekly-boss" ref={wrapRef} aria-hidden="true">
+        <div className="sector-wanderer-overlay sector-weekly-boss" ref={wrapRef}>
             <div
-                className="sector-avatar-figure sector-wanderer-figure" data-npc-look={standingKind}
+                className="sector-avatar-figure sector-wanderer-figure" data-npc-look={figure ? undefined : standingKind}
                 ref={figRef}
                 role="button"
-                tabIndex={-1}
+                tabIndex={0}
+                aria-label={`Challenge ${name}, Weekly Boss`}
+                onKeyDown={event => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    if (!event.repeat) onEngageRef.current();
+                }}
                 title={`${name}, the Weekly Boss, is coming for you`}
                 onClick={() => onEngageRef.current()}
                 style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
@@ -236,7 +245,9 @@ export function SectorWeeklyBossActor({
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
-                        <WorldStandingFigure kind={standingKind} name={name} />
+                        {figure
+                            ? <img className="weekly-boss-figure" src={figure} alt="" draggable={false} />
+                            : <WorldStandingFigure kind={standingKind} name={name} />}
                     </span>
                 </span>
                 <span className="sector-wanderer-label" style={{ color: "#ffd9cc", fontWeight: 700 }}><GameArtIcon kind="attack" size={15} /> {name}</span>

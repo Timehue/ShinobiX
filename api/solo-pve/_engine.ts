@@ -1,3 +1,4 @@
+import { advanceWeeklySignature } from '../_weekly-boss-phase.js';
 import { petSignatureMastery } from '../../shared/pet-ability-mastery.js';
 import { damageCombatHealth } from '../combat-core/health.js';
 import { pveSpecialistDamagePercent } from '../../shared/relics.js';
@@ -615,6 +616,7 @@ function startTurn(session: SoloPveSession, side: SoloPveSide): void {
         session.difficultyGuard.dealtThisTurn = 0;
     }
     if (side === 'enemy' && session.weeklyBossGuard) {
+        advanceWeeklySignature(session.enemy.character.jutsu, session.round, session.log);
         session.weeklyBossGuard.playerHpTurnStart = session.player.hp;
         session.weeklyBossGuard.dealtThisTurn = 0;
     }

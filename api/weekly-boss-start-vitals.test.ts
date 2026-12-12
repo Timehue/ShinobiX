@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
+import { weeklyBossRoamState } from '../shared/weekly-boss-roam.js';
 
 /*
  * The Weekly Boss start validates and seeds the fight against the challenger's
@@ -47,7 +48,7 @@ after(async () => {
     delete process.env.SESSION_SECRET;
 });
 
-async function startFight(): Promise<Out> {
+async function startFight(spawnId?: string): Promise<Out> {
     const out: Out = { statusCode: 200 };
     const res = {
         setHeader: () => res,
@@ -58,7 +59,7 @@ async function startFight(): Promise<Out> {
     await handler({
         method: 'POST',
         query: {},
-        body: { kind: 'startFight', weekKey: WEEK_KEY },
+        body: { kind: 'startFight', weekKey: WEEK_KEY, spawnId },
         headers: { 'x-player-token': issuePlayerToken(PLAYER) ?? '' },
         socket: { remoteAddress: '127.0.0.94' },
     } as never, res as never);
@@ -82,6 +83,7 @@ test('a challenger who has regained the stamina since their last save can start'
     // Stored: 5 stamina, short of the 20 the start costs. Recovered since the
     // last save: one point a second in each pool for a minute.
     await kv.set(SAVE_KEY, {
+        currentSector: weeklyBossRoamState({ weekKey: WEEK_KEY, startedAt: now - 60_000 }, now)!.currentSector,
         _saveVersion: 7,
         _saveAt: now - IDLE_MS,
         _regenAt: now - IDLE_MS,
@@ -110,4 +112,22 @@ test('a challenger who has regained the stamina since their last save can start'
     assert.ok(Number(character.hp) >= 90, `hp ${character.hp}: the recovery was kept in the save`);
     const session = out.body?.session as { player?: { hp?: number } } | undefined;
     assert.ok(Number(session?.player?.hp) >= 90, `the fight started on ${session?.player?.hp} HP, not the recovered pool`);
+    await kv.set(SAVE_KEY, { ...stored, currentSector: 0 });
+    const replay = await startFight();
+    assert.equal(replay.body?.runId, out.body?.runId, 'a changed location cannot strand a paid run');
+    assert.equal(replay.body?.replayed, true);
+});
+
+test('a stale prompt or a different sector cannot consume stamina or an attempt', async () => {
+    const now = Date.now();
+    const boss = { weekKey: WEEK_KEY, spawnId: 'current', aiId: 'ashen-dragon', startedAt: now - 10_000,
+        expiresAt: now + 60_000, damageByPlayer: {}, attemptsByPlayer: {} };
+    const save = { currentSector: weeklyBossRoamState(boss, now)!.nextSector, character: { name: PLAYER, stamina: 60 } };
+    await kv.set(BOSS_KEY, boss);
+    await kv.set(SAVE_KEY, save);
+    assert.equal((await startFight('previous')).body?.code, 'weekly-boss-changed');
+    assert.equal((await startFight('current')).body?.code, 'weekly-boss-moved');
+    assert.equal((await startFight()).statusCode, 409);
+    assert.deepEqual(await kv.get(BOSS_KEY), boss);
+    assert.deepEqual(await kv.get(SAVE_KEY), save);
 });

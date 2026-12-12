@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
 import { useSectorObstacles } from "../lib/sector-obstacles";
-import { clanBossPatrol, type WorldBossPatrolPose } from "../lib/world-boss-patrol";
+import { clanBossPatrol, worldBossPatrol, type WorldBossPatrolPose } from "../lib/world-boss-patrol";
+import type { WorldSectorWorldBossMarker } from "./SectorWorldBossStandee";
 import { clanBossWalkSheet } from "../lib/clan-boss-map-art";
 import { worldBossServerNow } from "../lib/world-boss-event-api";
 import "../styles/world-boss-map.css";
+import { SectorBossBeacon } from "./SectorBossBeacon";
 
 export type WorldSectorClanBossMarker = Readonly<{
     bossId: string;
@@ -33,10 +35,17 @@ function prefersReducedMotion(): boolean {
  * Motion it stands on its spot in the sheet's first frame, the idle pose. A
  * boss with no sheet is not drawn.
  */
-export function SectorClanBossStandee({ sector, bossId, name, clanName, onOpen }: WorldSectorClanBossMarker & { sector: number }) {
+export function SectorClanBossStandee({ sector, bossId, name, clanName, onOpen, worldRoute }: WorldSectorClanBossMarker & {
+    sector: number;
+    worldRoute?: Pick<WorldSectorWorldBossMarker, "fromSector" | "toSector"> | null;
+}) {
     const obstacles = useSectorObstacles();
     const walk = clanBossWalkSheet(bossId);
-    const patrol = useMemo(() => clanBossPatrol(sector, tile => isWalkableTile(sector, tile, obstacles)), [sector, obstacles]);
+    const from = worldRoute?.fromSector, to = worldRoute?.toSector;
+    const patrol = useMemo(() => {
+        const walkable = (tile: number) => isWalkableTile(sector, tile, obstacles);
+        return clanBossPatrol(sector, walkable, from === undefined ? undefined : worldBossPatrol(sector, from, to, walkable));
+    }, [sector, obstacles, from, to]);
     const track = useRef<HTMLDivElement>(null);
     const button = useRef<HTMLButtonElement>(null);
     const figure = useRef<HTMLSpanElement>(null);
@@ -89,8 +98,9 @@ export function SectorClanBossStandee({ sector, bossId, name, clanName, onOpen }
                 <span ref={figure} className="sector-world-boss-figure">
                     <span className="sector-world-boss-sprite is-clan-boss" style={{ backgroundImage: `url("${walk.sheet}")` }} />
                 </span>
-                <span className="sector-world-boss-name is-clan-boss">{name}<small>Clan Boss · clan only</small></span>
+                <span className="sector-world-boss-name is-clan-boss">{name}<small>Clan Boss · Open lobby</small></span>
             </button>
+            <SectorBossBeacon target={button} sheet={walk.sheet} name={name} clan onOpen={onOpen} />
         </div>
     );
 }
