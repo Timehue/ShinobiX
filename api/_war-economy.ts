@@ -21,7 +21,6 @@ export const SEALS_PER_SECTOR_PER_DAY = 1;
 export const MAINT_BASE = 2;
 export const MAINT_EXPONENT = 1.25;
 export const VILLAGE_STRUCTURE_MAX_LEVEL = 10;
-export const VILLAGE_STRUCTURE_COUNT = 6;
 
 // ── War / sector-war / mercenary costs (War Resources) ── §6.3
 export const DECLARE_WAR_WR = 800;

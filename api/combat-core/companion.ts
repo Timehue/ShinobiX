@@ -20,7 +20,6 @@ import { masteryBonus, masteryHasCapstone } from '../_profession-mastery.js';
 import { derivePetGrowthStats, sanitizeGrowthAllocation } from '../pet/_growth.js';
 import {
     PET_HAPPINESS_OBEDIENT,
-    PET_HAPPINESS_RESTLESS,
     petHappinessCombatMult,
     petHappinessDisobeyChance,
 } from '../../shared/pet-happiness.js';
@@ -29,9 +28,6 @@ export const COMPANION_MAX_DAMAGE_FRAC = 0.16;
 export const COMPANION_FIELD_ROUNDS = 4;
 export const COMPANION_ACTOR_ID = 'companion-0';
 export const COMPANION_RANGE = 2;
-/** The disobey chance of the RESTLESS band (50-70). Below 50 it is steeper —
- *  see petHappinessDisobeyChance, which `companionObeys` actually rolls against. */
-export const COMPANION_DISOBEY_CHANCE = petHappinessDisobeyChance(PET_HAPPINESS_RESTLESS);
 export const COMPANION_OBEDIENT_HAPPINESS = PET_HAPPINESS_OBEDIENT;
 
 // `ward`, `twin`, `break` and `miasma` belong to the clan spirits only

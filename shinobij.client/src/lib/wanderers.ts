@@ -389,14 +389,6 @@ export const RELIC_SURVEY_STEPS: ReadonlyArray<{ biome: string; label: string; r
     { biome: "central", label: "the old middle roads", relic: "Stormglass Pendulum, Gravewatch Fang, Drownstone Compass" },
 ];
 
-/** Walkthrough state for the relic survey: which countries are done, which remain. */
-export function relicSurveyWalkthrough(
-    surveyed: readonly string[] | null | undefined,
-): Array<{ biome: string; label: string; relic: string; done: boolean }> {
-    const seen = new Set((surveyed ?? []).filter((b): b is string => typeof b === "string"));
-    return RELIC_SURVEY_STEPS.map((step) => ({ ...step, done: seen.has(step.biome) }));
-}
-
 // Which errand a sage offers, and which objectives a character cannot progress
 // yet, live in shared/wanderer-quest-offer.ts: the server refuses any other
 // quest id (framework I-13), so both sides must run the one pick.

@@ -265,9 +265,6 @@ export function rollHuntAmbush(chance: number, rng: () => number = Math.random):
 // ── Pack ambush ─────────────────────────────────────────────────────────────
 /** Pack members fought before the contract target, reusing the wanderer ambush chain. */
 export const HUNT_PACK_STAGES = 3;
-/** Surviving the whole pack corners the target; being routed by it alerts them. */
-export const HUNT_PACK_SURVIVED_QUALITY = 1;
-export const HUNT_PACK_ROUTED_QUALITY = -1;
 
 /**
  * Identity for one pack member. These deliberately do NOT use the contract

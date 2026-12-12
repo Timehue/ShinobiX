@@ -455,7 +455,6 @@ export function npcJourneyOf(id: string): NpcJourneyView | null {
         dwellUntil: j.dwellUntil, leg: j.leg, held: j.held, ...(j.goal.activity ? { activity: j.goal.activity } : {}),
     };
 }
-export function npcJourneyIds(): string[] { return [...journeys.keys()]; }
 
 /** Shows the gathering pose exactly while it is stopped at a gathering node, and clears it otherwise. */
 export function syncNpcJourneyActivity(id: string, row: OnlinePlayer | null = null): void {

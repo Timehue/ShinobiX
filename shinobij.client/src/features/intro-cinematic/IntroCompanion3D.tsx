@@ -3,7 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 
 import { RendererRetirement } from "../../components/RendererRetirement";
 import { decorativeCanvasEvents } from "../../lib/decorative-canvas-events";
-import { ContactShadows, useGLTF } from "@react-three/drei";
+import { ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 import { DEFAULT_PET_MODEL_FRAME, PetModel3D, type PetModelFrame } from "../../components/PetModel3D";
 import { petCombatModel } from "../../lib/pet-3d-models";
@@ -103,13 +103,6 @@ function CinematicPetModel({ pet, hero, onReady }: { pet: Pet; hero: boolean; on
             <ReadySignal onReady={onReady} />
         </>
     );
-}
-
-// Kept beside the renderer so model lookup and preload behavior cannot drift.
-// eslint-disable-next-line react-refresh/only-export-components
-export function preloadIntroCompanion3D(pet: Pet): void {
-    const config = petCombatModel(pet);
-    if (config) useGLTF.preload(config.url);
 }
 
 export function IntroCompanion3D({

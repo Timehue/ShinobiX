@@ -50,11 +50,6 @@ export type TowerRealtimeKick =
         version?: number;
     };
 
-export const TOWER_RECONNECT_KICK: TowerRealtimeKick = Object.freeze({
-    channel: 'reconcile',
-    reason: 'socket-connected',
-});
-
 let _emit: Emitter | null = null;
 
 /** socket.ts calls this once at attach; pass null to detach (tests). */

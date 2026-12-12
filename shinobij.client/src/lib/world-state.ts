@@ -1151,11 +1151,6 @@ export function loadAllSectorTerritories() {
     return WILD_SECTOR_IDS.map((sector) => loadSectorTerritory(sector));
 }
 
-export function clanOwnedTerritories(clanName?: string) {
-    if (!clanName) return [];
-    return loadAllSectorTerritories().filter(territory => territory.ownerClan === clanName);
-}
-
 export function villageOwnedTerritories(village?: string) {
     if (!village) return [];
     return loadAllSectorTerritories().filter(territory => territory.ownerVillage === village
@@ -1164,20 +1159,6 @@ export function villageOwnedTerritories(village?: string) {
 
 export function villageTerritoryWarSupply(village?: string) {
     return villageOwnedTerritories(village).reduce((sum, territory) => sum + territory.warSupply, 0);
-}
-
-function guardIsVillageHush(name: string, village?: string) {
-    if (!village) return false;
-    const state = loadVillageState(village);
-    return (state.hushMembers ?? []).some(appointee => leadershipNameKey(appointee) === leadershipNameKey(name));
-}
-
-export function sectorRaidDamageAmount(sector: number) {
-    const territory = loadSectorTerritory(sector);
-    if (!territory.ownerClan) return 250;
-    const hushCount = territory.guards.filter(guard => guardIsVillageHush(guard, territory.ownerVillage)).length;
-    if (hushCount > 0) return Math.max(50, 250 - hushCount * 50);
-    return territory.guards.length > 0 ? 150 : 250;
 }
 
 export function territoryScrollCount(character: Character) {

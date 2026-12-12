@@ -12,7 +12,7 @@
 
 import { statCapForLevel } from './combat-core/formulas.js';
 import { economyDial } from './_economy-dials.js';
-import { PVP_STAT_POINTS_PER_WIN, DAILY_STAT_POINT_CAP } from '../shared/combat-growth-rules.js';
+import { DAILY_STAT_POINT_CAP } from '../shared/combat-growth-rules.js';
 export { PVP_STAT_POINTS_PER_WIN, AI_PVE_STAT_POINTS_PER_WIN, DAILY_STAT_POINT_CAP, DAILY_PVP_STAT_CAP } from '../shared/combat-growth-rules.js';
 
 export { statCapForLevel };
@@ -45,8 +45,6 @@ export type StatKey = typeof STAT_GROWTH_KEYS[number];
 
 // Per-win awards and the shared daily cap live in shared/combat-growth-rules.
 // Combat-win stat rolls do not receive trait, encounter, era or event multipliers.
-// Compatibility for older imports; new callers use the generic PvP name.
-export const PVP_CASUAL_STAT_POINTS_PER_WIN = PVP_STAT_POINTS_PER_WIN;
 
 // ── Growth boosts (docs/leveling-without-xp-map.md §4.1) ────────────────────
 // Retired XP boosts apply to training and other eligible non-combat grants.

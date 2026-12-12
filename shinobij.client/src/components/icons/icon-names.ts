@@ -44,12 +44,3 @@ export type GameIconName =
     | "settings" // account and game settings
     | "rations"  // rice bowl — war rations / provisions (NOT the hp heart)
     | "hazard";  // warning triangle — starvation / unfed alert (NOT a flag)
-
-export const gameIconNames: readonly GameIconName[] = [
-    "ryo", "shard", "crystal", "sparkle", "medal", "sigil", "bone",
-    "chakra", "hp", "sword", "shield", "scroll",
-    "map", "target", "dice", "clock", "dumbbell", "paw", "gift",
-    "person", "bag", "menu", "flask", "bolt",
-    "leaf", "snow", "moon", "gate", "tower", "envelope", "discord", "admin", "settings",
-    "rations", "hazard",
-];

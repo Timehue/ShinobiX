@@ -51,8 +51,3 @@ export function catacombsBossTiles(board: HollowGateGeneratedFloor, count: numbe
     }
     return placed;
 }
-
-/** The floor's first boss room: the one farthest from the stairs and the way in. Null when there is none. */
-export function catacombsBossTile(board: HollowGateGeneratedFloor): number | null {
-    return catacombsBossTiles(board, 1)[0] ?? null;
-}

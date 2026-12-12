@@ -30,9 +30,6 @@ import type { PvpSession } from './pvp/session.js';
 import type { SoloPveSession } from './solo-pve/_session.js';
 
 export const COMBAT_USAGE_MODES = ['ranked', 'pvp', 'pve', 'tower', 'clan-boss'] as const;
-/** Modes whose engine records which jutsu were actually cast. Towers and the
- *  Clan Boss do not keep a cast history, so their `used` count is always 0. */
-export const MODES_WITH_CAST_TRACKING: ReadonlySet<CombatUsageMode> = new Set(['ranked', 'pvp', 'pve']);
 export type CombatUsageMode = typeof COMBAT_USAGE_MODES[number];
 export const COMBAT_USAGE_KINDS = ['jutsu', 'bloodline', 'weapon', 'ai'] as const;
 export type CombatUsageKind = typeof COMBAT_USAGE_KINDS[number];

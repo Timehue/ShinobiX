@@ -4,7 +4,6 @@ export type TowerPan = { x: number; y: number };
 
 export const TOWER_ZOOM_MIN = 1;
 export const TOWER_ZOOM_MAX = 2.5;
-export const TOWER_ZOOM_STEP = 0.25;
 
 /** Self-cast previews target the player, which is intentionally absent from
  * the enemy-only set used to paint attackable opponents. */

@@ -33,10 +33,6 @@ export type JutsuActionRejectionCode =
  */
 export type GroundEffectKind = 'hostile' | 'occupant';
 
-export function groundEffectKind(effect: { kind?: unknown } | null | undefined): GroundEffectKind {
-    return effect?.kind === 'occupant' ? 'occupant' : 'hostile';
-}
-
 export type JutsuActionBoard = {
     width: number;
     height: number;

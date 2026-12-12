@@ -37,13 +37,6 @@ import {
 import type { Pet, PetJutsu } from "../types/pet";
 import type { PetArenaFrame, PetBattleFighter } from "../types/pet-arena";
 
-/** Horizontal mirror of a grid tile index (left↔right within its row). */
-export function mirrorPetTile(tile: number): number {
-    const row = Math.floor(tile / PET_GRID_COLS);
-    const col = tile % PET_GRID_COLS;
-    return row * PET_GRID_COLS + (PET_GRID_COLS - 1 - col);
-}
-
 /** BFS: returns the next tile to step onto when moving from `from` toward `to`, avoiding obstacles. */
 function bfsNextStep(from: number, to: number, obstacles: ReadonlySet<number>): number {
     if (from === to) return from;
