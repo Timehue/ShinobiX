@@ -1137,7 +1137,7 @@ html.lite-fx .cc-panel.is-open .cc-panel-cloth, html.lite-fx .cc-panel.is-open .
 .cc-primary { border-radius: 0; background: none; box-shadow: none; font-weight: 400; letter-spacing: 0.06em; text-transform: none; font-size: 16px; }
 .cc-back-link,
 .cc-secondary { border: 0 solid transparent; border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 42px / 0 stretch; color: #f0deb0; padding-inline: 34px; }
-.cc-primary { border: 0 solid transparent; border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 46px / 0 stretch; color: #15110a; padding-inline: 38px; }
+.cc-primary { background: linear-gradient(#c5a467, #c5a467) center / calc(100% - 56px) 62% no-repeat; border: 0 solid transparent; border-image: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 46px / 0 stretch; color: #15110a; padding-inline: 38px; }
 @media (hover: hover) {
     .cc-back-link:hover { color: #fff3d0; }
 }
