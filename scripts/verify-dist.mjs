@@ -333,9 +333,11 @@ const seamlessWorldPaintingGrowthBytes = 3_347_981 + 512 * 1024;
 const inkRestyleArtGrowthBytes = 7 * 1024 * 1024 + 256 * 1024;
 // 2026-12-12 (owner: "Trim and then raise what you have to"): pet move takes (bite, swipe, slam,
 // roar, blast, rise) appended to every pet GLB, and 25 painted battle plates. The plates were
-// trimmed from 768px to 512px first (5,021,374 B to 2,575,324 B). Measured against main, the
-// branch adds 6,087,423 B of shipped client files; that plus 256 KiB of slack.
-const petMoveTakeGrowthBytes = 6_087_423 + 256 * 1024;
+// trimmed from 768px to 512px first (5,021,374 B to 2,575,324 B). A file-by-file diff of the
+// built client against main's build measures 11,351,624 B more: source GLBs +4.0 MB and battle
+// LODs +3.3 MB (the takes; main's LODs also carry dead data the build compacts away, so their
+// git size understates the growth), plates and projectiles +3.3 MB. That plus 256 KiB of slack.
+const petMoveTakeGrowthBytes = 11_351_624 + 256 * 1024;
 const maxOtherClientBytes = maxCoastCharacterArtBytes + maxCatacombsScreenBytes + 451 * 1024 * 1024 + maxPetShapeReviewGrowthBytes + maxHarvestingArtBytes + maxBossFormArtBytes + maxClanBeastArtBytes + maxClanSpiritArtBytes + maxCinderholdArtBytes + maxCoastFloorArtBytes + maxCoastSiteArtBytes + maxCoastSettlementArtBytes + maxCoastStreetAndHallsArtBytes + maxCoastTownArtBytes + maxCoastTownProductionRuntimeBytes + maxCoastQuestArtBytes + maxCoastPortraitArtBytes + maxCoastQuestBadgeBytes + coastReleaseMarginBytes + maxIntroCutsceneArtBytes + maxPaintedWorldGrowthBytes + nativePaintingFallbackGrowthBytes + worldGroundQualityGrowthBytes + seamlessWorldPaintingGrowthBytes + inkRestyleArtGrowthBytes + petMoveTakeGrowthBytes;
 // The 161 scenic companion portraits ship separately from their unchanged
 // battle/model assets. Keep unrelated runtime growth under the existing cap.
