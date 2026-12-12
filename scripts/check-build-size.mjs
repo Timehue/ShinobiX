@@ -1868,9 +1868,18 @@ const NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES = 4 * 1024;
 // login, guides, leaderboard and creator UI. The local build measured
 // 10,417,280 B against 10,363,979 B. Revisit with the planned UI cleanup.
 const INK_RESTYLE_JS_CSS_FAIL_BYTES = 54 * 1024;
+// 2026-12-12 PET MOVE TAKES (#235): the faint pose (KO landmarks measured from each rig),
+// move-take selection, per-pet ward fit, mouth anchors and the painted plate layer.
+// The Production Image read 10,428,686 B, 9,411 B over (a local build read 6,812 B over).
+// The code is in PetModel3D, which the 161 pet review receipts pin, so a trim would mean
+// re-receipting every pet. All of it is lazy (pet screens only). The owner said "Trim and
+// then raise what you have to"; the plates were trimmed 2.4 MB first. Allow 12 KiB, about
+// 2.9 KB of margin in the image. Revert to drop it.
+const PET_MOVE_TAKES_JS_CSS_FAIL_BYTES = 12 * 1024;
 const EFFECTIVE_JS_CSS_FAIL_BYTES = Math.max(PREVIOUS_JS_CSS_FAIL_BYTES,
     EIGHTH_RING_JS_CSS_FAIL_BYTES + coastExilesGrowthBytes + UNIFIED_TERRAIN_JS_CSS_FAIL_BYTES
-    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES);
+    + NPC_SQUAD_STRIKES_JS_CSS_FAIL_BYTES + SEAMLESS_WORLD_JS_CSS_FAIL_BYTES + INK_RESTYLE_JS_CSS_FAIL_BYTES
+    + PET_MOVE_TAKES_JS_CSS_FAIL_BYTES);
 if (budgetedJsCssTotal > EFFECTIVE_JS_CSS_FAIL_BYTES) {
     failures.push(`budgeted product JS/CSS is ${fmt(budgetedJsCssTotal)} (${budgetedJsCssTotal} B); threshold is ${fmt(EFFECTIVE_JS_CSS_FAIL_BYTES)} (${EFFECTIVE_JS_CSS_FAIL_BYTES} B)`);
 }
