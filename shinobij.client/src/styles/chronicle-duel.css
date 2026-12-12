@@ -938,7 +938,6 @@ button.chronicle-card {
   width: var(--chronicle-health);
   border-radius: inherit;
   background: linear-gradient(90deg, #ab302f, #e78b38 58%, #f3cf63);
-  box-shadow: 0 0 8px rgba(239, 158, 62, 0.55);
 }
 .chronicle-opponent-hand {
   display: flex;
@@ -1547,22 +1546,24 @@ button.chronicle-card {
   );
   animation: chronicle-impact-fade 0.43s ease-out forwards;
 }
+/* `translate`, not `transform`: the desktop mat's rake lives in its transform,
+   and a shake written there flattened the whole board for the beat. */
 @keyframes chronicle-impact-shake {
   0%,
   100% {
-    transform: none;
+    translate: 0 0;
   }
   20% {
-    transform: translate(-3px, 1px);
+    translate: -3px 1px;
   }
   40% {
-    transform: translate(3px, -2px);
+    translate: 3px -2px;
   }
   60% {
-    transform: translate(-2px, 2px);
+    translate: -2px 2px;
   }
   80% {
-    transform: translate(2px, -1px);
+    translate: 2px -1px;
   }
 }
 @keyframes chronicle-impact-fade {
@@ -1580,7 +1581,7 @@ button.chronicle-card {
 .chronicle-playmat .chronicle-zone.fx-arrive {
   z-index: 3;
   border-color: #f1c671;
-  box-shadow: 0 0 20px rgba(241, 198, 113, 0.4);
+  box-shadow: none;
   animation: chronicle-fx-arrive 0.52s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 @keyframes chronicle-fx-arrive {
@@ -1609,7 +1610,6 @@ button.chronicle-card {
   35% {
     transform: scale(1.1);
     filter: brightness(2.4) saturate(0.55);
-    box-shadow: 0 0 26px rgba(240, 224, 180, 0.65);
   }
   100% {
     transform: scale(1);
@@ -1632,22 +1632,6 @@ button.chronicle-card {
   100% {
     transform: scale(1);
     box-shadow: none;
-  }
-}
-.chronicle-playmat .chronicle-zone.fx-strike-up {
-  z-index: 3;
-  animation: chronicle-fx-strike-up 0.4s ease-in-out;
-}
-@keyframes chronicle-fx-strike-up {
-  0%,
-  100% {
-    transform: none;
-  }
-  32% {
-    transform: translateY(-16px) scale(1.06);
-  }
-  58% {
-    transform: translateY(3px);
   }
 }
 .chronicle-playmat .chronicle-zone-row.fx-row-strike {
@@ -2712,7 +2696,6 @@ button.chronicle-card {
   .chronicle-playmat .chronicle-zone.fx-arrive,
   .chronicle-playmat .chronicle-zone.fx-flip,
   .chronicle-playmat .chronicle-zone.fx-destroyed,
-  .chronicle-playmat .chronicle-zone.fx-strike-up,
   .chronicle-playmat .chronicle-zone-row.fx-row-strike,
   .chronicle-hand .chronicle-card,
   .chronicle-opponent-hand__card,
@@ -2892,7 +2875,6 @@ button.chronicle-card {
   width: var(--chronicle-phase-progress);
   height: 1px;
   background: linear-gradient(90deg, #65502c, #efc36d);
-  box-shadow: 0 0 8px rgba(239, 195, 109, 0.55);
   transition: width 0.45s ease;
 }
 .chronicle-phase-rail li {
@@ -3611,7 +3593,7 @@ button.chronicle-card {
   width: min(560px, 75%);
   height: 4px;
   background: linear-gradient(90deg, transparent, #fff0c9, transparent);
-  filter: drop-shadow(0 0 12px #efb655);
+  filter: none;
   transform: rotate(-5deg) scaleX(0);
   animation: chronicle-resolution-slash 0.46s cubic-bezier(0.16, 0.8, 0.24, 1)
     forwards;
@@ -3679,7 +3661,7 @@ button.chronicle-card {
   border-radius: 5px;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 0 24px rgba(255, 166, 92, 0.7);
+  box-shadow: none;
   pointer-events: none;
 }
 .chronicle-card-ghost.me {
@@ -4085,7 +4067,7 @@ button.chronicle-card {
     0 5px 18px rgba(0, 0, 0, 0.3);
 }
 .chronicle-shell--duel-active .chronicle-room-banner strong {
-  text-shadow: 0 1px 0 #000, 0 0 18px rgba(239, 193, 108, 0.22);
+  text-shadow: 0 1px 0 #000;
 }
 .chronicle-shell--duel-active .chronicle-room-banner__actions button,
 .chronicle-shell--duel-active .chronicle-utility-trigger {
@@ -4169,7 +4151,6 @@ button.chronicle-card {
   background:
     linear-gradient(180deg, rgba(255,255,255,0.42), transparent 34%),
     linear-gradient(90deg, #9f302f, #e88637 56%, #f1cb61);
-  box-shadow: 0 0 10px rgba(238, 151, 57, 0.5);
   transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -4541,7 +4522,6 @@ button.chronicle-card {
   font-weight: 900;
   letter-spacing: 0.01em;
   color: #ffe6b0;
-  text-shadow: 0 0 12px rgba(255, 205, 120, 0.38);
   box-shadow:
     inset 0 0 14px rgba(0, 0, 0, 0.6),
     0 0 0 1px rgba(0, 0, 0, 0.55),
@@ -4568,7 +4548,6 @@ button.chronicle-card {
   color: #f7d99d;
   font-size: 0.94rem;
   letter-spacing: 0.14em;
-  text-shadow: 0 0 12px rgba(246, 215, 154, 0.42);
 }
 .chronicle-turn span {
   color: #d9c69c;
@@ -4592,7 +4571,6 @@ button.chronicle-card {
   font-weight: 900;
   letter-spacing: 0.03em;
   color: #ffdf9c;
-  text-shadow: 0 0 10px rgba(255, 200, 110, 0.42);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
@@ -4853,8 +4831,7 @@ button.chronicle-card {
   .chronicle-playmat .monster-zone .chronicle-card:not(.back) {
     box-shadow:
       0 16px 20px -8px rgba(0, 0, 0, 0.85),
-      0 3px 7px rgba(0, 0, 0, 0.5),
-      0 0 30px -2px color-mix(in srgb, var(--chronicle-element, #f0c463) 72%, transparent);
+      0 3px 7px rgba(0, 0, 0, 0.5);
   }
   /* Hero vitals: LP numerals you can read from across the room,
      riding a thicker health meter. */
@@ -4894,16 +4871,18 @@ button.chronicle-card {
     padding: 3px 11px;
     font-size: 0.84rem;
     border-width: 2px;
+    /* At this size a four-digit value is wider than the zone: the pill grows
+       to fit it (it does not wrap), instead of the number running out of it. */
+    max-width: none;
   }
-  /* The summon aura: an elemental light pool under the standee,
-     over the contact shadow. */
+  /* The contact shadow under the standee. It used to carry an elemental
+     light pool too; the owner ruled the glow round a Monster out. */
   .chronicle-playmat .chronicle-zone.monster-zone:has(> .chronicle-card.face-up)::after {
     left: -6%;
     right: -6%;
     height: 22px;
     background:
       radial-gradient(50% 100% at 50% 50%, rgba(0, 0, 0, 0.6), transparent 74%);
-    box-shadow: 0 0 34px 10px color-mix(in srgb, var(--chronicle-aura, #f0c463) 26%, transparent);
   }
 }
 
@@ -4986,8 +4965,7 @@ button.chronicle-card {
   width: 24px;
   height: 23px;
   filter:
-    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))
-    drop-shadow(0 0 5px color-mix(in srgb, var(--chronicle-element) 48%, transparent));
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
 }
 .chronicle-shell--duel-active .chronicle-card.compact .chronicle-card__element b {
   font-size: 0.5rem;
@@ -5005,8 +4983,7 @@ button.chronicle-card {
     width: 19px;
     height: 18px;
     filter:
-      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85))
-      drop-shadow(0 0 4px color-mix(in srgb, var(--chronicle-element) 42%, transparent));
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
   }
   .chronicle-playmat .chronicle-zone .chronicle-card.compact .chronicle-card__element b {
     font-size: 0.42rem;
@@ -5046,9 +5023,9 @@ button.chronicle-card {
   opacity: 0;
   transition: opacity 420ms ease;
 }
-/* Key light: a soft spot behind the creature separates it from the
-   arena haze, so the figure reads as lit talent on a stage rather
-   than a silhouette drowned in backdrop. */
+/* Key light: a soft spot behind the creature. It only flashes as the
+   Monster is summoned (chronicle-figure-ring) and then fades out: the owner
+   ruled out a glow that stays round a standing Monster. */
 .chronicle-figure-wrap::before {
   content: "";
   position: absolute;
@@ -5061,7 +5038,7 @@ button.chronicle-card {
     color-mix(in srgb, var(--chronicle-element, #f0c463) 14%, rgba(255, 230, 190, 0.14)) 42%,
     transparent 72%
   );
-  opacity: 0.5;
+  opacity: 0;
 }
 .chronicle-figure-wrap.loaded {
   opacity: 1;
@@ -5086,7 +5063,14 @@ button.chronicle-card {
 .chronicle-playmat .chronicle-zone:has(.chronicle-figure-wrap.loaded) .chronicle-card.compact {
   opacity: 0;
 }
-/* A standing creature is TALLER than its socket on purpose — that overhang is
+/* While the motion overlay draws this zone's Monster (an attack, a flinch, a
+   death), the figure can move off its spot: nothing the still figure covered
+   may show through. The overlay draws its own element light. */
+.chronicle-playmat .chronicle-zone.chronicle-zone--acting .chronicle-card.compact,
+.chronicle-playmat .chronicle-zone.chronicle-zone--acting .chronicle-figure-wrap::before {
+  opacity: 0 !important;
+  animation: none !important;
+}/* A standing creature is TALLER than its socket on purpose — that overhang is
    what makes it read as standing on the board rather than printed on it. The
    zone therefore has to stop clipping and paint above its neighbours, or the
    sprite is sliced flat at the socket edge and again by the next zone's
@@ -5138,9 +5122,7 @@ button.chronicle-card {
     max-height: calc(var(--chron-zone-w) * 2.6);
     filter:
       brightness(1.22) contrast(1.06) saturate(1.08)
-      drop-shadow(0 14px 16px rgba(0, 0, 0, 0.74))
-      drop-shadow(0 0 14px color-mix(in srgb, var(--chronicle-element, #f0c463) 70%, transparent))
-      drop-shadow(0 0 34px color-mix(in srgb, var(--chronicle-element, #f0c463) 45%, transparent));
+      drop-shadow(0 14px 16px rgba(0, 0, 0, 0.74));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -5211,7 +5193,7 @@ button.chronicle-card {
     transform: scale(1.22);
   }
   100% {
-    opacity: 0.5;
+    opacity: 0;
     transform: scale(1);
   }
 }
@@ -5282,8 +5264,7 @@ button.chronicle-card {
   text-shadow: none;
   filter:
     drop-shadow(0 3px 0 rgba(32, 22, 6, 0.95))
-    drop-shadow(0 10px 30px rgba(0, 0, 0, 0.9))
-    drop-shadow(0 0 46px rgba(240, 196, 99, 0.55));
+    drop-shadow(0 10px 30px rgba(0, 0, 0, 0.9));
 }
 .chronicle-splash.outcome.defeat b {
   background: linear-gradient(
@@ -5350,8 +5331,7 @@ button.chronicle-card {
   object-position: center;
   clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
   filter:
-    drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85))
-    drop-shadow(0 0 30px rgba(240, 196, 99, 0.5));
+    drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
   animation: chronicle-splash-slam 0.55s cubic-bezier(0.2, 1.6, 0.35, 1) 0.12s backwards;
 }
 .chronicle-splash.outcome.defeat .chronicle-splash__face {
@@ -5367,33 +5347,16 @@ button.chronicle-card {
    world instead of popping from the zone.
    ============================================================== */
 @media (min-width: 1024px) {
-  .chronicle-playmat .chronicle-zone.fx-strike-up .chronicle-figure-wrap {
-    animation: chronicle-figure-lunge 0.4s cubic-bezier(0.3, 0.9, 0.3, 1);
-  }
   .chronicle-playmat .chronicle-zone-row.fx-row-strike .chronicle-figure-wrap {
     animation: chronicle-figure-press 0.42s ease-in-out;
   }
-  .chronicle-playmat .chronicle-zone.fx-struck .chronicle-figure-wrap,
-  .chronicle-playmat .chronicle-zone.fx-struck .chronicle-card.compact {
+  .chronicle-playmat .chronicle-zone.fx-clash-hit .chronicle-figure-wrap,
+  .chronicle-playmat .chronicle-zone.fx-clash-hit .chronicle-card.compact {
     animation: chronicle-figure-flinch 0.46s cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 }
-.chronicle-playmat .chronicle-zone.fx-struck {
+.chronicle-playmat .chronicle-zone.fx-clash-hit {
   animation: chronicle-zone-shake 0.46s ease-in-out;
-}
-@keyframes chronicle-figure-lunge {
-  0% {
-    transform: rotateX(-16deg) translateY(0) scale(1);
-    filter: brightness(1);
-  }
-  38% {
-    transform: rotateX(-16deg) translateY(-17px) scale(1.09);
-    filter: brightness(1.35);
-  }
-  100% {
-    transform: rotateX(-16deg) translateY(0) scale(1);
-    filter: brightness(1);
-  }
 }
 @keyframes chronicle-figure-press {
   0%,
@@ -5466,11 +5429,7 @@ button.chronicle-card {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chronicle-playmat .chronicle-zone.fx-struck,
-  .chronicle-playmat .chronicle-zone.fx-strike-up .chronicle-figure-wrap,
   .chronicle-playmat .chronicle-zone-row.fx-row-strike .chronicle-figure-wrap,
-  .chronicle-playmat .chronicle-zone.fx-struck .chronicle-figure-wrap,
-  .chronicle-playmat .chronicle-zone.fx-struck .chronicle-card.compact,
   .chronicle-card-ghost.figure {
     animation: none;
   }
@@ -6150,7 +6109,31 @@ button.chronicle-card {
   text-align: center;
   z-index: 2;
 }
+/* On a standing Monster the marks would paint across the figure: no frame,
+   wash or sigil there. The quick shockwave and the result label stay, and the
+   label keeps to one line on the stat plate instead of wrapping up into the
+   figure ("ATK" above, "-300" below). */
+.chronicle-effect-paths .chronicle-effect-source.on-figure,
+.chronicle-effect-paths .chronicle-effect-target.on-figure {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.chronicle-effect-paths .chronicle-effect-target.on-figure .chronicle-effect-sigil { display: none; }
+.chronicle-effect-paths .chronicle-effect-target.on-figure b {
+  bottom: 0;
+  max-width: none;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--effect-color) 70%, transparent);
+  border-radius: 999px;
+}
 .chronicle-effect-sigil { position: absolute; width: 140%; height: 140%; overflow: visible; fill: none; stroke: var(--effect-color); stroke-width: 1; opacity: .9; animation: chronicle-sigil-lock .65s ease-out both; }
+/* While a Monster is animating (an attack, a flinch, a death) an effect's
+   lock-on marks (the source frame, the target glow, its sigil and rings)
+   would sit behind and around the moving figure: they stay hidden until it
+   hands back to the still figure. The callout and the effect card stay. */
+:root:has(.chronicle-zone--acting) .chronicle-effect-source,
+:root:has(.chronicle-zone--acting) .chronicle-effect-target { visibility: hidden; }
 .chronicle-effect-sigil .sigil-outer { stroke-dasharray: 2 5; stroke-width: 3; }
 .chronicle-effect-sigil .sigil-inner { stroke-dasharray: 54 15; stroke-width: 1.5; }
 .chronicle-effect-target i { position: absolute; inset: -8%; border: 1px solid var(--effect-color); border-radius: 50%; opacity: 0; animation: chronicle-shockwave .65s ease-out both; }
@@ -6288,6 +6271,8 @@ button.chronicle-card {
   .chronicle-effect-stage[data-phase="settle"] .chronicle-effect-kicker { display: none; }
   .chronicle-effect-stage.callout-right .chronicle-effect-callout { right: 6px; }
   .chronicle-effect-target b { font-size: 8.5px; letter-spacing: .02em; padding: 3px; }
+  /* The phone stat plate wraps to two lines: the label covers all of it. */
+  .chronicle-effect-paths .chronicle-effect-target.on-figure b { display: grid; place-items: center; min-height: 38px; padding: 3px 8px; }
 }
 @media (max-height: 500px) {
   .chronicle-table .chronicle-command-dock.response {
@@ -6451,4 +6436,373 @@ button.chronicle-card {
 .lite-fx .chronicle-playmat.targeting .chronicle-zone:not(.legal-target):not(.selected) {
   filter: none;
   opacity: 0.46;
+}
+
+/* Monster battle (lib/chronicle-clash.ts): the attacker winds up, dashes to
+   its target, holds on contact while its element's painted plate bursts over
+   the defender, then runs home. Contact lands at 43% (330ms of 760ms). */
+.chronicle-playmat .chronicle-zone.fx-clash {
+  z-index: 9;
+  animation: chronicle-clash var(--clash-ms, 0.76s) linear;
+}
+/* 3000+ ATK: the attacker rears up before it dives, and holds the blow. */
+.chronicle-playmat .chronicle-zone.fx-clash[data-clash-tier="big"] {
+  animation-name: chronicle-clash-big;
+}
+@keyframes chronicle-clash-big {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  28% {
+    transform: translate(var(--clash-back-x), calc(var(--clash-back-y) - 30px)) scale(1.24);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  45% {
+    transform: translate(var(--clash-x), var(--clash-y)) scale(1.3);
+  }
+  64% {
+    transform: translate(var(--clash-x), var(--clash-y)) scale(1.24);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.35, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Wait for a big Monster's banner before it rises on its zone. */
+.chronicle-playmat .chronicle-zone.fx-awaiting .chronicle-figure-wrap {
+  visibility: hidden;
+}
+.chronicle-playmat.impact-heavy {
+  animation: chronicle-impact-heavy 0.6s ease-out;
+}
+@keyframes chronicle-impact-heavy {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12% {
+    translate: -7px 4px;
+  }
+  28% {
+    translate: 6px -5px;
+  }
+  46% {
+    translate: -4px 3px;
+  }
+  66% {
+    translate: 3px -2px;
+  }
+  84% {
+    translate: -1px 1px;
+  }
+}
+@keyframes chronicle-clash {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  18% {
+    transform: translate(var(--clash-back-x), var(--clash-back-y)) scale(1.05);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.55);
+  }
+  43% {
+    transform: translate(var(--clash-x), var(--clash-y)) scale(1.14);
+  }
+  56% {
+    transform: translate(var(--clash-x), var(--clash-y)) scale(1.1);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.35, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* A card lost in battle holds its pose until the blow lands (animation-delay). */
+.chronicle-zone .chronicle-card-ghost {
+  animation-fill-mode: both;
+}
+.chronicle-clash-burst {
+  position: absolute;
+  z-index: 60;
+  width: var(--clash-burst);
+  height: var(--clash-burst);
+  translate: -50% -84%;
+  pointer-events: none;
+}
+.chronicle-clash-burst::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--clash-plate) center / contain no-repeat;
+  mix-blend-mode: screen;
+  animation: chronicle-clash-burst 1.1s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+.chronicle-clash-burst b {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  translate: -50% 0;
+  color: #fff4ec;
+  font-size: clamp(1.5rem, 3.4vw, 2.6rem);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  z-index: 1;
+  -webkit-text-stroke: 1.5px #7a1206;
+  text-shadow: 0 3px 0 #3a0702, 0 0 18px #ff4a2ecc;
+  animation: chronicle-clash-number 1.1s cubic-bezier(0.2, 1.5, 0.35, 1) forwards;
+}
+.chronicle-clash-burst.small b {
+  font-size: clamp(1.1rem, 2.4vw, 1.8rem);
+}
+/* The big blow: the plain impact plate flashes under the element burst, both
+   hold longer, and the number lands larger. */
+.chronicle-clash-burst.big::before {
+  animation-duration: 1.45s;
+}
+.chronicle-clash-burst.big::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  background: url("/chronicle/fx/direct-impact-v1.webp") center / contain no-repeat;
+  mix-blend-mode: screen;
+  animation: chronicle-clash-burst 0.7s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+.chronicle-clash-burst.plateless::before,
+.chronicle-clash-burst.plateless::after {
+  content: none;
+}
+/* The bone motion layer (lib/chronicle-motion): drawn only while a rigged
+   Monster casts, flinches or dies, just under the damage numbers. */
+.chronicle-motion-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 59;
+  display: none;
+  pointer-events: none;
+}
+.chronicle-clash-burst.big b {
+  top: 24%;
+  font-size: clamp(2rem, 4.6vw, 3.6rem);
+  animation-duration: 1.45s;
+}
+@keyframes chronicle-clash-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+@keyframes chronicle-clash-number {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  30% {
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+/* Summon cut-in: the creature's painted card art sweeps through a slanted
+   band, the creature steps through it, and its name lands. */
+.chronicle-summon-cut-in {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  --cut-dir: 1;
+  --band-h: clamp(118px, 34%, 270px);
+  /* bottom + height stay under 92% so the head never leaves the stage. */
+  --figure-bottom: 16%;
+  --figure-h: min(76%, 470px);
+  --name-size: clamp(1.3rem, 3.6vw, 2.9rem);
+  animation: chronicle-cut-in-dim var(--cut-ms) ease forwards;
+}
+.chronicle-summon-cut-in.foe {
+  --cut-dir: -1;
+}
+/* Up to 1900 ATK: a quick, slimmer band. 3000+: a taller, longer one. */
+.chronicle-summon-cut-in.small {
+  --band-h: clamp(80px, 22%, 170px);
+  --figure-bottom: 22%;
+  --figure-h: min(54%, 320px);
+  --name-size: clamp(1rem, 2.6vw, 2rem);
+}
+.chronicle-summon-cut-in.big {
+  --band-h: clamp(150px, 46%, 380px);
+  --figure-bottom: 6%;
+  --figure-h: min(86%, 620px);
+  --name-size: clamp(1.6rem, 4.8vw, 3.8rem);
+}
+.chronicle-summon-cut-in__band {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: 50%;
+  height: var(--band-h);
+  margin-top: calc(var(--band-h) / -2);
+  background: center 28% / cover no-repeat;
+  border-block: 3px solid var(--chronicle-element, #f0c463);
+  box-shadow: 0 0 0 100vmax rgba(4, 6, 12, 0.5);
+  transform: rotate(calc(-7deg * var(--cut-dir)));
+  animation: chronicle-cut-in-band var(--cut-ms) cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+/* The stretched art behind is only texture: it is dimmed, and a window on the
+   side away from the figure shows the Monster's main part, framed per card. */
+.chronicle-summon-cut-in__band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  border: 0;
+  box-shadow: none;
+  filter: blur(7px) brightness(0.6);
+}
+.chronicle-summon-cut-in__art {
+  position: absolute;
+  inset-block: 0;
+  left: 17%;
+  width: 34%;
+  overflow: hidden;
+  container-type: size;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+.chronicle-summon-cut-in.foe .chronicle-summon-cut-in__art {
+  left: auto;
+  right: 17%;
+}
+.chronicle-summon-cut-in__art img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  animation: chronicle-cut-in-art var(--cut-ms) ease-out forwards;
+}
+@keyframes chronicle-cut-in-art {
+  0% {
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+  }
+}
+.chronicle-summon-cut-in__figure {
+  position: absolute;
+  bottom: var(--figure-bottom);
+  left: 62%;
+  height: var(--figure-h);
+  max-width: 46%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.8));
+  animation: chronicle-cut-in-figure var(--cut-ms) cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+.chronicle-summon-cut-in.foe .chronicle-summon-cut-in__figure {
+  left: auto;
+  right: 62%;
+  transform: scaleX(-1);
+}
+.chronicle-summon-cut-in strong {
+  position: absolute;
+  left: 7%;
+  top: calc(50% + var(--band-h) / 2 - 2.2em);
+  max-width: 54%;
+  color: #fff7e6;
+  font-size: var(--name-size);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  -webkit-text-stroke: 1px #120c04;
+  text-shadow: 0 3px 0 #120c04, 0 0 24px #000;
+  animation: chronicle-cut-in-name var(--cut-ms) cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+.chronicle-summon-cut-in.foe strong {
+  left: auto;
+  right: 7%;
+  text-align: right;
+}
+@keyframes chronicle-cut-in-dim {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes chronicle-cut-in-band {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    background-position: center 34%;
+  }
+  16% {
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    background-position: center 22%;
+  }
+}
+@keyframes chronicle-cut-in-figure {
+  0% {
+    opacity: 0;
+    translate: calc(140px * var(--cut-dir)) 0;
+  }
+  18% {
+    opacity: 1;
+    translate: calc(-6px * var(--cut-dir)) 0;
+  }
+  80% {
+    opacity: 1;
+    translate: calc(-26px * var(--cut-dir)) 0;
+  }
+  100% {
+    opacity: 0;
+    translate: calc(-60px * var(--cut-dir)) 0;
+  }
+}
+@keyframes chronicle-cut-in-name {
+  0%,
+  10% {
+    opacity: 0;
+    translate: calc(-60px * var(--cut-dir)) 0;
+  }
+  24%,
+  80% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
 }

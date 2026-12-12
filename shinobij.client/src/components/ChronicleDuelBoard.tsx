@@ -24,6 +24,8 @@ import {
 } from "../lib/chronicle-sfx";
 import { chronicleAutoTributes, chronicleLegalPlacements, chronicleSummonZone } from "../lib/chronicle-placements";
 import { playChronicleDirectStrike, primeChronicleDirectStrike } from "../lib/chronicle-direct-strike";
+import { chronicleMonsterClash, chronicleMotionTier, landChronicleClashResult, playChronicleMonsterClash, playChronicleSummonCutIn, primeChronicleClash } from "../lib/chronicle-clash";
+import { chronicleArtFocus, chronicleMotionRigged, playChronicleMotionAttack, playChronicleMotionDeath, primeChronicleMotion, syncChronicleIdle, warmChronicleMotion, type ChronicleMotionFigure } from "../lib/chronicle-motion";
 import { isImageAvatar } from "../lib/avatar";
 import { ChronicleCardView } from "./ChronicleCardView";
 import { ELEMENT } from "../lib/chronicle-card-art";
@@ -182,14 +184,43 @@ function spawnCardGhost(
   side: "me" | "foe",
   figure = false,
   departure: "destroyed" | "returned" | "resolved" = "destroyed",
+  holdMs = 0,
 ): void {
   if (!zone || !image) return;
   const ghost = document.createElement("span");
   ghost.className = `chronicle-card-ghost ${side}${figure ? " figure" : ""} ${departure}`;
-  ghost.style.backgroundImage = `url(${JSON.stringify(image)})`;
+  ghost.style.backgroundImage = `url(${JSON.stringify(image)})`;  // A card lost in battle stays standing until the blow lands on it.
+  if (holdMs) ghost.style.animationDelay = `${holdMs}ms`;
   ghost.setAttribute("aria-hidden", "true");
   zone.appendChild(ghost);
-  window.setTimeout(() => ghost.remove(), 820);
+  window.setTimeout(() => ghost.remove(), 820 + holdMs);
+}
+
+/** Where each face-up figure stands right now, by instance, so a Monster that
+ *  leaves the field this render can still cast or die where it stood. */
+function snapFigures(
+  state: ChronicleProjection,
+  zones: Map<string, HTMLElement>,
+  sides: ReadonlyArray<readonly [SideKey, "me" | "foe"]>,
+  cards: Record<string, ChronicleDisplayCard>,
+  out: Map<string, ChronicleMotionFigure>,
+): void {
+  for (const [sideKey, prefix] of sides) {
+    state[sideKey].monsterZones.forEach((monster, index) => {
+      if (!monster?.faceUp || !monster.cardId) return;
+      const img = zones.get(`${prefix}-monster-${index}`)?.querySelector<HTMLImageElement>("img.chronicle-figure");
+      const rect = img?.complete && img.naturalWidth ? img.getBoundingClientRect() : null;
+      if (!img || !rect?.width) return;
+      const card = (cards[monster.cardId] ?? getChronicleCard(monster.cardId)) as { attack?: number; element?: string } | undefined;
+      warmChronicleMotion(monster.cardId, img.src);
+      out.set(monster.instanceId, {
+        key: monster.instanceId, cardId: monster.cardId, src: img.src, img,
+        rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        mirrored: img.classList.contains("chronicle-figure--flip"),
+        attack: card?.attack, element: card?.element,
+      });
+    });
+  }
 }
 
 function resolutionCopy(
@@ -304,6 +335,9 @@ export function ChronicleDuelBoard({
   useEffect(() => {
     primeChronicleSfx();
     primeChronicleDirectStrike();
+    primeChronicleClash();
+    void primeChronicleMotion(playmatRef.current?.closest<HTMLElement>(".chronicle-table"));
+    return () => syncChronicleIdle([]);
   }, []);
   const meKey = state.viewerSide;
   const foeKey: SideKey = meKey === "p1" ? "p2" : "p1";
@@ -384,6 +418,7 @@ export function ChronicleDuelBoard({
   const foeFloatRef = useRef<HTMLSpanElement | null>(null);
   const zoneEls = useRef(new Map<string, HTMLButtonElement>());
   const displayedFigures = useRef(new Map<string, string>());
+  const figureSnaps = useRef(new Map<string, ChronicleMotionFigure>());
   const prevStateRef = useRef<ChronicleProjection | null>(null);
   const reactionStateRef = useRef<ChronicleProjection | null>(null);
   const seenLogTail = useRef<string | undefined>(undefined);
@@ -736,6 +771,19 @@ export function ChronicleDuelBoard({
     onAction,
   ]);
 
+  // Re-measure the standing figures once they have loaded and their entrance
+  // (up to a big Monster's held rise) has settled.
+  useEffect(() => {
+    const snap = () => {
+      snapFigures(state, zoneEls.current, [[meKey, "me"], [foeKey, "foe"]], cardsById, figureSnaps.current);
+      // Rigged figures breathe and stir between their actions.
+      syncChronicleIdle(figureSnaps.current.values());
+    };
+    snap();
+    const timers = [400, 1_600, 3_200].map(ms => window.setTimeout(snap, ms));
+    return () => timers.forEach(timer => window.clearTimeout(timer));
+  }, [state, meKey, foeKey, cardsById]);
+
   // Card motion layer: diff successive projections (player actions and each
   // replayed AI step arrive as separate states) and pulse zone-level
   // animations for what changed. Purely presentational, all imperative.
@@ -758,6 +806,45 @@ export function ChronicleDuelBoard({
           (strike.defender === meKey ? meFloatRef : foeFloatRef).current?.closest(".chronicle-combatant"),
         )
       : 0;
+    // A Monster-on-Monster battle: the attacker crosses the mat to its target,
+    // and everything the battle decided waits for the blow to land.
+    const clash = chronicleMonsterClash(state.events ?? [], newEvents);
+    const clashCard = clash?.cardId ? (cardsById[clash.cardId] ?? getChronicleCard(clash.cardId)) : undefined;
+    const clashFrom = clash ? `${clash.attacker === meKey ? "me" : "foe"}-monster-${clash.zoneIndex}` : "";
+    const clashTo = clash ? `${clash.defender === meKey ? "me" : "foe"}-monster-${clash.targetZoneIndex}` : "";
+    const clashTier = chronicleMotionTier((clashCard as { attack?: number } | undefined)?.attack);
+    // Figures still standing are re-measured; ones that just left keep where
+    // they stood at the last measure.
+    const snapSides = [[meKey, "me"], [foeKey, "foe"]] as const;
+    snapFigures(state, zoneEls.current, snapSides, cardsById, figureSnaps.current);
+    const snapOf = (side: SideKey, index: number) => {
+      const instanceId = prev[side].monsterZones[index]?.instanceId;
+      return instanceId ? figureSnaps.current.get(instanceId) : undefined;
+    };
+    const centerOf = (fig: ChronicleMotionFigure | undefined): [number, number] | undefined =>
+      fig ? [fig.rect.left + fig.rect.width / 2, fig.rect.top + fig.rect.height / 2] : undefined;
+    const caster = clash ? snapOf(clash.attacker, clash.zoneIndex) : undefined;
+    const struck = clash ? snapOf(clash.defender, clash.targetZoneIndex) : undefined;
+    // A rigged Monster casts its own spell; the rest cross the mat.
+    let clashDelay = 0;
+    const toZone = zoneEls.current.get(clashTo);
+    const toRect = toZone?.getBoundingClientRect();
+    if (clash && caster && toRect && chronicleMotionRigged(caster.cardId)) {
+      const survives = Boolean(struck && state[clash.defender].monsterZones[clash.targetZoneIndex]?.instanceId === struck.key);
+      clashDelay = playChronicleMotionAttack(caster, { rect: struck?.rect ?? toRect, figure: struck, survives });
+      if (clashDelay) landChronicleClashResult(toZone, clash.damage, clashTier, clashDelay);
+    }
+    if (clash && !clashDelay)
+      clashDelay = playChronicleMonsterClash(
+        zoneEls.current.get(clashFrom),
+        toZone,
+        (clashCard as { element?: string } | undefined)?.element,
+        clash.damage,
+        clashTier,
+      );
+    const resultDelay = Math.max(strikeDelay, clashDelay);
+    // The cut-in shares the effect director's layer, above its callout.
+    const stage = playmatRef.current?.parentElement;
     const sides = [
       { sideKey: meKey, prefix: "me", floatAnchor: meFloatRef.current },
       { sideKey: foeKey, prefix: "foe", floatAnchor: foeFloatRef.current },
@@ -767,14 +854,31 @@ export function ChronicleDuelBoard({
       const before = prev[sideKey];
       now.monsterZones.forEach((monster, index) => {
         const was = before.monsterZones[index];
-        const el = zoneEls.current.get(`${prefix}-monster-${index}`);
-        if (monster && (!was || was.instanceId !== monster.instanceId)) {
+        const zoneKey = `${prefix}-monster-${index}`;
+        const el = zoneEls.current.get(zoneKey);
+        const summoned = monster && (!was || was.instanceId !== monster.instanceId);
+        let entranceDelay = 0;
+        if (summoned || (monster && was && !was.faceUp && monster.faceUp)) {
+          // A face-up arrival is announced across the table. Set cards
+          // carry no identity here, so they can never be announced.
+          const card = monster?.faceUp && monster.cardId ? (cardsById[monster.cardId] ?? getChronicleCard(monster.cardId)) : undefined;
+          if (card?.cardClass === "monster") {
+            const tier = chronicleMotionTier(card.attack);
+            playChronicleSummonCutIn(stage, card, chronicleFigureSources(card.id)[0], prefix, figureElementColor(card), tier, el, chronicleArtFocus(card.id));
+            // A big Monster rises on its zone as its banner clears.
+            if (tier === "big" && stage?.querySelector(".chronicle-summon-cut-in")) {
+              entranceDelay = 1_400;
+              pulseFx(el, "fx-awaiting", entranceDelay);
+            }
+          }
+        }
+        if (summoned) {
           pulseFx(el, "fx-arrive", 540);
           // The longer pulse drives the creature figure's summon
           // entrance (rise + light pillar + ring burst); it outlives
           // the figure image fetch so the ceremony still plays when
           // the art lands a beat after the projection.
-          pulseFx(el, "fx-summoned", 1400);
+          window.setTimeout(() => pulseFx(el, "fx-summoned", 1400), entranceDelay);
         } else if (monster && was && !was.faceUp && monster.faceUp)
           pulseFx(el, "fx-flip", 500);
         else if (!monster && was) {
@@ -783,11 +887,18 @@ export function ChronicleDuelBoard({
             : undefined;
           const figureGhost = displayedFigures.current.get(was.instanceId);
           const returned = newEvents.some(event => event.affectedZones?.some(zone => zone.side === sideKey && zone.row === "monster" && zone.zoneIndex === index && zone.change === "returned"));
-          spawnCardGhost(el, figureGhost ?? card?.image, prefix, Boolean(figureGhost), returned ? "returned" : "destroyed");
-          if (!returned) pulseFx(el, "fx-destroyed", 580);
+          const hold = zoneKey === clashFrom || zoneKey === clashTo ? clashDelay : 0;
+          // A rigged Monster dies its own death where it stood; the blow came
+          // from the other side of the clash.
+          const blast = zoneKey === clashTo ? centerOf(caster) : zoneKey === clashFrom ? centerOf(struck) : undefined;
+          const snap = figureGhost ? figureSnaps.current.get(was.instanceId) : undefined;
+          if (returned || !snap || !playChronicleMotionDeath(snap, hold, blast))
+            spawnCardGhost(el, figureGhost ?? card?.image, prefix, Boolean(figureGhost), returned ? "returned" : "destroyed", hold);
+          if (!returned) window.setTimeout(() => pulseFx(el, "fx-destroyed", 580), hold);
         }
         if (was && (monster?.instanceId !== was.instanceId || !monster.faceUp || monster.position !== "attack")) {
           displayedFigures.current.delete(was.instanceId);
+          figureSnaps.current.delete(was.instanceId);
         }
       });
       now.magicTrapZones.forEach((zone, index) => {
@@ -807,8 +918,8 @@ export function ChronicleDuelBoard({
         }
       });
       const lifeDelta = now.lifePoints - before.lifePoints;
-      if (strikeDelay && strike?.defender === sideKey)
-        window.setTimeout(() => spawnLifeFloat(floatAnchor, lifeDelta), strikeDelay);
+      if (resultDelay)
+        window.setTimeout(() => spawnLifeFloat(floatAnchor, lifeDelta), resultDelay);
       else spawnLifeFloat(floatAnchor, lifeDelta);
     }
     // The Keeper's strikes name no attacker zone in the log, so its whole
@@ -817,6 +928,7 @@ export function ChronicleDuelBoard({
     // tail rather than only the very last line.
     const tail = state.log.at(-1) ?? "";
     if (
+      !clash &&
       tail !== (prev.log.at(-1) ?? "") &&
       /damage step/i.test(state.log.slice(-3).join(" ")) &&
       state.activePlayer === foeKey
@@ -1223,16 +1335,8 @@ export function ChronicleDuelBoard({
                   }
                   onClick={() => {
                     if (attackTarget) {
-                      pulseFx(
-                        zoneEls.current.get(`me-monster-${attacker!}`),
-                        "fx-strike-up",
-                        420,
-                      );
-                      // The blow lands a beat after the lunge starts.
-                      window.setTimeout(
-                        () => pulseFx(zoneEls.current.get(zoneKey), "fx-struck", 460),
-                        190,
-                      );
+                      // The blow itself is staged when the server resolves
+                      // it (chronicleMonsterClash), the same for both sides.
                       act({
                         action: "attack",
                         attackerZoneIndex: attacker!,

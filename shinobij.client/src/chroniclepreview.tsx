@@ -2,7 +2,7 @@
 // DEV-ONLY Chronicle Showdown harness. It renders the shipping board with a
 // dense deterministic match so visual reviews do not need an account, save, or
 // live duel. This HTML entry is intentionally absent from production inputs.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CHRONICLE_CARD_CATALOG,
@@ -214,7 +214,21 @@ function gameplayMatch(scenario: string) {
     const high = monsters.find(card => card.cardClass === "monster" && card.level >= 5 && card.level <= 6)!;
     const magic = support.find(card => card.cardClass === "magic" && card.effect.targetScope === "none" && card.magicType === "normal")!;
     const trap = support.find(card => card.cardClass === "trap")!;
-    const chosen = scenario === "tribute" ? high : scenario === "jutsu" ? magic : scenario === "target-jutsu" ? cardsById["chronicle-soldier-pill"] : scenario === "grave-jutsu" ? support.find(card=>card.cardClass === "magic" && card.effect.kind === "reviveLevel4OrLowerMonster")! : scenario === "snare" ? trap : low;
+    // ?element= and ?tier=small|big pick the Monster the motion review shows:
+    // small is 1900 ATK or less, big is 3000 or more, otherwise the
+    // element's strongest Level 4.
+    const tier = params.get("tier");
+    const inTier = (card: (typeof monsters)[number]) => card.cardClass === "monster" && (tier === "big" ? card.attack >= 3000 : tier === "small" ? card.attack <= 1900 && card.level <= 4 : card.level <= 4);
+    const byAtk = monsters.filter(inTier).sort((a, b) => (a.cardClass === "monster" && b.cardClass === "monster" ? b.attack - a.attack : 0));
+    // ?card= names the Monster outright; ?foe= puts one in the clash's target zone.
+    const showcase = monsters.find(card => card.id === params.get("card"))
+      ?? byAtk.find(card => card.cardClass === "monster" && card.element === params.get("element")) ?? byAtk[0];
+    if (scenario === "summon" && showcase?.cardClass === "monster" && showcase.level >= 5) {
+      // A tribute for every level band, so the big summon can be played.
+      state.p1.monsterZones[3] = fieldMonster("p1", 3, low.id);
+      state.p1.monsterZones[4] = fieldMonster("p1", 4, low.id);
+    }
+    const chosen = scenario === "summon" && showcase ? showcase : scenario === "tribute" ? high : scenario === "jutsu" ? magic : scenario === "target-jutsu" ? cardsById["chronicle-soldier-pill"] : scenario === "grave-jutsu" ? support.find(card=>card.cardClass === "magic" && card.effect.kind === "reviveLevel4OrLowerMonster")! : scenario === "snare" ? trap : low;
     state.p1.hand = Array.from({length:Number(params.get("hand") ?? 6)}, () => chosen.id);
     state.p1.graveyard = [low.id, magic.id];
     if (scenario.startsWith("effect-")) {
@@ -241,6 +255,18 @@ function gameplayMatch(scenario: string) {
     }
     if (scenario === "tribute" || scenario === "target-jutsu" || scenario.includes("attack")) state.p1.monsterZones[0] = fieldMonster("p1",0,low.id);
     if (scenario === "attack") state.p2.monsterZones[0] = fieldMonster("p2",0,low.id);
+    if (scenario === "clash") {
+      // Monster battle review: a strong attacker of the chosen element against
+      // weaker targets, so the dash, the element burst and the damage show.
+      const byAttack = monsters.filter(card => card.cardClass === "monster" && card.level <= 4).sort((a, b) => (a.cardClass === "monster" && b.cardClass === "monster" ? b.attack - a.attack : 0));
+      const strong = showcase ?? byAttack[0]!;
+      const weak = byAttack.at(-1)!;
+      state.phase = "battle";
+      state.p1.monsterZones[0] = fieldMonster("p1", 0, strong.id);
+      state.p1.monsterZones[3] = fieldMonster("p1", 3, byAttack[1]!.id);
+      state.p2.monsterZones[1] = fieldMonster("p2", 1, monsters.find(card => card.id === params.get("foe"))?.id ?? weak.id);
+      state.p2.monsterZones[4] = fieldMonster("p2", 4, byAttack.at(-2)!.id);
+    }
     if (scenario.startsWith("response")) {
       const actor = scenario === "response-other" ? "p1" : "p2";
       const responder = actor === "p1" ? "p2" : "p1";
@@ -261,6 +287,22 @@ function GameplayHarness() {
   const [match, setMatch] = useState(() => gameplayMatch(scenario));
   const [error, setError] = useState("");
   const [lastAction, setLastAction] = useState("");
+  // ?strike=foe: in the clash review, the opponent's Monster Zone 2 attacks
+  // the player's Zone 1 after a beat, so its casting and our losses show.
+  useEffect(() => {
+    if (params.get("strike") !== "foe") return;
+    const timer = window.setTimeout(() => setMatch(current => {
+      const next = structuredClone(current);
+      next.activePlayer = "p2";
+      next.phase = "battle";
+      const result = applyAction(next, "p2", { action: "attack", attackerZoneIndex: 1, targetZoneIndex: 0 });
+      if (result.ok === true) return result.state;
+      setError(result.ok === false ? result.error : "");
+      return current;
+    }), Number(params.get("strikeAt") ?? 2_500));
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per review page
+  }, []);
   return <main className="chronicle-shell chronicle-shell--duel-active">
     <output hidden data-testid="last-action">{lastAction}</output>
     <ChronicleDuelBoard state={projectMatchForViewer(match,"p1")} cardsById={cardsById} busy={scenario === "busy"} timedTurns={scenario.startsWith("response")} error={scenario === "error" ? "The duel server could not be reached. Try again." : error} onExit={() => location.reload()} onAction={intent => {
