@@ -1,3 +1,4 @@
+import { useNpcLook } from "../lib/npc-looks";
 import { WorldStandingFigure } from './WorldStandingFigure';
 /*
  * SectorWeeklyBossActor — the roaming weekly boss as an in-sector figure
@@ -82,7 +83,7 @@ export function SectorWeeklyBossActor({
     const canonical = wandererAvatar("hollow-warden");
     const modelPortrait = !portrait || portrait === "/portraits/hollow-warden.webp" ? canonical : portrait;
     const modelKind = portraitModels.get(modelPortrait);
-    const standingKind = modelKind ?? (modelPortrait === canonical ? 'hollow-warden' : 'patrol');
+    const standingKind = useNpcLook('weekly-' + name, name, modelKind ?? (modelPortrait === canonical ? 'hollow-warden' : 'patrol'), 0);
 
     const home = sector === undefined ? HOME_TILE : safeSectorTile(sector, HOME_TILE);
     const posRef = useRef({ col: colOf(home), row: rowOf(home) });
@@ -222,7 +223,7 @@ export function SectorWeeklyBossActor({
     return inNpcLayer(npcLayer, (
         <div className="sector-wanderer-overlay sector-weekly-boss" ref={wrapRef} aria-hidden="true">
             <div
-                className="sector-avatar-figure sector-wanderer-figure"
+                className="sector-avatar-figure sector-wanderer-figure" data-npc-look={standingKind}
                 ref={figRef}
                 role="button"
                 tabIndex={-1}
@@ -230,7 +231,7 @@ export function SectorWeeklyBossActor({
                 onClick={() => onEngageRef.current()}
                 style={{ ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: "#ec5b38" } as CSSProperties}
             >
-                {modelKind && modelArtBase && <SectorModelFigure idleAtPost key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
+                {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={name} key={standingKind} ref={modelRef} kind={standingKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-shadow" />
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
                 <span className="sector-avatar-sprite" ref={spriteRef}>

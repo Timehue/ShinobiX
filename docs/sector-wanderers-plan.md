@@ -1,5 +1,7 @@
 # Sector Wanderers — AI shinobi that roam sectors and *feel like players*
 
+See the [NPC placement guide](npc-world-placement-plan.md) for named posts, travel routes and quest directions across both maps.
+
 > ## ✅ As-built (shipped to `main` — ALWAYS ON; the `wanderers.v1` per-device opt-out was RETIRED 2026-08-24)
 >
 > **Encounter rate, 2026-08-25 (owner ruling).** Wanderers approach you and

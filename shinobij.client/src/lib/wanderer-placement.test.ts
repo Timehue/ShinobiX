@@ -7,7 +7,7 @@ import { synthSageWanderer } from "./legacy";
 import { synthRiftGiver } from "./hollow-rifts";
 import { synthStoryReckoningWanderer } from "./story-reckonings";
 import { synthRoadWanderer } from "./story-road-events";
-import { petMentorWandererFor } from "./pet-tutorial-mentor";
+import { PET_MENTOR_SECTOR, petMentorWandererFor } from "./pet-tutorial-mentor";
 import { rollEmissarySpawn, EMISSARY_DEFS } from "./legacy-emissaries";
 import { hollowRifts } from "../data/hollow-rifts";
 import { storyReckonings } from "../data/story-reckonings";
@@ -78,14 +78,12 @@ describe("recurring wanderer placement", () => {
     });
 
     it("is used by each formerly fixed-row story and service character", () => {
-        const mentorCharacter = { level: 100, pets: [{}] } as unknown as Pick<Character, "level" | "pets" | "petTutorialProgress">;
         const sources: Record<string, (sector: number) => Wanderer> = {
             scribe: synthChronicleScribe,
             sage: synthSageWanderer,
             rift: (sector) => synthRiftGiver(hollowRifts[0], sector),
             reckoning: (sector) => synthStoryReckoningWanderer(storyReckonings[0], sector),
             road: (sector) => synthRoadWanderer(storyRoadEvents[0], sector),
-            mentor: (sector) => petMentorWandererFor(mentorCharacter, sector)[0],
         };
         for (const [name, create] of Object.entries(sources)) {
             const wanderers = Array.from({ length: 8 }, (_, index) => create(index + 1));
@@ -144,27 +142,41 @@ describe("quest givers and sector residents", () => {
         assert.ok(roaming > 50 && fixed > 50, `probe range exercised both modes (${roaming} roaming, ${fixed} fixed)`);
     });
 
+    it("keeps the mentor and her lesson on one clear post in Blossom Grove", () => {
+        const owner = { level: 100, pets: [{}] } as unknown as Pick<Character, "level" | "pets" | "petTutorialProgress">;
+        for (const sector of WILD_SECTOR_IDS) {
+            const people = petMentorWandererFor(owner, sector);
+            assert.equal(people.length, sector === PET_MENTOR_SECTOR ? 1 : 0);
+            if (!people.length) continue;
+            const [mentor] = people;
+            assert.equal(mentor.homeTile, sectorWandererHomeTile(mentor.id, sector));
+            assert.equal(mentor.movement, "stationary");
+            assert.deepEqual(mentor.waypoints, [mentor.homeTile]);
+            assertClearOfResidents(mentor, sector);
+        }
+    });
+
     it("still leaves the Hollow Road's painted gear clear after stepping off residents", () => {
         const site = FRONTIER_SITES[55], gear = [frontierRestSpot(55, 79), site.stop, site.inspection, ...site.clearance];
         const walkable = (tile: number) => isWalkableTile(55, tile);
-        let seen = 0;
-        for (let bucket = 9000; bucket < 9400; bucket++) {
-            const spawn = rollEmissarySpawn("aki", 60, null, bucket, 55);
-            if (!spawn) continue;
-            seen++;
-            assert.ok(loiterRouteClearsTiles(spawn.wanderer.id, spawn.wanderer.homeTile, walkable, gear),
-                `${spawn.wanderer.name} at ${spawn.wanderer.homeTile} crosses the Hollow Road gear`);
+        // Exercise the real caravan post plus every historic placement key.
+        for (const id of ["post-qb-caravan", ...EMISSARY_DEFS.map(def => "legacy-emissary-" + def.slug)]) {
+            const tile = sectorWandererHomeTile(id, 55);
+            assert.ok(loiterRouteClearsTiles(id, tile, walkable, gear), `${id} at ${tile} crosses the Hollow Road gear`);
         }
-        assert.ok(seen > 5, `probe range exercised sector 55 (${seen} spawns)`);
     });
 
     it("moves Mapless Ojii off Gen's road stop in sector 55 (2026-10-23, 18:00-24:00 UTC)", () => {
         const bucket = wandererDayBucketFromMs(Date.UTC(2026, 9, 23, 18));
-        const spawn = rollEmissarySpawn("auditninja", 85, null, bucket, 55);
+        assert.equal(rollEmissarySpawn("auditninja", 85, null, bucket, 55), null);
+        const spawn = rollEmissarySpawn("auditninja", 85, null, bucket);
         assert.ok(spawn);
         assert.equal(spawn.def.slug, "mapless-ojii");
+        assert.equal(spawn.sector, 25);
+        assertClearOfResidents(spawn.wanderer, spawn.sector);
+        const homeTile = sectorWandererHomeTile(spawn.wanderer.id, 55);
         assert.ok(lifeStandingTiles(55).includes(70), "Gen rests at tile 70");
-        assert.ok(gap(spawn.wanderer.homeTile, 70) >= 2, `Ojii stands at ${spawn.wanderer.homeTile}, beside Gen's 70`);
-        assertClearOfResidents(spawn.wanderer, 55);
+        assert.ok(gap(homeTile, 70) >= 2, `Ojii stands at ${homeTile}, beside Gen's 70`);
+        assertClearOfResidents({ ...spawn.wanderer, homeTile }, 55);
     });
 });

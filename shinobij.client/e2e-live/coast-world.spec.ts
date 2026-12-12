@@ -160,6 +160,187 @@ async function actor(request: APIRequestContext, context: BrowserContext, positi
         character: { level: veteran ? 100 : 85, starterWorldModel: 'starter-two', ...(receipt ? { playerModel: { assetId: receipt.assetId, version: receipt.version } } : {}) } });
     return { ...seeded, equippedManifestLoaded: () => equippedManifestLoaded };
 }
+async function expectLeaderPortrait(page: Page, name: string) {
+    const portrait = page.locator('.coast-leader').getByRole('img', { name, exact: true });
+    await expect(portrait).toBeVisible();
+    await page.locator('.coast-site-scene, .coast-leader img').evaluateAll(images =>
+        Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+    // The bottom third of the original art can carry the old character's name.
+    const bottom = await portrait.evaluate(image => {
+        const frame = image.parentElement!;
+        const art = image.getBoundingClientRect();
+        return getComputedStyle(frame).overflow === 'hidden' ? (frame.getBoundingClientRect().bottom - art.top) / art.height : 1;
+    });
+    expect(bottom).toBeLessThan(.68);
+}
+
+test.describe('Coast field contacts', () => {
+    test('a pet lesson across the sea keeps the boat crossing and continues to the grove', async ({ page, request, context }) => {
+        test.setTimeout(210_000);
+        const position = model.fallback(101, 123)!;
+        const pet = {
+            id: 'slip-ocelot', templateId: 'rare-26', name: 'Ember Ocelot', element: 'Fire', rarity: 'rare',
+            level: 45, xp: 0, maxLevel: 100, hp: 420, attack: 72, defense: 58, speed: 64, jutsus: [],
+            unlockedForPve: true, trait: 'Loyal', happiness: 88, origin: 'wild', generation: 0, breedingUsesMax: 8, breedingUsesRemaining: 8,
+        };
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: charter, character: { level: 85, onboardingStep: 'done', pets: [pet], activePetId: pet.id },
+        });
+        await page.goto('/#/pets', { waitUntil: 'domcontentloaded' });
+        const find = page.getByRole('button', { name: /^Find Tomoe/ });
+        const enter = page.getByRole('button', { name: 'Enter Pet Home' });
+        await expect(find.or(enter)).toBeVisible({ timeout: 60_000 });
+        if (await enter.isVisible()) await enter.click();
+        await find.click();
+        const walk = page.getByRole('button', { name: 'Walk to the boat for Blossom Grove (11)' });
+        await expect(walk).toBeVisible({ timeout: 45_000 });
+        const field = page.locator('.continuous-world-map');
+        await expect(field).toHaveAttribute('aria-busy', 'false');
+        await expect(page.locator('[data-npc-look="pet-mentor-tomoe"]')).toHaveCount(0);
+        await walk.click();
+        await page.getByRole('button', { name: 'Sail to the Western Piers and continue to Blossom Grove (11)' }).click();
+        await expect(field.locator('canvas[data-world-sector="11"]')).toBeVisible({ timeout: 90_000 });
+        await expect(page.locator('[data-npc-look="pet-mentor-tomoe"]')).toHaveCount(1);
+    });
+
+    test('the atlas lists the five faction leaders, local keepers and open shifts', async ({ page, request, context }, info) => {
+        test.setTimeout(210_000);
+        const position = model.fallback(101, 129)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: { ...unlockedCoast, done: { ...unlockedCoast.done, 'first-footing': { at: 2, marks: 1 } } },
+            triggeredEvents: veteranStoryEvents, character: { level: 100 },
+        });
+        await openWorld(page);
+        await page.getByRole('button', { name: 'Coast map', exact: true }).click();
+        await page.getByRole('button', { name: 'Find people', exact: true }).click();
+        const finder = page.getByRole('dialog', { name: 'Find people' });
+        for (const name of ['Kanetsu', 'Yorito', 'Yobane', 'Sumiha', 'Nokiba', 'Urabe', 'Net mender', 'Quay hand', 'Ford keeper', 'Pass courier', 'Remaker sorting grit']) {
+            await expect(finder.getByRole('button', { name: new RegExp(name, 'i') })).toHaveCount(1);
+        }
+        await expect(finder.getByRole('button', { name: /Yorito/ })).toContainText('Travel and walk');
+        await page.screenshot({ path: info.outputPath('coast-contacts.png') });
+        const local = finder.getByRole('button', { name: /Kanetsu/ });
+        await expect(local).toContainText('Walk here');
+        await local.click();
+        await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '101');
+        const hall = page.getByRole('dialog', { name: 'Forge Hall' });
+        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await hall.getByRole('button', { name: 'Leave', exact: true }).click();
+        await page.getByRole('button', { name: /^Sector info/ }).click();
+        await page.getByRole('button', { name: 'Find people', exact: true }).click();
+        const keeper = finder.getByRole('button', { name: /Urabe/ });
+        await expect(keeper).toContainText('Walk here');
+        await keeper.click();
+        const slip = page.getByRole('dialog', { name: /Boatwright.s Slip/i });
+        await expect(slip).toBeVisible({ timeout: 60_000 });
+        await slip.getByRole('button', { name: 'Leave', exact: true }).click();
+        await page.getByRole('button', { name: 'Coast map', exact: true }).click();
+        await page.getByRole('button', { name: 'Find people', exact: true }).click();
+        await finder.getByRole('button', { name: /Yorito/ }).click();
+        await expect(page.locator('.continuous-world-map > canvas[tabindex]')).toHaveAttribute('data-world-sector', '104', { timeout: 60_000 });
+        await expect(page.locator('.coast-leader')).toContainText('Yorito, Captain of the Last Watch', { timeout: 60_000 });
+        await expect(page.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
+        await expectLeaderPortrait(page, 'Yorito');
+        await page.screenshot({ path: info.outputPath('coast-Yorito.png') });
+    });
+
+    test('directions reach the outer faction halls and the current work step from the field', async ({ page, request, context }, info) => {
+        test.setTimeout(300_000);
+        await actor(request, context, model.fallback(101, 129)!, { veteran: true });
+        await openWorld(page);
+        const field = page.locator('.continuous-world-map > canvas[tabindex]');
+        async function visit(name: string, sector: number) {
+            await page.getByRole('button', { name: /^Sector info/ }).click();
+            await page.getByRole('button', { name: 'Find people', exact: true }).click();
+            const contact = page.getByRole('dialog', { name: 'Find people' }).getByRole('button', { name: new RegExp(name) });
+            await expect(contact).toContainText('Travel and walk');
+            await contact.click();
+            await expect(field).toHaveAttribute('data-world-sector', String(sector), { timeout: 60_000 });
+        }
+        for (const [name, sector] of [['Yobane', 109], ['Sumiha', 116], ['Nokiba', 119]] as const) {
+            await visit(name, sector);
+            const hall = page.getByRole('dialog').filter({ has: page.locator('.coast-leader') });
+            await expect(hall.locator('.coast-leader strong')).toContainText(name, { timeout: 60_000 });
+            await expect(hall.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
+            await expectLeaderPortrait(page, name);
+            await page.screenshot({ path: info.outputPath('coast-' + name + '.png') });
+            await hall.getByRole('button', { name: 'Leave', exact: true }).click();
+        }
+        await visit('Net mender', 104);
+        const net = page.getByRole('dialog', { name: 'Mend the shoal net' });
+        await expect(net.getByRole('button', { name: 'Trace the sagging mesh' })).toBeEnabled({ timeout: 60_000 });
+    });
+
+    test('the Forge Hall boss briefs the player, keeps the broker available and leaves Urabe at the slip', async ({ page, request, context }, info) => {
+        test.setTimeout(120_000);
+        await actor(request, context, model.fallback(101, 129)!);
+        await openWorld(page);
+        const leader = page.getByRole('button', { name: /^Kanetsu, Master of the Slip/ });
+        await expect(leader).toHaveCount(1);
+        await expect(leader).toHaveAttribute('data-npc-look', 'cinderhold-riven');
+        const urabe = page.locator('.coast-patrol[aria-label^="Urabe,"]');
+        await expect(urabe).toHaveCount(1);
+        const feet = () => urabe.evaluate(node => [node.style.left, node.style.top]);
+        const first = await feet();
+        await expect.poll(feet, { timeout: 12_000, intervals: [110, 230, 350] }).not.toEqual(first);
+        const rack = page.locator('[data-place-plate="saltstair-net-rack"] .sector-building-name');
+        const plate = (await rack.boundingBox())!;
+        const worker = (await urabe.boundingBox())!;
+        expect(worker.x + worker.width / 2).toBeGreaterThan(plate.x + plate.width + 8);
+        const cast = page.locator('.coast-patrol[data-npc-look]');
+        await expect.poll(() => cast.count()).toBeGreaterThanOrEqual(4);
+        const outfits = await cast.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-npc-look')));
+        expect(new Set(outfits).size).toBe(outfits.length);
+        await page.locator('.continuous-world-map').screenshot({ path: info.outputPath('slip-workers.png') });
+        await leader.press('Enter');
+        const hall = page.getByRole('dialog', { name: 'Forge Hall' });
+        await expect(hall.getByText('Kanetsu, Master of the Slip')).toBeVisible({ timeout: 60_000 });
+        await expect(hall.getByRole('button', { name: 'Speak with the broker' })).toBeEnabled();
+        await expectLeaderPortrait(page, 'Kanetsu');
+        await page.screenshot({ path: info.outputPath('forge-hall.png') });
+    });
+
+    test('missing papers explain why the patrol comes before Kagitori', async ({ page, request, context }) => {
+        const position = model.fallback(118, 55)!;
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: { ...unlockedCoast, active: { 'folded-cut-1': { stage: 8, at: 1 } } },
+            triggeredEvents: veteranStoryEvents, character: { level: 100, itemStacks: [], inventory: [] },
+        });
+        await openWorld(page);
+        await page.locator('.coast-patrol[aria-label^="Kagitori,"]').press('Enter');
+        const post = page.getByRole('dialog', { name: 'Watch checkpoint', exact: true });
+        await expect(post.getByText('Recover the Garrison Seal before challenging Kagitori.')).toBeVisible({ timeout: 60_000 });
+        await expect(post.getByRole('button', { name: 'Fight Unmoored Patrol for the Garrison Seal' })).toBeEnabled();
+        await expect(post.getByRole('button', { name: 'Fight Kagitori' })).toHaveCount(0);
+    });
+
+    for (const [sector, tile, name, site, stages] of [
+        [118, 55, 'Kagitori', 'Watch checkpoint', { 'folded-cut-1': 8 }],
+        [124, 78, 'Kazoe', 'Chronicle Ruin', { 'uncounted-2': 8, 'folded-cut-2': 7 }],
+    ] as const) test(`${name} opens the right post and every waiting fight`, async ({ page, request, context }, info) => {
+        test.setTimeout(120_000);
+        const position = model.fallback(sector, tile)!;
+        const active = Object.fromEntries(Object.entries(stages).map(([id, stage]) => [id, { stage, at: 1 }]));
+        await seedWorldActor(request, context, position, model.location(position), {
+            questLines: { ...unlockedCoast, active }, triggeredEvents: veteranStoryEvents,
+            character: { level: 100, itemStacks: ['quest-stand-down-order', 'quest-clouding-ink'].map(itemId => ({ itemId, count: 1 })) },
+        });
+        await openWorld(page);
+        const target = page.locator('.coast-patrol[aria-label^="' + name + ',"]');
+        await expect(target).toHaveCount(1);
+        await target.press('Enter');
+        const place = page.getByRole('dialog', { name: site, exact: true });
+        await expect(place).toBeVisible({ timeout: 60_000 });
+        const actions = place.getByRole('button', { name: new RegExp('Fight ' + name) });
+        await expect(actions).toHaveCount(Object.keys(stages).length);
+        if (sector === 124) {
+            await expect(actions.filter({ hasText: 'The Uncounted II' })).toBeEnabled();
+            await expect(actions.filter({ hasText: 'The Folded Cut II' })).toBeEnabled();
+        }
+        await page.screenshot({ path: info.outputPath('quest-post-' + sector + '.png') });
+    });
+});
+
 test('walk the coast roads, resume, refuse a closed region and sail home', async ({ page, request, context }, info) => {
     test.setTimeout(420_000);
     const [patrolStart] = coastPatrolsIn(104, Date.now());

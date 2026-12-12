@@ -1,3 +1,4 @@
+import { coastMarkAdvice } from "../lib/coast-mark-advice";
 import { questItem } from "../../../shared/quest-items";
 import { COAST_MIN_LEVEL, isCoastSector } from "../../../shared/world-maps";
 import { COAST_FACTIONS, COAST_FACTION_NAMES } from "../../../shared/coast-factions";
@@ -45,6 +46,7 @@ export type QuestLinesPanelProps = Readonly<{
     sharedImages?: Record<string, string>;
     /** In a site's sheet: who keeps that site, so its own "enter" step reads as a report to them, not a second door. */
     keeper?: { name: string; site: string };
+    site?: { id: string; name: string };
 }>;
 
 const STAGE_VERB: Record<string, string> = { speak: "Speak", reach: "Mark this place", enter: "Go in", deliver: "Hand it over", gather: "That is enough" };
@@ -64,9 +66,10 @@ function placeLine(place: { sectorName: string; name?: string } | undefined): st
  * standing in one sector do not read as the same fight.
  */
 function fightLabel(line: Pick<QuestLine, "series" | "title" | "stage">, foe: string): string {
+    if (line.stage?.fight?.resupply) return `Fight ${foe} for the ${line.stage.fight.resupply.item}`;
     if (line.stage?.kind === "drop" && line.stage.need) return `Fight ${foe} for the ${line.stage.need.name}`;
     if (line.series === "coast-rounds") return `Fight ${foe} · ${line.title}`;
-    return `Fight ${foe}`;
+    return "Fight " + foe;
 }
 
 const STATE_LABEL: Record<QuestLine["state"], string> = { locked: "Locked", open: "On offer", active: "Under way", ready: "Ready to claim", done: "Finished" };
@@ -102,7 +105,7 @@ function Recipe({ recipe }: { recipe: QuestRecipe }) {
 
 type Playing = { event: CreatorEvent; pick: boolean; then: (optionKey?: string) => void };
 
-export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter, onLoaded, refreshKey = 0, character, sharedImages, keeper }: QuestLinesPanelProps) {
+export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter, onLoaded, refreshKey = 0, character, sharedImages, keeper, site }: QuestLinesPanelProps) {
     const [scene, setScene] = useState<Playing | null>(null);
     const playing = useRef<Playing | null>(null);
     const [list, setList] = useState<QuestLinesList | null>(null);
@@ -216,22 +219,30 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
     if (failed) return <p role="status" className="hint">Your quests could not be read. <button type="button" onClick={() => void reload()}>Try again</button></p>;
     if (!list) return null;
 
+    const local = site && list.coast.places?.find(p => p.sector === sector && p.site === site.id);
     const shown = list.lines.filter(line => {
         if (mode === "sage") return line.state === "open" && line.giver === "wandering-sage";
         if (mode === "journal") return note?.id === line.id || line.state !== "locked" || line.reason === "level" || line.reason === "quests" || line.reason === "marks";
+        // The sector sheet still lists all lines. At a particular counter keep
+        // its own actions, the result just earned and any replacement recipe.
+        if (site && list.coast.places && note?.id !== line.id && line.state !== "ready" && line.stage?.kind !== "choice"
+            && !(here(line.remake?.place, sector) && line.remake?.place?.name === site.name)
+            && (!local || (local.questIds && !local.questIds.includes(line.id)))) return false;
         // A quest claimed a moment ago stays, so what it paid can be read before it leaves the list.
         if (line.state === "ready" || note?.id === line.id) return true;
         if (line.state === "open") return here(line.offerAt, sector);
         // A quest under way is always shown out in the world: either it can be done here, or it says where.
         return line.state === "active";
     });
-    if (!shown.length) return mode === "journal" && list.coast.level >= COAST_MIN_LEVEL
+    const advice = mode === "journal" || sector === 105 ? coastMarkAdvice(list) : undefined;
+    if (!shown.length && !advice) return mode === "journal" && list.coast.level >= COAST_MIN_LEVEL
         ? <p className="hint">No quest is open to you right now.</p> : null;
 
     const category = (line: QuestLine) => line.series === "coast-rounds" ? "Rounds" : line.series === "coast-tales" ? "Side tales" : "Quests";
     const groups = mode === "journal" ? ["Quests", "Rounds", "Side tales"].map(title => ({ title, rows: shown.filter(line => category(line) === title) })).filter(group => group.rows.length) : [{ title: "", rows: shown }];
     return (
         <div className={`quest-lines quest-lines--${mode}`}>
+            {advice && <p className="hint"><strong>Orito’s advice</strong> · {advice}</p>}
             {mode === "journal" && list.marks > 0 && <p className="hint">Coast Record: <strong>{list.marks}</strong> {list.marks === 1 ? "mark" : "marks"}.</p>}
             {mode === "journal" && list.coast.level >= COAST_MIN_LEVEL && <Suspense fallback={null}><CoastFactionRecord playerName={playerName} /><CoastTideRun playerName={playerName} level={list.coast.level} />{/* The trials open at 100; their record shows from 95 so the road to them is in view first. */}{list.coast.level >= 95 && <CoastWarlordRecord playerName={playerName} level={list.coast.level} onVersionedCharacter={onVersionedCharacter} />}</Suspense>}
             {groups.map(({ title, rows }) => <section key={title} aria-label={title || undefined} className="quest-line-group">
@@ -255,7 +266,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 {line.note && mode !== "sage" && !(mode === "journal" && line.note === STATE_LABEL[line.state]) && <span className="mh-fetch-meta">{line.note}</span>}
                                 {!(line.state === "open" && hasScene(line)) && line.talk?.map((say, i) => <span key={i} className="mh-fetch-meta quest-line-text">{say.speaker && <b>{say.speaker}: </b>}{say.text}</span>)}
                                 {stage && <span className="mh-fetch-meta quest-line-text">{stage.choice?.prompt ?? stage.text}</span>}
-                                {stage?.place && !atStage && <span className="mh-fetch-meta">Where: {placeLine(stage.place)}</span>}
+                                {stage?.place && (!atStage || stage.fight) && <span className="mh-fetch-meta">{placeLine(stage.place)} · Sector {stage.place.sector}</span>}
                             </div>
 
                             {stage?.need && (
@@ -270,6 +281,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 return artwork && <img key={key} src={artwork.image} alt={artwork.name} title={artwork.name} width="48" height="48" loading="lazy" />;
                             })}
                             {stage?.recipe && <Recipe recipe={stage.recipe} />}
+                            {foe?.resupply && <strong>Recover the {foe.resupply.item} before challenging {foe.resupply.boss}.</strong>}
                             {holds.map((hold, i) => <span className="hint" key={i}>{holds.length > 1 ? "Hold " + (i + 1) + " of " + holds.length + " · " : ""}{hold.name} requires {hold.tool}. You hold {hold.have}.</span>)}
                             {line.remake && (
                                 <>
@@ -303,7 +315,7 @@ export function QuestLinesPanel({ playerName, mode, sector, onVersionedCharacter
                                 {stage?.kind === "make" && atStage && <button type="button" disabled={waiting} onClick={() => void act(line, "make")}>Make it</button>}
                                 {line.remake && here(line.remake.place, sector)
                                     && <button type="button" disabled={waiting} onClick={() => void act(line, "make", { stageKey: line.remake!.stageKey })}>Make it again</button>}
-                                {foe && atStage && mode === "sector" && <button type="button" disabled={waiting} onClick={() => play(line, () => fight(line))}>{fightLabel(line, foe.name)}</button>}
+                                {foe && atStage && mode === "sector" && <button type="button" disabled={waiting} onClick={() => play(line, () => fight(line))}>{fightLabel(line, foe.name)}{list.lines.some(other => other.id !== line.id && other.state === "active" && other.stage?.fight?.name === foe.name && other.stage.fight.sector === foe.sector) && line.series !== "coast-rounds" ? " · " + line.title : ""}</button>}
                                 {((mode === "journal" && line.state === "active" && !line.committed)
                                     || (note?.id === line.id && note.reason === "clan-left" && (line.state === "active" || line.state === "ready")))
                                     && <button type="button" className="danger-button" disabled={waiting} onClick={() => void act(line, "abandon")}>Abandon</button>}

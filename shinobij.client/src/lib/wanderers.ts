@@ -234,6 +234,10 @@ export function capSectorWanderers(
     for (const group of priorityGroups) {
         for (const wanderer of group) {
             if (seen.has(wanderer.id)) continue;
+            // A pet duel has to show the exact species the server selected.
+            // Leave the other challenge in Sector Info until this one departs.
+            const species = wanderer.roadBeastArt?.speciesId;
+            if (species && out.some(w => w.roadBeastArt?.speciesId === species)) continue;
             seen.add(wanderer.id);
             out.push(wanderer);
             if (out.length >= limit) return out;

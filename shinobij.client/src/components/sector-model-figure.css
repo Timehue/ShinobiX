@@ -7,13 +7,49 @@
     background-repeat: no-repeat;
 }
 .has-sector-model > .sector-model-figure { display: block; }
+/* Kuro shares Tomoe's ground anchor and click target. The first two cells
+   are the resting and listening poses, the second row is his stride. */
+.tomoe-companion {
+    position: absolute;
+    z-index: 2;
+    left: 72%;
+    bottom: -4%;
+    height: 55%;
+    aspect-ratio: 1;
+    background: url("../assets/pet-mentor/kuro-field.webp") 0 0 / 200% 200% no-repeat;
+    filter: drop-shadow(0 1px 1px #2310068f);
+}
+.has-sector-model > .tomoe-companion { height: calc(var(--sector-model-height) * .52); }
+@keyframes kuro-listens {
+    0%, 100% { background-position: 0 0; }
+    69% { background-position: 100% 0; }
+}
+@keyframes kuro-walks {
+    0%, 100% { background-position: 0 100%; }
+    50% { background-position: 100% 100%; }
+}
 @media (prefers-reduced-motion: no-preference) {
-    [data-resting-at-post] > .sector-model-frame,
-    [data-resting-at-post] > .sector-model-detail,
+    .tomoe-companion { animation: kuro-listens var(--post-cycle) step-end var(--post-offset) infinite; }
+    .is-walking > .tomoe-companion {
+        animation: kuro-walks .5s step-end infinite;
+        transform: scaleX(var(--kuro-facing, 1));
+        bottom: -6%;
+    }
+    /* While the fitted views load, a worker shifts weight on the planted foot.
+       Seated art keeps the same contact point on the bench. */
+    [data-npc-look]:not(.has-sector-model, .is-walking) :is(.world-standing-figure, img.sector-avatar-sprite) {
+        transform-origin: 50% 96%;
+        animation: post-weight-shift var(--post-cycle, 6.2s) ease-in-out var(--post-offset, -2s) infinite;
+    }
     :not(.has-sector-model, .is-walking) > .resident-stride ~ .sector-avatar-sprite img {
         animation: npc-at-rest 4.2s ease-in-out infinite;
         transform-origin: bottom center;
     }
+}
+@keyframes post-weight-shift {
+    0%, 43%, 89%, 100% { rotate: 0deg; }
+    53%, 63% { rotate: -2.6deg; }
+    76% { rotate: 1.3deg; }
 }
 @keyframes npc-at-rest {
     50% { transform: skewX(.65deg) scaleY(.98); }

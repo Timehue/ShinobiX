@@ -591,6 +591,14 @@ for(const sector of Object.keys(LIFE_ROAD_CREWS).map(Number))test(`regional work
     if(await back.isVisible())await back.click();
     const first=page.locator(`[data-life-resident="crew:${sector}:0"]`),second=page.locator(`[data-life-resident="crew:${sector}:1"]`);
     await expect(first).toBeAttached();await expect(second).toBeAttached();
+    const visibleLooks = () => page.locator('.sector-wanderer-figure[data-npc-look]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-npc-look')));
+    await expect.poll(async () => { const looks = await visibleLooks(); return looks.length - new Set(looks).size; }).toBe(0);
+    if (sector === 9) {
+        await expect(first).toHaveAttribute('data-npc-look', 'ashenleaf-defender');
+        await expect(second).toHaveAttribute('data-npc-look', 'coast-wild-tracker');
+        await expect(first.locator('.world-standing-figure')).toHaveAttribute('src', /ashenleaf-defender\.webp/);
+        await expect(second.locator('.world-standing-figure')).toHaveAttribute('src', /coast-wild-tracker\.webp/);
+    }
     await expect.poll(async()=>({activity:await first.getAttribute('data-activity'),errors}),{timeout:20_000}).toMatchObject({activity:expect.any(String),errors:[]});
     const moving=sample[0].motion!.frames.find(([time,tile])=>time>=60_000&&tile===sample[0].restTile)![0]===meetingAt?first:second;
     // Keep the shared route still while real bootstrap timers/RAF run, then
@@ -612,7 +620,20 @@ for(const sector of Object.keys(LIFE_ROAD_CREWS).map(Number))test(`regional work
     const a=(await first.boundingBox())!,b=(await second.boundingBox())!,map=await sectorBox(page);
     expect(Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)/map.tile).toBeLessThan(1.4);
     const left=(await first.locator('.sector-wanderer-label').boundingBox())!,right=(await second.locator('.sector-wanderer-label').boundingBox())!;
+    if (sector === 9) {
+        for (const [actor, name] of [[a, left], [b, right]]) {
+            const offset = Math.abs(actor.x + actor.width / 2 - name.x - name.width / 2);
+            expect(offset, "each scout's name stays over its owner").toBeLessThan(map.tile / 2);
+        }
+    }
     expect(Math.min(left.x+left.width,right.x+right.width)<=Math.max(left.x,right.x)||Math.min(left.y+left.height,right.y+right.height)<=Math.max(left.y,right.y)).toBe(true);
+    await expect.poll(() => page.locator('.continuous-world-map').evaluate(map => {
+        const player = map.querySelector('.continuous-world-self')!.getBoundingClientRect();
+        return [...map.querySelectorAll('.sector-wanderer-bubble')].every(node => {
+            const line = node.getBoundingClientRect();
+            return line.right <= player.left || line.left >= player.right || line.bottom <= player.top || line.top >= player.bottom;
+        });
+    }), { timeout: 1200, message: 'The player can read a worker’s greeting from the road' }).toBe(true);
     await page.mouse.move(2,2);await page.locator('.continuous-world-map').screenshot({path:`${evidence}/${info.project.name}-regional-road-handover-${sector}.png`});
     await first.click();await expect(page.getByRole('dialog')).toContainText(LIFE_ROAD_CREWS[sector].names[1]);
     await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();

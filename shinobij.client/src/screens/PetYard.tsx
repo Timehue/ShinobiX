@@ -1,3 +1,6 @@
+import { isAcademyOnboardingActive } from "../lib/onboarding-step";
+import { setSectorTravelIntent } from "../lib/sector-return";
+import { fieldLessonFor, PET_MENTOR_SECTOR } from "../lib/pet-tutorial-mentor";
 import { petTamerExpeditionMult, petTamerTrainingSpeedPct } from "../lib/profession-bonuses";
 import { PetBattleReadiness } from "../components/PetBattleReadiness";
 import { PetRankedTechniques } from "../components/PetRankedTechniques";
@@ -174,6 +177,7 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                 : "";
     const petXpBonus = getPetXpBonus(character);
     const canOfferEscort = character.profession === "petTamer" && !!character.clan;
+    const lesson = !isAcademyOnboardingActive(character.onboardingStep) && fieldLessonFor(character);
     const showStarterPetNote = character.level < 20 && character.pets.length > 0 && !(character.examsPassed ?? []).includes("genin");
 
     // Navigation can show its new shell before a lazy destination commits.
@@ -1068,6 +1072,10 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                     </p>
                 ) : null}
 
+                {lesson && <button type="button" className="pet-yard-tomoe" onClick={() => leaveYard(() => {
+                    setSectorTravelIntent(character.name, PET_MENTOR_SECTOR);
+                    setScreen("worldMap");
+                })}>Find Tomoe · Blossom Grove ({PET_MENTOR_SECTOR}) · {lesson.shortTitle}</button>}
                 {showStarterPetNote && (
                     <section className="pet-starter-note">
                         <div>

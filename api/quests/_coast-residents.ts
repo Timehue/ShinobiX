@@ -17,6 +17,8 @@
  * could say them, plain words, contractions, 55 words or fewer, no dash used
  * as a pause. A line that is not speech is what the shinobi sees.
  */
+import { COAST_RESOURCE_NODES } from '../../shared/coast-resource-nodes.js';
+import { COAST_JOBS } from '../../shared/coast-work.js';
 import { COAST_HIDEOUT_SITES } from '../../shared/coast-factions.js';
 import { coastExits, coastLayout, coastSite, coastSitesInSector } from '../../shared/coast-world.js';
 import { coastActorMask } from '../coast/_actor-mask.js';
@@ -58,6 +60,73 @@ function onStep(record: Record_, deps: Pick<QuestEngineDeps, 'catalogue'>, quest
     const line = deps.catalogue.lines[questId];
     return !!active && !!line && keys.includes(line.stages[active.stage]?.key ?? '');
 }
+
+/** The long stretches between counters. Each crew has a real work site. Some
+ * wait for a cleared crossing and others make way for an active encounter. */
+function crew(sector: number, site: string, label: string, model: string, line: string,
+    change?: [quest: string, after: string], when?: Group['when']): Group {
+    const face = ({
+        "coast-sovereign-smith": "merchant", "coast-sovereign-artificer": "pilgrim", "coast-banner-scout": "tracker",
+        "coast-banner-sentry": "patrol", "coast-wild-tracker": "tracker", "coast-wild-beastkeeper": "medic",
+        "coast-nameless-scribe": "pilgrim", "coast-nameless-exile": "wanderingSage",
+        "coast-veil-smuggler": "nightblade", "coast-veil-gambler": "gambler",
+    } as Record<string, string>)[model] ?? model;
+    return { sector, site: () => coastSitesInSector(sector).find(entry => entry.id.includes('-' + site + '-'))?.id, when,
+        people: [{ label, model, face, says: record => speech(change && finished(record, change[0]) ? change[1] : line) }] };
+}
+
+const fieldCrews: Group[] = [
+    crew(102, 'harvest', 'A salvage sorter', 'merchant', 'Tap the wood with your knuckle. That hollow sound means rot. Urabe wants the solid pieces down at the slip in 101.',
+        ['boatwright-tools-1', 'Urabe sent his saw back sharpened. We can save a plank out of nearly every wreck now.']),
+    crew(103, 'mine', 'A Sovereign ore inspector', 'coast-sovereign-smith', 'The chalk mark goes on iron that bends before it breaks. Kanetsu wants those loads first at Forge Hall.'),
+    crew(106, 'harvest', 'A field medic sorting roots', 'medic', 'Mind where you step. The thin roots here are the ones worth keeping. Orito has the instructions for a vial at the Record House.'),
+    crew(108, 'plot', 'A landing surveyor', 'coast-banner-scout', 'I’m measuring the ground above the tide line. Orito keeps the plans for a clan hall back at the Record House in 105.',
+        ['clan-gate-1', 'My measuring cord’s in the shed. I take the late watch now. You can see every boat coming in from this corner.']),
+    crew(110, 'outcrop', 'A tracker reading the sill', 'coast-wild-tracker', 'One deep print, three light ones. Brinejaw’s crossed here again. Keep to the ridge until the pack moves on.',
+        ['untamed-coast-1', 'No fresh prints since you came through. I’ll leave the trail clear for the hounds.']),
+    crew(111, 'landing', 'A hand checking hulls', 'coast-sovereign-artificer', 'They come in with the same hinge cracked on every boat. I’m saving the pieces for the smiths at Forge Hall.'),
+    crew(112, 'harvest', 'An ink gatherer', 'coast-nameless-exile', 'I tie the seed up before the sun gets to it. Hagino uses it for ink at the Relay House in 113.'),
+    crew(114, 'outcrop', 'A relay observer', 'courier', 'I can see the far bank again. The relay sent me to check the path before they send anyone with a full pack.',
+        undefined, record => finished(record, 'crossing-war-2')),
+    crew(115, 'harvest', 'A pitch gatherer', 'merchant', 'I’m keeping well back from the drift. Someone’s burning the pitch before we can lift it.',
+        ['boatwright-tools-2', 'The drift’s cooled. We’ll have enough pitch for every seam on the next boat.']),
+    crew(117, 'fish', 'A wreck watcher', 'angler', 'See where the water changes colour? I count the ribs of the wreck at low tide. The quay hand at 116 keeps the chart.'),
+    crew(118, 'checkpoint', 'A freight clerk', 'coast-veil-gambler', 'Seized freight goes to the checkpoint. The Watch Post across the rise only keeps the muster book.',
+        ['folded-cut-1', 'Every bundle that comes through gets two receipts now. I keep one for the runner.']),
+    crew(122, 'counter', 'A shrine caretaker', 'pilgrim', 'One cord for each runner who reaches these cedars. I leave space between the knots so I can count them in the dark.',
+        ['tale-runners-cord', 'That last cord was hers. I’ve tied it where the next runner will see it.']),
+    crew(123, 'harvest', 'A timber grader', 'coast-sovereign-artificer', 'Feel the grain on this fall. It’ll take the bend of a keel. Urabe’s been waiting all season for timber like this.',
+        undefined, record => finished(record, 'boatwright-tools-3')),
+    crew(124, 'counter', 'An Archive copyist', 'coast-nameless-scribe', 'I’m drying a page at a time. The names come up if you hold the sheet against the light. Sumiha’s checking them at the quay.',
+        undefined, record => finished(record, 'uncounted-2') || finished(record, 'folded-cut-2')),
+    crew(125, 'harvest', 'A sanctuary scout', 'coast-wild-tracker', 'If you find a thorn snapped at the tip, check under the leaves. A trapped animal will lie still while you pass.'),
+    crew(126, 'fort', 'A handler at the empty pens', 'coast-wild-beastkeeper', 'The doors are off their hinges. One hound still comes back to sleep here, so I’ve left a blanket in the corner.',
+        undefined, record => finished(record, 'crossing-war-3')),
+    crew(127, 'fish', 'A handler in the reeds', 'tracker', 'Stay down a moment. That ripple’s moving against the wind. Something’s coming to drink.'),
+    crew(128, 'outcrop', 'A keeper gathering tethers', 'coast-wild-beastkeeper', 'I’ve picked up three broken collars on this slope. Follow the scent out to the Hushward Steps in 130.',
+        ['crossing-war-3', 'We took the last tether off this morning. The pens at the ward are open now.']),
+    crew(129, 'tracks', 'A runner at the fork', 'coast-veil-smuggler', 'The couriers take the lower bend. I wait up here until the sound of their packs dies away.'),
+    crew(130, 'tracks', 'A tracker at the scent stone', 'coast-wild-tracker', 'The little ones have been back to the stone. Look at the scratches. They can barely reach the top.',
+        undefined, record => finished(record, 'untamed-coast-2')),
+    crew(131, 'tracks', 'A climbing guide', 'tracker', 'I test the ledge with my heel before the expedition starts. Wait for the grit to settle before you follow.'),
+    crew(132, 'tracks', 'A Banner dispatch scout', 'coast-banner-scout', 'I count the bags coming up from the landing. One went missing halfway up the ascent yesterday.'),
+    crew(133, 'outcrop', 'A seam sampler', 'coast-sovereign-smith', 'Keep the white chips separate. Haizumi tests those first at the Ember Assay House in 136.'),
+    crew(134, 'counter', 'A clerk of the pass', 'coast-nameless-scribe', 'I write the names as they come up the pass. The Archive asks who saw them arrive. That’s why I sit out here in the wind.'),
+    crew(135, 'fish', 'A watcher testing the ice', 'angler', 'That dark patch is running water. I’m sending the carriers round the long side to the assay house.'),
+    crew(138, 'fort', 'A relief sentry', 'coast-banner-sentry', 'We take the watch in pairs now. If one of us stops talking, the other one gets a fire going.',
+        undefined, record => finished(record, 'crossing-war-4')),
+    crew(139, 'outcrop', 'A witness at the pass', 'coast-nameless-exile', 'I’m waiting for the party from the cairn. I promised I’d count the children first.',
+        ['uncounted-3', 'Sixty crossed. I counted the children twice because they kept running back to help with the bags.']),
+    crew(141, 'shrine', 'A bell tender', 'pilgrim', 'I keep a hand on the frame. You can feel the bell answer long before you hear it.',
+        ['crossing-war-5', 'I heard both watches change. The road past the old post is open. Orito will want word at the Record House.']),
+    crew(142, 'harvest', 'A root sorter', 'medic', 'I wrap the red ones in damp cloth for the remakers at 144. They dry to dust if you carry them loose.'),
+    crew(143, 'mine', 'A ridge prospector', 'coast-sovereign-smith', 'Take a chip from the seam below the breach. The bench at the Remakers’ Steps can tell you what’s in it.'),
+    crew(145, 'fish', 'A watcher on the bank', 'angler', 'Look down at the water. I can see anyone coming over the rim without lifting my head.'),
+    crew(146, 'plot', 'A landing steward', 'merchant', 'I check the mooring ropes before the wind rises. You can hear a bad strand start to go.'),
+    crew(147, 'tracks', 'A guide at the saddle', 'courier', 'The cut on that marker matches the one at the Split Keel. Follow the marks on the descent and you’ll find the watch.'),
+    crew(148, 'fort', 'A relieved guard', 'coast-banner-sentry', 'I’ve got the whole evening off. I can’t remember the last time I saw this place without a watch to keep.',
+        undefined, record => finished(record, 'crossing-war-5')),
+];
 
 export const COAST_RESIDENT_GROUPS: readonly Group[] = [
     // The settlement beside the Record House: the families the first three quests are about. Their doorposts carry
@@ -198,6 +267,7 @@ export const COAST_RESIDENT_GROUPS: readonly Group[] = [
             } },
         ],
     },
+    ...fieldCrews,
 ];
 
 const GRID = 12;
@@ -211,6 +281,12 @@ export function residentTiles(sector: number, siteId: string, count: number, tak
     const layout = coastLayout(sector), site = coastSite(siteId);
     if (!layout || !site || site.sector !== sector) return [];
     const blocked = new Set<number>([...Object.values(layout.sites).map(entry => entry.approach), ...coastExits(sector).map(exit => exit.tile)]);
+    for (const node of COAST_RESOURCE_NODES) if (node.sector === sector) { blocked.add(node.target); blocked.add(node.approach); }
+    for (const job of COAST_JOBS) {
+        if (!job.resident && job.steps[0].sector === sector) blocked.add(job.workerTile);
+        for (const step of job.steps) if (step.sector === sector) blocked.add(step.tile);
+    }
+    if (sector === 101) blocked.add(90); // Urabe at the net rack
     const col = (tile: number) => tile % GRID, row = (tile: number) => Math.floor(tile / GRID);
     const reach = (tile: number) => Math.max(Math.abs(col(tile) - col(site.approach)), Math.abs(row(tile) - row(site.approach)));
     const open: number[] = [];

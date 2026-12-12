@@ -194,7 +194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     return unwritten(char, { ok: false, reason: 'busy' });
                 }
                 const cooling = await kv.get(doneKeyFor(playerName, questId));
-                if (cooling) return unwritten(char, { ok: false, reason: 'cooldown' });
+                if (cooling) return unwritten(char, { ok: false, reason: 'cooldown', cooldownUntil: num(cooling) + DONE_COOLDOWN_SECONDS * 1000 });
                 if (!bandMatches(entry, num(char.level) || 1)) return unwritten(char, { ok: false, reason: 'band' });
                 // War and rivalry epics: the same condition the client offers them
                 // on (I-13). The war read runs only for an epic that needs it.
@@ -314,7 +314,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (prior) {
                     await kv.set(doneKeyFor(playerName, sealed.id), Date.now(), { ex: DONE_COOLDOWN_SECONDS }).catch(() => undefined);
                     await kv.del(questKey).catch(() => undefined);
-                    return unwritten(char, { ok: true, replayed: true, ryo: num(prior.ryo), totalRyo: num(char.ryo), fateShards: num(prior.fateShards), title: prior.title, standings: prior.standings, clearedRivalry: prior.clearedRivalry === true }, true);
+                    return unwritten(char, { ok: true, replayed: true, cooldownUntil: Date.now() + DONE_COOLDOWN_SECONDS * 1000, ryo: num(prior.ryo), totalRyo: num(char.ryo), fateShards: num(prior.fateShards), title: prior.title, standings: prior.standings, clearedRivalry: prior.clearedRivalry === true }, true);
                 }
 
                 const now = Date.now();
@@ -355,7 +355,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     ok: true,
                     character: updated,
                     recordPatch: { activeQuestbookSeal: null },
-                    value: { body: { ok: true, ryo, totalRyo, fateShards: fateAward, title: awardTitle, standings: fx.standings, clearedRivalry: !!entry.clearsRivalry }, echo: true },
+                    value: { body: { ok: true, cooldownUntil: Date.now() + DONE_COOLDOWN_SECONDS * 1000, ryo, totalRyo, fateShards: fateAward, title: awardTitle, standings: fx.standings, clearedRivalry: !!entry.clearsRivalry }, echo: true },
                     // The completion cooldown and the cache cleanup follow the
                     // committed payout, still under the save lock.
                     afterCommit: async () => {

@@ -102,8 +102,11 @@ test("the boss falls back to the nearest walkable tile when every clear tile is 
 });
 
 test("the atlas no longer draws the boss or opens its queue", () => {
-    const overview = worldMap.slice(worldMap.indexOf("{wmZoom.active ? ("));
-    assert.ok(overview.length > 0, "missing final world overview");
+    const atlas = worldMap.indexOf('<div className="card world-atlas-card">');
+    assert.ok(atlas >= 0, "missing final world overview");
+    const overview = worldMap.slice(atlas);
+    assert.match(overview, /\{directions\(\)\}/u);
+    assert.match(worldMap, /function directions\([^\n]*\{\s*return <FindPeople contacts=\{contacts\}/u);
     assert.doesNotMatch(overview, /WorldBossQueueHost|WorldBossSectorFlag|mapSprite|world-boss-map-call/u);
     assert.match(overview, /atlas-sector-world-boss/u, "the boss's sector still glows on the atlas");
     assert.match(overview, /onClick=\{\(\) => triggerTravelPoint\(sector\.id\)\}/u, "the boss sector travels like any other");

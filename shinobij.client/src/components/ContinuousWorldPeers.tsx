@@ -37,7 +37,7 @@ const PeerFigures = memo(function PeerFigures({ figures, elements, models, artBa
     return <>{figures.map(({ name, level, sleeping, local, model, starter, style }) => <div key={name}
         ref={node => { if (node) elements.current.set(name, node); else elements.current.delete(name); }}
         className="sector-avatar-figure continuous-world-peer" title={`${name} (Lv ${level})${sleeping ? ' — Sleeping' : ''}`}>
-        {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style)} artBase={artBase}
+        {artBase && local && !sleeping && <SectorModelFigure idleAtPost={Boolean(residentStrideFile(name))} postId={name} kind={starter} accountName={name} equipped={model} style={style} playerGaits={Boolean(style)} artBase={artBase}
             ref={figure=>{if(figure) models.current.set(name,figure);else models.current.delete(name);}} />}
         {artBase && local && !sleeping && residentStrideFile(name) && <span className="resident-stride" hidden>
             <img src={artBase + '/strides/' + residentStrideFile(name)} alt="" /></span>}

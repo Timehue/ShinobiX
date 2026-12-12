@@ -1,3 +1,4 @@
+import { NpcCast } from "../../components/NpcCast";
 import { COURTYARD_MODEL_SCALE, ROOM_MODEL_SCALE, SettlementPlayer } from "./CoastModelScale";
 import type { Character, VersionedCharacterCommit } from "../../types/character";
 import type { CoastSite } from "../../lib/quest-lines-api";
@@ -137,7 +138,7 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
         ...room.stations.map(station => ({ label: station.name, target: station.target, activate: () => void walk(station.approach, station) })),
         ...room.stairs.map(stair => ({ label: stair.label, target: stair.target, activate: () => void walk(stair.tile) })),
     ];
-    return <div className={street ? "coast-room stairs-street" : onStation ? "coast-room stairs-counter-room" : "coast-room"}>
+    return <NpcCast><div className={street ? "coast-room stairs-street" : onStation ? "coast-room stairs-counter-room" : "coast-room"}>
         <div className="coast-board coast-room-board" data-outdoors={outdoors || undefined} ref={board} tabIndex={0} role="application"
             data-floor={level + 1} data-tile={tile} aria-label={room.title + ". Arrow keys walk. Enter inspects."}
             onKeyDown={key} onClick={event => {
@@ -180,5 +181,5 @@ export default function CoastInterior({ floors, avatar, leave, keeper, onStation
             </div>
             <p className="coast-world-status" role="status">{message}</p>
         </div>
-    </div>;
+    </div></NpcCast>;
 }

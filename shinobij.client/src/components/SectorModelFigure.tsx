@@ -1,4 +1,7 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import { serverNow } from "../lib/server-clock";
+import { glanceAt, postRhythm } from "../lib/npc-rest";
+import { isCoveredByCombat, subscribeCombatCover } from "../lib/combat-cover";
 import { useSectorModelPins } from "../lib/sector-model-pins";
 import "./sector-model-figure.css";
 import type { PlayerModel, SprintStyle } from "../lib/player-model";
@@ -58,12 +61,14 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
     frontIdleDetail?: FrontIdleDetail;
     canvasFrames?: boolean;
     idleAtPost?: boolean;
+    postId?: string;
 }>(
-    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false }, ref) {
+    function SectorModelFigure({ kind, artBase, equipped, style = "A", self = false, playerGaits = self, frontIdleDetail, accountName = "", canvasFrames = false, idleAtPost = false, postId = kind }, ref) {
         const decodePriority: DecodePriority = self ? 0 : 1;
-        const {revisions} = useSectorModelPins();
-        const revision = equipped?.version ?? revisions[peerStandingKind(accountName, kind)];
-        const folder = sectorModelFolder(artBase, kind, equipped?.assetId);
+        const {revisions, residentAssets} = useSectorModelPins();
+        const rosterKind = peerStandingKind(accountName, kind);
+        const revision = equipped?.version ?? revisions[rosterKind];
+        const folder = sectorModelFolder(artBase, kind, equipped?.assetId ?? residentAssets[rosterKind]);
         const element = useRef<HTMLSpanElement>(null);
         const frame = useRef<HTMLCanvasElement>(null);
         const canvasFrame=useRef<{image:SheetImage["image"];sx:number;sy:number;width:number;height:number;dx:number;dy:number;scale:number}|null>(null);
@@ -118,10 +123,13 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             let view = 0;
             let gait: "idle" | MovingGait = "idle";
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+            const rhythm = postRhythm(postId);
+            let restingFacing = -1;
+            const asleep = () => document.hidden || (idleAtPost && isCoveredByCombat());
             let idleTimer = 0, idleEpoch = performance.now(), idleView = -1;
             function refreshIdle() {
                 idleTimer = 0;
-                if (live && !document.hidden) draw();
+                if (live && !asleep()) draw();
             }
             function idlePreferenceChanged() {
                 window.clearTimeout(idleTimer);
@@ -164,7 +172,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
 
             function retry() {
                 window.clearTimeout(retryTimer);
-                if (!live || document.hidden || !navigator.onLine) return;
+                if (asleep()) { window.clearTimeout(idleTimer); idleTimer = 0; return; }
+                if (!live || !navigator.onLine) return;
                 if (model) { retryAfter = 0; draw(); }
                 else requestModel();
             }
@@ -514,7 +523,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
 
             function draw() {
                 const pos = latest.current;
-                if (!model || !pos || !live || (driven && waiting && usingPortrait) || (model.packed && performance.now()<retryAfter)) return;
+                if (!model || !pos || !live || (idleAtPost && asleep()) || (driven && waiting && usingPortrait) || (model.packed && performance.now()<retryAfter)) return;
                 const scale = pos.width / model.mapWidth;
                 if (!driven && prior !== pos) {
                     const dx = prior ? pos.x - prior.x : 0;
@@ -564,6 +573,16 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                         index = pose.cell;
                     }
                 }
+                // Keep the planted feet and hit target. For the pause use the actual
+                // neighboring camera bank, then turn back to the arrival heading.
+                let glanceDelay = 0;
+                if (idleAtPost && !driven && !pos.moving && !pos.look && stride.page === "idle" && lastSheet) {
+                    if (restingFacing < 0) restingFacing = view;
+                    const glance = glanceAt(rhythm, serverNow(), restingFacing);
+                    const next = reducedMotion.matches ? restingFacing : glance.facing;
+                    if (next !== view && facingBank(next, true)?.idle) view = next;
+                    glanceDelay = glance.next;
+                } else restingFacing = -1;
                 prior = pos;
                 settling.current = !driven && stride.page !== "idle";
                 const clip = model.banks[view]?.[stride.page];
@@ -585,15 +604,15 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                     // grace, then reveals the fitted figure once its current page is ready.
                     waiting=false; waitingSince=undefined; usingPortrait=false;
                 }
-                if (stride.page === "idle" && clip.count > 1) {
+                if (stride.page === "idle" && (clip.count > 1 || (idleAtPost && !driven && !pos.look))) {
                     const now = performance.now();
                     if (paintedClip !== "idle" || idleView !== view) {
                         idleEpoch = now;
                         idleView = view;
                     }
-                    index = reducedMotion.matches ? 0 : Math.floor((now-idleEpoch)/1000/clip.period*clip.count)%clip.count;
+                    index = reducedMotion.matches || clip.count === 1 ? 0 : Math.floor((now-idleEpoch)/1000/clip.period*clip.count)%clip.count;
                     if (!reducedMotion.matches && !document.hidden && !idleTimer)
-                        idleTimer = window.setTimeout(refreshIdle, clip.period*1000/clip.count);
+                        idleTimer = window.setTimeout(refreshIdle, clip.count === 1 ? glanceDelay || 120 : Math.min(glanceDelay || Infinity, clip.period*1000/clip.count));
                 } else {
                     window.clearTimeout(idleTimer);
                     idleTimer = 0;
@@ -662,6 +681,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
             notify.current = draw;
             window.addEventListener("online", retry);
             document.addEventListener("visibilitychange", retry);
+            const uncover = idleAtPost ? subscribeCombatCover(retry) : undefined;
             reducedMotion.addEventListener("change", idlePreferenceChanged);
             requestModel();
             return () => {
@@ -676,6 +696,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 window.clearTimeout(idleTimer);
                 window.removeEventListener("online", retry);
                 document.removeEventListener("visibilitychange", retry);
+                uncover?.();
                 reducedMotion.removeEventListener("change", idlePreferenceChanged);
                 if (page instanceof HTMLImageElement) { page.onload = null; page.onerror = null; }
                 painted?.release();
@@ -694,7 +715,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 layer.removeAttribute("data-resting-at-post");
                 canvasFrame.current=null;
             };
-        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames, idleAtPost]);
+        }, [folder, revision, style, decodePriority, playerGaits, canvasFrames, idleAtPost, postId]);
         const detail = !equipped && frontIdleDetail?.revision === revision ? frontIdleDetail : undefined;
         return <span aria-hidden="true" className="sector-model-figure" ref={element}>
             <canvas ref={frame} className="sector-model-frame" />
