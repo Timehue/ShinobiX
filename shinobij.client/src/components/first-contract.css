@@ -1,7 +1,7 @@
 .fc-ribbon, .fc-journal, .fc-route {
     box-sizing: border-box;
     color: #eee6d7;
-    font-family: var(--font-body, Inter, sans-serif);
+    font-family: var(--font-body, "Source Sans 3", sans-serif);
 }
 
 .fc-ribbon {
@@ -40,7 +40,7 @@
     border: 0;
     background: none;
     color: #efca8e;
-    font: 650 12px var(--font-body, Inter, sans-serif);
+    font: 650 12px var(--font-body, "Source Sans 3", sans-serif);
     text-align: left;
     cursor: pointer;
 }
@@ -235,7 +235,7 @@
 .fc-route.is-locked:not(.is-unavailable) { opacity: .48; }
 
 .fc-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 12px; }
-.fc-primary, .fc-secondary { min-height: 46px; padding: 12px 18px; border-radius: 3px 10px 3px 10px; font: 700 13px var(--font-body, Inter, sans-serif); cursor: pointer; }
+.fc-primary, .fc-secondary { min-height: 46px; padding: 12px 18px; border-radius: 3px 10px 3px 10px; font: 700 13px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; }
 .fc-primary { border: 1px solid #f0d7ab; background: linear-gradient(135deg, #f0cf97, #be9556); color: #171914; }
 .fc-secondary { border: 1px solid #b8c5da55; background: #152131; color: #e0e7f0; }
 .fc-actions button:disabled { opacity: .5; cursor: wait; }
@@ -247,7 +247,7 @@
 .fc-basics li { padding: 5px 0; }
 .fc-journal .fc-error { padding: 10px; border: 1px solid #ed887a66; border-radius: 4px; color: #ffb3a6; }
 .fc-journal blockquote { margin: 20px 0; color: #edca8f; font: 22px Georgia, serif; }
-.fc-journal cite { display: block; margin-top: 9px; color: #acbace; font: 11px var(--font-body, Inter, sans-serif); }
+.fc-journal cite { display: block; margin-top: 9px; color: #acbace; font: 11px var(--font-body, "Source Sans 3", sans-serif); }
 .fc-journal .fc-success { color: #c3e2cf; }
 .fc-success span { margin-right: 8px; color: #9accab; }
 .fc-rail { min-height: 44px; margin-top: 8px; padding: 10px; border: 1px solid #c7a36066; border-radius: 3px 9px 3px 9px; background: linear-gradient(110deg, #302026, #101a26); color: #efca8e; font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }

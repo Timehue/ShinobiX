@@ -22,6 +22,16 @@ export const CLIENT_ROOT = path.resolve(HERE, '..');
 export const ICON_COMPONENT = path.join(CLIENT_ROOT, 'src', 'components', 'GameArtIcon.tsx');
 export const VARIANT_DIR = path.join(CLIENT_ROOT, 'public', 'ui', 'icon-96');
 export const VARIANT_PX = 96;
+// Ink-brush glyphs painted for small sizes. The ART sources are full
+// illustrations that turn to smudges at 18 px, so when a kind has a glyph here
+// the small copy is made from it instead; the illustration still serves every
+// size above 48 px.
+export const INK_GLYPH_DIR = path.join(CLIENT_ROOT, 'art-source', 'ui-icons-ink');
+
+export function smallSourceFor(kind, artSourcePath) {
+    const glyph = path.join(INK_GLYPH_DIR, `${kind}.webp`);
+    return fs.existsSync(glyph) ? glyph : artSourcePath;
+}
 
 /**
  * Reads the kind -> source table straight out of GameArtIcon.tsx, so the
@@ -64,7 +74,8 @@ async function main() {
     fs.mkdirSync(VARIANT_DIR, { recursive: true });
     let before = 0;
     let after = 0;
-    for (const [kind, sourcePath] of sources) {
+    for (const [kind, artSourcePath] of sources) {
+        const sourcePath = smallSourceFor(kind, artSourcePath);
         const output = await sharp(sourcePath)
             .resize(VARIANT_PX, VARIANT_PX, { fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
             .webp({ quality: 84, alphaQuality: 90, effort: 6, smartSubsample: true })

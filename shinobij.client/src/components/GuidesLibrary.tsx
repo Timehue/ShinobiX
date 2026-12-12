@@ -21,20 +21,23 @@ import {
     type GuideCategory,
 } from "../data/guide-schema";
 import guideCatalogUrl from "../data/guides-content.json?url";
-import fieldManualHero from "../assets/guides/field-manual.webp";
-import combatHero from "../assets/guides/combat-tactics.webp";
-import companionHero from "../assets/guides/companion-squad.webp";
-import worldHero from "../assets/guides/living-world.webp";
-import missionHallHero from "../assets/facilities/mission-hall.webp";
-import forgeHero from "../assets/central/crafter-forge-v1.webp";
-import townHallHero from "../assets/town-hall/town-hall-command-center.webp";
 import worldMapFigure from "../assets/Maps/world_map-v2.webp";
-import chronicleHero from "../assets/card-clash/board.webp";
-import professionsHero from "../assets/professions/overview.webp";
-import towersHero from "../assets/towers/battle-towers-key-art-v1.webp";
-import gameHero from "../assets/background-image.webp";
 import "../styles/guides-skin.css";
+import { InkLettering } from "./InkLettering";
 import { DISCORD_INVITE_URL } from "../constants/game";
+
+// Guide pictures are ink paintings served from /public, like the landing art.
+const fieldManualHero = "/landing/guides-ink.webp?v=20261212";
+const gameHero = "/landing/login-gate-ink.webp?v=20261211";
+const combatHero = "/landing/guides/combat.webp?v=20261212";
+const companionHero = "/landing/guides/companion.webp?v=20261212";
+const worldHero = "/landing/guides/world.webp?v=20261212";
+const missionHallHero = "/landing/guides/missionHall.webp?v=20261212";
+const forgeHero = "/landing/guides/forge.webp?v=20261212";
+const townHallHero = "/landing/guides/townHall.webp?v=20261212";
+const chronicleHero = "/landing/guides/chronicle.webp?v=20261212";
+const professionsHero = "/landing/guides/professions.webp?v=20261212";
+const towersHero = "/landing/guides/towers.webp?v=20261212";
 
 const GUIDE_ASSETS = {
     fieldManual: fieldManualHero,
@@ -478,7 +481,7 @@ export function GuidesLibrary({ onExit }: { onExit: () => void }) {
                         <div className="guides-masthead-shade" />
                         <div className="guides-masthead-copy">
                             <p>SHINOBI JOURNEY GUIDES</p>
-                            <h1>Game guides</h1>
+                            <h1><InkLettering text="Game guides" /></h1>
                             <p className="guides-intro">Clear explanations of the Academy, combat, progression, companions, war, and endgame systems.</p>
                             <div>
                                 <Badge tone="spirit" icon={<GiOpenBook />}>{catalog.length} field guides</Badge>

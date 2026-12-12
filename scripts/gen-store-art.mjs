@@ -26,7 +26,7 @@ const OUT_DIR = process.argv[2] ?? join(HERE, '..', 'store-art');
 const WIDTH = 1024;
 const HEIGHT = 576;
 
-/** Veiled Steel accents — matches the in-game supporter card and boot splash. */
+/** Charcoal and gold accents — matches the in-game supporter card and boot splash. */
 const GOLD = '#e8c26a';
 const INK = '#0b1120';
 

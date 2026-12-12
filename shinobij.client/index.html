@@ -30,45 +30,41 @@
          first painted screen renders in the real faces instead of flashing
          the fallback stack; crossorigin is required for font preloads even
          same-origin, or the preload is refetched and wasted. -->
-    <link rel="preload" href="/fonts/inter-v20-latin-wght-400-800.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/source-sans-3-v20-latin-wght-400-900.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/marcellus-v14-latin-regular.woff2" as="font" type="font/woff2" crossorigin />
     <style id="boot-splash-style">
-      #boot-splash { background-color:#0f172a; background-position:center; background-size:cover; }
+      #boot-splash { background-color:#0e0d0d; background-position:center; background-size:cover; }
       html.landing-guest #boot-splash {
-        background-image:linear-gradient(135deg,rgba(5,10,23,.36),rgba(5,10,23,.77)),url("/landing/hero-shinobi.webp?v=20261001-1440-q84");
+        background-image:linear-gradient(180deg,rgba(14,13,13,.5),rgba(14,13,13,.86)),url("/landing/hero-ink.webp?v=20261211-ink");
       }
       @media (max-width:560px) {
         html.landing-guest #boot-splash {
-          background-image:linear-gradient(135deg,rgba(5,10,23,.36),rgba(5,10,23,.77)),url("/landing/hero-shinobi-mobile.webp?v=20261001-mobile-q82");
+          background-image:linear-gradient(180deg,rgba(14,13,13,.5),rgba(14,13,13,.86)),url("/landing/hero-ink-mobile.webp?v=20261211-ink");
         }
       }
-      #boot-splash-panel {
-        box-sizing:border-box; padding:1.2rem 1.35rem; border:1px solid rgba(231,190,120,.3); border-radius:1.1rem;
-        background:linear-gradient(145deg,rgba(10,16,33,.84),rgba(10,16,33,.68));
-        box-shadow:0 1.5rem 4rem rgba(0,0,0,.4),inset 0 1px rgba(255,245,225,.08);
-      }
-      #boot-splash-panel img { filter:drop-shadow(0 .35rem .8rem rgba(0,0,0,.55)); }
+      #boot-splash-panel { box-sizing:border-box; padding:1.2rem 1.35rem; }
+      /* The painted logo carries the name on screen; the h1 keeps it as text for
+         readers that do not load images or run scripts. */
       #boot-splash-panel h1 {
-        font-family:Marcellus,Georgia,serif!important; font-size:1.35rem!important; letter-spacing:.16em!important;
-        text-shadow:0 2px 18px rgba(0,0,0,.8);
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
       }
       #boot-splash-panel p {
-        max-width:29rem; margin-right:auto!important; margin-left:auto!important; color:#e2e8f0!important;
-        text-shadow:0 1px 5px rgba(0,0,0,.75);
+        max-width:27rem; margin-right:auto!important; margin-left:auto!important; padding-top:.9rem;
+        border-top:1px solid rgba(209,167,88,.32); color:#cfc9c0!important;
+        font-family:"Source Sans 3",system-ui,sans-serif; font-size:.9rem!important;
       }
       #boot-loading-state {
-        display:inline-flex; align-items:center; min-height:2.25rem; margin-top:1rem!important; padding:.2rem .85rem;
-        border:1px solid rgba(231,190,120,.2); border-radius:999px; background:rgba(3,8,20,.55); color:#f3d9a4;
+        margin-top:1.1rem!important; color:#d0b17b; opacity:1!important;
+        font-family:Marcellus,Georgia,serif; font-size:.82rem!important; letter-spacing:.22em; text-transform:uppercase;
       }
       #boot-recovery { text-align:left; }
       @media (max-width:480px) { #boot-splash-panel { padding:1rem; } }
       @media (max-height:480px) {
         #boot-splash { padding:.65rem!important; }
         #boot-splash-panel { padding:.65rem .85rem; }
-        #boot-splash-panel img { width:2.8rem!important; height:2.8rem!important; margin-bottom:.35rem!important; }
-        #boot-splash-panel h1 { font-size:1.1rem!important; }
-        #boot-splash-panel p { margin-top:.35rem!important; font-size:.76rem!important; }
-        #boot-loading-state { min-height:1.8rem; margin-top:.55rem!important; }
+        #boot-splash-panel img { width:8rem!important; margin-bottom:.35rem!important; }
+        #boot-splash-panel p { margin-top:.35rem!important; padding-top:.5rem; font-size:.76rem!important; }
+        #boot-loading-state { margin-top:.55rem!important; }
       }
     </style>
 
@@ -96,14 +92,14 @@
     <meta property="og:title" content="Shinobi Journey" />
     <meta property="og:description" content="Create your shinobi, train your chakra, fight in PvP arenas, raid hidden dungeons, raise pets, and shape four rival villages." />
     <meta property="og:site_name" content="Shinobi Journey" />
-    <meta property="og:image" content="https://shinobijourney.com/landing/hero-shinobi.webp?v=20261001-1440-q84" />
+    <meta property="og:image" content="https://shinobijourney.com/landing/hero-ink.webp?v=20261211-ink" />
     <meta property="og:image:width" content="1440" />
     <meta property="og:image:height" content="810" />
     <meta property="og:image:alt" content="A shinobi and fox companion overlooking a hidden mountain village at sunset" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Shinobi Journey" />
     <meta name="twitter:description" content="Create your shinobi, train your chakra, fight in PvP arenas, raid hidden dungeons, raise pets, and shape four rival villages." />
-    <meta name="twitter:image" content="https://shinobijourney.com/landing/hero-shinobi.webp?v=20261001-1440-q84" />
+    <meta name="twitter:image" content="https://shinobijourney.com/landing/hero-ink.webp?v=20261211-ink" />
     <meta name="twitter:image:alt" content="A shinobi and fox companion overlooking a hidden mountain village at sunset" />
 
   </head>
@@ -117,7 +113,7 @@
         <!-- Boot splash: shown during the initial module fetch/parse so a cold
              load isn't a blank page. React's first render replaces #root's
              contents; the pre-module watchdog reveals recovery if it never can. -->
-        <div id="boot-splash" role="status" aria-live="polite" aria-busy="true" aria-label="Shinobi Journey is loading" itemprop="mainEntity" itemscope itemtype="https://schema.org/VideoGame" itemid="https://shinobijourney.com/#game" style="position:fixed;inset:0;z-index:99999;display:flex;overflow:auto;padding:1.25rem;background-color:#0f172a;color:#94a3b8;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;">
+        <div id="boot-splash" role="status" aria-live="polite" aria-busy="true" aria-label="Shinobi Journey is loading" itemprop="mainEntity" itemscope itemtype="https://schema.org/VideoGame" itemid="https://shinobijourney.com/#game" style="position:fixed;inset:0;z-index:99999;display:flex;overflow:auto;padding:1.25rem;background-color:#0e0d0d;color:#b9b2a7;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;">
           <link itemprop="url" href="https://shinobijourney.com/" />
           <meta itemprop="genre" content="Role-playing game" />
           <meta itemprop="gamePlatform" content="Web browser" />
@@ -138,19 +134,19 @@
           <div itemprop="publisher" itemscope itemtype="https://schema.org/Organization" itemid="https://shinobijourney.com/#organization">
             <link itemprop="url" href="https://shinobijourney.com/" />
             <meta itemprop="name" content="Shinobi Journey" />
-            <img itemprop="logo" src="/shinobi-journey-mark-180-v3.png" alt="Shinobi Journey crest" width="64" height="64" style="display:block;width:4rem;height:4rem;margin:0 auto 0.75rem;" />
+            <img itemprop="logo" src="/landing/logo-small.webp?v=20261211" alt="Shinobi Journey" width="360" height="199" style="display:block;width:13.5rem;max-width:80%;height:auto;margin:0 auto 0.75rem;" />
           </div>
           <h1 itemprop="name" style="margin:0;font:inherit;font-size:1.05rem;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;white-space:nowrap;">Shinobi Journey</h1>
           <p itemprop="description" style="margin:0.5rem 0 0;font-size:0.82rem;line-height:1.5;color:#94a3b8;">Shinobi Journey is a free role-playing game you play in your browser. Create a shinobi, train their stats and jutsu, take on missions and story chapters, raise companions, and test your build against other players across four rival villages.</p>
           <div id="boot-loading-state" style="margin-top:0.6rem;font-size:0.8rem;opacity:0.7;">Loading&hellip;</div>
-          <div id="boot-recovery" hidden style="margin-top:1.25rem;padding:1.1rem;border:1px solid #475569;border-radius:0.75rem;background:#111c30;color:#e2e8f0;box-shadow:0 1rem 3rem rgba(0,0,0,0.35);">
+          <div id="boot-recovery" hidden style="margin-top:1.25rem;padding:1.1rem;border:1px solid rgba(209,167,88,0.32);background:#171514;color:#f4efe4;">
             <div id="boot-recovery-title" role="heading" aria-level="1" style="font-size:1rem;font-weight:700;">The journey could not finish loading</div>
-            <p id="boot-recovery-message" style="margin:0.65rem 0 0;color:#cbd5e1;font-size:0.9rem;line-height:1.5;">A game file was interrupted. Any progress already saved is safe.</p>
-            <button id="boot-reload" type="button" style="width:min(100%,14rem);min-height:44px;margin-top:1rem;padding:0.65rem 1rem;border:1px solid #f59e0b;border-radius:0.55rem;background:#b45309;color:#fff;font:700 0.9rem system-ui,-apple-system,sans-serif;cursor:pointer;">Reload latest game</button>
-            <div id="boot-network-status" aria-live="polite" style="min-height:1.25rem;margin-top:0.65rem;color:#94a3b8;font-size:0.78rem;"></div>
+            <p id="boot-recovery-message" style="margin:0.65rem 0 0;color:#cfc9c0;font-size:0.9rem;line-height:1.5;">A game file was interrupted. Any progress already saved is safe.</p>
+            <button id="boot-reload" type="button" style="width:min(100%,14rem);min-height:44px;margin-top:1rem;padding:0.65rem 1rem;border:1px solid #d0b17b;background:#b8975a;color:#17120e;font:700 0.9rem system-ui,-apple-system,sans-serif;cursor:pointer;">Reload latest game</button>
+            <div id="boot-network-status" aria-live="polite" style="min-height:1.25rem;margin-top:0.65rem;color:#9a938a;font-size:0.78rem;"></div>
           </div>
           <noscript>
-            <div role="alert" style="margin-top:1rem;color:#fef3c7;line-height:1.5;">Shinobi Journey needs JavaScript enabled. Enable it, then reload this page.</div>
+            <div role="alert" style="margin-top:1rem;color:#d0b17b;line-height:1.5;">Shinobi Journey needs JavaScript enabled. Enable it, then reload this page.</div>
           </noscript>
           </div>
         </div>

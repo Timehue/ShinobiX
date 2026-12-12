@@ -1995,7 +1995,7 @@ button.chronicle-card {
   border-radius: 999px;
   background: rgba(6, 12, 20, 0.92);
   color: #f4e6c4;
-  font: 800 11px/1 Inter, sans-serif;
+  font: 800 11px/1 "Source Sans 3", sans-serif;
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;

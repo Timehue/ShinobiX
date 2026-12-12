@@ -1468,7 +1468,7 @@
       },
       "typography": {
         "font-body": {
-          "$value": "Inter, Geist, \"Segoe UI Variable\", \"Segoe UI\", Arial, sans-serif",
+          "$value": "\"Source Sans 3\", Geist, \"Segoe UI Variable\", \"Segoe UI\", Arial, sans-serif",
           "$type": "fontFamily",
           "$extensions": {
             "com.shinobix": {
@@ -2355,7 +2355,7 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1953
+            "line": 1954
           }
         ]
       },
@@ -2968,11 +2968,11 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 387
+            "line": 331
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 414
+            "line": 358
           },
           {
             "source": "shinobij.client/src/styles/pet-yard-model-preview.css",
@@ -3047,7 +3047,7 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1850
+            "line": 1851
           }
         ]
       },
@@ -3058,7 +3058,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 457
+            "line": 401
           }
         ]
       },
@@ -3239,15 +3239,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 100
-          },
-          {
-            "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 303
+            "line": 251
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
             "line": 520
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 1003
           },
           {
             "source": "shinobij.client/src/styles/living-chronicle-spine.css",
@@ -3275,11 +3275,11 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 823
+            "line": 824
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1100
+            "line": 1101
           },
           {
             "source": "shinobij.client/src/styles/world-boss-tabs.css",
@@ -3313,7 +3313,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 373
+            "line": 247
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 317
           }
         ]
       },
@@ -3335,7 +3339,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 414
+            "line": 358
           }
         ]
       },
@@ -3365,7 +3369,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 373
+            "line": 247
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-home.css",
+            "line": 317
           }
         ]
       },
@@ -3495,11 +3503,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 387
+            "line": 331
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1934
+            "line": 1935
           }
         ]
       },
@@ -3639,7 +3647,7 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1796
+            "line": 1797
           }
         ]
       },
@@ -3936,7 +3944,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 457
+            "line": 401
           },
           {
             "source": "shinobij.client/src/styles/pet-battle-theme.css",
@@ -4325,7 +4333,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1934
+            "line": 1935
           }
         ]
       },
@@ -4436,15 +4444,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 93
+            "line": 67
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 118
+            "line": 192
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 246
+            "line": 247
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -4476,27 +4484,27 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 788
+            "line": 789
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1045
+            "line": 1046
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1254
+            "line": 1255
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1394
+            "line": 1395
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1977
+            "line": 1978
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 2031
+            "line": 2032
           },
           {
             "source": "shinobij.client/src/styles/village-war-map-skin.css",
@@ -4534,19 +4542,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 86
+            "line": 62
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 113
+            "line": 232
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 288
-          },
-          {
-            "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 457
+            "line": 401
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -4558,7 +4562,7 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1524
+            "line": 1525
           }
         ]
       },
@@ -4569,7 +4573,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1769
+            "line": 1770
           }
         ]
       },
@@ -4739,11 +4743,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 288
+            "line": 232
           },
           {
             "source": "shinobij.client/src/styles/landing-skin.css",
             "line": 475
+          },
+          {
+            "source": "shinobij.client/src/styles/landing-skin.css",
+            "line": 997
           },
           {
             "source": "shinobij.client/src/styles/living-chronicle-spine.css",
@@ -4926,7 +4934,7 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 373
+            "line": 317
           },
           {
             "source": "shinobij.client/src/styles/layout/adaptive-shell.css",
@@ -5046,19 +5054,19 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 778
+            "line": 779
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1239
+            "line": 1240
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1914
+            "line": 1915
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1934
+            "line": 1935
           },
           {
             "source": "shinobij.client/src/styles/world-map-mobile.css",
@@ -5148,23 +5156,23 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 924
+            "line": 925
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1030
+            "line": 1031
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1514
+            "line": 1515
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1769
+            "line": 1770
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 2075
+            "line": 2076
           }
         ]
       },
@@ -5432,15 +5440,15 @@
           },
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 235
+            "line": 181
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1024
+            "line": 1025
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1030
+            "line": 1031
           }
         ]
       },
@@ -5594,11 +5602,11 @@
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1387
+            "line": 1388
           },
           {
             "source": "shinobij.client/src/styles/veiled-steel.css",
-            "line": 1971
+            "line": 1972
           }
         ]
       },
@@ -5609,7 +5617,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/landing-home.css",
-            "line": 226
+            "line": 173
           }
         ]
       }

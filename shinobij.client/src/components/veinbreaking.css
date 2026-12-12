@@ -1,4 +1,4 @@
-/* Veiled Steel fieldwork: quiet stone, weathered seal paper, contained spirit light. */
+/* Charcoal and gold fieldwork: quiet stone, weathered seal paper, contained spirit light. */
 .veinbreaking{--vein-mineral:#a98b57;--vein-glint:#e5d3a5;--vein-shadow:#554631;--vein-spirit:var(--sj-spirit,#74adbd);--vein-danger:var(--sj-warning,#d29448);position:relative}
 .vein-workspace{display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:center;gap:24px}
 .vein-scene{--vein-mineral:#a98b57;--vein-glint:#e5d3a5;--vein-shadow:#554631;position:relative;isolation:isolate;width:100%;max-width:360px;aspect-ratio:1;margin:10px auto 12px;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--vein-mineral) 12%,transparent),transparent 66%)}

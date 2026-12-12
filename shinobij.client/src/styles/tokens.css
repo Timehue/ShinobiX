@@ -24,7 +24,7 @@
    ========================================================================== */
 
 /* ---------- SHIPPED TYPEFACES -----------------------------------------------
-   The Veiled Steel type ramp names Inter (interface) and Marcellus (display),
+   The charcoal and gold type ramp names Source Sans 3 (interface) and Marcellus (display),
    but until 2026-08-27 neither file shipped, so every player silently fell
    back (Georgia/Times headings, Arial body on macOS/iOS). Self-hosted like
    Roboto in landing-skin.css: the CSP's font-src 'self' blocks font CDNs and
@@ -33,11 +33,11 @@
    font never delays play; the fallback stacks below remain the metrics-safe
    net. Latin subsets only — the game's copy is English. */
 @font-face {
-  font-family: "Inter";
+  font-family: "Source Sans 3";
   font-style: normal;
-  font-weight: 400 800;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("/fonts/inter-v20-latin-wght-400-800.woff2") format("woff2");
+  src: url("/fonts/source-sans-3-v20-latin-wght-400-900.woff2") format("woff2");
 }
 
 @font-face {
@@ -49,7 +49,7 @@
 }
 
 :root {
-  /* ---------- VEILED STEEL: canonical studio palette ----------------------
+  /* ---------- CHARCOAL AND GOLD: canonical studio palette -----------------
      These sj-* tokens are the public contract for new work. The legacy token
      names below resolve to the same system so migrated and unmigrated screens
      can coexist while the rollout continues. */
@@ -186,7 +186,7 @@
   --r-full: 50%;
 
   /* ---------- PRIMITIVES: type ramp (Major Third 1.25 off 16px base) ------- */
-  --font-body:    Inter, Geist, "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+  --font-body:    "Source Sans 3", Geist, "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
   --font-display: Marcellus, Spectral, "Noto Serif", Georgia, serif;
   --font-mono:    ui-monospace, "Cascadia Code", "Courier New", monospace;
 

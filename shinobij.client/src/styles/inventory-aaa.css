@@ -92,7 +92,7 @@
 .inventory-panel-title-group > p,
 .inventory-panel-intro {
     color: #8793a6;
-    font: 500 0.72rem/1.4 var(--font-body, Inter, sans-serif);
+    font: 500 0.72rem/1.4 var(--font-body, "Source Sans 3", sans-serif);
 }
 
 .inventory-panel-title-group > p {
@@ -545,7 +545,7 @@
     display: -webkit-box;
     overflow: hidden;
     color: #94a0af;
-    font: 500 0.66rem/1.35 var(--font-body, Inter, sans-serif);
+    font: 500 0.66rem/1.35 var(--font-body, "Source Sans 3", sans-serif);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }

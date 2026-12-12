@@ -20,7 +20,7 @@
     background: linear-gradient(155deg, rgba(12, 23, 36, 0.98), rgba(5, 11, 20, 0.98));
     border: 1px solid rgba(196, 162, 90, 0.28);
     border-radius: 14px;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
 }
 .battle-log-screen .timeline-fx.battle-log-line {
     margin: 4px 0;
@@ -29,7 +29,7 @@
     border-radius: 0 4px 4px 0;
     background: rgba(var(--battle-log-rgb, 203, 213, 225), 0.08);
     color: rgb(var(--battle-log-rgb, 226, 232, 240));
-    font: 500 13px/1.5 Inter, system-ui, sans-serif;
+    font: 500 13px/1.5 "Source Sans 3", system-ui, sans-serif;
 }
 .battle-log-screen .timeline-fx.battle-log-line > span { color: inherit; }
 .battle-log-screen .battle-log-line .bl-num { color: #fff4ce; font-weight: 800; }
@@ -256,7 +256,7 @@
     background: var(--danger);
     color: #fff;
     border-radius: 999px;
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
     font-size: 11px;
     font-weight: 700;
     line-height: 1;
@@ -276,7 +276,7 @@
    "#N actor:" headers). Muted so it labels without competing with the text. */
 .timeline-entry-head .timeline-act-num { opacity: 0.5; font-variant-numeric: tabular-nums; margin-right: 6px; font-size: 0.85em; }
 .arena-fullscreen .basic-action-bar button small {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
     text-transform: none;
     letter-spacing: 0.06em;
     color: rgba(196,162,90,0.7);
@@ -318,7 +318,7 @@
     padding: 2px 3px;
 }
 .arena-fullscreen .combat-jutsu-info {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.08em;
     color: #fde68a !important;
     background: rgba(3, 7, 18, 0.92);
@@ -369,7 +369,7 @@
        contrast and faded into the gradient. Colored FX lines (damage/heal/
        shield/effect) keep their own colors below — only the neutral
        narration lines pick this up. */
-    font: 500 13.5px/1.6 'Inter', system-ui, sans-serif !important;
+    font: 500 13.5px/1.6 "Source Sans 3", system-ui, sans-serif !important;
     color: #f1f5f9 !important;
     margin: 0 !important;
 }
@@ -585,7 +585,7 @@
 }
 .arena-fullscreen .combat-text-log .timeline-entry:last-child { border-bottom: none; }
 .arena-fullscreen .timeline-entry-head {
-    font: 600 13.5px/1.5 'Inter', system-ui, sans-serif !important;
+    font: 600 13.5px/1.5 "Source Sans 3", system-ui, sans-serif !important;
     color: #e8edf5 !important;
     margin: 0 0 4px 0 !important;
     padding: 0 !important;
@@ -605,7 +605,7 @@
 .arena-fullscreen .timeline-fx {
     /* Match the bump to body text — slightly larger and bolder so the
        narration is legible without dominating the colored FX lines below. */
-    font: 500 12px/1.45 'Inter', system-ui, sans-serif !important;
+    font: 500 12px/1.45 "Source Sans 3", system-ui, sans-serif !important;
     padding: 1px 0 1px 14px !important;
     margin: 0 !important;
     color: #f1f5f9 !important;
@@ -682,11 +682,11 @@
 .bh-log .battle-log-tempo   { color: var(--purple-400); font-weight: 600; }
 .bh-log .battle-log-system  { color: #e8d496; font-weight: 600; }
 .bh-log .battle-log-effect  { color: #d8b4fe; font-weight: 600; }
-.bh-log .battle-log-line { font: 500 12px/1.45 'Inter', system-ui, sans-serif; margin: 0; padding: 1px 0 1px 2px; color: #f1f5f9; }
+.bh-log .battle-log-line { font: 500 12px/1.45 "Source Sans 3", system-ui, sans-serif; margin: 0; padding: 1px 0 1px 2px; color: #f1f5f9; }
 .bh-log :is(.battle-log-line, .bl-head-text) .bl-num { font-weight: 800; filter: brightness(1.12); }
 .bh-log .timeline-entry { display: block; padding: 6px 4px; border-bottom: 1px solid rgba(196,162,90,0.08); }
 .bh-log .timeline-entry:last-child { border-bottom: none; }
-.bh-log .timeline-entry-head { font: 600 13px/1.5 'Inter', system-ui, sans-serif; color: #e8edf5; margin: 0 0 3px 0; }
+.bh-log .timeline-entry-head { font: 600 13px/1.5 "Source Sans 3", system-ui, sans-serif; color: #e8edf5; margin: 0 0 3px 0; }
 .bh-log .timeline-entry.timeline-player .timeline-entry-head,
 .bh-log .timeline-entry-head.timeline-player { color: #cfe3ff; }
 .bh-log .timeline-entry.timeline-enemy .timeline-entry-head,
@@ -717,7 +717,7 @@
 }
 .arena-fullscreen .combat-hud-village {
     color: rgba(196,162,90,0.7) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.06em;
 }
 .arena-fullscreen .combat-hud-turn-badge {
@@ -752,7 +752,7 @@
     color: rgba(232,212,150,0.85) !important;
 }
 .arena-fullscreen .resource-label small {
-    font-family: Inter, sans-serif !important;
+    font-family: "Source Sans 3", sans-serif !important;
     letter-spacing: 0;
     color: #f4e6c4 !important;
     font-variant-numeric: tabular-nums;
@@ -782,7 +782,7 @@
 }
 .arena-fullscreen .empty-effects {
     color: rgba(196,162,90,0.5) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     font-style: italic;
     margin: 0 !important;
 }
@@ -796,7 +796,7 @@
     border-left: 3px solid #6fd47a !important;
     border-radius: 4px !important;
     margin-bottom: 4px !important;
-    font: 500 11px/1.3 Inter, sans-serif !important;
+    font: 500 11px/1.3 "Source Sans 3", sans-serif !important;
     color: #c8cfdc !important;
 }
 .arena-fullscreen .effect-pill strong {
@@ -843,7 +843,7 @@
 }
 .arena-fullscreen .battle-chat-spectators {
     padding: 6px 12px !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     color: rgba(196,162,90,0.8) !important;
     border-bottom: 1px solid rgba(196,162,90,0.1);
     background: rgba(0,0,0,0.25);
@@ -862,7 +862,7 @@
 }
 .arena-fullscreen .battle-chat-empty {
     color: rgba(196,162,90,0.5) !important;
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
     font-style: italic;
     text-align: center;
     margin: 8px 0 !important;
@@ -870,7 +870,7 @@
 .arena-fullscreen .battle-chat-msg {
     padding: 6px 8px !important;
     border-bottom: 1px solid rgba(196,162,90,0.06);
-    font: 400 11px/1.4 Inter, sans-serif !important;
+    font: 400 11px/1.4 "Source Sans 3", sans-serif !important;
     color: #c8cfdc !important;
     background: transparent !important;
 }
@@ -896,7 +896,7 @@
     border-radius: 3px !important;
     color: #e8edf5 !important;
     padding: 6px 10px !important;
-    font: 400 11px Inter, sans-serif !important;
+    font: 400 11px "Source Sans 3", sans-serif !important;
     outline: none;
 }
 .arena-fullscreen .battle-chat-input-row input:focus {
@@ -1736,7 +1736,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .resource-label {
         color: #9fb0c4 !important;
-        font: 700 8px/1 Inter, sans-serif !important;
+        font: 700 8px/1 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.06em !important;
         text-transform: uppercase !important;
     }
@@ -1744,7 +1744,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .resource-label small {
         float: right;
         color: #dbe5ef !important;
-        font: 700 8px/1 Inter, sans-serif !important;
+        font: 700 8px/1 "Source Sans 3", sans-serif !important;
         letter-spacing: 0 !important;
         margin-left: 3px !important;
     }
@@ -1802,7 +1802,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel small {
         margin: 0 !important;
         color: #e8edf5 !important;
-        font: 800 10px/1 Inter, sans-serif !important;
+        font: 800 10px/1 "Source Sans 3", sans-serif !important;
         text-align: center !important;
         white-space: nowrap;
     }
@@ -1828,7 +1828,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .round-timer-display small {
         color: rgba(232, 212, 150, 0.8) !important;
-        font: 800 8px/1 Inter, sans-serif !important;
+        font: 800 8px/1 "Source Sans 3", sans-serif !important;
         text-transform: uppercase;
     }
 
@@ -1863,7 +1863,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .twp-strip-value {
         color: #c8d2dc !important;
-        font: 600 9px/1 Inter, sans-serif !important;
+        font: 600 9px/1 "Source Sans 3", sans-serif !important;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1907,7 +1907,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         border: 0 !important;
         border-radius: 0 !important;
         color: #d7c59a !important;
-        font: 800 13px/1 Inter, sans-serif !important;
+        font: 800 13px/1 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.02em !important;
         text-transform: none !important;
     }
@@ -2302,7 +2302,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
 .story-fight-bark-body span {
     color: #f1e6d4;
-    font: italic 600 13px/1.35 Inter, sans-serif;
+    font: italic 600 13px/1.35 "Source Sans 3", sans-serif;
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -2410,7 +2410,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .story-fight-complete-boss {
     margin: 0 0 12px;
     color: #fca5a5;
-    font: italic 600 13px/1.4 Inter, sans-serif;
+    font: italic 600 13px/1.4 "Source Sans 3", sans-serif;
 }
 
 .story-fight-complete-rewards {
@@ -2418,7 +2418,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     gap: 6px;
     margin: 0 0 16px;
     color: #cbd5e1;
-    font: 600 14px/1.4 Inter, sans-serif;
+    font: 600 14px/1.4 "Source Sans 3", sans-serif;
 }
 
 .story-fight-complete-title {
@@ -2517,7 +2517,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font: 700 11px/1 Inter, sans-serif;
+    font: 700 11px/1 "Source Sans 3", sans-serif;
     font-variant-numeric: tabular-nums;
     color: rgba(232, 237, 245, 0.78);
 }
@@ -2584,7 +2584,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     border: 1px solid rgba(227, 199, 126, 0.6) !important;
     background: rgba(3, 6, 12, 0.92) !important;
     color: var(--hud3-gold) !important;
-    font: 800 10px/1 Inter, sans-serif !important;
+    font: 800 10px/1 "Source Sans 3", sans-serif !important;
 }
 
 .arena-fullscreen.pvp-battle-layout .combat-jutsu-card-wrap .combat-jutsu-cd-badge {
@@ -2592,7 +2592,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     border: 2px solid #fff2c3 !important;
     background: #b91c1c !important;
     color: #fff !important;
-    font: 900 12px/1 Inter, sans-serif !important;
+    font: 900 12px/1 "Source Sans 3", sans-serif !important;
 }
 
 /* Details "?" sits in the top-LEFT corner, out of the way of a thumb reaching
@@ -2613,7 +2613,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     border: 1px solid rgba(196, 162, 90, 0.5) !important;
     background: rgba(3, 6, 12, 0.86) !important;
     color: var(--hud3-gold-soft) !important;
-    font: 800 10px/1 Inter, sans-serif !important;
+    font: 800 10px/1 "Source Sans 3", sans-serif !important;
     opacity: 0.75;
 }
 
@@ -2712,7 +2712,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .combat-hud-village {
         grid-column: 1;
-        font: 500 9.5px/1.2 Inter, sans-serif !important;
+        font: 500 9.5px/1.2 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.16em !important;
         text-transform: uppercase;
         color: rgba(196, 162, 90, 0.66) !important;
@@ -2798,7 +2798,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         flex: 0 0 auto;
         margin-left: auto;
         padding-left: 6px;
-        font: 700 11px/1 Inter, sans-serif !important;
+        font: 700 11px/1 "Source Sans 3", sans-serif !important;
         letter-spacing: 0 !important;
         color: #f2f6fc !important;
         font-variant-numeric: tabular-nums;
@@ -2888,7 +2888,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .empty-effects {
         margin: 0 !important;
-        font: 500 10px/1.3 Inter, sans-serif !important;
+        font: 500 10px/1.3 "Source Sans 3", sans-serif !important;
         color: rgba(148, 163, 184, 0.68) !important;
     }
 
@@ -2939,7 +2939,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel small {
         margin-top: 6px;
-        font: 600 11px/1 Inter, sans-serif !important;
+        font: 600 11px/1 "Source Sans 3", sans-serif !important;
         color: rgba(203, 213, 225, 0.8) !important;
     }
 
@@ -3026,7 +3026,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     }
 
     .arena-fullscreen.pvp-battle-layout .twp-strip-value {
-        font: 600 11px/1 Inter, sans-serif !important;
+        font: 600 11px/1 "Source Sans 3", sans-serif !important;
         color: var(--hud3-text) !important;
     }
 
@@ -3111,7 +3111,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         min-width: 0 !important;
         max-width: 100% !important;
         margin: 0 !important;
-        font: 600 9.5px/1.2 Inter, sans-serif !important;
+        font: 600 9.5px/1.2 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.01em !important;
         color: rgba(203, 213, 225, 0.62) !important;
     }
@@ -3509,7 +3509,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .bls-subtitle {
     margin: 6px 0 0;
     color: rgba(203, 213, 225, 0.86);
-    font: 600 13px/1.4 Inter, sans-serif;
+    font: 600 13px/1.4 "Source Sans 3", sans-serif;
 }
 
 .bls-dot { margin: 0 8px; color: rgba(196, 162, 90, 0.6); }
@@ -3517,7 +3517,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 /* Battle ID is support metadata, not the headline. */
 .bls-battle-id {
     margin: 6px 0 0;
-    font: 500 10px/1.3 Inter, sans-serif;
+    font: 500 10px/1.3 "Source Sans 3", sans-serif;
     color: rgba(148, 163, 184, 0.62);
 }
 
@@ -3586,7 +3586,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     gap: 7px;
     min-height: 40px;
     color: rgba(203, 213, 225, 0.85);
-    font: 600 12px/1 Inter, sans-serif;
+    font: 600 12px/1 "Source Sans 3", sans-serif;
     cursor: pointer;
     /* The label is three short words; without this the flex row wraps it into a
        three-line column next to an oversized box. */
@@ -3694,14 +3694,14 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    font: 700 10px/1.15 Inter, sans-serif;
+    font: 700 10px/1.15 "Source Sans 3", sans-serif;
 }
 
 .bt-node-meta {
     display: flex;
     justify-content: center;
     gap: 6px;
-    font: 600 9px/1 Inter, sans-serif;
+    font: 600 9px/1 "Source Sans 3", sans-serif;
     color: rgba(148, 163, 184, 0.8);
 }
 
@@ -3741,7 +3741,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     padding: 3px 8px;
     border: 1px solid rgba(196, 162, 90, 0.3);
     border-radius: 999px;
-    font: 600 9.5px/1 Inter, sans-serif;
+    font: 600 9.5px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.05em;
     color: rgba(203, 213, 225, 0.85);
     text-transform: capitalize;
@@ -3769,7 +3769,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
 .bad-facts dd {
     margin: 0;
-    font: 700 13px/1 Inter, sans-serif;
+    font: 700 13px/1 "Source Sans 3", sans-serif;
     color: #f2f6fc;
 }
 
@@ -3778,7 +3778,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     padding: 8px 12px;
     border-left: 3px solid rgba(227, 199, 126, 0.8);
     background: rgba(227, 199, 126, 0.08);
-    font: 700 12px/1.4 Inter, sans-serif;
+    font: 700 12px/1.4 "Source Sans 3", sans-serif;
     color: #f4e6c4;
 }
 
@@ -3813,7 +3813,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     padding: 4px 9px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.35);
-    font: 700 11px/1 Inter, sans-serif;
+    font: 700 11px/1 "Source Sans 3", sans-serif;
     font-variant-numeric: tabular-nums;
 }
 
@@ -3845,7 +3845,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     border: 0;
     background: rgba(196, 162, 90, 0.08);
     color: #e8d496;
-    font: 700 12px/1.2 Inter, system-ui, sans-serif;
+    font: 700 12px/1.2 "Source Sans 3", system-ui, sans-serif;
 }
 @media (hover: hover) {
     .battle-log-screen .durable-round-log .timeline-round-header:hover {
@@ -3871,7 +3871,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .battle-log-screen .durable-round-log .timeline-entry-head {
     margin: 0 0 4px;
     color: #e8edf5;
-    font: 600 13px/1.5 Inter, system-ui, sans-serif;
+    font: 600 13px/1.5 "Source Sans 3", system-ui, sans-serif;
 }
 .battle-log-screen .durable-round-log .battle-log-heal { color: #86efac; font-weight: 600; }
 .battle-log-screen .durable-round-log .battle-log-damage { color: #fca5a5; font-weight: 600; }
@@ -4530,7 +4530,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .com
     max-width: 100%;
     overflow: hidden;
     color: rgba(148, 163, 184, 0.72);
-    font: 650 9px/1.2 Inter, system-ui, sans-serif;
+    font: 650 9px/1.2 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.04em;
     white-space: normal;
 }
@@ -4648,7 +4648,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .pla
     border-radius: 999px;
     background: rgba(34, 197, 94, 0.08);
     color: #86efac;
-    font: 800 8px/1 Inter, system-ui, sans-serif;
+    font: 800 8px/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.1em;
 }
 
@@ -4658,7 +4658,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .tim
     background: transparent;
     color: rgba(203, 213, 225, 0.8);
     opacity: 1;
-    font: 700 8px/1 Inter, system-ui, sans-serif;
+    font: 700 8px/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.05em;
 }
 
@@ -4700,7 +4700,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .tim
     margin: 0 !important;
     padding: 0 !important;
     color: #f1f5f9 !important;
-    font: 650 clamp(13px, 0.88cqw, 15px) / 1.35 Inter, system-ui, sans-serif !important;
+    font: 650 clamp(13px, 0.88cqw, 15px) / 1.35 "Source Sans 3", system-ui, sans-serif !important;
     overflow-wrap: anywhere;
 }
 
@@ -4713,7 +4713,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .tim
     padding: 3px 7px 3px 10px !important;
     border: 0;
     background: transparent;
-    font: 600 clamp(12px, 0.82cqw, 14px) / 1.4 Inter, system-ui, sans-serif !important;
+    font: 600 clamp(12px, 0.82cqw, 14px) / 1.4 "Source Sans 3", system-ui, sans-serif !important;
     overflow-wrap: anywhere;
 }
 
@@ -6438,7 +6438,7 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         overflow: hidden !important;
         border: 0 !important;
         border-radius: 0 !important;
-        background: center / contain no-repeat url("/shinobi-journey-hud-wordmark.webp") !important;
+        background: center / contain no-repeat url("/shinobi-journey-hud-wordmark.webp?v=20261211-regrade") !important;
         box-shadow: none !important;
         filter: none !important;
         contain: paint;
@@ -6999,7 +6999,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help > .combat-
     border-radius: 50%;
     background: radial-gradient(circle at 35% 28%, rgba(50, 67, 91, 0.98), rgba(3, 7, 14, 0.96));
     color: #fff3c4;
-    font: 900 13px/1 Inter, system-ui, sans-serif;
+    font: 900 13px/1 "Source Sans 3", system-ui, sans-serif;
     box-shadow: 0 2px 7px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(2, 6, 23, 0.72);
     transition: border-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
 }
@@ -7346,7 +7346,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:focus-visi
         grid-column: 1 / -1 !important;
         margin: 0 !important;
         padding: 3px 8px !important;
-        font: 600 10.5px/1.3 Inter, system-ui, sans-serif !important;
+        font: 600 10.5px/1.3 "Source Sans 3", system-ui, sans-serif !important;
         letter-spacing: 0.01em !important;
         color: rgba(203, 213, 225, 0.72) !important;
         text-align: center !important;

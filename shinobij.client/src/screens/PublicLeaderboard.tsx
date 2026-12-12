@@ -1,6 +1,7 @@
 import { displayPlayerName } from "../../../shared/player-name";
 import { useEffect, useState } from "react";
 import { GameIcon, type GameIconName } from "../components/icons/GameIcon";
+import { InkLettering } from "../components/InkLettering";
 
 const SS_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 
@@ -159,7 +160,7 @@ export function PublicLeaderboard({ onBack }: { onBack: () => void }) {
 
             <div className="start-leaderboard-header">
                 <div style={{ flex: 1 }}>
-                    <h2><GameIcon name="medal" style={SS_ICON} />Hall of Legends</h2>
+                    <h2><GameIcon name="medal" style={SS_ICON} /><InkLettering text="Hall of Legends" /></h2>
                     <p className="start-leaderboard-subtitle">Eternal records of the world's greatest shinobi.</p>
                 </div>
             </div>

@@ -224,7 +224,7 @@ body.coach-banner-open .game-toast-stack {
     border-radius: 999px;
     background: var(--sj-gold-bright);
     color: #111827;
-    font: 900 9px/1.15 Inter, system-ui, sans-serif;
+    font: 900 9px/1.15 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.75px;
     text-transform: uppercase;
     pointer-events: none;

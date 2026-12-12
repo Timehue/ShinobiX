@@ -1,4 +1,4 @@
-.pet-ability-progression { min-width: 0; padding: 16px; margin-block: 12px 20px; border: 1px solid #465264; border-radius: 8px; background: #18212c; color: #f5ebd6; font: 400 13px/1.55 var(--font-body, Inter, sans-serif); }
+.pet-ability-progression { min-width: 0; padding: 16px; margin-block: 12px 20px; border: 1px solid #465264; border-radius: 8px; background: #18212c; color: #f5ebd6; font: 400 13px/1.55 var(--font-body, "Source Sans 3", sans-serif); }
 .pet-progression-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .pet-ability-progression h4 { margin: 0; font-size: 15px; color: #f5ebd6; }
 .pet-ability-progression p { color: #c3cbd5; font-size: 12px; line-height: 1.6; }

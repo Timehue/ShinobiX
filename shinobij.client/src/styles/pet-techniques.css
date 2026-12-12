@@ -1,4 +1,4 @@
-.pet-techniques-editor { --tactics-gold: var(--yard-gold, #e9bd75); --tactics-muted: #b5b7bc; color: #f5ebd6; min-width: 0; padding: 16px; background: #1a222e; border: 1px solid #41434c; border-radius: 8px; font: 400 13px/1.55 var(--font-body, Inter, sans-serif); }
+.pet-techniques-editor { --tactics-gold: var(--yard-gold, #e9bd75); --tactics-muted: #b5b7bc; color: #f5ebd6; min-width: 0; padding: 16px; background: #1a222e; border: 1px solid #41434c; border-radius: 8px; font: 400 13px/1.55 var(--font-body, "Source Sans 3", sans-serif); }
 .pet-techniques-editor * { box-sizing: border-box; }
 .pet-techniques-editor > summary { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: 44px; padding-inline-end: 20px; cursor: pointer; }
 .pet-techniques-editor > summary::after { content: ''; position: absolute; right: 3px; top: 17px; width: 7px; height: 7px; border-right: 2px solid var(--tactics-gold); border-bottom: 2px solid var(--tactics-gold); transform: rotate(45deg); }
@@ -42,7 +42,7 @@
 .pet-ranked-techniques { margin-bottom: 28px; }
 .pet-ranked-techniques > p { font-size: 13px; line-height: 1.6; }
 .pet-ranked-techniques-navigation { margin-top: 14px; }
-.pet-ranked-techniques-navigation > button { min-height: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid #d6b77b66; border-radius: 4px; background: #18232b; color: var(--yard-gold, #e9bd75); font: 600 12px var(--font-body, Inter, sans-serif); cursor: pointer; }
+.pet-ranked-techniques-navigation > button { min-height: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid #d6b77b66; border-radius: 4px; background: #18232b; color: var(--yard-gold, #e9bd75); font: 600 12px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; }
 .pet-ranked-techniques-navigation > button:disabled { opacity: .5; cursor: default; }
 .pet-ranked-techniques-navigation > button:focus-visible { outline: 2px solid var(--yard-gold, #e9bd75); outline-offset: 3px; }
 @media (max-width: 440px) { .pet-techniques-editor .pta-move-pool { grid-template-columns: 1fr; } }

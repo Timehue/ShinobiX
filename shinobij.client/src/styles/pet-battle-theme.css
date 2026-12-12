@@ -6,7 +6,7 @@
     --pet-battle-gold: #e6c477;
     --pet-battle-surface: linear-gradient(110deg, #18232be8, #0c131bec), url('../assets/pet-arena/command-ink-v2.webp') center / cover;
     color: var(--pet-battle-ink);
-    font-family: var(--font-body, Inter, sans-serif);
+    font-family: var(--font-body, "Source Sans 3", sans-serif);
 }
 .pet-battle-theme button:focus-visible { outline: 2px solid var(--pet-battle-gold); outline-offset: 3px; }
 .pet-battle-theme, .pet-battle-theme * { box-sizing: border-box; }

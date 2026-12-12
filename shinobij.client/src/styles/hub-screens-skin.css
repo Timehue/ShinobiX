@@ -67,7 +67,7 @@
 .jutsu-training-screen > p,
 .mission-hall .mh-sub {
     color: rgba(232,212,150,0.85) !important;
-    font: 400 12px/1.5 Inter, sans-serif !important;
+    font: 400 12px/1.5 "Source Sans 3", sans-serif !important;
     text-align: center;
     margin: 4px 0 14px 0;
 }
@@ -138,7 +138,7 @@
 .logbook-screen .location-button small,
 .jutsu-training-screen .location-button small {
     color: rgba(196,162,90,0.75) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     text-transform: none;
 }
 
@@ -336,7 +336,7 @@
 
 .logbook-screen .hint {
     color: rgba(196,162,90,0.7) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.04em;
 }
 
@@ -370,7 +370,7 @@
 .mission-hall .hunter-rank-info { color: #e8edf5 !important; font-size: 13px; }
 .mission-hall .hunter-rank-sub {
     color: rgba(196,162,90,0.65) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
 }
 .mission-hall .hunt-contract-grid {
     display: grid !important;
@@ -392,8 +392,8 @@
     .mission-hall .hunt-contract-card:hover { border-color: rgba(78,168,255,0.85) !important; transform: translateY(-2px); }
 }
 .mission-hall .hunt-contract-top { color: var(--bsv2-gold-bright) !important; font: 600 12px var(--font-display) !important; letter-spacing: 0.1em; }
-.mission-hall .hunt-description { color: #c8cfdc !important; font: 400 11px Inter, sans-serif !important; }
-.mission-hall .hunt-drops { color: rgba(196,162,90,0.75) !important; font: 400 10px Inter, sans-serif !important; }
+.mission-hall .hunt-description { color: #c8cfdc !important; font: 400 11px "Source Sans 3", sans-serif !important; }
+.mission-hall .hunt-drops { color: rgba(196,162,90,0.75) !important; font: 400 10px "Source Sans 3", sans-serif !important; }
 .mission-hall .hunt-progress-bar {
     height: 6px;
     background: rgba(0,0,0,0.5);
@@ -475,7 +475,7 @@
     height: 40px;
     margin: 0 !important;
     padding: 0 10px !important;
-    font: 750 11px/1.2 Inter, sans-serif !important;
+    font: 750 11px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.06em !important;
     text-align: center;
 }
@@ -521,13 +521,13 @@
 .mission-hall .mh-fetch-meta,
 .mission-hall .mh-combat-tags {
     color: rgba(196,162,90,0.75) !important;
-    font: 400 10px Inter, sans-serif !important;
+    font: 400 10px "Source Sans 3", sans-serif !important;
 }
 /* The rank strip is painted in the rank's own colour (inline style), so the
    muted gold used for the card's small print vanished into it. */
 .mission-hall .mh-combat-rank {
     color: #fff !important;
-    font: 800 10px/1.2 Inter, sans-serif !important;
+    font: 800 10px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.16em;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
@@ -632,7 +632,7 @@
 .mission-hall .mh-header-eyebrow,
 .mission-hall .mh-field-eyebrow {
     color: #70cbff;
-    font: 800 9px/1.2 Inter, sans-serif;
+    font: 800 9px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.2em;
     text-transform: uppercase;
 }
@@ -653,7 +653,7 @@
     max-width: 570px;
     margin: 2px 0 0 !important;
     color: #c6d1de !important;
-    font: 500 12px/1.55 Inter, sans-serif !important;
+    font: 500 12px/1.55 "Source Sans 3", sans-serif !important;
     text-align: left !important;
 }
 
@@ -663,7 +663,7 @@
     padding-top: 8px;
     border-top: 1px solid rgba(221, 185, 103, 0.3);
     color: #9dadbf;
-    font: 750 9px/1.2 Inter, sans-serif;
+    font: 750 9px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.11em;
     text-transform: uppercase;
 }
@@ -712,14 +712,14 @@
     color: #aebccc !important;
     background: rgba(8, 16, 30, 0.68) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
-    font: 760 10px/1.2 Inter, sans-serif !important;
+    font: 760 10px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
 .mission-hall .clan-tabs.expanded-tabs .mh-tab-index {
     color: #5d7188;
-    font: 800 8px/1 Inter, sans-serif;
+    font: 800 8px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.08em;
 }
 
@@ -835,7 +835,7 @@
     max-width: 660px;
     margin: 0;
     color: #91a1b5;
-    font: 500 11px/1.5 Inter, sans-serif;
+    font: 500 11px/1.5 "Source Sans 3", sans-serif;
 }
 
 .mission-hall .mh-field-sort {
@@ -845,7 +845,7 @@
     border-radius: 6px;
     color: #77cfff;
     background: rgba(20, 74, 105, 0.12);
-    font: 800 8px/1.2 Inter, sans-serif;
+    font: 800 8px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
@@ -935,7 +935,7 @@
     color: #fff;
     background: color-mix(in srgb, var(--mission-rank-color) 26%, rgba(3, 8, 17, 0.86));
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
-    font: 850 8px/1 Inter, sans-serif;
+    font: 850 8px/1 "Source Sans 3", sans-serif;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     backdrop-filter: blur(7px);
@@ -955,7 +955,7 @@
 
 .mission-hall .mh-field-sector small {
     color: #b9c8d8 !important;
-    font: 750 8px/1.2 Inter, sans-serif !important;
+    font: 750 8px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.11em;
     text-transform: uppercase;
 }
@@ -985,7 +985,7 @@
 .mission-hall .mh-field-title-row > div { display: grid; gap: 4px; min-width: 0; }
 .mission-hall .mh-field-title-row > div > span {
     color: var(--mission-rank-color);
-    font: 800 8px/1.2 Inter, sans-serif;
+    font: 800 8px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
@@ -993,7 +993,7 @@
 .mission-hall .mh-field-title-row h4 {
     margin: 0;
     color: #f4f7fb;
-    font: 760 14px/1.24 Inter, sans-serif;
+    font: 760 14px/1.24 "Source Sans 3", sans-serif;
 }
 
 .mission-hall .mh-field-status {
@@ -1003,7 +1003,7 @@
     border-radius: 999px;
     color: #80e5b3;
     background: rgba(25, 109, 70, 0.14);
-    font: 750 7px/1.2 Inter, sans-serif;
+    font: 750 7px/1.2 "Source Sans 3", sans-serif;
     letter-spacing: 0.07em;
     text-transform: uppercase;
 }
@@ -1012,13 +1012,13 @@
     min-height: 49px;
     margin: 0;
     color: #aab6c6;
-    font: 500 10px/1.55 Inter, sans-serif;
+    font: 500 10px/1.55 "Source Sans 3", sans-serif;
 }
 
 .mission-hall .mh-field-next-step {
     margin: 7px 0 0;
     color: #dce9f5;
-    font: 600 11px/1.45 Inter, sans-serif;
+    font: 600 11px/1.45 "Source Sans 3", sans-serif;
 }
 .mission-hall .mh-field-next-step-mobile { display: none; }
 
@@ -1040,12 +1040,12 @@
 
 .mission-hall .mh-field-objectives small {
     color: #71849a !important;
-    font: 750 8px/1 Inter, sans-serif !important;
+    font: 750 8px/1 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-.mission-hall .mh-field-objectives strong { color: #dce8f4; font: 800 11px/1 Inter, sans-serif; }
+.mission-hall .mh-field-objectives strong { color: #dce8f4; font: 800 11px/1 "Source Sans 3", sans-serif; }
 
 .mission-hall .mh-field-card .mh-fetch-rewards {
     display: flex !important;
@@ -1086,7 +1086,7 @@
     color: #eff7ff !important;
     background: linear-gradient(180deg, color-mix(in srgb, var(--mission-rank-color) 34%, #102039), rgba(7, 17, 31, 0.96)) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-    font: 800 9px/1.2 Inter, sans-serif !important;
+    font: 800 9px/1.2 "Source Sans 3", sans-serif !important;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
@@ -1152,7 +1152,7 @@
     border-radius: 6px;
     color: #a6f0cd !important;
     background: rgba(25, 109, 70, 0.16);
-    font: 600 11px/1.45 Inter, sans-serif !important;
+    font: 600 11px/1.45 "Source Sans 3", sans-serif !important;
     text-align: center;
 }
 
@@ -1458,7 +1458,7 @@
         display: block;
         overflow: hidden;
         color: #8293a6;
-        font: 750 7px/1.2 Inter, sans-serif;
+        font: 750 7px/1.2 "Source Sans 3", sans-serif;
         letter-spacing: 0.06em;
         text-overflow: ellipsis;
         text-transform: uppercase;

@@ -1,8 +1,8 @@
 /* The coast records: faction standing, the Tide Run, the Warlord trials, the
    brokers, the hill and the expedition. They are shown in two places, the World
    Quests journal (inside its own card, .mh-fetch-card) and a coast site sheet
-   (.coast-site-body), so only what both lack is styled here. Veiled Steel
-   tokens (styles/tokens.css). */
+   (.coast-site-body), so only what both lack is styled here. Charcoal and
+   gold tokens (styles/tokens.css). */
 .coast-record-card { grid-column: 1 / -1; }
 .coast-record-card h4, .coast-site-body h4 { margin: 0; color: var(--sj-gold-bright); font: 500 1.15rem/1.2 Georgia, serif; }
 .coast-record-card p { margin: 0; line-height: 1.5; color: var(--sj-text-secondary); }
