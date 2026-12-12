@@ -4,7 +4,7 @@
 // The 64px flipbook frames keep their motion; the plate under them is what
 // gives every cast and hit a painted silhouette at battle size.
 //
-//   shinobij.client/src/assets/fx/plates/<key>.webp          (alpha WebP, 768px)
+//   shinobij.client/src/assets/fx/plates/<key>.webp          (alpha WebP, 512px)
 //   shinobij.client/src/assets/fx/projectiles-v2/<el>.webp   (alpha WebP, 1024px)
 //
 // Two families, matching how PetShowdownVfx composites them:
@@ -53,7 +53,9 @@ function wrap(job) {
     return `Create a AAA-quality painted game VFX sprite for a 3D monster-battling RPG, viewed from a three-quarter battle camera.\n\nEffect:\n${job.prompt}\n\n${palette}\n\n${COMMON}`;
 }
 
-const plate = (key, family, prompt) => ({ key, family, prompt, dir: PLATE_DIR, size: "1024x1024", out: 768 });
+// 512px: the plate is a billboard under 64px flipbook frames, never shown
+// larger than that on screen; 768px cost 2.3 MB more for no visible detail.
+const plate = (key, family, prompt) => ({ key, family, prompt, dir: PLATE_DIR, size: "1024x1024", out: 512 });
 const head = (key, prompt) => ({ key, family: "color", prompt, dir: PROJECTILE_DIR, size: "1024x1024", out: 1024 });
 
 const JOBS = [
@@ -141,6 +143,16 @@ async function main() {
     fs.mkdirSync(PLATE_DIR, { recursive: true });
     let jobs = JOBS;
     if (only) jobs = jobs.filter((j) => only.includes(j.key) || only.includes(`${path.basename(j.dir)}/${j.key}`));
+    // --rekey: re-encode from the saved full-size paintings; no API call.
+    if (args.includes("--rekey")) {
+        for (const job of jobs) {
+            const raw = path.join(CLIENT, ".tmp", "plate-raw", `${path.basename(job.dir)}-${job.key}.png`);
+            if (!fs.existsSync(raw)) { console.log(`skip ${job.key}: no saved painting`); continue; }
+            await keyToWebp(raw, job.out, outPathOf(job));
+            console.log(`rekeyed ${path.basename(job.dir)}/${job.key} at ${job.out}px`);
+        }
+        return;
+    }
     if (!force) jobs = jobs.filter((j) => !fs.existsSync(outPathOf(j)));
     console.log(`${jobs.length} job(s): ${jobs.map((j) => `${path.basename(j.dir)}/${j.key}`).join(", ")}`);
     if (dryRun || jobs.length === 0) return;
