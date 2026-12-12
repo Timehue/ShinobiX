@@ -422,72 +422,78 @@ export const starterJutsus: Jutsu[] = [
     })),
 ].map(rebalanceNonBloodlineJutsu);
 
-function makeStarterBloodlineDamageJutsu(id: string, name: string, type: JutsuType, element: string, secondaryTag: JutsuTag, battleDescription: string, description: string): Jutsu {
-    return { ...makeJutsu(id, name, type, 60, 4, 30, 7, 100, 100, [secondaryTag], element as JutsuElement), battleDescription, description };
+// The four starter bloodlines are B-rank kits built to the Bloodline Maker's
+// own rules (owner ruling 2026-12-10): 4 jutsu, creator tag values (25/30,
+// Poison 12), at most 2 tags on a 60-AP jutsu and 3 on the 40-AP utility, one
+// copy of each kit-unique tag, and exactly the 7-point B budget. Pinned by
+// data/starter-bloodline-budget.test.ts. Their damage multiplier stays the
+// flat starter 1.08 (api/pvp/_multipliers.ts), not the forged B 1.10.
+function makeStarterBloodlineDamageJutsu(id: string, name: string, type: JutsuType, element: string, tags: JutsuTag[], battleDescription: string, description: string, range = 4): Jutsu {
+    return { ...makeJutsu(id, name, type, 60, range, 30, 7, 100, 100, tags, element as JutsuElement), battleDescription, description };
 }
 
-function makeStarterBloodlineUtilityJutsu(id: string, name: string, type: JutsuType, element: string, tags: JutsuTag[], battleDescription: string, description: string): Jutsu {
-    return { ...makeJutsu(id, name, type, 40, 4, 0, 7, 100, 100, tags, element as JutsuElement), battleDescription, description };
+function makeStarterBloodlineUtilityJutsu(id: string, name: string, type: JutsuType, element: string, tags: JutsuTag[], battleDescription: string, description: string, target: "OPPONENT" | "SELF" = "OPPONENT"): Jutsu {
+    return { ...makeJutsu(id, name, type, 40, 4, 0, 7, 100, 100, tags, element as JutsuElement), target, battleDescription, description };
 }
 
 export const starterSavedBloodlines: SavedBloodline[] = [
     {
         id: "starter-bloodline-ashen-eyes",
         name: "Ashen Eyes",
-        rank: "A Rank" as Rank,
+        rank: "B Rank" as Rank,
         specialElement: "Blood",
         image: "/bloodline-ashen-eyes.webp",
         lore: "A cursed kekkei genkai born from a clan that broke a forbidden pact with blood spirits. Those awakened by the Ashen Eyes see the world through a veil of crimson, every living body laid open as a map of veins and chakra pathways. The afflicted can drive hallucinations straight into an opponent's bloodstream. Ancient texts warn that prolonged use slowly turns the user's own eyes the color of ash and bone.",
         jutsus: [
-            makeStarterBloodlineDamageJutsu("ashen-eyes-blood-gaze", "Blood Gaze Rupture", "Genjutsu", "Blood", { name: "Wound", percent: 30 }, "Ashen Eyes rupture %target's chakra veins.", "Damages the target and applies Wound. The bleed starts next round and lasts 2 rounds."),
-            makeStarterBloodlineDamageJutsu("ashen-eyes-crimson-hall", "Crimson Hallucination", "Genjutsu", "Blood", { name: "Increase Damage Taken", percent: 35 }, "%target wanders a blood-red nightmare.", "Damages the target. Starting next round, the target takes more damage for 2 rounds."),
-            makeStarterBloodlineDamageJutsu("ashen-eyes-vein-mirror", "Vein Mirror Nightmare", "Genjutsu", "Blood", { name: "Poison", percent: 12 }, "A crimson illusion strikes %target and poisons their chakra flow.", "Damages the target and applies Poison for 2 rounds, starting next round. Poison damages HP when a jutsu spends chakra or stamina."),
-            makeStarterBloodlineUtilityJutsu("ashen-eyes-hematoma-veil", "Hematoma Veil", "Genjutsu", "Blood", [{ name: "Increase Damage Taken", percent: 30 }, { name: "Decrease Damage Given", percent: 30 }], "A bruised veil weakens %target's senses.", "Starting next round, the target takes more damage and deals less damage for 2 rounds. Deals no direct damage."),
+            makeStarterBloodlineDamageJutsu("ashen-eyes-blood-gaze", "Blood Gaze Rupture", "Genjutsu", "Blood", [{ name: "Siphon", percent: 30 }], "Ashen Eyes rupture %target's chakra veins and drink what spills.", "Reaches 5 tiles. Damages the target and heals you for part of the damage the hit deals.", 5),
+            makeStarterBloodlineDamageJutsu("ashen-eyes-crimson-hall", "Crimson Hallucination", "Genjutsu", "Blood", [{ name: "Lag", percent: 0 }, { name: "Decrease Damage Given", percent: 30 }], "%target wanders a slow, blood-red nightmare.", "Damages the target. Starting next round, each of the target's actions costs more AP and the target deals less damage, for 2 rounds."),
+            makeStarterBloodlineDamageJutsu("ashen-eyes-vein-mirror", "Vein Mirror Nightmare", "Genjutsu", "Blood", [{ name: "Lifesteal", percent: 30 }, { name: "Increase Damage Taken", percent: 25 }], "A crimson illusion feeds on %target.", "Damages the target. Starting next round, the target takes more damage and your attacks heal you for part of the damage they deal, for 2 rounds."),
+            makeStarterBloodlineUtilityJutsu("ashen-eyes-hematoma-veil", "Hematoma Veil", "Genjutsu", "Blood", [{ name: "Absorb", percent: 30 }, { name: "Decrease Damage Taken", percent: 25 }], "A blood veil wraps %user and drinks each blow.", "Starting next round, converts part of your incoming damage into healing and reduces your damage taken for 2 rounds. Deals no direct damage.", "SELF"),
         ],
         totalPoints: 9,
     },
     {
         id: "starter-bloodline-inferno-cataclysm",
         name: "Inferno Cataclysm",
-        rank: "A Rank" as Rank,
+        rank: "B Rank" as Rank,
         specialElement: "Lava",
         image: "/bloodline-inferno-cataclysm.webp",
         lore: "Forged in the volcanic rifts of the Ember Wastes, the Inferno Cataclysm lineage merges fire and earth chakra at the cellular level. The wielder's body temperature runs far above human limits, and the veins near their skin glow faintly orange in darkness. In battle, they can compress molten rock and superheated gas into devastating projectiles or coffin-like formations that entomb the enemy in cooling lava. Survivors of their attacks are found encased in obsidian, preserved like dark statues.",
         jutsus: [
-            makeStarterBloodlineDamageJutsu("inferno-cataclysm-lava-burst", "Lava Burst Coffin", "Ninjutsu", "Lava", { name: "Ignition", percent: 30 }, "Molten stone entombs %target.", "Damages the target and applies Ignition. Starting next round, hits against the target deal more damage for 2 rounds."),
-            makeStarterBloodlineDamageJutsu("inferno-cataclysm-molten-rain", "Molten Rainfall", "Ninjutsu", "Lava", { name: "Increase Damage Given", percent: 35 }, "Glowing slag rains over %target.", "Damages the target. Starting next round, increases your damage dealt for 2 rounds."),
-            makeStarterBloodlineDamageJutsu("inferno-cataclysm-crater-lance", "Crater Lance", "Ninjutsu", "Lava", { name: "Wound", percent: 30 }, "A lava lance tears through %target.", "Damages the target and applies Wound. The bleed starts next round and lasts 2 rounds."),
-            makeStarterBloodlineUtilityJutsu("inferno-cataclysm-obsidian-afterglow", "Obsidian Afterglow", "Ninjutsu", "Lava", [{ name: "Ignition", percent: 30 }, { name: "Decrease Damage Given", percent: 30 }], "Obsidian glare scorches %target.", "Starting next round, applies Ignition and reduces the target's damage dealt for 2 rounds. Ignition strengthens later hits against them. Deals no direct damage."),
+            makeStarterBloodlineDamageJutsu("inferno-cataclysm-lava-burst", "Lava Burst Coffin", "Ninjutsu", "Lava", [{ name: "Wound", percent: 30 }, { name: "Push", percent: 0 }], "Molten stone erupts beneath %target.", "Damages the target, applies Wound and knocks the target back. The bleed starts next round and lasts 2 rounds."),
+            makeStarterBloodlineDamageJutsu("inferno-cataclysm-molten-rain", "Molten Rainfall", "Ninjutsu", "Lava", [{ name: "Increase Damage Given", percent: 30 }, { name: "Increase Generals", percent: 30 }], "Glowing slag rains over %target as the heat surges through %user.", "Damages the target. Starting next round, you deal more damage and your general stats rise for 2 rounds."),
+            makeStarterBloodlineDamageJutsu("inferno-cataclysm-crater-lance", "Crater Lance", "Ninjutsu", "Lava", [{ name: "Pierce", percent: 0 }], "A lava lance melts through %target's guard.", "A long lance that reaches 5 tiles. Deals true damage that ignores armor, shields and damage reduction.", 5),
+            makeStarterBloodlineUtilityJutsu("inferno-cataclysm-obsidian-afterglow", "Obsidian Afterglow", "Ninjutsu", "Lava", [{ name: "Ignition", percent: 30 }, { name: "Recoil", percent: 30 }], "Obsidian glare sets %target smouldering.", "Starting next round, applies Ignition and Recoil for 2 rounds. Your later hits against the target deal more damage, and its own attacks burn it when they deal damage. Deals no direct damage."),
         ],
         totalPoints: 9,
     },
     {
         id: "starter-bloodline-shadow-lotus",
         name: "Shadow Lotus",
-        rank: "A Rank" as Rank,
+        rank: "B Rank" as Rank,
         specialElement: "Shadow",
         image: "/bloodline-shadow-lotus-v2.webp",
         lore: "Descended from a sect of bukijutsu assassins who trained in perpetual darkness for generations, the Shadow Lotus bloodline channels shadow-natured chakra through weapons and thrown implements. Their blades trail ribbons of shadow, their senbon multiply in dim light, and their wires vanish in the dark. Their clan temple has no lanterns.",
         jutsus: [
-            makeStarterBloodlineDamageJutsu("shadow-lotus-umbra-senbon", "Umbra Senbon Bloom", "Bukijutsu", "Shadow", { name: "Poison", percent: 12 }, "Shadow senbon poison %target.", "Damages the target and applies Poison for 2 rounds, starting next round. Poison damages HP when a jutsu spends chakra or stamina."),
-            makeStarterBloodlineDamageJutsu("shadow-lotus-night-petal", "Night Petal Cutter", "Bukijutsu", "Shadow", { name: "Decrease Damage Taken", percent: 35 }, "A night-petal blade carves %target.", "Damages the target. Starting next round, reduces your damage taken for 2 rounds."),
-            makeStarterBloodlineDamageJutsu("shadow-lotus-eclipse-wire", "Eclipse Wire Blossom", "Bukijutsu", "Shadow", { name: "Absorb", percent: 35 }, "Eclipse wire binds %target's force.", "Damages the target. Starting next round, converts part of your incoming damage into healing for 2 rounds."),
-            makeStarterBloodlineUtilityJutsu("shadow-lotus-black-petal-guard", "Black Petal Guard", "Bukijutsu", "Shadow", [{ name: "Decrease Damage Taken", percent: 30 }, { name: "Absorb", percent: 30 }], "Black petals gather around %user to reduce damage and restore HP when hit.", "Starting next round, reduces your damage taken and converts part of incoming damage into healing for 2 rounds. Deals no direct damage."),
+            makeStarterBloodlineDamageJutsu("shadow-lotus-umbra-senbon", "Umbra Senbon Bloom", "Bukijutsu", "Shadow", [{ name: "Poison", percent: 12 }], "Shadow senbon poison %target.", "Thrown senbon that reach 5 tiles. Damages the target and applies Poison for 2 rounds, starting next round. Poison damages HP when a jutsu spends chakra or stamina.", 5),
+            makeStarterBloodlineDamageJutsu("shadow-lotus-night-petal", "Night Petal Cutter", "Bukijutsu", "Shadow", [{ name: "Heal", percent: 0 }, { name: "Lifesteal", percent: 25 }], "A night-petal blade carves %target.", "Damages the target and heals you. Starting next round, your attacks heal you for part of the damage they deal, for 2 rounds."),
+            makeStarterBloodlineDamageJutsu("shadow-lotus-eclipse-wire", "Eclipse Wire Blossom", "Bukijutsu", "Shadow", [{ name: "Siphon", percent: 30 }, { name: "Increase Heal", percent: 30 }], "Eclipse wire binds %target's force.", "Damages the target and heals you for part of the damage the hit deals. Starting next round, your healing is stronger for 2 rounds."),
+            makeStarterBloodlineUtilityJutsu("shadow-lotus-black-petal-guard", "Black Petal Guard", "Bukijutsu", "Shadow", [{ name: "Absorb", percent: 30 }, { name: "Reflect", percent: 30 }], "Black petals gather around %user, drinking in each blow and turning part of it back.", "Starting next round, converts part of your incoming damage into healing and returns part of it to the attacker for 2 rounds. Deals no direct damage.", "SELF"),
         ],
         totalPoints: 9,
     },
     {
         id: "starter-bloodline-iron-fang",
         name: "Iron Fang",
-        rank: "A Rank" as Rank,
+        rank: "B Rank" as Rank,
         specialElement: "Iron",
         image: "/bloodline-iron-fang.webp",
         lore: "A taijutsu bloodline born from miners who fused raw metallic chakra into their fighting style over ten generations. Iron Fang users can coat their limbs in magnetized iron-dense chakra, turning every punch and kick into a shattering impact that tears armor and breaks weapons. Their fists leave cracked stone. Some high-level users develop iron-grey patches on their knuckles, shins, and forearms, plating that grows out of their own skin. The clan motto: 'The mountain doesn't dodge. It falls on you.'",
         jutsus: [
-            makeStarterBloodlineDamageJutsu("iron-fang-ferrous-crash", "Ferrous Fang Crash", "Taijutsu", "Iron", { name: "Wound", percent: 30 }, "An iron fist shatters %target's stance.", "Damages the target and applies Wound. The bleed starts next round and lasts 2 rounds."),
-            makeStarterBloodlineDamageJutsu("iron-fang-steel-maw", "Steel Maw Breaker", "Taijutsu", "Iron", { name: "Increase Damage Given", percent: 35 }, "Iron-chakra jaws clamp %target.", "Damages the target. Starting next round, increases your damage dealt for 2 rounds."),
-            makeStarterBloodlineDamageJutsu("iron-fang-magnet-knuckle", "Magnet Knuckle Rend", "Taijutsu", "Iron", { name: "Decrease Damage Taken", percent: 35 }, "A magnetized knuckle rends %target.", "Damages the target. Starting next round, reduces your damage taken for 2 rounds."),
-            makeStarterBloodlineUtilityJutsu("iron-fang-anvil-breath", "Anvil Breath Guard", "Taijutsu", "Iron", [{ name: "Increase Damage Given", percent: 30 }, { name: "Decrease Damage Taken", percent: 30 }], "Iron dust hardens around %user, strengthening offense and defense.", "Starting next round, increases your damage dealt and reduces your damage taken for 2 rounds. Deals no direct damage."),
+            makeStarterBloodlineDamageJutsu("iron-fang-ferrous-crash", "Ferrous Fang Crash", "Taijutsu", "Iron", [{ name: "Buff Prevent", percent: 0 }], "An iron fist shatters %target's stance.", "Damages the target. Starting next round, the target cannot gain new buffs for 2 rounds."),
+            makeStarterBloodlineDamageJutsu("iron-fang-steel-maw", "Steel Maw Breaker", "Taijutsu", "Iron", [{ name: "Debuff Prevent", percent: 0 }], "Iron-chakra jaws clamp %target, and nothing sticks to %user.", "Damages the target. Starting next round, new negative status effects cannot be placed on you for 2 rounds."),
+            makeStarterBloodlineDamageJutsu("iron-fang-magnet-knuckle", "Magnet Knuckle Rend", "Taijutsu", "Iron", [{ name: "Increase Damage Taken", percent: 30 }], "A magnetized knuckle rends %target's guard.", "Damages the target. Starting next round, the target takes more damage for 2 rounds."),
+            makeStarterBloodlineUtilityJutsu("iron-fang-anvil-breath", "Anvil Breath Guard", "Taijutsu", "Iron", [{ name: "Shield", percent: 0 }, { name: "Decrease Damage Taken", percent: 25 }], "Iron plates harden around %user.", "Grants you an iron shield. Starting next round, reduces your damage taken for 2 rounds. Deals no direct damage.", "SELF"),
         ],
         totalPoints: 9,
     },

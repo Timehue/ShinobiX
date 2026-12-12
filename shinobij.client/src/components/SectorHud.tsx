@@ -17,6 +17,7 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
     chatName?: string;
     /** Quest-line steps that can be done in this sector, shown at the top of Sector Info. */
     quest?: ReactNode;
+    contacts?: (close: () => void) => ReactNode;
     /** True when `quest` has something to do here, so the HUD can point at it. */
     questHere?: boolean;
 }) {
@@ -66,8 +67,9 @@ export function SectorHud(props: WorldSectorCommandPanelProps & {
         </>}
         nearby={<SectorNearby sector={sector} biome={biome} players={players} present={present}
                 rosterState={rosterState} action={playerAction} onAction={run} />}
-        details={<>
+        details={close => <>
             {present && props.quest}
+            {present && props.contacts?.(close)}
             {dailyLabel && <p>{dailyLabel}</p>}
             <WorldSectorCommandPanel {...props} />
         </>} />

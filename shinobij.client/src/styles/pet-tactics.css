@@ -1,7 +1,7 @@
 /* pta: private PetTacticsArena UI namespace. */
 .pet-tactics, .pta-console {
     --tactics-ink: #f5ebd6; --tactics-muted: #b5b7bc; --tactics-gold: #e9bd75;
-    --tactics-line: #41434c; color: var(--tactics-ink); font-family: Inter, system-ui, sans-serif;
+    --tactics-line: #41434c; color: var(--tactics-ink); font-family: "Source Sans 3", system-ui, sans-serif;
 }
 .pet-tactics { padding: clamp(16px, 3vw, 40px); min-height: 90vh; background: radial-gradient(ellipse at 80% 0%, #34302580, transparent 50%), linear-gradient(150deg, #141d2a, #090d14); border-radius: 16px; }
 .pet-tactics *, .pta-console * { box-sizing: border-box; }
@@ -18,7 +18,7 @@
 .pta-kicker { text-transform: uppercase; color: var(--tactics-gold); font-size: 10px; letter-spacing: .16em; font-weight: 750; }
 .pta-rules { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 18px 0; color: #cabd9e; font-size: 12px; }
 .pta-builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
-.pta-builder-layout h2 small { font: 500 12px Inter, sans-serif; margin-left: 12px; }
+.pta-builder-layout h2 small { font: 500 12px "Source Sans 3", sans-serif; margin-left: 12px; }
 .pta-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pta-roster .pta-roster-pet { display: flex; align-items: center; position: relative; text-align: left; padding: 9px; gap: 10px; border-color: #313c4b; background: linear-gradient(135deg, #202a37, #151d29); min-width: 0; }
 .pta-roster-pet[aria-pressed="true"] { box-shadow: inset 3px 0 var(--element, #e9bd75); border-color: var(--element, #e9bd75); }

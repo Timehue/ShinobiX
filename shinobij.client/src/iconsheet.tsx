@@ -21,7 +21,7 @@ function Sheet() {
     return (
         <div style={{
             background: "linear-gradient(155deg,#2a1e10,#0b0805)", color: "#f3ead7",
-            minHeight: "100vh", padding: 16, fontFamily: "Inter, system-ui, sans-serif",
+            minHeight: "100vh", padding: 16, fontFamily: "'Source Sans 3', system-ui, sans-serif",
             display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(132px, 1fr))", gap: 10,
         }}>
             {NAMES.map((n) => (

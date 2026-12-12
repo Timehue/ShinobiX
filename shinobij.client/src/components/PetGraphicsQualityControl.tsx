@@ -29,7 +29,7 @@ export function PetGraphicsQualityControl({ value, onChange, compact = false }: 
                 background: "rgba(8,12,24,.88)",
                 color: "#cbd5e1",
                 boxShadow: "0 4px 14px rgba(0,0,0,.3)",
-                font: `800 ${compact ? 9 : 10}px/1 Inter,system-ui,sans-serif`,
+                font: `800 ${compact ? 9 : 10}px/1 'Source Sans 3',system-ui,sans-serif`,
                 letterSpacing: ".06em",
                 textTransform: "uppercase",
                 pointerEvents: "auto",

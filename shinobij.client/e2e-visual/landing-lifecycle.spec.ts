@@ -128,24 +128,11 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         entries: [], eras: [], wars: [], territories: [], standings: [],
     } }));
     await page.goto('/', { waitUntil: 'networkidle' });
-    const atmosphere = page.locator('.landing-atmosphere');
+    const hero = page.locator('.landing-hero');
     const snapshot = () => page.evaluate(() => window.landingResourceSnapshot());
-    await expect(atmosphere).toHaveAttribute('data-running', 'true');
+    await expect(hero).toBeVisible();
+    await expect(page.locator('.landing-atmosphere')).toHaveCount(0);
     await expect.poll(async () => (await snapshot()).pendingFrames).toBe(0);
-
-    // Exercise the actual visibility event handler; this simulates the browser
-    // visibility signal, not physical GPU activity in an OS-backgrounded tab.
-    await page.evaluate(() => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
-        document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await expect(atmosphere).toHaveAttribute('data-running', 'false');
-    expect(await atmosphere.locator(':scope > *').evaluateAll(elements => elements.every(element => getComputedStyle(element).animationPlayState === 'paused'))).toBe(true);
-    await page.evaluate(() => {
-        Reflect.deleteProperty(document, 'visibilityState');
-        document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await expect(atmosphere).toHaveAttribute('data-running', 'true');
 
     const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
     if (cdp) await cdp.send('Performance.enable');
@@ -172,7 +159,6 @@ test('landing lifecycle releases resources through repeated navigation and suspe
     }
     await measureIdle('visible hero');
     await page.locator('.landing-footer').scrollIntoViewIfNeeded();
-    await expect(atmosphere).toHaveAttribute('data-running', 'false');
     await measureIdle('hero offscreen');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByRole('button', { name: 'Shinobi Journey home' }).click();
@@ -192,7 +178,7 @@ test('landing lifecycle releases resources through repeated navigation and suspe
         await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
         await page.getByRole('button', { name: 'Log in', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Enter the Village', exact: true })).toBeVisible();
-        await expect(atmosphere).toHaveCount(0);
+        await expect(hero).toHaveCount(0);
         await expect.poll(async () => (await snapshot()).observers).toBe(0);
         const login = await snapshot();
         if (cycle === 2) loginBaseline = login;
@@ -202,7 +188,7 @@ test('landing lifecycle releases resources through repeated navigation and suspe
             expect(login.intervals).toEqual(loginBaseline!.intervals);
         }
         await page.getByRole('button', { name: 'Back', exact: true }).click();
-        await expect(atmosphere).toHaveAttribute('data-running', 'true');
+        await expect(hero).toBeVisible();
         const landing = await snapshot();
         if (cycle === 2) landingBaseline = landing;
         if (cycle > 2) {

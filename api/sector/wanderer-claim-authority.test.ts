@@ -230,6 +230,31 @@ describe('sector wanderer reward endpoints verify the claimed NPC, not just the 
         assert.equal(honest.body?.id, offered);
     });
 
+    it('the Record House clerk can only settle an earned, sealed errand once at the desk', async () => {
+        const player = 'claimplayerclerk';
+        const { id: wandererId, sector } = questOffer.ROAD_CLERK;
+        const request = { action: 'claim', sector, wandererId };
+        await seedPlayer(player, sector, { totalAiKills: 3 });
+        assert.equal((await post(quest, player, { ...request, action: 'accept', questId: 'wq-cull' })).body?.ok, false);
+        assert.equal((await post(quest, player, request)).body?.ok, false);
+        const seal = { id: 'wq-cull', at: FIXED_NOW - 1000, baseline: 1 };
+        await kv.set(`wanderer-quest:${player}`, seal);
+        assert.equal((await post(quest, player, request)).body?.reason, 'incomplete');
+        const record = await kv.get<{ character: Record<string, unknown> }>(`save:${player}`);
+        assert.ok(record);
+        record.character.totalAiKills = 4;
+        await kv.set(`save:${player}`, record);
+        assert.equal((await post(quest, player, { ...request, sector: 11 })).body?.reason, 'invalid-wanderer');
+        const result = await post(quest, player, request);
+        assert.equal(result.body?.ok, true, JSON.stringify(result.body));
+        const total = Number(result.body?.totalRyo);
+        assert.ok(total > 5_000);
+        await post(quest, player, request);
+        const after = await kv.get<typeof record>(`save:${player}`);
+        assert.equal(after?.character.ryo, total);
+        assert.equal(after?.character.activeWandererQuest, null);
+    });
+
     it('wanderer-quest accepts only the errand the sage offers (I-13)', async () => {
         const player = 'claimplayerpick';
         const { w, sector } = liveWanderer('quest');

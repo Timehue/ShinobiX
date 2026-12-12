@@ -7,7 +7,7 @@ export const obsidianDrillYard: DistrictPainting = {
     rect: [-3, -3, 18, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=62ffa496',
+    ground: land + 'ground.avif?v=7a2ccf62',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'yard-garrison.avif?v=3f0e87f3', x: 4.985, y: 3.82, width: 3.0417, height: 3.2222,
@@ -22,13 +22,13 @@ export const obsidianDrillYard: DistrictPainting = {
     borders: [
         {neighbor: 71, neighborOffset: [-18, 0],
             slices: [
-                {source: land + 'from-71.avif?v=cc99b26c', rect: [-11, -3, 16, 16], gutter: 4},
+                {source: land + 'from-71.avif?v=76ac072c', rect: [-11, -3, 16, 16], gutter: 4},
             ],
         },
         {neighbor: 66, neighborOffset: [8, 28],
             slices: [
-                {source: land + 'from-66.avif?v=6ff62cf4', rect: [-1, 6, 21, 10], gutter: 4},
-                {source: land + 'toward-66.avif?v=af913800', rect: [0, 16, 20, 17], gutter: 4},
+                {source: land + 'from-66.avif?v=d77c3e68', rect: [-1, 6, 21, 10], gutter: 4},
+                {source: land + 'toward-66.avif?v=fd0cbff0', rect: [0, 16, 20, 17], gutter: 4},
             ],
         },
     ],

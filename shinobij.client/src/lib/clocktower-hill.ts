@@ -5,7 +5,7 @@ const land = '/sector-map/clocktower-hill/';
 export const clocktowerHill: DistrictPainting = {
     sector: 4,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=b992666e',
+    ground: land + 'ground.avif?v=9e762a24',
     shadows: land + 'shadows.webp?v=563eaa81',
     scenery: [
         {source: land + 'clock-watch.avif?v=ac996fb1', x: 4.01, y: 9.88, width: 2.71, height: 4.55,
@@ -23,8 +23,8 @@ export const clocktowerHill: DistrictPainting = {
     borders: [
         {neighbor: 40, neighborOffset: [28, -44],
             slices: [
-                {source: land + 'from-40.avif?v=360ae072', rect: [-1, -39, 41, 9], gutter: 4},
-                {source: land + 'toward-40.avif?v=7591375a', rect: [-1, -30, 41, 37], gutter: 4},
+                {source: land + 'from-40.avif?v=8ce05ff2', rect: [-1, -39, 41, 9], gutter: 4},
+                {source: land + 'toward-40.avif?v=a06cd9e0', rect: [-1, -30, 41, 37], gutter: 4},
             ],
         },
     ],

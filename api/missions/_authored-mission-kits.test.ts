@@ -14,6 +14,9 @@ import { hexDistance } from '../combat-core/grid.js';
 import { pveEnemyHitCap, pveGuardedEnemyHit } from '../_pve-difficulty.js';
 import { DISCIPLINES, EVIDENCE, MISSION_KEYS, missionPlayerSave, missionSession, simulate } from '../../scripts/mission-encounter-sim.js';
 import type { SoloPveSession } from '../solo-pve/_session.js';
+import { LOADOUT_CAP_BASE } from '../_entitlements.js';
+import { STAMINA_BASE_V2 } from '../_xp-engine.js';
+import { COMBAT_RESOURCES_V2 } from '../_combat-resources.js';
 
 const baseline = JSON.parse(readFileSync(`${EVIDENCE}/baseline-profiles.json`, 'utf8'));
 function board(key: string, distance = 4, round = 3) {
@@ -36,10 +39,17 @@ describe('authored ordinary mission scope and sealing', () => {
             assert.equal(t.missionTactics,true);
             assert.ok(validateServerAiRules(t.rules,t.jutsuIds!).ok);
             const s = missionSession(key);
-            assert.deepEqual((s.enemy.character.jutsu as Array<{id:string}>).map(j=>j.id),
-                [...t.jutsuIds!, ...(t.jutsuIds!.includes('starter-universal-flicker') ? [] : ['starter-universal-flicker'])]);
+            // Player-body NPC (2026-12-10): the authored kit leads the loadout,
+            // then its bloodline and catalog fill, up to a player's 14 slots.
+            const authoredKit = [...t.jutsuIds!, ...(t.jutsuIds!.includes('starter-universal-flicker') ? [] : ['starter-universal-flicker'])];
+            const loadout = (s.enemy.character.jutsu as Array<{id:string}>).map(j=>j.id);
+            assert.deepEqual(loadout.slice(0,authoredKit.length),authoredKit);
+            assert.ok(loadout.length<=Math.max(LOADOUT_CAP_BASE,authoredKit.length),`${key} loadout ${loadout.length}`);
+            assert.equal(new Set(loadout).size,loadout.length);
+            for (const id of loadout) assert.ok(JUTSU_CATALOG[id]||id.startsWith('npc-bl-'),id);
             assert.equal(s.enemy.character.missionTactics,true);
             assert.equal(s.difficultyGuard?.enemyLevel,t.level);
+            assert.equal(s.difficultyGuard?.playerBody,true);
             const shared = builtinAiProfile(def.aiProfileId)!;
             assert.notDeepEqual(shared.jutsuIds,t.jutsuIds);
             assert.ok(shared.jutsuIds!.length>=6);
@@ -87,7 +97,14 @@ describe('distinct actual rule execution', () => {
         assert.equal(s.events[1].before.enemy.chakra-s.events[1].after.enemy.chakra,250);
         const far = board('combat-c-patrol',6); runSoloPveAiUntilPlayer(far);
         assert.equal(enemyActions(far)[0],'starter-universal-flicker');
-        assert.deepEqual(enemyActions(far).slice(0,2),['starter-universal-flicker','starter-tai-fire-2'],'Flicker preserves a real 60-AP ranged follow-up');
+        // The player-body kit (2026-12-10) can fund the follow-up from any
+        // sealed loadout jutsu, the bloodline included; pin the rule, not the id.
+        const followUp = far.events.filter(e=>e.actor==='enemy')[1]!;
+        assert.equal(followUp.action,'jutsu');
+        assert.ok((far.enemy.character.jutsu as Array<{id:string}>).some(j=>j.id===followUp.actionId));
+        assert.equal(followUp.before.ap.enemy-followUp.after.ap.enemy,60,'Flicker preserves a real 60-AP ranged follow-up');
+        assert.ok(hexDistance(followUp.before.enemy.pos,followUp.before.player.pos)>1);
+        assert.ok(followUp.before.player.hp>followUp.after.player.hp);
         const easy = board('combat-c-patrol',4,1); runSoloPveAiUntilPlayer(easy);
         assert.ok(!enemyActions(easy).includes('starter-tai-fire-2'),'easy-band burst delay preserved');
         assert.deepEqual(enemyActions(easy).slice(0,3),['starter-tai-earth-1','starter-universal-flicker','basicAttack']);
@@ -110,7 +127,9 @@ describe('distinct actual rule execution', () => {
     for (const opening of ['full budget', 'walk-in budget'] as const) it(`Shadow preserves its poison signature across a distant ${opening}`, () => {
         let s = board('combat-a-hunt', 6, 1);
         if (opening === 'walk-in budget') { s.enemy.pos = 102; s.player.pos = 17; }
-        assert.equal(s.enemy.stamina, 500, 'retain the real finite mission pool');
+        // Player-body NPC (2026-12-10): a player's v2 stamina pool, still finite.
+        assert.equal(s.enemy.stamina, s.enemy.maxStamina, 'retain the real finite mission pool');
+        if (COMBAT_RESOURCES_V2) assert.equal(s.enemy.maxStamina, STAMINA_BASE_V2);
         runSoloPveAiUntilPlayer(s);
         if (opening === 'walk-in budget') {
             assert.ok(!enemyActions(s).includes('starter-universal-flicker'), 'a paid step must not downgrade the ranged landing to an unfunded melee combo');
@@ -184,7 +203,8 @@ describe('mission legality, budgets, and progression', () => {
             }
             for(const e of s.events.filter(e=>e.actor==='enemy')) {
                 assert.notEqual(e.action,'basicHeal');
-                if(e.action==='jutsu'||e.action==='basicAttack') assert.ok(e.before.player.hp-e.after.player.hp<=pveEnemyHitCap(Number(s.enemy.character.level),s.player.maxHp));
+                // Player-body NPCs are hit-capped only in the onboarding band (2026-12-10).
+                if(e.action==='jutsu'||e.action==='basicAttack') assert.ok(e.before.player.hp-e.after.player.hp<=pveEnemyHitCap(Number(s.enemy.character.level),s.player.maxHp,s.difficultyGuard?.playerBody===true));
             }
             const protection=activeCombatStatuses(s.enemy.statuses,s.round).filter(t=>t.name==='Decrease Damage Taken');
             assert.ok(protection.length<=1);
@@ -197,9 +217,11 @@ describe('mission legality, budgets, and progression', () => {
         for(const key of MISSION_KEYS) for(const d of DISCIPLINES) {
             const min=combatMissionByKey(key)!.min;
             const earlyRun=simulate(missionSession(key,min,d)), early=earlyRun.metrics;
-            const later=simulate(missionSession(key,Math.min(100,min+25),d)).metrics;
-            assert.equal(early.outcome,'win',`${key} ${d}`);
-            assert.equal(later.outcome,'win'); assert.ok(later.rounds<=early.rounds);
+            const laterRun=simulate(missionSession(key,Math.min(100,min+25),d)), later=laterRun.metrics;
+            // Retired 2026-12-10: owner ruled winning is not a gate; see scripts/npc-player-body-balance.test.ts.
+            // Progression is still rewarded: the later build leaves the enemy no healthier.
+            assert.ok(laterRun.session.enemy.hp<=earlyRun.session.enemy.hp,`${key} ${d}: later ${laterRun.session.enemy.hp} <= early ${earlyRun.session.enemy.hp}`);
+            if(early.outcome==='win'&&later.outcome==='win') assert.ok(later.rounds<=early.rounds,`${key} ${d}: later ${later.rounds} <= early ${early.rounds}`);
             assert.deepEqual(early.consumables,{});
             assert.ok(earlyRun.session.events.filter(e=>e.actor==='enemy'&&e.action==='move')
                 .every(e=>hexDistance(e.before.enemy.pos,e.before.player.pos)>6), 'save basic walking for openings beyond six hexes');
@@ -222,8 +244,9 @@ describe('mission legality, budgets, and progression', () => {
                 .find(tile=>!initial.environment.blockedTiles.includes(tile)&&hexDistance(tile,initial.player.pos)===6)!;
             const damage=simulate(initial,'damage').metrics;
             const response=simulate(initial,policy).metrics;
-            assert.equal(response.outcome,'win');
-            assert.ok(response.hp>damage.hp,`${key} ${policy}: ${response.hp} > ${damage.hp}`);
+            // Retired 2026-12-10: owner ruled winning is not a gate; see scripts/npc-player-body-balance.test.ts.
+            // The HP-left comparison only means something when both lines win.
+            if(response.outcome==='win'&&damage.outcome==='win') assert.ok(response.hp>damage.hp,`${key} ${policy}: ${response.hp} > ${damage.hp}`);
         }
     });
 });

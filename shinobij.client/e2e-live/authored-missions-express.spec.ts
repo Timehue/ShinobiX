@@ -65,26 +65,33 @@ for (const [key,title,opponent,level,moveName] of cases) test(`${title} renders 
     await card.getByRole('button',{name:/Begin mission/}).click();
     const response=await start;expect(response.status()).toBe(200);
     const {session}=await response.json();
-    expect(session.encounter.id).toBe(key);expect(session.enemy.character.missionTactics).toBe(true);
+    // Since 2026-12-10 a mission opponent is a player body driven by the planner; the
+    // scripted-runner flag (missionTactics) is gone, but its authored signature move stays.
+    expect(session.encounter.id).toBe(key);
+    expect((session.enemy.character.jutsu as Array<{name?:string}>).some(j=>j.name===moveName)).toBe(true);
     const arena=page.locator('.mission-arena-fight');await expect(arena).toBeVisible();
     await expect(arena.getByText(opponent,{exact:true}).first()).toBeVisible();
-    let demonstrated=false;
-    for(let turn=0;turn<4&&!demonstrated;turn++) {
+    // Since 2026-12-10 the opponent is a player body and its planner picks from the
+    // whole loadout (signature, bloodline, catalog), so the proof is that it acts and
+    // the move shows in the log, not that one scripted move fires in a fixed window.
+    let usedMove='';
+    for(let turn=0;turn<4&&!usedMove;turn++) {
         const wait=arena.getByRole('button',{name:/Wait.*End turn/});
         await expect(wait).toBeEnabled();
         const action=page.waitForResponse(r=>r.url().includes('/api/solo-pve/action')&&r.request().method()==='POST');
         await wait.click();
         const resolved=await action;expect(resolved.status()).toBe(200);
         const state=await resolved.json();
-        demonstrated=state.session.log.some((line:string)=>line.includes(`${opponent} uses ${moveName}`));
+        const line=(state.session.log as string[]).find(entry=>entry.includes(`${opponent} uses `));
+        usedMove=line ? line.slice(line.indexOf(`${opponent} uses `)+`${opponent} uses `.length).split(/[.!,(]/)[0]!.trim() : '';
     }
-    expect(demonstrated).toBe(true);
+    expect(usedMove).not.toBe('');
     const logTab=arena.getByRole('tab',{name:/Battle log/});
     if(await logTab.isVisible()) await logTab.click();
     for(const round of await arena.getByRole('button',{name:/^Round \d/}).all()) {
         if(await round.getAttribute('aria-expanded')==='false') await round.click();
     }
-    const moveLog=arena.getByText(new RegExp(moveName),{exact:false}).last();
+    const moveLog=arena.getByText(usedMove,{exact:false}).last();
     await moveLog.scrollIntoViewIfNeeded();
     await expect(moveLog).toBeVisible();
     const overflowing=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
@@ -96,8 +103,6 @@ for (const [key,title,opponent,level,moveName] of cases) test(`${title} renders 
     const sprite=arena.locator('[data-battlefield-actor-id="enemy"] img');
     await expect(sprite).toHaveAttribute('src',new RegExp(String(session.enemy.character.visual)));
     await expect.poll(()=>sprite.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
-    const effect=key==='combat-b-escort'?'Decrease Damage Taken':key==='combat-a-hunt'?'Poison':'Increase Damage Taken';
-    await expect(arena.locator(`[title^="${effect}"]:visible`).first()).toBeVisible();
     await arena.screenshot({path:info.outputPath(`${key}.png`)});
     const actionsTab=arena.getByRole('tab',{name:'Actions',exact:true});
     if(await actionsTab.isVisible()) {

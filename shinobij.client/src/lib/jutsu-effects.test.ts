@@ -236,7 +236,7 @@ describe("jutsuDetailDescription — details-panel prose never shows a battle to
         const kit = starterSavedBloodlines.find((bloodline) => bloodline.name === "Ashen Eyes");
         const bloodGaze = kit?.jutsus.find((entry) => entry.id === "ashen-eyes-blood-gaze");
         assert.ok(bloodGaze, "expected the Ashen Eyes starter kit to carry Blood Gaze Rupture");
-        assert.equal(jutsuDetailDescription(bloodGaze), "Damages the target and applies Wound. The bleed starts next round and lasts 2 rounds.");
+        assert.equal(jutsuDetailDescription(bloodGaze), "Reaches 5 tiles. Damages the target and heals you for part of the damage the hit deals.");
     });
 
     it("leaves no token and no blank line on any built-in technique the Training Hall can show", () => {

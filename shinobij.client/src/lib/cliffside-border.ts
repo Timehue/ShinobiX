@@ -9,7 +9,7 @@ export const cliffsideBorders = [{
     neighborOffset: [28, -28],
     scenery: cliffsideRoadWoodland,
     slices: [
-        { source: coast + 'coast-road.avif?v=77bca277', rect: [16,-1,18,13], gutter: 4 },
-        { source: coast + 'blossom-west.avif?v=4e641ec2', rect: [21,-26,13,25], gutter: 4 },
+        { source: coast + 'coast-road.avif?v=d48ff10e', rect: [16,-1,18,13], gutter: 4 },
+        { source: coast + 'blossom-west.avif?v=106e8f92', rect: [21,-26,13,25], gutter: 4 },
     ],
 }] as const;

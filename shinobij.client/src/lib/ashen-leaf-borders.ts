@@ -13,8 +13,8 @@ export const ashenLeafBorders = [{
         plant('pillar-cedar', -6.47, -4.63, 2.78),
     ],
     slices: [
-        { source: gate + 'cliffside-way.avif?v=9e5cfe19', rect: [-22,-26,16,22], gutter: 4 },
-        { source: gate + 'salt-bend.avif?v=dfe14ef3', rect: [-22,-4,16,20], gutter: 4 },
+        { source: gate + 'cliffside-way.avif?v=c1982f90', rect: [-22,-26,16,22], gutter: 4 },
+        { source: gate + 'salt-bend.avif?v=da39f140', rect: [-22,-4,16,20], gutter: 4 },
     ],
 }, {
     neighbor: 15,
@@ -29,9 +29,9 @@ export const ashenLeafBorders = [{
         plant('pillar-cedar', 21.47, -32.73, 2.45),
     ],
     slices: [
-        { source: gate + 'cedar-lane.avif?v=195b5f87', rect: [7,-22,11,18], gutter: 4 },
-        { source: gate + 'shrine-bend.avif?v=726dd9a1', rect: [7,-35,13,13], gutter: 4 },
-        { source: gate + 'heartwood-way.avif?v=3d8a60e7', rect: [20,-35,14,13], gutter: 4 },
+        { source: gate + 'cedar-lane.avif?v=0469fcec', rect: [7,-22,11,18], gutter: 4 },
+        { source: gate + 'shrine-bend.avif?v=19a31071', rect: [7,-35,13,13], gutter: 4 },
+        { source: gate + 'heartwood-way.avif?v=cefec428', rect: [20,-35,14,13], gutter: 4 },
     ],
 }] as const;
 

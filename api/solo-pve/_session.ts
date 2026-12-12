@@ -84,6 +84,8 @@ export type SoloPveDifficultyGuard = {
     enemyLevel: number;
     playerHpTurnStart: number;
     dealtThisTurn: number;
+    /** The enemy is a player body (api/_npc-player-body.ts): capped only at levels 1-30. */
+    playerBody?: boolean;
 };
 
 export type SoloPveWeeklyBossGuard = {

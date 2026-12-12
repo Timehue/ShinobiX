@@ -119,7 +119,7 @@ test('a quest speaks: the offer before it is taken, then only the step the playe
 test('a quest that is not under way says where it stands in one sentence, and one under way says its step instead', () => {
     const boat = { at: 1, marks: 1, opensRegion: 1, unlocks: ['boat'] };
     // On offer by someone who finds the player, and on offer at a place.
-    assert.equal(line(views({}), 'shuttered-boat').note, 'The Wandering Sage has noticed something. Find him out in the sectors.');
+    assert.equal(line(views({}), 'shuttered-boat').note, 'The Wandering Sage waits at Western Piers (sector 7) or your Legacy meeting. Use Find people on the world map to travel to him.');
     const footing = line(views({ done: { 'shuttered-boat': boat } }), 'first-footing');
     assert.match(footing.note ?? '', /^Urabe offers this at .+\.$/);
     assert.ok(footing.note!.includes(footing.offerAt!.sectorName));

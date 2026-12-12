@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { districtPaintings, sceneryLayer } from './painted-districts';
 import { publishFigureGroundPosition } from './figure-ground-position';
-import { worldActorForeground } from './world-actor-foreground';
+import { skyWashAt, worldActorForeground } from './world-actor-foreground';
+const step = (value: number) => Math.round(value * 48) / 48;
 import { SECTOR_BOSS_SCALE } from './sector-marker';
 
 test('the weekly boss keeps its full crown and shoulders covered at the same foot line', () => {
@@ -48,10 +49,16 @@ test('each figure passes behind the Windmill Fields sails and reappears on the n
     const visible=[resident.element,peer.element];
     const grid={dataset:{worldChunk:'43'},getElementsByClassName:()=>visible,contains:(el:HTMLElement)=>visible.includes(el)} as unknown as HTMLElement;
     const canvas={width:480,height:480} as HTMLCanvasElement;
-    Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({
-        style:{},setAttribute(){},getContext:()=>({setTransform(){},clearRect(){},drawImage(){paints++;}}),
-    })}});
-    const foreground=worldActorForeground(canvas,sceneryLayer(chunk,[mill],()=>({} as HTMLImageElement)),{marker:local.element,chunk:grid});
+    // The veil is a second paint over the same pixels; a cover must repeat it or it reads as a bright box.
+    const washes: [string,number][] = [];
+    let sky: {tint:string;tintAlpha:number;vignette:number}|undefined;
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{
+        const context={globalAlpha:1,fillStyle:'',globalCompositeOperation:'source-over',setTransform(){},clearRect(){},drawImage(){paints++;},
+            createRadialGradient(){return {addColorStop(){}};},createLinearGradient(){return {addColorStop(){}};},
+            fillRect(){ assert.equal(context.globalCompositeOperation,'source-atop'); washes.push([context.fillStyle,context.globalAlpha]); }};
+        return {style:{},setAttribute(){},getContext:()=>context};
+    }}});
+    const foreground=worldActorForeground(canvas,sceneryLayer(chunk,[mill],()=>({} as HTMLImageElement)),{marker:local.element,chunk:grid},()=>sky);
     const behind={col:8,row:5}, inFront={col:8,row:8};
     const tick=()=>foreground.draw(view,{x:chunk.x+8.5,y:chunk.y+8.5},1,0);
     try {
@@ -77,6 +84,21 @@ test('each figure passes behind the Windmill Fields sails and reappears on the n
         assert.equal(cover.width,0);
         assert.equal(resident.surfaces.size,0);
         assert.equal(peer.surfaces.size,1,'nearby players use the same mill and foot line');
+        assert.equal(washes.length,0,'daylight adds no wash');
+        const realNow=Date.now;
+        try {
+            // Night falls: the resting cover repaints once with the veil's colour, then rests again.
+            Date.now=()=>realNow()+5000;
+            sky={tint:'#0a1233',tintAlpha:.46,vignette:.5};
+            const before=paints; tick();
+            assert.ok(paints>before,'the cover repaints when the sky changes');
+            assert.deepEqual(washes[0],['#0a1233',step(.46)]);
+            const settled=[paints,washes.length]; tick();
+            assert.deepEqual([paints,washes.length],settled,'a resting cover under a steady sky costs nothing');
+        } finally { Date.now=realNow; }
+        assert.equal(skyWashAt({tint:'#fffaf0',tintAlpha:0,vignette:.06},.5,.5),undefined,'noon at the screen centre needs no wash');
+        assert.ok(skyWashAt({tint:'#0a1233',tintAlpha:.46,vignette:.5},.5,.98)!.dark>skyWashAt({tint:'#0a1233',tintAlpha:.46,vignette:.5},.5,.5)!.dark,
+            'the vignette deepens toward the bottom edge, as the veil does');
         visible.pop(); tick(); assert.equal(peer.surfaces.size,0,'an actor leaving releases its cover');
     } finally {
         foreground.dispose();

@@ -1,5 +1,5 @@
 import { coastalShorePainter } from './coastal-shore-painter';
-import { groundTransition } from './world-ground-transition';
+import { drift as waver, groundBlend, OPEN_LAND_SEEDS } from './world-ground-transition';
 import { indexBorderSheets } from '../../../shared/coast-border-index';
 import { type ContinuousWorldSpace, type WorldChunk, type WorldPoint } from '../../../shared/continuous-world-space';
 import type { WorldNavigation } from '../../../shared/continuous-world-navigation';
@@ -455,7 +455,7 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         return result;
     }
-    const selectGround = groundTransition(space.chunks, worldTerrainSource);
+    const selectGround = groundBlend(coast ? space.chunks : [...space.chunks, ...OPEN_LAND_SEEDS], worldTerrainSource);
     const fieldSources = new Map<string, ReturnType<typeof selectGround>>();
     function fieldPainting(image: HTMLImageElement, variant: number) {
         const field = document.createElement('canvas');
@@ -497,32 +497,96 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
         }
         ctx.restore();
     }
+    type OverPatch = { field: HTMLCanvasElement; px: number; py: number; radius: number; mirrored: boolean };
+    function drawField(ctx: CanvasRenderingContext2D, field: HTMLCanvasElement, px: number, py: number, radius: number, mirrored: boolean) {
+        if (!mirrored) { ctx.drawImage(field, px - radius, py - radius, radius * 2, radius * 2); return; }
+        ctx.save(); ctx.translate(px, py); ctx.scale(-1, 1);
+        ctx.drawImage(field, -radius, -radius, radius * 2, radius * 2);
+        ctx.restore();
+    }
+    let overScratch: HTMLCanvasElement | undefined, overMask: HTMLCanvasElement | undefined;
+    /** A black field over a tile, one sample per cell with a cell of margin, ready to be drawn
+     * stretched smoothly. Filled a cell at a time: putImageData took 98% of the border blend's
+     * time in WebKit. `strength` must return 0..1. */
+    function cellField(left: number, top: number, right: number, bottom: number, strength: (x: number, y: number) => number) {
+        const mask = overMask ??= document.createElement('canvas'), mctx = mask.getContext('2d')!;
+        const gx = Math.floor(left) - 1, gy = Math.floor(top) - 1, columns = Math.ceil(right) + 2 - gx, rows = Math.ceil(bottom) + 2 - gy;
+        // Tiles are nearly always one size, and a new backing store per tile is slow in WebKit.
+        if (mask.width !== columns || mask.height !== rows) { mask.width = columns; mask.height = rows; }
+        else mctx.clearRect(0, 0, columns, rows);
+        for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+            mctx.globalAlpha = strength(gx + i, gy + j);
+            mctx.fillRect(i, j, 1, 1);
+        }
+        return [mask, gx - .5, gy - .5, columns, rows] as const;
+    }
+    /** Lays one neighbouring terrain over a tile through a single smooth mask. Blending each
+     * round patch at its own strength showed the patch lattice; the mask is one field. */
+    function layOver(ctx: CanvasRenderingContext2D, source: string, list: readonly OverPatch[], left: number, top: number, right: number, bottom: number) {
+        const m = ctx.getTransform?.();
+        if (!m) return;
+        const scratch = overScratch ??= document.createElement('canvas'), sctx = scratch.getContext('2d')!;
+        const x0 = Math.floor(m.a * left + m.e), y0 = Math.floor(m.d * top + m.f);
+        const w = Math.ceil(m.a * right + m.e) - x0, h = Math.ceil(m.d * bottom + m.f) - y0;
+        if (w <= 0 || h <= 0) return;
+        if (scratch.width !== w || scratch.height !== h) { scratch.width = w; scratch.height = h; }
+        else { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalCompositeOperation = 'source-over'; sctx.clearRect(0, 0, w, h); }
+        sctx.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+        for (const p of list) drawField(sctx, p.field, p.px, p.py, p.radius, p.mirrored);
+        // The share of this terrain at each place.
+        sctx.globalCompositeOperation = 'destination-in';
+        sctx.drawImage(...cellField(left, top, right, bottom, (x, y) => {
+            const at = selectGround(x, y);
+            return at.base.source === source ? 1 : at.over?.source === source ? at.mix
+                : at.more?.find(layer => layer.centre.source === source)?.mix ?? 0;
+        }));
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scratch, x0, y0); ctx.restore();
+    }
     function paintUnderlay(ctx: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number,
         floors: readonly {chunk: WorldChunk; art: FloorPaint}[]) {
         // Overlapping feathered fields have fixed world coordinates and blend biome boundaries.
         ctx.fillStyle = '#3b4238'; ctx.fillRect(left, top, right - left, bottom - top);
         let interim = false;
+        const overlays = new Map<string, OverPatch[]>();
+        let shaded = false;
         for (let y = Math.floor((top - 6) / 4) * 4; y < bottom + 6; y += 4) for (let x = Math.floor((left - 6) / 4) * 4; x < right + 6; x += 4) {
             const radius = 3.9 + hash(x + 11, y) * .35;
             const px = x + (hash(x + 9, y) - .5) * 1.2, py = y + (hash(y - 8, x) - .5) * 1.2;
             // Bounds include the irregularly spaced centre of the painted patch.
             if (px + radius + .02 < left || px - radius - .02 > right || py + radius + .02 < top || py - radius - .02 > bottom) continue;
             const position = x + ',' + y;
-            let seed = fieldSources.get(position);
-            if (!seed) {
-                seed = selectGround(px, py, hash(x + 71, y - 43));
-                fieldSources.set(position, seed);
+            let blend = fieldSources.get(position);
+            if (!blend) {
+                blend = selectGround(px, py);
+                fieldSources.set(position, blend);
             }
+            const seed = blend.base;
             const variant = Math.floor(hash(x - 37, y + 19) * 4);
-            const sourcePath = seed.source;
-            const fieldKey = sourcePath + variant;
-            let field = ground.get(fieldKey);
-            if (!field) {
-                const source = material(sourcePath);
-                if (usable(source)) { field = fieldPainting(source, variant); ground.set(fieldKey, field); }
-            }
+            const patch = (sourcePath: string) => {
+                const fieldKey = sourcePath + variant;
+                let made = ground.get(fieldKey);
+                if (!made) {
+                    const source = material(sourcePath);
+                    if (usable(source)) { made = fieldPainting(source, variant); ground.set(fieldKey, made); }
+                }
+                return made;
+            };
+            const field = patch(seed.source);
+            // The same four crops would repeat across a plain; half of them are mirrored.
+            const mirrored = hash(x + 5, y - 61) < .5;
             if (field) {
-                ctx.drawImage(field, px - radius, py - radius, radius * 2, radius * 2);
+                drawField(ctx, field, px, py, radius, mirrored);
+                // Near a biome border the neighbouring terrain lies over this one, thinning with distance.
+                const lay = (source: string) => {
+                    const over = patch(source);
+                    if (!over) return;
+                    let list = overlays.get(source);
+                    if (!list) overlays.set(source, list = []);
+                    list.push({ field: over, px, py, radius, mirrored });
+                };
+                if (blend.over) lay(blend.over.source);
+                if (blend.more) for (const layer of blend.more) lay(layer.centre.source);
+                shaded = true;
             } else {
                 interim = true;
                 const color = colors[chunks.get(seed.sector)?.biome ?? sectorBiomeOf(seed.sector)] ?? colors.central;
@@ -531,6 +595,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
                 ctx.fillStyle = fade; ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
             }
         }
+        // Sorted like the blend's own layers: each mask is that terrain's share of everything under it.
+        for (const source of [...overlays.keys()].sort()) layOver(ctx, source, overlays.get(source)!, left, top, right, bottom);
+        // Broad, slow drifts of shade keep open land from reading as one stamp. Black scales the
+        // ground under it, so nothing is fogged, and one plain draw per tile is cheap: a
+        // soft-light pass of light and shade per patch cost WebKit 70% more per fresh frame.
+        if (shaded) ctx.drawImage(...cellField(left, top, right, bottom,
+            (x, y) => Math.max(0, Math.min(.11, (.44 - waver(x, y, 19)) * .45))));
         // Keep the first frame textured even if the full ground art is still decoding.
         const grain = interim && interimGrain();
         if (grain) { ctx.fillStyle = grain; ctx.fillRect(left, top, right - left, bottom - top); }
@@ -653,6 +724,13 @@ export function createContinuousWorldRenderer(canvas: HTMLCanvasElement, space: 
             // Authored tree groves carry their own canopy. Only add low cover at their feet.
             const understory = rim.material === 'trees' || outside && forestGround(biome);
             if (forestGround(biome) && (outside || borderCell(x, y)) && noise < .42) continue;
+            if (!coast) {
+                // One piece per cell along a straight edge reads, from a distance, as a ruled box
+                // around the district. The line now breaks into loose runs that drift off the edge.
+                if (waver(x + 90, y - 40, 3.5) < .34) continue;
+                const off = (waver(y, x, 5) - .5) * 1.5;
+                foot.x += off; foot.y -= off;
+            }
             drawRim(ctx, biome, foot.x, foot.y, understory ? size * .75 : size,
                 understory && biome === 'snow' ? 3 : variant, noise < .5);
         }

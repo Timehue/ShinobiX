@@ -13,7 +13,10 @@ export function placeWandererLabel(rect:Rect,bounds:Rect,occupied:readonly Rect[
     // Most names already fit. A close resolved name can also stay put while
     // the original lane is occupied; avoid rebuilding a search every frame.
     const preferred=clamp(0,0);if(clear(preferred))return preferred;
-    const prior=clamp(previous.x,previous.y);if(owner&&(previous.x||previous.y)&&clear(prior))return prior;
+    // After two workers pass each other, a formerly valid lane can be over
+    // the other worker's head. Only keep a sticky offset near the speaker.
+    const prior=clamp(previous.x,previous.y);
+    if(owner&&(previous.x||previous.y)&&Math.abs(prior.x)<=rect.width/3&&clear(prior))return prior;
     const lateral=occupied.flatMap(other=>[{x:other.x-gap-rect.width-rect.x,y:0},{x:other.x+other.width+gap-rect.x,y:0}]);
     const cost=(shift:Shift)=>Math.abs(shift.x)+Math.abs(shift.y)*1.2-(shift===previous?8:0);
     const candidates=[{x:0,y:0},...[previous,...lateral,...Array.from({length:17},(_,i)=>(i%2?1:-1)*Math.ceil(i/2)*(rect.height+gap))
@@ -77,6 +80,10 @@ export function layoutWandererLabels(figure:HTMLElement) {
             const inset=node.classList.contains('sector-avatar-body')?gap:0;
             occupied.push({x:box.x+inset,y:box.y+inset,width:Math.max(0,box.width-inset*2),height:Math.max(0,box.height-inset*2)});
         }
+        // A passerby can cross a nameplate without making it jump, but a
+        // greeting behind the player's head would be impossible to read.
+        const player = visible.some(({label}) => label.classList.contains('sector-wanderer-bubble'))
+            ? scene.querySelector('.continuous-world-self')?.getBoundingClientRect() : null;
         // Read all geometry before writing any style to avoid layout per label.
         for(const entry of entries)if(!visible.includes(entry)){entry.label.style.translate='';entry.label.style.removeProperty('--bubble-pointer-left');delete entry.label.dataset.bubbleBelow;shifts.delete(entry.label);}
         // Resolve the most crowded names first. An isolated actor can use a
@@ -92,6 +99,7 @@ export function layoutWandererLabels(figure:HTMLElement) {
             // A greeting belongs above or below its speaker, with enough room
             // for its tail. It must not sit across the player's portrait.
             const obstacles=speech?[...occupied.map(box=>({x:box.x-2,y:box.y-2,width:box.width+4,height:box.height+4})),{x:bounds.x,y:entry.body.y+gap,width:bounds.width,height:Math.max(0,entry.body.height-gap*2)}]:occupied;
+            if (speech && player?.width && player.height) obstacles.push(player);
             const shift=placeWandererLabel(entry.rect,bounds,obstacles,entry.prior,speech?undefined:entry.body);
             occupied.push({...entry.rect,x:entry.rect.x+shift.x,y:entry.rect.y+shift.y});
             if(shift.x!==entry.prior.x||shift.y!==entry.prior.y)entry.label.style.translate=`${shift.x}px ${shift.y}px`;

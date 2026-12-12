@@ -5,7 +5,7 @@ const land = '/sector-map/lantern-approach/';
 export const lanternApproach: DistrictPainting = {
     sector: 56,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=692804f7',
+    ground: land + 'ground.avif?v=8811b1b4',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'hollow-gate-shrine.avif?v=c55322f4', workState: {base: 'hollowgate-dormant-shrine-v1', active: 'hollowgate-supported-shrine-v1',
@@ -33,8 +33,8 @@ export const lanternApproach: DistrictPainting = {
     borders: [
         {neighbor: 57, neighborOffset: [40, -44],
             slices: [
-                {source: land + 'from-57.avif?v=6525f237', rect: [-1, -38, 11, 37], gutter: 4},
-                {source: land + 'toward-57.avif?v=27f420cf', rect: [10, -38, 42, 37], gutter: 4},
+                {source: land + 'from-57.avif?v=616cae2b', rect: [-1, -38, 11, 37], gutter: 4},
+                {source: land + 'toward-57.avif?v=8cb9e38f', rect: [10, -38, 42, 37], gutter: 4},
             ],
         },
     ],

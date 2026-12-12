@@ -7,7 +7,7 @@ export const lanternVigil: DistrictPainting = {
     sector: 64,
     opaqueInset: 5,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=f41acb00',
+    ground: land + 'ground.avif?v=dc84a279',
     shadows: land + 'shadows.webp?v=c265454c',
     scenery: [
         // Upper east bank. Each slice has its own ground contact.
@@ -51,8 +51,8 @@ export const lanternVigil: DistrictPainting = {
     borders: [
         {neighbor: 56, neighborOffset: [-32, -12],
             slices: [
-                {source: land + 'from-56.avif?v=a3ad05d0', rect: [-27, -13, 11, 25], gutter: 4},
-                {source: land + 'toward-56.avif?v=4d1a81c2', rect: [-16, -13, 23, 25], gutter: 4},
+                {source: land + 'from-56.avif?v=41f276c8', rect: [-27, -13, 11, 25], gutter: 4},
+                {source: land + 'toward-56.avif?v=fe192286', rect: [-16, -13, 23, 25], gutter: 4},
             ],
         },
     ],

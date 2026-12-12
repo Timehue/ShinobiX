@@ -148,7 +148,10 @@ export function sealPveDifficultyBand(session: TowerSession, opts: PveBandOption
     }
 
     if (sealGuard) {
-        session.pveGuard = { enemyLevel: level, turnStartHp: {}, dealtThisTurn: {} };
+        // Player-body enemies hit like players: the hit/turn caps and the mercy
+        // floor hold only in the easy band (owner, 2026-12-10), as in Solo PvE.
+        const playerBody = enemiesOf(session).some(enemy => Number.isFinite(Number(enemy.character.npcBodyLevel)));
+        session.pveGuard = { enemyLevel: level, turnStartHp: {}, dealtThisTurn: {}, ...(playerBody ? { playerBody: true } : {}) };
     }
     return true;
 }

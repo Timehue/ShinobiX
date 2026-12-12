@@ -196,14 +196,21 @@ test('reflection from the defending boss derives from the guarded hit without a 
     console.log(JSON.stringify({check:'boss-reflect-derivation',plain:rows[0],ward:rows[1]}));
 });
 test('the ward mitigates before shields rather than refunding HP after damage',()=>{
-    const values:any[]=[];
+    const values:any[]=[];const unshielded:number[]=[];
     for(const enabled of [false,true]){
         const f=isolated(1,enabled),a=f.players[0]!;f.boss.shield=40;
         const hp=f.boss.hp;assert.ok(engine.applyAction(f.session,f.floor,{actorId:a.id,type:'attack',targetId:f.boss.id},()=>.5).applied);
         values.push({hpLoss:hp-f.boss.hp,shield:f.boss.shield});
+        // The same hit with no shield (re-pinned 2026-12-10: the NPC player body
+        // changed the boss's defenses, so the raw hit is measured, not hard-coded).
+        const g=isolated(1,enabled),b=g.players[0]!;const hp2=g.boss.hp;
+        assert.ok(engine.applyAction(g.session,g.floor,{actorId:b.id,type:'attack',targetId:g.boss.id},()=>.5).applied);
+        unshielded.push(hp2-g.boss.hp);
     }
     assert.equal(values[0].shield,0);assert.equal(values[1].shield,0);
-    assert.equal(values[0].hpLoss,164);assert.equal(values[1].hpLoss,10);
+    // The ward shrinks the hit first, then the shield absorbs 40 of what is left.
+    assert.ok(unshielded[1]!>40&&unshielded[1]!<unshielded[0]!*.3,JSON.stringify(unshielded));
+    assert.equal(values[0].hpLoss,unshielded[0]!-40);assert.equal(values[1].hpLoss,unshielded[1]!-40);
     console.log(JSON.stringify({check:'pre-shield-placement',plain:values[0],ward:values[1]}));
 });
 test('a counter during an existing opening cannot extend its expiry',()=>{

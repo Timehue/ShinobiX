@@ -88,7 +88,7 @@ test('a boss stands where its quest says it is fought, from the step that reache
         assert.equal(bosses.length, 1, `${line.id}: its boss is there`);
         assert.equal(bosses[0].sector, fight.sector);
         assert.ok(bosses[0].label.startsWith(COAST_CAST[fight.castId].name));
-        assert.deepEqual(at(index).marks, [{ sector: fight.sector, site: bosses[0].site }], `${line.id}: and the map points at it`);
+        assert.deepEqual(at(index).marks, [{ sector: fight.sector, site: bosses[0].site, questIds: [line.id] }], `${line.id}: and the map points at it`);
         if (index > 0) assert.equal(at(index - 1).figures.some(figure => figure.boss), false, `${line.id}: not before the step that reaches it`);
     }
     // Finished: nobody is left standing there.

@@ -5,7 +5,7 @@ const land = '/sector-map/upper-terraces/';
 export const upperTerraces: DistrictPainting = {
     sector: 3,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=15294107',
+    ground: land + 'ground.avif?v=fe8455cc',
     shadows: land + 'shadows.webp?v=e327be46',
     scenery: [
         {source: land + 'market-house.avif?v=bd2d6786', x: 8.51, y: 2.83, width: 3.7895, height: 3.3876,
@@ -22,8 +22,8 @@ export const upperTerraces: DistrictPainting = {
     borders: [
         {neighbor: 4, neighborOffset: [28, -8],
             slices: [
-                {source: land + 'from-4.avif?v=ac1b14c4', rect: [5, -9, 19, 21], gutter: 4},
-                {source: land + 'toward-4.avif?v=ef361e1e', rect: [24, -9, 11, 21], gutter: 4},
+                {source: land + 'from-4.avif?v=a0da1fda', rect: [5, -9, 19, 21], gutter: 4},
+                {source: land + 'toward-4.avif?v=c1fc88cb', rect: [24, -9, 11, 21], gutter: 4},
             ],
         },
     ],

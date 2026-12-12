@@ -24,6 +24,8 @@
  * but WHO it is comes from a separate per-night roll, and it exists only while
  * the world is dark. The daytime cast is untouched by it.
  */
+import { dutyNames, onDutyName } from "./road-duties.js";
+import { sectorExits } from "./sector-links.js";
 import { CINDERHOLD_SECTORS, MAX_WILD_SECTOR, isPlayableWildSector, sectorRewardTier } from "./sector-geo.js";
 import { nearestInMask, sectorWalkMask } from "./sector-walk-mask.js";
 import { isWorldNight } from "./world-phase.js";
@@ -151,7 +153,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "attack",
         weight: 0.197,
         tellTint: "#ff6b5a",
-        names: ["Kano Two-Blades", "Genta Red-Sash", "Saito the Cinder", "Renga of the Waste", "Hibiki the Restless"],
+        names: [],
         greetings: [
             "This stretch of road is mine. Pay the toll or bleed.",
             "Five hundred ryo and you can pass. Refuse, and we fight.",
@@ -164,7 +166,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "gamble",
         weight: 0.18,
         tellTint: "#ffd24a",
-        names: ["Saji Two-Coins", "Miraa the Sly", "Old Tatsu", "Kael of Sixes"],
+        names: [],
         greetings: [
             "Care for a Chronicle Showdown, friend? I have a deck ready.",
             "May the better liar win. I'm a very good liar.",
@@ -176,7 +178,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "gift",
         weight: 0.18,
         tellTint: "#7be0a3",
-        names: ["Brother Yuki", "Brother Mibu", "Wandering Aki", "Old Doteki"],
+        names: [],
         greetings: [
             "Rest a moment, traveler. The road is long.",
             "Here, take something for the road. An old man's pack is too heavy already.",
@@ -204,7 +206,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "quest",
         weight: 0.16,
         tellTint: "#8fd0ff",
-        names: ["Old Hermit Roku", "Hermit Kaede", "The Grey Ascetic", "Master Tobei", "Sister Uzune"],
+        names: [],
         greetings: [
             "These roads aren't safe, traveler. Lend your blade to a task?",
             "You look capable, and I'm past pretending I can handle this myself. A task, for fair pay?",
@@ -215,7 +217,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "merchant",
         weight: 0.15,
         tellTint: "#fbbf24",
-        names: ["Miko of the Pack", "Suri Lantern-Hands", "Jin the Mule", "Tama Roadstall"],
+        names: [],
         greetings: [
             "Bone charms for sale, friend. Useful things to carry on a long road.",
             "Looking for bone charms? I trade them for ryo. Keep that blade down, though.",
@@ -226,7 +228,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "medic",
         weight: 0.14,
         tellTint: "#67e8f9",
-        names: ["Nurse Enka", "Field Medic Ren", "Old Stitch", "Sister Koma"],
+        names: [],
         greetings: [
             "You look like the road has been chewing on you.",
             "For a fee, I can restore your HP, chakra, and stamina. Need treatment?",
@@ -237,7 +239,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "patrol",
         weight: 0.14,
         tellTint: "#93c5fd",
-        names: ["Storm Road Patrol", "Ashen Border Patrol", "Frostfang Scout", "Moonshadow Sentry"],
+        names: [],
         greetings: [
             "State your village and your business.",
             "These roads are watched. Move along and we've got no quarrel.",
@@ -248,7 +250,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "tracker",
         weight: 0.14,
         tellTint: "#a7f3d0",
-        names: ["Ibo the Tracker", "Kana Reed-Eyes", "Old Pawprint", "Shin of the Bent Grass"],
+        names: [],
         greetings: [
             "Fresh tracks cross this dirt. Something bold is nearby.",
             "Something big crossed here before dawn, dragging a paw. Want to follow its tracks? You don't need a pet of your own.",
@@ -292,7 +294,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "attack",
         weight: 0,
         tellTint: "#a78bfa",
-        names: ["Sumi of the Unlit Road", "Hollow-Moon Kaito", "Nightjar Reiko", "Oboro Three-Shadows", "Tsukika the Quiet Blade"],
+        names: [],
         greetings: [
             "I saw you moving along the road. You should have stayed in the village.",
             "The patrol has gone past. Now it's just you and me.",
@@ -319,7 +321,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "angler",
         weight: 0,
         tellTint: "#38bdf8",
-        names: ["Nao of the Long Line", "Reed-Hat Sora", "Old Net Kiyo", "Tide-Reader Mio"],
+        names: [],
         greetings: [
             "Quiet feet, please. They can hear you through the bank.",
             "Looking for a place to fish? I can point out the shoals nearby.",
@@ -331,7 +333,7 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
         verb: "contest",
         weight: 0,
         tellTint: "#d97706",
-        names: ["Old Ganzo Ironhand", "Gravel-Tooth Benzo", "Seam-Boss Tetsu", "Pickaxe Hiru"],
+        names: [],
         greetings: [
             "Been digging here all morning. Come to work, or to challenge me?",
             "Mind the loose stone. If you want a fight, ask for one.",
@@ -361,6 +363,11 @@ export const WANDERER_ARCHETYPES: Record<WandererArchetypeId, WandererArchetypeM
 };
 
 const ARCHETYPE_IDS = Object.keys(WANDERER_ARCHETYPES) as WandererArchetypeId[];
+// Keep the shipped archetype catalog a pure literal. Each road crew owns its
+// name list so the server verification and the displayed post stay in sync.
+for (const role of ARCHETYPE_IDS) {
+    if (!WANDERER_ARCHETYPES[role].names.length) WANDERER_ARCHETYPES[role].names = dutyNames(role);
+}
 
 /** Natural-road movement is authored by role instead of inferred from the verb.
  *  Service NPCs loiter near a recognizable spot; field actors keep the road alive;
@@ -510,7 +517,8 @@ function rollRawWanderers(sector: number, dayBucket: number): Wanderer[] {
 
         out.push({
             id: `w-${sector}-${dayBucket}-${i}`,
-            name: meta.names[Math.floor(rng() * meta.names.length)],
+            // Consume the original name draw so level, greeting and the next slot stay stable.
+            name: onDutyName(archetype, sector, dayBucket, meta.names[Math.floor(rng() * meta.names.length)], out),
             archetype,
             verb: meta.verb,
             level: wandererLevelFor(sector, rng),
@@ -596,7 +604,7 @@ function rollRawNightWanderer(sector: number, nightIndex: number, dayBucket: num
     for (let w = 0; w < legs; w++) waypoints.push(nearbyTile(home, rng));
     return {
         id: `w-${sector}-${dayBucket}-${WANDERER_NIGHT_INDEX}`,
-        name: meta.names[Math.floor(rng() * meta.names.length)],
+        name: onDutyName("nightblade", sector, dayBucket, meta.names[Math.floor(rng() * meta.names.length)]),
         archetype: "nightblade",
         verb: meta.verb,
         level: wandererLevelFor(sector, rng),
@@ -678,6 +686,11 @@ export function resolveWandererById(id: string, nowMs: number): Wanderer | null 
 export function wandererRelocationSector(id: string, fromSector: number, maxSector: number = WANDERER_SECTOR_COUNT): number {
     const max = Math.max(2, Math.min(MAX_WILD_SECTOR, Math.floor(Number(maxSector) || WANDERER_SECTOR_COUNT)));
     const h = wandererHash32(`${id}#${fromSector}`);
+    // A worker takes one open road. The closed garrison keeps its own cast.
+    const local = sectorExits(fromSector).map(exit => exit.destinationSector).filter(next =>
+        next <= max && isPlayableWildSector(next) && CINDERHOLD_SECTORS.includes(next) === CINDERHOLD_SECTORS.includes(fromSector));
+    if (local.length) return local[h % local.length];
+    // Legacy and bounded simulations can have no playable neighboring road.
     const span = max - 1;
     let dest = 1 + (h % span);              // 1..max-1
     if (dest >= fromSector) dest += 1;      // skip `fromSector` → 1..max minus it

@@ -5,7 +5,7 @@ const land = '/sector-map/eastern-stilts/';
 export const easternStilts: DistrictPainting = {
     sector: 6,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=9567c132',
+    ground: land + 'ground.avif?v=ae64e2c1',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'saltworker-house.avif?v=a0935792', x: 2.25, y: 7.97, width: 2.3541, height: 3.201,
@@ -20,8 +20,8 @@ export const easternStilts: DistrictPainting = {
     borders: [
         {neighbor: 8, neighborOffset: [-28, 4],
             slices: [
-                {source: land + 'from-8.avif?v=d82feaa4', rect: [-23, -1, 13, 17], gutter: 4},
-                {source: land + 'toward-8.avif?v=781cedff', rect: [-10, -1, 17, 17], gutter: 4},
+                {source: land + 'from-8.avif?v=d8196066', rect: [-23, -1, 13, 17], gutter: 4},
+                {source: land + 'toward-8.avif?v=eebf6a8a', rect: [-10, -1, 17, 17], gutter: 4},
             ],
         },
     ],

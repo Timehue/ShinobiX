@@ -6,7 +6,7 @@ const land = '/sector-map/north-reach/';
 export const northReach: DistrictPainting = {
     sector: 36,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=13a7d7d1',
+    ground: land + 'ground.avif?v=3828645f',
     shadows: land + 'shadows.webp?v=67c8d3f1',
     scenery: [
         {source: land + 'stone-sheepfold.avif?v=f7eb70ba', x: 7.05, y: 4.72, width: 3, height: 1.27,
@@ -20,8 +20,8 @@ export const northReach: DistrictPainting = {
     borders: [
         {neighbor: 14, neighborOffset: [-24, -4],
             slices: [
-                {source: land + 'gorgeview-side.avif?v=4e4ceda5', rect: [-15, -6, 11, 18], gutter: 4},
-                {source: land + 'reach-side.avif?v=be3e0f83', rect: [-4, -6, 8, 18], gutter: 4},
+                {source: land + 'gorgeview-side.avif?v=a7117f20', rect: [-15, -6, 11, 18], gutter: 4},
+                {source: land + 'reach-side.avif?v=97e6da8b', rect: [-4, -6, 8, 18], gutter: 4},
             ],
             scenery: [
                 woodlandPlant('grove-cedar', -11.54, -0.69, 3.02),

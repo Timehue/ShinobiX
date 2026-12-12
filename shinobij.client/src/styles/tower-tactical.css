@@ -308,6 +308,10 @@
 .tower-terrain-zone[data-holder="enemy"] { --terrain-edge: #ff8399; }
 .tower-terrain-zone[data-holder] .tower-terrain-boundary { stroke-width: 2; stroke-opacity: .85; }
 .tower-terrain-zone.is-urgent { z-index: 3; }
+/* Squad strikes: the shared soak circle (amber rune) and the boss's channel
+   (amethyst residue) glow so they read on a dark board; the art stays painted. */
+.tower-terrain-zone--objective.is-urgent { filter: brightness(1.25) drop-shadow(0 0 6px #fc6); }
+.tower-terrain-zone--curse.is-urgent { filter: brightness(1.5) saturate(1.7) drop-shadow(0 0 7px #b7f); }
 .tower-terrain-zone.is-urgent .tower-terrain-boundary {
     stroke-width: 2; stroke-opacity: .9; stroke-dasharray: 5 3;
     animation: towerTerrainWarning 2s ease-in-out infinite;
@@ -1805,7 +1809,7 @@
 @media (max-width: 480px) { .tower-personal-best-receipt dl { grid-template-columns: 1fr; gap: 8px; } .tower-personal-best-receipt dl > div { display: grid; grid-template-columns: 60px 1fr; gap: 8px; } .tower-personal-best-receipt dd { margin: 0; } }
 
 .tower-signature-warning span { margin-top: 3px; color: #c0c8d3; font-size: .65rem; line-height: 1.4; }
-.tower-impact-cue { position: absolute; pointer-events: none; z-index: 90; transform: translate(-50%,-50%); padding: 4px 8px; border: 1px solid #e4c783; border-radius: 4px; background: #0c1724ed; color: #f4dd9c; font: 800 12px/1.3 Inter,sans-serif; letter-spacing: .06em; white-space: nowrap; animation: tower-impact-cue 1.25s ease-out forwards; }
+.tower-impact-cue { position: absolute; pointer-events: none; z-index: 90; transform: translate(-50%,-50%); padding: 4px 8px; border: 1px solid #e4c783; border-radius: 4px; background: #0c1724ed; color: #f4dd9c; font: 800 12px/1.3 "Source Sans 3",sans-serif; letter-spacing: .06em; white-space: nowrap; animation: tower-impact-cue 1.25s ease-out forwards; }
 .tower-impact-cue--break { color: #b5e9ff; border-color: #80b5d6; }
 .tower-impact-cue--boss { font-size: 15px; box-shadow: 0 0 25px #e4c78355; }
 .tower-terrain-prop[data-inactive="true"], .tower-terrain-zone[data-inactive="true"] { opacity: .48; filter: grayscale(1); }

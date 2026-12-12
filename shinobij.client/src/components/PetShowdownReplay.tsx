@@ -94,7 +94,7 @@ export function PetShowdownReplay({ script, playerPets, sharedImages = {}, onExi
                     position: "fixed", inset: 0, zIndex: 1000000,
                     display: "grid", placeContent: "center", gap: "10px",
                     background: "radial-gradient(circle at 50% 40%, #101a2e, #05070e 70%)",
-                    color: "#c9b98d", font: "600 12px/1.6 Inter, sans-serif",
+                    color: "#c9b98d", font: "600 12px/1.6 'Source Sans 3', sans-serif",
                     letterSpacing: "0.22em", textTransform: "uppercase", textAlign: "center",
                 }}
             >

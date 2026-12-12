@@ -5,7 +5,7 @@ const land = '/sector-map/amethyst-canopy/';
 export const amethystCanopy: DistrictPainting = {
     sector: 20,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=b0041649',
+    ground: land + 'ground.avif?v=8e686a94',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'rootbound-guardian-tree.avif?v=48cbd535', x: 2.25, y: 4.86, width: 6.9187, height: 5.5694,
@@ -20,14 +20,14 @@ export const amethystCanopy: DistrictPainting = {
     borders: [
         {neighbor: 19, neighborOffset: [-28, 0],
             slices: [
-                {source: land + 'from-19.avif?v=3da4ad38', rect: [-15, -1, 7, 13], gutter: 4},
-                {source: land + 'toward-19.avif?v=33031d33', rect: [-8, -1, 7, 13], gutter: 4},
+                {source: land + 'from-19.avif?v=e0bf8488', rect: [-15, -1, 7, 13], gutter: 4},
+                {source: land + 'toward-19.avif?v=a91e0e6d', rect: [-8, -1, 7, 13], gutter: 4},
             ],
         },
         {neighbor: 21, neighborOffset: [16, 16],
             slices: [
-                {source: land + 'from-21.avif?v=df74fa73', rect: [6, -1, 13, 16], gutter: 4},
-                {source: land + 'toward-21.avif?v=aeb731b0', rect: [6, 15, 15, 13], gutter: 4},
+                {source: land + 'from-21.avif?v=62b12846', rect: [6, -1, 13, 16], gutter: 4},
+                {source: land + 'toward-21.avif?v=0b5a2a35', rect: [6, 15, 15, 13], gutter: 4},
             ],
         },
     ],

@@ -1,4 +1,4 @@
-/* The Unmapped Coast. Veiled Steel tokens (styles/tokens.css); the art is the
+/* The Unmapped Coast. Charcoal and gold tokens (styles/tokens.css); the art is the
    painting, and nothing drawn here sits on top of it but the traveller's own
    portrait, the painted site markers and the focus ring. */
 .coast-world { width: min(1180px, 100%); margin: 0 auto; padding: 12px 14px 28px; color: var(--sj-text-primary); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -122,6 +122,7 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
    It takes no pointer events, so the pin's 44px hit area is unchanged. */
 .coast-pin img.coast-quest-mark { width: 20px; height: 20px; margin: -13px -13px 0 0; }
 .coast-site.coast-patrol { width: 9%; height: 9%; z-index: 3; }
+.coast-chief-name { position: absolute; bottom: 100%; background: #221b14ee; border: 1px solid #a17e4c; border-radius: 1em; padding: 1px 6px; color: #ffe2a0; font: 700 .65rem/1.3 system-ui; pointer-events: none; }
 .coast-patrol > .sector-avatar-sprite { width: 100%; height: 100%; object-fit: contain; }
 /* A whistle's beast at its den, drawn from its model sheet (RoadBeastFigure); the painted pose is the fallback. */
 .coast-site.coast-den-beast { width: 11%; height: 11%; }
@@ -218,6 +219,14 @@ img.coast-plot-contest { right: -18%; top: -18%; width: 58%; height: 72%; }
 }
 .stairs-person.stairs-seated::before { display: none; }
 
+.coast-leader { display: flex; align-items: flex-start; gap: 12px; border-block: 1px solid #91784d66; padding: 12px 0; margin: 8px 0; }
+/* Frame the faces above the original nameplates on the borrowed portraits. */
+.coast-leader-face { flex: 0 0 clamp(58px, 16vw, 92px); aspect-ratio: 1; overflow: hidden; border: 1px solid #ad8b56; border-radius: 6px; }
+.coast-leader-face img { display: block; width: 100%; transform: scale(1.6); transform-origin: 50% 10%; }
+.coast-leader-face[data-post="coast-leader-wild"] img { transform-origin: 13% 10%; }
+.coast-leader-face[data-post="coast-leader-veil"] img { transform-origin: 30% 10%; }
+.coast-leader strong, .coast-leader small { display: block; color: #f0cf94; }
+.coast-leader p { margin: .45em 0 0; line-height: 1.45; }
 .coast-work-actions{display:flex;gap:.6rem;flex-wrap:wrap}
 .coast-site.coast-work-point{background:#342c20;color:#ffe39f;border:1px solid #c3a55e;border-radius:50%;font-weight:bold}
 .coast-work-prop,.coast-net-rack{pointer-events:none;position:absolute;display:block;filter:drop-shadow(0 2px 2px #241c17)}

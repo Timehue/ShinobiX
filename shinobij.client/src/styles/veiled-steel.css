@@ -1,5 +1,6 @@
 /* =============================================================================
-   THE VEILED STEEL UI SYSTEM
+   THE CHARCOAL AND GOLD UI SYSTEM
+   (The file keeps its old veiled-steel name because imports and tests use it.)
    Final player-facing presentation layer. It is intentionally imported after
    the legacy skins so one coherent material, type, state, and shell language
    reaches every route while screen-by-screen markup migration continues.

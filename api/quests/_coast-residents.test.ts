@@ -25,7 +25,7 @@ const BOAT = { 'shuttered-boat': { at: 1, marks: 1, opensRegion: 1, unlocks: ['b
 
 test('the settlement, the fishers, the faction hideouts and the remakers are always there; the cairn and the saddle fill only on their steps', () => {
     const quiet = seen({});
-    assert.deepEqual([...new Set(quiet.map(person => person.sector))].sort((a, b) => a - b), [101, 104, 105, 109, 116, 119, 144]);
+    assert.deepEqual([...new Set(quiet.map(person => person.sector))].sort((a, b) => a - b), [101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 115, 116, 117, 118, 119, 122, 125, 127, 128, 129, 131, 132, 133, 134, 135, 139, 141, 142, 143, 144, 145, 146, 147]);
     assert.equal(quiet.filter(person => person.sector === 105).length, 6, 'six people live at the houses beside the Record House');
     assert.deepEqual(quiet.filter(person => person.sector === 104).map(person => person.label),
         ['A fisher on the rocks', 'A net mender', 'A basket carrier', 'A Broken Banner scout', 'A Broken Banner sentry']);
@@ -88,7 +88,7 @@ test('everyone stands on open ground beside their place: never a road, a doorway
         ...seen({}),
         ...seen({ active: { 'uncounted-3': { stage: stepOf('uncounted-3', 'cairn'), at: 1 } } }).filter(person => person.sector === 140),
         ...seen({ active: { 'crossing-war-4': { stage: stepOf('crossing-war-4', 'sentry'), at: 1 } } }).filter(person => person.sector === 137),
-        ...seen({ done: done('first-footing') }).filter(person => person.label.startsWith('Iwao')),
+        ...seen({ done: done(...Object.keys(QUEST_LINE_CATALOGUE.lines)) }).filter(person => !seen({}).some(before => before.label === person.label)),
     ];
     assert.equal(everyone.length, COAST_RESIDENT_GROUPS.reduce((sum, group) => sum + group.people.length, 0), 'every sector has room for its whole group');
     const keepers = coastQuestPresence(deps as never, parseQuestLines({}), []).figures;
@@ -139,7 +139,7 @@ test('every line keeps the script’s rules: plain, short, said the way a person
     // Every record that changes what somebody says.
     const war = (tallies: string) => ({ done: { 'crossing-war-1': { at: 1, marks: 2, choices: { tallies } } } });
     const records: unknown[] = [
-        {}, { done: done('first-footing') }, war('carry'), war('leave'), { done: done('crossing-war-1', 'tale-shoal-toll') }, { done: done('crossing-war-5') },
+        {}, { done: done(...Object.keys(QUEST_LINE_CATALOGUE.lines)) }, { done: done('first-footing') }, war('carry'), war('leave'), { done: done('crossing-war-1', 'tale-shoal-toll') }, { done: done('crossing-war-5') },
         { done: done('uncounted-1') }, { done: done('uncounted-1', 'uncounted-3') },
         { done: { 'the-unmoored': { at: 1, marks: 5, choices: { ask: 'open' } } } }, { done: { 'the-unmoored': { at: 1, marks: 5, choices: { ask: 'closed' } } } },
         { active: { 'uncounted-3': { stage: stepOf('uncounted-3', 'cairn'), at: 1 } } },
@@ -163,6 +163,6 @@ test('the quest list carries the people once the boat has sailed, and never befo
     const view = (questLines: unknown) => questLineClientViews(deps, parseQuestLines(questLines), { level: 60, inventory: [], itemStacks: [] }, { level: 60, inClan: false }).coast;
     assert.equal(view({}).people, undefined);
     const people = view({ done: BOAT }).people!;
-    assert.equal(people.length, 21);
+    assert.equal(people.length, 48);
     assert.deepEqual(Object.keys(people[0]).sort(), ['face', 'label', 'model', 'say', 'sector', 'tile']);
 });

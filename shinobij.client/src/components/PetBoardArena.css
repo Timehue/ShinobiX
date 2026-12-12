@@ -4,7 +4,7 @@
     background-position: center;
     background-size: cover;
     color: #f8fafc;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
 }
 
 .gauntlet-board-takeover::before {
@@ -127,7 +127,7 @@
     display: block;
     margin-top: 1px;
     color: #fff8dc;
-    font: 900 clamp(17px, 2.3vw, 24px) var(--font-display, Inter, sans-serif);
+    font: 900 clamp(17px, 2.3vw, 24px) var(--font-display, "Source Sans 3", sans-serif);
     letter-spacing: 0.02em;
 }
 
@@ -220,7 +220,7 @@
 
 .gauntlet-board-recovery span {
     max-width: 460px;
-    font: 700 12px/1.5 Inter, system-ui, sans-serif;
+    font: 700 12px/1.5 "Source Sans 3", system-ui, sans-serif;
 }
 
 .gauntlet-unitplate {
@@ -291,7 +291,7 @@
 
 .gauntlet-damage-pop {
     animation: gauntlet-board-pop 0.95s ease-out forwards;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: "Source Sans 3", system-ui, sans-serif;
     font-weight: 950;
     line-height: 1;
     text-shadow: 0 2px 5px #000, 0 0 8px rgba(0, 0, 0, 0.85), 0 0 14px currentColor;
@@ -367,7 +367,7 @@
 .gauntlet-board-result__card h2 {
     margin: 0;
     color: #fff8dc;
-    font: 950 clamp(34px, 7vw, 48px) var(--font-display, Inter, sans-serif);
+    font: 950 clamp(34px, 7vw, 48px) var(--font-display, "Source Sans 3", sans-serif);
     letter-spacing: 0.02em;
     text-shadow: 0 2px 12px #000;
 }
@@ -387,7 +387,7 @@
     background: linear-gradient(180deg, #fde7a8, #d8a93d);
     box-shadow: 0 8px 24px rgba(216, 169, 61, 0.22), inset 0 1px rgba(255, 255, 255, 0.65);
     cursor: pointer;
-    font: 900 13px Inter, system-ui, sans-serif;
+    font: 900 13px "Source Sans 3", system-ui, sans-serif;
 }
 
 @media (hover: hover) {

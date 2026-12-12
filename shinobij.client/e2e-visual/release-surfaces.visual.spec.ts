@@ -76,42 +76,19 @@ async function expectNoHorizontalOverflow(page: Page) {
 
 test.beforeEach(async ({ page }) => installDeterministicRuntime(page));
 
-test('landing atmosphere pauses offscreen and respects reduced motion without a toggle', async ({ page }) => {
-    // The removed control's saved preference must not leave returning visitors frozen.
+test('landing hero is a still painting with no animated overlay or toggle', async ({ page }) => {
+    // The ink hero carries no ember, leaf, mist or aura layers; a saved pause
+    // preference from the removed control must not change anything.
     await page.addInitScript(() => sessionStorage.setItem('shinobij:landing-atmosphere-paused', '1'));
     await page.goto('/', { waitUntil: 'networkidle' });
-    const atmosphere = page.locator('.landing-atmosphere');
-    const ember = page.locator('.landing-ember').first();
-    const transform = () => ember.evaluate(element => getComputedStyle(element).transform);
-    await expect(atmosphere).toHaveAttribute('data-running', 'true');
-    const initialTransform = await transform();
-    await expect.poll(transform).not.toBe(initialTransform);
-    for (const selector of ['.landing-valley-mist--far', '.landing-valley-mist--near', '.landing-tail-aura', '.landing-canopy-fleck']) {
-        const layer = page.locator(selector).first();
-        await expect(layer).toBeVisible();
-        const firstTransform = await layer.evaluate(element => getComputedStyle(element).transform);
-        await expect.poll(() => layer.evaluate(element => getComputedStyle(element).transform)).not.toBe(firstTransform);
-    }
-
+    await expect(page.locator('.landing-atmosphere, .landing-ember, .landing-tail-aura')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /(?:Pause|Play) background animation/ })).toHaveCount(0);
-    await page.locator('.landing-footer').scrollIntoViewIfNeeded();
-    await expect(atmosphere).toHaveAttribute('data-running', 'false');
-    await expect(ember).toHaveCSS('animation-play-state', 'paused');
-    for (const selector of ['.landing-valley-mist--far', '.landing-valley-mist--near', '.landing-tail-aura', '.landing-canopy-fleck']) {
-        await expect(page.locator(selector).first()).toHaveCSS('animation-play-state', 'paused');
-    }
-    await page.getByRole('button', { name: 'Shinobi Journey home' }).click();
-    await expect(atmosphere).toHaveAttribute('data-running', 'true');
+    expect(await page.locator('.landing-hero').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('hero-ink.webp');
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole('button', { name: /(?:Pause|Play) background animation/ })).toHaveCount(0);
-    await expect(page.locator('.landing-ember:visible')).toHaveCount(14);
-    await expect(page.locator('.landing-valley-mist--near')).toBeHidden();
-    await expect(page.locator('.landing-tail-aura')).toBeHidden();
+    await expect.poll(() => page.locator('.landing-hero').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('hero-ink-mobile.webp');
     await expectNoHorizontalOverflow(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(atmosphere).toBeHidden();
-    await expect(ember).toHaveCSS('animation-name', 'none');
     await expect(page.getByTestId('start-create')).toBeVisible();
 });
 
@@ -133,7 +110,6 @@ test('landing scroll reveals play once and keep focused content readable', async
     await expect(heading).toHaveAttribute('data-entrance-count', '1');
     await expect(heading).toHaveCSS('opacity', '1');
     await page.getByRole('button', { name: 'Shinobi Journey home' }).click();
-    await expect(page.locator('.landing-atmosphere')).toHaveAttribute('data-running', 'true');
     await heading.scrollIntoViewIfNeeded();
     await expect(heading).toHaveAttribute('data-entrance-count', '1');
 
@@ -237,22 +213,21 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
         const composition = await page.locator('.landing-hero').evaluate(async (hero) => {
             const scene = getComputedStyle(hero, '::before');
             const image = new Image();
-            image.src = '/landing/hero-shinobi.webp?v=20261001-1440-q84';
+            image.src = '/landing/hero-ink.webp?v=20261211-ink';
             await image.decode();
             const width = parseFloat(scene.width), height = parseFloat(scene.height);
             const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
             const position = scene.backgroundPosition.split(',').at(-1)!.trim().split(/\s+/);
             const top = (height - image.naturalHeight * scale) * parseFloat(position[1]) / 100;
             const left = (width - image.naturalWidth * scale) * parseFloat(position[0]) / 100;
-            const atmosphere = hero.querySelector('.landing-atmosphere')!.getBoundingClientRect();
-            // Authored image bounds enclosing the hair, fox, and glowing tail.
+            // Authored image bounds (1536x864) enclosing the runner's sword and hair, the sash and the fox.
             return {
                 sceneVisible: scene.content !== 'none',
-                headTop: top + 95 * scale,
-                tailBottom: top + 755 * scale,
-                subjectLeft: left + 1110 * scale,
-                subjectRight: left + 1550 * scale,
-                width, height, atmosphereWidth: atmosphere.width,
+                headTop: top + 120 * scale,
+                tailBottom: top + 600 * scale,
+                subjectLeft: left + 1040 * scale,
+                subjectRight: left + 1510 * scale,
+                width, height,
             };
         });
         expect(composition.sceneVisible).toBe(true);
@@ -260,7 +235,6 @@ test('landing wide monitors preserve the shinobi and fox artwork', async ({ page
         expect(composition.tailBottom).toBeLessThan(composition.height - 12);
         expect(composition.subjectLeft).toBeGreaterThan(0);
         expect(composition.subjectRight).toBeLessThan(composition.width);
-        expect(composition.atmosphereWidth).toBeCloseTo(composition.width, 0);
         if (viewport.width === 2553) {
             await testInfo.attach('wide-monitor-composition', { body: await page.screenshot(), contentType: 'image/png' });
         }
@@ -487,7 +461,7 @@ test('landing assets and social previews load without page errors', async ({ pag
     const backgroundAssets = await page.locator('#landing-home, #landing-home *').evaluateAll(elements => elements.flatMap(el => Array.from(getComputedStyle(el).backgroundImage.matchAll(/url\(["']?([^"')]+)["']?\)/g), match => match[1])));
     backgroundAssets.forEach(src => assets.add(src));
     const shareImage = await page.locator('meta[property="og:image"]').getAttribute('content');
-    expect(shareImage).toBe('https://shinobijourney.com/landing/hero-shinobi.webp?v=20261001-1440-q84');
+    expect(shareImage).toBe('https://shinobijourney.com/landing/hero-ink.webp?v=20261211-ink');
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', shareImage!);
     assets.add(new URL(shareImage!).pathname);
     for (const src of assets) {

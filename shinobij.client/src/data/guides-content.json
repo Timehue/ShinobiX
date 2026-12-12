@@ -1835,6 +1835,10 @@
             "text": "Story Tower rooms hold two to four fighters. You can fill one slot with a reduced-strength AI helper, so a host and helper can launch a two-slot room. The helper earns no rewards."
           },
           {
+            "type": "p",
+            "text": "Squad bosses have two extra moves. A crushing mark puts a gold circle on the ground. Its damage is split between everyone inside it when the round ends, and if nobody is inside, every fighter takes the full hit. A gathering storm must be broken before the round ends, by dealing the damage on the banner or landing a Stun. Break it and the boss takes extra damage for two rounds; fail and the storm hits every fighter."
+          },
+          {
             "type": "h",
             "text": "Endless Tower"
           },

@@ -9,7 +9,7 @@ export const canopyBorders = [{
     neighborOffset: [-32, 12],
     scenery: canopyRoadWoodland,
     slices: [
-        { source: grove + 'blossom-turn.avif?v=dc353799', rect: [-26, -1, 10, 21], gutter: 4 },
-        { source: grove + 'canopy-road.avif?v=5395bd7a', rect: [-16, -1, 12, 21], gutter: 4 },
+        { source: grove + 'blossom-turn.avif?v=3eec50a1', rect: [-26, -1, 10, 21], gutter: 4 },
+        { source: grove + 'canopy-road.avif?v=a52008be', rect: [-16, -1, 12, 21], gutter: 4 },
     ],
 }] as const;

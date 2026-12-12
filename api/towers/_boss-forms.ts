@@ -257,6 +257,8 @@ export function towerBossFormTakenMult(session: TowerSession, target: TowerActor
 export type TowerFormHooks = {
     /** spawn `count` actors from `template` near the boss */
     summon: (template: EnemyTemplate, count: number) => void;
+    /** the boss's HP was set by a form change (delta = new − old) */
+    channelRestore?: (boss: TowerActor, delta: number) => void;
 };
 
 /**
@@ -272,8 +274,11 @@ export function advanceTowerBossForms(session: TowerSession, hooks: TowerFormHoo
     if (broken) session.log.push(`${boss.name}'s ${broken.name} is broken! It staggers and takes extra damage until the end of next round.`);
     const effects = enterBossForms(state, boss, session.round);
     if (!effects) return false;
+    const hpBefore = boss.hp;
     boss.hp = effects.hp;
-    const kit = Array.isArray(boss.character.jutsu) ? boss.character.jutsu as EnemyJutsu[] : [];
+    // A form's new HP is not the squad's damage: keep a live channel's break bar honest.
+    hooks.channelRestore?.(boss, boss.hp - hpBefore);
+    const kit =Array.isArray(boss.character.jutsu) ? boss.character.jutsu as EnemyJutsu[] : [];
     const learned = session.bossFormKit?.jutsu ?? {};
     const ids = applyMovesetDelta(kit.map(jutsu => jutsu.id), effects.learned, effects.forgotten);
     const byId = new Map(kit.map(jutsu => [jutsu.id, jutsu]));

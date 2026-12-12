@@ -4,7 +4,8 @@ import type { WorldWandererDialogProps } from './WorldWandererDialog';
 import { ordinaryWandererActions } from '../lib/ordinary-wanderer-actions';
 import { WorldWandererDialog } from './WorldWandererDialog';
 import React,{ isValidElement,type ReactNode } from 'react';
-import { QUEST_BOOK,epicForWanderer } from '../lib/questbook';
+import { QUEST_BOOK } from '../lib/questbook';
+import { epicActorId } from '../lib/world-posts';
 import { EMISSARY_BY_SLUG } from '../lib/legacy-emissaries';
 const originalReact=Object.getOwnPropertyDescriptor(globalThis,'React');
 Object.defineProperty(globalThis,'React',{configurable:true,value:React});
@@ -42,7 +43,7 @@ test('busy NPC choices retain the established disabled and leave behavior',()=>{
 });
 
 function renderedDialog(verb:string,busy:boolean,character:Record<string,unknown>,extra:Record<string,unknown>={},top:Record<string,unknown>={}) {
-    const calls:unknown[][]=[],w={id:'test',name:'Road NPC',verb,archetype:'questgiver',greeting:'Hello',level:20};
+    const calls:unknown[][]=[],w=extra.w ?? {id:'test',name:'Road NPC',verb,archetype:'questgiver',greeting:'Hello',level:20};
     const props=new Proxy({wandererDialog:{w,busy,...extra},character:{level:30,...character},now:0,atWar:false,legacyTrial:null,emissaryDayBucket:0,...top},
         {get:(target,key)=>key in target?Reflect.get(target,key):(...args:unknown[])=>calls.push([key,...args])}) as unknown as WorldWandererDialogProps;
     const buttons:{label:string;disabled:unknown;click:()=>unknown}[]=[];
@@ -103,7 +104,8 @@ test('epic continue and final reward retain their callbacks, while leave and aba
     for(const index of [0,entry.stages.length-1])for(const busy of [false,true]){
         const stage=entry.stages[index];
         const worldAiContextWins=stage.bossId?Array.from({length:stage.count},(_,i)=>({kind:'questbook-boss',sourceId:entry.id,stage:index,sealVersion:`${entry.id}:${index}:0:fixture`,proofId:`fixture-${i}`})):[];
-        const {buttons,calls,w}=renderedDialog('quest',busy,{activeQuestbook:{id:entry.id,stage:index,baseline:0,choices:{}},[stage.metric]:stage.count,worldAiContextWins});
+        const giver = {id:epicActorId(entry.id),name:entry.giver,verb:'quest',archetype:'sage',greeting:'Hello',level:entry.bandMin};
+        const {buttons,calls,w}=renderedDialog('quest',busy,{activeQuestbook:{id:entry.id,stage:index,baseline:0,choices:{}},[stage.metric]:stage.count,worldAiContextWins},{w:giver});
         assert.deepEqual(buttons.map(b=>b.label),[busy?'…':index===0?'Continue':'Claim reward','Abandon','Leave']);
         assert.equal(buttons[0].disabled,busy);assert.equal(buttons[1].disabled,undefined);buttons[0].click();
         assert.deepEqual(calls[0],index===0?['advanceEpic',false]:['claimEpic',w]);buttons[1].click();assert.deepEqual(calls[1],['abandonEpic',w]);
@@ -135,11 +137,15 @@ test('task acceptance and reckoning abandonment keep busy labels and their real 
         recalled.buttons[0].click();assert.deepEqual(recalled.calls[0],['handleStoryReckoningAbandon',w]);
     }
 });
-test('the shared epic-offer button preserves its busy state and passes the selected quest ID',()=>{
-    const level=Array.from({length:100},(_,i)=>i+1).find(level=>epicForWanderer('test',level))!,offer=epicForWanderer('test',level)!;
+test('only the appointed giver offers the epic and a regular sage still handles errands',()=>{
+    const offer=QUEST_BOOK['qb-bell'],level=offer.bandMin;
+    const giver={id:epicActorId(offer.id),name:offer.giver,verb:'quest',archetype:'sage',greeting:'Hello',level};
     for(const busy of [false,true]){
-        const {buttons,calls,w}=renderedDialog('quest',busy,{level});
-        assert.deepEqual(buttons.map(b=>b.label),[busy?'…':'Accept task',busy?'…':'Begin epic','Leave']);
-        assert.equal(buttons[1].disabled,busy);buttons[1].click();assert.deepEqual(calls[0],['acceptEpic',w,offer.id]);
+        const {buttons,calls,w}=renderedDialog('quest',busy,{level},{w:giver});
+        assert.deepEqual(buttons.map(b=>b.label),[busy?'…':'Begin epic','Leave']);
+        assert.equal(buttons[0].disabled,busy);buttons[0].click();assert.deepEqual(calls[0],['acceptEpic',w,offer.id]);
+        const sage=renderedDialog('quest',busy,{level});
+        assert.deepEqual(sage.buttons.map(b=>b.label),[busy?'…':'Accept task','Leave']);
+        assert.equal(sage.buttons[0].disabled,busy);
     }
 });

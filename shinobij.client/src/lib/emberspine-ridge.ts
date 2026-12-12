@@ -7,7 +7,7 @@ export const emberspineRidge: DistrictPainting = {
     rect: [-3, -3, 18, 18],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=92ee950d',
+    ground: land + 'ground.avif?v=9f9c99c8',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'broken-basalt-spine.avif?v=1a2ed07b', x: 3.6333, y: 3.78, width: 4.4444, height: 3.9306,
@@ -18,14 +18,14 @@ export const emberspineRidge: DistrictPainting = {
     borders: [
         {neighbor: 60, neighborOffset: [-24, 16],
             slices: [
-                {source: land + 'from-60.avif?v=613cf761', rect: [-11, -2, 17, 20], gutter: 4},
-                {source: land + 'toward-60.avif?v=7cc6b935', rect: [-11, 18, 17, 9], gutter: 4},
+                {source: land + 'from-60.avif?v=5cec7b6f', rect: [-11, -2, 17, 20], gutter: 4},
+                {source: land + 'toward-60.avif?v=ab4015f7', rect: [-11, 18, 17, 9], gutter: 4},
             ],
         },
         {neighbor: 33, neighborOffset: [4, 32],
             slices: [
-                {source: land + 'from-33.avif?v=36728e43', rect: [-1, 8, 17, 12], gutter: 4},
-                {source: land + 'toward-33.avif?v=2f5d7a77', rect: [3, 20, 13, 8], gutter: 4},
+                {source: land + 'from-33.avif?v=da1fa9ae', rect: [-1, 8, 17, 12], gutter: 4},
+                {source: land + 'toward-33.avif?v=05124cec', rect: [3, 20, 13, 8], gutter: 4},
             ],
         },
     ],

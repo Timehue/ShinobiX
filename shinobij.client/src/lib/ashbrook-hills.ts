@@ -6,7 +6,7 @@ export const ashbrookHills: DistrictPainting = {
     sector: 60,
     rect: [-7, -3, 22, 22],
     shadowRect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=3bd0743c',
+    ground: land + 'ground.avif?v=95e73296',
     shadows: land + 'shadows.webp?v=1dad3562',
     scenery: [
         // The pack rests on the blocked shoulder of tile 89, beside the inspector on tile 78.
@@ -24,10 +24,10 @@ export const ashbrookHills: DistrictPainting = {
     borders: [
         {neighbor: 58, neighborOffset: [-72, 8],
             slices: [
-                {source: land + 'from-58-1.avif?v=4990a9b9', rect: [-67, -2, 17, 21], gutter: 4},
-                {source: land + 'from-58-2.avif?v=b1164c33', rect: [-52, -2, 19, 14], gutter: 4},
-                {source: land + 'toward-58-1.avif?v=2699a29a', rect: [-35, -2, 22, 14], gutter: 4},
-                {source: land + 'toward-58-2.avif?v=9ecf511f', rect: [-15, -2, 11, 14], gutter: 4},
+                {source: land + 'from-58-1.avif?v=fad0714a', rect: [-67, -2, 17, 21], gutter: 4},
+                {source: land + 'from-58-2.avif?v=a6086eba', rect: [-52, -2, 19, 14], gutter: 4},
+                {source: land + 'toward-58-1.avif?v=115e6bee', rect: [-35, -2, 22, 14], gutter: 4},
+                {source: land + 'toward-58-2.avif?v=4628118b', rect: [-15, -2, 11, 14], gutter: 4},
             ],
         },
     ],

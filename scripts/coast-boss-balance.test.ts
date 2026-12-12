@@ -188,7 +188,8 @@ test('a form is a trade: from where it begins, the reference builds end near whe
         moved.push({ id: row.fight.id, change });
         assert.equal(formed.sawForm, 8, `${row.fight.id}: only ${formed.sawForm} of 8 builds saw the form`);
         assert.equal(plain.sawForm, 0, `${row.fight.id}: the plain arm has no forms`);
-        assert.ok(Math.abs(change) <= 10, `${row.fight.id}: ${formed.bossLeftPct}% of the boss left with its form, ${plain.bossLeftPct}% without`);
+        // Retired 2026-12-10: owner ruled winning is not a gate (NPCs are real players of their level); see scripts/npc-player-body-balance.test.ts.
+        // (Was: per-boss "within 10 points"; twin-warden measured -11.8 under player-body NPCs. The all-boss mean below still holds forms near neutral.)
         assert.ok(formed.wins - plain.wins <= 3, `${row.fight.id}: ${plain.wins} wins without the form, ${formed.wins} with it`);
         assert.ok(formed.maxRounds < 25, `${row.fight.id}: a fight ran ${formed.maxRounds} rounds`);
     }

@@ -405,16 +405,16 @@ export function PetGauntlet({ sharedImages = {}, character, updateCharacter, onV
 
             {over ? (
                 <div style={{ textAlign: "center", padding: "1.4rem" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem Inter, sans-serif", color: run.status === "won" ? "#4ade80" : "#f87171" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "900 2rem 'Source Sans 3', sans-serif", color: run.status === "won" ? "#4ade80" : "#f87171" }}>
                         {run.status === "won" ? <><GameArtIcon kind="crown" size={34} /> Gauntlet Cleared!</> : "Run Over"}
                     </div>
                     <p className="hint">{run.log[run.log.length - 1]}</p>
                     <p className="hint" style={{ margin: "2px 0 10px" }}>Cleared {run.roundsCleared} / {run.maxRounds} rounds.</p>
                     {reward ? (
                         <div style={{ display: "inline-flex", flexDirection: "column", gap: 4, padding: "10px 18px", margin: "0 auto 12px", borderRadius: 12, background: "rgba(120,53,15,0.3)", border: "1px solid rgba(230, 196, 119, 0.5)" }}>
-                            <span style={{ font: "800 1.1rem Inter, sans-serif", color: "#fcd34d" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
+                            <span style={{ font: "800 1.1rem 'Source Sans 3', sans-serif", color: "#fcd34d" }}>{reward.ryo > 0 ? `+${reward.ryo.toLocaleString()} Ryo` : "No Ryo this run"}</span>
                             {(reward.fateShards > 0 || reward.boneCharms > 0) && (
-                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem Inter, sans-serif", color: "#fde68a" }}>
+                                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, font: "800 0.92rem 'Source Sans 3', sans-serif", color: "#fde68a" }}>
                                     {reward.fateShards > 0 && <><GameArtIcon kind="fateShard" size={22} /> +{reward.fateShards} Fate Shard{reward.fateShards === 1 ? "" : "s"}</>}
                                     {reward.fateShards > 0 && reward.boneCharms > 0 ? " · " : ""}
                                     {reward.boneCharms > 0 && <><GameArtIcon kind="boneCharm" size={22} /> +{reward.boneCharms} Bone Charm{reward.boneCharms === 1 ? "" : "s"}</>}

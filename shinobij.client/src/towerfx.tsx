@@ -28,6 +28,7 @@ import "./styles/layout/adaptive-tools.css";
 import "./styles/lite-fx-compositing.css";
 import { BattleTowerFight } from "./screens/BattleTowerFight";
 import { useViewportContract } from "./lib/use-viewport-contract";
+import { towerHexDistance } from "./lib/tower-grid";
 import { rollTowerEnvironment, placeTowerEnvironment } from '../../shared/tower-environment';
 import type {
     TowerSession,
@@ -242,6 +243,19 @@ if (new URLSearchParams(location.search).has('tactics')) {
     if(pylon) liveSession.actors.find(a=>a.id==='sq-0')!.pos=pylon.tiles[0];
     liveSession.bossStrike={tiles:[liveSession.actors.find(a=>a.id==='sq-0')!.pos],round:liveSession.round,pct:14,kind:'marked-strike',label:'Spire Warden: Death Mark'};
 }
+// Squad strike fixtures (preview-only): ?soak marks a shared circle on the
+// player; ?channel starts the boss channelling with part of the bar dealt.
+if (previewParams.has('soak')) {
+    const me = liveSession.actors.find(a => a.id === 'sq-0')!;
+    const tiles = Array.from({ length: liveSession.map.width * liveSession.map.height }, (_, t) => t)
+        .filter(t => towerHexDistance(t, me.pos, liveSession.map.width) <= 2 && !liveSession.map.blockedTiles.includes(t));
+    liveSession.bossStrike = { tiles, round: liveSession.round, pct: 5, kind: 'soak', soakers: 3, center: me.pos, label: "Spire Warden's crushing mark" };
+}
+if (previewParams.has('channel')) {
+    const boss = liveSession.actors.find(a => a.id === liveSession.phaseState.bossId) ?? liveSession.actors.find(a => a.side === 'enemy')!;
+    liveSession.phaseState = { ...liveSession.phaseState, bossId: boss.id };
+    liveSession.bossStrike = { tiles: [boss.pos], round: liveSession.round, pct: 12, kind: 'channel', center: boss.pos, breakHp: 900, hpAtPrime: boss.hp + Math.max(0, boss.shield) + 340, label: `${boss.name}'s gathering storm` };
+}
 let current: TowerSession = live ? liveSession : session;
 let version = 0;
 
@@ -310,6 +324,16 @@ function applyAction(from: TowerSession, action: TowerActionInput): TowerSession
  *  closely enough to exercise the client renderer: an actor-anchored burst for
  *  offensive commands, a tile-anchored one for movement. */
 function harnessVfx(action: TowerActionInput, victimId?: string): TowerSession["vfx"] {
+    // ?plate=<key> previews a squad-strike / board-rule plate (squadSoak, ruleSwap, ...) on any command.
+    const plate = previewParams.get("plate");
+    if (plate && previewParams.has("area")) {
+        // &area=1: across a radius-2 circle, the way a soak or a storm release lands.
+        const pos = current.actors.find((a) => a.id === victimId)?.pos ?? 0;
+        const W = current.map.width;
+        const tiles = Array.from({ length: W * current.map.height }, (_, t) => t).filter((t) => towerHexDistance(t, pos, W) <= 2);
+        return [{ key: plate, anchor: "area", tiles }];
+    }
+    if (plate) return victimId ? [{ key: plate, target: victimId, anchor: "target" }] : [];
     if (action.type === "move" || action.type === "dash") {
         return [{ key: "move", anchor: "tile", tiles: [action.tile] }];
     }

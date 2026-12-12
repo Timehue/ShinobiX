@@ -10,6 +10,7 @@ import { hexDistance } from '../combat-core/grid.js';
 import { createStoryCombatBinding, validateCompletedStoryCombatSession } from '../story/_authoritative-story-combat.js';
 import { executeSoloPveAction, type SoloPveLock } from './_action-service.js';
 import { terminalizeLapsedSoloPveSession } from './_abandon.js';
+import { GROUP_PLAYER_BODY_DAMAGE, GROUP_PLAYER_BODY_HP_SCALE } from './_group-combat.js';
 
 for (const entry of groupCombatCases) {
     test(`${entry.key}: sealed HP/stats reach the grid unchanged, with independent actors and no Tower floor scaling`, async () => {
@@ -22,7 +23,17 @@ for (const entry of groupCombatCases) {
         const enemies = combat.battle.actors.filter(a => a.side === 'enemy');
         assert.ok(enemies.length >= 2);
         assert.equal(combat.formation.count, enemies.length);
-        assert.equal(enemies.reduce((n, a) => n + a.maxHp, 0), control.enemy.maxHp, 'the original sealed health budget is split exactly, not replaced by Tower stats');
+        // Owner ruling 2026-12-10: a player-body NPC (npcBodyLevel) fields a group
+        // whose pooled HP is the body's pool x GROUP_PLAYER_BODY_HP_SCALE (story
+        // squads use the lower `story` scale), still split exactly by weight.
+        const playerBody = Number.isFinite(Number(control.enemy.character.npcBodyLevel));
+        const hpScale = entry.key.startsWith('story-ai-') ? GROUP_PLAYER_BODY_HP_SCALE.story : GROUP_PLAYER_BODY_HP_SCALE.value;
+        const groupHp = playerBody ? Math.max(1, Math.floor(control.enemy.maxHp * hpScale)) : control.enemy.maxHp;
+        assert.equal(enemies.reduce((n, a) => n + a.maxHp, 0), groupHp, 'the sealed health budget is split exactly, not replaced by Tower stats');
+        if (playerBody) {
+            const dmg = enemies.reduce((n, a) => n + Number(a.character.towerDmgScale), 0);
+            assert.ok(Math.abs(dmg - GROUP_PLAYER_BODY_DAMAGE.value) < 1e-9, `members share one player's damage by weight (sum ${dmg})`);
+        }
         assert.deepEqual(combat.battle.actors[0].character, control.player.character, 'player stats/loadout stay sealed by Solo-PvE');
         assert.equal(combat.battle.actors[0].maxHp, control.player.maxHp);
         assert.equal(combat.battle.actors[0].hp, control.player.hp);
@@ -35,7 +46,28 @@ for (const entry of groupCombatCases) {
             assert.ok(enemy.maxHp > 0 && enemy.maxChakra >= 250 && enemy.maxStamina >= 250);
             assert.ok(Object.values(enemy.character.stats as Record<string, number>).every(Number.isFinite));
             assert.ok(existsSync(resolve('shinobij.client/public', String(enemy.character.avatarImage).slice(1))));
-            assert.equal((enemy.character.jutsu as unknown[]).length, 3);
+            const kit = (enemy.character.jutsu as Array<{ id: string }>).map(j => j.id);
+            if (playerBody) {
+                // Own authored 3-move kit first, then the body fill's attacks,
+                // then the soldier's own catalog attacks (2026-12-10: a squad
+                // member is a fighter, so its fill is attacks only), deduplicated
+                // and capped at the 14-slot loadout.
+                // Members carry a clone of the group body's character, fill list included.
+                const fill = enemy.character.npcFillJutsuIds as string[];
+                assert.ok(Array.isArray(fill) && fill.length > 0, 'the body fill list is carried');
+                assert.equal(new Set(kit).size, kit.length, 'no duplicated jutsu');
+                assert.ok(kit.length >= 3 && kit.length <= 14, `kit size ${kit.length}`);
+                const extra = (enemy.character.jutsu as Array<{ id: string; effectPower?: number }>).slice(3);
+                assert.ok(extra.every(j => Number(j.effectPower) > 0), 'everything after the authored kit is an attack');
+                const bodyAttacks = (control.enemy.character.jutsu as Array<{ id: string; effectPower?: number }>)
+                    .filter(j => fill.includes(j.id) && Number(j.effectPower) > 0).map(j => j.id);
+                assert.ok(bodyAttacks.every(id => kit.includes(id)) || kit.length === 14, 'the body fill attacks are carried');
+                const mastery = Math.max(0, ...((control.enemy.character.jutsuMastery ?? []) as Array<{ level?: number }>).map(m => Number(m.level) || 0));
+                assert.ok((enemy.character.jutsuMastery as Array<{ level: number }>).every(m => m.level === mastery), 'members carry the body mastery');
+                assert.deepEqual(enemy.character.stats, control.enemy.character.stats, 'player-body members keep the body stats unsplit');
+            } else {
+                assert.equal(kit.length, 3);
+            }
             assert.notEqual(enemy.cooldowns, enemies.find(a => a.id !== enemy.id)!.cooldowns);
             assert.notEqual(enemy.character.stats, enemies.find(a => a.id !== enemy.id)!.character.stats);
         }
@@ -70,7 +102,10 @@ for (const entry of groupCombatCases) {
             if (index > 0) current = applySoloPveAction(current, { type: 'huntAction', action: { type: 'wait' } }).session;
             // Controlled last-hit fixture: normal Reflect damage still applies;
             // an artificial 10,000-power hit would kill the tester by reflection.
-            current.huntCombat!.battle.actors.find(a => a.id === enemy.id)!.hp = 1;
+            // Player-body members can raise an item/jutsu shield on their own
+            // turn; clear it too so the controlled last hit stays a last hit.
+            const target = current.huntCombat!.battle.actors.find(a => a.id === enemy.id)!;
+            target.hp = 1; target.shield = 0;
             const result = applySoloPveAction(current, { type: 'huntAction', action: { type: 'jutsu', jutsuId: groupFinisher.id, targetId: enemy.id } });
             assert.equal(result.applied, true, result.reason ?? 'cast accepted'); current = result.session;
             assert.equal(current.huntCombat!.battle.actors.find(a => a.id === enemy.id)!.hp, 0);

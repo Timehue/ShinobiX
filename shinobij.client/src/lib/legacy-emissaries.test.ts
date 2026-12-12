@@ -1,12 +1,3 @@
-/*
- * rollEmissarySpawn — two spawn modes since the 2026-07 balance pass:
- *   • post-acceptance (category resolved): the trial-giver stands in ONE fixed
- *     sector for the 6h window (the Legacy panel hint points there, so the
- *     placement must be deterministic and caller-independent).
- *   • pre-acceptance (no category): a roaming harbinger that occasionally
- *     crosses the sector the player is actually in — gated per (player, slug,
- *     sector, window) so it is met organically but never omnipresent.
- */
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { rollEmissarySpawn, emissaryForCategory, EMISSARY_DEFS, EMISSARY_MIN_LEVEL, EMISSARY_WANDERER_PREFIX } from "./legacy-emissaries";
@@ -35,13 +26,15 @@ function activeWindow(): { name: string; bucket: number } {
 }
 
 describe("rollEmissarySpawn", () => {
-    it('the Ojii window that blocked deployment keeps his complete loop off Gen’s resting place',()=>{
-        const spawn=rollEmissarySpawn('AuditNinja',85,null,82999,55);
-        assert.ok(spawn);assert.equal(spawn.def.slug,'mapless-ojii');assert.equal(spawn.sector,55);assert.equal(spawn.wanderer.level,81);
-        const home=nearestWalkableTile(55,spawn.wanderer.homeTile);
-        for(let at=0;at<60_000;at+=100){
-            const p=loiterPositionAt(spawn.wanderer.id,home,at,tile=>isWalkableTile(55,tile));
-            assert.ok(Math.max(Math.abs(p.col-10),Math.abs(p.row-5))>=1,`Ojii overlaps Gen at ${at}ms`);
+    it("keeps Ojii off Gen’s stop and his entire loop on walkable ground at his own post", () => {
+        assert.equal(rollEmissarySpawn("AuditNinja", 85, null, 82999, 55), null);
+        const spawn = rollEmissarySpawn("AuditNinja", 85, null, 82999, 25);
+        assert.ok(spawn);
+        assert.equal(spawn.def.slug, "mapless-ojii");
+        const home = nearestWalkableTile(25, spawn.wanderer.homeTile);
+        for (let at = 0; at < 60_000; at += 100) {
+            const p = loiterPositionAt(spawn.wanderer.id, home, at, tile => isWalkableTile(25, tile));
+            assert.ok(isWalkableTile(25, Math.round(p.col) + 12 * Math.round(p.row)));
         }
     });
     it("has exactly one trial-giver for every player-facing Legacy category", () => {
@@ -65,7 +58,7 @@ describe("rollEmissarySpawn", () => {
         assert.ok(a && b && c);
         assert.equal(a.sector, b.sector);
         assert.equal(a.sector, c.sector);
-        assert.ok(a.sector >= 1 && a.sector <= 59);
+        assert.ok(a.sector >= 1 && a.sector <= 64);
         assert.notEqual(a.sector, 54);
         assert.equal(a.def.slug, emissaryForCategory(CATEGORY)!.slug);
         assert.ok(a.wanderer.id.startsWith(EMISSARY_WANDERER_PREFIX));
@@ -82,7 +75,7 @@ describe("rollEmissarySpawn", () => {
         // Pre-acceptance: the roaming harbinger's presence in a sector is keyed by
         // (slug, sector, window) — not by who is looking.
         for (let b2 = bucket; b2 < bucket + 40; b2++) {
-            for (let sector = 1; sector <= 60; sector++) {
+            for (let sector = 1; sector <= 74; sector++) {
                 assert.deepEqual(
                     rollEmissarySpawn("aki", 60, null, b2, sector),
                     rollEmissarySpawn("zed", 99, null, b2, sector),
@@ -92,29 +85,24 @@ describe("rollEmissarySpawn", () => {
         }
     });
 
-    it("pre-acceptance: needs the current sector and only appears through the roam gate", () => {
-        const { name, bucket } = activeWindow();
-        // Without a current sector the roaming harbinger has nowhere to stand.
-        assert.equal(rollEmissarySpawn(name, 60, null, bucket), null);
-        assert.equal(rollEmissarySpawn(name, 60, null, bucket, 54), null);
-
-        let hits = 0;
-        const windows = 40;
-        for (let b = bucket; b < bucket + windows; b++) {
-            for (let sector = 1; sector <= 60; sector++) {
-                const spawn = rollEmissarySpawn(name, 60, null, b, sector);
-                if (!spawn) continue;
-                hits++;
-                assert.equal(spawn.sector, sector, "roamer stands in the sector being viewed");
-                // Deterministic: the same view rolls the same answer.
-                assert.deepEqual(rollEmissarySpawn(name, 60, null, b, sector), spawn);
+    it("assigns every teacher one consistent post during all their shifts", () => {
+        const posts = new Map<string, number>();
+        let shifts = 0;
+        for (let b = 9000; b < 9400; b++) {
+            const onDuty = rollEmissarySpawn("aki", 60, null, b);
+            if (onDuty) {
+                shifts++;
+                const slug = onDuty.def.slug;
+                assert.equal(posts.get(slug) ?? onDuty.sector, onDuty.sector);
+                posts.set(slug, onDuty.sector);
+                assert.notEqual(onDuty.sector, 54);
+            }
+            for (let sector = 1; sector <= 74; sector++) {
+                assert.deepEqual(rollEmissarySpawn("aki", 60, null, b, sector), onDuty?.sector === sector ? onDuty : null);
             }
         }
-        // ~55% active windows × ~12% of sectors ≈ 6–7% of sector-views. Loose
-        // deterministic bounds: present enough to be met, far from omnipresent.
-        const rate = hits / (windows * 60);
-        assert.ok(rate > 0.02, `roamer is actually encounterable (${rate.toFixed(3)})`);
-        assert.ok(rate < 0.15, `roamer is not wallpaper (${rate.toFixed(3)})`);
+        assert.ok(shifts > 170 && shifts < 265);
+        assert.equal(posts.size, EMISSARY_DEFS.length);
     });
 });
 

@@ -171,7 +171,7 @@ html[data-vp="lg"] .arena-fullscreen.mission-arena-fight .combat-layout {
         color: #fff;
         background: var(--danger, #dc2626);
         border-radius: 999px;
-        font: 700 10px/1 Inter, sans-serif;
+        font: 700 10px/1 "Source Sans 3", sans-serif;
     }
 
     html[data-vp] body > .arena-fullscreen.pvp-battle-layout.mission-arena-fight .shinobi-command-bar {

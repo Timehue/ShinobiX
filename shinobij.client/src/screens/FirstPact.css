@@ -7,7 +7,7 @@
     overflow: hidden;
     color: #f8f1df;
     background: #030711;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 
 .fp-world { position: absolute; inset: 0; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; }

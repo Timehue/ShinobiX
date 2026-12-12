@@ -5,7 +5,7 @@ const land = '/sector-map/east-ring-road/';
 export const eastRingRoad: DistrictPainting = {
     sector: 51,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=31a0f8bb',
+    ground: land + 'ground.avif?v=7feeb809',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'ring-watchtower.avif?v=af89eac7', x: 9.74, y: 0.65, width: 3.0574, height: 3.689,
@@ -16,19 +16,19 @@ export const eastRingRoad: DistrictPainting = {
     borders: [
         {neighbor: 44, neighborOffset: [20, 4],
             slices: [
-                {source: land + 'crossing-44-1.avif?v=c90866e9', rect: [9, -3, 16, 16], gutter: 4},
+                {source: land + 'crossing-44-1.avif?v=5d9964b7', rect: [9, -3, 16, 16], gutter: 4},
             ],
         },
         {neighbor: 46, neighborOffset: [-36, -36],
             slices: [
-                {source: land + 'from-46.avif?v=fcbd9860', rect: [-31, -37, 38, 13], gutter: 4},
-                {source: land + 'toward-46.avif?v=ea523921', rect: [-31, -24, 38, 36], gutter: 4},
+                {source: land + 'from-46.avif?v=68e06f0c', rect: [-31, -37, 38, 13], gutter: 4},
+                {source: land + 'toward-46.avif?v=dc7122c4', rect: [-31, -24, 38, 36], gutter: 4},
             ],
         },
         {neighbor: 49, neighborOffset: [-16, 32],
             slices: [
-                {source: land + 'from-49.avif?v=4f0c9eb6', rect: [-18, 5, 29, 9], gutter: 4},
-                {source: land + 'toward-49.avif?v=a7112018', rect: [-18, 14, 29, 25], gutter: 4},
+                {source: land + 'from-49.avif?v=03f140b0', rect: [-18, 5, 29, 9], gutter: 4},
+                {source: land + 'toward-49.avif?v=5b81e4ac', rect: [-18, 14, 29, 25], gutter: 4},
             ],
         },
     ],

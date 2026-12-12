@@ -1,14 +1,15 @@
 import { LandingImage } from './LandingImage';
+import { InkLettering } from '../../components/InkLettering';
 import { useEffect, useRef, useState } from "react";
 
 type GameplayScreenshot = { id: string; src: string; label: string; alt: string; width: number; height: number };
 
 const SCENES = [
-    { id: "combat", src: "/landing/combat.webp?v=11d2cfdf0f", label: "Jutsu combat", title: "Turn-Based Jutsu Combat", description: "Fights take place on a hex grid. Each jutsu costs action points and has a cooldown, so positioning and planning matter.", alt: "Actual tactical battle gameplay with a hex battlefield, shinobi opponents, and jutsu actions", width: 2200, height: 1013 },
-    { id: "cards", src: "/landing/cards.webp", label: "Card battles", title: "Card Battles", description: "Collect cards and build your own deck, then battle other players in the Card Hall.", alt: "Actual Card Hall card battle with a volcanic battlefield and a hand of illustrated cards", width: 2200, height: 1238 },
-    { id: "pet-arena", src: "/landing/pet-arena.webp", label: "Pet Arena", title: "Pet Battles", description: "Build a team of pets and battle other players' teams in the Pet Arena.", alt: "Actual pet arena gameplay showing two teams of companions in a forest colosseum", width: 2200, height: 983 },
-    { id: "story", src: "/landing/story.webp", label: "Story", title: "Story Chapters", description: "Each village has its own illustrated story, and your choices change what happens in later chapters.", alt: "Actual story gameplay showing the epilogue What Came Back and its narration", width: 1366, height: 768 },
-    { id: "mobile-combat", src: "/landing/mobile-combat.webp?v=11d2cfdf0f", label: "On mobile", title: "Play on Your Phone", description: "Play the full game in your phone's browser, with controls made for touch screens.", alt: "Actual mobile tactical battle screenshot with jutsu cards and touch controls", width: 1080, height: 2340 },
+    { id: "combat", src: "/landing/combat.webp?v=11d2cfdf0f", label: "Jutsu combat", title: "Turn-based jutsu combat", description: "Fights take place on a hex grid. Each jutsu costs action points and has a cooldown, so positioning and planning matter.", alt: "Actual tactical battle gameplay with a hex battlefield, shinobi opponents, and jutsu actions", width: 2200, height: 1013 },
+    { id: "cards", src: "/landing/cards.webp", label: "Card battles", title: "Card battles", description: "Collect cards and build your own deck, then battle other players in the Card Hall.", alt: "Actual Card Hall card battle with a volcanic battlefield and a hand of illustrated cards", width: 2200, height: 1238 },
+    { id: "pet-arena", src: "/landing/pet-arena.webp", label: "Pet Arena", title: "Pet battles", description: "Build a team of pets and battle other players' teams in the Pet Arena.", alt: "Actual pet arena gameplay showing two teams of companions in a forest colosseum", width: 2200, height: 983 },
+    { id: "story", src: "/landing/story.webp", label: "Story", title: "Story chapters", description: "Each village has its own illustrated story, and your choices change what happens in later chapters.", alt: "Actual story gameplay showing the epilogue What Came Back and its narration", width: 1366, height: 768 },
+    { id: "mobile-combat", src: "/landing/mobile-combat.webp?v=11d2cfdf0f", label: "On mobile", title: "Play on your phone", description: "Play the full game in your phone's browser, with controls made for touch screens.", alt: "Actual mobile tactical battle screenshot with jutsu cards and touch controls", width: 1080, height: 2340 },
 ] as const;
 
 const MOBILE_SCENES: readonly GameplayScreenshot[] = [
@@ -46,7 +47,7 @@ export function GameplayGallery() {
 
     return (
         <section className="landing-gameplay landing-band" id="landing-gameplay" aria-labelledby="landing-gameplay-title" tabIndex={-1}>
-            <div className="landing-section-head" data-landing-reveal><h2 id="landing-gameplay-title" className="landing-section-title">See the Game in Action</h2></div>
+            <div className="landing-section-head" data-landing-reveal><h2 id="landing-gameplay-title" className="landing-section-title"><InkLettering text="See the game in action" /></h2></div>
             <div className="landing-gallery-tabs" role="tablist" aria-label="Gameplay scenes">
                 {SCENES.map((item, index) => <button key={item.id} type="button" role="tab" id={`scene-tab-${item.id}`} aria-controls="landing-gallery-panel" aria-selected={index === active} tabIndex={index === active ? 0 : -1} onClick={() => setActive(index)} onKeyDown={(event) => {
                     const next = event.key === 'ArrowRight' ? (index + 1) % SCENES.length : event.key === 'ArrowLeft' ? (index + SCENES.length - 1) % SCENES.length : event.key === 'Home' ? 0 : event.key === 'End' ? SCENES.length - 1 : null;

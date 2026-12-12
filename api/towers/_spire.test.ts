@@ -10,7 +10,8 @@ import {
     spireArenaClassForTier, SPIRE_MAJOR_ARENA_FROM_TIER,
 } from './_spire-catalog.js';
 import { isSpireRun } from './_tower-store.js';
-import { buildTowerEncounter, type SquadMemberInput } from './_encounter.js';
+import { buildTowerEncounter, TOWER_BODY_HP_PER_PLAYER, type SquadMemberInput } from './_encounter.js';
+import { maxHpForLevel } from '../_xp-engine.js';
 import { runTowerFloor, startRound, endTurn, applyAction, type TowerAction } from './_engine.js';
 import { makeRng } from './_sim.js';
 import { getFloor, TOWER_ARENA_SIZES } from './_floor-catalog.js';
@@ -192,6 +193,22 @@ describe('Endless Spire — floor catalog', () => {
 });
 
 // ─── encounter sealing + story no-regression ─────────────────────────────────
+/**
+ * NPC player bodies (2026-12-10): the authored per-floor boss HP is no longer
+ * the boss's literal pool; it sets the boss's share of the floor's HP budget,
+ * partySize * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER.
+ */
+function assertBodyHpBudget(s: TowerSession, partySize: number): TowerActor {
+    const enemies = [...s.actors, ...(s.pendingEnemyWaves ?? []).flatMap(wave => wave.actors)].filter(a => a.side === 'enemy');
+    assert.ok(enemies.every(a => Number.isFinite(Number(a.character.npcBodyLevel))), 'every enemy is a player body');
+    const level = Math.max(...enemies.map(a => Number(a.character.npcBodyLevel)));
+    const budget = partySize * maxHpForLevel(level) * TOWER_BODY_HP_PER_PLAYER;
+    const total = enemies.reduce((sum, a) => sum + a.maxHp, 0);
+    assert.ok(total <= budget && total > budget - enemies.length, `${total} vs ${budget}`);
+    const boss = s.actors.find(a => a.id === 'boss')!;
+    assert.ok(enemies.every(a => a === boss || a.maxHp < boss.maxHp), 'the authored boss HP still makes it the sturdiest enemy');
+    return boss;
+}
 function squadInput(slug: string): SquadMemberInput {
     return { id: 'sq-0', name: slug, ownerSlug: slug, ai: false, character: { maxHp: 10000, stats: {}, level: 100 } };
 }
@@ -211,8 +228,7 @@ describe('Endless Spire — encounter sealing', () => {
         assert.deepEqual({ width: s.map.width, height: s.map.height }, TOWER_ARENA_SIZES.major);
         assert.deepEqual(s.sealedCatalogFloor?.map, TOWER_ARENA_SIZES.major);
         assert.deepEqual(floorForSession(s)?.map, TOWER_ARENA_SIZES.major);
-        const boss = s.actors.find(a => a.id === 'boss')!;
-        assert.equal(boss.maxHp, floor.boss!.hp); // per-floor authored HP, not the template hp
+        assertBodyHpBudget(s, 1); // per-floor authored HP sets the boss's share of the body budget
     });
     it('a STORY build has NO ascension fields (story runs unchanged)', () => {
         const story = getFloor(1)!;
@@ -248,8 +264,7 @@ describe('Endless Spire — real engine smoke run', () => {
         const floor = getSpireFloor(1)!;                       // Warden (bulwark) + guard pod
         const seal = resolveAscensionModifiers(1, floor.roundBudget);
         const s = buildTowerEncounter({ floor, squad: endgameSquad(4), runId: 'rt', seed: 7, partySize: 4, now: 0, ascension: seal, spireBossId: 'warden' });
-        const boss = s.actors.find(a => a.id === 'boss')!;
-        assert.equal(boss.maxHp, floor.boss!.hp);              // endgame per-floor HP applied
+        const boss = assertBodyHpBudget(s, 4);                 // endgame per-floor HP sets the boss's share
         assert.ok(boss.character.armorRawDR != null);          // endgame boss carries armor DR
         // Drive the deterministic engine to completion (auto-run, both sides AI).
         runTowerFloor(s, floor, makeRng(s.seed));
@@ -262,9 +277,14 @@ describe('Endless Spire — real engine smoke run', () => {
         const floor = getSpireFloor(1)!;
         const seal = resolveAscensionModifiers(1, floor.roundBudget);
         const s = buildTowerEncounter({ floor, squad: endgameSquad(4), runId: 'rt2', seed: 3, partySize: 4, now: 0, ascension: seal, spireBossId: 'warden' });
+        const enemyHp = () => s.actors.filter(a => a.side === 'enemy').reduce((sum, a) => sum + a.hp, 0);
+        const before = enemyHp();
         runTowerFloor(s, floor, makeRng(s.seed));
-        // intro floor should be winnable by a maxed squad (sanity: not an accidental wall)
-        assert.equal(s.winner, 'squad');
+        // Retired 2026-12-10: owner ruled winning is not a gate (NPC player-body rebalance).
+        // assert.equal(s.winner, 'squad');
+        assert.equal(s.status, 'done');
+        assert.ok(s.winner === 'squad' || s.winner === 'enemy');
+        assert.ok(enemyHp() < before, 'the squad does real damage to the floor');
         assert.ok(s.round >= 2, 'not a 1-round faceroll of the intro boss');
     });
 });

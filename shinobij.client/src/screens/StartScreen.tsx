@@ -5,7 +5,7 @@ import { villages } from "../data/sectors";
 import { GameIcon } from "../components/icons/GameIcon";
 import { IphoneInstallGuide } from "../components/IphoneInstallGuide";
 import { GameplayGallery } from "./start/GameplayGallery";
-import { LandingAtmosphere } from "./start/LandingAtmosphere";
+import { InkLettering } from "../components/InkLettering";
 import { useLandingReveals } from "./start/useLandingReveals";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { LEGAL_PAGE_LINKS, legalPageForPath, type LegalPageSlug } from "../data/legal";
@@ -48,15 +48,15 @@ export const APP_NAME = "Shinobi Journey";
 
 function BrandLockup({ variant = "nav" }: { variant?: BrandLockupVariant }) {
     const hero = variant === "hero";
-    // Both assets contain the complete emblem; the former wide asset cut off
+    // Both assets contain the complete ink-and-gold lockup; the former wide asset cut off
     // its top and bottom. Small placements use a separate, lighter export.
-    const src = hero ? "/landing/logo-complete.webp?v=2" : "/landing/logo-small.webp";
+    const src = hero ? "/landing/logo-complete.webp?v=20261211-regrade" : "/landing/logo-small.webp?v=20261211-regrade";
     return (
         <span className={`landing-logo landing-logo--${variant}`}>
             <img
                 className="landing-logo-art"
                 src={src}
-                srcSet={hero ? `/landing/logo-small.webp 360w, /landing/logo-medium.webp 640w, ${src} 1100w` : undefined}
+                srcSet={hero ? `/landing/logo-small.webp?v=20261211-regrade 360w, /landing/logo-medium.webp?v=20261211-regrade 640w, ${src} 1100w` : undefined}
                 sizes={hero ? '(max-width: 560px) 315px, (max-width: 800px) 410px, 500px' : undefined}
                 alt={APP_NAME}
                 width={hero ? 1100 : 360}
@@ -301,28 +301,28 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
                         <button type="button" className="landing-navlink" onClick={onOpenGuides}>Guides</button>
                         <button type="button" className="landing-navlink" onClick={onOpenLeaderboard}>Leaderboard</button>
                         <a className="landing-navlink" href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">Discord</a>
-                        <button type="button" className="landing-navlink landing-mobile-login" onClick={onOpenLogin}>Log in</button>
                     </nav>
                     <div className="landing-nav-actions">
-                        <button type="button" className="landing-navlink landing-desktop-login" onClick={onOpenLogin}>Log in</button>
-                        <button type="button" className="landing-cta landing-cta--primary landing-nav-play" {...playProps}>Play for Free</button>
+                        <button type="button" className="landing-cta landing-cta--ghost landing-desktop-login" onClick={onOpenLogin}>Log in</button>
+                        <button type="button" className="landing-cta landing-cta--primary landing-nav-play" {...playProps}>Play for free</button>
                         <button type="button" ref={menuButtonRef} className="landing-menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="landing-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? '✕' : <GameIcon name="menu" />}</button>
                     </div>
                 </div>
             </header>
 
             <section className="landing-hero" aria-label="Welcome to Shinobi Journey">
-                <LandingAtmosphere />
+                {/* Mist that drifts across the painted village, far and near. */}
+                <div className="landing-hero-fx" aria-hidden="true"><span /><span /></div>
                 <div className="landing-hero-inner">
                     <div className="landing-hero-copy">
                         <h1 className="landing-title"><BrandLockup variant="hero" /></h1>
-                        <p className="landing-hero-hook">Create a shinobi and fight for your village</p>
+                        <p className="landing-hero-hook"><InkLettering text="Create a shinobi and fight for your village" lines={["Create a shinobi and", "fight for your village"]} /></p>
                         <p className="landing-tagline">
                             Join one of {villages.length} rival villages, learn jutsu, and battle other players for control of the map. <strong>{APP_NAME}</strong> is a free role-playing game you play in your browser.
                         </p>
                         <div className="landing-hero-actions">
-                            <button type="button" className="landing-cta landing-cta--primary" data-testid="start-create" {...playProps}>Play for Free</button>
-                            <button type="button" className="landing-cta landing-cta--ghost" onClick={() => scrollTo('landing-gameplay')}>See Gameplay</button>
+                            <button type="button" className="landing-cta landing-cta--primary" data-testid="start-create" {...playProps}>Play for free</button>
+                            <button type="button" className="landing-cta landing-cta--ghost" onClick={() => scrollTo('landing-gameplay')}>See gameplay</button>
                         </div>
                         {!registrationOpen && <p className="landing-cta-note" role="status">{registrationMessage}</p>}
                         <div className="landing-install-row">
@@ -337,21 +337,21 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
 
             <section className="landing-features" id="landing-discover" aria-labelledby="landing-world-title" tabIndex={-1}>
                 <div className="landing-section-head" data-landing-reveal>
-                    <h2 id="landing-world-title" className="landing-section-title">Four Villages at War</h2>
+                    <h2 id="landing-world-title" className="landing-section-title"><InkLettering text="Four villages at war" /></h2>
                     <p className="landing-section-sub">Every mission, clan war and ranked fight you win helps your village take and hold territory on the world map.</p>
                 </div>
                 <div className="landing-feature-grid">
                     <button type="button" className="landing-feature-card landing-feature-card--world" data-landing-reveal="card" onClick={() => scrollTo('landing-story')}>
-                        <LandingImage src="/landing-hero-village-v2.webp" alt="A hidden mountain village connected by bridges and waterfalls" loading="lazy" width="1829" height="860" />
-                        <div className="landing-feature-text"><h3>Choose Your Village</h3><p>Take missions for your village and help it control territory on the world map.</p><span className="landing-text-link">Read the story</span></div>
+                        <LandingImage src="/landing/card-village.webp" alt="Ink painting: the timber gate of a walled village with four banners along its wall" loading="lazy" width="800" height="800" />
+                        <div className="landing-feature-text"><h3><InkLettering text="Choose your village" /></h3><p>Take missions for your village and help it control territory on the world map.</p><span className="landing-text-link">Read the story</span></div>
                     </button>
                     <button type="button" className="landing-feature-card" data-landing-reveal="card" onClick={() => scrollTo('landing-companions')}>
-                        <LandingImage src="/landing/companion.webp?v=2" alt="A shinobi and his fox companion beneath golden autumn leaves" loading="lazy" width="1024" height="1536" />
-                        <div className="landing-feature-text"><h3>Join a Clan</h3><p>Team up with other players in clan wars, and raise a pet that fights with you.</p><span className="landing-text-link">Meet the companions</span></div>
+                        <LandingImage src="/landing/card-clan.webp" alt="Ink painting: five shinobi of one clan gathered under a red war banner on a hillside" loading="lazy" width="800" height="800" />
+                        <div className="landing-feature-text"><h3><InkLettering text="Join a clan" /></h3><p>Team up with other players in clan wars, and raise a pet that fights with you.</p><span className="landing-text-link">Meet the companions</span></div>
                     </button>
                     <button type="button" className="landing-feature-card" data-landing-reveal="card" onClick={() => scrollTo('landing-gameplay')}>
-                        <LandingImage src="/landing-clanwar-v2.webp" alt="Shinobi gather beneath crimson banners overlooking a mountain fortress" loading="lazy" width="1448" height="1086" />
-                        <div className="landing-feature-text"><h3>Climb the Rankings</h3><p>Improve your jutsu, win ranked PvP matches, and get your name on the leaderboard.</p><span className="landing-text-link">See the battles</span></div>
+                        <LandingImage src="/landing/card-duel.webp" alt="Ink painting: two shinobi duel on the plank floor of an arena" loading="lazy" width="800" height="800" />
+                        <div className="landing-feature-text"><h3><InkLettering text="Climb the rankings" /></h3><p>Improve your jutsu, win ranked PvP matches, and get your name on the leaderboard.</p><span className="landing-text-link">See the battles</span></div>
                     </button>
                 </div>
             </section>
@@ -360,25 +360,25 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
 
             <section className="landing-clan landing-story" id="landing-story" aria-labelledby="landing-story-title" tabIndex={-1}>
                 <div className="landing-clan-inner">
-                    <div className="landing-clan-copy" data-landing-reveal><h2 id="landing-story-title" className="landing-section-title">A Story for Each Village</h2><p>Each village has its own story, told in illustrated chapters. The choices you make change what happens later.</p><button type="button" className="landing-text-link" onClick={onOpenGuides}>Read the starter guide</button></div>
+                    <div className="landing-clan-copy" data-landing-reveal><h2 id="landing-story-title" className="landing-section-title"><InkLettering text="A story for each village" /></h2><p>Each village has its own story, told in illustrated chapters. The choices you make change what happens later.</p><button type="button" className="landing-text-link" onClick={onOpenGuides}>Read the starter guide</button></div>
                     <figure className="landing-clan-media" data-landing-reveal><LandingImage src="/landing/story.webp" alt="Actual gameplay: the What Came Back epilogue in a snow-dusted village" loading="lazy" width="1366" height="768" /><figcaption>In-game capture from the What Came Back epilogue.</figcaption></figure>
                 </div>
             </section>
 
             <section className="landing-clan landing-clan--reverse" id="landing-companions" aria-labelledby="landing-companion-title" tabIndex={-1}>
                 <div className="landing-clan-inner">
-                    <div className="landing-companion-art" data-landing-reveal><LandingImage src="/landing/companion.webp?v=2" alt="A fox companion leans into a shinobi's hand in the golden light of a mountain village" loading="lazy" width="1024" height="1536" /></div>
-                    <div className="landing-clan-copy" data-landing-reveal><h2 id="landing-companion-title" className="landing-section-title">Raise a Pet Companion</h2><p>Train your pet, send it on expeditions, and battle other players' pets in the arena.</p><div className="landing-companion-traits"><span><GameIcon name="map" />Expeditions</span><span><GameIcon name="paw" />Training</span><span><GameIcon name="sword" />Pet arena</span><span><GameIcon name="medal" />Ranked ladder</span></div><button type="button" className="landing-text-link" onClick={onOpenGuides}>Open the guides</button></div>
+                    <div className="landing-companion-art" data-landing-reveal><LandingImage src="/landing/companion-ink.webp" alt="Ink painting: a kneeling shinobi ties a message to a fox companion's collar" loading="lazy" width="800" height="1200" /></div>
+                    <div className="landing-clan-copy" data-landing-reveal><h2 id="landing-companion-title" className="landing-section-title"><InkLettering text="Raise a pet companion" /></h2><p>Train your pet, send it on expeditions, and battle other players' pets in the arena.</p><div className="landing-companion-traits"><span><GameIcon name="map" />Expeditions</span><span><GameIcon name="paw" />Training</span><span><GameIcon name="sword" />Pet arena</span><span><GameIcon name="medal" />Ranked ladder</span></div><button type="button" className="landing-text-link" onClick={onOpenGuides}>Open the guides</button></div>
                 </div>
             </section>
 
             <section className="landing-begin" aria-labelledby="landing-begin-title">
-                <div className="landing-begin-inner" data-landing-reveal><h2 id="landing-begin-title" className="landing-section-title">Start Playing for Free</h2><p>Create your shinobi, pick a village, and play your first mission.</p><button type="button" className="landing-cta landing-cta--primary" {...playProps}>Play for Free</button><p className="landing-cta-note" role={!registrationOpen ? 'status' : undefined}>{registrationOpen ? 'Runs on desktop and phone.' : registrationMessage}</p></div>
+                <div className="landing-begin-inner" data-landing-reveal><h2 id="landing-begin-title" className="landing-section-title"><InkLettering text="Start playing for free" /></h2><p>Create your shinobi, pick a village, and play your first mission.</p><button type="button" className="landing-cta landing-cta--primary" {...playProps}>Play for free</button><p className="landing-cta-note" role={!registrationOpen ? 'status' : undefined}>{registrationOpen ? 'Runs on desktop and phone.' : registrationMessage}</p></div>
             </section>
 
             <footer className="landing-footer">
-                <div className="landing-community"><div><h2>Join the Community on Discord</h2></div><a className="landing-cta landing-cta--ghost" href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">Join the Discord</a></div>
-                <div className="landing-footer-inner"><div className="landing-footer-brand"><BrandLockup variant="footer" /><p>A free browser-based shinobi RPG.</p></div><nav className="landing-footer-links" aria-label="Footer navigation"><button type="button" {...playProps}>Play for Free</button><button type="button" onClick={onOpenGuides}>Guides</button><button type="button" onClick={onOpenLeaderboard}>Leaderboard</button><button type="button" onClick={onOpenLogin}>Log in</button></nav></div>
+                <div className="landing-community"><div><h2><InkLettering text="Join the community on Discord" /></h2></div><a className="landing-cta landing-cta--ghost" href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">Join the Discord</a></div>
+                <div className="landing-footer-inner"><div className="landing-footer-brand"><BrandLockup variant="footer" /><p>A free browser-based shinobi RPG.</p></div><nav className="landing-footer-links" aria-label="Footer navigation"><button type="button" {...playProps}>Play for free</button><button type="button" onClick={onOpenGuides}>Guides</button><button type="button" onClick={onOpenLeaderboard}>Leaderboard</button><button type="button" onClick={onOpenLogin}>Log in</button></nav></div>
                 <div className="landing-footer-legal"><p>© {year} Shinobi Journey.</p><nav className="landing-footer-policy-links" aria-label="Legal and player policies">{LEGAL_PAGE_LINKS.map((link) => <a key={link.slug} href={`/${link.slug}`}>{link.label}</a>)}</nav></div>
             </footer>
         </div>

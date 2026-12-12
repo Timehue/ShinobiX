@@ -144,6 +144,19 @@ export function validateFloor(floor: TowerFloor): string[] {
         if (st.firstRound != null && (!Number.isInteger(st.firstRound) || st.firstRound < 1)) errs.push(`${where}: boss.strike.firstRound must be a positive integer`);
         if (st.firstRound != null && st.firstRound > floor.roundBudget) errs.push(`${where}: boss.strike.firstRound exceeds roundBudget`);
     }
+    const dmgScale = floor.boss?.damageScale;
+    if (dmgScale != null && (typeof dmgScale !== 'number' || !(dmgScale >= 0.5 && dmgScale <= 3))) errs.push(`${where}: boss.damageScale out of [0.5,3]`);
+    const hpScale = floor.boss?.hpScale;
+    if (hpScale != null && (typeof hpScale !== 'number' || !(hpScale >= 0.25 && hpScale <= 4))) errs.push(`${where}: boss.hpScale out of [0.25,4]`);
+    for (const [i, st] of (floor.boss?.squadStrikes ?? []).entries()) {
+        const at = `${where}: boss.squadStrikes[${i}]`;
+        if (!STRIKE_KIND_SET.has(st.kind)) errs.push(`${at}.kind "${st.kind}" is not a known strike`);
+        if (st.pct != null && (typeof st.pct !== 'number' || st.pct <= 0 || st.pct > 100)) errs.push(`${at}.pct out of (0,100]`);
+        if (st.radius != null && (!Number.isInteger(st.radius) || st.radius < 0 || st.radius > 2)) errs.push(`${at}.radius out of [0,2]`);
+        if (st.soakers != null && (!Number.isInteger(st.soakers) || st.soakers < 2 || st.soakers > 4)) errs.push(`${at}.soakers out of [2,4]`);
+        if (st.breakPct != null && (typeof st.breakPct !== 'number' || st.breakPct <= 0 || st.breakPct > 25)) errs.push(`${at}.breakPct out of (0,25]`);
+        if (i === 0 && st.everyRounds != null && (!Number.isInteger(st.everyRounds) || st.everyRounds < 2)) errs.push(`${at}.everyRounds must be an integer ≥2`);
+    }
     if (floor.boss?.phasePillars != null && (!Number.isInteger(floor.boss.phasePillars) || floor.boss.phasePillars < 1 || floor.boss.phasePillars > 3)) {
         errs.push(`${where}: boss.phasePillars must be an integer in [1,3]`);
     }

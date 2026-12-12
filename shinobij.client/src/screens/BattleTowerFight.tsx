@@ -34,6 +34,7 @@ import {
 } from "../lib/tower-grid";
 import { safeCombatVfxSpec, combatVfxAnchorKey, dedupeCombatVfx, type CombatVfxSpec } from "../lib/combat-vfx";
 import { combatVfxAssetFor } from "../lib/combat-vfx-assets";
+import { TOWER_RULE_VFX } from "../lib/tower-rule-vfx";
 import { prefersLiteCombatFx } from "../lib/device-tier";
 import { findBattlefieldActor, playBattlefieldReaction } from "../lib/battlefield-reactions";
 import { ARENA_IMPACT_LAG_MS, combatHitLabel, diffCombatVitals, reactionDirection, reactionForHit } from "../lib/combat-presentation";
@@ -137,7 +138,7 @@ function supportsAlly(j: JutsuLike | null | undefined): boolean {
 }
 /** A VFX plate in flight on the board. `target` is the anchoring actor's id
  *  (absent for a purely tile-anchored plate). */
-type TowerCombatVfx = { id: string; target?: string; spec: CombatVfxSpec; bossBurst?: NonNullable<TowerSession["vfx"]>[number]["bossBurst"] };
+type TowerCombatVfx = { id: string; target?: string; spec: CombatVfxSpec; art?: string; bossBurst?: NonNullable<TowerSession["vfx"]>[number]["bossBurst"] };
 type TowerImpactFloater = { id: string; tile: number; label: string; kind: "damage" | "heal" | "shield" | "status" };
 type TowerActionForecast = {
     title: string;
@@ -749,12 +750,15 @@ export function BattleTowerFight({
         const mapped = plates.map((plate, i) => ({
             id: `${plate.target ?? "tile"}-vfx-${seq}-${i}`,
             target: plate.target,
+            art: plate.key,
             bossBurst: plate.bossBurst,
             spec: safeCombatVfxSpec({
                 key: plate.key,
                 target: plate.anchor,
                 persistent: plate.persistent,
                 tiles: plate.tiles,
+                // A rule plate is read, not just felt: hold it like a 60 AP plate.
+                ...(TOWER_RULE_VFX[plate.key] ? { durationMs: 1100 } : {}),
                 ...(liteFx ? { maxParticles: 4 } : {}),
             }),
         }));
@@ -786,7 +790,9 @@ export function BattleTowerFight({
             return <TowerBossBurst key={fx.id} element={fx.bossBurst.element} source={tileCenter(fx.bossBurst.sourceTile)}
                 footprint={footprint.map(tileCenter)} targets={fx.bossBurst.impactTiles.map(tileCenter)} lite={liteFx} />;
         }
-        const tiles = fx.spec.persistent ? footprint : footprint.slice(0, liteFx ? 7 : 14);
+        // A rule plate (soak circle, storm release) is one painting stretched over its whole area.
+        const rule = TOWER_RULE_VFX[fx.art ?? ""];
+        const tiles = fx.spec.persistent || rule ? footprint : footprint.slice(0, liteFx ? 7 : 14);
         const anchored = session.actors.find(a => a.id === fx.target);
         const centers = tiles.length
             ? tiles.map(tileCenter)
@@ -796,7 +802,10 @@ export function BattleTowerFight({
         if (!centers.length) return null;
         const avg = centers.reduce((acc, c) => ({ x: acc.x + c.x, y: acc.y + c.y }), { x: 0, y: 0 });
         const center = { x: avg.x / centers.length, y: avg.y / centers.length };
-        const asset = combatVfxAssetFor(fx.spec.key);
+        const asset = rule ?? combatVfxAssetFor(fx.spec.key);
+        let burstScale = fx.spec.intensity === "finisher" ? 1.1 : fx.spec.intensity === "heavy" ? 1 : 0.92;
+        // Board units: the stylesheet sizes the box per screen, so it covers the same tiles on PC and phone.
+        if (rule && centers.length > 1) burstScale = Math.min(4, Math.max(burstScale, Math.max(...centers.map(c => Math.abs(c.x - center.x))) / 26));
         const baseClass = `pvp-combat-vfx pvp-vfx-${fx.spec.key} pvp-vfx-${fx.spec.intensity} pvp-vfx-has-asset pvp-vfx-plane-${asset.plane}${liteFx ? " pvp-vfx-lite" : ""}`;
         const styleFor = (point: { x: number; y: number }, scale = 1) => ({
             left: `${point.x}px`,
@@ -809,19 +818,21 @@ export function BattleTowerFight({
         } as React.CSSProperties);
         return (
             <div key={fx.id} className="pvp-combat-vfx-group" aria-hidden="true">
-                {centers.length > 1 && centers.map((point, idx) => (
+                {!rule && centers.length > 1 && centers.map((point, idx) => (
                     <span key={`${fx.id}-tile-${idx}`} className={`${baseClass} pvp-combat-vfx-tile`} style={styleFor(point, 0.72)}>
                         <i className="pvp-vfx-ring" />
                     </span>
                 ))}
-                <span className={`${baseClass} pvp-combat-vfx-burst`} style={styleFor(center, fx.spec.intensity === "finisher" ? 1.1 : fx.spec.intensity === "heavy" ? 1 : 0.92)}>
+                <span className={`${baseClass} pvp-combat-vfx-burst`} style={styleFor(center, burstScale)}>
                     <i className="pvp-vfx-art">
                         <img className={`pvp-vfx-asset pvp-vfx-asset-${asset.plane}`} src={asset.url} alt="" draggable={false} />
                     </i>
-                    <i className="pvp-vfx-ring" />
-                    <i className="pvp-vfx-core" />
-                    <i className="pvp-vfx-cut" />
-                    {!liteFx && <i className="pvp-vfx-sparks" />}
+                    {!rule && <>
+                        <i className="pvp-vfx-ring" />
+                        <i className="pvp-vfx-core" />
+                        <i className="pvp-vfx-cut" />
+                        {!liteFx && <i className="pvp-vfx-sparks" />}
+                    </>}
                 </span>
             </div>
         );
@@ -1364,10 +1375,26 @@ export function BattleTowerFight({
     // violet = the boss's telegraphed strike (detonates at THIS round's end)
     // ember  = the closing ring (the arena collapsing inward; client mirror of the server)
     // crimson = the remaining spire hazard telegraph (everything else in nextRoundHazardTiles)
+    // Squad strikes draw apart from the violet blast: a soak is ground to stand
+    // on together (amber rune), a channel is power gathering under the boss.
+    const liveStrike = session.bossStrike && session.bossStrike.round === session.round ? session.bossStrike : undefined;
+    const soakStrike = liveStrike?.kind === "soak" ? liveStrike : undefined;
+    const channelStrike = liveStrike?.kind === "channel" ? liveStrike : undefined;
     const strikeTiles = useMemo(() => {
         const st = session.bossStrike;
-        return new Set<number>(st && st.round === session.round ? st.tiles : []);
+        return new Set<number>(st && st.round === session.round && st.kind !== "soak" && st.kind !== "channel" ? st.tiles : []);
     }, [session.bossStrike, session.round]);
+    const soakTileList = soakStrike?.tiles ?? [];
+    const soakTileSet = new Set(soakTileList);
+    const channelBoss = channelStrike ? session.actors.find(a => a.id === session.phaseState.bossId && a.hp > 0) : undefined;
+    // The gathering power spreads one ring around the boss so it reads past the sprite.
+    const channelPos = channelBoss?.pos;
+    const channelTileList = useMemo(() => channelPos == null ? [] : [channelPos, ...towerNeighbors(channelPos, w, h)].filter(t => !session.map.blockedTiles.includes(t)), [channelPos, session.map.blockedTiles, w, h]);
+    const squadStrikeStatus = soakStrike
+        ? { title: soakStrike.label, detail: `${session.actors.filter(a => a.side === "squad" && a.hp > 0 && soakTileSet.has(a.pos)).length}/${soakStrike.soakers ?? 1} in the circle` }
+        : channelStrike && channelBoss
+            ? { title: channelStrike.label, detail: `Break it: ${Math.min(channelStrike.breakHp ?? 0, Math.max(0, (channelStrike.hpAtPrime ?? 0) - channelBoss.hp - Math.max(0, channelBoss.shield)))}/${channelStrike.breakHp ?? 0} damage or a Stun` }
+            : undefined;
     const ringTiles = useMemo(
         () => new Set<number>(towerClosingRingTiles(w, h, session.map.blockedTiles, session.map.closingRing, session.round)),
         [w, h, session.map.blockedTiles, session.map.closingRing, session.round],
@@ -2037,6 +2064,7 @@ export function BattleTowerFight({
                     <div className="tower-board-stage">
                         {nearbyPylon && session.status === "active" && <button type="button" className={`tower-disrupt-control${mode === "disrupt" ? " selected-action" : ""}`} aria-pressed={mode === "disrupt"} disabled={!myTurn || busy || session.actionsThisTurn >= 5 || session.activeAp < disruptAp} onClick={() => toggleMode("disrupt")} title="Interrupt the boss and expose it for two rounds.">Disrupt pylon <small>{disruptAp} AP</small></button>}
                         {session.bossStrike && session.towerTactics?.telegraph && <div className="tower-signature-warning" role="status" title={TOWER_SIGNATURES[session.towerTactics.telegraph.kind].counter} aria-label={`${session.bossStrike.label}. Round end. ${TOWER_SIGNATURES[session.towerTactics.telegraph.kind].counter}`}><strong>{session.bossStrike.label?.split(": ").slice(1).join(": ") || "Boss strike"}</strong><span> · Round end</span></div>}
+                        {squadStrikeStatus && <div className="tower-signature-warning" role="status"><strong>{squadStrikeStatus.title}</strong><span> · {squadStrikeStatus.detail}</span></div>}
                         {actionForecast && (
                             <aside className="tower-action-forecast" aria-label={`${actionForecast.title} targeting preview`}>
                                 <div className="tower-action-forecast-heading">
@@ -2159,6 +2187,8 @@ export function BattleTowerFight({
                                 <TowerTerrainZone tiles={strikeTileList} width={w} height={h} kind="strike" urgent
                                     label={(session.bossStrike?.label ?? "Boss strike") + ": erupts at round end"} />
                                 <TowerTerrainZone tiles={ringTileList} width={w} height={h} kind="collapse" urgent label="Collapsing arena: damage at round end" />
+                                <TowerTerrainZone tiles={soakTileList} width={w} height={h} kind="objective" urgent label={soakStrike?.label ?? ""} />
+                                <TowerTerrainZone tiles={channelTileList} width={w} height={h} kind="curse" urgent label={channelStrike?.label ?? ""} />
 
                                 {/* Aiming stays a precise outline above the physical artwork. */}
                                 {[{ tiles: instantGroundPreviewTiles, kind: "field" }, { tiles: aoeBurstTiles, kind: "burst" }].flatMap(preview => [...preview.tiles].map(tile => {
@@ -2730,6 +2760,7 @@ function featureLabel(feat: TowerFeature): string {
 }
 
 function towerEnemyIntent(actor: TowerActor, session: TowerSession): string {
+    if (session.bossStrike?.kind === "channel" && actor.id === session.phaseState.bossId) return `Channelling ${session.bossStrike.label}`;
     if (session.bossStrike && actor.id === session.phaseState.bossId) {
         return `${session.bossStrike.label} on ${session.bossStrike.tiles.length} marked tile${session.bossStrike.tiles.length === 1 ? "" : "s"}`;
     }

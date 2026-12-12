@@ -31,7 +31,7 @@
     overflow: clip;
     color: var(--sj-text-primary);
     background: #07090c;
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 
 
@@ -733,7 +733,7 @@
     flex: 1 1 250px;
     margin: 0;
     color: #aab7c2;
-    font: 500 .72rem/1.45 Inter, sans-serif;
+    font: 500 .72rem/1.45 "Source Sans 3", sans-serif;
 }
 
 .cvn-dialogue-footer .cvn-auto-status {

@@ -35,6 +35,8 @@ export interface CoastFigure {
     site: string;
     /** True for a quest's boss, waiting to be fought. */
     boss?: true;
+    /** More than one active line can be waiting for this person. */
+    questIds?: string[];
     /**
      * Where a keeper stands inside their site's ground-floor room, in tiles from
      * the room's top left corner: at the station they work, on its far side from
@@ -42,7 +44,7 @@ export interface CoastFigure {
      */
     room?: [x: number, y: number];
 }
-export interface CoastQuestMark { sector: number; site?: string }
+export interface CoastQuestMark { sector: number; site?: string; questIds: string[] }
 
 const GRID = 12;
 /** The middle of a site's front edge: where someone standing in its doorway would be. */
@@ -61,12 +63,12 @@ const pictured = (castId: string) => { const image = coastCastPortrait(castId); 
 const buildingOf =(stage: QuestLineStage | undefined) =>
     stage && (stage.kind === 'enter' || stage.kind === 'make' || stage.kind === 'deliver') ? coastSite(stage.buildingId) : undefined;
 
-/** Where a fight in this sector is met: its garrison, gate or hold when it has one, else the first place that is not a gathering site, a plot or a dock. */
-function fightSite(sector: number): CoastSiteRef | undefined {
+/** Expedition gates, trials, brokers and the Throne have their own actions.
+ * Match a field encounter to the work site on the same ground. */
+export function coastFightSite(sector: number): CoastSiteRef | undefined {
     const sites = coastSitesInSector(sector);
-    return sites.find(site => /garrison|fort|gate|hold|watch/.test(site.id))
-        ?? sites.find(site => !/harvest|mine|fish|plot|dock/.test(site.id))
-        ?? sites[0];
+    const post = sites.find(site => /-(checkpoint|fort)-/.test(site.id));
+    return post ?? sites.find(site => !/-(hideout|gate|trial|throne|hill|camp|slip|plot)-/.test(site.id)) ?? sites[0];
 }
 
 /**
@@ -113,28 +115,41 @@ export function coastQuestPresence(
         figures.push({ sector: site.sector, tile: doorway(site), label: `${member.name}, ${member.title}`, model: member.model, site: site.id, ...pictured(castId), ...(room ? { room } : {}) });
     }
 
+    const opponents = new Map<string, CoastFigure>();
     const marks: CoastQuestMark[] = [];
-    const mark = (sector: number, site?: string) => {
-        if (!coastLayout(sector) || marks.some(row => row.sector === sector && row.site === site)) return;
-        marks.push({ sector, ...(site ? { site } : {}) });
-    };
     for (const view of views) {
         const line = deps.catalogue.lines[view.id];
         const active = record.active[view.id];
         const stage = view.state === 'open' ? line.stages[0] : view.state === 'active' && active ? line.stages[active.stage] : undefined;
         if (!stage) continue;
+        const mark = (sector: number, site?: string) => {
+            if (!coastLayout(sector)) return;
+            const found = marks.find(row => row.sector === sector && row.site === site);
+            if (!found) marks.push({ sector, ...(site ? { site } : {}), questIds: [view.id] });
+            else if (!found.questIds.includes(view.id)) found.questIds.push(view.id);
+        };
         const building = buildingOf(stage);
         if (building) mark(building.sector, building.id);
         else if (stage.kind === 'speak' || stage.kind === 'reach') mark(stage.place.sector);
         else if (stage.kind === 'gather') for (const id of stage.siteIds) { const site = coastSite(id); if (site) mark(site.sector, site.id); }
         else if (stage.kind === 'drop' || stage.kind === 'boss') {
             const fight = deps.catalogue.fights[questStageFightId(stage, active?.choices)];
-            const site = fight ? fightSite(fight.sector) : undefined;
+            const site = fight ? coastFightSite(fight.sector) : undefined;
             if (!fight) continue;
             mark(fight.sector, site?.id);
             // The boss stands where the quest says it is fought, until it is beaten.
             const member = stage.kind === 'boss' ? coastCastMember(fight.castId) : undefined;
-            if (member && site) figures.push({ sector: fight.sector, tile: doorway(site), label: `${member.name}, ${member.title}`, model: member.model, site: site.id, boss: true, ...pictured(fight.castId) });
+            if (member && site) {
+                const key = fight.sector + "/" + fight.castId;
+                const existing = opponents.get(key);
+                if (existing) existing.questIds!.push(view.id);
+                else {
+                    const figure: CoastFigure = { sector: fight.sector, tile: doorway(site), label: member.name + ", " + member.title,
+                        model: member.model, site: site.id, boss: true, questIds: [view.id], ...pictured(fight.castId) };
+                    figures.push(figure);
+                    opponents.set(key, figure);
+                }
+            }
         }
     }
     return { figures, marks };

@@ -10,6 +10,13 @@ import { walkPath,isWalkableTile,sectorWalkMask } from './sector-walk-mask.js';
 import { sectorExits } from './sector-links.js';
 import {lifeActivityAt,lifeActivityAtPosition} from './sector-life-motion.js';
 
+test('passing the gate gives local directions and weather takes precedence', () => {
+    const opening = 5 * WORLD_HOUR_MS + 1_000;
+    const gate = (weather: string) => lifeActorsAt(9, opening, weather).filter(actor => actor.id.startsWith('crew:9:'));
+    assert.deepEqual(gate('clear').map(a => a.bark), ['Grove? Take the shrine road.', 'Those are Kuro’s tracks.']);
+    assert.deepEqual(gate('rain').map(a => a.bark), ['Watch your step.', 'Watch your step.']);
+});
+
 test('recurring people react to actual weather, night, prior meetings and completed local work',()=>{
     LIFE_TRAVELERS.forEach((traveler,index)=>{
         const route=travelerRoute(index),time=8*WORLD_HOUR_MS+150_000,slot=Math.floor(time/300_000),sector=route[(slot+index*2)%route.length];
@@ -75,14 +82,14 @@ test('regional road workers meet a real adjacent partner, wait for them, and ret
 
 test('Ashen Leaf scouts practise together on four grass cells and resume their actual road posts',()=>{
     const now=8*WORLD_HOUR_MS,crew=lifeActorsAt(9,now,'clear').filter(actor=>actor.id.startsWith('crew:'));
-    assert.deepEqual(crew.map(actor=>actor.restTile),[130,131]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[118,119]);
-    const masks=[130,131,118,119];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
+    assert.deepEqual(crew.map(actor=>actor.restTile),[106,107]);assert.deepEqual(LIFE_ROAD_CREWS[9].training,[118,119]);
+    const masks=[106,107,118,119];for(const tile of masks)assert.equal(sectorWalkMask(9)![Math.floor(tile/12)][tile%12],'.','practice stays off the public road and buildings');
     const motion=crew[0].motion!,training=crew[0].cyclePhases!.find(phase=>phase.activity==='Practising footwork')!.at;
     const start=motion.start+Math.ceil((now-motion.start)/motion.repeat!)*motion.repeat!;
     for(const offset of [3500,6500,9500,12500,15500,18500,21500]){
         const time=start+training+offset,p=crew.map(actor=>lifeActorPosition(9,actor,time));
         assert(Math.abs(p[0].row-p[1].row)<.001,'partners perform the same steps');
-        assert.equal(Math.abs(p[0].col-p[1].col),1);assert(p.every(point=>point.row>=9&&point.row<=10));
+        assert.equal(Math.abs(p[0].col-p[1].col),1);assert(p.every(point=>point.row>=8&&point.row<=9));
         for(let i=0;i<2;i++){
             assert.equal(lifeActivityAtPosition(crew[i],p[i],time).activity,'Practising footwork');
             assert.equal(lifeActivityAtPosition(crew[i],{col:10,row:5},time).activity,'Walking to the practice patch');
