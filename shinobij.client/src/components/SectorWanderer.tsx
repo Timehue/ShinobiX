@@ -478,7 +478,7 @@ export function SectorWanderer({
     const questMarker = markerFor?.(wanderer) ?? null;
 
     return inNpcLayer(npcLayer, (
-        <div className="sector-wanderer-overlay" ref={wrapRef} aria-hidden={routine ? undefined : true}>
+        <div className="sector-wanderer-overlay" ref={wrapRef}>
             {routine?.workTool&&<GroundWorkTool toolRef={workToolRef} tool={routine.workTool}/>}
             {tackle&&<svg ref={tackleRef} className="sector-fishing-tackle" viewBox="0 0 1200 1200" aria-hidden="true" data-water={tackle.water}>
                 <path d={tackle.rod} stroke="#34291c" strokeWidth="5"/><path d={tackle.rod} stroke="#b29b6d" strokeWidth="2.5"/>
