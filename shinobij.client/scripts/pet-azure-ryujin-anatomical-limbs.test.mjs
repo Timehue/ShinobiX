@@ -1,4 +1,4 @@
-import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import {repairAzureRyujinDeathPose} from './lib/pet-azure-death-pose.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

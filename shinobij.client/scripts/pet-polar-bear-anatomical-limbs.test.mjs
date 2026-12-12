@@ -10,7 +10,7 @@ import {repairReviewedPetSkull} from './repair-reviewed-pet-skull.mjs';
 import {repairPolarBearAnatomicalLimbs} from './lib/pet-polar-bear-anatomical-limbs.mjs';
 import {repairPolarBearAnatomicalCoordinatedActions} from './lib/pet-polar-bear-coordinated-actions.mjs';
 import {retargetFittedPetPerformances} from './lib/pet-retarget-fitted-performances.mjs';
-import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import {loadPetDeformationProbe,snapshotPetPose,petClipSampleTimes} from './lib/pet-deformation-probe.mjs';
 import {createIndependentFaceProbe} from '../src/pet-independent-face-probe.ts';
 import {createCharacterRig,readCharacterTake,finishCharacterTake} from './lib/pet-character-motion.mjs';

@@ -13,6 +13,7 @@ const outputRoot = resolve(clientRoot, ".tmp/pet-model-certification");
 await MeshoptDecoder.ready;
 const coreClips = new Set(["attack", "death", "gallop", "gallop_jump", "idle", "idle_2", "idle_hitreact1", "walk"]);
 const identityClips = new Set([...coreClips, "entrance", "cast", "guard", "rest", "victory"]);
+const TECHNIQUE_TAKES = new Set(["bite", "swipe", "slam", "roar", "blast", "rise"]);
 // These approved silhouettes intentionally do not assign visible geometry to
 // the generic tail chain. Solar Stag still has a complete short tail, but its
 // source rig weights that small tuft to the pelvis; the other forms are
@@ -232,10 +233,17 @@ function rigMetrics(glb, id, expectedJointCount) {
         .includes(glb.json.extras?.animationAuthoring);
     invariant(identityAuthored, id + ': production identity animation bank missing');
     const expectedClips = identityClips;
-    invariant(glb.json.animations?.length === expectedClips.size, `${id}: reviewed ${expectedClips.size}-clip performance bank missing`);
+    // Move takes (author-pet-technique-takes.mjs) follow the reviewed bank, named
+    // in extras.techniqueTakes and reviewed in docs/audits/pet-move-takes-review-*.json.
+    // Every clip, takes included, gets the full data checks below.
+    const takes = glb.json.extras?.techniqueTakes ?? [];
+    invariant(Array.isArray(takes) && takes.every((name) => TECHNIQUE_TAKES.has(name)), `${id}: unknown move take`);
+    invariant(glb.json.animations?.length === expectedClips.size + takes.length, `${id}: reviewed ${expectedClips.size}-clip performance bank missing`);
     const clipNames = glb.json.animations.map((clip) => clip.name);
-    invariant(new Set(clipNames).size === expectedClips.size, `${id}: animation clip names are duplicated`);
-    invariant(clipNames.every((name) => expectedClips.has(name)), `${id}: required animation clip missing`);
+    const bankNames = clipNames.slice(0, expectedClips.size);
+    invariant(new Set(clipNames).size === clipNames.length, `${id}: animation clip names are duplicated`);
+    invariant(bankNames.every((name) => expectedClips.has(name)), `${id}: required animation clip missing`);
+    invariant(clipNames.slice(expectedClips.size).every((name, i) => name === takes[i]), `${id}: move takes must follow the reviewed bank`);
     const durations = {};
     for (const animation of glb.json.animations) {
         invariant(animation.channels?.length > 0 && animation.samplers?.length > 0, `${id}/${animation.name}: animation data is empty`);

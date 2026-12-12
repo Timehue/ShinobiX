@@ -1,4 +1,4 @@
-import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import {retargetFittedPetPerformances} from './lib/pet-retarget-fitted-performances.mjs';
 import {repairOniAnatomicalLimbs} from './lib/pet-oni-anatomical-limbs.mjs';
 import {repairOniCoordinatedActions} from './lib/pet-oni-anatomical-actions.mjs';

@@ -6,7 +6,7 @@ import{parseStudioGlb}from'./lib/pet-studio-glb.mjs';
 import{loadPetDeformationProbe}from'./lib/pet-deformation-probe.mjs';
 import{finalizePebbleFullRemake}from'./lib/pet-pebble-full-remake-release.mjs';
 import{assertReviewedFullRemakePebblePayload,assertReviewedDistinctPebblePayload}from'./lib/pet-reviewed-payload.mjs';
-import{stripTechniqueTakes}from'./lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import{petLodCoreFingerprint}from'./lib/pet-lod-core-fingerprint.mjs';
 for(const stage of ['source','battle'])test(`Pebble ${stage}: release bytes differ from the twice-inspected candidate only in root provenance and the reviewed move takes`,async()=>{
  const candidate=new URL(`../../docs/asset-sources/pebble-tortoise-remake-2026-10-19/candidate-${stage==='source'?'full':'battle'}-v9-reviewed-unreleased.glb`,import.meta.url);

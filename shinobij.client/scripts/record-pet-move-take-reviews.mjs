@@ -20,7 +20,7 @@ import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import { existsSync } from "node:fs";
 import { basename, relative, resolve } from "node:path";
 import { runtimePetModels } from "./lib/pet-runtime-audit.mjs";
-import { stripTechniqueTakes } from "./lib/pet-animation-authoring.mjs";
+import {stripTechniqueTakes} from "./lib/pet-glb-core.mjs";
 import { petLodCoreFingerprint } from "./lib/pet-lod-core-fingerprint.mjs";
 import { petReviewRendererSha256 } from "./check-pet-shape-review.mjs";
 

@@ -10,7 +10,7 @@ import {loadPetDeformationProbe,snapshotPetPose,petClipSampleTimes} from './lib/
 import {petFaceGeometryFingerprint} from './lib/pet-face-geometry-fingerprint.mjs';
 import {assertReviewedAnimationConservation} from './lib/pet-animation-conservation.mjs';
 import {repairReviewedPetSkull} from './repair-reviewed-pet-skull.mjs';
-import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 
 const ids=[...[5,6,7,8,9,10,11,12,14,16,18,19,20,21,22,25].map(n=>'legendary-'+n),'standard-0'];
 const annotations=JSON.parse(await readFile(new URL('./pet-independent-face-landmarks.json',import.meta.url))).pets;

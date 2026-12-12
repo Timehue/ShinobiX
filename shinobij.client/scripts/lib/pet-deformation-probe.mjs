@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { encodeGlb } from '../repair-bird-faces.mjs';
-import { stripTechniqueTakes } from './pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './pet-glb-core.mjs';
 
 /** CPU copy of the actual shipping skin. Only image decoding is removed. */
 export async function loadPetDeformationProbe(path) {

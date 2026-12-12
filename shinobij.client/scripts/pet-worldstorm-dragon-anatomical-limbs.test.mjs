@@ -1,4 +1,4 @@
-import {stripTechniqueTakes} from './lib/pet-animation-authoring.mjs';
+import {stripTechniqueTakes} from './lib/pet-glb-core.mjs';
 import {repairWorldstormDragonHeadMotion} from './lib/pet-worldstorm-head-motion.mjs';
 import {retargetFittedPetPerformances} from './lib/pet-retarget-fitted-performances.mjs';
 import test from 'node:test';
