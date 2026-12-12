@@ -1,0 +1,59 @@
+.weekly-practice {
+    margin-block: .65rem;
+    padding: .75rem;
+    border: 1px solid rgba(219, 172, 101, .35);
+    border-radius: 8px;
+    background: linear-gradient(115deg, rgba(109, 57, 39, .23), rgba(13, 20, 35, .65));
+    font-size: .85rem;
+    line-height: 1.5;
+}
+.weekly-practice-tells {
+    margin-block-end: .55rem;
+    color: var(--slate-300);
+}
+.weekly-practice strong { color: var(--gold); }
+.weekly-practice-code {
+    font: bold 1rem monospace;
+    letter-spacing: .1em;
+    user-select: all;
+}
+.weekly-practice ul {
+    padding: 0;
+    margin: .5rem 0;
+}
+.weekly-practice li {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .4rem 0;
+    border-top: 1px solid rgba(148, 163, 184, .25);
+    overflow-wrap: anywhere;
+}
+.weekly-practice form, .weekly-practice-actions {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.weekly-practice button, .weekly-practice input {
+    padding: .5rem .8rem;
+    border-radius: 6px;
+    border: 1px solid rgba(236, 191, 118, .5);
+    min-height: 44px;
+    max-width: 100%;
+    color: #ffe7ba;
+    background: #342523;
+    font: inherit;
+}
+.weekly-practice button:enabled { cursor: pointer; }
+@media (hover: hover) {
+    .weekly-practice button:enabled:hover { background: #573427; }
+}
+.weekly-practice button:disabled { opacity: .6; }
+.weekly-practice input {
+    width: 10em;
+    background: #101522;
+    letter-spacing: .08em;
+    color: white;
+}
+.weekly-practice [role="alert"] { color: #ffbbaa; }

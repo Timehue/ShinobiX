@@ -104,7 +104,8 @@ import { raidStartActionScope } from "../lib/action-deadline-store";
 import { useLiveActionDeadline } from "../lib/use-action-deadline";
 import { sameJsonValue } from "../lib/pvp-session-runtime";
 import { preloadScreen } from "../lib/screen-preload";
-import { WorldStandingFigure } from "../components/WorldStandingFigure";
+import { weeklyBossFigure } from "../lib/weekly-boss-art";
+import { useWeeklyBossMap } from "../lib/use-weekly-boss-map";
 import type { WorldAiFightContext, WorldAiFightRequest } from "../../../shared/world-ai-fight";
 import type { OrdinaryPveEncounter } from '../../../shared/ordinary-pve-encounter';
 import { ordinaryWandererEncounter } from '../../../shared/wanderer-roster';
@@ -198,7 +199,7 @@ import { isRecentlyStruckDown } from "../lib/sleeper-kill";
 import { useLiveSectorRoster, getLocalSectorTile, setLocalSectorTile, getLiveSectorRoster, useSectorRosterState, getSectorRosterState } from "../lib/presence-store";
 import { isSectorLivePeersEnabled } from "../components/sector-peers-flag";
 import type { SectorPeer } from "../components/SectorPeers";
-import { isWeeklyBossRoamEnabled, weeklyBossRoamState, weeklyBossRoamCooldownId, WEEKLY_BOSS_ROAM_REENGAGE_COOLDOWN_MS, type RoamingBoss } from "../lib/weekly-boss-roam";
+import { isWeeklyBossRoamEnabled, weeklyBossBackoff, weeklyBossRoamState, weeklyBossRoamCooldownId, WEEKLY_BOSS_ROAM_REENGAGE_COOLDOWN_MS } from "../lib/weekly-boss-roam";
 import { stageWeeklyBossFight } from "../lib/weekly-boss-launch";
 import { useWorldBossMap } from "../components/WorldBossMapOverlay"; import { useClanBossMap } from "../components/ClanBossMapOverlay";
 import { playerNameTile } from "../lib/sector-tile";
@@ -870,85 +871,67 @@ function WorldMapContent({
         } });
 
 
-    // Roaming weekly boss (weeklyBossRoam.v1, default ON — opt out per-device
-    // with `weeklyBossRoam.v1 = "off"`). Poll the boss state
-    // so the overworld can show where it's rampaging. The live sector + countdown
-    // are derived CLIENT-side from startedAt (weeklyBossRoamState), so a slow poll
-    // is plenty — GET /api/weekly-boss is edge-cached (s-maxage=10).
-    const [roamingBoss, setRoamingBoss] = useState<RoamingBoss | null>(null);
-    useEffect(() => {
-        if (!globalViewOpen || !isWeeklyBossRoamEnabled()) return;
-        let alive = true;
-        const load = () => {
-            void fetch("/api/weekly-boss", { method: "GET" })
-                .then((r) => (r.ok ? r.json() : null))
-                .then((data) => { const next = data?.boss?.aiId ? (data.boss as RoamingBoss) : null; if (alive) setRoamingBoss((prev) => sameJsonValue(prev, next) ? prev : next); })
-                .catch(() => { /* best-effort — no marker if the fetch fails */ });
-        };
-        load();
-        const stop = visiblePoll(load, 45000);
-        return () => { alive = false; stop(); };
-    }, [globalViewOpen]);
-
-    // ── Roaming weekly boss — in-sector encounter (weeklyBossRoam.v1, Phase 3) ──
-    // A slow tick so the boss-sector highlight AND the in-sector actor's presence
-    // gate (is the boss in THIS sector right now?) re-evaluate near the ~13-min hop
-    // boundaries even when nothing else re-renders.
-    const [roamBossTick, setRoamBossTick] = useState(0);
-    useEffect(() => {
-        if (!isWeeklyBossRoamEnabled()) return;
-        // Paused while the tab is hidden; one catch-up tick when it returns.
-        return visiblePoll(() => setRoamBossTick((t) => t + 1), 15000, 0);
-    }, []);
-    // The pulse and boss figure travel with the active sector on each poll or roam tick.
+    const { roamingBoss, roamBossTick } = useWeeklyBossMap(globalViewOpen);
+    const weeklyAi = roamingBoss && playableAis.find(ai => ai.id === roamingBoss.aiId);
+    const weeklyName = roamingBoss?.bossName || weeklyAi?.name || "Weekly Boss";
+    const weeklyPortrait = roamingBoss && (sharedImages["ai:" + roamingBoss.aiId] || weeklyAi?.image);
+    const weeklyFigure = roamingBoss
+        ? sharedImages[`ai:${roamingBoss.aiId}:body`] || weeklyBossFigure(roamingBoss.aiId)
+        : undefined;
+    const weeklyImage = weeklyPortrait || weeklyFigure || "/portraits/hollow-warden.webp";
+    // Only flag a destination where this player can actually meet the boss.
     const weeklyBossSector = useMemo(() => {
-        if (!isWeeklyBossRoamEnabled() || !roamingBoss) return null;
+        if (!globalViewOpen || !isWeeklyBossRoamEnabled() || !roamingBoss) return null;
+        if (weeklyBossBackoff(roamingBoss, character.name, character.wandererCooldowns, serverNow())) return null;
         const r = weeklyBossRoamState(roamingBoss, serverNow());
         return r?.active ? r.currentSector : null;
-    }, [roamingBoss, roamBossTick]);
+    }, [roamingBoss, roamBossTick, globalViewOpen, character.name, character.wandererCooldowns]);
     // The Stand/Flee prompt shown when the boss reaches the player in its sector.
-    const [bossDialog, setBossDialog] = useState<{ name: string; portrait: string; attemptsUsed: number; fleeId?: string; busy?: boolean; error?: string } | null>(null);
+    const [bossDialog, setBossDialog] = useState<{ spawnId?: string; name: string; portrait: string; attemptsUsed: number; fleeId?: string; busy?: boolean; error?: string } | null>(null);
 
-    // Per-player back-off, keyed by weekKey in the (self-pruning) wanderer cooldown
-    // map — coolWanderer no-ops relocation for this synthetic id. UX pacing only;
-    // the hard 3-attempt cap is enforced server-side by /api/weekly-boss.
-    function coolWeeklyBoss(ms: number) {
-        if (roamingBoss?.weekKey) coolWanderer(weeklyBossRoamCooldownId(roamingBoss.weekKey), ms);
+    // A hop or same-week replacement retires the old encounter. Keep any
+    // priced flee mounted until the server answers.
+    if (bossDialog && !bossDialog.busy && (weeklyBossSector !== currentSector || bossDialog.spawnId !== roamingBoss?.spawnId)) {
+        setBossDialog(null);
     }
+    function stillHere() {
+        const position = weeklyBossRoamState(roamingBoss, serverNow());
+        return position?.active && position.currentSector === currentSector && !isTraveling;
+    }
+    function coolWeeklyBoss(ms: number) {
+        if (roamingBoss?.weekKey) coolWanderer(weeklyBossRoamCooldownId(roamingBoss.weekKey, roamingBoss.spawnId), ms);
+    }
+    const bossChoiceRef = useRef(false);
+    useLayoutEffect(() => { bossChoiceRef.current = !!bossDialog; }, [bossDialog]);
     function handleBossEngage() {
-        if (!roamingBoss?.aiId || requiresWandererChoice(wandererDialog) || worldBossQueueOpen) return false; // waits its turn
+        if (!roamingBoss?.aiId || requiresWandererChoice(wandererDialog) || worldBossQueueOpen) return false;
+        if (bossChoiceRef.current || requiresWandererChoice(wandererChoiceRef.current) || !stillHere()) return false;
+        bossChoiceRef.current = true;
+        onEntryEncounterActiveChange?.(true);
         setBossDialog({
-            name: roamingBoss.bossName ?? "Weekly Boss",
-            portrait: sharedImages["ai:" + roamingBoss.aiId] || "",
+            spawnId: roamingBoss.spawnId, name: weeklyName,
+            portrait: weeklyImage,
             attemptsUsed: roamingBoss.attemptsByPlayer?.[character.name.toLowerCase()] ?? 0,
         });
     }
     function standBossFight() {
         if (!globalMutationsOpen || !capabilityAdmissionAllowed(mutationAvailability())) return;
         setBossDialog(null);
-        if (!roamingBoss?.aiId) return;
-        // launchWeeklyBossFight bails (with an alert) if stamina < 20. Catch that
-        // here FIRST so we don't burn the long fight cooldown for a fight that never
-        // starts — the boss just backs off briefly (like a flee) and you return
-        // once rested.
+        if (!roamingBoss?.aiId || !stillHere() || bossDialog?.spawnId !== roamingBoss.spawnId) return;
         if ((character.stamina ?? 0) < 20) {
             alert("You need at least 20 stamina to challenge the boss. It backs off. Come back once you've rested.");
             coolWeeklyBoss(WEEKLY_BOSS_ROAM_REENGAGE_COOLDOWN_MS);
             return;
         }
-        // Brief back-off (~45s) so it doesn't instantly re-lunge on return — NOT a
-        // long lockout. The boss stays present in its sector for your remaining
-        // attempts (the hard 3-attempt cap is server-enforced). Only a fight that
-        // logs damage burns an attempt. The fight returns here (currentSector is
-        // untouched) and reopens this sector's board, so the hunt continues.
         coolWeeklyBoss(WEEKLY_BOSS_ROAM_REENGAGE_COOLDOWN_MS);
         setSectorReopen(selectedSector != null && isWildSector(selectedSector) ? selectedSector : null);
-        stageWeeklyBossFight("worldMap");
+        stageWeeklyBossFight("worldMap", Date.now(), roamingBoss.spawnId);
         onLaunchWeeklyBoss?.(roamingBoss.aiId, roamingBoss.bossName, "worldMap");
     }
     async function fleeBoss() { // Preserve the priced road flee without consuming a weekly attempt.
         const d = bossDialog;
         if (!d || d.busy) return;
+        if (!stillHere()) { setBossDialog(null); return; }
         const asked = { ...d, fleeId: d.fleeId ?? crypto.randomUUID(), error: undefined };
         setBossDialog({ ...asked, busy: true });
         const fled = await fleeRoadAmbush(character.name, asked.fleeId, { kind: "road" });
@@ -959,7 +942,7 @@ function WorldMapContent({
     }
 
     const { view: worldBossView, event: worldBossEvent, sector: worldBossSector, queueOpen: worldBossQueueOpen, closeQueue: closeWorldBossQueue, standeeIn: worldBossStandeeIn } = useWorldBossMap(globalViewOpen, currentSector, isTraveling);
-    const { sector: clanBossSector, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
+    const { sector: clanBossSector, name: clanBossName, standeeIn: clanBossStandeeIn } = useClanBossMap(globalViewOpen && Boolean(character.clan), character.name, setScreen);
     const mercWanderers = useMemo(() => {
         if (!villageWarViewOpen || !isVillageWarMapEnabled() || mercRoster.sector !== selectedSector) return [];
         const cd = character.wandererCooldowns; const now = Date.now();
@@ -1881,7 +1864,8 @@ function WorldMapContent({
     function handleWandererEngage(w: Wanderer) {
         if (selectedSector == null || !sameSector(currentSector, selectedSector)) return;
         if (huntEncounterRef.current) return;
-        if (requiresWandererChoice(wandererChoiceRef.current) || bossDialog || worldBossQueueOpen) return false; // one hostile at a time, including callbacks before the next React commit
+        if (bossChoiceRef.current) return false; // a boss may have arrived in this same frame
+        if (requiresWandererChoice(wandererChoiceRef.current) || bossDialog || worldBossQueueOpen) return false;
         if (combatActive || isCombatActive()) {
             if (w.verb === "bountyHunter") pendingBountyHunterRef.current = { hunterId: w.id, sector: selectedSector };
             return;
@@ -4436,14 +4420,14 @@ function WorldMapContent({
             ready: activeHuntReadyForFight,
         } : null;
         const sectorOverlayBoss = (() => {
-            if (!isWeeklyBossRoamEnabled() || !roamingBoss?.aiId || !sectorIsCurrent) return null;
+            if (!globalViewOpen || isTraveling || !isWeeklyBossRoamEnabled() || !roamingBoss?.aiId || !sectorIsCurrent) return null;
             const roam = weeklyBossRoamState(roamingBoss, serverNow());
             if (!roam?.active || roam.currentSector !== selectedSector) return null;
-            if (isWandererOnCooldown(character.wandererCooldowns, weeklyBossRoamCooldownId(roamingBoss.weekKey), serverNow())) return null;
-            if ((roamingBoss.attemptsByPlayer?.[character.name.toLowerCase()] ?? 0) >= 3) return null;
+            if (weeklyBossBackoff(roamingBoss, character.name, character.wandererCooldowns, serverNow())) return null;
             return {
-                name: roamingBoss.bossName ?? "Weekly Boss",
-                portrait: sharedImages["ai:" + roamingBoss.aiId] || "",
+                spawnId: roamingBoss.spawnId, name: weeklyName,
+                portrait: weeklyPortrait || "",
+                figure: weeklyFigure,
                 onEngage: handleBossEngage,
             };
         })();
@@ -4555,7 +4539,7 @@ function WorldMapContent({
                         onWalkArrive={roadWalk.arriveAtTile}
                         onWorldAuthority={worldAuthority}
                         onOpenAtlas={()=>setSelectedSector(null)}
-                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || !!villageRaidDialog || worldBossQueueOpen}
+                        worldMovementBlocked={() => isTraveling || travelRequestInFlight.current || warShrine.open || !!villageRaidDialog || !!bossDialog || worldBossQueueOpen}
                         hudLayer={
                     <>{!vaultRaid && warShrine.tracker}<SectorHud
                         sector={selectedSector}
@@ -4690,14 +4674,12 @@ function WorldMapContent({
                             {worldBossQueueOpen && !vaultRaid && createPortal(<Suspense fallback={null}><WorldBossQueueHost boss={worldBossEvent} currentSector={currentSector} onClose={closeWorldBossQueue} character={character} creatorItems={wmCreatorItems} savedBloodlines={savedBloodlines} sharedImages={sharedImages} onVersionedCharacter={onVersionedCharacter} onRecordBattle={onRecordBattle} /></Suspense>, document.body)}
                             {bossDialog && createPortal(
                                 <ModalDialogScrim label={`${bossDialog.name} — encounter`} onBackdrop={() => undefined} onEscape={() => undefined}>
-                                    <div className="card" style={{ maxWidth: 380, width: "88%", maxHeight: "88dvh", overflowY: "auto", textAlign: "center", padding: 18, border: "1px solid rgba(236,91,56,.6)" }} onClick={(e) => e.stopPropagation()}>
-                                        {bossDialog.portrait
-                                            ? <img src={bossDialog.portrait} alt={bossDialog.name} style={{ width: 104, height: 104, objectFit: "contain", borderRadius: "50%", border: "2px solid #ec5b38", margin: "0 auto 8px", boxShadow: "0 0 18px rgba(236,91,56,.6)" }} />
-                                            : <img src="/portraits/hollow-warden.webp" alt="" style={{ width: 104, height: 104, objectFit: "contain", borderRadius: "50%", border: "2px solid #ec5b38", margin: "0 auto 8px", boxShadow: "0 0 18px rgba(236,91,56,.6)" }} />}
+                                    <div className="weekly-boss-challenge" style={{ maxHeight: "88dvh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+                                        <img src={bossDialog.portrait} alt={bossDialog.name} />
                                         <h3 style={{ margin: "0 0 4px", color: "#ffb4a0" }}><GameArtIcon kind="attack" size={17} /> {bossDialog.name}</h3>
-                                        <p style={{ fontSize: ".78rem", color: "#9aa3b2", margin: "0 0 8px" }}>The Weekly Boss bears down on you. Stand and deal all the damage you can for the server-wide leaderboard, or flee. Fleeing spends no attempt.</p>
-                                        <p style={{ fontSize: ".72rem", color: "var(--gold)", margin: "0 0 8px" }}>Attempts used: {bossDialog.attemptsUsed}/3</p>
-                                        <p style={{ fontSize: ".74rem", color: "#9aa3b2", margin: "0 0 12px" }}>{roadFleePriceLine(character)}</p>
+                                        <p>Fight the Weekly Boss to add damage to your leaderboard score.</p>
+                                        <strong>Attempts used: {bossDialog.attemptsUsed}/3</strong>
+                                        <p>Fleeing saves your attempt. {roadFleePriceLine(character)}</p>
                                         {bossDialog.error && <p role="alert" style={{ fontSize: ".76rem", color: "var(--red-300)", margin: "-6px 0 12px" }}>{bossDialog.error}</p>}
                                         <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                                             <button disabled={!globalMutationsOpen || bossDialog.busy} onClick={standBossFight} style={{ background: "linear-gradient(#7f1d1d,#450a0a)", borderColor: "var(--red-400)", fontWeight: 700, opacity: globalMutationsOpen ? 1 : 0.55 }}>{globalMutationsOpen ? "Stand & fight" : "Fight paused"}</button>
@@ -5039,6 +5021,12 @@ function WorldMapContent({
                     const richness = sectorRichnessTier(sector.id);
                     const richnessLabel = sectorRichnessLabel(richness);
                     const contract = localSectorContract(sector.id);
+                    const weeklyHere = sector.id === weeklyBossSector;
+                    const clanHere = sector.id === clanBossSector;
+                    const worldHere = sector.id === worldBossSector;
+                    const bossLabels = (weeklyHere ? `, weekly boss ${weeklyName}` : "")
+                        + (clanHere ? `, clan boss ${clanBossName}` : "")
+                        + (worldHere ? `, ${worldBossEvent?.bossName}, world boss ${currentSector === sector.id ? "event" : "location"}` : "");
                     const sectorTitle = sector.id === 99
                         ? "Death's Gate PvP zone: +25% Ryo & Jutsu XP, 5% Bone Charm on win"
                         : huntTrail
@@ -5046,14 +5034,15 @@ function WorldMapContent({
                             : `${sectorName(sector.id) ?? `Sector ${sector.id}`} (S${sector.id}) | ${weatherEffects[weatherForSector(sector.id, biomeForSector(sector.id))].name}${sectorShrine ? ` | ⛩ ${sectorShrine.name}` : ""}`;
                     return (
                     <WorldMapPin key={sector.id} active={wmZoom.active} x={sector.x} y={sector.y}
-                        layer={academySectorTargetId === sector.id ? 26 : currentSector === sector.id ? 24 : sector.id === worldBossSector || sector.id === weeklyBossSector ? 12 : 10}>
+                        layer={academySectorTargetId === sector.id ? 26 : currentSector === sector.id ? 24 : bossLabels ? 12 : 10}>
                     <button
                         className={
                             (sector.id === 99
                                 ? "atlas-sector atlas-sector-deaths-gate"
                                 : "atlas-sector atlas-sector-" + biomeForSector(sector.id))
-                            + (sector.id === weeklyBossSector ? " atlas-sector-weekly-boss" : "")
-                            + (sector.id === worldBossSector ? " atlas-sector-world-boss" : sector.id === clanBossSector ? " atlas-sector-clan-boss" : "")
+                            + (weeklyHere ? " atlas-sector-weekly-boss" : "")
+                            + (worldHere ? " atlas-sector-world-boss" : "")
+                            + (clanHere ? " atlas-sector-clan-boss" : "")
                             + (huntTrail ? " atlas-sector-hunt-trail" : "")
                             + (sectorShrine ? " atlas-sector-shrine" : "")
                             + (currentSector === sector.id ? " atlas-sector-current" : "")
@@ -5064,8 +5053,13 @@ function WorldMapContent({
                         style={{ left: sector.x + "%", top: sector.y + "%", ...sectorMarkerStyle(sector.id) }}
                         data-academy-hint={academySectorTargetId === sector.id ? "Next · travel here" : undefined} data-academy-autoscroll={academySectorTargetId === sector.id ? "true" : undefined}
                         onClick={() => triggerTravelPoint(sector.id)} onMouseEnter={() => setRouteHoverSector(sector.id)} onMouseLeave={() => setRouteHoverSector((current) => (current === sector.id ? null : current))}
-                        title={(currentSector === sector.id ? `You are here | ${sectorTitle}` : sectorTitle) + (sector.id === worldBossSector ? ` | ${worldBossEvent?.bossName ?? "World boss"} is here; enter the sector and click it to join the raid` : "") + (richnessLabel ? ` | ${richnessLabel}` : "") + (contract ? (contract.nightOnly ? " | Night contract posted today" : " | Contract posted today") : "")}
-                        aria-label={currentSector === sector.id ? "You are here, " + (sectorName(sector.id) ?? ("Sector " + sector.id)) + (sector.id === worldBossSector ? ", world boss event" : "") : "Travel to " + (sectorName(sector.id) ?? ("Sector " + sector.id)) + " (Sector " + sector.id + ")" + (sector.id === worldBossSector ? ", world boss location" : "")}
+                        title={(currentSector === sector.id ? `You are here | ${sectorTitle}` : sectorTitle)
+                            + (weeklyHere ? ` | Weekly Boss · ${weeklyName} is hunting here` : "")
+                            + (clanHere ? ` | Clan Boss · Select ${clanBossName} in the sector to open the clan lobby` : "")
+                            + (worldHere ? ` | World Boss · Select ${worldBossEvent?.bossName} in the sector to join the raid` : "")
+                            + (richnessLabel ? ` | ${richnessLabel}` : "") + (contract ? (contract.nightOnly ? " | Night contract posted today" : " | Contract posted today") : "")}
+                        aria-label={(currentSector === sector.id ? "You are here, " + (sectorName(sector.id) ?? ("Sector " + sector.id))
+                            : "Travel to " + (sectorName(sector.id) ?? ("Sector " + sector.id)) + " (Sector " + sector.id + ")") + bossLabels}
                     >
                         {currentSector === sector.id && <span className="atlas-you-label" aria-hidden="true">YOU</span>}
                         {sector.id === 99 ? <GameArtIcon kind="warning" size={20} /> : sector.id}
@@ -5083,12 +5077,8 @@ function WorldMapContent({
                                 title="A Wandering Sage waits here"
                             />
                         )}
-                        {sector.id === weeklyBossSector && (
-                            <span
-                                className="atlas-boss-flag"
-                                title={`${roamingBoss?.bossName ?? "Weekly Boss"} is rampaging here. Travel in to challenge it`}
-                            ><WorldStandingFigure kind="hollow-warden" /></span>
-                        )}
+                        {weeklyHere && <span className="atlas-boss-flag" aria-hidden="true"><img src={weeklyImage} alt="" /></span>}
+                        {clanHere && <span className="atlas-clan-flag" aria-hidden="true"><GameArtIcon kind="clanBoss" size={18} /></span>}
                         {huntTrail && (
                             <span
                                 className="atlas-hunt-flag"

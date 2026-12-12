@@ -1,4 +1,5 @@
-/* eslint-disable react-hooks/purity */
+import { WeeklyPracticeRoom } from "../components/WeeklyPracticeRoom";
+import type { TowerSession } from "../lib/towers-api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useLiveVitals } from "../lib/idle-vitals-store";
 import type { ReactNode } from "react";
@@ -9,7 +10,9 @@ const WB_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 // A thrown request never reached the server; show this, not the browser's wording.
 const WEEKLY_BOSS_UNREACHABLE = "The Weekly Boss could not be reached. Check your connection and try again.";
 import { visiblePoll } from "../lib/poll";
-import { isWeeklyBossRoamEnabled, weeklyBossRoamState } from "../lib/weekly-boss-roam";
+import { isWeeklyBossRoamEnabled, weeklyBossBackoff, weeklyBossRoamState } from "../lib/weekly-boss-roam";
+import { serverNow } from "../lib/server-clock";
+import { weeklyBossFigure } from "../lib/weekly-boss-art";
 import { weeklyBossScoreView } from "../lib/weekly-boss-hp";
 import { weeklyBossRewardConfirmed } from "../lib/weekly-boss-reward-presentation";
 import type { Character, PlayerRecord, VersionedCharacterCommit } from "../types/character";
@@ -40,6 +43,7 @@ export function WeeklyBossArena({
     playerRoster,
     sharedImages = {},
     worldBossTabs,
+    onPractice,
     screenGuardKey = "weeklyBoss",
 }: {
     character: Character;
@@ -52,6 +56,7 @@ export function WeeklyBossArena({
     playerRoster: PlayerRecord[];
     sharedImages?: Record<string, string>;
     worldBossTabs?: ReactNode;
+    onPractice: (session: TowerSession) => void;
     screenGuardKey?: Screen;
 }) {
     const character = useLiveVitals(committedCharacter); // the stamina gate follows idle regen without an App render
@@ -126,7 +131,7 @@ export function WeeklyBossArena({
             const response = await fetch("/api/weekly-boss", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ kind: "startFight", weekKey: bossState?.weekKey }),
+                body: JSON.stringify({ kind: "startFight", weekKey: bossState?.weekKey, spawnId: launch?.spawnId ?? bossState?.spawnId }),
             });
             const data = await response.json().catch(() => ({})) as { runId?: string; session?: SoloPveSession; character?: Character; _saveVersion?: number; error?: string };
             if (!response.ok || !data?.runId || !data?.session) {
@@ -278,7 +283,7 @@ export function WeeklyBossArena({
     // before the image bulk-load finished hydrating.
     const bossAi = bossState ? creatorAis.find(ai => ai.id === bossState.aiId) : null;
     const bossImage = bossState
-        ? (sharedImages[`ai:${bossState.aiId}`] || bossAi?.image || "")
+        ? (sharedImages[`ai:${bossState.aiId}`] || bossAi?.image || sharedImages[`ai:${bossState.aiId}:body`] || weeklyBossFigure(bossState.aiId) || "/portraits/hollow-warden.webp")
         : "";
 
     if (!weeklyBossViewOpen) return <div className="card" role="status" style={{ padding: "1.4rem", maxWidth: 720, margin: "1rem auto" }}>Checking Weekly Boss availability…</div>;
@@ -315,7 +320,7 @@ export function WeeklyBossArena({
         );
     }
 
-    const nowMs = Date.now();
+    const nowMs = serverNow();
     // Fallback window mirrors api/weekly-boss.ts WEEKLY_BOSS_LIFETIME_MS (72h, M-3).
     const expiresAt = bossState.expiresAt ?? ((bossState.startedAt ?? nowMs) + 72 * 60 * 60 * 1000);
     const msToDespawn = Math.max(0, expiresAt - nowMs);
@@ -371,6 +376,7 @@ export function WeeklyBossArena({
     // this screen behaves exactly as before.
     const roaming = isWeeklyBossRoamEnabled();
     const roam = roaming ? weeklyBossRoamState(bossState, nowMs) : null;
+    const backoff = weeklyBossBackoff(bossState, character.name, character.wandererCooldowns, nowMs);
 
     return (
         <div className="card weekly-boss-screen">
@@ -422,9 +428,12 @@ export function WeeklyBossArena({
             {roaming && roam?.active && (
                 <div style={{ background: "rgba(236,91,56,0.12)", border: "1px solid rgba(236,91,56,0.5)", borderRadius: 6, padding: "0.55rem 0.75rem", margin: "0 0 0.5rem", fontSize: "0.85rem" }}>
                     <GameArtIcon kind="biomeShadow" size={17} /> Now rampaging in <strong>Sector {roam.currentSector}</strong> · moves on in ~{Math.max(1, Math.ceil(roam.nextHopInMs / 60000))}m.
-                    <span style={{ color: "var(--text-dim)" }}> Find it there on the World Map to challenge it.</span>
+                    <span style={{ color: "var(--text-dim)" }}> {backoff ?? "Find it there on the World Map to challenge it."}</span>
                 </div>
             )}
+            <WeeklyPracticeRoom key={bossState.spawnId} spawnId={bossState.spawnId} aiId={bossState.aiId}
+                player={character.name} enabled={weeklyBossActionsAvailable && !!roam?.active && !startingFight && fightEnabled}
+                onEnter={onPractice} />
             <p>
                 Your damage: <strong style={{ color: "var(--gold)" }}>{myDamage.toLocaleString()}</strong>
                 {myRankDisplay !== null && (
@@ -598,6 +607,7 @@ type WeeklyBossRewardEntry = {
 };
 
 type WeeklyBossState = {
+    spawnId?: string;
     weekKey: string;
     aiId: string;
     bossName?: string;

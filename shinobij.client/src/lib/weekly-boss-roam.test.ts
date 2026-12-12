@@ -1,7 +1,10 @@
+import { sectorExits } from "../../../shared/sector-links";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
     weeklyBossRoamState,
+    weeklyBossBackoff,
+    weeklyBossRoamCooldownId,
     roamNeighbors,
     WEEKLY_BOSS_HOP_INTERVAL_MS,
     WEEKLY_BOSS_TRAIL_LEN,
@@ -17,6 +20,17 @@ const boss = (over: Partial<{ weekKey: string; startedAt: number; expiresAt: num
 });
 
 // ── Guard / null handling ────────────────────────────────────────────────────
+
+test("the personal map cue returns when the back-off ends, unless all attempts were spent", () => {
+    const live = { ...boss(), aiId: "ashen-dragon", attemptsByPlayer: { ash: 2, rain: 3 } };
+    const cooldowns = { [weeklyBossRoamCooldownId(live.weekKey)]: T0 + 30 * 60_000 };
+    assert.match(weeklyBossBackoff(live, "Ash", cooldowns, T0)!, /30m/);
+    assert.match(weeklyBossBackoff(live, "Ash", cooldowns, T0 + 30 * 60_000 - 1)!, /1s/);
+    assert.equal(weeklyBossBackoff(live, "Ash", cooldowns, T0 + 30 * 60_000), null);
+    assert.equal(weeklyBossBackoff(live, "Ash", undefined, T0), null);
+    assert.match(weeklyBossBackoff(live, "Rain", undefined, T0)!, /attempts/);
+    assert.equal(weeklyBossBackoff({ ...live, weekKey: "2026-W28" }, "Ash", cooldowns, T0), null);
+});
 
 test("returns null for missing or malformed boss state", () => {
     assert.equal(weeklyBossRoamState(null, T0), null);
@@ -98,6 +112,8 @@ test("neighbours are real, distinct sectors and never self", () => {
             continue;
         }
         assert.ok(ns.length > 0, `sector ${id} has no neighbours`);
+        const roads = sectorExits(id).map(exit => exit.destinationSector);
+        assert.ok(ns.every(next => roads.includes(next)), `off-road hop from ${id}`);
         assert.ok(!ns.includes(id), `sector ${id} lists itself`);
         assert.equal(new Set(ns).size, ns.length, `sector ${id} has duplicate neighbours`);
         for (const n of ns) {
@@ -171,4 +187,11 @@ test("honours a custom hop interval", () => {
     const s = weeklyBossRoamState(boss(), T0 + 5 * interval, interval)!;
     assert.equal(s.hopIndex, 5);
     assert.equal(s.hopIntervalMs, interval);
+});
+
+test("flee cooldowns belong to the encountered spawn even within a single week", () => {
+    const first = { ...boss(), aiId: "ashen-dragon", spawnId: "first" };
+    const cooldown = { [weeklyBossRoamCooldownId(first.weekKey, first.spawnId)]: T0 + 10000 };
+    assert.ok(weeklyBossBackoff(first, "Ash", cooldown, T0));
+    assert.equal(weeklyBossBackoff({ ...first, spawnId: "second" }, "Ash", cooldown, T0), null);
 });

@@ -544,6 +544,7 @@ export function BattleTowerFight({
     worldBossReturnLabel?: string;
 }) {
     const isTeamPvp = variant === "team-pvp";
+    const isPractice = initialSession.towerId === "weekly-practice";
     const isHunt = variant === "hunt";
     const isNarrativeGroup = variant === 'narrative-group';
     const isStoryTrial = variant === "story-trial" || isNarrativeGroup;
@@ -1190,7 +1191,7 @@ export function BattleTowerFight({
         onRecordBattle(makeBattleEntry({
             id: `tower-${runId}`,
             ts: Date.now(),
-            mode: isClanBoss ? 'Clan Boss Assault' : isStoryTrial ? 'Story encounter' : isCaravanAmbush ? "Caravan ambush" : isWorldBoss ? "World Boss Raid" : isHunt ? "World Encounter" : "Tower",
+            mode: isPractice ? "Weekly practice" : isClanBoss ? 'Clan Boss Assault' : isStoryTrial ? 'Story encounter' : isCaravanAmbush ? "Caravan ambush" : isWorldBoss ? "World Boss Raid" : isHunt ? "World Encounter" : "Tower",
             opponent: boss?.name ?? enemyNames[0] ?? "Tower enemies",
             outcome,
             rounds: session.round ?? 1,
@@ -1597,7 +1598,7 @@ export function BattleTowerFight({
         return sprite !== defaultAiRivalSprite() ? sprite : null;
     }
     function avatarFor(a: TowerActor): string | null {
-        if (isHunt && a.side === 'enemy' && enemyAvatarOverride) return enemyAvatarOverride;
+        if ((isPractice || isHunt) && a.side === 'enemy' && enemyAvatarOverride) return enemyAvatarOverride;
         // Player's own actor → the live avatar prop; allies → their sealed avatar if present;
         // PvP rivals are live players, so prefer their server-sealed avatar before
         // interpreting an enemy-side actor as a Tower NPC sprite.
@@ -1629,7 +1630,7 @@ export function BattleTowerFight({
         return resolveTowerCombatantArt(visual, sharedImages).src;
     }
     function isUnknownCombatant(a: TowerActor): boolean {
-        if (isHunt && enemyAvatarOverride) return false;
+        if ((isPractice || isHunt) && enemyAvatarOverride) return false;
         if (a.side !== "enemy") return false;
         if (isTeamPvp && a.ai === false) return false;
         if (isNarrativeGroup && typeof a.character?.avatarImage === "string" && a.character.avatarImage) return false;
@@ -1692,7 +1693,8 @@ export function BattleTowerFight({
     const encounterArt = !isTeamPvp && sealedStoryFloor?.artKey
         ? resolveTowerStoryArt(sealedStoryFloor.artKey)
         : null;
-    const storyEncounterTitle = clanBossResult ? `${clanBossResult.encounter} · Clan Boss assault` : isStoryTrial ? (storyTheme?.chapterLabel ?? sealedStoryFloor?.name ?? phaseBoss?.name ?? 'Group encounter') : isWorldBoss ? `${phaseBoss?.name ?? sealedStoryFloor?.name ?? 'World Boss'} · World Boss Raid` : isCaravanAmbush ? (sealedStoryFloor?.name ?? 'Caravan Ambush') : isHunt ? (sealedStoryFloor?.name ?? 'Hunt encounter') : sealedStoryFloor?.name
+    const storyEncounterTitle = isPractice ? `${phaseBoss?.name ?? 'Weekly boss'} · Co-op practice`
+        : clanBossResult ? `${clanBossResult.encounter} · Clan Boss assault` : isStoryTrial ? (storyTheme?.chapterLabel ?? sealedStoryFloor?.name ?? phaseBoss?.name ?? 'Group encounter') : isWorldBoss ? `${phaseBoss?.name ?? sealedStoryFloor?.name ?? 'World Boss'} · World Boss Raid` : isCaravanAmbush ? (sealedStoryFloor?.name ?? 'Caravan Ambush') : isHunt ? (sealedStoryFloor?.name ?? 'Hunt encounter') : sealedStoryFloor?.name
         // A Catacombs fight's tower floor is a reserved id (9600 and up), not a floor a player knows.
         ? `${sealedStoryFloor.chapterTitle === "The Catacombs" ? sealedStoryFloor.chapterTitle : `Floor ${session.floor}`} · ${sealedStoryFloor.name}`
         : `Floor ${session.floor} · ${objective.replace(/-/g, " ")}`;
@@ -2560,7 +2562,7 @@ export function BattleTowerFight({
                                         onClose={() => setInspectedLoadout(null)}
                                     >
                                         <div className="combat-jutsu-detail-header">
-                                            <div><strong id={`tower-combat-detail-label-jutsu-${inspectedLoadoutJutsu.id}`}>{inspectedLoadoutJutsu.name ?? "Jutsu"}</strong><small>{isTeamPvp ? `${pvpContextLabel} loadout` : isStoryTrial ? 'Encounter loadout' : isWorldBoss ? 'Raid loadout' : isCaravanAmbush ? 'Caravan loadout' : isHunt ? 'Hunt loadout' : 'Locked Tower loadout'}</small></div>
+                                            <div><strong id={`tower-combat-detail-label-jutsu-${inspectedLoadoutJutsu.id}`}>{inspectedLoadoutJutsu.name ?? "Jutsu"}</strong><small>{isTeamPvp ? `${pvpContextLabel} loadout` : isStoryTrial ? 'Encounter loadout' : isPractice ? 'Practice loadout' : isWorldBoss ? 'Raid loadout' : isCaravanAmbush ? 'Caravan loadout' : isHunt ? 'Hunt loadout' : 'Locked Tower loadout'}</small></div>
                                             <button type="button" data-combat-detail-close aria-label="Close combat details" onClick={() => setInspectedLoadout(null)}>×</button>
                                         </div>
                                         <div className="combat-jutsu-detail-grid">
@@ -2585,7 +2587,7 @@ export function BattleTowerFight({
                                         onClose={() => setInspectedLoadout(null)}
                                     >
                                         <div className="combat-jutsu-detail-header">
-                                            <div><strong id={`tower-combat-detail-label-item-${inspectedLoadoutWeapon.item.id}`}>{inspectedLoadoutWeapon.item.name ?? "Weapon"}</strong><small>{isTeamPvp ? `${pvpContextLabel} equipment` : isStoryTrial ? 'Encounter equipment' : isWorldBoss ? 'Raid equipment' : isCaravanAmbush ? 'Caravan equipment' : isHunt ? 'Hunt equipment' : 'Locked Tower equipment'}</small></div>
+                                            <div><strong id={`tower-combat-detail-label-item-${inspectedLoadoutWeapon.item.id}`}>{inspectedLoadoutWeapon.item.name ?? "Weapon"}</strong><small>{isTeamPvp ? `${pvpContextLabel} equipment` : isStoryTrial ? 'Encounter equipment' : isPractice ? 'Practice equipment' : isWorldBoss ? 'Raid equipment' : isCaravanAmbush ? 'Caravan equipment' : isHunt ? 'Hunt equipment' : 'Locked Tower equipment'}</small></div>
                                             <button type="button" data-combat-detail-close aria-label="Close combat details" onClick={() => setInspectedLoadout(null)}>×</button>
                                         </div>
                                         <div className="combat-jutsu-detail-grid">
@@ -2698,12 +2700,12 @@ export function BattleTowerFight({
                 <div className="tower-completion-overlay">
                     <div ref={resultDialogRef} className={`tower-completion-card ${session.winner === "squad" ? "win" : "loss"}`} role="dialog" aria-modal="true" aria-labelledby="tower-story-result-title" tabIndex={-1}>
                         <TowerResultHeader titleId="tower-story-result-title"
-                            title={isClanBoss ? clanReceipt.defeated ? 'Clan boss defeated' : 'Assault ended' : isWorldBoss ? worldBossResult.title : isCaravanAmbush ? (session.winner === 'squad' ? 'The road is open' : 'The escort has ended') : isHunt ? (session.winner === 'squad' ? 'Hunt encounter cleared' : 'Hunt encounter ended') : isTeamPvp
+                            title={isPractice ? (session.winner === "squad" ? "Boss defeated" : "Practice ended") : isClanBoss ? clanReceipt.defeated ? 'Clan boss defeated' : 'Assault ended' : isWorldBoss ? worldBossResult.title : isCaravanAmbush ? (session.winner === 'squad' ? 'The road is open' : 'The escort has ended') : isHunt ? (session.winner === 'squad' ? 'Hunt encounter cleared' : 'Hunt encounter ended') : isTeamPvp
                                 ? session.winner === "squad" ? "Team victory" : session.winner === "draw" ? "Match draw" : "Team defeated"
                                 : session.winner === "squad" ? `Floor ${session.floor} cleared` : `Floor ${session.floor} failed`}
-                            chapter={isClanBoss ? 'Weekly Clan Boss' : isWorldBoss ? 'World Boss Event' : isCaravanAmbush ? 'Sunscar Dispatch' : isHunt ? 'Shinobi Outpost' : isTeamPvp ? pvpContextLabel : sealedStoryFloor?.chapterTitle || "Battle Towers"}
+                            chapter={isPractice ? "Weekly practice" : isClanBoss ? 'Weekly Clan Boss' : isWorldBoss ? 'World Boss Event' : isCaravanAmbush ? 'Sunscar Dispatch' : isHunt ? 'Shinobi Outpost' : isTeamPvp ? pvpContextLabel : sealedStoryFloor?.chapterTitle || "Battle Towers"}
                             encounter={clanBossResult?.encounter ?? (isWorldBoss ? `${phaseBoss?.name ?? "World Boss"}: Raid` : isCaravanAmbush ? combatFloor?.name : !isTeamPvp ? sealedStoryFloor?.name : pvpContextLabel === 'Team Arena' ? "Competitive exhibition" : undefined)}
-                            art={isClanBoss && phaseBoss ? avatarFor(phaseBoss) ?? undefined : isWorldBoss && enemyAvatarOverride ? enemyAvatarOverride : storyTheme?.backdropImage} />
+                            art={isPractice ? enemyAvatarOverride : isClanBoss && phaseBoss ? avatarFor(phaseBoss) ?? undefined : isWorldBoss && enemyAvatarOverride ? enemyAvatarOverride : storyTheme?.backdropImage} />
                         <div className="tower-completion-body">
                         <TowerBattleDebrief session={session} score={mySettlementResult?.score} teamLabel={isTeamPvp || isWorldBoss ? "Team" : "Squad"}
                             roundsLabel={clanBossResult?.roundsLabel}
@@ -2711,7 +2713,7 @@ export function BattleTowerFight({
                             worldBossReceipt={settlement.worldBossReceipt} />
                         {isTeamPvp && pvpContextLabel === 'Team Arena' && <p className="hint">Competitive exhibition complete · no rating, items, or progression rewards. The winning team earns a ryo purse by time in the fight.</p>}
                         {eventResultHint && <p className="hint">{eventResultHint}</p>}
-                        {!isTeamPvp && !isWorldBoss && !isClanBoss && !isHunt && !isCaravanAmbush && session.winner === "squad" && (
+                        {!isPractice && !isTeamPvp && !isWorldBoss && !isClanBoss && !isHunt && !isCaravanAmbush && session.winner === "squad" && (
                             settlement.response?.results[meSlug]
                                 ? <p className="tower-completion-reward">{towerRewardReceiptText(settlement.response.results[meSlug]!, false)}</p>
                                 : <p className="hint">{settlement.phase === "error" ? "Your rewards are not saved yet." : "Saving your rewards…"}</p>
@@ -2722,7 +2724,7 @@ export function BattleTowerFight({
                         {storyFieldReport && <p className="tower-result-milestone-receipt">{storyFieldReport}</p>}
                         {!isWorldBoss && !isClanBoss && towerRecordReceipts}
                         {settlementNotice}
-                        {completionActions(isClanBoss ? 'Return to Clan Boss' : isWorldBoss ? worldBossReturnLabel : isCaravanAmbush ? 'Return to the caravan' : isHunt ? 'Return to the map' : isTeamPvp ? `Return to ${pvpContextLabel}` : "Leave the Tower")}
+                        {completionActions(isClanBoss ? 'Return to Clan Boss' : isPractice ? 'Return to Weekly Boss' : isWorldBoss ? worldBossReturnLabel : isCaravanAmbush ? 'Return to the caravan' : isHunt ? 'Return to the map' : isTeamPvp ? `Return to ${pvpContextLabel}` : "Leave the Tower")}
                         </div>
                     </div>
                 </div>

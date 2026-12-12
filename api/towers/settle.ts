@@ -76,6 +76,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             && a.ai === false
             && a.ownerSlug === callerSlug);
         if (!isMember) return res.status(403).json({ error: 'Not a member of this run.' });
+        if (session.towerId === 'weekly-practice') {
+            return res.status(409).json({ error: 'Practice has no Tower rewards.' });
+        }
 
         // Endless Spire runs settle through the weekly spire channel (best-tier-per-week); the
         // Public Story floors keep the one-time first-clear channel. A legacy borrowed ally is

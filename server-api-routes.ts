@@ -364,6 +364,7 @@ import injuredVillagersHandler from './api/player/injured-villagers.js';
 import hospitalWardHandler from './api/player/hospital-ward.js';
 // Weekly boss
 import weeklyBossHandler from './api/weekly-boss.js';
+import weeklyBossPartyHandler from './api/weekly-boss-party.js';
 import worldBossEventHandler from './api/world-boss-event.js';
 import worldBossEventQueueHandler from './api/world-boss-event/queue.js';
 import worldBossEventSettleHandler from './api/world-boss-event/settle.js';
@@ -921,6 +922,7 @@ route('/coast/rematch',             coastRematchHandler);
 
     // ─── Weekly boss (Hall of Legends) ─────────────────────────────────────────────
     route('/weekly-boss', weeklyBossHandler);
+    route('/weekly-boss-party', weeklyBossPartyHandler);
     // ─── Separate roaming world boss with a cross-village timed team queue ─────────
     route('/world-boss-event', worldBossEventHandler);
     route('/world-boss-event/queue', worldBossEventQueueHandler);

@@ -8,7 +8,8 @@ import test from "node:test";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
 import { TAILED_BEAST_IDS } from "../../../shared/tailed-beast-art";
 import { CLAN_BOSS_WALK_SHEETS, clanBossWalkSheet } from "./clan-boss-map-art";
-import { clanBossPatrol, tilesAlong } from "./world-boss-patrol";
+import { clanBossPatrol, tilesAlong, worldBossPatrol, type WorldBossPatrol } from "./world-boss-patrol";
+import { sectorExits } from "../../../shared/sector-links";
 import { clanBossSectorTile, tileSpan, worldBossGround, worldBossSectorTile } from "./world-boss-sector-placement";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -64,6 +65,27 @@ test("the Clan Boss paces its own sector on walkable ground, starting and ending
         const back = patrol.poseAt(patrol.cycleMs - 1);
         assert.ok(Math.abs(back.col - home % 12) < 0.01 && Math.abs(back.row - Math.floor(home / 12)) < 0.01, `sector ${sector}: the loop closes on its spot`);
         assert.deepEqual(clanBossPatrol(sector, walkable).waypoints, patrol.waypoints, "deterministic, so every clan member agrees");
+    }
+});
+
+test("the clan patrol clears the world boss's entire route, including pauses and reduced motion", () => {
+    const sweep = (patrol: WorldBossPatrol) => new Set([patrol.restTile,
+        ...patrol.waypoints.flatMap((t, i, path) => tilesAlong(path[i - 1] ?? t, t))]);
+    for (const sector of CLAN_BOSS_SECTORS) {
+        const roads = [null, ...sectorExits(sector).map(exit => exit.destinationSector)];
+        for (const obstacles of [true, false]) for (const from of roads) for (const to of roads) {
+            const walkable = (t: number) => isWalkableTile(sector, t, obstacles);
+            const world = worldBossPatrol(sector, from, to, walkable);
+            const clan = clanBossPatrol(sector, walkable, world);
+            const route = sweep(world);
+            for (const t of sweep(clan)) {
+                assert.ok(walkable(t) && clan.footprint(t).length);
+                for (const w of route) {
+                    assert.ok(Math.abs(t % 12 - w % 12) >= 3 || Math.abs(Math.floor(t / 12) - Math.floor(w / 12)) >= 4,
+                        `${from} → ${sector} → ${to}: clan on ${t} overlaps world on ${w}`);
+                }
+            }
+        }
     }
 });
 
