@@ -5,7 +5,7 @@ import { serverNow } from './server-clock';
 import { directPost, postRhythm } from './npc-rest';
 import { isCoveredByCombat, subscribeCombatCover } from './combat-cover';
 import { figureGroundPosition, observeFigureGroundPositions } from './figure-ground-position';
-import { acknowledgement, approach, atHandover, exchange, idleBeat, pauseBeat, postWindow, type Post } from './post-actions';
+import { acknowledgement, approach, atHandover, closestGreeter, exchange, idleBeat, pauseBeat, postWindow, type Post } from './post-actions';
 import { postPose, blendPose, type Pose, type Beat } from './post-pose';
 import { setWorkGrip } from './ground-work-tool';
 import { paintPost } from './post-paint';
@@ -29,6 +29,7 @@ type Actor = {
 const cast = new Set<Actor>();
 const memories = new WeakMap<HTMLElement, Actor['memory']>();
 const nextGreeting = new WeakMap<HTMLElement, number>();
+const greeters = new Map<HTMLElement, { actor: Actor; gap: number; id: string; point: LifePoint; player: LifePoint }>();
 const distance = (a: LifePoint, b: LifePoint) => Math.hypot(b.col - a.col, b.row - a.row);
 const tilePoint = (tile: number) => ({ col: tile % 12, row: Math.floor(tile / 12) });
 const direction = (a: LifePoint, b: LifePoint) =>
@@ -63,6 +64,12 @@ function partnerBeat(actor: Actor, now: number) {
     }
 }
 
+function hidePerformance(host: HTMLElement) {
+    if (!host.classList.contains('has-post-gesture')) return;
+    host.classList.remove('has-post-gesture');
+    host.removeAttribute('data-kuro');
+}
+
 function sample(actor: Actor, now: number) {
     const { host, post, surface } = actor;
     const point = actor.point = figureGroundPosition(host);
@@ -77,10 +84,7 @@ function sample(actor: Actor, now: number) {
             setWorkGrip(host);
         }
         directPost(host);
-        if (surface.hasAttribute('data-ready')) {
-            surface.removeAttribute('data-ready');
-            host.removeAttribute('data-kuro');
-        }
+        hidePerformance(host);
         return;
     }
     if (point) actor.handover = atHandover(post.current.life, point, now);
@@ -105,11 +109,10 @@ function play(actor: Actor, now: number, night: boolean) {
     const station = post.workTile === undefined || !!point && distance(point, tilePoint(post.workTile)) < .17;
     const social = partnerBeat(actor, now);
     const accepts = approach(actor.memory, gap, now);
+    if (engaging) nextGreeting.set(actor.board, Math.max(nextGreeting.get(actor.board) ?? 0, now + 1800));
     if (accepts && point && player && !social && !working && !post.hostile && !engaging
         && now >= (nextGreeting.get(actor.board) ?? 0) && (!pause || pause.end - now > 1450)) {
-        actor.greeting = { start: now, side: player.col < point.col ? -1 : 1, facing: direction(point, player) };
-        actor.memory.ready = now + 28000;
-        nextGreeting.set(actor.board, now + 4200);
+        greeters.set(actor.board, closestGreeter(greeters.get(actor.board), { actor, id: post.id, gap, point, player }));
     }
 
     let beat: Beat;
@@ -137,11 +140,10 @@ function play(actor: Actor, now: number, night: boolean) {
     directPost(host, facing);
     // The actual painted turn or multi-frame idle is always in charge of
     // those views. Neither is a rotated copy of the front artwork.
-    if (host.classList.contains('has-sector-model') && !host.querySelector(':scope > [data-resting-at-post][data-facing="0"]')) {
+    if (host.classList.contains('has-sector-model') && !host.classList.contains('is-post-front')) {
         setWorkGrip(host);
         // A turn can outlast an action. Do not reveal its last frame on return.
-        surface.removeAttribute('data-ready');
-        host.removeAttribute('data-kuro');
+        hidePerformance(host);
         actor.lastPose = actor.transition = undefined;
         return;
     }
@@ -149,7 +151,7 @@ function play(actor: Actor, now: number, night: boolean) {
         const state = (beat.action === 'pet' || beat.action === 'beckon') && beat.phase > .1 && beat.phase < .88 ? 'listening' : 'waiting';
         if (host.dataset.kuro !== state) host.dataset.kuro = state;
     }
-    if (beat.action === 'rest' && now >= actor.painted && now - actor.painted < 120 && surface.dataset.pose === 'rest' && !actor.transition && surface.hasAttribute('data-ready')) return;
+    if (beat.action === 'rest' && now >= actor.painted && now - actor.painted < 120 && surface.dataset.pose === 'rest' && !actor.transition && host.classList.contains('has-post-gesture')) return;
     const pose = postPose(beat, now / 1000, seed);
     if (working && engaging && player && point) pose.gaze = player.col < point.col ? -.84 : .84;
     if (surface.dataset.pose !== beat.action && actor.lastPose && now - actor.painted < 300) {
@@ -165,7 +167,7 @@ function play(actor: Actor, now: number, night: boolean) {
     actor.lastPose = pose;
     actor.painted = now;
     if (surface.dataset.pose !== beat.action) surface.dataset.pose = beat.action;
-    if (!surface.hasAttribute('data-ready')) surface.setAttribute('data-ready', '');
+    if (!host.classList.contains('has-post-gesture')) host.classList.add('has-post-gesture');
 }
 
 // One low-rate clock for every visible actor. Ground movement, arrival,
@@ -178,6 +180,15 @@ function tick() {
     const now = serverNow(), night = isWorldNight(now);
     for (const actor of cast) sample(actor, now);
     for (const actor of cast) play(actor, now, night);
+    // Wait for every visible worker, including one already in conversation,
+    // before allowing a single nearby greeting to start on the next frame.
+    for (const [board, { actor, point, player }] of greeters) {
+        if (now < (nextGreeting.get(board) ?? 0)) continue;
+        actor.greeting = { start: now, side: player.col < point.col ? -1 : 1, facing: direction(point, player) };
+        actor.memory.ready = now + 28000;
+        nextGreeting.set(board, now + 4200);
+    }
+    greeters.clear();
     timer = window.setTimeout(tick, 65);
 }
 
@@ -234,8 +245,7 @@ export async function preparePost(surface: HTMLCanvasElement, kind: string, post
             directPost(host);
             host.removeEventListener('click', focus, true);
             host.removeEventListener('keydown', press, true);
-            surface.removeAttribute('data-ready');
-            host.removeAttribute('data-kuro');
+            hidePerformance(host);
             if (!cast.size) {
                 clearTimeout(timer);
                 document.removeEventListener('visibilitychange', tick);

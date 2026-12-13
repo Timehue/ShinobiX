@@ -661,6 +661,8 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 if (idleAtPost && (stride.page !== lastClip || view !== lastFacing || cellChanged || scaleChanged)) {
                     const resting = stride.page === "idle" && clip.count === 1;
                     layer.toggleAttribute("data-resting-at-post", resting);
+                    // Change the visible layer in the same paint as the turn.
+                    figure.classList.toggle("is-post-front", resting && view === 0);
                     if (resting) {
                         surface.style.transformOrigin = (-100*x/w) + "% " + (-100*y/h) + "%";
                         surface.style.animationDelay = -Math.round(Math.abs(pos.x + pos.y) % 4 * 1000) + "ms";
@@ -726,6 +728,7 @@ export const SectorModelFigure = forwardRef<SectorModelHandle, {
                 figure.classList.remove("has-sector-model");
                 figure.style.removeProperty("--sector-model-height");
                 figure.style.removeProperty("--post-scale");
+                figure.classList.remove("is-post-front");
                 layer.removeAttribute("data-resting-at-post");
                 canvasFrame.current=null;
             };

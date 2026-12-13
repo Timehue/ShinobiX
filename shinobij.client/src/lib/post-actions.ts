@@ -113,6 +113,13 @@ export function exchange(ms: number, first: boolean, side: number, brazier = fal
         phase: time / duration, side };
 }
 
+/** When several workers notice a stop together, arrival order of their
+ * artwork must not decide who responds. Break equal distances by post id. */
+export function closestGreeter<T extends { gap: number; id: string }>(current: T | undefined, candidate: T): T {
+    if (!current || candidate.gap < current.gap || (candidate.gap === current.gap && candidate.id < current.id)) return candidate;
+    return current;
+}
+
 export type Attention = { near: boolean; entered: number; ready: number };
 export function approach(memory: Attention, distance: number, now: number) {
     if (distance > 2.45) memory.near = false;

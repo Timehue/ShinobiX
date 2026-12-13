@@ -115,11 +115,9 @@
     opacity: 0;
 }
 .coast-patrol > .post-gesture { height: var(--stairs-figure-height, 100%); }
-.has-sector-model > .post-gesture[data-ready] { height: calc(var(--post-height) * var(--post-scale)); }
+.has-sector-model.has-post-gesture > .post-gesture { height: calc(var(--post-height) * var(--post-scale)); }
 @media (prefers-reduced-motion: no-preference) {
-    :is(.sector-avatar-figure, .coast-patrol):not(.is-walking, .has-resident-stride, .has-room-detail):is(
-        :not(.has-sector-model), :has(> [data-resting-at-post][data-facing="0"])
-    ):has(> .post-gesture[data-ready]) {
+    .has-post-gesture:not(.is-walking, .has-resident-stride, .has-room-detail):is(:not(.has-sector-model), .is-post-front) {
         & > :is(.sector-avatar-sprite, .sector-model-figure) { opacity: 0; }
         & > .post-gesture { opacity: 1; }
         & > .tomoe-companion {

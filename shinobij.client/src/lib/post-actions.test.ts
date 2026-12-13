@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NPC_VILLAGE_ROSTER } from '../../../shared/npc-village-roster';
-import { approach, assignment, acknowledgement, atHandover, exchange, pauseBeat, postWindow } from './post-actions';
+import { approach, assignment, acknowledgement, atHandover, closestGreeter, exchange, pauseBeat, postWindow } from './post-actions';
 import { turnStep } from './npc-rest';
 import { castAt, lineTension, sweepAt } from './ground-work-tool';
 import { blendPose, postPose } from './post-pose';
@@ -21,6 +21,18 @@ test('a passing player, a parked player and edge jitter never produce a chorus',
     approach(m, 3, 60000);
     assert.equal(approach(m, 1, 60200), false);
     assert.equal(approach(m, 1, 60600), true);
+});
+
+test('the closest available worker answers regardless of which portrait loaded first', () => {
+    const smith = { id: 'smith', gap: 1 };
+    const chief = { id: 'chief', gap: Math.SQRT2 };
+    const scribe = { id: 'scribe', gap: 1 };
+    const select = (people: typeof smith[]) => people.reduce((a, b) => closestGreeter(a, b));
+    assert.equal(select([chief, smith]), smith);
+    assert.equal(select([smith, chief]), smith);
+    assert.equal(select([scribe, smith, chief]), scribe);
+    assert.equal(select([chief, smith, scribe]), scribe);
+    assert.equal(closestGreeter(undefined, chief), chief);
 });
 
 test('each Coast work prop tells the right part of its job, only at the assigned post', () => {
