@@ -22,7 +22,7 @@ export const awakeningLv2VnEvent: CreatorEvent = {
     id: AWAKENING_VN_ID,
     name: "The Pull Toward Central",
     biome: "central",
-    icon: "⚔",
+    icon: "attack",
     eventKind: "visualNovel",
     trigger: "firstLeaveVillage",
     levelReq: 2,
@@ -53,7 +53,7 @@ export const auraSphereLv9VnEvent: CreatorEvent = {
     id: AURA_SPHERE_VN_ID,
     name: "The Elder's Aura Sphere",
     biome: "central",
-    icon: "AS",
+    icon: "training",
     eventKind: "visualNovel",
     trigger: "manual",
     levelReq: 9,
@@ -90,7 +90,7 @@ export const hiddenDungeonVnEvent: CreatorEvent = {
     id: DUNGEON_VN_ID,
     name: "Hidden Dungeon Gate",
     biome: "shadow",
-    icon: "DG",
+    icon: "gate",
     eventKind: "visualNovel",
     trigger: "manual",
     vnTitle: "Hidden Dungeon Gate",
@@ -221,11 +221,11 @@ function craftDungeonEvent(
  * them (docs/elemental-relic-dungeons-plan.md, phase 6).
  */
 export const craftDungeonEvents: CreatorEvent[] = [
-    craftDungeonEvent({ id: "craft-dungeon-volcano", name: "Fire Relic Dungeon", biome: "volcano", icon: "FI", vnTitle: "Fire Relic Dungeon", vnScene: "Heat leaks around a basalt door. The Ember Key glows red in the lock." }, { name: "Cinder Warden", slug: "fire" }),
-    craftDungeonEvent({ id: "craft-dungeon-snow", name: "Water Relic Dungeon", biome: "snow", icon: "WA", vnTitle: "Water Relic Dungeon", vnScene: "Meltwater runs down a stair cut into the glacier. The Tide Key drips in the lock." }, { name: "Drowned Warden", slug: "water" }),
-    craftDungeonEvent({ id: "craft-dungeon-forest", name: "Wind Relic Dungeon", biome: "forest", icon: "WI", vnTitle: "Wind Relic Dungeon", vnScene: "A cold draft pours out of a gate in the roots. The Gale Key hums in the lock." }, { name: "Howling Warden", slug: "wind" }),
-    craftDungeonEvent({ id: "craft-dungeon-central", name: "Earth Relic Dungeon", biome: "central", icon: "EA", vnTitle: "Earth Relic Dungeon", vnScene: "Cracked pillars hold up an old gate beneath Central. The Stone Key grinds in the lock." }, { name: "Bedrock Warden", slug: "earth" }),
-    craftDungeonEvent({ id: "craft-dungeon-shadow", name: "Lightning Relic Dungeon", biome: "shadow", icon: "LI", vnTitle: "Lightning Relic Dungeon", vnScene: "Copper rods crackle above a black shrine door. The Storm Key sparks in the lock." }, { name: "Thunder Warden", slug: "lightning" }),
+    craftDungeonEvent({ id: "craft-dungeon-volcano", name: "Fire Relic Dungeon", biome: "volcano", icon: "elementFire", vnTitle: "Fire Relic Dungeon", vnScene: "Heat leaks around a basalt door. The Ember Key glows red in the lock." }, { name: "Cinder Warden", slug: "fire" }),
+    craftDungeonEvent({ id: "craft-dungeon-snow", name: "Water Relic Dungeon", biome: "snow", icon: "elementWater", vnTitle: "Water Relic Dungeon", vnScene: "Meltwater runs down a stair cut into the glacier. The Tide Key drips in the lock." }, { name: "Drowned Warden", slug: "water" }),
+    craftDungeonEvent({ id: "craft-dungeon-forest", name: "Wind Relic Dungeon", biome: "forest", icon: "elementWind", vnTitle: "Wind Relic Dungeon", vnScene: "A cold draft pours out of a gate in the roots. The Gale Key hums in the lock." }, { name: "Howling Warden", slug: "wind" }),
+    craftDungeonEvent({ id: "craft-dungeon-central", name: "Earth Relic Dungeon", biome: "central", icon: "elementEarth", vnTitle: "Earth Relic Dungeon", vnScene: "Cracked pillars hold up an old gate beneath Central. The Stone Key grinds in the lock." }, { name: "Bedrock Warden", slug: "earth" }),
+    craftDungeonEvent({ id: "craft-dungeon-shadow", name: "Lightning Relic Dungeon", biome: "shadow", icon: "elementLightning", vnTitle: "Lightning Relic Dungeon", vnScene: "Copper rods crackle above a black shrine door. The Storm Key sparks in the lock." }, { name: "Thunder Warden", slug: "lightning" }),
 ];
 // Every export of this module is read as a scene list by scripts/narrative-corpus.mts.
 // The element-to-event lookup lives in ./elemental-dungeon-events.

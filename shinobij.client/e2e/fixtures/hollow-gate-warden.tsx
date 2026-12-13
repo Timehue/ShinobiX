@@ -9,6 +9,7 @@ import '../../src/styles/veiled-steel.css';
 import '../../src/styles/layout/adaptive-shell.css';
 import '../../src/styles/layout/adaptive-stages.css';
 import '../../src/styles/input-accessibility.css';
+import '../../src/styles/signed-in';
 
 // The real fight screen and adapter. Only its sealed server result is stubbed.
 const params = new URLSearchParams(location.search);

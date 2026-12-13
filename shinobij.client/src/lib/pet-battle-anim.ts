@@ -352,7 +352,7 @@ const SELF_GUARD_KINDS = new Set(["barrier", "shield", "absorb"]);
 const DODGE_RE = /dodges|evades|blurs out of reach|slips aside|Lucky instinct|shakes off the ice|sees through it|shrugs it off/i;
 // A poison/burn over-time TICK (vs. the cast that applies it) carries damage
 // and reads as the sufferer writhing — we animate it on frame.actor directly.
-const BURN_RE = /🔥|burns? /i;
+const BURN_RE = /\ud83d\udd25|burns? /i;
 
 /**
  * Turn one resolved simulator frame into an ordered animation-event queue.
@@ -517,8 +517,8 @@ export function buildPetAnimationEvents(input: BuildPetAnimInput): PetBattleAnim
 
     // ── Ranged control / debuff (debuff, confuse, movelock, freeze, stun). ──
     if (RANGED_STATUS_KINDS.has(kind)) {
-        const freeze = /freez|🧊|ice/i.test(message);
-        const stun = /stun|💤/i.test(message);
+        const freeze = /freez|\ud83e\uddca|ice/i.test(message);
+        const stun = /stun|\ud83d\udca4/i.test(message);
         const vk: PetVfxKey = freeze ? "ice" : stun ? "lightning" : "shadow";
         const ctrlName = extractPetMoveName(message);
         if (ctrlName) events.push(ev("moveCallout", 300, { text: ctrlName }));

@@ -5,27 +5,23 @@
    (Profile, Training, AdminPanel, CentralHub, BloodlineMaker) import it, so
    it loads as a lazy chunk instead of costing startup ~2 KB of gzip. The
    components themselves must not, because node tests import them and CSS
-   is not stubbed there. Where the <link> lands cannot change a winner: a
-   layered !important beats every unlayered rule and a layered normal one
-   loses to all of them, in any order. That holds while this is the only
-   @layer and only this file defines the :root tokens below;
-   styles/css-manifest.test.ts checks both. */
+   is not stubbed there. The eager token sheet fixes layer order before a route loads.
+   styles/css-manifest.test.ts checks the order and token ownership. */
 :root {
     --jutsu-frame-gold: #b49a63;
     --jutsu-frame-highlight: #e1ce9e;
     --jutsu-frame-shadow: #55462e;
-    --jutsu-art-nw: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2034%22%3E%3Cg%20transform%3D%22rotate(0%2017%2017)%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22steel%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23536176%22%2F%3E%3Cstop%20offset%3D%22.32%22%20stop-color%3D%22%23202c3c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23090f18%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%200H34L28%206H19L6%2019V28L0%2034Z%22%20fill%3D%22url(%23steel)%22%20stroke%3D%22%23576579%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2027V16L16%204H27M9%2023V17L17%209H23%22%20fill%3D%22none%22%20stroke%3D%22%23768397%22%20stroke-width%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M11%2011Q12%204%2019%206Q18%2012%2011%2011ZM11%2011Q4%2012%206%2019Q12%2018%2011%2011Z%22%20fill%3D%22%231b2738%22%20stroke%3D%22%2378899f%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M11%209L13%2011L11%2013L9%2011Z%22%20fill%3D%22%238c9aae%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-    --jutsu-art-ne: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2034%22%3E%3Cg%20transform%3D%22rotate(90%2017%2017)%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22steel%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23536176%22%2F%3E%3Cstop%20offset%3D%22.32%22%20stop-color%3D%22%23202c3c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23090f18%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%200H34L28%206H19L6%2019V28L0%2034Z%22%20fill%3D%22url(%23steel)%22%20stroke%3D%22%23576579%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2027V16L16%204H27M9%2023V17L17%209H23%22%20fill%3D%22none%22%20stroke%3D%22%23768397%22%20stroke-width%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M11%2011Q12%204%2019%206Q18%2012%2011%2011ZM11%2011Q4%2012%206%2019Q12%2018%2011%2011Z%22%20fill%3D%22%231b2738%22%20stroke%3D%22%2378899f%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M11%209L13%2011L11%2013L9%2011Z%22%20fill%3D%22%238c9aae%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-    --jutsu-art-se: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2034%22%3E%3Cg%20transform%3D%22rotate(180%2017%2017)%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22steel%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23536176%22%2F%3E%3Cstop%20offset%3D%22.32%22%20stop-color%3D%22%23202c3c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23090f18%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%200H34L28%206H19L6%2019V28L0%2034Z%22%20fill%3D%22url(%23steel)%22%20stroke%3D%22%23576579%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2027V16L16%204H27M9%2023V17L17%209H23%22%20fill%3D%22none%22%20stroke%3D%22%23768397%22%20stroke-width%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M11%2011Q12%204%2019%206Q18%2012%2011%2011ZM11%2011Q4%2012%206%2019Q12%2018%2011%2011Z%22%20fill%3D%22%231b2738%22%20stroke%3D%22%2378899f%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M11%209L13%2011L11%2013L9%2011Z%22%20fill%3D%22%238c9aae%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
-    --jutsu-art-sw: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2034%2034%22%3E%3Cg%20transform%3D%22rotate(270%2017%2017)%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22steel%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23536176%22%2F%3E%3Cstop%20offset%3D%22.32%22%20stop-color%3D%22%23202c3c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23090f18%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%200H34L28%206H19L6%2019V28L0%2034Z%22%20fill%3D%22url(%23steel)%22%20stroke%3D%22%23576579%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M4%2027V16L16%204H27M9%2023V17L17%209H23%22%20fill%3D%22none%22%20stroke%3D%22%23768397%22%20stroke-width%3D%22.85%22%2F%3E%3Cpath%20d%3D%22M11%2011Q12%204%2019%206Q18%2012%2011%2011ZM11%2011Q4%2012%206%2019Q12%2018%2011%2011Z%22%20fill%3D%22%231b2738%22%20stroke%3D%22%2378899f%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M11%209L13%2011L11%2013L9%2011Z%22%20fill%3D%22%238c9aae%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 
 @layer jutsu-frames {
-    /* Dark steel artwork surround, separate from the card's gold edge. The
+    /* Fine ink and ochre keyline, separate from the card's gold edge. The
        inset overlay leaves image sizing and all input targets unchanged. */
     :is(.jutsu-workbench-art, .technique-thumb, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-art, .jutsu-signature-art, .jutsu-art-frame) {
         position: relative !important;
         overflow: hidden !important;
+        background: #100f0d !important;
+        box-shadow: none !important;
+        border-color: var(--jutsu-frame-shadow) !important;
     }
 
     :is(.jutsu-workbench-art, .technique-thumb, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-art, .jutsu-signature-art, .jutsu-art-frame)::before {
@@ -34,18 +30,9 @@
         z-index: 2 !important;
         inset: 0 !important;
         border-radius: inherit !important;
-        box-shadow:
-            inset 0 0 0 1px #66758a,
-            inset 0 0 0 3px #283444,
-            inset 0 0 0 7px #0e1621,
-            inset 0 0 0 8px #536174,
-            inset 0 0 0 9px #060b12,
-            inset 0 0 18px rgba(0, 0, 0, 0.5) !important;
-        background:
-            var(--jutsu-art-nw) left top / 34px 34px no-repeat,
-            var(--jutsu-art-ne) right top / 34px 34px no-repeat,
-            var(--jutsu-art-se) right bottom / 34px 34px no-repeat,
-            var(--jutsu-art-sw) left bottom / 34px 34px no-repeat !important;
+        box-shadow: inset 0 0 0 1px var(--jutsu-frame-shadow),
+            inset 0 0 0 3px #100f0d !important;
+        background: none !important;
         pointer-events: none !important;
     }
 
@@ -58,19 +45,14 @@
         width: 28px !important;
         height: 28px !important;
         flex-shrink: 0 !important;
-        border-radius: 4px !important;
-    }
-
-    .archives-jutsu-art::before {
-        background-size: 10px 10px !important;
-        box-shadow: inset 0 0 0 1px #080d14, inset 0 0 0 2px #354151 !important;
+        border-radius: 0 !important;
     }
 
     .jutsu-signature-art {
-        width: 46px !important;
-        height: 46px !important;
+        width: clamp(52px, 14vw, 76px) !important;
+        height: clamp(52px, 14vw, 76px) !important;
         flex-shrink: 0 !important;
-        border-radius: 6px !important;
+        border-radius: 0 !important;
     }
 
     .jutsu-signature-art > img {
@@ -80,39 +62,19 @@
         object-fit: contain !important;
     }
 
-    .jutsu-signature-art::before {
-        background-size: 22px 22px !important;
-        box-shadow: inset 0 0 0 2px #0e1621,
-            inset 0 0 0 3px #536174, inset 0 0 0 4px #060b12 !important;
-    }
-
     .jutsu-signature-art.is-sealed { filter: grayscale(1) brightness(0.7); }
 
     :is(.jutsu-loadout-slot.is-filled, .jutsu-collection-card, .jutsu-detail-art, .technique-card, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-row, .jutsu-art-frame) {
         position: relative !important;
         isolation: isolate !important;
         border: 1px solid #776643 !important;
-        border-radius: 6px !important;
+        border-radius: 0 !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06),
             0 3px 10px rgba(0, 0, 0, 0.3) !important;
     }
 
-    /* A single metallic edge: bright at the light source, dark on the return. */
-    :is(.jutsu-loadout-slot.is-filled, .jutsu-collection-card, .jutsu-detail-art, .technique-card, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-row, .jutsu-art-frame)::after {
-        content: "" !important;
-        position: absolute !important;
-        z-index: 5 !important;
-        inset: -1px !important;
-        padding: 1px !important;
-        border-radius: inherit !important;
-        background: linear-gradient(135deg, #dcc795, #8a7449 22%, #4a4030 52%, #a38b59 82%, #d4bd86) !important;
-        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
-        mask-composite: exclude !important;
-        pointer-events: none !important;
-    }
-
     :is(.jutsu-loadout-slot.is-filled, .jutsu-collection-card, .technique-card) {
-        background: linear-gradient(175deg, #19212c, #0b111b 75%) !important;
+        background: #171514 !important;
     }
 
     :is(.jutsu-loadout-slot.is-filled, .jutsu-collection-card, .jutsu-detail-art, .technique-card, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-row, .jutsu-art-frame):is(.is-selected, .selected, .selected-action, .is-drag-over),
@@ -128,6 +90,19 @@
         :is(.jutsu-loadout-slot.is-filled, .jutsu-collection-card, .jutsu-detail-art, .technique-card, .jutsu-plan-art, .jutsu-mobile-info-hero > span, .archives-jutsu-row, .jutsu-art-frame):hover:not(:disabled):not(.jutsu-on-cooldown) {
             border-color: var(--jutsu-frame-highlight) !important;
         }
+    }
+
+    :is(.technique-grid, .technique-selected-panel, .jutsu-detail-metrics > div) {
+        border-color: #463a29 !important;
+        background: #100f0d !important;
+        border-radius: 0 !important;
+    }
+
+    :is(.technique-bloodline, .jutsu-detail-badges > *, .technique-header > span, .jutsu-detail-stack > p) {
+        background: #28211b !important;
+        color: #ecd6a6 !important;
+        border-color: #705836 !important;
+        border-radius: 0 !important;
     }
 
     /* Artwork leads the loadout and collection grids. */
@@ -150,7 +125,7 @@
         height: auto !important;
         min-height: 0 !important;
         border: 0 !important;
-        border-radius: 3px !important;
+        border-radius: 0 !important;
     }
     :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-workbench-art img {
         position: absolute !important;
@@ -164,7 +139,7 @@
         align-content: center !important;
         min-height: 44px !important;
         padding: 8px 5px 4px !important;
-        color: #e8e9ed !important;
+        color: #f4efe4 !important;
         font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
         text-align: left !important;
     }
@@ -174,17 +149,17 @@
         min-width: 22px !important;
         height: 22px !important;
         color: #d9c59a !important;
-        background: rgba(6, 10, 16, 0.82) !important;
+        background: rgba(16, 15, 14, 0.82) !important;
         border: 1px solid rgba(201, 173, 117, 0.25) !important;
         font-size: 10px !important;
     }
     .profile-page-card .jutsu-slot-remove {
         top: 9px !important;
         right: 9px !important;
-        color: #c1c7cf !important;
-        background: rgba(6, 10, 16, 0.82) !important;
+        color: #cfc9c0 !important;
+        background: rgba(16, 15, 14, 0.82) !important;
         border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        border-radius: 3px !important;
+        border-radius: 0 !important;
     }
     :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-workbench-level {
         top: auto !important;
@@ -195,8 +170,8 @@
         height: 23px !important;
         padding: 0 5px !important;
         border: 1px solid rgba(201, 173, 117, 0.7) !important;
-        border-radius: 3px !important;
-        background: rgba(9, 13, 20, 0.9) !important;
+        border-radius: 0 !important;
+        background: rgba(16, 15, 14, 0.9) !important;
         color: #e1ce9e !important;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
         font: 700 10px "Source Sans 3", sans-serif !important;
@@ -207,13 +182,13 @@
     .profile-page-card .jutsu-collection-copy strong {
         min-height: 32px !important;
         font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
-        color: #e8e9ed !important;
+        color: #f4efe4 !important;
     }
-    .profile-page-card .jutsu-collection-copy small { margin-top: 5px !important; color: #9ca7b5 !important; font-size: 9px !important; }
+    .profile-page-card .jutsu-collection-copy small { margin-top: 5px !important; color: #cfc9c0 !important; font-size: 9px !important; }
     .profile-page-card .jutsu-collection-card .jutsu-workbench-level { top: 6px !important; bottom: auto !important; right: 6px !important; }
     .profile-page-card .jutsu-equipped-badge {
         color: #d4c092 !important;
-        background: rgba(7, 11, 17, 0.88) !important;
+        background: rgba(16, 15, 14, 0.88) !important;
         border-color: rgba(201, 173, 117, 0.35) !important;
         font-size: 8px !important;
         letter-spacing: 0.02em !important;
@@ -222,9 +197,9 @@
     .profile-page-card .jutsu-quick-equip {
         right: 7px !important;
         bottom: 8px !important;
-        background: #171f2a !important;
+        background: var(--sj-surface-high) !important;
         border-color: #56606d !important;
-        border-radius: 3px !important;
+        border-radius: 0 !important;
         color: #d7dee8 !important;
     }
     .profile-page-card .jutsu-collection-card.is-list .jutsu-workbench-art {
@@ -241,10 +216,10 @@
         gap: 12px !important;
     }
     .technique-card { padding: 5px !important; grid-template-rows: auto minmax(38px, auto) !important; }
-    .technique-thumb { aspect-ratio: 1 !important; height: auto !important; width: 100% !important; border-radius: 3px !important; }
+    .technique-thumb { aspect-ratio: 1 !important; height: auto !important; width: 100% !important; border-radius: 0 !important; }
     .technique-name {
         padding: 5px 4px !important;
-        color: #e8e9ed !important;
+        color: #f4efe4 !important;
         font: 600 12px/1.3 "Source Sans 3", sans-serif !important;
         text-align: left !important;
         text-transform: none !important;
@@ -252,8 +227,8 @@
     }
     .technique-cost {
         border: 1px solid rgba(201, 173, 117, 0.7) !important;
-        border-radius: 3px !important;
-        background: rgba(9, 13, 20, 0.9) !important;
+        border-radius: 0 !important;
+        background: rgba(16, 15, 14, 0.9) !important;
         color: #e1ce9e !important;
     }
     @media (max-width: 1040px) {

@@ -5,7 +5,7 @@ const land = '/sector-map/moongrotto/';
 export const moongrotto: DistrictPainting = {
     sector: 23,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=d86e90a2',
+    ground: land + 'ground.avif?v=071651d6',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'moonwell-dormant.avif?v=fd7246b0', x: 2.78, y: 8.89, width: 2.5837, height: 2.4689,
@@ -26,16 +26,16 @@ export const moongrotto: DistrictPainting = {
     borders: [
         {neighbor: 64, neighborOffset: [-52, 20],
             slices: [
-                {source: land + 'from-64-1.avif?v=e1f7e58c', rect: [-43, 19, 14, 13], gutter: 4},
-                {source: land + 'from-64-2.avif?v=13ce55b8', rect: [-29, 19, 19, 13], gutter: 4},
-                {source: land + 'toward-64-1.avif?v=b1cf0e3f', rect: [-7, -1, 13, 16], gutter: 4},
-                {source: land + 'toward-64-2.avif?v=84a6f1a1', rect: [-10, 15, 16, 17], gutter: 4},
+                {source: land + 'from-64-1.avif?v=4958d442', rect: [-43, 19, 14, 13], gutter: 4},
+                {source: land + 'from-64-2.avif?v=9900f26f', rect: [-29, 19, 19, 13], gutter: 4},
+                {source: land + 'toward-64-1.avif?v=20a6753a', rect: [-7, -1, 13, 16], gutter: 4},
+                {source: land + 'toward-64-2.avif?v=562d1105', rect: [-10, 15, 16, 17], gutter: 4},
             ],
         },
         {neighbor: 25, neighborOffset: [-8, 48],
             slices: [
-                {source: land + 'from-25.avif?v=f7428055', rect: [-1, 13, 13, 21], gutter: 4},
-                {source: land + 'toward-25.avif?v=6aa0d87c', rect: [-8, 34, 20, 20], gutter: 4},
+                {source: land + 'from-25.avif?v=cbe45182', rect: [-1, 13, 13, 21], gutter: 4},
+                {source: land + 'toward-25.avif?v=d1c177fb', rect: [-8, 34, 20, 20], gutter: 4},
             ],
         },
     ],

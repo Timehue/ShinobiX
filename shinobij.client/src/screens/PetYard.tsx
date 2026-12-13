@@ -1232,14 +1232,14 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                     </button>
                                 </div>
                                 <p className="hint" style={{ margin: "0 0 8px" }}>{selectedPetHappinessSummary}</p>
-                                {petMsg && <p className="hint" role="alert" style={{ margin: "0 0 8px", fontSize: "0.72rem", color: "#f87171" }}>{petMsg}</p>}
+                                {petMsg && <p className="hint" role="alert" style={{ margin: "0 0 8px", fontSize: "0.72rem", color: "var(--red-300)" }}>{petMsg}</p>}
                                 <section className="pet-feed-panel">
                                     <h4>Feed</h4>
                                     <p className="hint" role="status">{foodAllowance.remaining.toLocaleString()} / {PET_FOOD_DAILY_XP.toLocaleString()} food XP remaining for this pet today. All food shares this allowance; resets at midnight UTC. Training, expeditions and battles are separate.</p>
                                     <p className="hint">Petting is happiness care only (+0 XP); its daily attention limit is separate. Ordinary Treats can also provide happiness-only care, even at max level or after the XP allowance is spent. Premium food is reserved for XP feeding.</p>
                                     <button type="button" disabled={progressBusy || inventoryCount('pet-treat') <= 0 || selectedPetHappiness >= 100} onClick={() => void runPetProgress('care-feed', { itemId: 'pet-treat' }).then(() => gameToast('Used 1 ordinary Treat for +10 happiness. No XP gained.')).catch(error => alert(error instanceof Error ? error.message : 'Care failed.'))}>Care with 1 Treat (+10 happiness, no XP)</button>
                                     {selectedPet.level >= selectedPet.maxLevel && (
-                                        <p className="hint" style={{ margin: "0 0 6px", color: "#9ca3af" }}>
+                                        <p className="hint" style={{ margin: "0 0 6px", color: "var(--sj-text-secondary)" }}>
                                             {petDisplayName(selectedPet)} is max level, so treats no longer give XP.
                                         </p>
                                     )}
@@ -1271,13 +1271,13 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                             Rename
                                         </button>
                                     </div>
-                                    {nicknameMsg && <p className="hint" role="status" style={{ fontSize: "0.72rem", color: nicknameMsg.startsWith("Success:") ? "#4ade80" : "#f87171" }}>{nicknameMsg.replace(/^(Success|Error):\s*/, "")}</p>}
+                                    {nicknameMsg && <p className="hint" role="status" style={{ fontSize: "0.72rem", color: nicknameMsg.startsWith("Success:") ? "var(--green-300)" : "var(--red-300)" }}>{nicknameMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                                 </div>
                                 </details></>}
                             {yardSection === "growth" && <><div className="pet-yard-section-heading"><span className="pet-yard-kicker">Shape their potential</span><h3>Growth & training</h3><p>Town Hall bonus · +{petXpBonus.toFixed(2)}% pet XP</p></div>                            <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid rgba(56,189,248,.55)", borderRadius: 8, padding: 10, background: "rgba(14,116,144,.10)" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
                                     <h4 style={{ margin: 0 }}>Growth Build</h4>
-                                    <strong style={{ color: growthUnspent > 0 ? "#67e8f9" : "#94a3b8" }}>{growthUnspent} unspent / {growthEarned} earned points</strong>
+                                    <strong style={{ color: growthUnspent > 0 ? "var(--sj-spirit-bright)" : "var(--sj-text-secondary)" }}>{growthUnspent} unspent / {growthEarned} earned points</strong>
                                 </div>
                                 <p className="hint" style={{ margin: "4px 0 8px" }}>Each level after 1 grants 3 Growth Points and +0.75% base stats automatically. Specialize freely: each attribute gives +1% base stat per point for its first 20 points, +0.5% for its next 30, then +0.25%. Agility gives half those rates. {Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)} points invested; {growthSpent - Object.values(committedGrowth).reduce((sum, value) => sum + value, 0)} staged.</p>
                                 {([
@@ -1303,26 +1303,26 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                 <div className="pet-training-panel">
                                     <h4>Training</h4>
                                     {character.profession === "petTamer" && (
-                                        <p className="hint" style={{ color: "#84cc16", margin: "0 0 6px" }}>
+                                        <p className="hint" style={{ color: "var(--green-300)", margin: "0 0 6px" }}>
                                             Pet Tamer · training {petTamerTrainingSpeedPct(character)}% faster · expedition rewards ×{petTamerExpeditionMult(character).toFixed(2)}
                                         </p>
                                     )}
                                     {canOfferEscort && (
                                         <div className="summary-box" style={{ background: "rgba(132,204,22,0.08)", border: "1px solid rgba(132,204,22,0.35)", padding: 8, marginBottom: 8 }}>
-                                            <strong style={{ color: "#84cc16", fontSize: "0.85rem" }}> Clan Pet Escort</strong>
+                                            <strong style={{ color: "var(--green-300)", fontSize: "0.85rem" }}> Clan Pet Escort</strong>
                                             <p className="hint" style={{ margin: "4px 0 6px", fontSize: "0.75rem" }}>
                                                 Offer your pet's escort to clan-mates for 1 hour. Vanguards in your clan get +5% Seals on raids with an active pet, and you get +20% Tamer XP on your next expedition.
                                             </p>
                                             <button
                                                 onClick={() => void toggleEscort()}
                                                 disabled={escortBusy || escortOffered === null}
-                                                style={{ background: escortOffered ? "linear-gradient(#4d7c0f,#365314)" : "linear-gradient(#365314,#1a2e05)", borderColor: "#84cc16", fontSize: "0.8rem", padding: "4px 10px" }}
+                                                style={{ background: escortOffered ? "var(--sj-surface-high)" : "var(--sj-surface)", borderColor: "var(--sj-gold)", fontSize: "0.8rem", padding: "4px 10px" }}
                                             >
                                                 {escortBusy ? (escortOffered ? "Cancelling…" : "Offering…") : escortOffered ? "Cancel escort offer" : "Offer escort (1h)"}
                                             </button>
-                                            {escortMsg && <p className="hint" role="alert" style={{ margin: "6px 0 0", fontSize: "0.72rem", color: "#f87171" }}>{escortMsg}</p>}
+                                            {escortMsg && <p className="hint" role="alert" style={{ margin: "6px 0 0", fontSize: "0.72rem", color: "var(--red-300)" }}>{escortMsg}</p>}
                                             {character.petEscortBonusReady && (
-                                                <p className="hint" style={{ margin: "6px 0 0", color: "#84cc16", fontSize: "0.78rem" }}>
+                                                <p className="hint" style={{ margin: "6px 0 0", color: "var(--green-300)", fontSize: "0.78rem" }}>
                                                     +20% Tamer XP ready for your next expedition!
                                                 </p>
                                             )}
@@ -1387,18 +1387,18 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                     const hasStone = character.inventory.includes(next.requiredItem);
                                     const ready = hasLevel && hasStone;
                                     return (
-                                        <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid #7c3aed", borderRadius: 8, padding: 8, background: "rgba(124,58,237,0.10)" }}>
+                                        <section className="pet-evolve-panel" style={{ marginTop: 8, width: "100%", border: "1px solid var(--sj-gold)", borderRadius: 8, padding: 8, background: "var(--sj-surface-low)" }}>
                                             <h4 style={{ margin: "0 0 4px" }}> Evolution</h4>
                                             <p className="hint" style={{ margin: "0 0 4px" }}>{petDisplayName(selectedPet)} → <strong>{next.name}</strong> <span style={{ textTransform: "capitalize" }}>({next.rarity})</span></p>
                                             <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.72rem" }}>{next.description}</p>
                                             <ul style={{ margin: "0 0 6px", paddingLeft: 16, fontSize: "0.72rem", listStyle: "none" }}>
-                                                <li style={{ color: hasLevel ? "#4ade80" : "#f87171" }}>{hasLevel ? "" : ""} Level {next.requiredLevel} (now {selectedPet.level})</li>
-                                                <li style={{ color: hasStone ? "#4ade80" : "#f87171" }}>{hasStone ? "" : ""} {stoneName}</li>
+                                                <li style={{ color: hasLevel ? "var(--green-300)" : "var(--red-300)" }}>{hasLevel ? "" : ""} Level {next.requiredLevel} (now {selectedPet.level})</li>
+                                                <li style={{ color: hasStone ? "var(--green-300)" : "var(--red-300)" }}>{hasStone ? "" : ""} {stoneName}</li>
                                             </ul>
                                             <button onPointerDown={warmEvolutionCutscene} onFocus={warmEvolutionCutscene} onClick={evolveSelectedPet} disabled={!ready || evolveBusy || evolvePresentationPending || Boolean(evolveCutscene)} style={{ width: "100%" }}>
                                                 {evolveBusy ? "Evolving…" : ready ? ` Evolve into ${next.name}` : !hasLevel ? `Reach Lv ${next.requiredLevel}` : `Need ${stoneName}`}
                                             </button>
-                                            {evolveMsg && <p className="hint" style={{ fontSize: "0.72rem", marginTop: 4, color: evolveMsg.startsWith("Success:") ? "#4ade80" : "#f87171" }}>{evolveMsg.replace(/^(Success|Error):\s*/, "")}</p>}
+                                            {evolveMsg && <p className="hint" style={{ fontSize: "0.72rem", marginTop: 4, color: evolveMsg.startsWith("Success:") ? "var(--green-300)" : "var(--red-300)" }}>{evolveMsg.replace(/^(Success|Error):\s*/, "")}</p>}
                                         </section>
                                     );
                                 })()}
@@ -1622,30 +1622,30 @@ export function PetYard({ character, updateCharacter, onVersionedCharacter, onSe
                                         <p className="hint">This pet has no jutsu yet.</p>
                                     ) : petBattleJutsus(selectedPet).map((jutsu, i) => {
                                         const kindMeta: Record<string, { label: string; color: string }> = {
-                                            damage: { label: "Damage", color: "#fca5a5" },
-                                            buff: { label: "Buff", color: "#86efac" },
-                                            heal: { label: "Heal", color: "#4ade80" },
-                                            cleanse: { label: "Cleanse", color: "#86efac" },
-                                            debuff: { label: "Debuff", color: "#f97316" },
-                                            dot: { label: "Poison", color: "#c084fc" },
-                                            move: { label: "Move", color: "#93c5fd" },
-                                            barrier: { label: "Barrier", color: "#7dd3fc" },
-                                            movelock: { label: "Rootlock", color: "#fbbf24" },
-                                            lifesteal: { label: "Lifesteal", color: "#f87171" },
-                                            shield: { label: "Shield", color: "#7dd3fc" },
-                                            absorb: { label: "Absorb", color: "#a5b4fc" },
-                                            crush: { label: "Crush", color: "#fca5a5" },
-                                            burn: { label: "Burn", color: "#fb923c" },
-                                            freeze: { label: "Freeze", color: "#7dd3fc" },
-                                            confuse: { label: "Confuse", color: "#93c5fd" },
-                                            stun: { label: "Stun", color: "#fde047" },
-                                            wound: { label: "Wound", color: "#f87171" },
-                                            mark: { label: "Mark", color: "#f97316" },
-                                            slow: { label: "Slow", color: "#7dd3fc" },
-                                            haste: { label: "Haste", color: "#fde047" },
-                                            taunt: { label: "Taunt", color: "#f97316" },
-                                            push: { label: "Push", color: "#fca5a5" },
-                                            pull: { label: "Pull", color: "#93c5fd" },
+                                            damage: { label: "Damage", color: "var(--red-300)" },
+                                            buff: { label: "Buff", color: "var(--green-300)" },
+                                            heal: { label: "Heal", color: "var(--green-300)" },
+                                            cleanse: { label: "Cleanse", color: "var(--green-300)" },
+                                            debuff: { label: "Debuff", color: "var(--sj-warning)" },
+                                            dot: { label: "Poison", color: "var(--sj-gold-bright)" },
+                                            move: { label: "Move", color: "var(--sj-spirit-bright)" },
+                                            barrier: { label: "Barrier", color: "var(--sj-spirit-bright)" },
+                                            movelock: { label: "Rootlock", color: "var(--sj-gold-bright)" },
+                                            lifesteal: { label: "Lifesteal", color: "var(--red-300)" },
+                                            shield: { label: "Shield", color: "var(--sj-spirit-bright)" },
+                                            absorb: { label: "Absorb", color: "var(--sj-gold-bright)" },
+                                            crush: { label: "Crush", color: "var(--red-300)" },
+                                            burn: { label: "Burn", color: "var(--sj-warning)" },
+                                            freeze: { label: "Freeze", color: "var(--sj-spirit-bright)" },
+                                            confuse: { label: "Confuse", color: "var(--sj-spirit-bright)" },
+                                            stun: { label: "Stun", color: "var(--sj-gold-bright)" },
+                                            wound: { label: "Wound", color: "var(--red-300)" },
+                                            mark: { label: "Mark", color: "var(--sj-warning)" },
+                                            slow: { label: "Slow", color: "var(--sj-spirit-bright)" },
+                                            haste: { label: "Haste", color: "var(--sj-gold-bright)" },
+                                            taunt: { label: "Taunt", color: "var(--sj-warning)" },
+                                            push: { label: "Push", color: "var(--red-300)" },
+                                            pull: { label: "Pull", color: "var(--sj-spirit-bright)" },
                                         };
                                         const km = kindMeta[jutsu.kind] ?? { label: jutsu.kind, color: "#aaa" };
                                         return (

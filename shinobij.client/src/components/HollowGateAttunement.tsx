@@ -94,9 +94,9 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
 
     return (
         <Modal open onClose={close} title="Shrine Attunement" size="md" disableBackdropClose={forgeBusy || attuneBusy}>
-            <div style={{ color: "#e9d5ff" }}>
-                <p style={{ display: "flex", alignItems: "center", gap: 5, margin: "0 0 6px", color: "#c4b5fd", fontSize: 14 }}><GameArtIcon kind="fateShard" size={18} /> Hollow Shards: <strong style={{ color: "#e9d5ff" }}>{shards}</strong> · spend on permanent shrine boons</p>
-                {status && <p role="status" aria-live="polite" style={{ color: status.ok ? "#86efac" : "#fca5a5", fontSize: 13, margin: "0 0 6px" }}>{status.text}</p>}
+            <div style={{ color: "var(--sj-gold-bright)" }}>
+                <p style={{ display: "flex", alignItems: "center", gap: 5, margin: "0 0 6px", color: "var(--sj-gold-bright)", fontSize: 14 }}><GameArtIcon kind="fateShard" size={18} /> Hollow Shards: <strong style={{ color: "var(--sj-gold-bright)" }}>{shards}</strong> · spend on permanent shrine boons</p>
+                {status && <p role="status" aria-live="polite" style={{ color: status.ok ? "var(--green-300)" : "var(--red-300)", fontSize: 13, margin: "0 0 6px" }}>{status.text}</p>}
                 {ATTUNEMENT_NODES.map((n) => {
                     const rank = attunementRank(character, n.id);
                     const cost = attunementNextCost(character, n.id);
@@ -110,10 +110,10 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
                                 ? `Need ${cost} Shards`
                                 : `Attune · ${cost} Shards`;
                     return (
-                        <div key={n.id} style={{ border: "1px solid #332b4e", borderRadius: 8, padding: "8px 10px", marginBottom: 8, opacity: n.comingSoon ? 0.55 : 1, background: "rgba(46,16,84,0.25)" }}>
+                        <div key={n.id} style={{ border: "1px solid var(--sj-border-soft)", borderRadius: 8, padding: "8px 10px", marginBottom: 8, opacity: n.comingSoon ? 0.55 : 1, background: "var(--sj-surface-low)" }}>
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                                <strong style={{ color: "#e9d5ff", fontSize: 14 }}>
-                                    {n.label} <span style={{ fontSize: 12, color: "#a78bfa" }}>{rank}/{n.maxRank}</span>
+                                <strong style={{ color: "var(--sj-gold-bright)", fontSize: 14 }}>
+                                    {n.label} <span style={{ fontSize: 12, color: "var(--sj-gold-bright)" }}>{rank}/{n.maxRank}</span>
                                 </strong>
                                 <button
                                     type="button"
@@ -121,15 +121,15 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
                                     onClick={() => { void buy(n.id); }}
                                     style={{
                                         padding: "4px 10px", borderRadius: 6, fontSize: 12, whiteSpace: "nowrap", cursor: canBuy ? "pointer" : "default",
-                                        background: canBuy ? "linear-gradient(#3b2d6b,#241a45)" : "#181527",
-                                        border: `1px solid ${canBuy ? "#7c3aed" : "#3a3450"}`,
-                                        color: canBuy ? "#e9d5ff" : "#6b6486",
+                                        background: canBuy ? "var(--sj-surface-high)" : "var(--sj-surface)",
+                                        border: `1px solid ${canBuy ? "var(--sj-gold-bright)" : "var(--sj-border-soft)"}`,
+                                        color: canBuy ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)",
                                     }}
                                 >
                                     {actionLabel}
                                 </button>
                             </div>
-                            <div style={{ fontSize: 12, color: "#c4b5fd", marginTop: 3 }}>{n.desc}</div>
+                            <div style={{ fontSize: 12, color: "var(--sj-gold-bright)", marginTop: 3 }}>{n.desc}</div>
                         </div>
                     );
                 })}
@@ -141,9 +141,9 @@ export function HollowGateAttunement({ character, onClose, onVersionedCharacter 
                         style={{
                             marginTop: 4, width: "100%", padding: 9, borderRadius: 8, fontWeight: 600,
                             cursor: shards >= KEY_FORGE_COST ? "pointer" : "default",
-                            background: shards >= KEY_FORGE_COST ? "linear-gradient(#7c5a1a,#4a3510)" : "#181527",
-                            border: `1px solid ${shards >= KEY_FORGE_COST ? "#f59e0b" : "#3a3450"}`,
-                            color: shards >= KEY_FORGE_COST ? "#fde68a" : "#6b6486",
+                            background: shards >= KEY_FORGE_COST ? "var(--sj-surface-high)" : "var(--sj-surface)",
+                            border: `1px solid ${shards >= KEY_FORGE_COST ? "var(--sj-gold-bright)" : "var(--sj-border-soft)"}`,
+                            color: shards >= KEY_FORGE_COST ? "var(--sj-gold-bright)" : "var(--sj-text-secondary)",
                         }}
                     >
                         {forgeBusy ? "Forging key…" : <><GameArtIcon kind="key" size={18} /> Forge 1 Hollow Gate Key · {KEY_FORGE_COST} Shards</>}

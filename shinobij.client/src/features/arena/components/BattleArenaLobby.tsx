@@ -1,3 +1,4 @@
+import { GameLettering } from "../../../components/GameLettering";
 import { GiBoxingGlove, GiColiseum, GiCrossedSwords, GiPawPrint, GiRollingDices, GiTwoCoins } from "../../../components/icons/LightweightGameIcons";
 import { BackToVillageButton } from "../../../components/BackToVillageButton";
 import { GrowthRewardGuide } from "../../../components/GrowthRewardGuide";
@@ -7,7 +8,6 @@ import { MAX_LEVEL } from "../../../constants/game";
 import type { DuelChallenge } from "../../../App";
 import type { Character, PlayerRecord } from "../../../types/character";
 import type { BattleArenaLobbyTab } from "../types";
-
 const ARENA_ICON = { verticalAlign: "-0.12em", marginRight: "0.3rem" } as const;
 
 type BattleArenaLobbyProps = {
@@ -65,7 +65,7 @@ export function BattleArenaLobby({
     return (
         <div className="card arena-lobby">
             <BackToVillageButton onClick={onBack} />
-            <h2><GiCrossedSwords style={ARENA_ICON} />Battle Arena</h2>
+            <h2><GameLettering text="Battle Arena" /></h2>
             <GrowthRewardGuide />
             <p>Casual sparring for combat, pets and cards, plus the bounty board.</p>
 
@@ -92,7 +92,7 @@ export function BattleArenaLobby({
                             value={aiLevel}
                             onChange={(event) => onAiLevelChange(Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(event.target.value)))))}
                         />
-                        <button onClick={onBeginAiBattle}>Start AI battle</button>
+                        <button className="arena-begin" onClick={onBeginAiBattle}>Start AI battle</button>
                     </section>
 
                     <section className="summary-box">

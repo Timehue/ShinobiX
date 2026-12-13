@@ -7,7 +7,7 @@ export const highpassPeaks: DistrictPainting = {
     rect: [-6, -6, 24, 24],
     shadowRect: [-3, -3, 18, 18],
     opaqueInset: 3,
-    ground: land + 'ground.avif?v=24b05575',
+    ground: land + 'ground.avif?v=d2278967',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'pressure-ice.avif?v=98e4f8e2', x: 4.5298, y: 1.67, width: 3.6667, height: 2.2667,
@@ -22,14 +22,14 @@ export const highpassPeaks: DistrictPainting = {
     borders: [
         {neighbor: 28, neighborOffset: [-32, -4],
             slices: [
-                {source: land + 'from-28.avif?v=80661b1e', rect: [-16, -5, 8, 13], gutter: 4},
-                {source: land + 'toward-28.avif?v=dd5ae6ab', rect: [-8, -5, 4, 16], gutter: 4},
+                {source: land + 'from-28.avif?v=0f1f9a43', rect: [-16, -5, 8, 13], gutter: 4},
+                {source: land + 'toward-28.avif?v=a0736f75', rect: [-8, -5, 4, 16], gutter: 4},
             ],
         },
         {neighbor: 30, neighborOffset: [-16, 20],
             slices: [
-                {source: land + 'from-30.avif?v=cb046e1d', rect: [-18, 4, 18, 16], gutter: 4},
-                {source: land + 'toward-30.avif?v=4eff543f', rect: [0, 16, 9, 3], gutter: 4},
+                {source: land + 'from-30.avif?v=56c9d7f2', rect: [-18, 4, 18, 16], gutter: 4},
+                {source: land + 'toward-30.avif?v=1f554552', rect: [0, 16, 9, 3], gutter: 4},
             ],
         },
     ],

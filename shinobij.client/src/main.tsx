@@ -128,6 +128,7 @@ if (!legalSlug && !introPreview && !cinematicVnPreview) {
 // A returning player lands in the world: start the fitted-figure flags and model
 // registry now, so the first figure does not wait on them one after the other.
 if (willRestore && !legalSlug && !introPreview && !cinematicVnPreview) {
+    void import('./styles/signed-in').catch(() => {})
     void import('./lib/sector-model-prefetch.ts').then((m) => m.prefetchSectorModels()).catch(() => {})
 }
 

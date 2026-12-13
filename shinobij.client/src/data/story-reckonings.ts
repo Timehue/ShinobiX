@@ -73,7 +73,7 @@ export const storyReckonings: StoryReckoning[] = [
             target: 1,
             dropItemId: "event-kesa-storm-seal",
             targetName: "Warden Sesk",
-            boss: { bossId: "svr-warden-sesk", name: "Warden Sesk", icon: "WS", portrait: "/portraits/warden-sesk.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
+            boss: { bossId: "svr-warden-sesk", name: "Warden Sesk", icon: "elementLightning", portrait: "/portraits/warden-sesk.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
         },
         reward: { weight: 6, fateShards: 1, title: "Storm-Witness" },
         intro: [
@@ -287,7 +287,7 @@ export const storyReckonings: StoryReckoning[] = [
             target: 1,
             dropItemId: "event-struck-nameplate",
             targetName: "Redactor Sella",
-            boss: { bossId: "alr-redactor-sella", name: "Redactor Sella", icon: "RS", portrait: "/portraits/redactor-sella.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
+            boss: { bossId: "alr-redactor-sella", name: "Redactor Sella", icon: "biomeForest", portrait: "/portraits/redactor-sella.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
         },
         reward: { weight: 6, fateShards: 1, title: "Ash-Witness" },
         intro: [
@@ -440,7 +440,7 @@ export const storyReckonings: StoryReckoning[] = [
             target: 1,
             dropItemId: "event-struck-warmth-token",
             targetName: "Meter-Warden Kree",
-            boss: { bossId: "ffr-meter-warden-kree", name: "Meter-Warden Kree", icon: "MK", portrait: "/portraits/meter-warden-kree.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
+            boss: { bossId: "ffr-meter-warden-kree", name: "Meter-Warden Kree", icon: "biomeSnow", portrait: "/portraits/meter-warden-kree.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
         },
         reward: { weight: 6, fateShards: 1, title: "Oath-Witness" },
         intro: [
@@ -593,7 +593,7 @@ export const storyReckonings: StoryReckoning[] = [
             target: 1,
             dropItemId: "event-sealed-file",
             targetName: "the Auction-Enforcer",
-            boss: { bossId: "msr-auction-enforcer", name: "The Auction-Enforcer", icon: "AE", portrait: "/portraits/masked-auction-enforcer.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
+            boss: { bossId: "msr-auction-enforcer", name: "The Auction-Enforcer", icon: "biomeShadow", portrait: "/portraits/masked-auction-enforcer.webp", loadoutId: "boss", statBonus: 4, levelOffset: 2 },
         },
         reward: { weight: 6, fateShards: 1, title: "Shelf-Breaker" },
         intro: [
@@ -671,7 +671,7 @@ export const storyReckonings: StoryReckoning[] = [
             target: 1,
             dropItemId: "event-forged-die",
             targetName: "Counterfeit Broker Vael",
-            boss: { bossId: "hr-counterfeit-broker", name: "Counterfeit Broker Vael", icon: "CV", portrait: "/portraits/counterfeit-broker.webp", loadoutId: "boss", statBonus: 5, levelOffset: 3 },
+            boss: { bossId: "hr-counterfeit-broker", name: "Counterfeit Broker Vael", icon: "gate", portrait: "/portraits/counterfeit-broker.webp", loadoutId: "boss", statBonus: 5, levelOffset: 3 },
         },
         reward: { weight: 7, fateShards: 2, title: "The Unbought" },
         intro: [

@@ -24,9 +24,8 @@ export function isLegacyJutsuId(jutsuId: string): boolean {
     return typeof jutsuId === "string" && jutsuId.startsWith(LEGACY_JUTSU_ID_PREFIX);
 }
 
-/** The signature icon for a legacy jutsu id, or "" for any other jutsu. A
- *  sealed fight carries the server's catalog entry, which has no art, so the
- *  fight screens use this after any image they were given or an admin uploaded. */
+/** The legacy technique has its own illustration. Older WebPs remain in use
+ * by collectible cards, which have independent art direction. */
 export function legacyJutsuArt(jutsuId: string): string {
-    return isLegacyJutsuId(jutsuId) ? `/legacy/jutsu/${jutsuId.slice(LEGACY_JUTSU_ID_PREFIX.length)}.webp` : "";
+    return isLegacyJutsuId(jutsuId) && /^legacy-[a-z0-9-]+$/.test(jutsuId) ? `/jutsu/ink/${jutsuId}.avif` : "";
 }

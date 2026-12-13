@@ -50,7 +50,7 @@ const CHAPTER_LEVELS = [4, 15, 25, 35, 50, 65, 75, 85, 100] as const;
 // (and any UI listing it) sees the same order as before the split.
 const VILLAGE_BOSSES: Record<string, { icon: string; names: readonly string[] }> = {
     "Stormveil Village": {
-        icon: "⚡",
+        icon: "elementLightning",
         names: [
             "Stormveil Training Scout",
             "Tempest Guard Captain",
@@ -64,7 +64,7 @@ const VILLAGE_BOSSES: Record<string, { icon: string; names: readonly string[] }>
         ],
     },
     "Ashen Leaf Village": {
-        icon: "🌿",
+        icon: "biomeForest",
         names: [
             "Wooden Root Guardian",
             "Rootbound Guard Initiate",
@@ -78,7 +78,7 @@ const VILLAGE_BOSSES: Record<string, { icon: string; names: readonly string[] }>
         ],
     },
     "Frostfang Village": {
-        icon: "❄",
+        icon: "biomeSnow",
         names: [
             "Snow Warden Pup",
             "Oathbound Soldier",
@@ -92,7 +92,7 @@ const VILLAGE_BOSSES: Record<string, { icon: string; names: readonly string[] }>
         ],
     },
     "Moonshadow Village": {
-        icon: "🌙",
+        icon: "biomeShadow",
         names: [
             "Hidden Blade Trainee",
             "Veiled Hand Collector",

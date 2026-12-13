@@ -70,7 +70,7 @@ export function FighterHpBadge({
                 <span style={{ display: "block", height: "100%", width: `${pct}%`, background: color, transition: "width 280ms ease" }} />
             </div>
             {label && (
-                <div style={{ fontSize: 9, lineHeight: 1.25, textAlign: "center", color: "#e5e7eb", textShadow: "0 1px 2px #000", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={{ fontSize: 9, lineHeight: 1.25, textAlign: "center", color: "var(--sj-text-secondary)", textShadow: "0 1px 2px #000", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {label}
                 </div>
             )}

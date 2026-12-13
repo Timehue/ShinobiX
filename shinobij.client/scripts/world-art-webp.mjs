@@ -10,10 +10,12 @@ export function preparedWorldWebp(clientRoot, file, input) {
     return path.join(clientRoot, 'world-art-formats', file.replace(/\.avif$/, '.' + digest + '.webp'));
 }
 
-export function worldArtWebp(clientRoot, folder = 'sector-map') {
+export function worldArtWebp(clientRoot, folder = 'sector-map', thumbnailSize = 0) {
     const publicRoot = path.join(clientRoot, 'public');
     const cache = path.join(clientRoot, 'node_modules/.cache/world-art-webp');
-    const options = {quality: 74, alphaQuality: 100, effort: 5};
+    // Only encode if the current source has no prepared WebP. Keep the
+    // placement grid and alpha exact while budgeting the fallback separately.
+    const options = {quality: thumbnailSize ? 54 : 44, alphaQuality: 100, effort: 5};
     async function paintings() {
         return (await readdir(path.join(publicRoot, folder), {recursive: true}))
             .filter(name => name.endsWith('.avif'))
@@ -23,13 +25,17 @@ export function worldArtWebp(clientRoot, folder = 'sector-map') {
         const input = await readFile(path.join(publicRoot, file));
         // A reviewed variant is keyed to its AVIF pixels' source file. Fresh
         // builds copy it directly; newly authored paintings use the local encoder.
-        try { return await readFile(preparedWorldWebp(clientRoot, file, input)); }
-        catch (error) { if (error.code !== 'ENOENT') throw error; }
-        const key = createHash('sha256').update(JSON.stringify(options)).update(sharp.versions.webp).update(input).digest('hex');
+        if (!thumbnailSize) {
+            try { return await readFile(preparedWorldWebp(clientRoot, file, input)); }
+            catch (error) { if (error.code !== 'ENOENT') throw error; }
+        }
+        const key = createHash('sha256').update(JSON.stringify(thumbnailSize ? {thumbnailSize, ...options} : options)).update(sharp.versions.webp).update(input).digest('hex');
         const target = path.join(cache, key + '.webp');
         try { return await readFile(target); }
         catch (error) { if (error.code !== 'ENOENT') throw error; }
-        const output = await sharp(input).webp(options).toBuffer();
+        const image = sharp(input);
+        if (thumbnailSize) image.resize(thumbnailSize, thumbnailSize);
+        const output = await image.webp(options).toBuffer();
         await mkdir(cache, {recursive: true});
         const temp = target + '.' + randomUUID();
         try {
@@ -44,10 +50,16 @@ export function worldArtWebp(clientRoot, folder = 'sector-map') {
         return output;
     }
     return {
-        name: 'world-art-webp',
+        name: thumbnailSize ? folder + '-webp' : 'world-art-webp',
         async generateBundle() {
-            for (const file of await paintings()) {
-                this.emitFile({type: 'asset', fileName: file + '.webp', source: await encode(file)});
+            const files = await paintings();
+            // Bound decoded images in memory and emit in the original order.
+            for (let i = 0; i < files.length; i += 4) {
+                const batch = files.slice(i, i + 4);
+                const output = await Promise.all(batch.map(encode));
+                batch.forEach((file, index) => {
+                    this.emitFile({type: 'asset', fileName: file + '.webp', source: output[index]});
+                });
             }
         },
         async configureServer(server) {

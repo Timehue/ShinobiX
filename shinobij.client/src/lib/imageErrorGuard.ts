@@ -47,6 +47,10 @@ export function imageRetryLimitForSource(source: string, baseHref: string): numb
 
 export function nextImageRetrySource(source: string, attempt: number, baseHref: string): string {
     const url = new URL(canonicalImageRetrySource(source, baseHref));
+    // A successful HTTP response can still fail to decode on older WebKit.
+    if (url.origin === new URL(baseHref).origin && /^\/jutsu\/(ink|global)\/[^/]+\.avif$/.test(url.pathname)) {
+        url.pathname += ".webp";
+    }
     url.searchParams.set(IMAGE_RETRY_PARAM, String(attempt));
     return url.href;
 }

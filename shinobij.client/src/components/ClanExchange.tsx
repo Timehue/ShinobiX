@@ -369,7 +369,7 @@ export function ClanExchange({
                     <>
                         <CloseButton className="modal-close" onClick={closeConfirmation} />
                         <span className={`clan-exchange-rarity ${confirming.rarity}`}>{confirming.rarity}</span>
-                        <h3>{confirming.name}</h3>
+                        <h3 className="ui-modal-title">{confirming.name}</h3>
                         <p>{confirming.description}</p>
                         <div className="clan-exchange-confirm-row">
                             <span>Cost</span>
@@ -381,7 +381,7 @@ export function ClanExchange({
                         </div>
                         <div className="menu">
                             <button onClick={() => void purchase(confirming)} disabled={busyItem === confirming.id}>{busyItem === confirming.id ? "Purchasing…" : "Confirm purchase"}</button>
-                            <button className="ghost-button" onClick={closeConfirmation}>Cancel</button>
+                            <button className="ui-btn" onClick={closeConfirmation}>Cancel</button>
                         </div>
                     </>
                 )}

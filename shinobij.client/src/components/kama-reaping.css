@@ -2,14 +2,14 @@
    lean in that aspect (KAMA_FIELD_ASPECT), so the drawing matches the score. */
 .kama-game{--kama-muted:#c3bea9}
 .kama-game .gather-game-heading{padding-block:14px 12px}.kama-game .gather-game-heading h3{font-size:27px}
-.kama-field{position:relative;width:min(100%,calc(46dvh * 1.5));aspect-ratio:3/2;margin-inline:auto;overflow:hidden;border:1px solid #85724c;border-radius:5px;background:#5b6b3a;box-shadow:inset 0 0 40px #1a140a55}
+.kama-field{position:relative;width:min(100%,calc(46dvh * 1.5));aspect-ratio:3/2;margin-inline:auto;overflow:hidden;border:1px solid #85724c;border-radius:5px;background:#5b6b3a}
 .kama-field canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;outline-offset:-5px}
 .kama-field canvas:focus-visible{outline:2px solid #e3c688}
 .kama-strokes,.kama-gust{position:absolute;top:12px;pointer-events:none;color:#f6ecd0;text-shadow:0 1px 3px #1a1408}
 .kama-strokes{right:12px;display:flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid #f1dfae3d;border-radius:4px;background:#2a2414b8;font-size:10px}
 .kama-strokes>span{margin-right:3px}.kama-strokes i{font-style:normal;color:#7a7462;font-size:13px}.kama-strokes i.ready{color:#f0d08c}
 .kama-strokes time{margin-left:8px;padding-left:8px;border-left:1px solid #e6d0a539;color:#efe3c4;font-variant-numeric:tabular-nums}
-.kama-gust{left:12px;padding:5px 9px;border:1px solid #f4e6bf55;border-radius:4px;background:#2a2414a6;font:600 11px/1 Georgia,serif;letter-spacing:.14em;text-transform:uppercase}
+.kama-gust{left:12px;padding:5px 9px;border:1px solid #f4e6bf55;border-radius:4px;background:#2a2414a6;font:600 11px/1 var(--font-display);letter-spacing:.14em;text-transform:uppercase}
 .resource-dialog .kama-status{margin:12px 0 5px;min-height:20px;color:#f0dfbf;text-align:center;font-size:13px;line-height:1.5}
 .resource-dialog .kama-help{margin:0 0 13px;text-align:center;font-size:10px;color:var(--kama-muted);line-height:1.5}
 .kama-game>.resource-primary{width:100%;min-height:46px}

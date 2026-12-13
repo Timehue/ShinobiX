@@ -259,7 +259,7 @@ export function VillageWarScreen({
                     type="button"
                     onClick={() => setShowWarManual(v => !v)}
                     title="How does Village War work?"
-                    style={{ padding: "0.2rem 0.55rem", fontSize: "0.85rem", borderRadius: 4, border: "1px solid #60a5fa", background: "#1e293b", color: "#60a5fa", cursor: "pointer" }}
+                    style={{ padding: "0.2rem 0.55rem", fontSize: "0.85rem", borderRadius: 4, border: "1px solid var(--sj-gold)", background: "var(--sj-surface-low)", color: "var(--sj-gold-bright)", cursor: "pointer" }}
                 >
                     How it works
                 </button>
@@ -276,15 +276,15 @@ export function VillageWarScreen({
                 <p>The higher score wins after five days; equal scores draw. Kages can offer mutual peace or surrender. Existing contribution rewards and seven-day rematch cooldowns still apply. Village wars do not transfer sector ownership.</p>
             </div>}
             {loadError && <div role="status" style={{ color: "#e6c477", marginBottom: "0.5rem" }}><GameArtIcon kind="warning" size={16} /> Live village-war data is temporarily unavailable. Retrying automatically…</div>}
-            {actionError && <div role="alert" style={{ color: "#f87171", marginBottom: "0.5rem" }}><GameArtIcon kind="warning" size={16} /> {actionError}</div>}
-            {notice && <div role="status" style={{ color: "#4ade80", marginBottom: "0.5rem" }}>{notice}</div>}
+            {actionError && <div role="alert" style={{ color: "#db8c79", marginBottom: "0.5rem" }}><GameArtIcon kind="warning" size={16} /> {actionError}</div>}
+            {notice && <div role="status" style={{ color: "#98b892", marginBottom: "0.5rem" }}>{notice}</div>}
             {claimable.length > 0 && (
-                <div style={{ background: "linear-gradient(#1a3a1a,#0a2010)", border: "1px solid #4ade80", borderRadius: 8, padding: "0.8rem", marginBottom: "1rem" }}>
-                    <strong style={{ color: "#4ade80" }}><GiTrophy style={VW_ICON} />Victory rewards available</strong>
+                <div style={{ background: "#374835", border: "1px solid var(--sj-gold)", borderRadius: 8, padding: "0.8rem", marginBottom: "1rem" }}>
+                    <strong style={{ color: "#98b892" }}><GiTrophy style={VW_ICON} />Victory rewards available</strong>
                     {claimable.map(w => (
                         <div key={w.warCrateId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
                             <span>vs {w.villages.find(v => v !== myVillage) ?? "?"}, won {new Date(w.endedAt).toLocaleDateString()}</span>
-                            <button disabled={Boolean(claimingCrate)} onClick={() => claimVictory(w)} style={{ padding: "0.3rem 0.7rem", background: "linear-gradient(#1a3a1a,#0a2010)", borderColor: "#4ade80", fontSize: "0.85rem" }}>
+                            <button disabled={Boolean(claimingCrate)} onClick={() => claimVictory(w)} style={{ padding: "0.3rem 0.7rem", background: "#374835", borderColor: "#98b892", fontSize: "0.85rem" }}>
                                 {claimingCrate === w.warCrateId ? "Claiming…" : "Claim reward"}
                             </button>
                         </div>
@@ -293,13 +293,13 @@ export function VillageWarScreen({
             )}
             {activeWar ? (
                 <>
-                    <div style={{ background: "#1a1a2e", border: "1px solid #f87171", borderRadius: 8, padding: "0.8rem", marginBottom: "1rem" }}>
-                        <div style={{ fontWeight: 700, color: "#f87171", fontSize: "1.1rem" }}>{myVillage} vs {enemyVillage}</div>
-                        <div style={{ color: "#94a3b8", fontSize: "0.85rem" }}>Started {new Date(activeWar.startedAt).toLocaleDateString()}</div>
+                    <div style={{ background: "var(--sj-surface-low)", border: "1px solid var(--sj-seal-bright)", borderRadius: 8, padding: "0.8rem", marginBottom: "1rem" }}>
+                        <div style={{ fontWeight: 700, color: "#db8c79", fontSize: "1.1rem" }}>{myVillage} vs {enemyVillage}</div>
+                        <div style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem" }}>Started {new Date(activeWar.startedAt).toLocaleDateString()}</div>
                         {activeWar.pendingUntil && activeWar.pendingUntil > serverNow() && (
-                            <div style={{ marginTop: 8, padding: "0.5rem 0.7rem", background: "linear-gradient(#3b2a05, #1f1402)", border: "1px solid #e6c477", borderRadius: 6 }}>
-                                <strong style={{ color: "#fde047" }}><GameArtIcon kind="mission" size={16} /> War starts in {Math.max(1, Math.ceil((activeWar.pendingUntil - serverNow()) / 60_000))} min</strong>
-                                <p style={{ fontSize: "0.78rem", color: "#fcd34d", margin: "4px 0 0" }}>
+                            <div style={{ marginTop: 8, padding: "0.5rem 0.7rem", background: "var(--sj-surface-high)", border: "1px solid #e6c477", borderRadius: 6 }}>
+                                <strong style={{ color: "var(--sj-gold-bright)" }}><GameArtIcon kind="mission" size={16} /> War starts in {Math.max(1, Math.ceil((activeWar.pendingUntil - serverNow()) / 60_000))} min</strong>
+                                <p style={{ fontSize: "0.78rem", color: "var(--sj-gold-bright)", margin: "4px 0 0" }}>
                                     Rally your village before the five-day scoring period begins.
                                 </p>
                             </div>
@@ -312,14 +312,14 @@ export function VillageWarScreen({
                             const peace = villageWarPeaceView(activeWar, myVillage, enemyVillage);
                             if (!isKage && !peace.ourOfferAt && !peace.enemyOfferAt) return null;
                             return (
-                                <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #334155", fontSize: "0.85rem" }}>
+                                <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--sj-border-soft)", fontSize: "0.85rem" }}>
                                     {peace.enemyOfferAt && (
-                                        <p style={{ margin: "0 0 0.4rem", color: "#93c5fd" }}>
+                                        <p style={{ margin: "0 0 0.4rem", color: "var(--sj-gold-bright)" }}>
                                             <strong>{enemyVillage}'s Kage has offered peace.</strong> {isKage ? "Accept it to end the war with no winner." : "If our Kage accepts, the war ends with no winner."}
                                         </p>
                                     )}
                                     {peace.ourOfferAt && (
-                                        <p style={{ margin: "0 0 0.4rem", color: "#93c5fd" }}>
+                                        <p style={{ margin: "0 0 0.4rem", color: "var(--sj-gold-bright)" }}>
                                             <strong>Our Kage has offered peace.</strong> {enemyVillage === NPC_VILLAGE
                                                 ? `Cinderhold accepts it ${npcPeaceRule}.`
                                                 : `If ${enemyVillage}'s Kage accepts, the war ends with no winner.`}
@@ -331,7 +331,7 @@ export function VillageWarScreen({
                                                 type="button"
                                                 disabled={Boolean(commandBusy)}
                                                 onClick={() => { void runWarCommand(peace.peaceCommand); }}
-                                                style={{ padding: "0.35rem 0.8rem", fontSize: "0.85rem", background: "#1e293b", borderColor: "#60a5fa", color: "#bfdbfe" }}
+                                                style={{ padding: "0.35rem 0.8rem", fontSize: "0.85rem", background: "var(--sj-surface-low)", borderColor: "#b8975a", color: "var(--sj-gold-bright)" }}
                                             >
                                                 {commandBusy === peace.peaceCommand ? "Sending…" : peace.peaceLabel}
                                             </button>
@@ -339,14 +339,14 @@ export function VillageWarScreen({
                                                 type="button"
                                                 disabled={Boolean(commandBusy)}
                                                 onClick={() => { void runWarCommand("surrender"); }}
-                                                style={{ padding: "0.35rem 0.8rem", fontSize: "0.85rem", background: "linear-gradient(#7f1d1d,#450a0a)", borderColor: "#f87171", color: "#fecaca" }}
+                                                style={{ padding: "0.35rem 0.8rem", fontSize: "0.85rem", background: "#6b271e", borderColor: "#db8c79", color: "#db8c79" }}
                                             >
                                                 {commandBusy === "surrender" ? "Surrendering…" : "Surrender"}
                                             </button>
                                         </div>
                                     )}
                                     {isKage && (
-                                        <p style={{ margin: "0.4rem 0 0", fontSize: "0.75rem", color: "#94a3b8" }}>
+                                        <p style={{ margin: "0.4rem 0 0", fontSize: "0.75rem", color: "var(--sj-text-secondary)" }}>
                                             {enemyVillage === NPC_VILLAGE
                                                 ? `Cinderhold never offers peace. It accepts a standing offer ${npcPeaceRule}, and peace ends the war with no winner.`
                                                 : "Peace needs both Kages and ends the war with no winner."} Surrendering ends it as a loss: {enemyVillage} wins.
@@ -367,25 +367,25 @@ export function VillageWarScreen({
                         const enemySide = contribs.filter(c => c.side === enemyVillage).sort((a, b) => b.damage - a.damage).slice(0, 3);
                         return (
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: "1rem" }}>
-                                <div style={{ background: "#0a1f0a", border: "1px solid #4ade80", borderRadius: 6, padding: "0.6rem" }}>
-                                    <strong style={{ color: "#4ade80" }}><GiTrophy style={VW_ICON} />{myVillage} Top Fighters</strong>
+                                <div style={{ background: "#0a1f0a", border: "1px solid var(--sj-gold)", borderRadius: 6, padding: "0.6rem" }}>
+                                    <strong style={{ color: "#98b892" }}><GiTrophy style={VW_ICON} />{myVillage} Top Fighters</strong>
                                     {mySide.length === 0
-                                        ? <p style={{ fontSize: "0.8rem", color: "#94a3b8", margin: "0.4rem 0 0" }}>No War Points yet. Win a fight against {enemyVillage} to start.</p>
+                                        ? <p style={{ fontSize: "0.8rem", color: "var(--sj-text-secondary)", margin: "0.4rem 0 0" }}>No War Points yet. Win a fight against {enemyVillage} to start.</p>
                                         : mySide.map((c, i) => (
                                             <div key={c.name} style={{ fontSize: "0.85rem", marginTop: 4, display: "flex", justifyContent: "space-between" }}>
                                                 <span>{i + 1}. <strong>{c.name}</strong></span>
-                                                <span style={{ color: "#fde047" }}>{c.damage.toLocaleString()} War Points</span>
+                                                <span style={{ color: "var(--sj-gold-bright)" }}>{c.damage.toLocaleString()} War Points</span>
                                             </div>
                                         ))}
                                 </div>
-                                <div style={{ background: "#1f0a0a", border: "1px solid #f87171", borderRadius: 6, padding: "0.6rem" }}>
-                                    <strong style={{ color: "#f87171" }}><GiCrossedSwords style={VW_ICON} />{enemyVillage} Top Fighters</strong>
+                                <div style={{ background: "#1f0a0a", border: "1px solid var(--sj-seal-bright)", borderRadius: 6, padding: "0.6rem" }}>
+                                    <strong style={{ color: "#db8c79" }}><GiCrossedSwords style={VW_ICON} />{enemyVillage} Top Fighters</strong>
                                     {enemySide.length === 0
-                                        ? <p style={{ fontSize: "0.8rem", color: "#94a3b8", margin: "0.4rem 0 0" }}>{enemyVillage} has earned no War Points yet.</p>
+                                        ? <p style={{ fontSize: "0.8rem", color: "var(--sj-text-secondary)", margin: "0.4rem 0 0" }}>{enemyVillage} has earned no War Points yet.</p>
                                         : enemySide.map((c, i) => (
                                             <div key={c.name} style={{ fontSize: "0.85rem", marginTop: 4, display: "flex", justifyContent: "space-between" }}>
                                                 <span>{i + 1}. <strong>{c.name}</strong></span>
-                                                <span style={{ color: "#fde047" }}>{c.damage.toLocaleString()} War Points</span>
+                                                <span style={{ color: "var(--sj-gold-bright)" }}>{c.damage.toLocaleString()} War Points</span>
                                             </div>
                                         ))}
                                 </div>
@@ -395,7 +395,7 @@ export function VillageWarScreen({
                 </>
             ) : (
                 <>
-                    <p style={{ color: "#94a3b8" }}>No active war involving <strong>{myVillage || "your village"}</strong>.</p>
+                    <p style={{ color: "var(--sj-text-secondary)" }}>No active war involving <strong>{myVillage || "your village"}</strong>.</p>
                     {isKage ? (() => {
                         // Who pays depends on the war system: the village pool when
                         // it is on, the Kage's own seals when it is switched off.
@@ -416,16 +416,16 @@ export function VillageWarScreen({
                                         if (!(await gameConfirm(warDeclareConfirmText(declareQuote, declareTarget), { title: "Declare war?", confirmLabel: "Declare war" }))) return;
                                         void declareWar();
                                     }}
-                                    style={{ padding: "0.5rem 1rem", background: "linear-gradient(#7f1d1d,#450a0a)", borderColor: "#f87171" }}
+                                    style={{ padding: "0.5rem 1rem", background: "#6b271e", borderColor: "#db8c79" }}
                                     title={blockReason ?? undefined}
                                 >
                                     {declaring ? "Declaring…" : <><GameArtIcon kind="attack" size={17} /> Declare war</>}
                                 </button>
-                                {blockReason && <p style={{ fontSize: "0.78rem", color: "#94a3b8", margin: "0.4rem 0 0" }}>{blockReason}</p>}
+                                {blockReason && <p style={{ fontSize: "0.78rem", color: "var(--sj-text-secondary)", margin: "0.4rem 0 0" }}>{blockReason}</p>}
                             </div>
                         );
                     })() : (
-                        <p style={{ color: "#64748b", fontStyle: "italic" }}>Only the Kage of your village can declare war.</p>
+                        <p style={{ color: "var(--sj-text-muted)", fontStyle: "italic" }}>Only the Kage of your village can declare war.</p>
                     )}
                 </>
             )}
@@ -441,9 +441,9 @@ export function VillageWarScreen({
                 );
                 if (otherWars.length === 0) return null;
                 return (
-                    <div style={{ marginTop: "1.5rem", paddingTop: "1rem", borderTop: "1px solid #334155" }}>
-                        <h3 style={{ marginTop: 0, marginBottom: "0.5rem", color: "#94a3b8" }}><GiEyeball style={VW_ICON} />Other Active Wars</h3>
-                        <p style={{ fontSize: "0.78rem", color: "#64748b", marginTop: 0, marginBottom: "0.7rem" }}>
+                    <div style={{ marginTop: "1.5rem", paddingTop: "1rem", borderTop: "1px solid var(--sj-border-soft)" }}>
+                        <h3 style={{ marginTop: 0, marginBottom: "0.5rem", color: "var(--sj-text-secondary)" }}><GiEyeball style={VW_ICON} />Other Active Wars</h3>
+                        <p style={{ fontSize: "0.78rem", color: "var(--sj-text-muted)", marginTop: 0, marginBottom: "0.7rem" }}>
                             Wars not involving your village. Spectate only.
                         </p>
                         <div style={{ display: "grid", gap: 10 }}>
@@ -454,18 +454,18 @@ export function VillageWarScreen({
                                 const topB = contribs.filter(c => c.side === vB).sort((a, b) => b.damage - a.damage)[0];
                                 const ageDays = Math.floor((serverNow() - w.startedAt) / (24 * 60 * 60 * 1000));
                                 return (
-                                    <div key={w.id} style={{ background: "#0b1220", border: "1px solid #334155", borderRadius: 6, padding: "0.65rem" }}>
+                                    <div key={w.id} style={{ background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)", borderRadius: 6, padding: "0.65rem" }}>
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                                            <strong>{vA} <span style={{ color: "#64748b" }}>vs</span> {vB}</strong>
-                                            <small style={{ color: "#64748b" }}>Day {ageDays + 1}</small>
+                                            <strong>{vA} <span style={{ color: "var(--sj-text-muted)" }}>vs</span> {vB}</strong>
+                                            <small style={{ color: "var(--sj-text-muted)" }}>Day {ageDays + 1}</small>
                                         </div>
                                         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: "0.82rem", marginTop: 4 }}>
-                                            <span style={{ color: "#4ade80" }}>{vA}: <strong>{warHpText(w, vA)}</strong></span>
-                                            <span style={{ color: "#f87171" }}>{vB}: <strong>{warHpText(w, vB)}</strong></span>
-                                            <span style={{ color: "#94a3b8" }}>War Shrine: Sector {w.warGroundSector}</span>
+                                            <span style={{ color: "#98b892" }}>{vA}: <strong>{warHpText(w, vA)}</strong></span>
+                                            <span style={{ color: "#db8c79" }}>{vB}: <strong>{warHpText(w, vB)}</strong></span>
+                                            <span style={{ color: "var(--sj-text-secondary)" }}>War Shrine: Sector {w.warGroundSector}</span>
                                         </div>
                                         {(topA || topB) && (
-                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: "0.78rem", marginTop: 4, color: "#94a3b8" }}>
+                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: "0.78rem", marginTop: 4, color: "var(--sj-text-secondary)" }}>
                                                 {topA && <span><GiTrophy style={VW_ICON} />{vA}:<strong>{topA.name}</strong> ({topA.damage} dmg)</span>}
                                                 {topB && <span><GiTrophy style={VW_ICON} />{vB}:<strong>{topB.name}</strong> ({topB.damage} dmg)</span>}
                                             </div>

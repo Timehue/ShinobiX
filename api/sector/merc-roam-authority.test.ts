@@ -15,7 +15,7 @@ type ResponseOut = { statusCode: number; body?: Record<string, unknown> };
 // merc lease unreachable: every engage 409'd at "that mercenary is no longer
 // here" before the deploy core ran, which made the authority test below
 // unreachable and the forged-village test above pass for the wrong reason.
-const NOW = Date.now();
+let fixtureTime: number;
 const SECTOR = 23;
 const ATTACKER = 'Moonshadow Village';
 const DEFENDER = 'Frostfang Village';
@@ -47,12 +47,14 @@ beforeEach(async () => {
     const keys = await kv.keys('*');
     if (keys.length) await kv.del(...keys);
 
+    // Importing the routes can outlast the one-minute lease on a busy worker.
+    fixtureTime = Date.now();
     const contest = newSectorWarSession({
         sector: SECTOR,
         attackerVillage: ATTACKER,
         defenderVillage: DEFENDER,
         winCondition: 'combat',
-        now: NOW,
+        now: fixtureTime,
     });
     await kv.set(sectorWarKey(contest.id), contest);
     await kv.set(villageWarKey(DEFENDER), {
@@ -62,7 +64,7 @@ beforeEach(async () => {
         mercLeases: [{
             id: BAND_ID,
             context: { kind: 'sector', contestId: contest.id, instance: sectorWarInstanceTag(contest), sector: SECTOR },
-            tierId: TIER, player: HIRER, expiresAt: NOW + 60_000, count: 2,
+            tierId: TIER, player: HIRER, expiresAt: fixtureTime + 60_000, count: 2,
         }],
     });
 });
@@ -176,9 +178,9 @@ describe('a defender band patrols its contested Combat sector (owner redesign 20
         await kv.set(villageWarKey(ATTACKER), {
             warResources: 0, structures: {}, sectors: {},
             mercLeases: [
-                { tierId: 'merc-oni', player: 'kage', expiresAt: NOW + 60_000, count: 4 },
+                { tierId: 'merc-oni', player: 'kage', expiresAt: fixtureTime + 60_000, count: 4 },
                 {
-                    id: 'mh_attacker-band-01', tierId: 'merc-warlord', player: 'kage', expiresAt: NOW + 60_000, count: 5,
+                    id: 'mh_attacker-band-01', tierId: 'merc-warlord', player: 'kage', expiresAt: fixtureTime + 60_000, count: 5,
                     context: { kind: 'sector', contestId: contest.id, instance: sectorWarInstanceTag(contest), sector: SECTOR },
                 },
             ],

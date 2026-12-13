@@ -1,0 +1,123 @@
+/* Battle chrome only. The scene, models, portraits, playing surface, cards
+   and their own typography continue to use the original rendering styles. */
+:root {
+  .pet-combat-takeover, .chronicle-shell, .pet-tactics {
+    --ink-stroke: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px;
+    --gold-stroke: url("/landing/button-gold.webp?v=20261211") 0 150 fill / 0 26px;
+  }
+  .pet-collection-filters,
+  .pet-arena-readiness > div, .pet-arena-season,
+  .pet-pick-panel, .pet-arena-card, .pet-settlement-notice, .showdown-screen.pet-battle-lobby,
+  .showdown-rules, .pta-rules, .pta-admission,
+  .pta-console, .showdown-inspector, .showdown-plate, .gauntlet-board-team, .gauntlet-board-round,
+  .chronicle-pack-gallery__intro, .chronicle-pack-gallery__balances > *,
+  .chronicle-pack-gallery__odds, .chronicle-pack__body, .chronicle-deck__list, .chronicle-deck-status,
+  .chronicle-panel, .chronicle-room-banner, .chronicle-turn, .chronicle-phase-rail, .chronicle-log,
+  .chronicle-player-console, .chronicle-combatant, .chronicle-battle-message {
+    color: #f4efe4;
+    background: #171514;
+    border-color: rgb(184 151 90 / 38%);
+    box-shadow: none;
+    border-radius: 0;
+    text-shadow: none;
+  }
+  .pet-collection-card, .pet-slot-card, .chronicle-table {
+    border-color: rgb(184 151 90 / 46%) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .pet-arena-eyebrow, .pet-arena-step, .pl-rank-num, .pta-kicker,
+  .showdown-menu-note, .showdown-inspector-mark, .chronicle-card-search > label,
+  .chronicle-command-context > span, .chronicle-combatant__identity > small {
+    color: #d0b17b !important;
+    text-shadow: none !important;
+  }
+  .showdown-choice-blurb,
+  .showdown-roster-sub, .showdown-tagline, .chronicle-scribe-note {
+    color: #cfc9c0 !important;
+    text-shadow: none;
+  }
+  .showdown-choice,
+  .showdown-roster-card, .showdown-tech-pill, .showdown-stance-chip, .showdown-chip,
+  .chronicle-tabs button, .chronicle-header button, .chronicle-room-banner button,
+  .chronicle-actions button, .chronicle-utility-trigger, .chronicle-duel-status button {
+    background: #26221d !important;
+    border-color: rgb(184 151 90 / 42%) !important;
+    color: #f4efe4 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .showdown-plate.enemy, .showdown-chip.danger { border-color: #a8402f !important; }
+  .showdown-plate.commanding,
+  .showdown-roster-card.picked, .showdown-choice.active, .showdown-tech-pill.focused,
+  .showdown-stance-chip.focused {
+    background: #392e21 !important;
+    border-color: #d1a758 !important;
+    color: #f4efe4 !important;
+  }
+  :is(.showdown-roster-card, .showdown-tech-pill, .showdown-stance-chip,
+      .showdown-choice, .chronicle-tabs button, .chronicle-actions button):enabled:is(:focus-visible) {
+    border-color: #d0b17b !important;
+    background: #453825 !important;
+  }
+  @media (hover: hover) {
+    :is(.showdown-roster-card, .showdown-tech-pill, .showdown-stance-chip,
+      .showdown-choice, .chronicle-tabs button, .chronicle-actions button):enabled:hover {
+      border-color: #d0b17b !important;
+      background: #453825 !important;
+    }
+  }
+  .chronicle-scribe-note { font-family: var(--font-body) !important; }
+  .chronicle-deck__row button, .chronicle-deck-status button {
+    background: #29241f !important;
+    color: #f4efe4 !important;
+    border-radius: 0 !important;
+    border-color: rgb(184 151 90 / 40%) !important;
+    box-shadow: none;
+  }
+  @media (max-width: 600px) {
+    .chronicle-shell:not(.chronicle-shell--duel-active, .chronicle-shell--hosting-duel) > .chronicle-tabs {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .chronicle-tabs button { min-height: 44px; }
+  }
+  .chronicle-header, .chronicle-duel-status, .chronicle-actions, .showdown-inspector, .pta-heading {
+    font-family: var(--font-body) !important;
+    color: #f4efe4 !important;
+  }
+  .chronicle-header h2, .chronicle-room-banner strong, .showdown-header h2 {
+    font-family: var(--font-display) !important;
+    color: #f4efe4 !important;
+    text-shadow: none;
+  }
+  .chronicle-header button, .chronicle-tabs button,
+  .pet-arena-guide-button, .chronicle-actions button, .pta-primary, .showdown-cta {
+    background: transparent !important;
+    border-color: transparent !important;
+    border-image: var(--ink-stroke) !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+    color: #f4efe4 !important;
+    text-shadow: none;
+  }
+  .chronicle-tabs button[aria-pressed="true"], .chronicle-actions button:enabled:last-of-type,
+  .pta-primary, .showdown-cta {
+    border-image: var(--gold-stroke) !important;
+    color: #17120e !important;
+  }
+  .showdown-plate-track, .chronicle-health-meter {
+    border-radius: 0 !important;
+    background: #0e0d0d !important;
+    box-shadow: none;
+  }
+  .showdown-plate-bar.hp .showdown-plate-track > *, .chronicle-health-meter > * {
+    background: #c4705f !important;
+    box-shadow: none;
+  }
+  .showdown-plate-bar.en .showdown-plate-track > * {
+    background: #d1a758 !important;
+    box-shadow: none;
+  }
+}

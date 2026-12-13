@@ -5,7 +5,7 @@ const land = '/sector-map/south-terraces/';
 export const southTerraces: DistrictPainting = {
     sector: 49,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=92a58d57',
+    ground: land + 'ground.avif?v=405cd8bc',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'cistern-house.avif?v=dbc9c114', x: 8.525, y: 9.46, width: 3.6172, height: 2.4258,
@@ -18,14 +18,14 @@ export const southTerraces: DistrictPainting = {
     borders: [
         {neighbor: 48, neighborOffset: [-32, -12],
             slices: [
-                {source: land + 'from-48.avif?v=dacb4794', rect: [-27, -13, 11, 25], gutter: 4},
-                {source: land + 'toward-48.avif?v=b5c44c40', rect: [-16, -13, 23, 25], gutter: 4},
+                {source: land + 'from-48.avif?v=bb97ab55', rect: [-27, -13, 11, 25], gutter: 4},
+                {source: land + 'toward-48.avif?v=693ec6a9', rect: [-16, -13, 23, 25], gutter: 4},
             ],
         },
         {neighbor: 50, neighborOffset: [-28, 24],
             slices: [
-                {source: land + 'from-50.avif?v=d68b0136', rect: [-23, -2, 30, 26], gutter: 4},
-                {source: land + 'toward-50.avif?v=39148f54', rect: [-23, 24, 30, 11], gutter: 4},
+                {source: land + 'from-50.avif?v=c09da4e6', rect: [-23, -2, 30, 26], gutter: 4},
+                {source: land + 'toward-50.avif?v=e25a448e', rect: [-23, 24, 30, 11], gutter: 4},
             ],
         },
     ],

@@ -47,13 +47,13 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
         >
             <div
                 style={{
-                    background: "#0f172a", border: "1px solid #475569",
+                    background: "var(--sj-surface-low)", border: "1px solid var(--sj-border-soft)",
                     borderRadius: 12, padding: "1.5rem", maxWidth: 380, width: "100%",
                     boxShadow: "0 10px 40px rgba(0,0,0,0.5)",
                 }}
             >
-                <h3 id="session-expired-title" style={{ marginTop: 0, color: "#e2e8f0" }}>Session timed out</h3>
-                <p id="session-expired-body" style={{ color: "#cbd5e1", fontSize: "0.95rem" }}>
+                <h3 id="session-expired-title" style={{ marginTop: 0, color: "var(--sj-text-secondary)" }}>Session timed out</h3>
+                <p id="session-expired-body" style={{ color: "var(--sj-text-secondary)", fontSize: "0.95rem" }}>
                     Your login session expired. Enter your password to keep playing (a guest just presses Continue; a Google account logs out and signs in again).{" "}
                     <strong>Progress is saved once you continue.</strong>
                 </p>
@@ -66,20 +66,20 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
                     autoFocus
                     style={{
                         width: "100%", padding: "0.55rem 0.7rem", marginBottom: "0.5rem",
-                        borderRadius: 8, border: "1px solid #475569",
-                        background: "#1e293b", color: "#e2e8f0", boxSizing: "border-box",
+                        borderRadius: 8, border: "1px solid var(--sj-border-soft)",
+                        background: "var(--sj-surface-low)", color: "var(--sj-text-secondary)", boxSizing: "border-box",
                     }}
                 />
                 {error && (
-                    <p style={{ color: "#f87171", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>{error}</p>
+                    <p style={{ color: "var(--red-300)", fontSize: "0.85rem", margin: "0 0 0.5rem" }}>{error}</p>
                 )}
                 <button
                     onClick={() => { if (!busy) onContinue(); }}
                     disabled={busy}
                     style={{
                         width: "100%", padding: "0.6rem", borderRadius: 8, border: "none",
-                        background: busy ? "#334155" : "linear-gradient(#15803d,#0a4019)",
-                        color: "#fff", cursor: busy ? "default" : "pointer", fontWeight: 600,
+                        background: busy ? "var(--sj-surface-high)" : "var(--sj-gold-bright)",
+                        color: busy ? "var(--sj-text-secondary)" : "var(--sj-void)", cursor: busy ? "default" : "pointer", fontWeight: 600,
                     }}
                 >
                     {busy ? "Signing in…" : "Continue playing"}
@@ -88,8 +88,8 @@ export function SessionExpiredModal({ password, error, busy, onPasswordChange, o
                     onClick={onLogout}
                     style={{
                         width: "100%", padding: "0.5rem", marginTop: "0.5rem",
-                        borderRadius: 8, border: "1px solid #475569",
-                        background: "transparent", color: "#94a3b8", cursor: "pointer",
+                        borderRadius: 8, border: "1px solid var(--sj-border-soft)",
+                        background: "transparent", color: "var(--sj-text-secondary)", cursor: "pointer",
                     }}
                 >
                     Log out instead

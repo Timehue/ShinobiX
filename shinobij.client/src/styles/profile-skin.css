@@ -19,7 +19,7 @@
 /* -------- Outer wrappers -------- */
 .profile-page-card,
 .inventory-page {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 8px !important;
     box-shadow: 0 8px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04) !important;
@@ -38,7 +38,6 @@
     font-family: var(--font-display) !important;
     letter-spacing: 0.14em;
     color: var(--bsv2-gold-bright) !important;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
 }
 .profile-page-header {
     border-bottom: 1px solid var(--bsv2-gold-faint) !important;
@@ -53,9 +52,7 @@
     overflow-x: auto;          /* scroll instead of clipping a tab off-screen on narrow viewports */
     scrollbar-width: none;     /* clean swipeable strip — no visible bar */
     gap: 4px !important;
-    background: rgba(0,0,0,0.3) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
-    border-radius: 6px !important;
     padding: 4px !important;
 }
 .profile-mobile-tabs::-webkit-scrollbar,
@@ -94,7 +91,7 @@
 .inventory-equipped-panel,
 .inventory-backpack-panel,
 .profile-card {
-    background: linear-gradient(180deg, rgba(12,18,34,0.85) 0%, rgba(6,10,22,0.9) 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 6px !important;
     box-shadow: 0 4px 12px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03) !important;
@@ -118,7 +115,7 @@
     padding: 14px;
     margin-bottom: 14px;
     color: #e8edf5;
-    background: linear-gradient(135deg, rgba(12,18,34,0.92), rgba(8,12,24,0.96));
+    background: var(--sj-surface);
     border: 1px solid var(--bsv2-gold-faint);
     border-radius: 6px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.35);
@@ -170,7 +167,7 @@
 }
 .profile-page-card .sic-name-row h3 {
     margin: 0;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font: 700 24px/1.15 var(--font-display);
     min-width: 0;
     overflow-wrap: anywhere;
@@ -212,7 +209,7 @@
 }
 .profile-page-card .sic-tone-gold { color: var(--gold); border-color: rgba(230, 196, 119, 0.42); background: rgba(230, 196, 119, 0.11); }
 .profile-page-card .sic-tone-danger { color: var(--red-300); border-color: rgba(248,113,113,0.42); background: rgba(127,29,29,0.18); }
-.profile-page-card .sic-tone-legacy { color: #d8b4fe; border-color: rgba(192,132,252,0.42); background: rgba(88,28,135,0.18); }
+.profile-page-card .sic-tone-legacy { color: var(--sj-gold-bright); border-color: rgba(192,132,252,0.42); background: rgba(88,28,135,0.18); }
 .profile-page-card .sic-tone-village { color: var(--blue-300); border-color: rgba(96,165,250,0.42); background: rgba(30,64,175,0.15); }
 .profile-page-card .sic-stat-grid {
     display: grid;
@@ -224,7 +221,7 @@
     min-height: 86px;
     padding: 10px;
     border-radius: 6px;
-    background: rgba(3,7,18,0.44);
+    background: var(--sj-surface);
     border: 1px solid rgba(148,163,184,0.18);
 }
 .profile-page-card .sic-stat span,
@@ -239,7 +236,7 @@
 .profile-page-card .sic-stat strong {
     display: block;
     margin: 4px 0 2px;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font: 800 1rem/1.1 var(--font-display);
     overflow-wrap: anywhere;
 }
@@ -274,9 +271,7 @@
     gap: 10px !important;
 }
 .stat-group {
-    background: linear-gradient(180deg, rgba(12,18,34,0.7), rgba(6,10,22,0.8)) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
-    border-radius: 6px !important;
     padding: 12px !important;
     margin-bottom: 10px !important;
 }
@@ -295,12 +290,8 @@
     gap: 8px !important;
 }
 .stat-card {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
-    border-radius: 6px !important;
     padding: 10px !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -2px 0 rgba(0,0,0,0.5);
-    color: #e8edf5 !important;
 }
 .stat-card-label,
 .stat-label {
@@ -327,7 +318,6 @@
 .stat-bar-fill {
     height: 100% !important;
     background: linear-gradient(90deg, #2a5cb8, var(--bsv2-player)) !important;
-    box-shadow: 0 0 6px rgba(78,168,255,0.5);
 }
 .stat-card-input-row {
     display: flex !important;
@@ -351,13 +341,13 @@
 .stat-input:focus,
 .stat-card-input-row input:focus {
     border-color: var(--bsv2-player) !important;
-    box-shadow: 0 0 6px rgba(78,168,255,0.3);
+    box-shadow: none;
 }
 /* Spending stat points is the screen's primary action — it wears the studio
    gold (ui-btn--primary), not the combat player-blue. */
 .stat-add-btn,
 .stat-card-input-row button {
-    background: linear-gradient(180deg, var(--sj-gold-bright) 0%, var(--sj-gold) 100%) !important;
+    background: var(--sj-gold) !important;
     border: 1px solid var(--sj-gold-bright) !important;
     color: #17130d !important;
     padding: 4px 10px !important;
@@ -366,13 +356,13 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     cursor: pointer;
-    box-shadow: inset 0 1px rgba(255,255,255,0.3), 0 0 8px rgba(209,167,88,0.22);
+    box-shadow: inset 0 1px rgba(255,255,255,0.3);
 }
 @media (hover: hover) {
     .stat-add-btn:hover,
     .stat-card-input-row button:hover {
         filter: brightness(1.08);
-        box-shadow: inset 0 1px rgba(255,255,255,0.32), 0 0 12px rgba(209,167,88,0.4);
+        box-shadow: inset 0 1px rgba(255,255,255,0.32);
     }
 }
 .stat-add-btn:disabled,
@@ -404,20 +394,18 @@
 }
 .profile-page-card .jutsu-card,
 :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-effect-card {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92) 0%, rgba(8,12,24,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     box-shadow:
-        0 2px 0 rgba(0,0,0,0.6),
-        0 0 0 1px rgba(0,0,0,0.4),
-        inset 0 0 18px rgba(0,0,0,0.45) !important;
+        0 2px 0 rgba(0,0,0,0.6) !important;
     color: #e8edf5 !important;
     transition: border-color 120ms, box-shadow 120ms, transform 120ms;
 }
 @media (hover: hover) {
     .profile-page-card .jutsu-card:hover {
         border-color: rgba(78,168,255,0.85) !important;
-        box-shadow: 0 0 16px rgba(78,168,255,0.35), inset 0 0 18px rgba(0,0,0,0.45) !important;
+        box-shadow: none !important;
         transform: translateY(-2px);
     }
 }
@@ -453,7 +441,7 @@
 .inventory-page input:focus,
 .inventory-page select:focus {
     border-color: var(--bsv2-player) !important;
-    box-shadow: 0 0 8px rgba(78,168,255,0.3);
+    box-shadow: none;
 }
 
 /* -------- Inventory backpack grid + item cards -------- */
@@ -465,13 +453,11 @@
 }
 .inventory-page .item-card-wrap,
 .inventory-page .backpack-item-art {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92) 0%, rgba(8,12,24,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px !important;
     box-shadow:
-        0 2px 0 rgba(0,0,0,0.6),
-        0 0 0 1px rgba(0,0,0,0.4),
-        inset 0 0 16px rgba(0,0,0,0.45) !important;
+        0 2px 0 rgba(0,0,0,0.6) !important;
     color: #e8edf5 !important;
     padding: 10px !important;
     transition: border-color 120ms, box-shadow 120ms, transform 120ms;
@@ -498,7 +484,7 @@
 }
 .profile-page-card .profile-title-btn,
 .profile-title-btn {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     color: var(--bsv2-gold-bright) !important;
     padding: 6px 14px !important;
@@ -607,16 +593,15 @@
     border: 1px solid rgba(125, 211, 252, .3);
     border-radius: 16px;
     background:
-        radial-gradient(circle at 10% 50%, rgba(125, 211, 252, .12), transparent 27%),
-        linear-gradient(110deg, rgba(7, 13, 27, .97), rgba(18, 14, 34, .9));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .025), 0 14px 35px rgba(0, 0, 0, .22);
+        var(--sj-surface);
+    box-shadow: 0 14px 35px rgba(0, 0, 0, .22);
 }
 .profile-page-card .profile-field-seal::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(100deg, transparent 48%, rgba(217, 70, 239, .045), transparent 82%);
+    background: transparent;
 }
 .profile-page-card .profile-field-seal-art {
     position: relative;
@@ -632,7 +617,7 @@
     aspect-ratio: 1;
     border: 1px solid rgba(125, 211, 252, .2);
     border-radius: 50%;
-    box-shadow: 0 0 30px rgba(125, 211, 252, .11);
+    box-shadow: none;
 }
 .profile-page-card .profile-field-seal-art img {
     position: relative;
@@ -640,12 +625,11 @@
     width: 100%;
     max-height: 150px;
     object-fit: contain;
-    filter: drop-shadow(0 10px 13px rgba(0, 0, 0, .55));
 }
 .profile-page-card .profile-field-seal h2 { margin: 2px 0 5px; color: #fff7d6; font-size: 21px; }
 .profile-page-card .profile-field-seal blockquote {
     margin: 5px 0 7px;
-    color: #bae6fd;
+    color: var(--sj-text-primary);
     font-family: var(--font-display);
     font-size: 17px;
     line-height: 1.4;
@@ -671,7 +655,7 @@
     margin: 12px 0 !important;
 }
 .profile-page-card .stat-group {
-    background: linear-gradient(180deg, rgba(20,28,46,0.65), rgba(10,16,32,0.75)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(196,162,90,0.25) !important;
     border-radius: 6px !important;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 4px 12px rgba(0,0,0,0.35) !important;
@@ -765,15 +749,14 @@
     padding: 16px !important;
     margin-bottom: 14px !important;
     background:
-        linear-gradient(90deg, rgba(78,168,255,0.08), transparent 42%),
-        linear-gradient(135deg, rgba(12,18,34,0.96), rgba(5,10,22,0.98)) !important;
+        var(--sj-surface) !important;
 }
 .profile-page-card .shinobi-identity-card::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     height: 2px;
-    background: linear-gradient(90deg, rgba(78,168,255,0.8), rgba(232,212,150,0.72), transparent);
+    background: transparent;
     opacity: 0.8;
 }
 .profile-page-card .sic-hero {
@@ -800,8 +783,8 @@
     border-radius: 4px;
     border: 1px solid rgba(78,168,255,0.55);
     color: #eef6ff;
-    background: linear-gradient(180deg, #1e3a8a, #172554);
-    box-shadow: 0 0 10px rgba(78,168,255,0.22);
+    background: linear-gradient(180deg, #392e22, #392e22);
+    box-shadow: none;
     cursor: pointer;
     text-align: center;
     font: 700 9px var(--font-display);
@@ -811,7 +794,7 @@
 @media (hover: hover) {
     .profile-page-card .sic-avatar-upload-button:hover {
         border-color: rgba(147,197,253,0.9);
-        box-shadow: 0 0 14px rgba(78,168,255,0.36);
+        box-shadow: none;
     }
 }
 .profile-page-card .profile-avatar-upload {
@@ -833,7 +816,7 @@
 .profile-model-controls :is(button, select) { min-height: 44px; }
 .profile-model-stage {
     position: relative; height: 104px; overflow: hidden; border-radius: 5px;
-    background: radial-gradient(ellipse at 50% 82%, #514b40, #24262a 60%);
+    background: var(--sj-surface);
 }
 .profile-model-actor { position: absolute; left: 50%; top: 88%; }
 .profile-model-loading { position: absolute; inset: 0; display: grid; place-content: center; }
@@ -877,7 +860,7 @@
     padding: 12px;
     border-radius: 6px;
     border: 1px solid rgba(148,163,184,0.18);
-    background: linear-gradient(180deg, rgba(10,16,32,0.86), rgba(3,7,18,0.72));
+    background: var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 18px rgba(0,0,0,0.22);
 }
 .profile-page-card .profile-dossier-section-summary {
@@ -944,7 +927,7 @@
 .profile-page-card .profile-dossier-row strong {
     grid-area: value;
     min-width: 0;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font: 800 0.95rem/1.15 var(--font-display);
     overflow-wrap: anywhere;
 }
@@ -956,7 +939,7 @@
 }
 .profile-page-card .profile-dossier-row.tone-gold strong { color: var(--gold-300); }
 .profile-page-card .profile-dossier-row.tone-village strong { color: var(--blue-300); }
-.profile-page-card .profile-dossier-row.tone-legacy strong { color: #d8b4fe; }
+.profile-page-card .profile-dossier-row.tone-legacy strong { color: var(--sj-gold-bright); }
 .profile-page-card .profile-dossier-row.tone-danger strong { color: var(--red-300); }
 .profile-page-card .profile-dossier-row strong svg {
     vertical-align: -2px;
@@ -979,13 +962,13 @@
     padding: 5px 8px;
     border: 1px solid rgba(216,180,254,0.35);
     border-radius: 5px;
-    color: #d8b4fe !important;
+    color: var(--sj-gold-bright) !important;
     font: inherit;
     cursor: pointer;
 }
 .profile-page-card .profile-dossier-row .profile-dossier-bloodline-select option {
-    color: #f8fafc;
-    background: #0b1020;
+    color: var(--sj-text-primary);
+    background: var(--sj-surface);
 }
 .profile-page-card .profile-dossier-row .profile-dossier-bloodline-select:disabled {
     cursor: progress;
@@ -1232,7 +1215,7 @@
     border: 1px solid rgba(196,162,90,0.22);
     border-left: 3px solid rgba(196,162,90,0.4);
     border-radius: 8px;
-    background: linear-gradient(180deg, rgba(12,18,34,0.6), rgba(6,10,22,0.6));
+    background: var(--sj-surface);
     overflow: hidden;
 }
 .bh-card.bh-outcome-win  { border-left-color: #4ea8ff; }
@@ -1314,7 +1297,7 @@
 @media (hover: hover) {
     .inventory-page .character-equip-slot:hover {
         border-color: rgba(78,168,255,0.85) !important;
-        box-shadow: 0 0 10px rgba(78,168,255,0.25) !important;
+        box-shadow: none !important;
     }
 }
 /* Center-column slots keep their translateX(-50%) on hover/active states */
@@ -1345,7 +1328,7 @@
     border-color: #4ea8ff !important;
     border-style: solid !important;
     box-shadow: 0 0 14px rgba(78,168,255,0.5), inset 0 0 8px rgba(78,168,255,0.25) !important;
-    background: linear-gradient(135deg, rgba(30,58,138,0.5), rgba(10,16,32,0.7)) !important;
+    background: var(--sj-surface-high) !important;
 }
 
 /* ---- Slot filter bar (above backpack grid when a slot is selected) ---- */
@@ -1354,7 +1337,7 @@
     gap: 10px;
     padding: 8px 14px;
     margin: 0 0 10px 0;
-    background: linear-gradient(90deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(196,162,90,0.18);
     border-left: 3px solid #4ea8ff;
     border-radius: 4px;
@@ -1419,7 +1402,7 @@
 }
 .inventory-page .inventory-category-bar button.active {
     color: var(--bsv2-player) !important;
-    background: linear-gradient(180deg, rgba(78,168,255,0.14), rgba(78,168,255,0.05)) !important;
+    background: var(--sj-surface-high) !important;
     border-color: rgba(78,168,255,0.5) !important;
     box-shadow: 0 0 10px rgba(78,168,255,0.18);
 }
@@ -1508,13 +1491,12 @@
 .inventory-page .backpack-item-art {
     border: 1px solid rgba(196,162,90,0.25) !important;
     border-radius: 4px !important;
-    background: linear-gradient(135deg, rgba(15,22,40,0.6), rgba(8,12,24,0.7)) !important;
+    background: var(--sj-surface) !important;
     font-size: 16px !important;
     overflow: hidden;
     position: relative;
     min-height: 0;
     aspect-ratio: 1 / 1;
-    box-shadow: inset 0 0 12px rgba(0,0,0,0.4);
 }
 .inventory-page .backpack-item-art img {
     width: 100% !important;
@@ -1528,7 +1510,6 @@
     font: 700 18px var(--font-display) !important;
     color: #e8d496 !important;
     letter-spacing: 0.04em;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
 }
 .inventory-page .backpack-item strong {
     font: 600 11px var(--font-display) !important;
@@ -1542,7 +1523,7 @@
 
 /* -------- Achievements panel -------- */
 .profile-page-card .achievements-panel {
-    background: linear-gradient(180deg, rgba(12,18,34,0.85) 0%, rgba(6,10,22,0.9) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 8px !important;
     padding: 16px 20px !important;
@@ -1582,20 +1563,20 @@
     padding: 8px 12px;
     border: 1px solid rgba(230, 196, 119, 0.42);
     border-radius: 9px;
-    background: linear-gradient(135deg, rgba(58, 43, 18, 0.94), rgba(21, 24, 34, 0.98));
+    background: var(--sj-surface-high);
     color: #ffe7a0;
     font: 700 11px var(--font-display);
     letter-spacing: 0.08em;
     cursor: pointer;
 }
 .profile-page-card .play-games-achievements-button:focus-visible {
-    outline: 3px solid #fde68a;
+    outline: 3px solid #b8975a;
     outline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
     .profile-page-card .play-games-achievements-button:hover {
         border-color: rgba(230, 196, 119, 0.8);
-        background: linear-gradient(135deg, rgba(85, 61, 20, 0.98), rgba(28, 32, 45, 0.98));
+        background: var(--sj-surface-high);
     }
 }
 
@@ -1648,12 +1629,12 @@
 }
 .profile-page-card .achievement-badge.unlocked {
     border-color: rgba(196,162,90,0.55);
-    box-shadow: 0 0 12px rgba(196,162,90,0.15), inset 0 1px 0 rgba(255,255,255,0.05);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
 }
 @media (hover: hover) and (pointer: fine) {
     .profile-page-card .achievement-badge.unlocked:hover {
         transform: translateY(-1px);
-        box-shadow: 0 0 18px rgba(232,212,150,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
     }
 }
 .profile-page-card .achievement-badge.locked {
@@ -1662,7 +1643,7 @@
 }
 .profile-page-card .achievement-badge.is-secret.unlocked {
     border-color: rgba(206,147,216,0.55);
-    box-shadow: 0 0 14px rgba(206,147,216,0.22), inset 0 1px 0 rgba(255,255,255,0.05);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
 }
 .profile-page-card .achievement-badge.is-secret.unlocked .achievement-meta strong {
     color: #f0c9ff !important;
@@ -1704,12 +1685,12 @@
     flex: 0 0 42px;
     border-radius: 50%;
     overflow: hidden;
-    background: radial-gradient(circle at 30% 30%, rgba(232,212,150,0.18), rgba(0,0,0,0.6) 70%);
+    background: var(--sj-surface);
     display: grid;
     place-items: center;
     border: 1px solid var(--bsv2-gold-soft);
 }
-.profile-page-card .achievement-icon img {
+.achievement-icon > img:first-child {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1821,7 +1802,7 @@
     padding: 8px 10px;
     border-radius: 4px;
     border: 1px solid var(--bsv2-gold-soft);
-    background: linear-gradient(180deg, rgba(196,162,90,0.18), rgba(196,162,90,0.05));
+    background: var(--sj-surface-high);
     color: var(--bsv2-gold-bright);
     font: 600 11px var(--font-display);
     letter-spacing: 0.16em;
@@ -1832,7 +1813,6 @@
 @media (hover: hover) {
     .profile-page-card .aura-sphere-inline-button:hover:not(:disabled) {
         border-color: var(--bsv2-gold-bright);
-        box-shadow: 0 0 12px rgba(232,212,150,0.25);
     }
 }
 .profile-page-card .aura-sphere-inline-button:disabled {
@@ -1851,7 +1831,6 @@
     inset: 0;
     z-index: 10001;
     background: rgba(2, 6, 23, 0.78);
-    backdrop-filter: blur(6px);
     display: grid;
     place-items: center;
     padding: 20px;
@@ -1860,10 +1839,10 @@
 .achievement-detail-card {
     position: relative;
     width: min(420px, 100%);
-    background: linear-gradient(180deg, rgba(12,18,34,0.98) 0%, rgba(6,10,22,1) 100%);
+    background: var(--sj-surface);
     border: 1px solid rgba(196,162,90,0.6);
     border-radius: 10px;
-    box-shadow: 0 24px 48px rgba(0,0,0,0.8), 0 0 32px rgba(196,162,90,0.3), inset 0 1px 0 rgba(255,255,255,0.06);
+    box-shadow: 0 24px 48px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
     padding: 28px 24px 24px;
     color: #e8edf5;
     text-align: center;
@@ -1871,7 +1850,7 @@
 }
 .achievement-detail-card.is-secret {
     border-color: rgba(206,147,216,0.7);
-    box-shadow: 0 24px 48px rgba(0,0,0,0.8), 0 0 32px rgba(206,147,216,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
+    box-shadow: 0 24px 48px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06);
 }
 .achievement-detail-close {
     position: absolute;
@@ -1899,17 +1878,15 @@
     margin: 0 auto 18px;
     border-radius: 50%;
     overflow: hidden;
-    background: radial-gradient(circle at 30% 30%, rgba(232,212,150,0.22), rgba(0,0,0,0.7) 70%);
+    background: var(--sj-surface);
     display: grid;
     place-items: center;
     border: 2px solid rgba(196,162,90,0.6);
-    box-shadow: 0 0 32px rgba(196,162,90,0.4), inset 0 0 24px rgba(0,0,0,0.6);
 }
 .achievement-detail-card.is-secret .achievement-detail-badge {
     border-color: rgba(206,147,216,0.7);
-    box-shadow: 0 0 32px rgba(206,147,216,0.45), inset 0 0 24px rgba(0,0,0,0.6);
 }
-.achievement-detail-badge img {
+.achievement-detail-badge > img:first-child {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -1934,7 +1911,6 @@
     text-transform: uppercase;
     color: var(--bsv2-gold-bright);
     margin: 0 0 12px 0;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.7);
 }
 .achievement-detail-card.is-secret .achievement-detail-name {
     color: #f0c9ff;
@@ -1974,7 +1950,7 @@
 
 /* -------- User Hub (players list) -------- */
 .user-hub-screen {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(196,162,90,0.22) !important;
     border-radius: 8px !important;
     padding: 20px !important;
@@ -1996,7 +1972,6 @@
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: #e8d496 !important;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
 }
 .user-hub-screen .user-hub-header .hint {
     color: rgba(196,162,90,0.7);
@@ -2051,11 +2026,11 @@
 .user-hub-screen .user-hub-list-manager-row input:focus {
     outline: none;
     border-color: rgba(196,162,90,0.72);
-    box-shadow: 0 0 0 2px rgba(196,162,90,0.14);
+    box-shadow: none;
 }
 .user-hub-screen .user-hub-list-manager.blocked .user-hub-list-manager-row input:focus {
     border-color: rgba(248,113,113,0.65);
-    box-shadow: 0 0 0 2px rgba(248,113,113,0.12);
+    box-shadow: none;
 }
 .user-hub-screen .user-hub-list-manager-row button,
 .user-hub-screen .user-hub-list-action {
@@ -2074,12 +2049,12 @@
 .user-hub-screen .user-hub-list-action.remove {
     border-color: rgba(248,113,113,0.38);
     background: rgba(127,29,29,0.22);
-    color: #fca5a5;
+    color: #df9782;
 }
 .user-hub-screen .user-hub-list-action.unblock {
     border-color: rgba(74,222,128,0.38);
     background: rgba(20,83,45,0.22);
-    color: #86efac;
+    color: #a7c49c;
 }
 .user-hub-screen .user-hub-list-manager-row button:disabled,
 .user-hub-screen .user-hub-list-action:disabled {
@@ -2091,10 +2066,10 @@
     font: 500 11px "Source Sans 3", sans-serif;
 }
 .user-hub-screen .user-hub-list-notice.success {
-    color: #86efac;
+    color: #a7c49c;
 }
 .user-hub-screen .user-hub-list-notice.error {
-    color: #fca5a5;
+    color: #df9782;
 }
 
 @media (max-width: 560px) {
@@ -2117,8 +2092,7 @@
     padding: 0 !important;
     overflow: hidden;
     background:
-        radial-gradient(circle at 46% 8%, rgba(37, 99, 235, 0.08), transparent 34%),
-        linear-gradient(180deg, rgba(10, 18, 31, 0.98), rgba(5, 13, 24, 0.98)) !important;
+        var(--sj-surface) !important;
 }
 
 .profile-page-card .jutsu-workbench-layout {
@@ -2194,7 +2168,7 @@
     min-height: 46px;
     padding: 8px 14px !important;
     color: #8995a5;
-    background: linear-gradient(180deg, rgba(19, 31, 47, 0.6), rgba(9, 18, 29, 0.38));
+    background: var(--sj-surface-high);
     border: 1px solid rgba(133, 151, 173, 0.18);
     border-bottom: 0;
     border-radius: 6px 6px 0 0;
@@ -2220,7 +2194,7 @@
     .profile-page-card .jutsu-workbench-tabs button:hover {
         color: #d9e2ec;
         border-color: rgba(141, 197, 211, 0.32);
-        background: linear-gradient(180deg, rgba(31, 49, 69, 0.72), rgba(10, 21, 34, 0.48));
+        background: var(--sj-surface-high);
     }
 }
 
@@ -2228,12 +2202,11 @@
     color: #f2d477;
     border-color: rgba(232, 197, 94, 0.36);
     background:
-        radial-gradient(circle at 50% 0, rgba(232, 197, 94, 0.1), transparent 70%),
-        linear-gradient(180deg, rgba(28, 38, 50, 0.9), rgba(11, 21, 33, 0.72));
+        var(--sj-surface-high);
 }
 
 .profile-page-card .jutsu-workbench-tabs button.is-active::after {
-    background: linear-gradient(90deg, transparent, #e9c75f 24%, #e9c75f 76%, transparent);
+    background: transparent;
     box-shadow: 0 0 8px rgba(233, 199, 95, 0.42);
 }
 
@@ -2273,7 +2246,7 @@
     padding: 9px 10px;
     border: 1px solid rgba(116, 173, 189, 0.24);
     border-radius: 6px;
-    background: linear-gradient(90deg, rgba(32, 61, 76, 0.24), rgba(12, 24, 37, 0.4));
+    background: var(--sj-surface);
 }
 
 .profile-page-card .jutsu-collection-summary-icon {
@@ -2346,32 +2319,39 @@
 }
 
 .profile-page-card .jutsu-legacy-signature {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 10px;
+    gap: 2px 12px;
     margin: 0 0 12px;
-    padding: 7px 10px;
-    border: 1px solid rgba(167, 139, 250, 0.3);
-    border-radius: 5px;
-    background: linear-gradient(90deg, rgba(109, 40, 217, 0.16), rgba(109, 40, 217, 0.03));
+    padding: 9px;
+    border: 1px solid #685230;
+    background: #211e1b;
 }
 
 .profile-page-card .jutsu-legacy-signature img {
-    flex: none;
-    object-fit: cover;
-    border-radius: 6px;
+    grid-row: 1 / 4;
+    width: 68px;
+    height: 68px;
+    object-fit: contain;
+    border: 1px solid #ad8d55;
 }
 
-.profile-page-card .jutsu-legacy-signature span,
+.profile-page-card .jutsu-legacy-signature span {
+    color: #d0b17b;
+    font-size: .68rem;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+}
+
 .profile-page-card .jutsu-legacy-signature strong {
-    color: #d8b4fe;
-    font-size: 0.72rem;
+    font: 400 1.05rem/1.2 Marcellus, serif;
+    color: #f4efe4;
 }
 
 .profile-page-card .jutsu-legacy-signature small {
-    margin-left: auto;
-    color: #8f82a9;
-    font-size: 0.64rem;
+    color: #cfc9c0;
+    font-size: .74rem;
 }
 
 .profile-page-card .jutsu-section-heading,
@@ -2459,7 +2439,7 @@
     border: 1px solid rgba(147, 163, 184, 0.34);
     border-radius: 5px;
     background:
-        linear-gradient(180deg, rgba(25, 36, 51, 0.8), rgba(12, 22, 35, 0.92));
+        var(--sj-surface);
     box-shadow: inset 0 1px rgba(255,255,255,0.035), 0 2px 8px rgba(0,0,0,0.2);
     transition: border-color 140ms, box-shadow 140ms, transform 140ms;
 }
@@ -2479,7 +2459,6 @@
 
 .profile-page-card .jutsu-loadout-slot.is-drag-over {
     border-color: #e8ca69;
-    box-shadow: 0 0 18px rgba(232, 202, 105, 0.32), inset 0 0 0 1px rgba(232, 202, 105, 0.35);
     transform: translateY(-2px);
 }
 
@@ -2558,11 +2537,9 @@
     overflow: hidden;
     color: #d9e4ee;
     background:
-        radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--jutsu-element, #64748b) 48%, transparent), transparent 62%),
-        linear-gradient(145deg, rgba(25, 38, 55, 0.9), rgba(7, 14, 24, 0.98));
+        var(--sj-surface);
     border: 1px solid #b7c2d0;
     border-radius: 6px;
-    box-shadow: inset 0 0 20px rgba(0,0,0,0.34);
 }
 
 :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-workbench-art.is-fallback {
@@ -2585,9 +2562,6 @@
     z-index: 1;
     color: color-mix(in srgb, var(--jutsu-element, #d5dde7) 74%, white);
     font: 800 1.65rem var(--font-display);
-    text-shadow:
-        0 2px 10px rgba(0,0,0,0.82),
-        0 0 16px color-mix(in srgb, var(--jutsu-element, #d5dde7) 58%, transparent);
 }
 
 :is(.profile-page-card, .jutsu-loadout-info-modal) :where(.jutsu-workbench-art, .jutsu-element-legend span)[data-element="Fire"] { --jutsu-element: #e85d3f; }
@@ -2607,7 +2581,7 @@
     width: 24px;
     height: 24px;
     color: #09101a;
-    background: linear-gradient(145deg, #fff0b3, var(--jutsu-frame-gold));
+    background: var(--sj-gold);
     border: 2px solid var(--jutsu-frame-highlight);
     border-radius: 50%;
     box-shadow: 0 1px 4px rgba(0,0,0,0.5);
@@ -2767,7 +2741,7 @@
     min-height: 138px;
     padding: 5px;
     color: #eef2f7;
-    background: linear-gradient(180deg, rgba(22, 33, 48, 0.93), rgba(10, 19, 31, 0.96));
+    background: var(--sj-surface);
     border: 3px solid var(--jutsu-frame-gold);
     border-radius: 10px;
     box-shadow: inset 0 1px 0 var(--jutsu-frame-highlight), 0 2px 8px rgba(0,0,0,0.3);
@@ -2788,14 +2762,14 @@
         z-index: 1;
         outline: none;
         border-color: var(--jutsu-frame-highlight);
-        box-shadow: 0 0 14px rgba(233, 173, 63, 0.28), inset 0 1px rgba(255,255,255,0.12);
+        box-shadow: inset 0 1px rgba(255,255,255,0.12);
         transform: translateY(-2px);
     }
 }
 
 .profile-page-card .jutsu-collection-card.is-equipped {
     background:
-        linear-gradient(180deg, rgba(43, 41, 32, 0.84), rgba(12, 20, 30, 0.96));
+        var(--sj-surface-high);
 }
 
 /* The badge lives inside JutsuArtwork so it stays on the image when the
@@ -2821,7 +2795,7 @@
     display: block;
     margin-top: 3px;
     overflow: hidden;
-    color: #d8b4fe;
+    color: var(--sj-gold-bright);
     font: 700 0.5rem/1.3 "Source Sans 3", sans-serif;
     letter-spacing: 0.04em;
     text-overflow: ellipsis;
@@ -2992,7 +2966,7 @@
     min-width: 0;
     padding: 18px 12px;
     border-left: 1px solid rgba(196, 162, 90, 0.22);
-    background: linear-gradient(180deg, rgba(12, 23, 37, 0.86), rgba(7, 17, 29, 0.96));
+    background: var(--sj-surface);
 }
 
 .profile-page-card .jutsu-sidebar-section {
@@ -3039,7 +3013,6 @@
     border: 7px double rgba(139, 159, 181, 0.1);
     border-radius: 50%;
     font: 800 2rem var(--font-display);
-    box-shadow: 0 0 28px rgba(62, 155, 201, 0.12), inset 0 0 20px rgba(0,0,0,0.38);
     text-shadow: 0 2px 10px rgba(0,0,0,0.8);
 }
 
@@ -3177,13 +3150,13 @@
 
 :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-detail-equip {
     color: #071018;
-    background: linear-gradient(180deg, #a6d5df, #6aa5b5);
+    background: var(--sj-gold);
     border: 1px solid #bce5ed;
 }
 
 :is(.profile-page-card, .jutsu-loadout-info-modal) .jutsu-detail-remove {
     color: #f8e8e8;
-    background: linear-gradient(180deg, #9d4046, #6f2c31);
+    background: var(--sj-surface);
     border: 1px solid #bd5a61;
 }
 
@@ -3194,7 +3167,7 @@
     width: min(94vw, 460px);
     max-height: min(88dvh, 760px);
     border-color: rgba(196, 162, 90, 0.42);
-    background: linear-gradient(160deg, #111a2b, #050a16 72%);
+    background: var(--sj-surface);
     color: #e8edf5;
 }
 @media (max-width: 800px) {
@@ -3314,13 +3287,6 @@
         align-items: flex-start;
         flex-direction: column;
     }
-    .profile-page-card .jutsu-legacy-signature {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-    .profile-page-card .jutsu-legacy-signature small {
-        margin-left: 0;
-    }
     .profile-page-card .jutsu-collection-section {
         margin-inline: -10px;
     }
@@ -3388,7 +3354,7 @@
 .user-hub-screen .user-hub-search:focus {
     outline: none;
     border-color: rgba(196,162,90,0.7);
-    box-shadow: 0 0 0 2px rgba(196,162,90,0.15);
+    box-shadow: none;
 }
 .user-hub-screen .user-hub-list {
     display: grid;
@@ -3452,7 +3418,7 @@
     .user-hub-screen .user-hub-row:hover {
         transform: translateY(-1px);
         border-color: rgba(196,162,90,0.55);
-        box-shadow: 0 0 12px rgba(196,162,90,0.18);
+        box-shadow: none;
     }
 }
 .user-hub-screen .user-hub-row.online {

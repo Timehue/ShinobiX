@@ -9,8 +9,8 @@
 .pet-techniques-editor > summary span { color: var(--tactics-gold); font-size: 11px; }
 .pet-techniques-editor > fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .pet-techniques-editor p { color: var(--tactics-muted); line-height: 1.55; font-size: 12px; }
-.pet-techniques-editor h4 { margin: 18px 0 6px; font: 500 17px/1.35 var(--font-display, Georgia, serif); }
-.pet-techniques-editor button { min-height: 44px; cursor: pointer; border: 1px solid #515867; border-radius: 5px; background: #242c38; color: #f5ebd6; padding: 8px 12px; font: inherit; font-size: 12px; }
+.pet-techniques-editor h4 { margin: 18px 0 6px; font: 500 17px/1.35 var(--font-display); }
+.pet-techniques-editor button { min-height: 44px; cursor: pointer; border: 1px solid #515867; border-radius: 5px; background: var(--sj-surface-high); color: #f5ebd6; padding: 8px 12px; font: inherit; font-size: 12px; }
 .pet-techniques-editor button:disabled { opacity: .5; cursor: default; }
 .pet-techniques-editor :focus-visible { outline: 2px solid var(--tactics-gold); outline-offset: 3px; }
 .pet-techniques-editor .pta-preset { display: flex; gap: 8px; }
@@ -35,14 +35,14 @@
 .pet-technique-signature { border-left: 2px solid var(--tactics-gold); padding: 0 12px; margin: 20px 0; }
 .pet-techniques-advanced { border-top: 1px solid #41434c; padding-top: 14px; margin-top: 18px; }
 .pet-techniques-advanced summary { cursor: pointer; font-size: 12px; }
-.pet-techniques-editor select { background: #0e131c; color: #f5ebd6; border: 1px solid #515867; border-radius: 5px; padding: 9px; min-height: 44px; max-width: 100%; }
+.pet-techniques-editor select { background: var(--sj-surface); color: #f5ebd6; border: 1px solid #515867; border-radius: 5px; padding: 9px; min-height: 44px; max-width: 100%; }
 .pet-techniques-editor .pet-techniques-validity { color: #a3dcb5; }
 .pet-techniques-editor .pet-techniques-validity.has-issue { color: #ffce9d; }
 .pet-techniques-editor .pet-techniques-save { width: 100%; color: #17130c; background: #e9bd75; border-color: #e9bd75; font-weight: 750; }
 .pet-ranked-techniques { margin-bottom: 28px; }
 .pet-ranked-techniques > p { font-size: 13px; line-height: 1.6; }
 .pet-ranked-techniques-navigation { margin-top: 14px; }
-.pet-ranked-techniques-navigation > button { min-height: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid #d6b77b66; border-radius: 4px; background: #18232b; color: var(--yard-gold, #e9bd75); font: 600 12px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; }
+.pet-ranked-techniques-navigation > button { min-height: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid #d6b77b66; border-radius: 4px; background: var(--sj-surface-high); color: var(--yard-gold, #e9bd75); font: 600 12px var(--font-body, "Source Sans 3", sans-serif); cursor: pointer; }
 .pet-ranked-techniques-navigation > button:disabled { opacity: .5; cursor: default; }
 .pet-ranked-techniques-navigation > button:focus-visible { outline: 2px solid var(--yard-gold, #e9bd75); outline-offset: 3px; }
 @media (max-width: 440px) { .pet-techniques-editor .pta-move-pool { grid-template-columns: 1fr; } }

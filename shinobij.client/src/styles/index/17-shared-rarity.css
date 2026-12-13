@@ -7,17 +7,17 @@
 
 .rarity-uncommon {
     background: rgba(132, 204, 22, 0.25);
-    color: #d9f99d;
+    color: #c3d2b8;
 }
 
 .rarity-rare {
     background: rgba(59, 130, 246, 0.25);
-    color: #bfdbfe;
+    color: #9cbabe;
 }
 
 .rarity-epic {
     background: rgba(168, 85, 247, 0.25);
-    color: #e9d5ff;
+    color: #bca9c6;
 }
 
 .rarity-legendary {
@@ -27,5 +27,5 @@
 
 .rarity-mythic {
     background: rgba(239, 68, 68, 0.24);
-    color: #fecaca;
+    color: #f0c3ab;
 }

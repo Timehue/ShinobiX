@@ -81,9 +81,9 @@ export function EndlessTowerLobby({
             <details style={{ fontSize: "0.85rem", lineHeight: 1.5, color: "var(--text-dim)" }}>
                 <summary style={{ cursor: "pointer", color: "var(--text)" }}>Milestone rewards and rest stops</summary>
                 <div>Auto-credited, repeating every 20 waves:</div>
-                <div>· Waves 5 and 10: <span style={{ color: "#a78bfa" }}>+5 Bone Charms</span></div>
+                <div>· Waves 5 and 10: <span style={{ color: "var(--sj-gold-bright)" }}>+5 Bone Charms</span></div>
                 <div>· Wave 15: <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>
-                <div>· Wave 20: <span style={{ color: "#a78bfa" }}>+5 Bone Charms</span> and <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>
+                <div>· Wave 20: <span style={{ color: "var(--sj-gold-bright)" }}>+5 Bone Charms</span> and <span style={{ color: "var(--gold)" }}>+5 Fate Shards</span></div>
                 {ENDLESS_BC_FIRST_RUN_OF_DAY && <div>· Bone Charm milestones pay only on your first run each UTC day.</div>}
                 {ENDLESS_FS_LIFETIME_FIRST && <div>· Fate Shard milestones pay only on a wave you have never cleared before.</div>}
                 <div>· Every 10th wave restores 33% HP and 50% chakra and stamina.</div>
@@ -99,7 +99,7 @@ export function EndlessTowerLobby({
                 </div>
             </div>
             {inProgress && run ? (
-                <div className="card" style={{ padding: "0.9rem", background: "linear-gradient(#1a1a2e,#0a0a1a)", border: "1px solid var(--green-400)" }}>
+                <div className="card" style={{ padding: "0.9rem", background: "var(--sj-surface-high)", border: "1px solid var(--green-400)" }}>
                     <div style={{ color: "var(--green-400)", fontWeight: 700, marginBottom: "0.3rem" }}>Run in progress</div>
                     <div style={{ fontSize: "0.95rem" }}>Floor: <strong>{run.wave}</strong></div>
                     <div style={{ fontSize: "0.95rem" }}>Banked ryo: <strong style={{ color: "var(--gold)" }}>{run.bankedRyo.toLocaleString()}</strong></div>

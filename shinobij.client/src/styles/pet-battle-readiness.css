@@ -53,13 +53,13 @@
     border: 1px solid rgba(230, 189, 112, .25);
     border-top-color: rgba(230, 189, 112, .62);
     border-radius: 8px;
-    background: linear-gradient(150deg, rgba(20, 20, 31, .88), rgba(8, 13, 27, .84));
+    background: var(--sj-surface);
     padding: .66rem;
 }
 
 .pet-circuit-card[data-circuit="warfront"] {
     border-top-color: rgba(78, 168, 255, .68);
-    background: linear-gradient(150deg, rgba(9, 27, 46, .9), rgba(7, 13, 29, .84));
+    background: var(--sj-surface);
 }
 
 .pet-circuit-card-heading { gap: .52rem; }
@@ -87,7 +87,7 @@
 .pet-circuit-status {
     border: 1px solid #f871714f;
     border-radius: 999px;
-    color: #fca5a5;
+    color: #df9782;
     background: #7f1d1d2e;
     padding: .27rem .44rem;
 }
@@ -113,7 +113,7 @@
     margin-top: auto;
 }
 
-[data-circuit="warfront"] .pet-home-primary { color: #effaff; background: linear-gradient(135deg, #1976aa, #234685); }
+[data-circuit="warfront"] .pet-home-primary { color: #effaff; background: var(--sj-surface-low); }
 
 @media (max-width: 420px) {
     .pet-battle-readiness-heading { align-items: flex-start; }

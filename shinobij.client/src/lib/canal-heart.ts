@@ -5,7 +5,7 @@ const land = '/sector-map/canal-heart/';
 export const canalHeart: DistrictPainting = {
     sector: 8,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=fab34bba',
+    ground: land + 'ground.avif?v=6acd35bb',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'quay-houses.avif?v=51ba1c7f', x: 4.005, y: 7.96, width: 2.7703, height: 2.555,
@@ -18,14 +18,14 @@ export const canalHeart: DistrictPainting = {
     borders: [
         {neighbor: 2, neighborOffset: [-20, -24],
             slices: [
-                {source: land + 'from-2.avif?v=41d2d9f5', rect: [-21, -19, 22, 26], gutter: 4},
-                {source: land + 'toward-2.avif?v=b7ba2653', rect: [1, -19, 11, 26], gutter: 4},
+                {source: land + 'from-2.avif?v=b10ae858', rect: [-21, -19, 22, 26], gutter: 4},
+                {source: land + 'toward-2.avif?v=588257db', rect: [1, -19, 11, 26], gutter: 4},
             ],
         },
         {neighbor: 3, neighborOffset: [0, -36],
             slices: [
-                {source: land + 'from-3.avif?v=bd9fea14', rect: [-2, -31, 13, 19], gutter: 4},
-                {source: land + 'toward-3.avif?v=26c7874e', rect: [-2, -12, 13, 19], gutter: 4},
+                {source: land + 'from-3.avif?v=d3d49262', rect: [-2, -31, 13, 19], gutter: 4},
+                {source: land + 'toward-3.avif?v=4e608738', rect: [-2, -12, 13, 19], gutter: 4},
                 {source: land + 'canal-verge.avif?v=07463d13', rect: [-14, -1.5, 22, 15]},
             ],
         },

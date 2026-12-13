@@ -1,3 +1,4 @@
+import { DataIcon } from "../components/GameArtIcon";
 import type { Dispatch, SetStateAction } from "react";
 import { craftDungeonEvents } from "../data/vn-events";
 import { compressDataUrl, publishSharedImage } from "../lib/shared-images";
@@ -219,7 +220,7 @@ export default function AdminRelicDungeonImagesPanel({ sharedImages, setSharedIm
                     <section key={dungeon.id} className="summary-box">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
                             <div>
-                                <h4 style={{ marginTop: 0, marginBottom: 4 }}>{dungeon.icon} {dungeon.name}</h4>
+                                <h4 style={{ marginTop: 0, marginBottom: 4 }}><DataIcon value={dungeon.icon} /> {dungeon.name}</h4>
                                 <p className="hint" style={{ marginTop: 0 }}>
                                     Biome: <strong>{dungeon.biome}</strong> · Level Req: <strong>{dungeon.levelReq}</strong> · Event ID: <code>{dungeon.id}</code> · Slots filled: <strong>{filled}/{slotTypes.length}</strong>
                                 </p>

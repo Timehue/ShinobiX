@@ -2595,15 +2595,12 @@ function WorldMapContent({
         const owner = loadSectorTerritory(id).ownerVillage || homeVillageForSector(id) || (isNpcHomeSector(id) ? NPC_VILLAGE : undefined);
         if (!owner) return {};
         const accent = villageAccent(owner);
-        const mine = character.village === owner;
+        // Keep the number on ink even when the territory colour is pale snow.
         return {
-            background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,.6), transparent 46%), ${accent}`,
-            borderColor: mine ? "#ffffff" : "rgba(2,6,23,.6)",
-            color: "#ffffff",
-            textShadow: "0 1px 2px rgba(0,0,0,.9)",
-            boxShadow: mine
-                ? `0 0 0 2px #ffffff, 0 0 9px ${accent}, 0 2px 4px rgba(0,0,0,.5)`
-                : `0 0 0 1px rgba(2,6,23,.5), 0 0 7px ${accent}, 0 2px 4px rgba(0,0,0,.45)`,
+            borderColor: accent,
+            ...(character.village === owner && {
+                boxShadow: "0 0 0 2px var(--sj-text-primary), 0 0 0 3px var(--sj-surface-low)",
+            }),
         };
     }
 
@@ -4690,7 +4687,7 @@ function WorldMapContent({
                                         <p>Fleeing saves your attempt. {roadFleePriceLine(character)}</p>
                                         {bossDialog.error && <p role="alert" style={{ fontSize: ".76rem", color: "var(--red-300)", margin: "-6px 0 12px" }}>{bossDialog.error}</p>}
                                         <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                                            <button disabled={!globalMutationsOpen || bossDialog.busy} onClick={standBossFight} style={{ background: "linear-gradient(#7f1d1d,#450a0a)", borderColor: "var(--red-400)", fontWeight: 700, opacity: globalMutationsOpen ? 1 : 0.55 }}>{globalMutationsOpen ? "Stand & fight" : "Fight paused"}</button>
+                                            <button disabled={!globalMutationsOpen || bossDialog.busy} onClick={standBossFight} style={{ background: "var(--sj-seal)", borderColor: "var(--red-400)", fontWeight: 700, opacity: globalMutationsOpen ? 1 : 0.55 }}>{globalMutationsOpen ? "Stand & fight" : "Fight paused"}</button>
                                             <button disabled={bossDialog.busy} onClick={() => void fleeBoss()}>Flee</button>
                                         </div>
                                     </div>

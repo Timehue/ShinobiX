@@ -6,7 +6,7 @@
   padding: 0;
   overflow: hidden;
   border-color: #716043;
-  background: linear-gradient(125deg, var(--sj-surface), var(--sj-background) 70%);
+  background: var(--sj-surface);
 }
 .keeper-path-entrance__art {
   position: relative;
@@ -28,7 +28,7 @@
   inset: 0;
   content: "";
   pointer-events: none;
-  background: linear-gradient(0deg, rgba(12, 11, 11, .8), transparent 40%);
+  background: transparent;
 }
 .keeper-path-entrance__content {
   min-width: 0;
@@ -62,7 +62,7 @@
   font-size: .72rem;
   line-height: 1.5;
 }
-.keeper-path-entrance__route li > :first-child { color: #f3dca7; font: 700 .9rem Georgia, serif; }
+.keeper-path-entrance__route li > :first-child { color: #f3dca7; font: 700 .9rem var(--font-display); }
 .keeper-path-entrance__route li > :nth-child(3) { color: #e0c68e; }
 .keeper-path-entrance__route .is-current { border-color: #cead6d; background: var(--sj-surface-high); }
 .keeper-path-entrance__route .is-ahead { opacity: .75; }
@@ -72,7 +72,7 @@
 .keeper-path-entrance__content h2 {
   margin: 0;
   color: #f4ddb0;
-  font: 700 clamp(1.8rem, 3vw, 2.5rem)/1.15 Georgia, serif;
+  font: 700 clamp(1.8rem, 3vw, 2.5rem)/1.15 var(--font-display);
 }
 .keeper-path-entrance__content .keeper-path-entrance__intro {
   margin: 10px 0;
@@ -131,7 +131,7 @@
   padding: 12px 18px;
   border: 1px solid #cead6d;
   border-radius: 6px;
-  background: linear-gradient(135deg, #ead09b, #c6a15e);
+  background: var(--sj-gold);
   color: #1a1205;
   font: 750 .84rem/1.4 system-ui, sans-serif;
   white-space: normal;

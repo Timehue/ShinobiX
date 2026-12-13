@@ -1,4 +1,4 @@
-.battle-chat-error { margin: 0; padding: 6px 10px; color: #f8c6b2; font-size: 12px; line-height: 1.4; }
+.battle-chat-error { margin: 0; padding: 6px 10px; color: #f3ae99; font-size: 12px; line-height: 1.4; }
 
 /* Compact spectators need a reachable chat control. Keep fighter layouts intact. */
 @media (max-width: 1279px), (max-height: 699px) {
@@ -13,7 +13,7 @@
         min-height: 0 !important;
         border: 1px solid #88735a !important;
         border-radius: 8px !important;
-        background: #121722 !important;
+        background: var(--sj-surface-high) !important;
         box-shadow: 0 8px 28px #0009;
         font-size: 13px;
     }

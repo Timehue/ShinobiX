@@ -1,3 +1,4 @@
+import { TitleIcon } from "./TitleIcon";
 /*
  * PlayerNameplate — the badge-chip identity row from the design handoff:
  *
@@ -31,13 +32,13 @@ export function PlayerNameplate({ name, level, customTitle, customTitleStyle, cu
     const titleColor = titleStyleColor(customTitleStyle);
     return (
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <b style={{ fontSize: "1.05rem", color: "#f1f5f9" }}>{name}</b>
+            <b style={{ fontSize: "1.05rem", color: "var(--sj-text-primary)" }}>{name}</b>
             {typeof level === "number" && level > 0 && (
                 <span style={CHIP}>Lvl {level}</span>
             )}
             {customTitle && customTitle !== legacyTitle && (
                 <span style={{ ...CHIP, borderColor: `${titleColor}73`, color: titleColor, background: `${titleColor}14` }}>
-                    {customTitleIcon ? `${customTitleIcon} ` : ""}{customTitle}
+                    <TitleIcon value={customTitleIcon} />{customTitle}
                 </span>
             )}
             {legacyTitle && (

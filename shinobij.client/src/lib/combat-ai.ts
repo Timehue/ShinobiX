@@ -155,7 +155,7 @@ export function starterAiProfile(jutsus: Jutsu[] = starterJutsus): CreatorAi {
     return {
         id: `ai-${makeId()}`,
         name: "Custom Arena AI",
-        icon: "EN",
+        icon: "",
         level,
         village: "Admin Arena",
         hp: aiHpForLevel(level),
@@ -363,18 +363,18 @@ export const storyBossAis = storyBossMeta.map((meta) => makeStoryBossAi(meta));
 // flags them for the weekly-boss override selector (AdminPanel allAdminAis);
 // `masterAi` forces top-tier tactics. Ids match weeklyBossPool AND the published
 // portraits (asset id `ai:<id>`) so schedule ↔ fight ↔ art all resolve on one id;
-// the emoji icon shows until a portrait is published. The weekly-boss fight
+// initials show until a portrait is published. The weekly-boss fight
 // overrides HP to an unkillable sentinel (App.launchWeeklyBossFight), so the
 // authored level/statBonus here drive the boss's OFFENSE and the arena challenge
 // — not a kill threshold. Stats mirror the hunt-boss tier (Ember Drake →
 // Worldstorm Dragon) and are tuning knobs. Uses the shared "boss" loadout like
 // every other boss (Ember Drake is a fire dragon on the same mixed kit).
 const WEEKLY_BOSS_DEFS: Array<{ id: string; name: string; icon: string; level: number; village: string; statBonus: number; hp: number }> = [
-    { id: "ashen-dragon", name: "Ashen Dragon", icon: "🐉", level: 72, village: "Emberpeak Caldera", statBonus: 165, hp: 9000 },
-    { id: "moonshadow-oni", name: "Moonshadow Oni", icon: "👹", level: 76, village: "Bloodmoon Rise", statBonus: 175, hp: 9500 },
-    { id: "frostfang-warlord", name: "Frostfang Warlord", icon: "🐺", level: 80, village: "Glacier Wastes", statBonus: 185, hp: 10000 },
-    { id: "stormveil-beast", name: "Stormveil Beast", icon: "⚡", level: 84, village: "Thunderhead Reach", statBonus: 195, hp: 11000 },
-    { id: "deathsgate-revenant", name: "Deathsgate Revenant", icon: "💀", level: 90, village: "Death's Gate", statBonus: 210, hp: 12500 },
+    { id: "ashen-dragon", name: "Ashen Dragon", icon: "", level: 72, village: "Emberpeak Caldera", statBonus: 165, hp: 9000 },
+    { id: "moonshadow-oni", name: "Moonshadow Oni", icon: "", level: 76, village: "Bloodmoon Rise", statBonus: 175, hp: 9500 },
+    { id: "frostfang-warlord", name: "Frostfang Warlord", icon: "", level: 80, village: "Glacier Wastes", statBonus: 185, hp: 10000 },
+    { id: "stormveil-beast", name: "Stormveil Beast", icon: "", level: 84, village: "Thunderhead Reach", statBonus: 195, hp: 11000 },
+    { id: "deathsgate-revenant", name: "Deathsgate Revenant", icon: "", level: 90, village: "Death's Gate", statBonus: 210, hp: 12500 },
 ];
 
 export const weeklyBossAis: CreatorAi[] = WEEKLY_BOSS_DEFS.map((b) => ({
@@ -391,30 +391,30 @@ export const builtinAis: CreatorAi[] = [
     // of 1) with statBonus 0 and a low HP floor (see data/combat-missions.ts),
     // and the easy-band onboarding guards (api/_pve-difficulty.ts pveGuardedEnemyHit:
     // per-hit/turn caps + a low-level mercy floor) keep the fight unloseable.
-    makeBuiltinAi("builtin-ai-academy-sparring", "Academy Sparring Partner", "🥋", 3, "Academy Training Grounds", starterJutsus.filter((jutsu) => ["starter-nin-lightning-2", "starter-nin-fire-2", "starter-universal-flicker"].includes(jutsu.id)), 0, undefined, "balanced"),
-    makeBuiltinAi("builtin-ai-mist-sentinel", "Mist Sentinel", "MS", 8, "Stormveil Patrol", aiJutsuLoadout("defender"), 30, undefined, "defender"),
-    makeBuiltinAi("builtin-ai-ember-duelist", "Ember Duelist", "ED", 18, "Ashen Leaf Duelist", aiJutsuLoadout("burst"), 50, undefined, "burst"),
-    makeBuiltinAi("builtin-ai-exam-proctor", "Exam Proctor", "EP", 25, "Central Exam Hall", aiJutsuLoadout("balanced"), 62, undefined, "balanced"),
-    makeBuiltinAi("builtin-ai-frost-sealer", "Frost Sealer", "FS", 32, "Frostfang Hunter", aiJutsuLoadout("control"), 75, undefined, "control"),
-    makeBuiltinAi("builtin-ai-rogue-ninja", "Rogue Ninja", "RN", 47, "Rogue Territory", aiJutsuLoadout("bruiser"), 100, undefined, "bruiser"),
-    makeBuiltinAi("builtin-ai-shadow-weaver", "Shadow Weaver", "SW", 48, "Moonshadow Operative", aiJutsuLoadout("control"), 102, undefined, "control"),
-    makeBuiltinAi("builtin-ai-central-champion", "Central Champion", "CC", 70, "Central Arena", aiJutsuLoadout("boss"), 160, undefined, "boss"),
+    makeBuiltinAi("builtin-ai-academy-sparring", "Academy Sparring Partner", "", 3, "Academy Training Grounds", starterJutsus.filter((jutsu) => ["starter-nin-lightning-2", "starter-nin-fire-2", "starter-universal-flicker"].includes(jutsu.id)), 0, undefined, "balanced"),
+    makeBuiltinAi("builtin-ai-mist-sentinel", "Mist Sentinel", "", 8, "Stormveil Patrol", aiJutsuLoadout("defender"), 30, undefined, "defender"),
+    makeBuiltinAi("builtin-ai-ember-duelist", "Ember Duelist", "", 18, "Ashen Leaf Duelist", aiJutsuLoadout("burst"), 50, undefined, "burst"),
+    makeBuiltinAi("builtin-ai-exam-proctor", "Exam Proctor", "", 25, "Central Exam Hall", aiJutsuLoadout("balanced"), 62, undefined, "balanced"),
+    makeBuiltinAi("builtin-ai-frost-sealer", "Frost Sealer", "", 32, "Frostfang Hunter", aiJutsuLoadout("control"), 75, undefined, "control"),
+    makeBuiltinAi("builtin-ai-rogue-ninja", "Rogue Ninja", "", 47, "Rogue Territory", aiJutsuLoadout("bruiser"), 100, undefined, "bruiser"),
+    makeBuiltinAi("builtin-ai-shadow-weaver", "Shadow Weaver", "", 48, "Moonshadow Operative", aiJutsuLoadout("control"), 102, undefined, "control"),
+    makeBuiltinAi("builtin-ai-central-champion", "Central Champion", "", 70, "Central Arena", aiJutsuLoadout("boss"), 160, undefined, "boss"),
     ...storyBossAis,
     ...weeklyBossAis,
     // -- Hunt beast AIs ------------------------------------------------------
-    makeBuiltinAi("hunt-ai-wild-boar", "Wild Boar", "🐗", 5, "Forest Territory", aiJutsuLoadout("hunter"), 18, 720, "hunter"),
-    makeBuiltinAi("hunt-ai-forest-hawk", "Forest Hawk", "🦅", 8, "Forest Territory", aiJutsuLoadout("burst"), 25, 1100, "burst"),
-    makeBuiltinAi("hunt-ai-frost-wolf", "Frost Wolf", "🐺", 18, "Snow Territory", aiJutsuLoadout("hunter"), 42, 2500, "hunter"),
-    makeBuiltinAi("hunt-ai-ash-lizard", "Ash Lizard", "🦎", 22, "Volcano Territory", aiJutsuLoadout("burst"), 50, 3200, "burst"),
-    makeBuiltinAi("hunt-ai-shadow-panther", "Shadow Panther", "🐈", 38, "Shadow Territory", aiJutsuLoadout("control"), 78, 5800, "control"),
-    makeBuiltinAi("hunt-ai-ironback-bear", "Ironback Bear", "🐻", 42, "Forest Territory", aiJutsuLoadout("defender"), 85, 6500, "defender"),
+    makeBuiltinAi("hunt-ai-wild-boar", "Wild Boar", "", 5, "Forest Territory", aiJutsuLoadout("hunter"), 18, 720, "hunter"),
+    makeBuiltinAi("hunt-ai-forest-hawk", "Forest Hawk", "", 8, "Forest Territory", aiJutsuLoadout("burst"), 25, 1100, "burst"),
+    makeBuiltinAi("hunt-ai-frost-wolf", "Frost Wolf", "", 18, "Snow Territory", aiJutsuLoadout("hunter"), 42, 2500, "hunter"),
+    makeBuiltinAi("hunt-ai-ash-lizard", "Ash Lizard", "", 22, "Volcano Territory", aiJutsuLoadout("burst"), 50, 3200, "burst"),
+    makeBuiltinAi("hunt-ai-shadow-panther", "Shadow Panther", "", 38, "Shadow Territory", aiJutsuLoadout("control"), 78, 5800, "control"),
+    makeBuiltinAi("hunt-ai-ironback-bear", "Ironback Bear", "", 42, "Forest Territory", aiJutsuLoadout("defender"), 85, 6500, "defender"),
     // Apex hunt bosses are hpFloorExempt (final arg) so these authored HP pools land
     // exactly — the late-game curve would otherwise floor them ~11k–18k. Damage/armor
     // (toughness) are unchanged; only the HP pool is tuned down for winnability.
-    makeBuiltinAi("hunt-ai-ember-drake", "Ember Drake", "🐉", 65, "Volcano Territory", aiJutsuLoadout("boss"), 150, 8500, "boss", true),
-    makeBuiltinAi("hunt-ai-moon-serpent", "Moon Serpent", "🐍", 68, "Shadow Territory", aiJutsuLoadout("control"), 158, 9000, "control", true),
-    makeBuiltinAi("hunt-ai-ancient-chakra-beast", "Ancient Chakra Beast", "👺", 88, "Central Wilderness", aiJutsuLoadout("boss"), 205, 12000, "boss", true),
-    makeBuiltinAi("hunt-ai-worldstorm-dragon", "Worldstorm Dragon", "🐲", 92, "Central Wilderness", aiJutsuLoadout("boss"), 220, 12500, "boss", true),
+    makeBuiltinAi("hunt-ai-ember-drake", "Ember Drake", "", 65, "Volcano Territory", aiJutsuLoadout("boss"), 150, 8500, "boss", true),
+    makeBuiltinAi("hunt-ai-moon-serpent", "Moon Serpent", "", 68, "Shadow Territory", aiJutsuLoadout("control"), 158, 9000, "control", true),
+    makeBuiltinAi("hunt-ai-ancient-chakra-beast", "Ancient Chakra Beast", "", 88, "Central Wilderness", aiJutsuLoadout("boss"), 205, 12000, "boss", true),
+    makeBuiltinAi("hunt-ai-worldstorm-dragon", "Worldstorm Dragon", "", 92, "Central Wilderness", aiJutsuLoadout("boss"), 220, 12500, "boss", true),
     // -- Apex Contract beasts (Hunter Rank 5 weekly capstone) -----------------
     // Registered as real builtins so the Arena resolves them by id with no
     // runtime registration — which also keeps the Apex entry point out of
@@ -423,10 +423,10 @@ export const builtinAis: CreatorAi[] = [
     // curve, and without it makeBuiltinAi/normalizeAiProfile silently raise them
     // into the ~11k-18k grind band. Numbers are parity-tested against
     // APEX_ROSTER in lib/apex-contract.ts — change both or the test fails.
-    makeBuiltinAi("apex-ai-ember-drake", "Ember Drake, Ash-Crowned", "🐉", 85, "Volcano Territory", aiJutsuLoadout("boss"), 165, 11200, "boss", true),
-    makeBuiltinAi("apex-ai-moon-serpent", "Moon Serpent, Tide-Eater", "🐍", 88, "Shadow Territory", aiJutsuLoadout("boss"), 173, 11600, "boss", true),
-    makeBuiltinAi("apex-ai-ancient-chakra-beast", "The Ancient, Unbound", "👺", 100, "Central Wilderness", aiJutsuLoadout("boss"), 220, 12000, "boss", true),
-    makeBuiltinAi("apex-ai-worldstorm-dragon", "Worldstorm, Sky-Breaker", "🐲", 100, "Central Wilderness", aiJutsuLoadout("boss"), 235, 12500, "boss", true),
+    makeBuiltinAi("apex-ai-ember-drake", "Ember Drake, Ash-Crowned", "", 85, "Volcano Territory", aiJutsuLoadout("boss"), 165, 11200, "boss", true),
+    makeBuiltinAi("apex-ai-moon-serpent", "Moon Serpent, Tide-Eater", "", 88, "Shadow Territory", aiJutsuLoadout("boss"), 173, 11600, "boss", true),
+    makeBuiltinAi("apex-ai-ancient-chakra-beast", "The Ancient, Unbound", "", 100, "Central Wilderness", aiJutsuLoadout("boss"), 220, 12000, "boss", true),
+    makeBuiltinAi("apex-ai-worldstorm-dragon", "Worldstorm, Sky-Breaker", "", 100, "Central Wilderness", aiJutsuLoadout("boss"), 235, 12500, "boss", true),
     // -- Hollow Gate Shrine legacy boss profile -------------------------------
     // The serialized id is retained for authored event compatibility. Standard
     // Hollow Gate runs build the Hollow Hound Alpha through hollow-gate-pve.
@@ -435,7 +435,7 @@ export const builtinAis: CreatorAi[] = [
         // tops out ~12.6k on Floor 5 — keeps the floor-scaling feel while staying
         // winnable (was 13k → ~18.2k, an unwinnable peer-band grind for most). 9k
         // sits above the L60 curve floor (~8.5k) so it lands without an exempt flag.
-        const base = makeBuiltinAi("boss-hollow-gate-warden", "Hollow Hound Alpha", "🐺", 60, "Hollow Gate Shrine", aiJutsuLoadout("boss"), 180, 9000, "boss");
+        const base = makeBuiltinAi("boss-hollow-gate-warden", "Hollow Hound Alpha", "", 60, "Hollow Gate Shrine", aiJutsuLoadout("boss"), 180, 9000, "boss");
         return { ...base, isBossAi: true };
     })(),
     // -- Hollow Gate Rift bosses (wandering-quest scaled event gates) ---------
@@ -448,13 +448,13 @@ export const builtinAis: CreatorAi[] = [
     // The L12 legacy-intro boss is the SQUISHIEST of the set (lowest HP + bonus,
     // gentle "balanced" loadout) so the player+15 rebase stays a very easy,
     // forgiving first taste of a rift for a brand-new player.
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-legacy-echo", "The Unremembered", "🕯️", 20, "Hollow Gate Rift", aiJutsuLoadout("balanced"), 8, 900, "balanced", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-legacy-echo.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-hollow-stalker", "Hollow Stalker", "🌀", 48, "Hollow Gate Rift", aiJutsuLoadout("bruiser"), 60, 3600, "bruiser", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-hollow-stalker.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-warren-alpha", "Warren Alpha", "🐺", 45, "Hollow Gate Rift", aiJutsuLoadout("hunter"), 70, 4000, "hunter", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-warren-alpha.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-engine-echo", "Engine-Echo", "⚡", 55, "Hollow Gate Rift", aiJutsuLoadout("control"), 85, 4500, "control", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-engine-echo.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-hollow-legacy", "The Hollowed Name", "👤", 65, "Hollow Gate Rift", aiJutsuLoadout("boss"), 95, 5000, "boss", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-hollow-legacy.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-mirror-shard", "Mirror-Shard Warden", "🪞", 75, "Hollow Gate Rift", aiJutsuLoadout("control"), 100, 5200, "control", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-mirror-shard.webp" }; })(),
-    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-gate-heir", "Hollow Gate Heir", "🌀", 88, "Hollow Gate Rift", aiJutsuLoadout("boss"), 120, 6000, "boss", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-gate-heir.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-legacy-echo", "The Unremembered", "", 20, "Hollow Gate Rift", aiJutsuLoadout("balanced"), 8, 900, "balanced", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-legacy-echo.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-hollow-stalker", "Hollow Stalker", "", 48, "Hollow Gate Rift", aiJutsuLoadout("bruiser"), 60, 3600, "bruiser", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-hollow-stalker.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-warren-alpha", "Warren Alpha", "", 45, "Hollow Gate Rift", aiJutsuLoadout("hunter"), 70, 4000, "hunter", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-warren-alpha.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-engine-echo", "Engine-Echo", "", 55, "Hollow Gate Rift", aiJutsuLoadout("control"), 85, 4500, "control", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-engine-echo.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-hollow-legacy", "The Hollowed Name", "", 65, "Hollow Gate Rift", aiJutsuLoadout("boss"), 95, 5000, "boss", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-hollow-legacy.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-mirror-shard", "Mirror-Shard Warden", "", 75, "Hollow Gate Rift", aiJutsuLoadout("control"), 100, 5200, "control", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-mirror-shard.webp" }; })(),
+    ((): CreatorAi => { const b = makeBuiltinAi("rift-boss-gate-heir", "Hollow Gate Heir", "", 88, "Hollow Gate Rift", aiJutsuLoadout("boss"), 120, 6000, "boss", true); return { ...b, isBossAi: true, image: "/portraits/rift-boss-gate-heir.webp" }; })(),
 ];
 
 // Resolve road duels from a published catalog on both sides of the fight.

@@ -63,7 +63,7 @@ export function useEndlessTowerActions({ character, commitCharacter }: EndlessTo
                     result.milestone?.fateShards ? `+${result.milestone.fateShards} Fate Shards` : "",
                     fight.wave % 10 === 0 ? "Restore up to 33% of max HP and 50% of max chakra and stamina" : "",
                 ].filter(Boolean);
-                if (notices.length > 0) gameToast(`⭐ ${fight.wave}-Kill Milestone! ${notices.join(" · ")}.`);
+                if (notices.length > 0) gameToast(`${fight.wave}-Kill Milestone! ${notices.join(" · ")}.`);
             }
             return result;
         }).catch((error) => {

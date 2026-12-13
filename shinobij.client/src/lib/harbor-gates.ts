@@ -5,7 +5,7 @@ const land = '/sector-map/harbor-gates/';
 export const harborGates: DistrictPainting = {
     sector: 1,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=43dc68fe',
+    ground: land + 'ground.avif?v=edac748e',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'stormveil-rear-wall.avif?v=1eafac22', x: 6.5635, y: 5.2958, width: 5.8362, height: 2.3838,
@@ -30,8 +30,8 @@ export const harborGates: DistrictPainting = {
     borders: [
         {neighbor: 8, neighborOffset: [-4, -46],
             slices: [
-                {source: land + 'from-8.avif?v=3cccc296', rect: [-5, -41, 17, 22], gutter: 4},
-                {source: land + 'toward-8.avif?v=5c7e945a', rect: [-5, -19, 17, 26], gutter: 4},
+                {source: land + 'from-8.avif?v=f282d367', rect: [-5, -41, 17, 22], gutter: 4},
+                {source: land + 'toward-8.avif?v=e4ce6def', rect: [-5, -19, 17, 26], gutter: 4},
                 {source: land + 'harbor-heath.avif?v=50815ddd', rect: [-8, -8, 28, 28]},
             ],
         },

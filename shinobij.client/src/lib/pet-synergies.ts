@@ -64,23 +64,23 @@ const RL = (match: PetRole, label: string, flavor: string, tiers: SynergyTier[])
  * at the shallow tier — the core drafting tension.
  */
 export const SYNERGY_DEFS: SynergyDef[] = [
-    EL("Fire", "Ember Pack", "🔥", "#fb923c", "Fire pets fight with fury and hit harder.", [
+    EL("Fire", "Ember Pack", "elementFire", "#fb923c", "Fire pets fight with fury and hit harder.", [
         { count: 2, bonus: { attack: 0.12 }, note: "+12% attack" },
         { count: 4, bonus: { attack: 0.28 }, note: "+28% attack" },
     ]),
-    EL("Water", "Tidal Bond", "💧", "#38bdf8", "Water pets endure and outlast their foes.", [
+    EL("Water", "Tidal Bond", "elementWater", "#38bdf8", "Water pets endure and outlast their foes.", [
         { count: 2, bonus: { hp: 0.14 }, note: "+14% max HP" },
         { count: 4, bonus: { hp: 0.32 }, note: "+32% max HP" },
     ]),
-    EL("Wind", "Galeforce", "🌪️", "#5eead4", "Wind pets are quick and strike first.", [
+    EL("Wind", "Galeforce", "elementWind", "#5eead4", "Wind pets are quick and strike first.", [
         { count: 2, bonus: { speed: 0.16 }, note: "+16% speed" },
         { count: 4, bonus: { speed: 0.36 }, note: "+36% speed" },
     ]),
-    EL("Lightning", "Storm Surge", "⚡", "#facc15", "Lightning pets hit fast and hard.", [
+    EL("Lightning", "Storm Surge", "elementLightning", "#facc15", "Lightning pets hit fast and hard.", [
         { count: 2, bonus: { attack: 0.10, speed: 0.08 }, note: "+10% attack, +8% speed" },
         { count: 4, bonus: { attack: 0.22, speed: 0.18 }, note: "+22% attack, +18% speed" },
     ]),
-    EL("Earth", "Bulwark", "⛰️", "#a3a380", "Earth pets hold the line with heavy defense.", [
+    EL("Earth", "Bulwark", "elementEarth", "#a3a380", "Earth pets hold the line with heavy defense.", [
         { count: 2, bonus: { defense: 0.16 }, note: "+16% defense" },
         { count: 4, bonus: { defense: 0.36 }, note: "+36% defense" },
     ]),

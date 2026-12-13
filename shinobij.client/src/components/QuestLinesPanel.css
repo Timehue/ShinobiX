@@ -4,15 +4,15 @@
 .quest-line-text { color: var(--sj-text-primary); }
 .quest-line-recipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: .8rem; }
 .quest-line-recipe li { display: flex; justify-content: space-between; gap: 12px; color: var(--sj-text-secondary); }
-.quest-line-recipe li.is-met { color: var(--green-300, #86efac); }
+.quest-line-recipe li.is-met { color: var(--green-300, #a7c49c); }
 .quest-line-recipe .quest-line-recipe-out { color: var(--sj-gold-bright); }
 .quest-line-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .quest-line-actions button { min-height: 44px; }
 .quest-line-option { display: grid; gap: 2px; text-align: left; flex: 1 1 100%; }
 .quest-line-option span { font-size: .76rem; opacity: .85; }
 .quest-line-credit { min-height: 44px; }
-.quest-line-note { margin: 0; font-size: .82rem; color: var(--red-300, #fca5a5); }
-.quest-line-note.is-good { color: var(--green-300, #86efac); }
+.quest-line-note { margin: 0; font-size: .82rem; color: var(--red-300, #df9782); }
+.quest-line-note.is-good { color: var(--green-300, #a7c49c); }
 .quest-lines--sage .quest-line-card, .quest-lines--sector .quest-line-card { margin: 0; }
 
 .quest-line-scene { width: 100%; height: auto; max-height: 10rem; object-fit: cover; border-radius: .25rem; }
@@ -34,26 +34,26 @@
     margin: 0; width: 100%; max-height: none; aspect-ratio: 3 / 2; border-radius: 0; display: block;
 }
 .quest-lines--journal .mh-fetch-info { flex: 0 0 auto; gap: 5px; }
-.quest-lines--journal .mh-fetch-info strong { font-size: 1.05rem; line-height: 1.25; color: #f8fafc; }
-.quest-line-series { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sj-text-secondary, #94a3b8); }
+.quest-lines--journal .mh-fetch-info strong { font-size: 1.05rem; line-height: 1.25; color: var(--sj-text-primary); }
+.quest-line-series { display: block; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sj-text-secondary, var(--sj-text-secondary)); }
 .quest-line-series i { font-size: 0; }
-.mission-hall .quest-lines--journal .mh-fetch-meta { font: 400 .82rem/1.45 "Source Sans 3", sans-serif !important; color: var(--sj-text-secondary, #cbd5e1) !important; }
-.mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-text { color: var(--sj-text-primary, #e2e8f0) !important; }
+.mission-hall .quest-lines--journal .mh-fetch-meta { font: 400 .82rem/1.45 "Source Sans 3", sans-serif !important; color: var(--sj-text-secondary, var(--sj-text-secondary)) !important; }
+.mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-text { color: var(--sj-text-primary, var(--sj-text-secondary)) !important; }
 .mission-hall .quest-lines--journal .mh-fetch-meta.quest-line-reward { color: var(--sj-gold-bright, #f2cf7d) !important; }
 .quest-line-state {
     align-self: flex-start; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor;
-    font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8;
+    font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--sj-text-secondary);
 }
-.quest-is-open .quest-line-state { color: #7dd3fc; }
+.quest-is-open .quest-line-state { color: var(--sj-gold-bright); }
 .quest-is-active .quest-line-state { color: var(--sj-gold-bright, #f2cf7d); }
-.quest-is-ready .quest-line-state, .quest-is-done .quest-line-state { color: #86efac; }
+.quest-is-ready .quest-line-state, .quest-is-done .quest-line-state { color: #a7c49c; }
 /* A quest that cannot be taken yet steps back, so the ones that can stand out. */
 .quest-lines--journal .quest-is-locked > .quest-line-scene { filter: saturate(.6) brightness(.8); }
 /* One column on a phone: a wider crop keeps two quests in reach of one screen. */
 @media (max-width: 520px) {
     .quest-lines--journal .quest-line-card > .quest-line-scene { aspect-ratio: 16 / 9; }
 }
-.quest-lines--journal .quest-is-locked > .mh-fetch-info strong { color: #cbd5e1; }
+.quest-lines--journal .quest-is-locked > .mh-fetch-info strong { color: var(--sj-text-secondary); }
 .quest-lines--journal .quest-line-actions { margin-top: auto; }
 .quest-lines--journal .quest-line-actions:empty { display: none; }
 .quest-lines--journal .quest-line-actions button { flex: 1 1 auto; }

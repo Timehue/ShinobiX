@@ -1,3 +1,4 @@
+import { TitleIcon } from "./TitleIcon";
 import type { ReactNode } from "react";
 import type { Character } from "../types/character";
 import type { BountyEntry } from "../lib/pvp-bounty";
@@ -80,7 +81,7 @@ export function ShinobiIdentityCard({
                         <h3>{(character.accountName || character.name)}</h3>
                         {character.customTitle && (
                             <span className="sic-title" style={{ color: titleStyleColor(character.customTitleStyle) }}>
-                                {character.customTitleIcon ? `${character.customTitleIcon} ` : ""}{character.customTitle}
+                                <TitleIcon value={character.customTitleIcon} />{character.customTitle}
                             </span>
                         )}
                     </div>

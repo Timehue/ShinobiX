@@ -34,7 +34,7 @@ const PROFESSIONS: ProfessionInfo[] = [
             "Faster pet training",
             "Better expedition rewards",
         ],
-        accent: "#84cc16",
+        accent: "var(--green-300)",
     },
     {
         id: "healer",
@@ -45,7 +45,7 @@ const PROFESSIONS: ProfessionInfo[] = [
             "Faster per-target heal cooldown with rank · instant free self-discharge",
             "Rank 10: see & heal injured villagers anywhere in the world",
         ],
-        accent: "#22d3ee",
+        accent: "var(--sj-spirit-bright)",
     },
     {
         id: "vanguard",
@@ -56,7 +56,7 @@ const PROFESSIONS: ProfessionInfo[] = [
             "Raid enemy villages",
             "Discount jutsu training at Rank 8",
         ],
-        accent: "#f97316",
+        accent: "var(--sj-warning)",
     },
 ];
 

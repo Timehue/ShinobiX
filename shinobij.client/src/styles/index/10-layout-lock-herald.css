@@ -29,10 +29,8 @@
 
 .profile-overview-panel,
 .profile-build-panel {
-    background: rgba(15, 23, 42, .86);
     border: 1px solid var(--text-muted);
     padding: 16px;
-    border-radius: 8px;
 }
 
 .profile-overview-panel {

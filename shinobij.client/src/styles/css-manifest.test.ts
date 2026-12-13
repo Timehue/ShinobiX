@@ -27,6 +27,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const INDEX_CSS = join(HERE, "..", "index.css");
 const PARTS_DIR = join(HERE, "index");
 const ROUTE_OWNERS: Record<string, string[]> = {
+    "03-rails-daily-briefing.css": ["styles/signed-in.ts"],
+    "12-village-screen.css": ["styles/signed-in.ts"],
+    "34-hollow-gate-combat-director.css": ["styles/signed-in.ts"],
+    "39-sector-world.css": ["styles/signed-in.ts"],
     "17-shop-inventory-loadout.css": ["components/Shop.tsx", "screens/Inventory.tsx"],
     "19-town-hall.css": ["screens/TownHall.tsx", "screens/Cafeteria.tsx", "screens/AdminPanel.tsx"],
     "15-world-map-territory.css": ["screens/WorldMap.tsx"],

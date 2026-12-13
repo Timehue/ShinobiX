@@ -1,6 +1,6 @@
 /* Opt-in battlefield surface and its controls in the existing terrain strip. */
 #combat .hex-battlefield[data-grid-look="new"] {
-    background: linear-gradient(rgba(8, 13, 17, .18), rgba(8, 13, 17, .18)), var(--combat-biome-floor) center / cover no-repeat !important;
+    background: var(--sj-surface) !important;
 }
 
 #combat .twp-strip.combat-grid-environment {

@@ -39,14 +39,14 @@ export function ToastStacksContent({ achievementToasts, missionToasts, onDismiss
             {missionToasts.length > 0 && (
                 <div className="achievement-toast-stack" style={{ bottom: 80 }}>
                     {missionToasts.slice(0, 3).map((t) => {
-                        const accent = t.profession === "healer" ? "#22d3ee" : t.profession === "vanguard" ? "#f97316" : "var(--gold)";
+                        const accent = t.profession === "healer" ? "var(--sj-gold-bright)" : t.profession === "vanguard" ? "var(--sj-gold-bright)" : "var(--gold)";
                         const xpLine = t.xp > 0 ? `+${t.xp} ${t.profession ? `${t.profession.charAt(0).toUpperCase() + t.profession.slice(1)} ` : ""}XP` : "";
                         const detail = t.summary ?? xpLine;
                         return (
                             <div
                                 key={t.id}
                                 className="achievement-toast"
-                                style={{ borderColor: accent, boxShadow: `0 0 20px ${accent}55` }}
+                                style={{ borderColor: accent }}
                                 onClick={() => onDismissMission(t.id)}
                             >
                                 <div className="achievement-toast-icon">

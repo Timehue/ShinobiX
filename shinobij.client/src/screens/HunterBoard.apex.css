@@ -15,7 +15,7 @@
     background-size: cover;
     background-position: center;
     border: 2px solid rgba(251, 146, 60, 0.7);
-    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5), 0 0 26px rgba(249, 115, 22, 0.22) inset;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
     animation: apex-pulse 3.2s ease-in-out infinite;
 }
 
@@ -38,7 +38,6 @@
     border-radius: 12px;
     object-fit: contain;
     border: 2px solid rgba(251, 146, 60, 0.6);
-    box-shadow: 0 0 20px rgba(249, 115, 22, 0.3);
 }
 
 .apex-body { min-width: 0; flex: 1; }
@@ -49,14 +48,14 @@
     font-weight: 800;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #fdba74;
+    color: #df9782;
 }
 
 .apex-name {
     margin: 5px 0 6px;
     font-size: 1.24rem;
     line-height: 1.2;
-    color: #fed7aa;
+    color: #f0c3ab;
 }
 
 .apex-sub {
@@ -72,7 +71,7 @@
     border-radius: 999px;
     font-size: 0.82rem;
     font-weight: 700;
-    color: #fde68a;
+    color: var(--sj-text-primary);
     background: rgba(230, 196, 119, 0.12);
     border: 1px solid rgba(230, 196, 119, 0.45);
 }
@@ -98,10 +97,10 @@
 }
 
 .apex-fight {
-    background: linear-gradient(180deg, #fb923c 0%, #c2410c 100%);
-    color: #fff7ed;
+    background: var(--sj-surface-low);
+    color: #f0c3ab;
     border: 1px solid rgba(251, 146, 60, 0.9);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 16px rgba(249, 115, 22, 0.45);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
 @media (hover: hover) {
@@ -110,7 +109,7 @@
 
 .apex-claim {
     background: rgba(230, 196, 119, 0.10);
-    color: #fde68a;
+    color: var(--sj-text-primary);
     border: 1px solid rgba(230, 196, 119, 0.5);
 }
 

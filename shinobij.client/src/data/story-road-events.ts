@@ -98,7 +98,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "The token points to the Red Tally, but we'll need to find who carried it. Both captains will want an answer.",
             "Your call. I just carry things."),
     ], [
-        ch("Show both captains the token, then hunt the Tally burners", "good", "rd22-showed-the-token", "The captains record the token in a joint report and agree to hold their patrols at the border. Pell points you toward Corrom Bridge to find the Red Tally crew who burned the strip.", { bossName: "Tally-Captain Brask", bossIcon: "🔥" }),
+        ch("Show both captains the token, then hunt the Tally burners", "good", "rd22-showed-the-token", "The captains record the token in a joint report and agree to hold their patrols at the border. Pell points you toward Corrom Bridge to find the Red Tally crew who burned the strip.", { bossName: "Tally-Captain Brask", bossIcon: "elementFire" }),
         ch("Seal the token and carry it to Elder Mori unannounced", "neutral", "rd22-sealed-for-mori", "Mori examines the token and writes privately to both commanders. By morning, both patrols are recalled. No public explanation accompanies the order.", undefined),
         ch("Press the token into a Saltbrand freight crate at the crossing", "bad", "rd22-salted-the-crate", "The planted token is found during a wagon search. Both villages increase patrols around Saltbrand freight, and an unsigned note promises you payment for the planted evidence. The Red Tally continue collecting tolls.", undefined),
     ]),
@@ -125,8 +125,8 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "The gate stands open. The road north is dry and fast."),
     ], [
         ch("Pull the scattered students behind you and hold the yard.", "good", "rd26-held-the-yard", "The mask is gone north before the dust settles. Havek counts his students twice, writes your name at the bottom of his roster, and mentions he works this road every month.", undefined),
-        ch("Split the pairs: half guard the yard, half cut the road.", "neutral", "rd26-split-the-pairs", "The pairs peel off clean, like they had drilled it. You take the road side alone, and at the treeline the mask stops running and turns, scroll strapped tight.", { bossName: "The Magpie", bossIcon: "🎭" }),
-        ch("Rip the scroll from the thief's grip and keep it.", "bad", "rd26-kept-the-scroll", "You catch the thief beyond the fence and wrench the scroll away. They flee while you return to the yard. When you refuse to hand the scroll back, Havek blocks the gate. 'That belongs to my students. Put it down.'", { bossName: "Instructor Havek", bossIcon: "❄️" }),
+        ch("Split the pairs: half guard the yard, half cut the road.", "neutral", "rd26-split-the-pairs", "The pairs peel off clean, like they had drilled it. You take the road side alone, and at the treeline the mask stops running and turns, scroll strapped tight.", { bossName: "The Magpie", bossIcon: "scroll" }),
+        ch("Rip the scroll from the thief's grip and keep it.", "bad", "rd26-kept-the-scroll", "You catch the thief beyond the fence and wrench the scroll away. They flee while you return to the yard. When you refuse to hand the scroll back, Havek blocks the gate. 'That belongs to my students. Put it down.'", { bossName: "Instructor Havek", bossIcon: "biomeSnow" }),
     ]),
     roadEvent(31, "three-footprints", "Three Footprints, One Body", "Oren Slate", "tracker", [
         pg("The Rubbings", "Crossroads shrine, wet morning", "Oren Slate",
@@ -214,7 +214,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "Dray wants control of the pass. Rell wants to protect the shrine. Neither will stop long enough to get the people out.",
             "Horns again. So. Are you here for the nine people, or for one of the banners?"),
     ], [
-        ch("Lead the civilians out and call both commanders down", "good", "rd38-walked-them-out", "You come down with Old Maru on your back and eight behind you, and the arrows hold, because loosing one now means shooting you. Rell grounds her banners. Dray steps into the pass and rolls her shoulders.", { bossName: "Raid Captain Hela Dray", bossIcon: "⛈️" }),
+        ch("Lead the civilians out and call both commanders down", "good", "rd38-walked-them-out", "You come down with Old Maru on your back and eight behind you, and the arrows hold, because loosing one now means shooting you. Rell grounds her banners. Dray steps into the pass and rolls her shoulders.", { bossName: "Raid Captain Hela Dray", bossIcon: "guard" }),
         ch("Propose terms: split the hours, lower the banners, seal the bowl", "neutral", "rd38-split-the-hours", "Rell copies the terms into her register before Dray finishes carving her mark into the step: dawn hours west, dusk hours east, the bowl sealed in its niche behind both villages' wax. Sefa relights the lamps that night.", undefined),
         ch("Slip inside and pocket the bowl while they argue", "bad", "rd38-lifted-the-bowl", "By nightfall each village swears the other lifted it, and the pass grows two new checkpoints. Sefa counts what leaves shrines the way she counts sandals, and she watched your hands.", undefined),
     ]),
@@ -313,7 +313,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "The shooter reloads on the roof. A blade fighter and a seal caster move along opposite banks toward the bridge mouth.",
             "Vell is still writing. His hand hasn't stopped once."),
     ], [
-        ch("Put yourself between the bolts and the chained.", "good", "rd52-shielded-the-line", "You shield the prisoners while the escorts move them off the span. The shooter and both accomplices turn on you. Defeat all three to secure the bridge. Vell keeps the exchange record open as both delegations take cover.", { bossName: "Black Bridge Raiders", bossIcon: "🪓" }),
+        ch("Put yourself between the bolts and the chained.", "good", "rd52-shielded-the-line", "You shield the prisoners while the escorts move them off the span. The shooter and both accomplices turn on you. Defeat all three to secure the bridge. Vell keeps the exchange record open as both delegations take cover.", { bossName: "Black Bridge Raiders", bossIcon: "attack" }),
         ch("Keep both sides calling names until the exchange ends, then track the shooter.", "neutral", "rd52-held-the-count", "The exchange finishes ugly but whole, and by evening you've found the perch: flattened moss, a tea flask stamped with a mill mark. Vell files the exchange as clean and your finding in the margin, initialed.", undefined),
         ch("Run the shooter down and sell what they know.", "bad", "rd52-sold-the-hirer", "The shooter gives up the hirer's name inside an hour, and by dusk you've sold it to the delegation that paid better. Adaza opens a ledger line under your name, and that is not a courtesy.", undefined),
     ]),
@@ -340,9 +340,9 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "First lesson. Both halves of the fee, up front.",
             "Well."),
     ], [
-        ch("Take the chalk. Train her like you mean it.", "good", "rd56-trained-the-rescue", "She stops asking about points and asks about Corin instead. Reach, weight, which shoulder he favors. Then she chalks a fresh ring: the lesson starts now, full speed.", { bossName: "Anji Vesk", bossIcon: "⚔️" }),
+        ch("Take the chalk. Train her like you mean it.", "good", "rd56-trained-the-rescue", "She stops asking about points and asks about Corin instead. Reach, weight, which shoulder he favors. Then she chalks a fresh ring: the lesson starts now, full speed.", { bossName: "Anji Vesk", bossIcon: "attack" }),
         ch("Set a price: one fact about the gate watch for every lesson.", "neutral", "rd56-rotations-for-lessons", "She pays without haggling: rotations, the relief pattern, which gate man drinks on duty. She logs each lesson against each fact in a two-column tablet, balanced, nothing owed.", undefined),
-        ch("Break her, and make Corin your leverage.", "bad", "rd56-leash-on-corin", "You say Corin's name and let it sit. The keeper pulls his shutters closed. She picks up the chalk anyway.", { bossName: "Anji Vesk", bossIcon: "🗡️" }),
+        ch("Break her, and make Corin your leverage.", "bad", "rd56-leash-on-corin", "You say Corin's name and let it sit. The keeper pulls his shutters closed. She picks up the chalk anyway.", { bossName: "Anji Vesk", bossIcon: "attack" }),
     ]),
     roadEvent(62, "alliance-drill", "The Alliance Drill", "Proctor Hasse", "official", [
         pg("The Neutral Nobody Meant", "Switchback road above the drill flats", "Proctor Hasse",
@@ -368,7 +368,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "There is an extra person on the field, and both commands are blaming each other. I need your help getting the trainees clear before someone attacks.",
             "Will you help me stop this?"),
     ], [
-        ch("Pull the trainees off the flats and show both commands the seal.", "good", "rd62-showed-both-commands", "You halt the drill and show both commanders the altered seal. The extra trainee bolts for the tree line. You follow, and the saboteur turns to fight before reaching cover.", { bossName: "The Forty-First", bossIcon: "🥷" }),
+        ch("Pull the trainees off the flats and show both commands the seal.", "good", "rd62-showed-both-commands", "You halt the drill and show both commanders the altered seal. The extra trainee bolts for the tree line. You follow, and the saboteur turns to fight before reaching cover.", { bossName: "The Forty-First", bossIcon: "guard" }),
         ch("Finish the drill clean, then brief the marshals alone.", "neutral", "rd62-briefed-the-marshals", "The drill ends on the scoreboard and the alliance holds in public. By lamplight both marshals read the seal and ask, separately, whether you have ever held a sector command.", undefined),
         ch("Let the blame land on Frostfang and collect the drill honors.", "bad", "rd62-collected-the-honors", "Stormveil carries you off the flats while Brekka's stripes come off by nightfall. Hasse records the result exactly as witnessed, and underlines your name once.", undefined),
     ]),
@@ -398,7 +398,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "Dray's crew won't climb out. Nobody leaves a hole with money at the bottom of it.",
             "So. Name your position, and I'll draft the paper it needs."),
     ], [
-        ch("Clear the crews out and drop the shaft", "good", "rd66-dropped-the-shaft", "You give the crew until the lamps burn down, then set charges at the winch and the gallery mouth. Dray sends his people up the ladder and stays at the bottom, mattock in hand.", { bossName: "Foreman Dray", bossIcon: "⛏️" }),
+        ch("Clear the crews out and drop the shaft", "good", "rd66-dropped-the-shaft", "You give the crew until the lamps burn down, then set charges at the winch and the gallery mouth. Dray sends his people up the ladder and stays at the bottom, mattock in hand.", { bossName: "Foreman Dray", bossIcon: "mining" }),
         ch("Walk the galleries, chart them, take the map to the Sage", "neutral", "rd66-carried-the-map", "Three days of pacing and counting turns by lamplight. Wandering Sage unrolls the map without surprise, rests a finger on the sleeping faces, and asks who else has copies.", undefined),
         ch("Verify the routes yourself and sell them at your price", "bad", "rd66-priced-the-routes", "Corvo has the paper drafted before you finish naming terms. By month's end two crews pay toll to walk streets nobody built for them, and your seal sits on every copy.", undefined),
     ]),
@@ -434,7 +434,7 @@ export const storyRoadEvents: StoryRoadEvent[] = [
             "You could also keep one and give me three. I would know, but I wouldn't stop you.",
             "Put one in your pack again. Feel that? Four of them are on one stone now. I do not want to learn what happens by morning."),
     ], [
-        ch("Shatter all four keys on the shrine stone", "good", "rd74-broke-the-anchor-keys", "The metal shears like slate, and the ground answers: dust at the crossroads stands up wearing a mason's mark. The Sage writes one word in his ledger and steps back.", { bossName: "Anchor Warden", bossIcon: "🗿" }),
+        ch("Shatter all four keys on the shrine stone", "good", "rd74-broke-the-anchor-keys", "The metal shears like slate, and the ground answers: dust at the crossroads stands up wearing a mason's mark. The Sage writes one word in his ledger and steps back.", { bossName: "Anchor Warden", bossIcon: "guard" }),
         ch("Give the Sage all four keys to bind", "neutral", "rd74-bound-the-lattice", "He works until dawn folding four keys into one seal and hangs it under his coat. \"Now I'm the thing worth robbing,\" he says, and writes your name beside his.", undefined),
         ch("Palm one key. Hand over the other three.", "bad", "rd74-palmed-a-key", "He counts three keys twice and asks nothing. The fourth rides your pack, heavier every mile. Behind you, moss is already growing back over an empty socket.", undefined),
     ]),

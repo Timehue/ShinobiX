@@ -26,7 +26,7 @@ export function defaultVnPortrait(name: string | undefined | null): string {
     if (!n || n === "narrator" || n === "player") return "";
     const slug = n.replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
     if (!slug) return "";
-    if (slug === "adjutant-denn") return "/portraits/adjutant-denn.webp?v=9262dc74d";
+    if (slug === "adjutant-denn") return "/portraits/adjutant-denn.webp?v=20261212c";
     return `/portraits/${slug}.webp`;
 }
 

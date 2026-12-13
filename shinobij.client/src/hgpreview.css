@@ -1,0 +1,42 @@
+/* The standalone harness has no signed-in shell. */
+html:has(.hg-preview), body:has(.hg-preview) {
+    margin: 0;
+    background: #0e0d0d;
+    color: #f4efe4;
+}
+.hg-preview { min-height: 100dvh; max-width: 1280px; margin: 0 auto; padding: 12px; }
+.hg-preview nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 10px;
+    font-family: var(--font-body);
+}
+.hg-preview nav strong { font: 400 1.35rem var(--font-display); margin-right: 12px; }
+.hg-preview nav span { margin-left: auto; color: #cfc9c0; font-size: .8rem; }
+.hg-preview nav button {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+    color: #cfc9c0;
+    font: 600 1rem var(--font-body);
+    padding: 6px 13px;
+    min-height: 44px;
+}
+.hg-preview nav button[aria-pressed="true"] {
+    border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 16px;
+    color: #edca83;
+    box-shadow: inset 0 -2px #a8402f;
+}
+.hg-preview nav button:focus-visible { outline: 2px solid #dcad60; }
+@media (hover: hover) {
+    .hg-preview nav button:hover { color: #edca83; filter: none; }
+}
+@media (max-width: 750px) {
+    .hg-preview nav strong { width: 100%; }
+    .hg-preview nav button { padding: 4px; flex: 1 0 17%; font-size: .9rem; }
+    .hg-preview nav span { flex: 1 1 48%; text-align: right; }
+}

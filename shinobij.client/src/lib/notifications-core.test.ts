@@ -140,7 +140,7 @@ test("territory breach chip is urgent, time-bound, and deep-links to Clan Territ
     });
     assert.deepEqual(notes, [{
         id: "territoryBreach",
-        icon: "🚨",
+        icon: "warning",
         label: "Sector 40 breached · 12h left",
         tone: "danger",
         screen: "clan",

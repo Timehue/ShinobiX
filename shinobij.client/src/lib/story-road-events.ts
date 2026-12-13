@@ -120,7 +120,7 @@ export function roadEventToCreatorEvent(event: StoryRoadEvent, biome: Biome, cha
         id: event.id,
         name: event.title,
         biome,
-        icon: "🧭",
+        icon: "map",
         eventKind: "visualNovel",
         trigger: "manual",
         vnTitle: event.title,

@@ -5,7 +5,7 @@
  * PvP battle screen so both logs color identically. See lib/battle-log-format.
  */
 import { memo } from "react";
-import { classifyBattleLogLine, tokenizeBattleLogLine } from "../lib/battle-log-format";
+import { battleLogText, classifyBattleLogLine, tokenizeBattleLogLine } from "../lib/battle-log-format";
 import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
 
 const CATEGORY_ART: Record<string, GameArtIconKind> = {
@@ -32,7 +32,9 @@ export const BattleLogLine = memo(function BattleLogLine({ line, prefix }: { lin
     const trimmed = line.trim();
     if (!trimmed) return null;
     const category = classifyBattleLogLine(trimmed);
-    const segments = tokenizeBattleLogLine(trimmed);
+    const text = battleLogText(trimmed);
+    if (!text) return null;
+    const segments = tokenizeBattleLogLine(text);
     return (
         <p className={`timeline-fx battle-log-line battle-log-${category}`}>
             <span className="bl-glyph" aria-hidden="true">

@@ -1783,9 +1783,9 @@ export function ChronicleDuelBoard({
                   : requiredTributes > 0 && tributes.length < requiredTributes
                     ? `Level ${selected.level} needs ${requiredTributes} Tribute${requiredTributes === 1 ? "" : "s"}. Click your own Monsters to offer them (${tributes.length}/${requiredTributes}).`
                     : summonZone === null
-                      ? "Click a glowing Monster Zone to place this Monster."
+                      ? "Click a highlighted Monster Zone to place this Monster."
                       : requiredTributes > 0
-                        ? `Tribute ready. ${selected.name} takes Monster Zone ${summonZone + 1}. Play it face-up in Attack Position or face-down in Defense Position, or click another glowing zone to place it there.`
+                        ? `Tribute ready. ${selected.name} takes Monster Zone ${summonZone + 1}. Play it face-up in Attack Position or face-down in Defense Position, or click another highlighted zone to place it there.`
                         : `Monster Zone ${summonZone + 1} chosen. Play it face-up in Attack Position or face-down in Defense Position.`}
               </span>
               {/* The first Tribute's zone is taken automatically; a second one
@@ -1857,10 +1857,10 @@ export function ChronicleDuelBoard({
                       : targetsGraveyard
                         ? "Choose a legal card in your Graveyard below."
                         : targetsOwnedMonster
-                          ? "Click one of your glowing Monsters to target it."
+                          ? "Click one of your highlighted Monsters to target it."
                           : targetsOpponentBackrow
-                            ? "Click a glowing opponent Jutsu/Snare Zone to target it."
-                            : "Click a glowing opponent Monster to target it."}
+                            ? "Click a highlighted opponent Jutsu/Snare Zone to target it."
+                            : "Click a highlighted opponent Monster to target it."}
               </span>
               <button
                 className="primary"
@@ -1889,7 +1889,7 @@ export function ChronicleDuelBoard({
             <>
               <span className="chronicle-placement-help">
                 {destination === null
-                  ? "Click a glowing Jutsu/Snare Zone to set this Snare face-down."
+                  ? "Click a highlighted Jutsu/Snare Zone to set this Snare face-down."
                   : `Jutsu/Snare Zone ${destination + 1} chosen. Set the Snare face-down.`}
               </span>
               <button

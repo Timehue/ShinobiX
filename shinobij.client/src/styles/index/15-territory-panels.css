@@ -17,16 +17,14 @@ body .arena-fullscreen .hex-tile.jutsu-target-tile {
 .jutsu-range-tile {
     outline: 2px solid rgba(96, 165, 250, 0.95) !important;
     box-shadow:
-        inset 0 0 18px rgba(59, 130, 246, 0.45),
-        0 0 12px rgba(59, 130, 246, 0.45) !important;
+        none !important;
     filter: saturate(1.25) brightness(1.08);
 }
 
 .jutsu-aoe-tile {
     outline: 3px solid rgba(250, 204, 21, 0.95) !important;
     box-shadow:
-        inset 0 0 20px rgba(250, 204, 21, 0.5),
-        0 0 16px rgba(250, 204, 21, 0.65) !important;
+        none !important;
     filter: saturate(1.35) brightness(1.12);
 }
 
@@ -34,8 +32,7 @@ body .arena-fullscreen .hex-tile.jutsu-target-tile {
 .ground-target-tile {
     outline: 3px solid rgba(251, 146, 60, 0.95) !important;
     box-shadow:
-        inset 0 0 20px rgba(251, 146, 60, 0.45),
-        0 0 16px rgba(251, 146, 60, 0.7) !important;
+        none !important;
     filter: saturate(1.3) brightness(1.1);
     cursor: crosshair !important;
 }
@@ -43,15 +40,13 @@ body .arena-fullscreen .hex-tile.jutsu-target-tile {
 .ground-affected-tile {
     outline: 3px solid rgba(34, 211, 238, 0.98) !important;
     box-shadow:
-        inset 0 0 24px rgba(34, 211, 238, 0.56),
-        0 0 18px rgba(34, 211, 238, 0.78) !important;
+        none !important;
     filter: saturate(1.45) brightness(1.18);
 }
 
 .ground-target-tile.ground-affected-tile {
     outline-color: rgba(251, 146, 60, 0.98) !important;
     box-shadow:
-        inset 0 0 22px rgba(251, 146, 60, 0.55),
-        0 0 18px rgba(251, 146, 60, 0.78) !important;
+        none !important;
 }
 

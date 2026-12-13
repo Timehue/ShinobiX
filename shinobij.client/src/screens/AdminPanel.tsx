@@ -1,3 +1,4 @@
+import { DataIcon } from "../components/GameArtIcon";
 import AdminRelicDungeonImagesPanel from "./AdminRelicDungeonImagesPanel";
 import {adminNoMargin,adminCompactRow,adminBlueAction,adminSmallBottomGap,adminSectionPadding,adminErrorText,adminTopGap,adminSuccessNote,adminCoverImage,adminFlexible,adminAlignedRow,adminFlexibleField,adminToolbar,adminMutedText,adminCaption,adminDangerBadge,adminSectionGap,adminStack} from '../lib/admin-panel-styles';
 import { HOLLOW_GATE_KEY_DUNGEON_KEY_COST, HOLLOW_GATE_KEY_FATE_SHARD_COST, HOLLOW_GATE_UNLOCK_COST, setHollowGateKeyDungeonKeyCost, setHollowGateKeyFateShardCost, setHollowGateUnlockCost } from "../lib/hollow-gate-prices";
@@ -18,7 +19,7 @@ import type { AiAction, AiCondition, AiLoadoutId, AiRecentAction, AiResource, Ai
 import type { CreatorMission, CreatorRaid } from "../types/missions";
 import type { Pet, PetJutsu, PetRarity } from "../types/pet";
 import type { MissionRank } from "../constants/hunter";
-import { DUNGEON_LEGENDARY_FRAGMENT_ID, HOLLOW_GATE_KEY_ID, MAX_LEVEL, VEIL_OF_THE_HOLLOW_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
+import { DUNGEON_LEGENDARY_FRAGMENT_ID, HOLLOW_GATE_KEY_ID, HOLLOW_GATE_MAX_FLOOR, MAX_LEVEL, VEIL_OF_THE_HOLLOW_ID, COMBAT_RESOURCES_V2 } from "../constants/game";
 import { v2JutsuResourceCost } from "../lib/jutsu-scaling";
 import { AdminPasswordReset, AdminClearAuthLock } from "./AdminLogin";
 import { ModerationPanel } from "./ModerationPanel";
@@ -75,7 +76,6 @@ import {
 } from "../App";
 import { loadVillageLeadershipImages, saveVillageLeadershipImages } from "../lib/village-leadership-images";
 import { normalizeVillageLeadershipImages, type VillageLeadershipImages } from "../data/village-leadership";
-import { HOLLOW_GATE_MAX_FLOOR } from "../constants/game";
 import { setSharedWeeklyBossAiId, sharedWeeklyBossAiIdCache } from "../lib/world-state";
 import { AdminCircuit } from '../features/dojo-circuit/AdminCircuit';
 import { AdminTournaments } from '../features/tournaments/AdminTournaments';
@@ -795,7 +795,7 @@ export function AdminPanel({
     const [selectedEventId, setSelectedEventId] = useState("");
     const [editingAiId, setEditingAiId] = useState("");
     const [aiName, setAiName] = useState("Custom Arena AI");
-    const [aiIcon, setAiIcon] = useState("EN");
+    const [aiIcon, setAiIcon] = useState("");
     const [aiImage, setAiImage] = useState("");
     const [aiIsBoss, setAiIsBoss] = useState(false);
     // Admin toggle — when true, this AI uses the smart battle AI (lethal
@@ -2396,7 +2396,7 @@ export function AdminPanel({
         return normalizeAiProfile({
             id,
             name: aiName.trim() || "Custom Arena AI",
-            icon: aiIcon.trim() || "EN",
+            icon: aiIcon.trim(),
             image: aiImage || undefined,
             level: Number(aiLevel),
             village: aiVillage.trim() || "Admin Arena",
@@ -3007,7 +3007,7 @@ export function AdminPanel({
                             <h4>Created Raids</h4>
                             {creatorRaids.length === 0 ? <p className="hint">No raids yet.</p> : creatorRaids.map((raid) => (
                                 <div className="summary-box mission-editor-card" key={raid.id}>
-                                    <strong>{raid.icon} {raid.name}</strong>
+                                    <strong><DataIcon value={raid.icon} /> {raid.name}</strong>
                                     <p>{raid.waves} waves | {raid.biome} | Level {raid.levelReq}</p>
                                     {raid.aiProfileId && <p>Boss: {allAdminAis.find((ai) => ai.id === raid.aiProfileId)?.name ?? raid.aiProfileId}</p>}
                                     <p>{raid.description}</p>
@@ -3513,7 +3513,7 @@ export function AdminPanel({
                                         .filter((ai) => { const q = aiFindQuery.trim().toLowerCase(); return !q || ai.id === selectedAiId || `${ai.name} ${ai.village} lv${ai.level}`.toLowerCase().includes(q); })
                                         .map((ai) => <option key={ai.id} value={ai.id}>{ai.name} | Level {ai.level} | {ai.rules.length} rules{builtinAis.some((builtin) => builtin.id === ai.id) ? " | Built-in" : ""}</option>)}
                                 </select>
-                                {selectedAdminAiProfile && <div className="summary-box ai-selected-preview">{selectedAdminAiProfile.image ? <img src={selectedAdminAiProfile.image} alt={selectedAdminAiProfile.name} /> : <span>{selectedAdminAiProfile.icon}</span>}<div><strong>{selectedAdminAiProfile.name}</strong><p>{selectedAdminAiProfile.village} | Level {selectedAdminAiProfile.level}</p><div className="menu"><button onClick={() => loadAdminAi(selectedAdminAiProfile)}>Load AI</button>{!builtinAis.some((builtin) => builtin.id === selectedAdminAiProfile.id) && <button className="danger-button" onClick={() => setCreatorAis(creatorAis.filter((ai) => ai.id !== selectedAdminAiProfile.id))}>Delete AI</button>}</div></div></div>}
+                                {selectedAdminAiProfile && <div className="summary-box ai-selected-preview">{selectedAdminAiProfile.image ? <img src={selectedAdminAiProfile.image} alt={selectedAdminAiProfile.name} /> : <span><DataIcon value={selectedAdminAiProfile.icon} /></span>}<div><strong>{selectedAdminAiProfile.name}</strong><p>{selectedAdminAiProfile.village} | Level {selectedAdminAiProfile.level}</p><div className="menu"><button onClick={() => loadAdminAi(selectedAdminAiProfile)}>Load AI</button>{!builtinAis.some((builtin) => builtin.id === selectedAdminAiProfile.id) && <button className="danger-button" onClick={() => setCreatorAis(creatorAis.filter((ai) => ai.id !== selectedAdminAiProfile.id))}>Delete AI</button>}</div></div></div>}
                             </>
                         )}
 
@@ -3765,7 +3765,7 @@ export function AdminPanel({
                                                     </label>
                                                     {ai.image
                                                         ? <img src={ai.image} alt={ai.name} className="bulk-card-thumb" />
-                                                        : <div className="bulk-card-thumb bulk-card-thumb--empty">{ai.icon || "?"}</div>
+                                                        : <div className="bulk-card-thumb bulk-card-thumb--empty"><DataIcon value={ai.icon} /></div>
                                                     }
                                                     <div className="bulk-card-info">
                                                         <span className="bulk-card-name">{ai.name}</span>
@@ -3849,7 +3849,7 @@ export function AdminPanel({
                                     {currentOverride ? (
                                         <div className="weekly-boss-current">
                                             <span>Current override:</span>
-                                            <strong>{currentOverride.icon} {currentOverride.name}</strong>
+                                            <strong><DataIcon value={currentOverride.icon} /> {currentOverride.name}</strong>
                                             <small>Lv {currentOverride.level}</small>
                                         </div>
                                     ) : (
@@ -3864,7 +3864,7 @@ export function AdminPanel({
                                                 <select value={adminWeeklyBossAiId} onChange={(e) => setAdminWeeklyBossAiId(e.target.value)}>
                                                     <option value="">— choose —</option>
                                                     {bossAis.map(ai => (
-                                                        <option key={ai.id} value={ai.id}>{ai.icon} {ai.name} | Lv {ai.level}</option>
+                                                        <option key={ai.id} value={ai.id}>{ai.name} | Lv {ai.level}</option>
                                                     ))}
                                                 </select>
                                             </div>
@@ -4467,7 +4467,7 @@ export function AdminPanel({
                                     </select>
                                     {selected && (
                                         <div className="summary-box">
-                                            <strong>{selected.icon} {selected.name}</strong>
+                                            <strong><DataIcon value={selected.icon} /> {selected.name}</strong>
                                             <p>{selected.eventKind === "visualNovel" ? "Visual Novel" : "Reward Event"} | {selected.biome} | Level {selected.levelReq} | {rewardSummary(selected.ryoReward, selected.staminaReward, selected.currencyRewards)}</p>
                                             {selected.aiProfileId && <p><strong>Battle AI:</strong> {allAdminAis.find((ai) => ai.id === selected.aiProfileId)?.name ?? selected.aiProfileId}</p>}
                                             {isReservedNarrativeId(selected.id) && <p className="hint">Built-in scene. Players read its text, speakers and choices from the game files, so text edits saved here have no effect in play. Uploaded artwork is kept.</p>}
@@ -4495,7 +4495,7 @@ export function AdminPanel({
                     .filter((ev) => (ev.eventKind ?? "reward") === "visualNovel")
                     .forEach((ev) => {
                         if (ev.vnPages?.length) {
-                            galleryVns.push({ id: ev.id, label: `${ev.icon ?? ""} ${ev.name}`, pages: ev.vnPages });
+                            galleryVns.push({ id: ev.id, label: ev.name, pages: ev.vnPages });
                         }
                     });
                 if (galleryVns.length === 0) return null;

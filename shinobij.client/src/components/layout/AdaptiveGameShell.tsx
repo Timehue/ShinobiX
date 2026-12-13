@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import type { Screen } from "../../types/core";
 import { useFullScaleViewport } from "../../lib/mobile-ui-scale";
 
@@ -35,6 +35,12 @@ export function AdaptiveGameShell({
 }: AdaptiveGameShellProps) {
     // Battle screens keep their full-size layout on phones; only menus shrink.
     useFullScaleViewport(uiMode === "combat");
+    // Direct restores preload this alongside the map. This also covers a
+    // sign-in on a page that originally booted into the guest experience.
+    const signedIn = screen !== "start";
+    useLayoutEffect(() => {
+        if (signedIn) void import("../../styles/signed-in").catch(() => {});
+    }, [signedIn]);
     const facility = Boolean(facilityAccent);
     const style: AdaptiveShellStyle = {
         "--facility-accent": facilityAccent,

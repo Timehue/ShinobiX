@@ -4,7 +4,7 @@
     padding: 22px;
     border-radius: 18px;
     border: 1px solid rgba(230, 196, 119, .35);
-    background: linear-gradient(135deg, rgba(2,6,23,.94), rgba(30,41,59,.88));
+    background: var(--sj-surface);
 }
 
 .act-label {
@@ -16,7 +16,7 @@
 }
 
 .scene-text {
-    color: #dbeafe;
+    color: var(--sj-text-primary);
     font-size: 17px;
     line-height: 1.7;
     font-style: italic;
@@ -39,7 +39,7 @@
     border: 1px solid rgba(230, 196, 119, .36);
     border-radius: 999px;
     background: rgba(2,6,23,.72);
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-weight: 900;
 }
 
@@ -56,7 +56,7 @@
     padding: 8px 14px;
     border: 1px solid rgba(248, 113, 113, .58);
     background: rgba(69, 10, 10, .82);
-    color: #fee2e2;
+    color: #f0c3ab;
     position: relative;
     z-index: 10;
 }
@@ -67,8 +67,8 @@
     overflow: hidden;
     border: 4px solid #8a5a22;
     border-radius: 10px;
-    background: linear-gradient(180deg, rgba(7, 12, 27, .1), rgba(7,12,27,.72)), linear-gradient(135deg, #17375f, #0b1728 58%, #31101a);
-    box-shadow: inset 0 0 0 2px rgba(230, 196, 119, .28), 0 18px 45px rgba(0,0,0,.38);
+    background: var(--sj-surface);
+    box-shadow: 0 18px 45px rgba(0,0,0,.38);
 }
 
 /* Scene-picture wrapper. On desktop it's transparent (display:contents) so the
@@ -81,7 +81,7 @@
 .vn-backdrop {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 78% 12%, rgba(255,247,205,.95) 0 38px, rgba(255,247,205,.15) 39px 78px, transparent 79px), radial-gradient(circle at 22% 35%, rgba(56,189,248,.22), transparent 22%), linear-gradient(180deg, #173e68 0 38%, #0f243b 39% 70%, #08111f 71%);
+    background: rgb(14 13 13 / 92%);
 }
 
     .vn-backdrop::before,
@@ -92,7 +92,7 @@
         right: -5%;
         bottom: 105px;
         height: 190px;
-        background: linear-gradient(135deg, transparent 0 8%, rgba(8, 47, 73, .88) 8% 15%, transparent 15% 22%, rgba(12, 74, 110, .9) 22% 35%, transparent 35% 45%, rgba(8, 47, 73, .92) 45% 61%, transparent 61% 72%, rgba(12, 74, 110, .85) 72% 83%, transparent 83%);
+        background: transparent;
         clip-path: polygon(0 72%, 9% 36%, 18% 66%, 28% 25%, 39% 70%, 52% 20%, 67% 75%, 79% 28%, 92% 66%, 100% 42%, 100% 100%, 0 100%);
     }
 
@@ -123,11 +123,11 @@
     place-items: center;
     border: 4px solid rgba(230, 196, 119, .55);
     border-radius: 18px 18px 8px 8px;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: 42px;
     font-weight: 900;
-    text-shadow: 0 2px 0 #111827;
-    box-shadow: 0 18px 35px rgba(0,0,0,.42), inset 0 0 40px rgba(255,255,255,.12);
+    text-shadow: 0 2px 0 var(--sj-border-soft);
+    box-shadow: 0 18px 35px rgba(0,0,0,.42);
     overflow: hidden;
 }
 
@@ -150,13 +150,13 @@
 .mentor-character {
     left: 8%;
     bottom: 150px;
-    background: radial-gradient(circle at 50% 25%, #e0f2fe 0 18%, transparent 19%), linear-gradient(180deg, var(--slate-700), var(--slate-900));
+    background: radial-gradient(circle at 50% 25%, var(--sj-text-primary) 0 18%, transparent 19%), linear-gradient(180deg, var(--slate-700), var(--slate-900));
 }
 
 .hero-character {
     right: 8%;
     bottom: 150px;
-    background: radial-gradient(circle at 50% 25%, #bae6fd 0 18%, transparent 19%), linear-gradient(180deg, #1d4ed8, #111827);
+    background: radial-gradient(circle at 50% 25%, var(--sj-gold-bright) 0 18%, transparent 19%), linear-gradient(180deg, #8a5829, var(--sj-surface-low));
 }
 
 .vn-scene-card {
@@ -170,7 +170,7 @@
     border: 1px solid rgba(230, 196, 119, .38);
     border-radius: 10px;
     background: rgba(2,6,23,.72);
-    color: #dbeafe;
+    color: var(--sj-text-primary);
     text-align: center;
     font-weight: 800;
 }
@@ -185,7 +185,7 @@
     padding: 18px 20px 16px;
     border: 3px solid var(--gold);
     border-radius: 12px;
-    background: linear-gradient(180deg, rgba(255,255,255,.08), transparent 40%), rgba(6, 12, 24, .94);
+    background: var(--sj-surface);
     box-shadow: 0 18px 35px rgba(0,0,0,.42);
 }
 
@@ -194,14 +194,14 @@
     margin-bottom: 8px;
     padding: 6px 12px;
     border-radius: 999px;
-    background: linear-gradient(var(--red), #5b1010);
-    color: #fef3c7;
+    background: var(--sj-surface-low);
+    color: var(--sj-text-primary);
     font-weight: 900;
 }
 
 .vn-dialogue p {
     margin: 0;
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: clamp(18px, 2.4vw, 26px);
     line-height: 1.35;
 }
@@ -254,7 +254,7 @@
     border: 1px solid rgba(230, 196, 119, .55);
     border-radius: 8px;
     background: rgba(2,6,23,.82);
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: clamp(14px, 1.8vw, 18px);
     font-weight: 700;
     cursor: pointer;
@@ -285,7 +285,7 @@
 }
 
 .vn-conclusion-text {
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: clamp(14px, 1.8vw, 17px);
     font-style: italic;
     margin: 0 0 12px;
@@ -373,7 +373,7 @@
 
     .vn-battle-trigger-editor summary {
         cursor: pointer;
-        color: #bfdbfe;
+        color: var(--sj-text-primary);
         font-weight: 800;
     }
 
@@ -383,7 +383,7 @@
 
 .kage-unlock-panel.unlocked {
     border-color: rgba(230, 196, 119, .55);
-    background: linear-gradient(135deg, rgba(113,63,18,.42), rgba(15,23,42,.82));
+    background: var(--sj-surface);
 }
 
     .vn-choice-editor textarea {
@@ -403,6 +403,6 @@
     padding: 10px 12px;
     border-radius: 8px;
     background: rgba(2,6,23,.72);
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-weight: 900;
 }

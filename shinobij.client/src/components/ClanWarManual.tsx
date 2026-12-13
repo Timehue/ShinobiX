@@ -35,7 +35,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
   return (
     <div
       style={{
-        background: "#0b1220",
+        background: "var(--sj-surface-low)",
         border: "1px solid var(--slate-700)",
         borderRadius: 8,
         padding: "1rem",
@@ -52,7 +52,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
           marginBottom: 8,
         }}
       >
-        <strong style={{ color: "#fde047", fontSize: "1rem" }}>
+        <strong style={{ color: "var(--sj-gold-bright)", fontSize: "1rem" }}>
           <GameArtIcon kind="scroll" size={18} /> Clan War: Quick Guide
         </strong>
         <button
@@ -60,7 +60,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
           onClick={onClose}
           style={{
             padding: "0.15rem 0.5rem",
-            background: "#7f1d1d",
+            background: "var(--sj-seal)",
             borderColor: "var(--danger)",
             color: "var(--red-300)",
             fontSize: "0.75rem",
@@ -107,7 +107,7 @@ export function ClanWarManual({ onClose,legacy=false }: { onClose: () => void;le
             background: "var(--slate-800)",
             padding: "0.35rem 0.6rem",
             fontWeight: 700,
-            color: "#fde047",
+            color: "var(--sj-gold-bright)",
           }}
         >
           Mode

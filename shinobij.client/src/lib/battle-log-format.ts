@@ -43,7 +43,7 @@ const RULES: ReadonlyArray<readonly [RegExp, BattleLogCategory]> = [
     [/^--- Round \d+ ---$/i, "system"],
     [/^Battle started:/i, "system"],
     [/ uses /i, "system"],
-    [/⚔|wins!|\bforfeits?\b|ends their turn|^.+ moves\.$|^.+ dashes\.$|has skipped|Both fighters fall|Time limit|\bby HP\b|\bDraw!/i, "system"],
+    [/\u2694|wins!|\bforfeits?\b|ends their turn|^.+ moves\.$|^.+ dashes\.$|has skipped|Both fighters fall|Time limit|\bby HP\b|\bDraw!/i, "system"],
 
     // Damage modifiers (blue) — before generic "damage"
     [/Damage (Given|Taken)/i, "dmgmod"],
@@ -163,7 +163,7 @@ function escapeRegExp(s: string): string {
 
 // Pure system narration (no owner block, no effect children): battle-end,
 // forfeits, turn passes, movement, skips, time-limit / HP / draw resolutions.
-const SYSTEM_LINE = /⚔|wins!|\bforfeits?\b|ends their turn|moves\.$|dashes\.$|has skipped|Both fighters fall|Time limit|\bby HP\b|\bDraw!/i;
+const SYSTEM_LINE = /\u2694|wins!|\bforfeits?\b|ends their turn|moves\.$|dashes\.$|has skipped|Both fighters fall|Time limit|\bby HP\b|\bDraw!/i;
 
 /**
  * Group a round's flat log lines (already `%user`/`%target`-interpolated or not)
@@ -223,4 +223,10 @@ export function groupBattleLogActions(
     }
 
     return { actions, nextActionNumber: act };
+}
+
+// Historical sessions and the server may still send pictographs inside prose.
+// Keep the original line for classification, and paint the category only once.
+export function battleLogText(line: string) {
+    return line.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]+ */gu, "").trim();
 }

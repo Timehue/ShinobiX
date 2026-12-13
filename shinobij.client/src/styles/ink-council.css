@@ -1,0 +1,108 @@
+/* Town Hall • the council occupies the painted side of the spread.
+   Only real village bonuses go in the facing ledger. */
+:root {
+  .app-shell.screen-townHall .facility-hero {
+    min-height: 0 !important;
+    padding: clamp(16px, 2.3vw, 32px) !important;
+  }
+  .app-shell.screen-townHall .facility-hero .back-button { margin-bottom: 18px !important; }
+  .app-shell.screen-townHall .facility-hero-metrics {
+    border-image: none !important;
+    background: rgb(23 21 20 / 89%) !important;
+    border-color: var(--sj-border-soft) !important;
+    padding: 12px 18px !important;
+    & > div { border-color: var(--sj-border-soft) !important; }
+    & dt { color: #d0b17b !important; }
+    & dd { color: #f4efe4 !important; }
+  }
+  .app-shell.screen-townHall .town-hall-grid { display: block !important; }
+  .app-shell.screen-townHall .town-overview {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 1.17fr) !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    background: #211e1b;
+  }
+  .app-shell.screen-townHall .town-council-view {
+    min-width: 0 !important;
+    padding: 24px 20px 76px !important;
+    background: url("/ui/ink/village-council.webp") center bottom / 100% 100% no-repeat !important;
+    & h3 { border: 0 !important; margin: 0 0 20px !important; padding: 0 !important; }
+  }
+  .app-shell.screen-townHall :is(.town-council-view, .town-section-heading) .ink-lettering {
+    height: clamp(34px, 3.1vw, 46px) !important;
+    margin: 0 !important;
+  }
+  .app-shell.screen-townHall .town-leader-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+    background: transparent;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    & .leader-portrait-img { flex: none !important; border-radius: 0 !important; border: 1px solid #b8975a !important; background-color: #171514 !important; }
+    & small { color: #d0b17b !important; font-size: 10px !important; letter-spacing: .12em !important; }
+    & strong { font: 400 clamp(18px, 1.38vw, 21px)/1.2 var(--font-display) !important; color: #f4efe4 !important; }
+    & strong, & p { max-width: 15em !important; text-wrap: balance; }
+    & p { max-width: 23ch !important; font-size: 14px !important; line-height: 1.35 !important; color: #f4efe4 !important; }
+  }
+  .app-shell.screen-townHall .town-seat-vacant { background: #171514 !important; padding: 8px !important; }
+  .app-shell.screen-townHall .town-bonus-record {
+    margin: 10px 10px 10px 0 !important;
+    border: 14px solid transparent;
+    border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px;
+    padding: 6px 14px 12px !important;
+    display: grid !important;
+    align-content: center !important;
+    & h4 {
+      margin: 0 0 6px !important;
+      padding-bottom: 9px !important;
+      font-size: 21px !important;
+      color: #78281e !important;
+      border-bottom: 1px solid rgb(99 42 29 / 52%) !important;
+    }
+    background-color: #d3c7ac;
+    background-clip: padding-box
+  }
+  .app-shell.screen-townHall .village-buff-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: clamp(18px, 2vw, 28px) !important; row-gap: 0 !important;
+    margin: 0 !important;
+    & > div {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      flex-wrap: wrap !important;
+      gap: 3px !important;
+      color: #17120e !important;
+      background: transparent !important;
+      padding-block: 9px !important;
+      border-bottom: 1px solid rgb(58 40 24 / 24%) !important;
+    }
+    & dt { display: flex !important; align-items: center !important; gap: 6px !important; font-weight: 600 !important; font-size: 15px !important; }
+    & dd { margin: 0 0 0 auto !important; font-size: 15px !important; font-variant-numeric: tabular-nums !important; font-weight: 700 !important; }
+  }
+  .app-shell.screen-townHall .town-action-center { border: none !important; padding-inline: 0 !important; }
+  .app-shell.screen-townHall .town-priority-card {
+    &::before { background: #b8975a !important; box-shadow: none !important; height: 1px !important; }
+    & button { background: none !important; color: #f4efe4 !important; border-image: var(--ink-stroke) !important; }
+    &[data-state="ready"] button { border-image: var(--gold-stroke) !important; color: #17120e !important; }
+  }
+  .app-shell.screen-townHall .town-task-list span { border: 0 !important; border-bottom: 1px solid var(--sj-border-soft) !important; background: transparent !important; }
+  @media (max-width: 1170px) {
+    .app-shell.screen-townHall .facility-hero .back-button { position: static !important; margin-bottom: 8px !important; }
+    .app-shell.screen-townHall .facility-hero-main { display: flex !important; flex-direction: column !important; }
+    .app-shell.screen-townHall .facility-hero-metrics dd { white-space: normal !important; overflow-wrap: anywhere; }
+    .app-shell.screen-townHall .town-overview { grid-template-columns: minmax(0, 1fr) !important; }
+    .app-shell.screen-townHall .town-council-view { padding: 18px 18px 42px !important; background-size: cover !important; background-position: center 72% !important; }
+    .app-shell.screen-townHall .town-bonus-record { margin: 0 5px 6px !important; padding: 4px 6px !important; background-color: #d3c7ac; background-clip: padding-box; }
+    .app-shell.screen-townHall .village-buff-list > div { padding-block: 6px !important; }
+    .app-shell.screen-townHall .village-buff-list :is(dt, dd) { font-size: 13px !important; }
+    .app-shell.screen-townHall .town-council-view .ink-lettering { height: 35px !important; }
+    .app-shell.screen-townHall .town-council-view h3 { margin-bottom: 9px !important; }
+    .app-shell.screen-townHall .town-leader-row p { max-width: 19ch !important; }
+  }
+}

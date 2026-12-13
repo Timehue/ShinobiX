@@ -99,6 +99,7 @@ export function WorldBossQueueDialog({
     // player clicked a particular boss, and the map already knows which one.
     const bossId = event?.bossId ?? knownBoss?.bossId;
     const boss = worldBossDefinition(bossId);
+    const queueArt = bossId === 'hollow-beast' ? '/world-boss/hollow-beast-queue-color-v1.webp' : boss.keyArt;
     const serverNow = now + serverOffset;
     const atBoss = !!event && event.currentSector === currentSector;
     const queueRemaining = queue?.queueClosesAt == null ? 0 : Math.max(0, queue.queueClosesAt - serverNow);
@@ -145,7 +146,7 @@ export function WorldBossQueueDialog({
 
     return <div className="world-boss-queue-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
         <section className="world-boss-queue-dialog" role="dialog" aria-modal="true" aria-labelledby="world-boss-queue-title">
-            <header className="world-boss-queue-hero" style={{ backgroundImage: `linear-gradient(90deg, rgba(5, 12, 22, .97), rgba(5, 12, 22, .69) 62%, rgba(5, 12, 22, .22))${bossId ? `, url("${boss.keyArt}")` : ""}` }}>
+            <header className="world-boss-queue-hero" style={{ backgroundImage: `linear-gradient(90deg, rgba(14, 13, 13, .97), rgba(14, 13, 13, .78) 49%, rgba(14, 13, 13, .08) 71%, transparent)${bossId ? `, url("${queueArt}")` : ""}` }}>
                 <button type="button" className="world-boss-queue-close" aria-label="Close team queue" onClick={onClose}>×</button>
                 <span className="world-boss-queue-kicker">WORLD BOSS · FIELD PARTY</span>
                 <h2 id="world-boss-queue-title">{event?.bossName ?? knownBoss?.bossName ?? (bossId ? boss.name : "World boss")}</h2>

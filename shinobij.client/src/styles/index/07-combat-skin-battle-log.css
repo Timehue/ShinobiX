@@ -3,8 +3,8 @@
 .arena-fullscreen {
     border-radius: 4px;
     border: 6px solid #7c3f11;
-    background: linear-gradient(90deg, rgba(120,53,15,.72), rgba(15,23,42,.98) 12%, rgba(15,23,42,.98) 88%, rgba(120,53,15,.72));
-    box-shadow: 0 18px 45px rgba(0,0,0,.52), inset 0 0 0 2px var(--gold);
+    background: var(--sj-surface);
+    box-shadow: 0 18px 45px rgba(0,0,0,.52);
 }
 
 .combat-layout {
@@ -14,9 +14,6 @@
 
 .combat-side-hud {
     border: 2px solid var(--gold-2);
-    border-radius: 0;
-    background: linear-gradient(180deg, #7f1d1d, #3f0b16);
-    color: #f8fafc;
 }
 
 .combat-avatar {
@@ -26,9 +23,7 @@
 
 .arena-title-panel,
 .dual-ap-panel {
-    border-radius: 0;
     border: 2px solid #7c3f11;
-    background: #17070a;
 }
 
 .arena-fullscreen .hex-battlefield {
@@ -40,7 +35,7 @@
     overflow: hidden !important;
     display: grid !important;
     place-items: center !important;
-    background: linear-gradient(135deg, rgba(15,23,42,.96), rgba(30,58,138,.78));
+    background: var(--sj-surface);
 }
 
 
@@ -70,45 +65,40 @@
     grid-template-columns: repeat(4, minmax(96px, 1fr));
     border-radius: 0;
     border: 3px solid #7c3f11;
-    background: linear-gradient(#a16207, #7c2d12);
+    background: var(--sj-surface);
 }
 
     .shinobi-command-bar button {
         min-height: 54px;
-        background: linear-gradient(#1e3a8a, #172554);
-        border: 2px solid #fef3c7;
+        background: var(--sj-surface-high);
+        border: 2px solid #b8975a;
         border-radius: 4px;
         font-size: 14px;
     }
 
         .shinobi-command-bar button span {
             font-size: 14px;
-            color: #f8fafc;
+            color: var(--sj-text-primary);
         }
 
         .shinobi-command-bar button small {
             font-size: 10px;
-            color: #dbeafe;
+            color: var(--sj-text-primary);
         }
 
 .arena-fullscreen .jutsu-layout-card {
-    border-radius: 0;
-    border: 3px solid #111827;
-    background: #d8d0f0;
+    border: 3px solid var(--sj-border-soft);
     max-height: 270px;
 }
 
 .arena-fullscreen .combat-text-log {
     max-height: 460px;
     border: 3px solid #7c3f11;
-    border-radius: 0;
-    background: #17070a;
-    color: #f8fafc;
 }
 
 .arena-fullscreen .combat-log-header {
-    background: #7f1d1d;
-    color: #fef3c7;
+    background: var(--sj-surface-low);
+    color: var(--sj-text-primary);
 }
 
 .combat-timeline .timeline-entry strong {
@@ -126,7 +116,7 @@
 }
 
 .arena-fullscreen .combat-text-log .timeline-player {
-    color: #047857;
+    color: #4c3826;
 }
 
 .arena-fullscreen .combat-text-log .timeline-enemy {

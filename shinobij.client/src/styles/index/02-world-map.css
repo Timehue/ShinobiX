@@ -6,8 +6,7 @@
     overflow: hidden;
     border-radius: 18px;
     border: 3px solid var(--slate-800);
-    background: radial-gradient(circle at 21% 25%, #166534 0 12%, transparent 13%), radial-gradient(circle at 78% 24%, #7f1d1d 0 13%, transparent 14%), radial-gradient(circle at 22% 78%, #bfdbfe 0 13%, transparent 14%), radial-gradient(circle at 78% 78%, #312e81 0 13%, transparent 14%), radial-gradient(circle at 50% 50%, #a16207 0 14%, transparent 15%), linear-gradient(135deg, #075985, #082f49 45%, #020617);
-    box-shadow: inset 0 0 110px rgba(0,0,0,.72), 0 0 25px rgba(14,165,233,.18);
+    background: radial-gradient(circle at 21% 25%, #384935 0 12%, transparent 13%), radial-gradient(circle at 78% 24%, #8a2a1e 0 13%, transparent 14%), radial-gradient(circle at 22% 78%, var(--sj-gold-bright) 0 13%, transparent 14%), radial-gradient(circle at 78% 78%, #392e22 0 13%, transparent 14%), radial-gradient(circle at 50% 50%, #8a5829 0 14%, transparent 15%), linear-gradient(135deg, #392e22, #392e22 45%, var(--sj-surface-low));
 }
 
     .anime-world-map::before {
@@ -16,7 +15,7 @@
         inset: 7%;
         background: #477857;
         clip-path: polygon(24% 5%, 45% 8%, 64% 15%, 83% 31%, 78% 48%, 91% 64%, 74% 91%, 53% 84%, 37% 95%, 18% 82%, 8% 61%, 17% 42%, 7% 23%);
-        filter: drop-shadow(0 0 25px #000);
+        filter: none;
         opacity: .95;
     }
 
@@ -62,7 +61,7 @@
     border-radius: 12px;
     border: 4px solid rgba(186,230,253,.7);
     background: radial-gradient(circle at 8% 12%, rgba(255,255,255,.72) 0 3px, transparent 4px), radial-gradient(circle at 17% 84%, rgba(255,255,255,.72) 0 3px, transparent 4px), radial-gradient(circle at 83% 74%, rgba(255,255,255,.72) 0 3px, transparent 4px), radial-gradient(circle at 91% 14%, rgba(255,255,255,.72) 0 3px, transparent 4px), radial-gradient(circle at 52% 47%, rgba(125,211,252,.18), transparent 31%), linear-gradient(135deg, #0474ca, #075fae 44%, #083d85);
-    box-shadow: inset 0 0 90px rgba(0, 38, 87, .6), inset 0 0 0 2px rgba(255,255,255,.09), 0 20px 50px rgba(0,0,0,.38);
+    box-shadow: 0 20px 50px rgba(0,0,0,.38);
 }
 
     .atlas-world-map::before {
@@ -80,40 +79,40 @@
     display: grid;
     place-items: center;
     transform: translate(-50%, -50%);
-    border: 0;
-    border-radius: 999px;
-    border: 2px solid var(--red-600);
-    background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.7), transparent 22%), linear-gradient(180deg, #fde047, var(--gold-2));
-    color: #7f1d1d;
-    font-size: 12px;
-    font-weight: 900;
-    text-shadow: 0 1px 0 rgba(255,255,255,.45);
-    box-shadow: 0 2px 0 #7f1d1d, 0 4px 10px rgba(0,0,0,.35);
+    border-radius: 50%;
+    border: 2px solid var(--sj-gold-bright);
+    background: var(--sj-surface-low);
+    color: var(--sj-text-primary);
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-shadow: none;
+    box-shadow: 0 0 0 1px var(--sj-surface-low), 0 2px 3px rgba(0,0,0,.45);
 }
 
 /* Every sector :hover rule in this file is mouse-and-trackpad only. A touch
    browser keeps :hover on whatever a tap last hit, which left the sector glowing
-   and raised over its neighbours until the next touch. The global button:hover
-   (01, 08), which also gives a sector its gold hover border, is gated the same
-   way. Gating one without the other would leave that rule on a tapped sector. */
+   and raised over its neighbours until the next touch. The gold hover border
+   takes precedence over the inline sector tint only while a mouse is over it. */
 @media (hover: hover) {
     .atlas-sector:hover {
+        border-color: var(--sj-gold-bright) !important;
         transform: translate(-50%, -50%) scale(1.18);
         filter: brightness(1.12);
-        text-shadow: 0 1px 0 rgba(255,255,255,.55);
-        box-shadow: 0 2px 0 #7f1d1d, 0 0 16px rgba(230, 196, 119, .75);
+        color: var(--sj-gold-bright);
+        box-shadow: 0 2px 0 var(--sj-border-soft);
     }
 }
 
-/* Persistent player-position marker. A labelled cyan ring remains distinct from
+/* Persistent player-position marker. A labelled gold ring remains distinct from
    gold hunt trails and orange weekly-boss pulses, so the atlas answers "where am
    I?" without relying on the sector number being remembered. */
 .atlas-sector-current,
 .atlas-current-location {
-    outline: 4px solid #67e8f9 !important;
+    outline: 3px solid var(--sj-gold-bright) !important;
     outline-offset: 4px !important;
     z-index: 24 !important;
-    box-shadow: 0 0 0 7px rgba(8, 145, 178, 0.3), 0 0 26px rgba(103, 232, 249, 0.95) !important;
+    box-shadow: 0 0 0 8px var(--sj-surface-low) !important;
 }
 
 .atlas-you-label {
@@ -123,10 +122,10 @@
     transform: translateX(-50%);
     z-index: 30;
     padding: 2px 6px;
-    border: 1px solid #a5f3fc;
-    border-radius: 999px;
-    background: rgba(8, 47, 73, 0.96);
-    color: #ecfeff;
+    border: 1px solid #b8975a;
+    border-radius: 2px;
+    background: var(--sj-surface-low);
+    color: var(--sj-text-primary);
     font-size: 9px;
     font-weight: 900;
     line-height: 1.2;
@@ -139,9 +138,9 @@
     width: 36px;
     height: 36px;
     font-size: 18px;
-    background: radial-gradient(circle at 38% 30%, rgba(255,100,0,.25), transparent 40%), linear-gradient(180deg, #1a0000, #3b0000);
+    background: #310e0c;
     border: 2px solid var(--red-600);
-    box-shadow: 0 0 0 3px rgba(220,38,38,.35), 0 0 18px rgba(220,38,38,.6), 0 4px 10px rgba(0,0,0,.6);
+    box-shadow: 0 4px 10px rgba(0,0,0,.6);
     z-index: 10;
     animation: deaths-gate-pulse 2.2s ease-in-out infinite;
 }
@@ -149,7 +148,7 @@
 @media (hover: hover) {
     .atlas-sector-deaths-gate:hover {
         transform: translate(-50%, -50%) scale(1.22);
-        box-shadow: 0 0 0 4px rgba(220,38,38,.5), 0 0 30px rgba(255,80,0,.8), 0 4px 14px rgba(0,0,0,.7);
+        box-shadow: 0 4px 14px rgba(0,0,0,.7);
     }
 }
 
@@ -199,8 +198,8 @@
     left: -7px;
     font-size: 11px;
     line-height: 1;
-    color: var(--gold-300, #fde047);
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+    color: var(--gold-300, var(--sj-gold-bright));
+    filter: none;
     pointer-events: none;
 }
 /* Night work — the same mark, cooled, so a player can plan their evening
@@ -216,14 +215,14 @@
    as the boss hops (WorldMap recomputes weeklyBossRoamState). */
 .atlas-sector-weekly-boss {
     z-index: 11;
-    border-color: #f97316;
-    box-shadow: 0 0 0 3px rgba(249,115,22,.45), 0 0 20px rgba(249,115,22,.7), 0 4px 10px rgba(0,0,0,.5);
+    border-color: #c4705f;
+    box-shadow: 0 4px 10px rgba(0,0,0,.5);
     animation: weekly-boss-sector-pulse 1.8s ease-in-out infinite;
 }
 @media (hover: hover) {
     .atlas-sector-weekly-boss:hover {
         transform: translate(-50%, -50%) scale(1.2);
-        box-shadow: 0 0 0 4px rgba(249,115,22,.6), 0 0 30px rgba(255,140,0,.85), 0 4px 14px rgba(0,0,0,.6);
+        box-shadow: 0 4px 14px rgba(0,0,0,.6);
     }
 }
 .atlas-sector-hunt-trail {
@@ -242,7 +241,6 @@
     font-size: 16px;
     line-height: 1;
     pointer-events: none;
-    filter: drop-shadow(0 0 4px #f97316) drop-shadow(0 1px 1px #000);
     animation: weekly-boss-flag-bob 1.8s ease-in-out infinite;
 }
 .atlas-boss-flag img {
@@ -265,11 +263,10 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    color: #451a03;
-    background: linear-gradient(180deg, var(--gold-300), var(--gold-2));
+    color: #17120e;
+    background: var(--sj-gold);
     border: 1px solid rgba(120,53,15,.85);
     pointer-events: none;
-    filter: drop-shadow(0 0 4px rgba(230, 196, 119, .9)) drop-shadow(0 1px 1px #000);
     animation: weekly-boss-flag-bob 1.8s ease-in-out infinite;
 }
 .atlas-hunt-flag svg {
@@ -307,7 +304,7 @@ html.wm-zoom .world-map-scroll {
     padding-bottom: 0 !important;
     border-radius: 12px !important;
     border: 3px solid rgba(230, 196, 119, .5);
-    box-shadow: inset 0 0 70px rgba(0, 0, 0, .5), 0 12px 30px rgba(0, 0, 0, .4);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
 }
 html.wm-zoom .world-map-scroll .anime-world-map,
 html.wm-zoom .world-map-scroll .atlas-world-map,
@@ -492,7 +489,6 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
-    backdrop-filter: blur(3px);
 }
 
 .atlas-landmark {
@@ -504,13 +500,13 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
     gap: 1px;
     transform: translate(-50%, -50%);
     border-radius: 8px;
-    border: 2px solid #fef3c7;
+    border: 2px solid #b8975a;
     background: rgba(2, 6, 23, .78);
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: 10px;
     line-height: 1.05;
     text-align: center;
-    box-shadow: 0 3px 0 rgba(2,6,23,.8), 0 0 16px rgba(0,0,0,.58);
+    box-shadow: 0 3px 0 rgba(2,6,23,.8);
 }
 
     .atlas-landmark strong {
@@ -541,7 +537,6 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
     box-shadow: none;
     border-radius: 6px;
     overflow: hidden;
-    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
     transition: filter .15s ease, transform .12s ease;
 }
 
@@ -552,7 +547,7 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
 
     @media (hover: hover) {
         .atlas-hollowGate:hover {
-            filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.75)) drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+            filter: none;
         }
     }
 
@@ -570,16 +565,16 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
 
 .instance-frame {
     border: 6px solid #7c3f11;
-    border-image: linear-gradient(var(--gold-2), #7c2d12) 1;
-    background: linear-gradient(90deg, rgba(120,53,15,.88), rgba(15,23,42,.96) 16%, rgba(15,23,42,.96) 84%, rgba(120,53,15,.88));
-    box-shadow: 0 18px 45px rgba(0,0,0,.52), inset 0 0 0 2px var(--gold);
+    border-image: linear-gradient(var(--gold-2), #b8975a) 1;
+    background: var(--sj-surface-low);
+    box-shadow: 0 18px 45px rgba(0,0,0,.52);
 }
 
 
 
 
 .tile-scene {
-    border: 3px solid #111827;
+    border: 3px solid var(--sj-border-soft);
     background: #050816;
 }
 
@@ -622,10 +617,10 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
     display: grid;
     place-items: center;
     border: 1px solid rgba(0,0,0,.12);
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: clamp(10px, 2vw, 18px);
     font-weight: 900;
-    text-shadow: 0 1px 2px #111827;
+    text-shadow: 0 1px 2px var(--sj-border-soft);
 }
 
 
@@ -642,13 +637,11 @@ html.wm-zoom .world-map-scroll .world-poi-smoke {
     background-position: center;
     background-repeat: no-repeat;
     border-left: 3px solid gold;
-    box-shadow: 0 0 25px black;
 }
 
     .right-menu-panel h3 {
         color: var(--gold);
         margin-top: 12px;
-        text-shadow: 0 2px 4px #000, 0 0 10px rgba(0, 0, 0, 0.9);
     }
 
 .right-menu-buttons {

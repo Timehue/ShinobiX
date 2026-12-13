@@ -6,7 +6,7 @@ const land = '/sector-map/crossway-hills/';
 export const crosswayHills: DistrictPainting = {
     sector: 37,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=08c8de72',
+    ground: land + 'ground.avif?v=f47d167a',
     shadows: land + 'shadows.webp?v=d45fa8cd',
     scenery: [
         {source: '/sector-map/cliffside-deepwood/wayside-cairn-v1.webp?v=3b613f5e', x: 7.17, y: 5.61, width: 0.99, height: 0.82,
@@ -24,8 +24,8 @@ export const crosswayHills: DistrictPainting = {
     borders: [
         {neighbor: 36, neighborOffset: [-28, -12],
             slices: [
-                {source: land + 'from-36.avif?v=56e62ec7', rect: [-23, -13, 9, 25], gutter: 4},
-                {source: land + 'toward-36.avif?v=3c674a3c', rect: [-14, -13, 21, 25], gutter: 4},
+                {source: land + 'from-36.avif?v=0ef3c79a', rect: [-23, -13, 9, 25], gutter: 4},
+                {source: land + 'toward-36.avif?v=36e0bdea', rect: [-14, -13, 21, 25], gutter: 4},
             ],
         },
     ],

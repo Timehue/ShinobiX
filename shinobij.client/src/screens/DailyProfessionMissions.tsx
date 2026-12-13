@@ -36,9 +36,9 @@ const PROFESSION_LABEL: Record<Profession, string> = {
 };
 
 const PROFESSION_ACCENT: Record<Profession, string> = {
-    healer: "#22d3ee",
-    vanguard: "#f97316",
-    petTamer: "#84cc16",
+    healer: "var(--sj-spirit-bright)",
+    vanguard: "var(--sj-warning)",
+    petTamer: "var(--green-300)",
 };
 
 export function DailyProfessionMissions({ character, headquarters = false }: { character: Character; headquarters?: boolean }) {
@@ -142,7 +142,7 @@ export function DailyProfessionMissions({ character, headquarters = false }: { c
     const missions = data?.missions ?? [];
 
     return (
-        <section className="card profession-daily-card" aria-labelledby="profession-daily-heading" style={{ border: `1px solid ${accent}55`, marginBottom: "1rem", "--profession-accent": accent } as CSSProperties}>
+        <section className="card profession-daily-card" aria-labelledby="profession-daily-heading" style={{ border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`, marginBottom: "1rem", "--profession-accent": accent } as CSSProperties}>
             {headquarters && <span className="ph-eyebrow">The daily commission</span>}
             <h3 id="profession-daily-heading" style={{ marginTop: 0, color: accent }}>
                 {headquarters ? "Orders for today" : <><GameArtIcon kind="mission" size={20} /> {isNewbie ? "Daily Missions" : `Daily ${label} Missions`}</>}
@@ -164,7 +164,7 @@ export function DailyProfessionMissions({ character, headquarters = false }: { c
                                 key={m.id}
                                 className={`profession-mission-card${done ? " is-complete" : ""}`}
                                 style={{
-                                    background: done ? `${accent}22` : "rgba(15,18,34,0.55)",
+                                    background: done ? `color-mix(in srgb, ${accent} 13%, transparent)` : "var(--sj-surface-low)",
                                     border: `1px solid ${done ? accent : "rgba(148,163,184,0.25)"}`,
                                     borderRadius: 8,
                                     padding: 10,

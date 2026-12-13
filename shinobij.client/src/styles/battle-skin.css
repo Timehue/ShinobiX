@@ -17,9 +17,7 @@
 /* The archive is shown outside the live combat shell, so give its readable
    category colors their own dark surface and explicit contrast. */
 .battle-log-screen {
-    background: linear-gradient(155deg, rgba(12, 23, 36, 0.98), rgba(5, 11, 20, 0.98));
     border: 1px solid rgba(196, 162, 90, 0.28);
-    border-radius: 14px;
     font-family: "Source Sans 3", system-ui, sans-serif;
 }
 .battle-log-screen .timeline-fx.battle-log-line {
@@ -40,14 +38,14 @@
     font-family: var(--font-display) !important;
     letter-spacing: 0.22em;
     color: var(--bsv2-gold-bright);
-    text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 24px rgba(196,162,90,0.25);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
 }
 
 .arena-fullscreen .arena-top-panel,
 .arena-fullscreen .battle-hud-sidebar,
 .arena-fullscreen .jutsu-layout-card,
 .arena-fullscreen .combat-jutsu-bar {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-faint) !important;
     border-radius: 6px;
     box-shadow:
@@ -60,7 +58,6 @@
     border-bottom: 1px solid var(--bsv2-gold-faint);
     font-family: var(--font-display);
     letter-spacing: 0.05em;
-    color: rgba(232,212,150,0.85);
 }
 .arena-fullscreen .twp-strip-label {
     color: rgba(196,162,90,0.7);
@@ -76,17 +73,16 @@
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 4px;
     box-shadow:
-        inset 0 1px 0 rgba(255,255,255,0.04),
-        inset 0 0 12px rgba(0,0,0,0.6);
+        inset 0 1px 0 rgba(255,255,255,0.04);
     overflow: hidden;
 }
 .arena-fullscreen .dual-ap-panel .ap-display-bar > span {
     background: linear-gradient(180deg, #4ea8ff 0%, #1e5bbf 100%) !important;
-    box-shadow: 0 0 14px rgba(78,168,255,0.55), inset 0 1px 0 rgba(255,255,255,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
 }
 .arena-fullscreen .dual-ap-panel .enemy-ap-display-bar > span {
     background: linear-gradient(180deg, #ff5a5a 0%, #b51e1e 100%) !important;
-    box-shadow: 0 0 14px rgba(255,90,90,0.55), inset 0 1px 0 rgba(255,255,255,0.3);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.3);
 }
 
 .arena-fullscreen .round-timer-display .round-timer-ring {
@@ -98,7 +94,7 @@
 }
 
 .arena-fullscreen .basic-action-bar button {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 4px;
     color: var(--bsv2-gold-bright) !important;
@@ -161,9 +157,9 @@
 }
 .combat-mobile-effects .cme-chip small { font-weight: 400; opacity: 0.85; font-size: 9px; }
 .combat-mobile-effects .cme-chip b { font-weight: 700; }
-.combat-mobile-effects .cme-pos { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
-.combat-mobile-effects .cme-neg { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fecaca; }
-.combat-mobile-effects .cme-more { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.25); color: #e5e7eb; }
+.combat-mobile-effects .cme-pos { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.45); color: #c3d2b8; }
+.combat-mobile-effects .cme-neg { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #f0c3ab; }
+.combat-mobile-effects .cme-more { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.25); color: var(--sj-text-secondary); }
 
 /* Server snapshots include deferred statuses as soon as a jutsu lands. Keep
    those readable without presenting them as part of the active buff/debuff
@@ -176,7 +172,7 @@
     margin: 4px 0 1px;
     padding-top: 4px;
     border-top: 1px dashed rgba(230, 196, 119, 0.28);
-    color: #fde68a;
+    color: var(--sj-text-primary);
     font-size: 9px;
 }
 .combat-pending-effects > strong {
@@ -213,9 +209,7 @@
     gap: 6px;
     margin: 8px 0 6px;
     padding: 5px;
-    background: rgba(8, 12, 24, 0.6);
     border: 1px solid var(--bsv2-gold-soft);
-    border-radius: 10px;
   }
   .arena-fullscreen .battle-tab {
     position: relative;
@@ -236,7 +230,7 @@
     transition: background 120ms, border-color 120ms, color 120ms;
   }
   .arena-fullscreen .battle-tab-active {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%);
+    background: var(--sj-surface-high);
     border-color: var(--bsv2-gold-soft);
     color: var(--bsv2-gold-bright);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 4px rgba(0, 0, 0, 0.5);
@@ -284,21 +278,18 @@
 
 .arena-fullscreen .combat-jutsu-card-wrap,
 .arena-fullscreen .combat-jutsu-button {
-    background: linear-gradient(180deg, rgba(15,22,40,0.92) 0%, rgba(8,12,24,0.96) 100%) !important;
+    background: var(--sj-surface-high) !important;
     border: 1px solid var(--bsv2-gold-soft) !important;
     border-radius: 6px;
     box-shadow:
-        0 2px 0 rgba(0,0,0,0.6),
-        0 0 0 1px rgba(0,0,0,0.4),
-        inset 0 0 24px rgba(0,0,0,0.55);
+        0 2px 0 rgba(0,0,0,0.6);
     transition: border-color 120ms, box-shadow 120ms, transform 120ms;
 }
 @media (hover: hover) {
     .arena-fullscreen .combat-jutsu-button:hover {
         border-color: rgba(78,168,255,0.85) !important;
         box-shadow:
-            0 0 18px rgba(78,168,255,0.35),
-            inset 0 0 24px rgba(0,0,0,0.55);
+            none;
         transform: translateY(-2px);
     }
 }
@@ -310,9 +301,8 @@
 }
 .arena-fullscreen .combat-jutsu-name {
     font-family: var(--font-display) !important;
-    color: #fff7ed !important;
+    color: #f0c3ab !important;
     letter-spacing: 0.06em;
-    text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,0.9);
     background: rgba(3, 7, 18, 0.92);
     border-radius: 3px;
     padding: 2px 3px;
@@ -320,7 +310,7 @@
 .arena-fullscreen .combat-jutsu-info {
     font-family: "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.08em;
-    color: #fde68a !important;
+    color: var(--sj-text-primary) !important;
     background: rgba(3, 7, 18, 0.92);
     border-radius: 3px;
     padding: 2px 3px;
@@ -329,13 +319,7 @@
 /* Battle Log panel — Battle Skin v2 reskin */
 .arena-fullscreen .combat-text-log,
 .arena-fullscreen .combat-text-log.combat-timeline {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
     border: 1px solid var(--bsv2-gold-faint, rgba(196,162,90,0.22)) !important;
-    border-radius: 6px !important;
-    box-shadow:
-        0 8px 24px rgba(0,0,0,0.5),
-        inset 0 1px 0 rgba(255,255,255,0.04) !important;
-    color: #e8edf5 !important;
     max-height: 460px !important;
     min-height: 0 !important;
     padding: 0 !important;
@@ -343,7 +327,7 @@
     margin-top: 8px;
 }
 .arena-fullscreen .combat-log-header {
-    background: linear-gradient(90deg, rgba(20,28,46,0.95), rgba(12,18,34,0.95)) !important;
+    background: var(--sj-surface) !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
     border-bottom: 1px solid var(--bsv2-gold-faint, rgba(196,162,90,0.22));
     padding: 8px 14px !important;
@@ -370,7 +354,7 @@
        shield/effect) keep their own colors below — only the neutral
        narration lines pick this up. */
     font: 500 13.5px/1.6 "Source Sans 3", system-ui, sans-serif !important;
-    color: #f1f5f9 !important;
+    color: var(--sj-text-primary) !important;
     margin: 0 !important;
 }
 .arena-fullscreen .timeline-round {
@@ -484,7 +468,6 @@
     border-color: rgba(196,162,90,0.25) !important;
     border-width: 1px !important;
     box-shadow:
-        inset 0 0 80px rgba(0,0,0,0.45),
         0 8px 24px rgba(0,0,0,0.6) !important;
 }
 
@@ -608,13 +591,13 @@
     font: 500 12px/1.45 "Source Sans 3", system-ui, sans-serif !important;
     padding: 1px 0 1px 14px !important;
     margin: 0 !important;
-    color: #f1f5f9 !important;
+    color: var(--sj-text-primary) !important;
 }
 /* Colored FX lines get weight 600 so they pop against the new brighter base. */
 .arena-fullscreen .timeline-fx-damage { color: var(--red-300) !important; font-weight: 600 !important; }
 .arena-fullscreen .timeline-fx-heal   { color: var(--green-300) !important; font-weight: 600 !important; }
 .arena-fullscreen .timeline-fx-shield { color: var(--blue-300) !important; font-weight: 600 !important; }
-.arena-fullscreen .timeline-fx-effect { color: #d8b4fe !important; font-weight: 600 !important; }
+.arena-fullscreen .timeline-fx-effect { color: #a2bac1 !important; font-weight: 600 !important; }
 
 /* Battle-log color categories — shared by the PvE arena and the PvP screen via
    <BattleLogLine> (see lib/battle-log-format). Heal/damage/inc-dec-damage match
@@ -624,12 +607,12 @@
 .arena-fullscreen .battle-log-heal    { color: var(--green-300) !important; font-weight: 600 !important; } /* green  — healing / HP gain */
 .arena-fullscreen .battle-log-damage  { color: var(--red-300) !important; font-weight: 600 !important; } /* red    — damage / DoT ticks */
 .arena-fullscreen .battle-log-dmgmod  { color: var(--blue-300) !important; font-weight: 600 !important; } /* blue   — increase/decrease damage */
-.arena-fullscreen .battle-log-shield  { color: #7dd3fc !important; font-weight: 600 !important; } /* cyan   — shield / barrier / reflect */
+.arena-fullscreen .battle-log-shield  { color: var(--sj-gold-bright) !important; font-weight: 600 !important; } /* cyan   — shield / barrier / reflect */
 .arena-fullscreen .battle-log-control { color: var(--sj-gold-bright) !important; font-weight: 600 !important; } /* amber  — stun / push / pull / seal */
-.arena-fullscreen .battle-log-prevent { color: #5eead4 !important; font-weight: 600 !important; } /* teal   — prevents / protections */
+.arena-fullscreen .battle-log-prevent { color: var(--sj-gold-bright) !important; font-weight: 600 !important; } /* teal   — prevents / protections */
 .arena-fullscreen .battle-log-tempo   { color: var(--purple-400) !important; font-weight: 600 !important; } /* violet — copy / mirror / lag / overclock */
 .arena-fullscreen .battle-log-system  { color: #e8d496 !important; font-weight: 600 !important; } /* gold   — cast headers / rounds / outcomes */
-.arena-fullscreen .battle-log-effect  { color: #d8b4fe !important; font-weight: 600 !important; } /* lilac  — fallback */
+.arena-fullscreen .battle-log-effect  { color: var(--sj-gold-bright) !important; font-weight: 600 !important; } /* lilac  — fallback */
 .arena-fullscreen :is(.battle-log-line, .bl-head-text) .bl-num { font-weight: 800 !important; filter: brightness(1.12); }
 
 /* ── Owner-attributed action block — the "who did what" clarity layer ────────
@@ -676,13 +659,13 @@
 .bh-log .battle-log-heal    { color: var(--green-300); font-weight: 600; }
 .bh-log .battle-log-damage  { color: var(--red-300); font-weight: 600; }
 .bh-log .battle-log-dmgmod  { color: var(--blue-300); font-weight: 600; }
-.bh-log .battle-log-shield  { color: #7dd3fc; font-weight: 600; }
+.bh-log .battle-log-shield  { color: var(--sj-gold-bright); font-weight: 600; }
 .bh-log .battle-log-control { color: var(--sj-gold-bright); font-weight: 600; }
-.bh-log .battle-log-prevent { color: #5eead4; font-weight: 600; }
+.bh-log .battle-log-prevent { color: var(--sj-gold-bright); font-weight: 600; }
 .bh-log .battle-log-tempo   { color: var(--purple-400); font-weight: 600; }
 .bh-log .battle-log-system  { color: #e8d496; font-weight: 600; }
-.bh-log .battle-log-effect  { color: #d8b4fe; font-weight: 600; }
-.bh-log .battle-log-line { font: 500 12px/1.45 "Source Sans 3", system-ui, sans-serif; margin: 0; padding: 1px 0 1px 2px; color: #f1f5f9; }
+.bh-log .battle-log-effect  { color: var(--sj-gold-bright); font-weight: 600; }
+.bh-log .battle-log-line { font: 500 12px/1.45 "Source Sans 3", system-ui, sans-serif; margin: 0; padding: 1px 0 1px 2px; color: var(--sj-text-primary); }
 .bh-log :is(.battle-log-line, .bl-head-text) .bl-num { font-weight: 800; filter: brightness(1.12); }
 .bh-log .timeline-entry { display: block; padding: 6px 4px; border-bottom: 1px solid rgba(196,162,90,0.08); }
 .bh-log .timeline-entry:last-child { border-bottom: none; }
@@ -698,11 +681,7 @@
    ========================================================================= */
 
 .arena-fullscreen .combat-side-hud {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
     border: 1px solid var(--bsv2-gold-faint, rgba(196,162,90,0.22)) !important;
-    border-radius: 6px !important;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04) !important;
-    color: #e8edf5 !important;
     padding: 12px !important;
 }
 .arena-fullscreen .combat-side-hud--active {
@@ -716,7 +695,7 @@
     margin: 0 !important;
 }
 .arena-fullscreen .combat-hud-village {
-    color: rgba(196,162,90,0.7) !important;
+    color: var(--sj-gold-bright) !important;
     font: 400 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.06em;
 }
@@ -757,10 +736,9 @@
     color: #f4e6c4 !important;
     font-variant-numeric: tabular-nums;
 }
-.arena-fullscreen .hp-bar > span      { box-shadow: 0 0 6px rgba(111,212,122,0.5); }
-.arena-fullscreen .chakra-bar > span  { background: linear-gradient(90deg,#2a5cb8,#4ea8ff) !important; box-shadow: 0 0 6px rgba(78,168,255,0.5); }
-.arena-fullscreen .stamina-bar > span { background: linear-gradient(90deg,#3aa166,#6fd49a) !important; box-shadow: 0 0 6px rgba(111,212,154,0.5); }
-.arena-fullscreen .shield-bar > span  { background: linear-gradient(90deg,#7c5cff,#a78bfa) !important; box-shadow: 0 0 6px rgba(167,139,250,0.5); }
+.arena-fullscreen .chakra-bar > span  { background: linear-gradient(90deg,#2a5cb8,#4ea8ff) !important; }
+.arena-fullscreen .stamina-bar > span { background: linear-gradient(90deg,#3aa166,#6fd49a) !important; }
+.arena-fullscreen .shield-bar > span  { background: linear-gradient(90deg,#7c5cff,#a2bac1) !important; }
 .arena-fullscreen .combat-hud-meta {
     font: 600 10px var(--font-display) !important;
     letter-spacing: 0.18em;
@@ -768,7 +746,6 @@
     color: rgba(196,162,90,0.7) !important;
 }
 .arena-fullscreen .combat-effect-panel {
-    background: transparent !important;
     border-top: 1px solid rgba(196,162,90,0.15) !important;
     padding-top: 8px !important;
     margin-top: 8px !important;
@@ -791,7 +768,7 @@
     gap: 8px;
     align-items: center;
     padding: 6px 10px !important;
-    background: linear-gradient(90deg, rgba(20,28,46,0.85), rgba(12,18,34,0.85)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(196,162,90,0.15) !important;
     border-left: 3px solid #6fd47a !important;
     border-radius: 4px !important;
@@ -808,16 +785,15 @@
 }
 
 .arena-fullscreen .battle-chat-panel {
-    background: linear-gradient(180deg, rgba(12,18,34,0.92) 0%, rgba(6,10,22,0.96) 100%) !important;
+    background: #171514 !important;
     border: 1px solid var(--bsv2-gold-faint, rgba(196,162,90,0.22)) !important;
-    border-radius: 6px !important;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
-    color: #e8edf5 !important;
+    border-radius: 0 !important;
+    color: #f4efe4 !important;
     padding: 0 !important;
     overflow: hidden;
 }
 .arena-fullscreen .battle-side-header {
-    background: linear-gradient(90deg, rgba(20,28,46,0.95), rgba(12,18,34,0.95)) !important;
+    background: #27221d !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
     border-bottom: 1px solid var(--bsv2-gold-faint, rgba(196,162,90,0.22)) !important;
     padding: 8px 12px !important;
@@ -829,12 +805,12 @@
     justify-content: space-between;
 }
 .arena-fullscreen .battle-chat-toggle {
-    background: rgba(0,0,0,0.4) !important;
+    background: #171514 !important;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
     width: 22px; height: 22px;
     padding: 0 !important;
-    border-radius: 3px !important;
+    border-radius: 0 !important;
     font: 700 12px/1 var(--font-display);
     cursor: pointer;
 }
@@ -861,7 +837,7 @@
     background: transparent !important;
 }
 .arena-fullscreen .battle-chat-empty {
-    color: rgba(196,162,90,0.5) !important;
+    color: #cfc9c0 !important;
     font: 400 11px "Source Sans 3", sans-serif !important;
     font-style: italic;
     text-align: center;
@@ -880,7 +856,7 @@
     letter-spacing: 0.06em;
     margin-right: 6px;
 }
-.arena-fullscreen .battle-chat-msg.chat-fighter strong { color: var(--blue-300) !important; }
+.arena-fullscreen .battle-chat-msg.chat-fighter strong { color: #f4efe4 !important; }
 .arena-fullscreen .battle-chat-msg.chat-spectator strong { color: var(--bsv2-gold-bright, #e8d496) !important; }
 .arena-fullscreen .battle-chat-input-row {
     display: flex;
@@ -893,23 +869,23 @@
     flex: 1;
     background: rgba(0,0,0,0.4) !important;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
-    border-radius: 3px !important;
-    color: #e8edf5 !important;
+    border-radius: 0 !important;
+    color: #f4efe4 !important;
     padding: 6px 10px !important;
     font: 400 11px "Source Sans 3", sans-serif !important;
     outline: none;
 }
 .arena-fullscreen .battle-chat-input-row input:focus {
-    border-color: var(--bsv2-player, #4ea8ff) !important;
-    box-shadow: 0 0 8px rgba(78,168,255,0.3);
+    border-color: #d1a758 !important;
+    box-shadow: none;
 }
 .arena-fullscreen .battle-chat-input-row input::placeholder { color: var(--sj-text-secondary); }
 .arena-fullscreen .battle-chat-input-row button {
-    background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+    background: #302a23 !important;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
     padding: 0 14px !important;
-    border-radius: 3px !important;
+    border-radius: 0 !important;
     font: 600 10px var(--font-display) !important;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -921,13 +897,12 @@
 
 .pvp-countdown-overlay {
     background: rgba(5,9,18,0.85) !important;
-    backdrop-filter: blur(8px);
 }
 .pvp-countdown-box {
-    background: linear-gradient(180deg, rgba(12,18,34,0.96) 0%, rgba(6,10,22,0.98) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
     border-radius: 8px !important;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.7), 0 0 32px rgba(196,162,90,0.15) !important;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.7) !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
 }
 .pvp-countdown-name {
@@ -943,7 +918,7 @@
 .pvp-countdown-number {
     font: 700 64px var(--font-display) !important;
     color: var(--bsv2-gold-bright, #e8d496) !important;
-    text-shadow: 0 0 24px rgba(196,162,90,0.55), 0 4px 8px rgba(0,0,0,0.8);
+    text-shadow: 0 4px 8px rgba(0,0,0,0.8);
 }
 .pvp-countdown-label {
     font: 500 12px var(--font-display) !important;
@@ -954,24 +929,21 @@
 
 .arena-fullscreen .battle-ended-overlay {
     background: rgba(5,9,18,0.85) !important;
-    backdrop-filter: blur(6px);
 }
 .arena-fullscreen .battle-ended-card {
-    background: linear-gradient(180deg, rgba(12,18,34,0.96) 0%, rgba(6,10,22,0.98) 100%) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
     border-radius: 8px !important;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.7), 0 0 32px rgba(196,162,90,0.15) !important;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.7) !important;
     color: #e8edf5 !important;
 }
 .arena-fullscreen .battle-result-win {
     color: #6fd47a !important;
-    text-shadow: 0 0 18px rgba(111,212,122,0.45);
     font-family: var(--font-display) !important;
     letter-spacing: 0.22em;
 }
 .arena-fullscreen .battle-result-loss {
     color: var(--bsv2-enemy, #e04444) !important;
-    text-shadow: 0 0 18px rgba(224,68,68,0.45);
     font-family: var(--font-display) !important;
     letter-spacing: 0.22em;
 }
@@ -996,11 +968,11 @@ body > .combat-detail-backdrop > .combat-jutsu-detail-popover {
     margin: 0 !important;
     overflow-y: auto !important;
     transform: translate(-50%, -50%) !important;
-    background: linear-gradient(180deg, rgba(12,18,34,0.96) 0%, rgba(6,10,22,0.98) 100%) !important;
+    background: #211e1b;
     border: 1px solid var(--bsv2-gold-soft, rgba(196,162,90,0.45)) !important;
-    border-radius: 6px !important;
-    box-shadow: 0 0 0 100vmax rgba(2, 6, 23, 0.78), 0 18px 50px rgba(0,0,0,0.85) !important;
-    color: #e8edf5 !important;
+    border-radius: 0;
+    color: #f4efe4;
+    border-color:        #705b39;
 }
 
 body > .combat-detail-backdrop {
@@ -1015,7 +987,7 @@ body > .combat-detail-backdrop {
         max(12px, env(safe-area-inset-right, 0px))
         max(12px, env(safe-area-inset-bottom, 0px))
         max(12px, env(safe-area-inset-left, 0px));
-    background: rgba(2, 6, 23, 0.78);
+    background: rgb(14 13 13 / 82%);
 }
 
 body > .combat-detail-backdrop > .combat-jutsu-detail-popover {
@@ -1024,7 +996,7 @@ body > .combat-detail-backdrop > .combat-jutsu-detail-popover {
     z-index: auto !important;
     max-width: 100% !important;
     transform: none !important;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.85) !important;
+    box-shadow: none;
 }
 .arena-fullscreen .combat-jutsu-detail-header,
 body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail-header {
@@ -1051,9 +1023,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     margin: 22px auto 0;
     padding: clamp(20px, 4vw, 46px);
     border: 1px solid rgba(216, 181, 112, .22);
-    border-radius: 10px;
-    background: rgba(7, 12, 20, .72);
-    box-shadow: 0 28px 80px rgba(0, 0, 0, .28);
 }
 .story-archive-heading {
     display: flex;
@@ -1065,15 +1034,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 }
 .story-archive-heading h2 {
     margin: 4px 0 0;
-    font: 500 clamp(1.8rem, 4vw, 3rem) Georgia, "Times New Roman", serif;
+    font: 500 clamp(1.8rem, 4vw, 3rem) var(--font-display);
     letter-spacing: .02em;
 }
 .story-archive-count {
     flex: none;
     padding: 7px 12px;
     border: 1px solid rgba(216, 181, 112, .22);
-    border-radius: 99px;
-    color: rgba(238, 221, 187, .72);
     font-size: .72rem;
     font-weight: 800;
     letter-spacing: .08em;
@@ -1093,8 +1060,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .story-archive-entry {
     overflow: clip;
     border: 1px solid rgba(216, 181, 112, .14);
-    border-radius: 8px;
-    background: rgba(12, 18, 28, .78);
     content-visibility: auto;
     contain-intrinsic-size: auto 74px;
 }
@@ -1108,17 +1073,14 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     gap: 14px;
     padding: 12px 16px;
     border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: inherit;
     text-align: left;
 }
 .story-archive-toggle:focus-visible {
-    background: linear-gradient(90deg, rgba(216, 181, 112, .09), transparent);
+    background: var(--sj-surface-high);
 }
 @media (hover: hover) {
     .story-archive-toggle:hover {
-        background: linear-gradient(90deg, rgba(216, 181, 112, .09), transparent);
+        background: var(--sj-surface-high);
     }
 }
 .story-archive-icon {
@@ -1127,11 +1089,8 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     height: 42px;
     place-items: center;
     border: 1px solid rgba(216, 181, 112, .2);
-    border-radius: 50%;
-    background: rgba(216, 181, 112, .06);
     /* The village glyph (GameIcon via StoryJourney's ArchiveIcon) draws in
        currentColor; antique gold matches the medallion frame. */
-    color: var(--sj-gold);
     font-size: 1.15rem;
 }
 .story-archive-label {
@@ -1149,14 +1108,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 }
 .story-archive-label strong {
     overflow: hidden;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: clamp(1rem, 2vw, 1.18rem);
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .story-archive-action {
-    color: rgba(234, 225, 207, .58);
     font-size: .7rem;
     font-weight: 800;
     letter-spacing: .08em;
@@ -1179,7 +1137,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     min-height: 44px;
     padding: 9px 14px;
     border-color: rgba(216, 181, 112, .45);
-    background: linear-gradient(145deg, rgba(216, 181, 112, .16), rgba(12, 19, 29, .9));
+    background: var(--sj-surface-high);
     color: #f4dfae;
     font-weight: 850;
 }
@@ -1213,13 +1171,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .story-archive-copy h4 {
     margin: 0 0 7px;
     color: #efe9dd;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-body);
     font-size: 1.08rem;
 }
 .story-archive-scene {
     margin: 0 0 14px;
     color: rgba(218, 220, 224, .64);
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: .9rem;
     font-style: italic;
     line-height: 1.55;
@@ -1341,12 +1299,10 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
        two fighter cards visibly mismatched at those widths. */
     html[data-vp="xl"] .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child,
     html[data-vp="lg"] .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child {
-        background: linear-gradient(180deg, rgba(8, 14, 24, 0.96), rgba(3, 7, 14, 0.98)) !important;
+        background: var(--sj-surface) !important;
         border: 1px solid var(--combat-frame) !important;
         border-image: none !important;
         box-shadow:
-            inset 0 0 0 1px rgba(255, 255, 255, 0.035),
-            inset 0 0 46px rgba(0, 0, 0, 0.46),
             0 14px 34px rgba(0, 0, 0, 0.48) !important;
     }
 
@@ -1381,12 +1337,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         display: flex !important;
         flex-direction: column;
         border: 1px solid var(--combat-frame) !important;
-        border-radius: 8px !important;
         overflow: hidden auto !important;
-        box-shadow:
-            inset 0 0 0 1px rgba(255, 255, 255, 0.035),
-            inset 0 0 46px rgba(0, 0, 0, 0.46),
-            0 14px 34px rgba(0, 0, 0, 0.48) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud::before,
@@ -1407,10 +1358,10 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         min-height: 0;
         gap: 8px;
         padding: 8px;
-        background: linear-gradient(180deg, rgba(6, 11, 20, 0.9), rgba(2, 6, 12, 0.94)) !important;
+        background: var(--sj-surface) !important;
         border: 1px solid var(--combat-frame) !important;
         border-radius: 8px !important;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 0 48px rgba(196, 162, 90, 0.04);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
         overflow: hidden;
     }
 
@@ -1430,8 +1381,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         min-height: 94px;
         margin: 0 !important;
         border: 1px solid var(--combat-frame-faint) !important;
-        border-radius: 7px !important;
-        box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.38);
     }
 
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel strong {
@@ -1478,9 +1427,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
            wrapping into a multi-line blob. */
         width: fit-content;
         max-width: min(96%, 1080px);
-        background: rgba(4, 8, 14, 0.96);
         border: 1px solid var(--combat-frame-faint) !important;
-        border-radius: 999px;
         position: relative;
         z-index: 3;
     }
@@ -1504,8 +1451,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         border-radius: 8px !important;
         background-color: var(--combat-board) !important;
         box-shadow:
-            inset 0 0 90px rgba(0, 0, 0, 0.48),
-            inset 0 0 0 1px rgba(255, 255, 255, 0.035),
             0 10px 28px rgba(0, 0, 0, 0.45) !important;
     }
 
@@ -1654,15 +1599,11 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         padding: 8px 7px !important;
         overflow: hidden !important;
         border: 1px solid rgba(82, 190, 214, 0.42) !important;
-        border-radius: 8px !important;
-        background:
-            linear-gradient(180deg, rgba(8, 22, 34, 0.96), rgba(3, 7, 14, 0.98)) !important;
-        box-shadow: inset 0 0 24px rgba(78, 168, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.38) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child {
         border-color: rgba(224, 68, 68, 0.46) !important;
-        box-shadow: inset 0 0 24px rgba(224, 68, 68, 0.08), 0 6px 18px rgba(0, 0, 0, 0.38) !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:first-child {
@@ -1686,7 +1627,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-hud-header h3 {
-        color: #7dd3fc !important;
+        color: var(--sj-gold-bright) !important;
         font: 800 12px/1.05 var(--font-display) !important;
         letter-spacing: 0.06em !important;
         white-space: nowrap !important;
@@ -1695,7 +1636,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child .combat-hud-header h3 {
-        color: #fca5a5 !important;
+        color: #df9782 !important;
         text-align: right;
     }
 
@@ -1784,9 +1725,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         margin: 0 !important;
         padding: 6px 2px !important;
         border: 1px solid rgba(196, 162, 90, 0.42) !important;
-        border-radius: 999px 999px 10px 10px !important;
-        background: rgba(3, 7, 14, 0.92) !important;
-        box-shadow: inset 0 0 20px rgba(196, 162, 90, 0.12), 0 6px 18px rgba(0, 0, 0, 0.36);
     }
 
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel > div:first-child,
@@ -1844,8 +1782,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         margin: 0 !important;
         padding: 3px 8px !important;
         border: 1px solid rgba(196, 162, 90, 0.32) !important;
-        border-radius: 7px !important;
-        background: rgba(3, 7, 14, 0.9) !important;
         overflow: hidden;
     }
 
@@ -1885,7 +1821,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         padding: 4px !important;
         border-radius: 8px !important;
         border: 1px solid rgba(232, 212, 150, 0.42) !important;
-        box-shadow: inset 0 0 56px rgba(0, 0, 0, 0.52), 0 8px 18px rgba(0, 0, 0, 0.38) !important;
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .battle-tabbar {
@@ -1897,8 +1833,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         margin: 4px 0 0 !important;
         padding: 0 !important;
         border: 1px solid rgba(196, 162, 90, 0.36) !important;
-        border-radius: 8px !important;
-        background: rgba(3, 7, 14, 0.88) !important;
         overflow: hidden;
     }
 
@@ -1913,13 +1847,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     }
 
     .arena-fullscreen.pvp-battle-layout .battle-tab-active {
-        background: linear-gradient(180deg, rgba(15, 45, 66, 0.96), rgba(6, 18, 30, 0.96)) !important;
+        background: var(--sj-surface-high) !important;
         color: #f5ead0 !important;
         box-shadow: inset 0 -2px 0 rgba(82, 190, 214, 0.58) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-main-area.bt-log .battle-tab-active {
-        background: linear-gradient(180deg, rgba(88, 20, 24, 0.96), rgba(36, 8, 12, 0.96)) !important;
+        background: var(--sj-surface-high) !important;
         box-shadow: inset 0 -2px 0 rgba(239, 68, 68, 0.58) !important;
     }
 
@@ -1986,7 +1920,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         grid-row: 5 / span 2 !important;
         margin: 0 !important;
         padding: 0 !important;
-        border-radius: 8px !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-main-area.bt-actions .combat-text-log,
@@ -2273,7 +2206,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     border: 1px solid rgba(224, 68, 68, 0.5);
     border-radius: 12px;
     background: linear-gradient(180deg, rgba(26, 10, 14, 0.95), rgba(10, 5, 8, 0.92));
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 22px rgba(224, 68, 68, 0.08);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
     pointer-events: none;
     animation: story-bark-in 260ms ease-out;
 }
@@ -2294,7 +2227,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 }
 
 .story-fight-bark-body strong {
-    color: #fca5a5;
+    color: #df9782;
     font: 800 11px/1 var(--font-display);
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -2329,11 +2262,11 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .story-fight-bark--ally {
     border-color: rgba(82, 190, 214, 0.55);
     background: linear-gradient(180deg, rgba(9, 22, 30, 0.95), rgba(5, 9, 13, 0.92));
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 22px rgba(82, 190, 214, 0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
 .story-fight-bark--ally .story-fight-bark-body strong {
-    color: #7dd3fc;
+    color: var(--sj-gold-bright);
 }
 
 /* Last-stand vignette — the boss crosses its final bark threshold. Purely
@@ -2385,11 +2318,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     margin: auto 0;
     padding: 26px 24px 22px;
     border: 1px solid rgba(232, 212, 150, 0.55);
-    border-radius: 14px;
-    background:
-        radial-gradient(circle at 50% 0%, rgba(232, 212, 150, 0.14), transparent 42%),
-        linear-gradient(180deg, rgba(14, 18, 30, 0.98), rgba(6, 9, 16, 0.98));
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     text-align: center;
 }
 
@@ -2409,7 +2337,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
 .story-fight-complete-boss {
     margin: 0 0 12px;
-    color: #fca5a5;
+    color: #df9782;
     font: italic 600 13px/1.4 "Source Sans 3", sans-serif;
 }
 
@@ -2417,7 +2345,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     display: grid;
     gap: 6px;
     margin: 0 0 16px;
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
     font: 600 14px/1.4 "Source Sans 3", sans-serif;
 }
 
@@ -2430,9 +2358,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     min-height: 44px;
     padding: 10px 34px;
     border: 1px solid rgba(232, 212, 150, 0.6);
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(52, 42, 20, 0.9), rgba(28, 22, 10, 0.94));
-    color: #f5ead0;
     font: 800 14px/1 var(--font-display);
     letter-spacing: 0.06em;
     cursor: pointer;
@@ -2545,7 +2470,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
    the command deck. */
 .arena-fullscreen.pvp-battle-layout .combat-jutsu-button.selected-action {
     border-color: rgba(96, 165, 250, 0.95) !important;
-    background: linear-gradient(180deg, rgba(20, 42, 74, 0.96), rgba(6, 14, 30, 0.98)) !important;
+    background: var(--sj-surface-high) !important;
     box-shadow:
         inset 0 0 0 1px rgba(147, 197, 253, 0.55),
         0 0 18px rgba(78, 168, 255, 0.5) !important;
@@ -2555,7 +2480,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .combat-jutsu-button:not(:disabled):hover {
         border-color: var(--hud3-gold-soft) !important;
         box-shadow:
-            inset 0 0 0 1px rgba(227, 199, 126, 0.4),
             0 8px 20px rgba(0, 0, 0, 0.55) !important;
     }
 }
@@ -2590,7 +2514,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .arena-fullscreen.pvp-battle-layout .combat-jutsu-card-wrap .combat-jutsu-cd-badge {
     min-width: 35px !important;
     border: 2px solid #fff2c3 !important;
-    background: #b91c1c !important;
+    background: var(--red-700) !important;
     color: #fff !important;
     font: 900 12px/1 "Source Sans 3", sans-serif !important;
 }
@@ -2662,18 +2586,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud {
         gap: 0 !important;
         padding: 18px 18px 14px !important;
-        background:
-            radial-gradient(120% 60% at 50% 0%, rgba(88, 169, 245, 0.09), transparent 62%),
-            linear-gradient(180deg, rgba(10, 17, 29, 0.97), rgba(3, 6, 13, 0.985)) !important;
-        border-color: var(--hud3-gold-dim) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child,
     html[data-vp="xl"] .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child,
     html[data-vp="lg"] .arena-fullscreen.pvp-battle-layout .combat-layout > .combat-side-hud:last-child {
         background:
-            radial-gradient(120% 60% at 50% 0%, rgba(232, 86, 74, 0.1), transparent 62%),
-            linear-gradient(180deg, rgba(10, 17, 29, 0.97), rgba(3, 6, 13, 0.985)) !important;
+            var(--sj-surface) !important;
         border-color: var(--hud3-gold-dim) !important;
     }
 
@@ -2705,7 +2624,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         font: 700 17px/1.15 var(--font-display) !important;
         letter-spacing: 0.045em !important;
         color: var(--hud3-gold) !important;
-        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
         overflow: hidden;
         text-overflow: ellipsis;
     }
@@ -2715,7 +2633,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         font: 500 9.5px/1.2 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.16em !important;
         text-transform: uppercase;
-        color: rgba(196, 162, 90, 0.66) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-hud-turn-badge {
@@ -2824,7 +2741,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     }
 
     .arena-fullscreen.pvp-battle-layout .resource-line--shield .resource-label::before {
-        color: #a78bfa;
+        color: var(--sj-gold-bright);
         -webkit-mask-image: var(--hud3-i-shield);
         mask-image: var(--hud3-i-shield);
     }
@@ -2846,7 +2763,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
        which made the two rows indistinguishable at a glance). */
     .arena-fullscreen.pvp-battle-layout .combat-side-hud .stamina-bar > span {
         background: linear-gradient(90deg, #b8862f, #f0c862) !important;
-        box-shadow: 0 0 6px rgba(240, 200, 98, 0.45) !important;
+        box-shadow: none !important;
     }
 
     /* ---- Round meta ---- */
@@ -2870,9 +2787,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         padding: 9px 10px !important;
         border: 1px solid var(--hud3-gold-faint) !important;
         border-top: 1px solid var(--hud3-gold-faint) !important;
-        border-radius: 6px !important;
-        background: var(--hud3-sunken) !important;
-        box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.45);
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-effect-panel h4 {
@@ -2907,9 +2821,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel {
         gap: 26px;
         padding: 8px 30px 18px !important;
-        background:
-            linear-gradient(180deg, rgba(9, 15, 26, 0.94), rgba(3, 7, 14, 0.96)) !important;
-        border-color: var(--hud3-gold-dim) !important;
         overflow: visible;
     }
 
@@ -2929,12 +2840,10 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel .hud-bar > span {
         border-radius: 999px;
         background: linear-gradient(180deg, #7ec2ff, #2f74d0) !important;
-        box-shadow: 0 0 10px rgba(78, 168, 255, 0.55);
     }
 
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel .enemy-ap-display-bar > span {
         background: linear-gradient(180deg, #ff8a7e, #c8352a) !important;
-        box-shadow: 0 0 10px rgba(232, 86, 74, 0.55);
     }
 
     .arena-fullscreen.pvp-battle-layout .dual-ap-panel small {
@@ -2963,16 +2872,12 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         background:
             radial-gradient(circle at 50% 34%, rgba(227, 199, 126, 0.2), rgba(2, 5, 11, 0.94) 66%) !important;
         box-shadow:
-            0 0 0 4px rgba(2, 5, 11, 0.95),
-            0 0 0 5px var(--hud3-gold-dim),
-            0 0 26px rgba(227, 199, 126, 0.3),
-            inset 0 0 20px rgba(0, 0, 0, 0.7) !important;
+            none !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .round-timer-display .round-timer-num {
         font: 800 28px/1 var(--font-display) !important;
         color: #fdf6e4 !important;
-        text-shadow: 0 2px 12px rgba(227, 199, 126, 0.5);
         font-variant-numeric: tabular-nums;
     }
 
@@ -2987,10 +2892,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .round-timer-display.round-timer-urgent .round-timer-ring {
         border-color: #ff8a7e !important;
         box-shadow:
-            0 0 0 4px rgba(2, 5, 11, 0.95),
-            0 0 0 5px rgba(232, 86, 74, 0.6),
-            0 0 26px rgba(232, 86, 74, 0.45),
-            inset 0 0 20px rgba(0, 0, 0, 0.7) !important;
+            none !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .round-timer-display.round-timer-urgent .round-timer-num {
@@ -3006,9 +2908,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         gap: 8px;
         margin-top: -4px !important;
         padding: 5px 22px !important;
-        border-color: var(--hud3-gold-faint) !important;
-        background: rgba(4, 8, 14, 0.96) !important;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     }
 
     .arena-fullscreen.pvp-battle-layout .twp-strip-biome {
@@ -3045,7 +2944,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
         gap: 9px !important;
         padding: 9px 14px !important;
-        background: linear-gradient(180deg, rgba(9, 15, 26, 0.94), rgba(3, 7, 14, 0.96)) !important;
+        background: var(--sj-surface) !important;
         border-color: var(--hud3-gold-dim) !important;
     }
 
@@ -3065,7 +2964,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         text-align: center !important;
         border: 1px solid var(--hud3-gold-faint) !important;
         border-radius: 7px !important;
-        background: linear-gradient(180deg, rgba(20, 29, 46, 0.94), rgba(7, 12, 22, 0.96)) !important;
+        background: var(--sj-surface-high) !important;
         color: var(--hud3-text) !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
         transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -3132,13 +3031,13 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     @media (hover: hover) {
         .arena-fullscreen.pvp-battle-layout .shinobi-command-bar button:not(:disabled):hover {
             border-color: var(--hud3-gold-soft) !important;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 14px rgba(227, 199, 126, 0.22) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
         }
     }
 
     .arena-fullscreen.pvp-battle-layout .shinobi-command-bar button.selected-action {
         border-color: rgba(96, 165, 250, 0.95) !important;
-        background: linear-gradient(180deg, rgba(23, 48, 84, 0.96), rgba(7, 16, 32, 0.97)) !important;
+        background: var(--sj-surface-high) !important;
         box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.5), 0 0 16px rgba(78, 168, 255, 0.42) !important;
     }
 
@@ -3163,7 +3062,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         height: 100% !important;
         min-height: 0 !important;
         padding: 6px 12px !important;
-        background: linear-gradient(180deg, rgba(9, 15, 26, 0.9), rgba(3, 7, 14, 0.94)) !important;
+        background: var(--sj-surface) !important;
         border: 1px solid var(--hud3-gold-dim) !important;
         border-radius: 8px !important;
     }
@@ -3197,9 +3096,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     .arena-fullscreen.pvp-battle-layout .combat-text-log {
         max-height: none !important;
         padding: 8px 200px 8px 12px !important;
-        background: linear-gradient(180deg, rgba(9, 15, 26, 0.9), rgba(3, 7, 14, 0.94)) !important;
         border: 1px solid var(--hud3-gold-dim) !important;
-        border-radius: 8px !important;
     }
 
     /* ---- Whose-turn banner ---- */
@@ -3235,12 +3132,12 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 
     .arena-fullscreen.pvp-battle-layout .combat-turn-banner.ctb-player .ctb-name {
         color: #7ec2ff;
-        text-shadow: 0 0 14px rgba(78, 168, 255, 0.5);
+        text-shadow: none;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-turn-banner.ctb-enemy .ctb-name {
         color: #ff9a90;
-        text-shadow: 0 0 14px rgba(232, 86, 74, 0.5);
+        text-shadow: none;
     }
 }
 
@@ -3469,7 +3366,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     max-width: 1100px;
     margin: 0 auto;
     padding: 18px 16px 48px;
-    color: #e9eef6;
 }
 
 .bls-header {
@@ -3486,9 +3382,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     min-height: 40px;
     padding: 8px 16px;
     border: 1px solid rgba(196, 162, 90, 0.45);
-    border-radius: 7px;
-    background: rgba(4, 8, 14, 0.9);
-    color: #e3c77e;
     font: 700 12px/1 var(--font-display);
     letter-spacing: 0.1em;
     cursor: pointer;
@@ -3529,7 +3422,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     color: rgba(203, 213, 225, 0.8);
 }
 
-.bls-error { color: #f5b1a8; }
+.bls-error { color: #f3ae99; }
 
 .bls-retry,
 .bh-retry {
@@ -3549,7 +3442,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     padding: 12px;
     border: 1px solid rgba(196, 162, 90, 0.28);
     border-radius: 9px;
-    background: linear-gradient(180deg, rgba(9, 15, 26, 0.92), rgba(3, 7, 14, 0.95));
+    background: var(--sj-surface-low);
 }
 
 .bt-controls {
@@ -3603,7 +3496,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     min-height: 0;
     margin: 0;
     padding: 0;
-    accent-color: #7dd3fc;
+    accent-color: var(--sj-gold-bright);
     cursor: pointer;
 }
 
@@ -3648,7 +3541,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     padding: 8px 6px;
     border: 1px solid rgba(196, 162, 90, 0.3);
     border-radius: 9px;
-    background: linear-gradient(180deg, rgba(16, 24, 40, 0.95), rgba(5, 9, 18, 0.97));
+    background: var(--sj-surface-low);
     color: #e9eef6;
     cursor: pointer;
     text-align: center;
@@ -3663,8 +3556,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     outline: 2px solid rgba(227, 199, 126, 0.9);
     outline-offset: 1px;
 }
-
-.bt-node-terminal { box-shadow: 0 0 12px rgba(227, 199, 126, 0.4); }
 
 .bt-node-art {
     display: grid;
@@ -3682,11 +3573,11 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .bt-node-glyph { font-size: 22px; line-height: 1; }
 .bt-cat-jutsu { color: #9ecbff; }
 .bt-cat-weapon { color: #f0c862; }
-.bt-cat-item { color: #86efac; }
-.bt-cat-basic { color: #cbd5e1; }
-.bt-cat-movement { color: #a5b4fc; }
-.bt-cat-turn { color: #94a3b8; }
-.bt-cat-system { color: #d8b4fe; }
+.bt-cat-item { color: #a7c49c; }
+.bt-cat-basic { color: var(--sj-text-secondary); }
+.bt-cat-movement { color: var(--sj-gold-bright); }
+.bt-cat-turn { color: var(--sj-text-secondary); }
+.bt-cat-system { color: var(--sj-gold-bright); }
 
 .bt-node-label {
     display: -webkit-box;
@@ -3705,7 +3596,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     color: rgba(148, 163, 184, 0.8);
 }
 
-.bt-empty { padding: 18px; color: rgba(148, 163, 184, 0.75); }
+.bt-empty { padding: 18px; color: #f4efe4; }
 
 /* ── Selected action details ─────────────────────────────────────────────── */
 .battle-action-details {
@@ -3717,7 +3608,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 }
 
 .bad-empty {
-    color: rgba(148, 163, 184, 0.75);
+    color: #f4efe4;
     text-align: center;
 }
 
@@ -3837,7 +3728,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     overflow: hidden;
     border: 1px solid rgba(196, 162, 90, 0.2);
     border-radius: 8px;
-    background: linear-gradient(180deg, rgba(12, 20, 33, 0.96), rgba(5, 10, 19, 0.98));
+    background: var(--sj-surface);
 }
 .battle-log-screen .durable-round-log .timeline-round-header {
     min-height: 36px;
@@ -3873,15 +3764,15 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
     color: #e8edf5;
     font: 600 13px/1.5 "Source Sans 3", system-ui, sans-serif;
 }
-.battle-log-screen .durable-round-log .battle-log-heal { color: #86efac; font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-damage { color: #fca5a5; font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-dmgmod { color: #93c5fd; font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-shield { color: #7dd3fc; font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-heal { color: #a7c49c; font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-damage { color: #df9782; font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-dmgmod { color: var(--sj-gold-bright); font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-shield { color: var(--sj-gold-bright); font-weight: 600; }
 .battle-log-screen .durable-round-log .battle-log-control { color: var(--sj-gold-bright); font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-prevent { color: #5eead4; font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-tempo { color: #c4b5fd; font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-prevent { color: var(--sj-gold-bright); font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-tempo { color: var(--sj-gold-bright); font-weight: 600; }
 .battle-log-screen .durable-round-log .battle-log-system { color: #e8d496; font-weight: 600; }
-.battle-log-screen .durable-round-log .battle-log-effect { color: #d8b4fe; font-weight: 600; }
+.battle-log-screen .durable-round-log .battle-log-effect { color: var(--sj-gold-bright); font-weight: 600; }
 .battle-log-screen .durable-round-log :is(.battle-log-line, .bl-head-text) .bl-num {
     color: #fff4ce;
     font-weight: 800;
@@ -3922,7 +3813,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 }
 
 .bh-state { padding: 14px; color: rgba(203, 213, 225, 0.8); }
-.bh-error { color: #f5b1a8; }
+.bh-error { color: #f3ae99; }
 
 @media (max-width: 1023px) {
     .battle-log-screen { padding: 12px 10px 40px; }
@@ -3997,7 +3888,7 @@ html body > .combat-instance.screen-battleTowerFight .tower-action-guidance {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    color: #7dd3fc;
+    color: var(--sj-gold-bright);
     font-size: 0.78rem;
     font-weight: 600;
     line-height: 30px;
@@ -4025,18 +3916,18 @@ html body > .combat-instance.screen-battleTowerFight .tower-action-guidance.is-e
 }
 
 .tower-settlement-status strong {
-    color: var(--gold-300, #fde68a);
+    color: var(--gold-300, var(--sj-text-primary));
 }
 
 .tower-settlement-status--error {
     padding: 10px;
     border: 1px solid color-mix(in srgb, var(--red-400) 55%, transparent);
-    border-radius: 8px;
-    background: rgba(69, 10, 10, 0.42);
+    border-radius: 0;
+    background: #331c17;
 }
 
 .tower-settlement-status--error strong {
-    color: var(--red-300, #fca5a5);
+    color: var(--red-300, #df9782);
 }
 
 .tower-settlement-status button {
@@ -4065,10 +3956,10 @@ html body > .combat-instance.screen-battleTowerFight .tower-action-guidance.is-e
     inset: 0;
     display: grid;
     place-items: center;
-    color: #cffafe;
+    color: var(--sj-text-primary);
     font: 900 8px/1 system-ui, sans-serif;
     letter-spacing: 0.04em;
-    text-shadow: 0 1px 3px #020617;
+    text-shadow: 0 1px 3px var(--sj-border-soft);
     pointer-events: none;
 }
 
@@ -4494,7 +4385,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log {
     scrollbar-gutter: stable;
     scrollbar-color: rgba(148, 163, 184, 0.52) rgba(2, 6, 23, 0.45);
     scrollbar-width: thin;
-    background: #060b15 !important;
+    background: var(--sj-void) !important;
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log > .combat-log-header {
@@ -4586,7 +4477,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .com
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .combat-log-expand:focus-visible,
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .timeline-round-toggle:focus-visible {
-    outline: 2px solid #7dd3fc !important;
+    outline: 2px solid #b8975a !important;
     outline-offset: -3px;
 }
 
@@ -4611,30 +4502,30 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .pla
     gap: 5px;
     min-height: 100%;
     padding: 6px !important;
-    background: linear-gradient(180deg, rgba(8, 14, 26, 0.5), rgba(3, 7, 15, 0.72));
+    background: var(--sj-surface);
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .plain-combat-log-round {
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.14) !important;
-    border-left: 2px solid rgba(148, 163, 184, 0.3) !important;
-    border-radius: 6px !important;
-    background: rgba(8, 14, 26, 0.72) !important;
+    border: 1px solid #574934 !important;
+    border-left: 2px solid #75603b !important;
+    border-radius: 0 !important;
+    background: #171514 !important;
     box-shadow: none;
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .plain-combat-log-round.is-latest {
     border-color: rgba(196, 162, 90, 0.24) !important;
     border-left-color: rgba(232, 212, 150, 0.82) !important;
-    background: rgba(10, 17, 30, 0.88) !important;
+    background: #211e1b !important;
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .timeline-round-toggle {
     min-height: 38px;
     padding: 6px 10px !important;
-    background: rgba(15, 23, 42, 0.46) !important;
+    background: #27221d !important;
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .plain-combat-round-label {
@@ -4644,10 +4535,10 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .pla
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .plain-combat-current-round {
     padding: 3px 6px;
-    border: 1px solid rgba(74, 222, 128, 0.24);
-    border-radius: 999px;
-    background: rgba(34, 197, 94, 0.08);
-    color: #86efac;
+    border: 1px solid #a94a39;
+    border-radius: 0;
+    background: #6b271e;
+    color: #f4efe4;
     font: 800 8px/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.1em;
 }
@@ -4656,7 +4547,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .tim
     padding: 0;
     border: 0;
     background: transparent;
-    color: rgba(203, 213, 225, 0.8);
+    color: #cfc9c0;
     opacity: 1;
     font: 700 8px/1 "Source Sans 3", system-ui, sans-serif;
     letter-spacing: 0.05em;
@@ -4699,7 +4590,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log .tim
     gap: 5px;
     margin: 0 !important;
     padding: 0 !important;
-    color: #f1f5f9 !important;
+    color: var(--sj-text-primary) !important;
     font: 650 clamp(13px, 0.88cqw, 15px) / 1.35 "Source Sans 3", system-ui, sans-serif !important;
     overflow-wrap: anywhere;
 }
@@ -4764,7 +4655,6 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-log-modal-backdrop {
     z-index: 1199;
     inset: 0;
     background: rgba(1, 4, 12, 0.82);
-    backdrop-filter: blur(4px);
 }
 
 html body > .arena-fullscreen.shinobi-combat-shell .plain-combat-battle-log > .plain-combat-log-empty {
@@ -5109,7 +4999,7 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-name {
     letter-spacing: 0.015em !important;
     text-align: center !important;
     white-space: normal !important;
-    background: linear-gradient(180deg, transparent, rgba(3, 6, 12, 0.9) 58%) !important;
+    background: var(--sj-surface) !important;
     overflow-wrap: anywhere !important;
 }
 
@@ -5307,7 +5197,6 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
         justify-content: space-between !important;
         height: 100% !important;
         padding: 0 12px !important;
-        background: transparent !important;
         border: 0 !important;
     }
 
@@ -5345,9 +5234,7 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
         grid-area: tabs !important;
         gap: 4px !important;
         padding: 3px !important;
-        background: rgba(3, 7, 14, 0.88) !important;
         border: 1px solid rgba(196, 162, 90, 0.36) !important;
-        border-radius: 8px !important;
     }
 
     #combat .battle-tab {
@@ -5356,7 +5243,7 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
     }
 
     #combat .battle-tab-active {
-        background: linear-gradient(180deg, rgba(37, 49, 75, 0.96), rgba(10, 16, 32, 0.98)) !important;
+        background: var(--sj-surface-high) !important;
         color: #f5ead0 !important;
     }
 
@@ -5860,7 +5747,9 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
         min-height: 36px !important;
         max-height: 36px !important;
         margin: 0 !important;
-        border-radius: 9px !important;
+        border-radius: 0 !important;
+        background: var(--sj-surface-low) !important;
+        box-shadow: none !important;
         font-size: 18px !important;
     }
 
@@ -5913,7 +5802,6 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
         margin: 0 !important;
         padding: 5px 2px !important;
         overflow: hidden !important;
-        border-radius: 999px 999px 10px 10px !important;
     }
 
     #combat .dual-ap-panel > div:first-child,
@@ -6018,8 +5906,6 @@ html[data-vp] body > .arena-fullscreen.shinobi-combat-shell .battle-tab-badge {
         box-sizing: border-box !important;
         padding: 0 8px !important;
         border: 1px solid rgba(196, 162, 90, 0.26) !important;
-        border-radius: 7px !important;
-        background: rgba(3, 7, 14, 0.72) !important;
         overflow: hidden !important;
     }
 }
@@ -6204,10 +6090,6 @@ body:has(> .combat-instance) > .screen-hint-banner > .screen-hint-battle-trigger
     padding: 7px 11px;
     overflow: hidden;
     border: 1px solid rgba(103, 232, 249, 0.72);
-    border-radius: 9px;
-    background: linear-gradient(180deg, rgba(14, 35, 53, 0.97), rgba(4, 14, 27, 0.98));
-    color: #e0f2fe;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(224, 242, 254, 0.08);
     font: 700 12px/1.15 var(--font-display);
     letter-spacing: 0.035em;
     text-overflow: ellipsis;
@@ -6231,15 +6113,15 @@ body:has(> .combat-instance):has(> .screen-hint-banner) #combat .combat-layout >
 }
 
 body:has(> .combat-instance) > .screen-hint-banner > .screen-hint-battle-trigger:focus-visible {
-    border-color: #a5f3fc;
+    border-color: #b8975a;
     background: linear-gradient(180deg, rgba(18, 54, 76, 0.99), rgba(5, 21, 38, 0.99));
     box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2), 0 10px 26px rgba(0, 0, 0, 0.58);
 }
 @media (hover: hover) {
     body:has(> .combat-instance) > .screen-hint-banner > .screen-hint-battle-trigger:hover {
-        border-color: #a5f3fc;
+        border-color: #b8975a;
         background: linear-gradient(180deg, rgba(18, 54, 76, 0.99), rgba(5, 21, 38, 0.99));
-        box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2), 0 10px 26px rgba(0, 0, 0, 0.58);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
     }
 }
 
@@ -6272,7 +6154,7 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
 
 .screen-hint-dialog-copy {
     margin: 0 0 18px;
-    color: var(--sj-text-primary, #e2e8f0);
+    color: var(--sj-text-primary, var(--sj-text-secondary));
     font-size: 15px;
     line-height: 1.6;
 }
@@ -6316,12 +6198,9 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         padding: 8px !important;
         overflow: hidden !important;
         background:
-            linear-gradient(180deg, rgba(2, 7, 14, 0.52), rgba(1, 4, 9, 0.82)),
-            radial-gradient(circle at 50% 22%, rgba(174, 113, 28, 0.16), transparent 42%) !important;
+            var(--sj-surface-high) !important;
         border: 1px solid rgba(205, 153, 54, 0.72) !important;
         box-shadow:
-            inset 0 0 0 2px rgba(0, 0, 0, 0.74),
-            inset 0 0 42px rgba(3, 8, 17, 0.72),
             0 16px 46px rgba(0, 0, 0, 0.62) !important;
     }
 
@@ -6348,17 +6227,11 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         padding: 12px !important;
         overflow: hidden auto !important;
         border: 1px solid rgba(205, 153, 54, 0.62) !important;
-        border-radius: 8px !important;
-        background:
-            linear-gradient(180deg, rgba(6, 17, 30, 0.98), rgba(2, 8, 16, 0.98)),
-            radial-gradient(circle at 50% 18%, rgba(47, 106, 148, 0.15), transparent 42%) !important;
-        box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.72) !important;
     }
 
     #combat .combat-layout > .combat-side-hud:last-child {
         background:
-            linear-gradient(180deg, rgba(22, 11, 18, 0.98), rgba(6, 7, 13, 0.98)),
-            radial-gradient(circle at 50% 18%, rgba(166, 51, 51, 0.13), transparent 42%) !important;
+            var(--sj-surface) !important;
     }
 
     #combat .combat-side-hud .combat-avatar {
@@ -6394,8 +6267,6 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         padding: 0 12px !important;
         overflow: hidden !important;
         border: 1px solid rgba(205, 153, 54, 0.42) !important;
-        border-radius: 8px !important;
-        background: linear-gradient(180deg, rgba(5, 13, 24, 0.96), rgba(1, 6, 13, 0.98)) !important;
     }
 
     #combat .arena-title-panel h2,
@@ -6460,8 +6331,6 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         padding: 5px 18px !important;
         overflow: hidden !important;
         border: 1px solid rgba(205, 153, 54, 0.56) !important;
-        border-radius: 8px !important;
-        background: rgba(2, 8, 16, 0.94) !important;
     }
 
     #combat .twp-strip {
@@ -6470,7 +6339,6 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         height: 22px !important;
         margin: 0 !important;
         padding: 1px 10px !important;
-        border-radius: 6px !important;
     }
 
     #combat .combat-board-stage,
@@ -6734,8 +6602,6 @@ body:has(.plain-combat-battle-log.is-expanded) > .screen-hint-banner {
         padding: 0 8px 8px !important;
         overflow: hidden auto !important;
         border: 1px solid rgba(205, 153, 54, 0.58) !important;
-        border-radius: 8px !important;
-        background: rgba(2, 8, 16, 0.96) !important;
     }
 
     #combat .combat-mode-panel,
@@ -6997,25 +6863,25 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help > .combat-
     height: 23px;
     border: 1px solid rgba(232, 212, 150, 0.72);
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, rgba(50, 67, 91, 0.98), rgba(3, 7, 14, 0.96));
+    background: var(--sj-surface);
     color: #fff3c4;
     font: 900 13px/1 "Source Sans 3", system-ui, sans-serif;
-    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(2, 6, 23, 0.72);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.72);
     transition: border-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
 }
 
 #combat .combat-jutsu-help:focus-visible > .combat-help-glyph,
 html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:focus-visible > .combat-help-glyph {
-    border-color: #fde68a;
+    border-color: #b8975a;
     color: #fffbea;
     box-shadow: 0 0 0 3px rgba(230, 196, 119, 0.2), 0 3px 9px rgba(0, 0, 0, 0.78);
 }
 @media (hover: hover) {
     #combat .combat-jutsu-help:hover > .combat-help-glyph,
     html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:hover > .combat-help-glyph {
-        border-color: #fde68a;
+        border-color: #b8975a;
         color: #fffbea;
-        box-shadow: 0 0 0 3px rgba(230, 196, 119, 0.2), 0 3px 9px rgba(0, 0, 0, 0.78);
+        box-shadow: 0 3px 9px rgba(0, 0, 0, 0.78);
     }
 }
 
@@ -7150,8 +7016,6 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:focus-visi
         overflow: hidden auto !important;
         overscroll-behavior: contain;
         border: 1px solid rgba(205, 153, 54, 0.5) !important;
-        border-radius: 8px !important;
-        background: rgba(2, 8, 16, 0.94) !important;
     }
 
     /* Solo keeps its reserved notice track (notice 2 / terrain 3 / board 4 /
@@ -7490,7 +7354,6 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:focus-visi
         margin: 0 !important;
         padding: 0 !important;
         border: 0 !important;
-        background: none !important;
     }
 
     /* The button keeps its 44px hit area, but the painted pill is 30px: the
@@ -7521,7 +7384,7 @@ html body > .arena-fullscreen.shinobi-combat-shell .combat-jutsu-help:focus-visi
 
     #combat .battle-tab-active::before {
         border-color: var(--bsv2-gold-soft, rgba(196, 162, 90, 0.7)) !important;
-        background: linear-gradient(180deg, #1a2238 0%, #0a1020 100%) !important;
+        background: transparent !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 4px rgba(0, 0, 0, 0.5) !important;
     }
 

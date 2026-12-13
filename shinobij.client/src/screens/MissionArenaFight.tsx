@@ -124,7 +124,7 @@ import type { SoloPveTerminalReason } from '../../../shared/solo-pve-terminal';
 import { EncounterDifficultyBadge } from '../components/EncounterDifficultyBadge';
 import { captureSoloBattleDebug, downloadSoloBattleDebug } from '../lib/solo-battle-debug';
 import type { HollowGateHoundKind } from "../../../shared/hollow-gate-contract";
-import { legacyJutsuArt } from "../lib/legacy-jutsu-id";
+import { jutsuArtSrc } from "../lib/jutsu-art";
 
 // ─── Solo Arena Fight (missions + story bosses) ───────────────────────────────
 // Renders any server-authoritative solo 1v1 session using
@@ -1291,7 +1291,7 @@ export function MissionArenaFight({
     // sprite, aura and phase replace the old ones (ahead of any authored override).
     const bossFormReveal = useBossFormReveal(session.sessionId, bossFormViewFor(session.bossForms, session.round, enemy?.hp));
     const bossForm = bossFormReveal.shown;
-    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "EN");
+    const enemyAvatar = mirrorTrial ? playerAvatar : bossForm?.portrait || (encounter && ordinaryPvePortrait(encounter)) || enemyAvatarOverride || sealedEnemyAvatar || sharedImages?.[`ai:${enemyVisual}`] || sharedImages?.[`ai:${canonicalBeastPortraitId(enemyVisual)}`] || beastPortrait(enemyVisual) || (enemyVisual === "builtin-ai-academy-sparring" ? academySparringPartnerImg : enemy?.name?.slice(0, 2).toUpperCase() || "");
     const enemyName = enemy?.name ?? "Enemy";
     const enemyIdentity = { name: enemyName, archetype: encounter?.archetype, portrait: enemyAvatar };
     const enemyFighterSprite = bundledFighterSprite(enemy?.character, enemyAvatar);
@@ -1320,7 +1320,8 @@ export function MissionArenaFight({
         }
         return map;
     }, [savedBloodlines, creatorJutsus, character]);
-    const jutsuArt = (j: JutsuLike) => jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`] || legacyJutsuArt(String(j.id ?? ""));
+    const jutsuArt = (j: JutsuLike) => jutsuArtSrc(String(j.id ?? ""),
+        jutsuCatalogById[String(j.id ?? "")]?.image || (typeof j.image === "string" && j.image) || sharedImages?.[`jutsu:${j.id}`]);
     // Same story as jutsu: the sealed pvpItems carry combat fields, not art, so
     // weapon/consumable thumbnails resolve from the player's own item catalog by id.
     const itemArtById = useMemo(() => {
@@ -1481,7 +1482,7 @@ export function MissionArenaFight({
                 {/* Player dossier */}
                 <CombatSideHud
                     name={me}
-                    avatar={playerAvatar}
+                    avatar={isImageAvatar(playerAvatar) ? playerAvatar : playerFallback}
                     hp={myActor?.hp ?? character.maxHp}
                     maxHp={myActor?.maxHp ?? character.maxHp}
                     chakra={myActor?.chakra ?? character.chakra}
@@ -2040,7 +2041,7 @@ export function MissionArenaFight({
                 {/* Enemy dossier */}
                 <CombatSideHud
                     name={enemyName}
-                    avatar={enemyAvatar}
+                    avatar={isImageAvatar(enemyAvatar) ? enemyAvatar : enemyFallback}
                     className={bossFormAuraClass(bossForm)}
                     unlimitedHealth={enemy?.unlimitedHealth}
                     hp={enemy?.hp ?? 0}

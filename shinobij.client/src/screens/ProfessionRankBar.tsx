@@ -12,9 +12,9 @@ const LABELS: Record<Profession, string> = {
 };
 
 const ACCENTS: Record<Profession, string> = {
-    healer: "#22d3ee",
-    vanguard: "#f97316",
-    petTamer: "#84cc16",
+    healer: "var(--sj-spirit-bright)",
+    vanguard: "var(--sj-warning)",
+    petTamer: "var(--green-300)",
 };
 
 const ICONS: Record<Profession, GameArtIconKind> = {
@@ -79,7 +79,7 @@ export function ProfessionRankBar({
     }
 
     return (
-        <section className="summary-box profession-rank-card" aria-label={`${label} profession progress`} style={{ background: `linear-gradient(180deg, ${accent}15, rgba(8,10,22,0.4))`, border: `1px solid ${accent}55`, "--profession-accent": accent } as CSSProperties}>
+        <section className="summary-box profession-rank-card" aria-label={`${label} profession progress`} style={{ background: "var(--sj-surface-high)", border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`, "--profession-accent": accent } as CSSProperties}>
             <div className="profession-rank-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
                 <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: accent, fontSize: "1.05rem" }}><GameArtIcon kind={icon} size={20} /> {label}</strong>
                 <span className="hint">

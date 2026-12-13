@@ -65,7 +65,7 @@
     padding: 10px 14px;
     border: 1px solid #b19662;
     border-radius: 10px;
-    background: #181d26;
+    background: var(--sj-surface);
     color: #eee6d9;
     box-sizing: border-box;
 }

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { type Character } from "../App";
 import { villages } from "../data/sectors";
 import { GameIcon } from "../components/icons/GameIcon";
+import type { GameArtIconKind } from "../components/GameArtIcon";
 import { IphoneInstallGuide } from "../components/IphoneInstallGuide";
 import { GameplayGallery } from "./start/GameplayGallery";
 import { InkLettering } from "../components/InkLettering";
@@ -255,6 +256,13 @@ export function StartScreen({ onCreate, onLogin, onAdmin, onContinueAs, initialN
     );
 }
 
+const companionTraits = [
+    ["worldMap", "Expeditions"],
+    ["training", "Training"],
+    ["petTamer", "Pet arena"],
+    ["crown", "Ranked ladder"],
+] as const satisfies ReadonlyArray<readonly [GameArtIconKind, string]>;
+
 function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboard, registrationOpen, registrationMessage }: {
     onOpenCreate: () => void;
     onOpenLogin: () => void;
@@ -368,7 +376,19 @@ function LandingMain({ onOpenCreate, onOpenLogin, onOpenGuides, onOpenLeaderboar
             <section className="landing-clan landing-clan--reverse" id="landing-companions" aria-labelledby="landing-companion-title" tabIndex={-1}>
                 <div className="landing-clan-inner">
                     <div className="landing-companion-art" data-landing-reveal><LandingImage src="/landing/companion-ink.webp" alt="Ink painting: a kneeling shinobi ties a message to a fox companion's collar" loading="lazy" width="800" height="1200" /></div>
-                    <div className="landing-clan-copy" data-landing-reveal><h2 id="landing-companion-title" className="landing-section-title"><InkLettering text="Raise a pet companion" /></h2><p>Train your pet, send it on expeditions, and battle other players' pets in the arena.</p><div className="landing-companion-traits"><span><GameIcon name="map" />Expeditions</span><span><GameIcon name="paw" />Training</span><span><GameIcon name="sword" />Pet arena</span><span><GameIcon name="medal" />Ranked ladder</span></div><button type="button" className="landing-text-link" onClick={onOpenGuides}>Open the guides</button></div>
+                    <div className="landing-clan-copy" data-landing-reveal>
+                        <h2 id="landing-companion-title" className="landing-section-title"><InkLettering text="Raise a pet companion" /></h2>
+                        <p>Train your pet, send it on expeditions, and battle other players' pets in the arena.</p>
+                        <div className="landing-companion-traits">
+                            {companionTraits.map(([icon, label]) => (
+                                <span key={icon}>
+                                    <img src={`/ui/icon-96/${icon}.webp?v=20261212-ink`} alt="" width={28} height={28} loading="lazy" />
+                                    {label}
+                                </span>
+                            ))}
+                        </div>
+                        <button type="button" className="landing-text-link" onClick={onOpenGuides}>Open the guides</button>
+                    </div>
                 </div>
             </section>
 

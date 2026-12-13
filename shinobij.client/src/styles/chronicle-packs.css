@@ -13,9 +13,6 @@
   gap: 24px;
   padding: clamp(18px, 3vw, 30px);
   border: 1px solid #5d503b;
-  border-radius: 14px;
-  background: radial-gradient(circle at 80% 0%, rgba(203, 158, 81, .15), transparent 42%), linear-gradient(130deg, #121c28, #0a1119);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, .28);
 }
 
 .chronicle-pack-gallery__kicker,
@@ -28,7 +25,7 @@
 .chronicle-pack-gallery__intro h2 {
   margin: 8px 0 6px;
   color: #f5e4bf;
-  font: 800 clamp(1.5rem, 2.8vw, 2.3rem)/1.1 Georgia, serif;
+  font: 800 clamp(1.5rem, 2.8vw, 2.3rem)/1.1 var(--font-display);
 }
 
 .chronicle-pack-gallery__intro p,
@@ -68,7 +65,7 @@
 .chronicle-pack-gallery__section-head h3 {
   margin: 0 0 3px;
   color: #f1ddba;
-  font: 800 1.2rem/1.2 Georgia, serif;
+  font: 800 1.2rem/1.2 var(--font-display);
 }
 
 .chronicle-pack-gallery__section-head button {
@@ -134,7 +131,7 @@
 .chronicle-pack h3 {
   margin: 6px 0 4px;
   color: #f3e8d1;
-  font: 800 1.35rem/1.1 Georgia, serif;
+  font: 800 1.35rem/1.1 var(--font-display);
 }
 
 .chronicle-pack p { margin: 0; min-height: 2.7em; color: #aab9c8; font-size: .84rem; line-height: 1.35; }
@@ -179,8 +176,6 @@
   margin: 22px 0 0;
   border-left: 3px solid #b19562;
   padding: 10px 14px;
-  color: #a9b5c3;
-  background: rgba(18, 28, 39, .72);
   font-size: .8rem;
   line-height: 1.55;
 }

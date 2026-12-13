@@ -60,7 +60,7 @@ async function lobbyApi(name: string, action: string, extra: Record<string, unkn
 }
 
 const PANEL: React.CSSProperties = { background: "var(--slate-900)", border: "1px solid var(--slate-800)", borderRadius: 10, padding: "0.7rem 0.85rem" };
-const TEAM_COLOR: Record<Team, string> = { blue: "#3b82f6", red: "var(--danger)" };
+const TEAM_COLOR: Record<Team, string> = { blue: "var(--sj-gold-bright)", red: "var(--danger)" };
 
 export function ArenaCoopLobby({ character, sharedImages, onExit }: {
     character: Character; sharedImages: Record<string, string>; onExit: () => void;
@@ -143,7 +143,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                             Each player brings 2 pets; empty seats are filled by AI.
                         </p>
                         <div style={PANEL}>
-                            <button onClick={create} disabled={busy} style={{ background: "#0e7490", width: "100%" }}><GameArtIcon kind="arena" size={17} /> Create a lobby</button>
+                            <button onClick={create} disabled={busy} style={{ background: "var(--sj-surface-high)", width: "100%" }}><GameArtIcon kind="arena" size={17} /> Create a lobby</button>
                         </div>
                         <div style={{ ...PANEL, display: "flex", gap: "0.5rem", alignItems: "center" }}>
                             <input
@@ -151,7 +151,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                                 placeholder="CODE" maxLength={4}
                                 style={{ flex: 1, textTransform: "uppercase", letterSpacing: "0.2em", textAlign: "center", fontWeight: 700 }}
                             />
-                            <button onClick={join} disabled={busy} style={{ background: "#6d28d9" }}>Join</button>
+                            <button onClick={join} disabled={busy} style={{ background: "var(--sj-surface-high)" }}>Join</button>
                         </div>
                     </div>
                 )}
@@ -192,7 +192,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                             <div style={{ display: "flex", alignItems: "center", marginBottom: "0.35rem" }}>
                                 <strong style={{ fontSize: "0.85rem" }}>Your pets {mySeat?.ready ? "✓ locked in" : `(${picks.length}/2)`}</strong>
                                 <button onClick={lockIn} disabled={busy || picks.length !== 2 || availablePets.length < 2}
-                                    style={{ marginLeft: "auto", background: mySeat?.ready ? "var(--slate-700)" : "#16a34a" }}>
+                                    style={{ marginLeft: "auto", background: mySeat?.ready ? "var(--slate-700)" : "var(--sj-surface-high)" }}>
                                     {mySeat?.ready ? "Change picks" : "Lock in 2 pets"}
                                 </button>
                             </div>
@@ -205,7 +205,7 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                                         const img = petCardImage(pet, sharedImages);
                                         return (
                                             <button key={pet.id} className={petVisualVariantClass(pet)} onClick={() => togglePick(pet.id)}
-                                                style={{ padding: "0.25rem", background: sel ? "#0e7490" : "var(--slate-800)", border: sel ? "2px solid #22d3ee" : "2px solid transparent", borderRadius: 8, display: "grid", justifyItems: "center", gap: 2 }}>
+                                                style={{ padding: "0.25rem", background: sel ? "var(--sj-surface-high)" : "var(--slate-800)", border: sel ? "2px solid var(--sj-gold)" : "2px solid transparent", borderRadius: 8, display: "grid", justifyItems: "center", gap: 2 }}>
                                                 {img
                                                     ? <img src={img} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "contain" }} />
                                                     : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--slate-700)" }} />}
@@ -220,9 +220,9 @@ export function ArenaCoopLobby({ character, sharedImages, onExit }: {
                         {/* Actions */}
                         <div style={{ display: "flex", gap: "0.5rem" }}>
                             {iAmHost && (
-                                <button onClick={startMatch} disabled={busy} style={{ background: "#0e7490", flex: 1 }}>▶ Start match</button>
+                                <button onClick={startMatch} disabled={busy} style={{ background: "var(--sj-surface-high)", flex: 1 }}>▶ Start match</button>
                             )}
-                            <button onClick={leave} style={{ background: "#7f1d1d" }}>Leave lobby</button>
+                            <button onClick={leave} style={{ background: "var(--sj-seal)" }}>Leave lobby</button>
                         </div>
                         {!iAmHost && <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.75rem", textAlign: "center" }}>Waiting for the host to start…</p>}
                     </div>

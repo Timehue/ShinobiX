@@ -26,14 +26,13 @@
     padding: 5px 10px;
     border: 1px solid rgba(192, 132, 252, 0.42);
     border-radius: 7px;
-    color: #f5f3ff;
-    background: linear-gradient(100deg, rgba(37, 12, 68, 0.88), rgba(8, 5, 20, 0.72));
-    box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.1), 0 0 16px rgba(126, 34, 206, 0.12);
+    color: var(--sj-text-primary);
+    background: var(--sj-surface-low);
 }
 
 .hg-combat-directive strong {
     grid-row: 1 / span 2;
-    color: #e9d5ff;
+    color: var(--sj-text-primary);
     font: 900 11px/1.15 var(--font-display);
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -48,7 +47,7 @@
 }
 
 .hg-combat-directive small {
-    color: #c4b5fd;
+    color: var(--sj-gold-bright);
     font-size: 10px;
     line-height: 1.2;
 }
@@ -59,15 +58,13 @@
 .hg-combat-directive.hg-tone-hunt { border-color: rgba(216, 180, 254, 0.62); }
 .hg-combat-directive.hg-phase-3 {
     border-color: rgba(244, 114, 182, 0.78);
-    background: linear-gradient(100deg, rgba(76, 5, 84, 0.92), rgba(24, 3, 35, 0.82));
-    box-shadow: inset 0 0 24px rgba(236, 72, 153, 0.14), 0 0 22px rgba(192, 38, 211, 0.18);
+    background: var(--sj-surface-low);
 }
 
 .hollow-gate-combat {
     isolation: isolate;
     background-image:
-        radial-gradient(circle at 50% 45%, rgba(126, 34, 206, 0.18), transparent 48%),
-        linear-gradient(rgba(8, 3, 18, 0.18), rgba(3, 1, 9, 0.34));
+        none;
 }
 
 .hollow-gate-combat::after {
@@ -75,7 +72,7 @@
     z-index: 1;
     inset: 0;
     border: 1px solid rgba(192, 132, 252, 0.28);
-    box-shadow: inset 0 0 60px rgba(88, 28, 135, 0.18);
+    box-shadow: none;
     content: "";
     pointer-events: none;
 }
@@ -101,12 +98,10 @@
 
 .hg-hound-orb {
     overflow: visible !important;
-    border-color: #d8b4fe !important;
+    border-color: #b8975a !important;
     background: radial-gradient(circle, rgba(88, 28, 135, 0.92), rgba(30, 8, 55, 0.98)) !important;
     box-shadow:
-        0 0 13px rgba(216, 180, 254, 0.82),
-        0 0 28px rgba(168, 85, 247, 0.5),
-        inset 0 0 12px rgba(245, 208, 254, 0.24) !important;
+        none !important;
     animation: hg-hound-stalk 2.2s ease-in-out infinite;
 }
 
@@ -125,17 +120,13 @@
 .hg-hound-orb.hg-phase-2 {
     animation-duration: 1.55s;
     box-shadow:
-        0 0 16px rgba(232, 121, 249, 0.92),
-        0 0 36px rgba(126, 34, 206, 0.68),
-        inset 0 0 14px rgba(245, 208, 254, 0.3) !important;
+        none !important;
 }
 
 .hg-hound-orb.hg-phase-3 {
     animation: hg-hound-enrage 680ms ease-in-out infinite alternate;
     box-shadow:
-        0 0 18px rgba(244, 114, 182, 0.95),
-        0 0 42px rgba(192, 38, 211, 0.78),
-        inset 0 0 17px rgba(255, 228, 255, 0.36) !important;
+        none !important;
 }
 
 .hg-hound-orb.hg-phase-3 .hg-hound-spectral-aura {
@@ -203,7 +194,7 @@
     border: 1px solid rgba(167, 139, 250, 0.55);
     background: rgba(12, 8, 26, 0.94);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-    color: #ede9fe;
+    color: var(--sj-text-primary);
     font-size: 0.92rem;
     line-height: 1.35;
     text-align: center;

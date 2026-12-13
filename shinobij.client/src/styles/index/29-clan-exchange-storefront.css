@@ -3,791 +3,9 @@
    Live stock leads; locked rewards collapse into the progression shelf.
    ===================================================================== */
 
-/* Superseded verbose storefront pass; kept commented for visual archaeology.
-.clan-exchange {
-    --exchange-line: rgba(148, 163, 184, .2);
-    display: grid;
-    gap: 22px;
-}
-
-.clan-exchange-hero {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
-    align-items: end;
-    gap: 28px;
-    min-height: 330px;
-    padding: clamp(22px, 3vw, 38px);
-    overflow: hidden;
-    border: 1px solid rgba(223, 178, 82, .48);
-    border-radius: 16px;
-    background: #07111d;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 22px 55px rgba(0,0,0,.36);
-}
-
-.clan-exchange-hero::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background:
-        linear-gradient(90deg, rgba(4, 10, 18, .95) 0%, rgba(4, 10, 18, .82) 39%, rgba(4, 10, 18, .34) 70%, rgba(4, 10, 18, .18) 100%),
-        linear-gradient(0deg, rgba(3, 8, 15, .92) 0%, transparent 62%);
-    pointer-events: none;
-}
-
-.clan-exchange-hero-art {
-    position: absolute;
-    z-index: -2;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-    filter: saturate(.9) contrast(1.04);
-}
-
-.clan-exchange-hero-copy {
-    display: grid;
-    align-content: end;
-    gap: 18px;
-    min-width: 0;
-    max-width: 690px;
-}
-
-.clan-exchange .clan-exchange-identity {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 16px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-}
-
-.clan-exchange-identity h3 {
-    margin: 3px 0 7px;
-    color: #fff4d3;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(2rem, 4vw, 3.45rem);
-    line-height: .98;
-    letter-spacing: -.035em;
-    text-shadow: 0 3px 20px rgba(0,0,0,.7);
-}
-
-.clan-exchange-identity p {
-    max-width: 610px;
-    margin: 0;
-    color: #d4deea;
-    font-size: .95rem;
-    line-height: 1.55;
-    text-shadow: 0 2px 6px rgba(0,0,0,.8);
-}
-
-.clan-exchange-kicker {
-    color: #8fd8ff;
-    font-size: .7rem;
-    letter-spacing: .16em;
-}
-
-.clan-exchange-ledger {
-    display: grid;
-    gap: 13px;
-    padding: 18px;
-    border: 1px solid rgba(223, 178, 82, .38);
-    border-radius: 13px;
-    background: linear-gradient(160deg, rgba(7, 17, 30, .92), rgba(4, 12, 22, .82));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 16px 34px rgba(0,0,0,.28);
-    backdrop-filter: blur(12px);
-}
-
-.clan-exchange .clan-exchange-wallet,
-.clan-exchange .clan-exchange-level {
-    display: block;
-    padding: 0;
-    border: 0;
-    background: transparent;
-}
-
-.clan-exchange-wallet > span,
-.clan-exchange-next > span {
-    color: #91a5ba;
-    font-size: .68rem;
-    font-weight: 900;
-    letter-spacing: .11em;
-    text-transform: uppercase;
-}
-
-.clan-exchange-wallet > div {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
-    margin-top: 4px;
-}
-
-.clan-exchange-wallet strong {
-    display: block;
-    color: #ffd87a;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 2.65rem;
-    line-height: .95;
-    text-shadow: 0 0 24px rgba(223, 178, 82, .2);
-}
-
-.clan-exchange-wallet b {
-    color: #bdc9d6;
-    font-size: .74rem;
-    letter-spacing: .12em;
-}
-
-.clan-exchange-week,
-.clan-exchange-level {
-    display: grid !important;
-    gap: 6px;
-}
-
-.clan-exchange-week > span,
-.clan-exchange-level > span {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 0;
-    color: #d7e2ec;
-    font-size: .72rem;
-}
-
-.clan-exchange-week em,
-.clan-exchange-level em {
-    color: #91a5ba;
-    font-style: normal;
-    font-weight: 750;
-}
-
-.clan-exchange-week > div,
-.clan-exchange-level > div {
-    height: 6px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, .16);
-}
-
-.clan-exchange-week i,
-.clan-exchange-level i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #57b7d5, #e5bd68);
-    box-shadow: 0 0 12px rgba(87, 183, 213, .28);
-}
-
-.clan-exchange-next {
-    display: grid;
-    gap: 2px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(148, 163, 184, .16);
-}
-
-.clan-exchange-next strong {
-    color: #f5ecd9;
-    font-size: .82rem;
-}
-
-.clan-exchange-current,
-.clan-exchange-progression {
-    display: grid;
-    gap: 13px;
-}
-
-.clan-exchange .clan-exchange-section-head {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 18px;
-    padding: 0 3px;
-}
-
-.clan-exchange-section-head h4 {
-    margin-top: 3px;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.38rem;
-}
-
-.clan-exchange-section-head p {
-    margin: 5px 0 0;
-    color: #91a5ba;
-    font-size: .8rem;
-    line-height: 1.4;
-}
-
-.clan-exchange-section-stats {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
-}
-
-.clan-exchange-section-stats span,
-.clan-exchange-section-stats strong {
-    padding: 6px 9px;
-    border-radius: 999px;
-    font-size: .68rem;
-    font-weight: 900;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-}
-
-.clan-exchange-section-stats span {
-    color: #b9c8d7;
-    border: 1px solid rgba(148,163,184,.22);
-    background: rgba(15,23,42,.5);
-}
-
-.clan-exchange-section-stats strong {
-    color: #ccfbe0;
-    border: 1px solid rgba(52,211,153,.27);
-    background: rgba(6,78,59,.25);
-}
-
-.clan-exchange .clan-exchange-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(248px, 1fr));
-    gap: 12px;
-}
-
-.clan-exchange-current-grid {
-    align-items: stretch;
-}
-
-.clan-exchange .clan-exchange-card {
-    position: relative;
-    display: grid;
-    grid-template-rows: auto auto minmax(76px, 1fr) auto auto auto auto;
-    gap: 10px;
-    min-height: 420px;
-    padding: 12px;
-    overflow: hidden;
-    border: 1px solid var(--exchange-line);
-    border-radius: 13px;
-    background:
-        linear-gradient(155deg, rgba(15, 27, 43, .96), rgba(5, 12, 23, .98));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 12px 28px rgba(0,0,0,.18);
-    filter: none;
-    transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease;
-}
-
-.clan-exchange .clan-exchange-card::before {
-    border-top-width: 2px;
-    opacity: .9;
-}
-
-.clan-exchange-card.is-ready {
-    border-color: rgba(94, 219, 170, .38);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 15px 36px rgba(0,0,0,.25), 0 0 0 1px rgba(52,211,153,.05);
-}
-
-@media (hover: hover) {
-    .clan-exchange-card.is-ready:hover {
-        transform: translateY(-3px);
-        border-color: rgba(94, 219, 170, .62);
-        box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 20px 42px rgba(0,0,0,.32), 0 0 22px rgba(52,211,153,.08);
-    }
-}
-
-.clan-exchange-card-top strong {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: #d6e7f3;
-    font-size: .76rem;
-    font-weight: 900;
-}
-
-.clan-exchange .clan-exchange-art {
-    min-height: 168px;
-    border-color: rgba(148, 163, 184, .2);
-    border-radius: 10px;
-    background:
-        radial-gradient(circle at 50% 44%, rgba(83, 166, 191, .17), transparent 38%),
-        linear-gradient(150deg, rgba(14, 33, 50, .9), rgba(5, 13, 24, .96));
-}
-
-.clan-exchange .clan-exchange-art::before {
-    inset: 8px;
-    border-color: rgba(255,255,255,.055);
-    border-radius: 8px;
-}
-
-.clan-exchange .clan-exchange-art::after {
-    inset: auto 9% -31% 9%;
-    height: 82px;
-    opacity: .65;
-}
-
-.clan-exchange .clan-exchange-art-ring {
-    width: 116px;
-    height: 116px;
-    border-color: rgba(223,178,82,.22);
-    background: radial-gradient(circle, rgba(255,255,255,.05), transparent 64%);
-}
-
-.clan-exchange .clan-exchange-art-glow {
-    width: 88px;
-    height: 88px;
-    opacity: .52;
-}
-
-.clan-exchange .clan-exchange-art-img {
-    width: 146px;
-    height: 146px;
-    object-fit: contain;
-    filter: drop-shadow(0 14px 18px rgba(0,0,0,.56));
-    transform: translateY(1px);
-}
-
-.clan-exchange-card.is-need-points .clan-exchange-art-img,
-.clan-exchange-card.is-limit-reached .clan-exchange-art-img,
-.clan-exchange-card.is-unavailable .clan-exchange-art-img {
-    filter: saturate(.78) brightness(.88) drop-shadow(0 12px 18px rgba(0,0,0,.5));
-}
-
-.clan-exchange .clan-exchange-art-mini {
-    width: 28px;
-    height: 28px;
-    border-color: rgba(143,216,255,.23);
-    background: rgba(7, 25, 39, .88);
-}
-
-.clan-exchange-card-copy h5,
-.clan-exchange-locked-copy h5 {
-    margin: 0;
-    color: #fff4d3;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.02rem;
-    line-height: 1.2;
-}
-
-.clan-exchange-card-copy p {
-    margin: 5px 0 0;
-    color: #aebdcc;
-    font-size: .79rem;
-    line-height: 1.45;
-}
-
-.clan-exchange .clan-exchange-reward {
-    min-height: 54px;
-    padding: 9px 10px;
-    border-color: rgba(87, 183, 213, .18);
-    border-radius: 8px;
-    background: rgba(5, 22, 36, .7);
-}
-
-.clan-exchange-reward strong {
-    color: #e5eef6;
-    font-size: .78rem;
-    line-height: 1.25;
-}
-
-.clan-exchange-card-meta {
-    color: #8598ab;
-    font-size: .7rem;
-}
-
-.clan-exchange-affordability {
-    display: grid;
-    gap: 4px;
-}
-
-.clan-exchange-affordability > span {
-    height: 4px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgba(148,163,184,.14);
-}
-
-.clan-exchange-affordability i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #3f8aaa, #d4ae5f);
-}
-
-.clan-exchange-affordability small,
-.clan-exchange-status {
-    min-height: 15px;
-    color: #91a5ba;
-    font-size: .68rem;
-}
-
-.clan-exchange-status.is-ready { color: #83e6bb; }
-.clan-exchange-status.is-limit-reached,
-.clan-exchange-status.is-unavailable { color: #d6a1a1; }
-
-.clan-exchange-card button {
-    width: 100%;
-    min-height: 42px;
-    border-radius: 8px;
-    font-size: .78rem;
-    font-weight: 950;
-    letter-spacing: .025em;
-}
-
-.clan-exchange-card.is-ready button {
-    border-color: rgba(96, 225, 174, .45);
-    background: linear-gradient(180deg, #197a68, #105348);
-    color: #effff9;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px rgba(16,83,72,.24);
-}
-
-.clan-exchange-card.is-need-points button:disabled,
-.clan-exchange-card.is-limit-reached button:disabled,
-.clan-exchange-card.is-unavailable button:disabled {
-    opacity: 1;
-    border-color: rgba(112, 137, 164, .24);
-    background: linear-gradient(180deg, rgba(31, 50, 76, .92), rgba(20, 33, 53, .96));
-    color: #8fa1b4;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
-}
-
-.clan-exchange-progression {
-    padding-top: 4px;
-}
-
-.clan-exchange-progress-head > svg {
-    color: #d9b563;
-}
-
-.clan-exchange-roadmap {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.clan-exchange-roadmap > div {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    padding: 10px;
-    border: 1px solid rgba(148,163,184,.18);
-    border-radius: 10px;
-    background: rgba(8,17,30,.74);
-}
-
-.clan-exchange-roadmap > div > span {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background: rgba(16,42,60,.72);
-    color: #9fdcff;
-}
-
-.clan-exchange-roadmap small,
-.clan-exchange-roadmap strong {
-    display: block;
-    min-width: 0;
-}
-
-.clan-exchange-roadmap small {
-    color: #74879a;
-    font-size: .62rem;
-    font-weight: 850;
-    text-transform: uppercase;
-}
-
-.clan-exchange-roadmap strong {
-    overflow: hidden;
-    color: #dbe6ee;
-    font-size: .75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.clan-exchange-roadmap b {
-    color: #718497;
-    font-size: .62rem;
-    text-transform: uppercase;
-}
-
-.clan-exchange-roadmap > div.unlocked {
-    border-color: rgba(52,211,153,.24);
-    background: linear-gradient(145deg, rgba(6,78,59,.22), rgba(8,17,30,.76));
-}
-
-.clan-exchange-roadmap > div.unlocked > span { color: #91edc5; background: rgba(6,78,59,.35); }
-.clan-exchange-roadmap > div.unlocked b { color: #75dcb1; }
-
-.clan-exchange-future-shelves {
-    display: grid;
-    gap: 9px;
-}
-
-.clan-exchange-future-group {
-    overflow: hidden;
-    border: 1px solid rgba(148,163,184,.18);
-    border-radius: 11px;
-    background: rgba(6,14,25,.72);
-}
-
-.clan-exchange-future-group summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 13px 15px;
-    cursor: pointer;
-    list-style: none;
-    background: linear-gradient(90deg, rgba(18,37,55,.76), rgba(8,17,30,.5));
-}
-
-.clan-exchange-future-group summary::-webkit-details-marker { display: none; }
-
-.clan-exchange-future-group summary::after {
-    content: "+";
-    flex: 0 0 auto;
-    color: #8ca1b5;
-    font-size: 1.1rem;
-    line-height: 1;
-}
-
-.clan-exchange-future-group[open] summary::after { content: "−"; }
-
-.clan-exchange-future-group summary > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    color: #e6edf4;
-    font-size: .78rem;
-    font-weight: 900;
-}
-
-.clan-exchange-future-group summary > strong {
-    margin-left: auto;
-    color: #8fa1b3;
-    font-size: .68rem;
-}
-
-.clan-exchange-future-group summary:focus-visible {
-    outline: 2px solid #7dd3fc;
-    outline-offset: -2px;
-}
-
-.clan-exchange-locked-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-    gap: 9px;
-    padding: 11px;
-    border-top: 1px solid rgba(148,163,184,.12);
-}
-
-.clan-exchange-locked-card {
-    display: grid;
-    grid-template-columns: 112px minmax(0, 1fr);
-    align-items: stretch;
-    gap: 11px;
-    min-width: 0;
-    padding: 9px;
-    border: 1px solid rgba(148,163,184,.16);
-    border-radius: 9px;
-    background: rgba(12,22,36,.72);
-}
-
-.clan-exchange-locked-card .clan-exchange-art {
-    min-height: 112px;
-    height: 100%;
-    border-radius: 7px;
-    filter: saturate(.48) brightness(.64);
-}
-
-.clan-exchange-locked-card .clan-exchange-art-img {
-    width: 96px;
-    height: 96px;
-}
-
-.clan-exchange-locked-card .clan-exchange-art-ring {
-    width: 78px;
-    height: 78px;
-}
-
-.clan-exchange-locked-card .clan-exchange-art-mini { display: none; }
-
-.clan-exchange-locked-copy {
-    display: grid;
-    align-content: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.clan-exchange-locked-copy > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 7px;
-}
-
-.clan-exchange-locked-copy > div > strong {
-    color: #8294a6;
-    font-size: .66rem;
-}
-
-.clan-exchange-locked-copy h5 {
-    color: #cfd8e1;
-    font-size: .9rem;
-}
-
-.clan-exchange-locked-copy p {
-    margin: 0;
-    color: #7f91a3;
-    font-size: .69rem;
-    line-height: 1.3;
-}
-
-.clan-exchange-lock-label {
-    display: inline-flex;
-    width: max-content;
-    align-items: center;
-    gap: 5px;
-    color: #b3c2cf;
-    font-size: .67rem;
-    font-weight: 850;
-}
-
-.clan-exchange-coming-soon {
-    border-style: dashed;
-}
-
-@media (max-width: 920px) {
-    .clan-exchange-hero {
-        grid-template-columns: 1fr;
-        min-height: 390px;
-    }
-
-    .clan-exchange-ledger {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .clan-exchange-next {
-        padding-top: 0;
-        padding-left: 12px;
-        border-top: 0;
-        border-left: 1px solid rgba(148,163,184,.16);
-    }
-
-    .clan-exchange-roadmap {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 620px) {
-    .clan-exchange {
-        gap: 18px;
-    }
-
-    .clan-exchange-hero {
-        grid-template-columns: 1fr;
-        align-items: end;
-        gap: 18px;
-        min-height: 500px;
-        padding: 18px;
-        border-radius: 12px;
-    }
-
-    .clan-exchange-hero::before {
-        background:
-            linear-gradient(0deg, rgba(3,8,15,.98) 0%, rgba(3,8,15,.76) 63%, rgba(3,8,15,.28) 100%),
-            linear-gradient(90deg, rgba(3,8,15,.76), transparent);
-    }
-
-    .clan-exchange-hero-art {
-        object-position: 69% center;
-    }
-
-    .clan-exchange .clan-exchange-identity {
-        grid-template-columns: 1fr;
-    }
-
-    .clan-exchange-identity > :first-child {
-        display: none;
-    }
-
-    .clan-exchange-identity h3 {
-        font-size: 2.35rem;
-    }
-
-    .clan-exchange-ledger {
-        grid-template-columns: 1fr;
-        padding: 14px;
-    }
-
-    .clan-exchange-next {
-        padding-top: 10px;
-        padding-left: 0;
-        border-top: 1px solid rgba(148,163,184,.16);
-        border-left: 0;
-    }
-
-    .clan-exchange .clan-exchange-section-head {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .clan-exchange-section-stats {
-        width: 100%;
-    }
-
-    .clan-exchange .clan-exchange-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .clan-exchange .clan-exchange-card {
-        min-height: 0;
-    }
-
-    .clan-exchange-future-group summary {
-        align-items: flex-start;
-        flex-wrap: wrap;
-    }
-
-    .clan-exchange-future-group summary > strong {
-        order: 3;
-        width: 100%;
-        margin-left: 0;
-    }
-
-    .clan-exchange-locked-grid {
-        grid-template-columns: 1fr;
-        padding: 8px;
-    }
-
-    .clan-exchange-locked-card {
-        grid-template-columns: 92px minmax(0, 1fr);
-    }
-
-    .clan-exchange-locked-card .clan-exchange-art {
-        min-height: 98px;
-    }
-
-    .clan-exchange-locked-card .clan-exchange-art-img {
-        width: 82px;
-        height: 82px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .clan-exchange-card {
-        transition: none !important;
-    }
-}
-*/
-
 /* Clan Exchange — compact production storefront skin. */
 .clan-exchange {
-    --ex-line: rgba(148,163,184,.2);
+    --ex-line: var(--sj-border-soft);
     display: grid;
     gap: 20px;
 }
@@ -797,13 +15,13 @@
     isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0,1fr) minmax(280px,350px);
-    gap: 26px;
-    min-height: 320px;
-    padding: clamp(22px,3vw,36px);
+    gap: 16px;
+    min-height: 210px;
+    padding: clamp(16px, 2vw, 26px);
     overflow: hidden;
-    border: 1px solid rgba(223,178,82,.48);
-    border-radius: 16px;
-    background: #07111d;
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
+    align-items: center;
 }
 
 .clan-exchange-hero-art {
@@ -813,116 +31,55 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    opacity: .3;
+    opacity: .42;
+    filter: saturate(.55);
 }
 
 .clan-exchange .clan-exchange-identity { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
-.clan-exchange-identity h3 { margin: 3px 0; color: #fff4d3; font: 700 clamp(2rem,4vw,3.4rem) Georgia,serif; }
-.clan-exchange-kicker,.clan-exchange-section-head>div>span,.clan-exchange-reward span,.clan-exchange-confirm-row span { color: #8fd8ff; font-size: .68rem; text-transform: uppercase; }
+.clan-exchange-identity h3 { margin: 3px 0; color: #fff4d3; font: 700 clamp(2rem,4vw,3.4rem) var(--font-display); }
+.clan-exchange-kicker,.clan-exchange-section-head>div>span,.clan-exchange-reward span,.clan-exchange-confirm-row span { color: var(--sj-gold-bright); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; }
 
-/* Superseded ledger detail pass.
-.clan-exchange-ledger { display: grid; gap: 12px; padding: 17px; border: 1px solid rgba(223,178,82,.38); border-radius: 13px; background: rgba(5,14,25,.9); box-shadow: inset 0 1px rgba(255,255,255,.07),0 16px 34px rgba(0,0,0,.28); }
-.clan-exchange .clan-exchange-wallet,.clan-exchange .clan-exchange-level { display: block; padding: 0; border: 0; background: none; }
-.clan-exchange-wallet>span,.clan-exchange-next>span { color: #91a5ba; font-size: .66rem; font-weight: 900; letter-spacing: .11em; text-transform: uppercase; }
-.clan-exchange-wallet>div { display: flex; align-items: baseline; gap: 7px; margin-top: 4px; }
-.clan-exchange-wallet strong { color: #ffd87a; font: 700 2.6rem/.95 Georgia,serif; }
-.clan-exchange-wallet b { color: #bdc9d6; font-size: .72rem; }
-.clan-exchange-week,.clan-exchange-level { display: grid!important; gap: 6px; }
-.clan-exchange-week>span,.clan-exchange-level>span { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: #d7e2ec; font-size: .7rem; }
-.clan-exchange-week em,.clan-exchange-level em { color: #91a5ba; font-style: normal; }
-.clan-exchange-week>div,.clan-exchange-level>div { height: 6px; overflow: hidden; border: 0; border-radius: 999px; background: rgba(148,163,184,.16); }
-.clan-exchange-week i,.clan-exchange-level i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#57b7d5,#e5bd68); }
-.clan-exchange-next { display: grid; gap: 2px; padding-top: 11px; border-top: 1px solid rgba(148,163,184,.16); }
-.clan-exchange-next strong { color: #f5ecd9; font-size: .8rem; }
-*/
-.clan-exchange-ledger { padding: 15px; border: 1px solid #735f35; background: #071523e8; }
-.clan-exchange-wallet strong { color: #ffd87a; font: 700 2.5rem Georgia,serif; }
+.clan-exchange-ledger { padding: 15px; border: 1px solid var(--sj-border-soft); background: var(--sj-surface-low); border-left: 3px solid var(--sj-seal); }
+.clan-exchange-wallet strong { color: var(--sj-gold-bright); font: 700 2.5rem var(--font-display); }
+.clan-exchange-ledger span { color: var(--sj-text-secondary); }
+.clan-exchange-wallet b { margin-left: 6px; }
 .clan-exchange-next { margin-top: 8px; }
 .clan-exchange-next strong { display: block; color: #f5ecd9; }
 
 .clan-exchange-current,.clan-exchange-progression { display: grid; gap: 13px; }
 .clan-exchange .clan-exchange-section-head { display: flex; justify-content: space-between; gap: 18px; }
-.clan-exchange-section-head h4 { margin: 3px 0 0; color: #fff4d3; font: 700 1.36rem Georgia,serif; }
-.clan-exchange .clan-exchange-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(245px,1fr)); gap: 12px; }
+.clan-exchange-section-head h4 { margin: 3px 0 0; color: #fff4d3; font: 700 1.36rem var(--font-display); }
+.clan-exchange .clan-exchange-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 12px; }
 
-.clan-exchange .clan-exchange-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ex-line); border-radius: 12px; background: #091522; }
-.clan-exchange-card.is-ready { border-color: #3b8b70; }
+.clan-exchange .clan-exchange-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ex-line); background: var(--sj-surface); }
+.clan-exchange-card.is-ready { border-color: var(--sj-border-strong); }
 .clan-exchange-card-top,.clan-exchange-card-meta,.clan-exchange-reward,.clan-exchange-confirm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.clan-exchange-card-top strong { color: #d6e7f3; }
+.clan-exchange-card-top strong { color: var(--sj-text-secondary); }
 
-/* Superseded product-plate detail pass.
-.clan-exchange-art { position: relative; display: grid; place-items: center; min-height: 164px; overflow: hidden; border: 1px solid var(--ex-line); border-radius: 10px; background: radial-gradient(circle at 50% 44%,rgba(83,166,191,.17),transparent 38%),linear-gradient(150deg,#0e2132,#050d18); }
-.clan-exchange-art::before { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(255,255,255,.06); border-radius: 8px; }
-.clan-exchange-art-ring,.clan-exchange-art-glow,.clan-exchange-art-main,.clan-exchange-art-mini { position: absolute; }
-.clan-exchange-art-ring { width: 112px; height: 112px; border: 1px solid rgba(223,178,82,.25); border-radius: 50%; background: radial-gradient(circle,rgba(255,255,255,.05),transparent 64%); }
-.clan-exchange-art-glow { width: 86px; height: 86px; border-radius: 50%; background: rgba(230, 196, 119, .22); filter: blur(18px); opacity: .5; }
-.clan-exchange-art-img { position: relative; z-index: 1; width: 144px; height: 144px; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0,0,0,.56)); }
-.clan-exchange-art-main { z-index: 1; display: grid; place-items: center; width: 58px; height: 58px; color: #fff7d6; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(2,6,23,.46); }
-.clan-exchange-art-mini { z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; color: #e0f2fe; border: 1px solid rgba(125,211,252,.28); border-radius: 50%; background: rgba(8,47,73,.82); }
-.clan-exchange-art-mini.top { top: 10px; right: 10px; }
-.clan-exchange-art-mini.bottom { bottom: 10px; left: 10px; }
-*/
-.clan-exchange-art { display: grid; place-items: center; min-height: 164px; border: 1px solid var(--ex-line); background: #0b2131; }
+.clan-exchange-art { display: grid; place-items: center; min-height: 164px; border: 1px solid var(--ex-line); background: var(--sj-void); }
 .clan-exchange-art-img { width: 144px; height: 144px; object-fit: contain; }
 .clan-exchange-art-main { color: #fff7d6; }
 
-.clan-exchange-card-copy h5,.clan-exchange-locked-copy h5 { margin: 0; color: #fff4d3; font: 700 1rem/1.2 Georgia,serif; }
-.clan-exchange .clan-exchange-reward { padding: 8px; background: #0b2131; }
-.clan-exchange-status { color: #91a5ba; font-size: .66rem; }
+.clan-exchange-card-copy h5,.clan-exchange-locked-copy h5 { margin: 0; color: #fff4d3; font: 700 1rem/1.2 var(--font-body); }
+.clan-exchange .clan-exchange-reward { padding: 8px; background: var(--sj-surface); }
+.clan-exchange-status { color: var(--sj-text-secondary); font-size: .66rem; }
 .clan-exchange-card button { width: 100%; min-height: 42px; }
-.clan-exchange-card.is-ready button { background: #146457; color: #effff9; }
+.clan-exchange-modal .menu > button:first-child,
+.clan-exchange-card.is-ready button { background: transparent; color: var(--paper-ink); border: 0; border-radius: 0; box-shadow: none; border-image: var(--gold-stroke); }
 
-.clan-exchange-rarity { padding: 3px 7px; border: 1px solid var(--ex-line); border-radius: 999px; color: #cbd5e1; font-size: .66rem; text-transform: uppercase; }
+.clan-exchange-rarity { padding: 3px 7px; border: 1px solid var(--sj-border-soft); color: var(--sj-text-secondary); font-size: .66rem; text-transform: uppercase; }
 
 
-/* Superseded progression-shelf detail pass.
-.clan-exchange-future-shelves { display: grid; gap: 9px; }
-.clan-exchange-future-group { overflow: hidden; border: 1px solid var(--ex-line); border-radius: 11px; background: rgba(6,14,25,.72); }
-.clan-exchange-future-group summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 15px; cursor: pointer; list-style: none; background: linear-gradient(90deg,rgba(18,37,55,.76),rgba(8,17,30,.5)); }
-.clan-exchange-future-group summary::-webkit-details-marker { display: none; }
-.clan-exchange-future-group summary::after { content: "+"; color: #8ca1b5; font-size: 1.1rem; }
-.clan-exchange-future-group[open] summary::after { content: "−"; }
-.clan-exchange-future-group summary>span { display: inline-flex; align-items: center; gap: 7px; color: #e6edf4; font-size: .76rem; font-weight: 900; }
-.clan-exchange-future-group summary>strong { margin-left: auto; color: #8fa1b3; font-size: .66rem; }
-.clan-exchange-locked-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(270px,1fr)); gap: 9px; padding: 11px; border-top: 1px solid var(--ex-line); }
-.clan-exchange-locked-card { display: grid; grid-template-columns: 108px minmax(0,1fr); gap: 11px; padding: 9px; border: 1px solid var(--ex-line); border-radius: 9px; background: rgba(12,22,36,.72); }
-.clan-exchange-locked-card .clan-exchange-art { min-height: 108px; filter: saturate(.48) brightness(.64); }
-.clan-exchange-locked-card .clan-exchange-art-img { width: 92px; height: 92px; }
-.clan-exchange-locked-card .clan-exchange-art-ring { width: 74px; height: 74px; }
-.clan-exchange-locked-card .clan-exchange-art-mini { display: none; }
-.clan-exchange-locked-copy { display: grid; align-content: center; gap: 6px; min-width: 0; }
-.clan-exchange-locked-copy>div { display: flex; justify-content: space-between; gap: 7px; }
-.clan-exchange-locked-copy>div>strong,.clan-exchange-locked-copy p { margin: 0; color: #8294a6; font-size: .66rem; }
-.clan-exchange-lock-label { display: inline-flex; align-items: center; gap: 5px; color: #b3c2cf; font-size: .65rem; font-weight: 850; }
-*/
 .clan-exchange-future-group { border: 1px solid var(--ex-line); }
-.clan-exchange-future-group summary { display: flex; padding: 12px; cursor: pointer; background: #102536; }
+.clan-exchange-future-group summary { display: flex; padding: 12px; cursor: pointer; background: var(--sj-surface); }
 .clan-exchange-future-group summary>strong { margin-left: auto; }
 .clan-exchange-locked-grid { display: grid; gap: 8px; padding: 9px; }
 .clan-exchange-locked-card { padding: 8px; }
 .clan-exchange-locked-copy>div { display: flex; justify-content: space-between; }
-.clan-exchange-locked-copy p,.clan-exchange-lock-label { margin: 0; color: #8294a6; }
+.clan-exchange-locked-copy p,.clan-exchange-lock-label { margin: 0; color: var(--sj-text-secondary); }
 
-.clan-exchange-modal { position: relative; display: grid; gap: 12px; width: min(420px,calc(100vw - 28px)); padding: 22px; background: #0b2031; }
+.clan-exchange-modal { position: relative; display: grid; gap: 12px; width: min(420px,calc(100vw - 28px)); padding: 22px; background: #211e1b; border: 1px solid var(--sj-border-soft); }
 
-/* Superseded responsive detail pass.
-@media (hover:hover) { .clan-exchange-card.is-ready:hover { transform: translateY(-3px); border-color: #5edbaa; } }
-@media (max-width:920px) { .clan-exchange-hero { grid-template-columns: 1fr; min-height: 390px; } .clan-exchange-ledger { grid-template-columns: repeat(2,1fr); } .clan-exchange-roadmap { grid-template-columns: 1fr; } }
-@media (max-width:620px) {
-    .clan-exchange-hero { min-height: 490px; padding: 18px; }
-    .clan-exchange-hero::before { background: linear-gradient(0deg,#03080ffc,rgba(3,8,15,.72) 65%,transparent); }
-    .clan-exchange-hero-art { object-position: 69% center; }
-    .clan-exchange .clan-exchange-identity,.clan-exchange-ledger,.clan-exchange .clan-exchange-grid,.clan-exchange-locked-grid { grid-template-columns: 1fr; }
-    .clan-exchange-identity>:first-child { display: none; }
-    .clan-exchange .clan-exchange-section-head { align-items: flex-start; flex-direction: column; }
-    .clan-exchange-section-stats { width: 100%; }
-    .clan-exchange .clan-exchange-card { min-height: 0; }
-    .clan-exchange-locked-card { grid-template-columns: 88px minmax(0,1fr); }
-    .clan-exchange-locked-card .clan-exchange-art { min-height: 94px; }
-    .clan-exchange-locked-card .clan-exchange-art-img { width: 78px; height: 78px; }
-}
-@media (prefers-reduced-motion:reduce) { .clan-exchange-card { transition: none!important; } }
-*/
 @media (max-width:620px) {
     .clan-exchange-hero,.clan-exchange .clan-exchange-identity,.clan-exchange .clan-exchange-grid { grid-template-columns: 1fr; }
     .clan-exchange-hero { padding: 18px; }
@@ -987,8 +144,8 @@
 .hg-mm-floor { background: #4b3a76; }
 .hg-mm-lit { background: #7c5fb8; }
 .hg-mm-goal { background: var(--sj-gold-bright); border-radius: 50%; }
-.hg-mm-exit { background: #34d399; border-radius: 50%; }
-.hg-mm-you { background: #ffffff; border-radius: 50%; box-shadow: 0 0 4px var(--blue-400); }
+.hg-mm-exit { background: #456148; border-radius: 50%; }
+.hg-mm-you { background: #ffffff; border-radius: 50%; }
 
 @media (prefers-reduced-motion: reduce) {
     .hg-board { transition: none; }
@@ -1013,7 +170,6 @@
     padding: 0;
     cursor: pointer;
     pointer-events: auto;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55));
     transition: transform .12s ease;
 }
 
@@ -1031,7 +187,7 @@
     top: -6px;
     right: -9px;
     background: var(--gold, var(--sj-gold));
-    color: #1c1917;
+    color: #17120e;
     border-radius: 999px;
     font-size: 10px;
     font-weight: 700;
@@ -1090,8 +246,6 @@
         width: 100%;
         display: block;
         filter:
-            drop-shadow(0 2px 1px rgba(0, 0, 0, .55))
-            drop-shadow(0 7px 8px rgba(0, 0, 0, .38))
             var(--shrine-aura, );
     }
 
@@ -1109,7 +263,7 @@
         border-radius: 999px;
         background: rgba(2, 6, 23, .74);
         border: 1px solid rgba(254, 243, 199, .4);
-        color: #fef3c7;
+        color: var(--sj-text-primary);
         white-space: nowrap;
         pointer-events: none;
         opacity: 0;
@@ -1171,9 +325,6 @@
         border-radius: 50%;
         overflow: hidden;
         box-shadow:
-            0 0 0 2px rgba(201, 152, 253, .9),
-            0 0 16px 3px rgba(168, 85, 247, .6),
-            inset 0 0 12px rgba(24, 8, 40, .8),
             0 7px 10px rgba(0, 0, 0, .5);
         transition: box-shadow .15s ease;
     }
@@ -1188,9 +339,6 @@
     @media (hover: hover) {
         .sector-rift-standee:hover .sector-rift-standee-art {
             box-shadow:
-                0 0 0 2px rgba(233, 213, 255, 1),
-                0 0 24px 6px rgba(192, 132, 252, .85),
-                inset 0 0 12px rgba(24, 8, 40, .7),
                 0 7px 10px rgba(0, 0, 0, .5);
         }
     }
@@ -1226,7 +374,7 @@
         border-radius: 999px;
         background: rgba(20, 16, 28, .78);
         border: 1px solid rgba(216, 180, 254, .38);
-        color: #ede9fe;
+        color: var(--sj-text-primary);
         pointer-events: none;
         transition: background .15s ease, border-color .15s ease;
     }
@@ -1281,7 +429,6 @@ button.atlas-landmark.sector-story-field-marker--art img {
     aspect-ratio: 1;
     image-rendering: auto;
     pointer-events: none;
-    filter: drop-shadow(0 2px 1px #0007) drop-shadow(0 4px 5px #0005);
 }
 
 button.atlas-landmark.sector-story-field-marker--art span {
@@ -1314,7 +461,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
         transform: translate(-50%, -78%) scale(1.05);
     }
     button.atlas-landmark.sector-story-field-marker--art:hover img {
-        filter: drop-shadow(0 2px 1px #0007) drop-shadow(0 0 6px #e8c77999);
+        filter: none;
     }
 }
 
@@ -1355,10 +502,6 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     .sector-vault-standee img {
         width: 100%;
         display: block;
-        filter:
-            drop-shadow(0 2px 1px rgba(0, 0, 0, .55))
-            drop-shadow(0 7px 8px rgba(0, 0, 0, .38))
-            drop-shadow(0 0 10px rgba(248, 113, 113, .3));
         transition: filter .15s ease;
     }
 
@@ -1371,9 +514,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     @media (hover: hover) {
         .sector-vault-standee:hover img {
             filter:
-                drop-shadow(0 2px 1px rgba(0, 0, 0, .55))
-                drop-shadow(0 7px 8px rgba(0, 0, 0, .38))
-                drop-shadow(0 0 16px rgba(248, 113, 113, .6));
+                none;
         }
     }
 
@@ -1393,7 +534,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
         border-radius: 999px;
         background: rgba(20, 16, 28, .72);
         border: 1px solid rgba(254, 202, 202, .3);
-        color: #fee2e2;
+        color: #f0c3ab;
         pointer-events: none;
         transition: background .15s ease, border-color .15s ease;
     }
@@ -1425,7 +566,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     border-radius: 999px;
     background: rgba(56, 189, 248, .14);
     border: 1px solid rgba(56, 189, 248, .35);
-    color: #bae6fd;
+    color: var(--sj-text-primary);
     white-space: nowrap;
 }
 
@@ -1446,7 +587,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     width: min(94vw, 480px);
     max-height: 86dvh;
     overflow-y: auto;
-    background: #141926;
+    background: var(--sj-surface);
     border: 1px solid #38405a;
     border-radius: 14px;
     padding: 1.05rem 1.1rem;
@@ -1467,12 +608,11 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     height: 84px;
     object-fit: contain;
     flex: 0 0 auto;
-    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .5));
 }
 
 .sector-traces-sub { margin: 0; font-size: 12px; opacity: .85; }
 
-.sector-traces-blessing { margin: 4px 0 0; font-size: 12px; font-style: italic; color: #fde68a; }
+.sector-traces-blessing { margin: 4px 0 0; font-size: 12px; font-style: italic; color: var(--sj-text-primary); }
 
 .sector-traces-board { margin-top: .7rem; }
 
@@ -1499,7 +639,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
 
     .sector-traces-custom input {
         width: 96px;
-        background: #0d1220;
+        background: var(--sj-surface);
         border: 1px solid #38405a;
         border-radius: 8px;
         color: inherit;
@@ -1523,7 +663,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     padding: 8px 10px;
 }
 
-    .sector-traces-sign-row.is-focused { border-color: var(--gold, var(--sj-gold)); box-shadow: 0 0 10px rgba(209, 167, 88, .3); }
+    .sector-traces-sign-row.is-focused { border-color: var(--gold, var(--sj-gold)); box-shadow: none; }
 
 .sector-traces-sign-text { margin: 0 0 4px; font-size: 13.5px; }
 
@@ -1541,7 +681,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     background: rgba(209, 167, 88, .12);
     border: 1px solid rgba(209, 167, 88, .4);
     border-radius: 999px;
-    color: #fde68a;
+    color: var(--sj-text-primary);
     font-size: 11.5px;
     padding: 2px 9px;
     cursor: pointer;
@@ -1577,7 +717,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
 .sector-traces-note {
     margin: .6rem 0 0;
     font-size: 12.5px;
-    color: #bae6fd;
+    color: var(--sj-text-primary);
 }
 
 .sector-traces-close {
@@ -1629,7 +769,7 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
     right: -8px;
     font-size: 12px;
     line-height: 1;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .75));
+    filter: none;
     pointer-events: none;
 }
 
@@ -1637,11 +777,11 @@ button.atlas-landmark.sector-story-field-marker--art:focus-visible {
 .town-hall-screen{gap:12px}
 
 
-.town-command{display:grid;gap:12px}.town-action-center,.town-hall-panel,.town-secondary-grid>.summary-box,.town-upgrade-summary{border-color:#27394f;background:#081525}.town-section-heading h3{margin:.1rem 0 .25rem;color:#f8ebc3;font-family:Georgia,serif}.town-section-heading p{margin:0}
-.town-priority-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.town-priority-card{display:grid;gap:10px;min-height:205px;padding:14px;border:1px solid #2a3b51;border-top:3px solid #55708b;border-radius:12px;background:#0a1726}.town-priority-card[data-state="ready"]{border-top-color:#d5a847}.town-priority-card[data-state="done"]{border-top-color:#3f8b72}.town-priority-card>div:first-child{display:flex;justify-content:space-between;gap:10px}.town-priority-card>div:first-child span{color:#8fa3b9;font-size:.72rem;font-weight:900;text-transform:uppercase}.town-priority-card>div strong{color:#f4dda0;text-align:right}.town-priority-card p{color:#9fb0c2;font-size:.85rem}.town-priority-card button{width:100%;margin-top:auto}.town-task-list{display:grid;gap:5px}.town-task-list span{display:flex;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:6px;background:#07111e;color:#b7c3d0;font-size:.74rem}.town-task-list b{color:#d8e6f5}
-.town-hall-grid,.town-secondary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.town-hall-panel{margin:0}.town-leader-row{display:flex;align-items:center;gap:10px}.town-leader-row{margin:8px 0 12px}.town-leader-row p{margin:0}.town-leader-row small{color:#8093aa;text-transform:uppercase}.town-leader-row strong{color:#f3d78d}.town-kage-card,.elder-card{padding:10px;border:1px solid #2a3b50;border-radius:10px;background:#091423}.elder-card span{color:#9bdcff;font-weight:800}.town-war-actions{display:flex;gap:8px;margin-top:12px}.town-war-actions button{flex:1}.town-war-actions button:first-child{border-color:#7d3e45;background:#421923}.town-war-actions button:last-child{border-color:#356486;background:#102f49}
-.town-upgrade-overview{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}.town-upgrade-overview span{display:grid;padding:10px;border:1px solid #2a3b50;border-radius:9px;background:#07111f}.town-upgrade-overview small{color:#8396ab;font-size:.7rem;text-transform:uppercase}.town-upgrade-overview strong{color:#f1d48c}.town-upgrade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}.town-upgrade-card{display:grid;gap:8px;padding:12px;border:1px solid #2a3b50;border-top:3px solid #536a82;border-radius:12px;background:#081525}.town-upgrade-card[data-state="ready"]{border-top-color:#d8aa4f}.town-upgrade-card[data-state="done"]{border-top-color:#438870;opacity:.84}.town-upgrade-topline{display:flex;align-items:center;gap:10px}.town-upgrade-icon{display:grid;place-items:center;overflow:hidden;width:58px;height:58px;border:1px solid #485b70;border-radius:12px}.town-upgrade-icon img{width:100%;height:100%;object-fit: contain;}.town-upgrade-icon.clan-upgrade-emblem img{object-fit:contain}.town-upgrade-topline strong{color:#f6dda0}.town-upgrade-topline p,.town-upgrade-desc,.town-upgrade-bonus{margin:0}.town-upgrade-desc{min-height:42px;color:#91a2b5;font-size:12px}.town-upgrade-bonus{color:#d3deea;font-size:13px}.town-upgrade-card button{width:100%;margin-top:auto}.hollow-gate-card{border-color:#5e477c;background:#100e20}
-.war-status{display:inline-flex;margin:0;padding:5px 9px;border-radius:99px;font-size:.75rem;font-weight:900}.war-status.peace{color:#bbf7d0;border:1px solid #2f7650;background:#123522}.war-record-card{min-height:0;border-left:3px solid #53718d}.town-secondary-grid .town-notice-board{max-height:280px;overflow:auto}
+.town-command{display:grid;gap:12px}.town-action-center,.town-hall-panel,.town-secondary-grid>.summary-box,.town-upgrade-summary{border-color:#27394f;background:var(--sj-void)}.town-section-heading h3{margin:.1rem 0 .25rem;color:#f8ebc3;font-family:var(--font-display)}.town-section-heading p{margin:0}
+.town-priority-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.town-priority-card{display:grid;gap:10px;min-height:205px;padding:14px;border:1px solid #2a3b51;border-top:3px solid #55708b}.town-priority-card[data-state="ready"]{border-top-color:#d5a847}.town-priority-card[data-state="done"]{border-top-color:#3f8b72}.town-priority-card>div:first-child{display:flex;justify-content:space-between;gap:10px}.town-priority-card>div:first-child span{color:#8fa3b9;font-size:.72rem;font-weight:900;text-transform:uppercase}.town-priority-card>div strong{color:#f4dda0;text-align:right}.town-priority-card p{color:#9fb0c2;font-size:.85rem}.town-priority-card button{width:100%;margin-top:auto}.town-task-list{display:grid;gap:5px}.town-task-list span{display:flex;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:6px;background:var(--sj-void);color:#b7c3d0;font-size:.74rem}.town-task-list b{color:#d8e6f5}
+.town-hall-grid,.town-secondary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.town-hall-panel{margin:0}.town-leader-row{display:flex;align-items:center;gap:10px}.town-leader-row{margin:8px 0 12px}.town-leader-row p{margin:0}.town-leader-row small{color:#8093aa;text-transform:uppercase}.town-leader-row strong{color:#f3d78d}.town-kage-card,.elder-card{padding:10px;border:1px solid #2a3b50;border-radius:10px;background:var(--sj-surface)}.elder-card span{color:#9bdcff;font-weight:800}.town-war-actions{display:flex;gap:8px;margin-top:12px}.town-war-actions button{flex:1}.town-war-actions button:first-child{border-color:#7d3e45;background:#421923}.town-war-actions button:last-child{border-color:#356486;background:var(--sj-surface-high)}
+.town-upgrade-overview{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}.town-upgrade-overview span{display:grid;padding:10px;border:1px solid #2a3b50;border-radius:9px;background:#07111f}.town-upgrade-overview small{color:#8396ab;font-size:.7rem;text-transform:uppercase}.town-upgrade-overview strong{color:#f1d48c}.town-upgrade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}.town-upgrade-card{display:grid;gap:8px;padding:12px;border:1px solid #2a3b50;border-top:3px solid #536a82}.town-upgrade-card[data-state="ready"]{border-top-color:#d8aa4f}.town-upgrade-card[data-state="done"]{border-top-color:#438870;opacity:.84}.town-upgrade-topline{display:flex;align-items:center;gap:10px}.town-upgrade-icon{display:grid;place-items:center;overflow:hidden;width:58px;height:58px;border:1px solid #485b70}.town-upgrade-icon img{width:100%;height:100%;object-fit: contain;}.town-upgrade-icon.clan-upgrade-emblem img{object-fit:contain}.town-upgrade-topline strong{color:#f6dda0}.town-upgrade-topline p,.town-upgrade-desc,.town-upgrade-bonus{margin:0}.town-upgrade-desc{min-height:42px;color:#91a2b5;font-size:12px}.town-upgrade-bonus{font-size:13px}.town-upgrade-card button{width:100%;margin-top:auto}.hollow-gate-card{border-color:#5e477c;background:var(--sj-surface)}
+.war-status{display:inline-flex;margin:0;padding:5px 9px;border-radius:99px;font-size:.75rem;font-weight:900}.war-status.peace{color:#c3d2b8;border:1px solid #2f7650;background:var(--sj-surface)}.war-record-card{min-height:0;border-left:3px solid #53718d}.town-secondary-grid .town-notice-board{max-height:280px;overflow:auto}
 @media(max-width:860px){.town-priority-grid{grid-template-columns:1fr}.town-priority-card{min-height:0}.town-hall-grid,.town-secondary-grid{grid-template-columns:1fr}.town-upgrade-overview{grid-template-columns:1fr}}
 @media(max-width:560px){.town-war-actions{display:grid}.town-upgrade-grid{grid-template-columns:1fr}}
-.clan-sigil-frame{border:3px double #eacb86!important;outline:1px solid #a78947;outline-offset:3px;box-shadow:0 0 0 6px #4b371544,0 4px 14px #0a0c12aa!important;border-radius:9px!important;background:linear-gradient(145deg,#4d3925,#1d2331)!important}
+.clan-sigil-frame{border:3px double #eacb86!important;outline:1px solid #a78947;outline-offset:3px;box-shadow:0 4px 14px #0a0c12aa!important;border-radius:9px!important;background:var(--sj-surface-low)!important}

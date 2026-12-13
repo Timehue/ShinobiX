@@ -6,7 +6,6 @@
 body {
     color: #e8eef8;
     font-family: Verdana, Arial, sans-serif;
-    background: radial-gradient(circle at 20% 0%, rgba(56,189,248,.18), transparent 32%), radial-gradient(circle at 90% 15%, rgba(230, 196, 119, .10), transparent 30%), linear-gradient(135deg, #07111f, #101827 45%, #05070d);
 }
 
 button,
@@ -33,7 +32,7 @@ h1 {
     font-size: 58px;
     color: var(--gold);
     letter-spacing: 2px;
-    text-shadow: 0 2px 0 #000, 0 0 18px rgba(230, 196, 119, .45);
+    text-shadow: 0 2px 0 #000;
 }
 
 h2 {
@@ -82,8 +81,8 @@ h3 {
     }
 
         .admin-panel-switcher button.active {
-            color: #fef3c7;
-            background: linear-gradient(135deg, rgba(180, 83, 9, .92), rgba(14, 116, 144, .72));
+            color: var(--sj-text-primary);
+            background: var(--sj-surface-high);
             border-color: rgba(230, 196, 119, .7);
             box-shadow: 0 0 22px rgba(230, 196, 119, .12);
         }
@@ -122,8 +121,8 @@ h3 {
     }
 
         .admin-ap-toggle button.active {
-            color: #fef3c7;
-            background: linear-gradient(135deg, rgba(14, 116, 144, .88), rgba(21, 128, 61, .68));
+            color: var(--sj-text-primary);
+            background: var(--sj-surface-high);
             border-color: rgba(230, 196, 119, .62);
         }
 
@@ -138,13 +137,13 @@ h3 {
 
 .bloodline-element-lock {
     margin-top: 10px;
-    color: #fef3c7;
+    color: var(--sj-gold-bright);
     border-color: rgba(230, 196, 119, .34);
 }
 
 .ai-preset-card {
     border-color: rgba(56, 189, 248, .45);
-    background: linear-gradient(135deg, rgba(8, 47, 73, .72), rgba(15, 23, 42, .92));
+    background: var(--sj-surface);
 }
 
     .ai-preset-card p {
@@ -189,7 +188,7 @@ h3 {
 
     .ai-image-generator label {
         margin: 0;
-        color: #bfdbfe;
+        color: var(--sj-text-primary);
     }
 
 .ai-image-prompt-row {
@@ -207,7 +206,7 @@ label {
     display: block;
     margin-top: 14px;
     margin-bottom: 6px;
-    color: #bae6fd;
+    color: var(--sj-text-primary);
     font-weight: 800;
 }
 
@@ -219,8 +218,8 @@ textarea {
     padding: 11px;
     border-radius: 8px;
     border: 1px solid var(--slate-600);
-    background: #020617;
-    color: #f8fafc;
+    background: var(--sj-background);
+    color: var(--sj-text-primary);
 }
 
 /* Native placeholder defaults are too faint against the game's dark fields. */
@@ -259,7 +258,7 @@ button {
     color: var(--sj-text-primary);
     font-weight: 800;
     cursor: pointer;
-    background: linear-gradient(180deg, var(--sj-surface-raised), var(--sj-surface));
+    background: var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 0 rgba(2,6,23,.92);
     transition: transform .12s ease, filter .12s ease, box-shadow .12s ease, border-color .12s ease;
 }
@@ -285,7 +284,7 @@ button {
     }
 
 .danger-button {
-    background: linear-gradient(#991b1b, #450a0a);
+    background: var(--sj-surface-high);
 }
 
 /* Standard "← Village" return button (BackToVillageButton) shown at the top of
@@ -301,7 +300,7 @@ button {
 }
 
 .admin-button {
-    background: linear-gradient(#ca8a04, #713f12);
+    background: var(--sj-surface-high);
 }
 
 .nav {
@@ -311,7 +310,7 @@ button {
     margin: 14px 0;
     padding: 12px;
     border-radius: 12px;
-    background: #111827;
+    background: var(--sj-surface-low);
     border: 1px solid var(--slate-700);
     position: sticky;
     top: 0;
@@ -335,7 +334,6 @@ button {
     display: grid;
     place-items: center;
     gap: 5px;
-    background: linear-gradient(135deg, rgba(30,58,138,.96), rgba(15,23,42,.96));
     border: 1px solid var(--slate-600);
 }
 
@@ -375,7 +373,7 @@ button {
 
 .summary-box,
 .jutsu-card {
-    background: #020617;
+    background: var(--sj-void);
     border: 1px solid var(--slate-700);
     border-radius: 12px;
     padding: 13px;
@@ -415,7 +413,7 @@ button {
     }
 
     .technique-header span {
-        color: #fef3c7;
+        color: var(--sj-text-primary);
         font-weight: 900;
     }
 
@@ -496,10 +494,7 @@ button {
     gap: 5px;
     min-height: 118px;
     padding: 5px;
-    border-radius: 8px;
-    background: var(--slate-900);
     border: 2px solid rgba(148, 163, 184, .55);
-    color: #f8fafc;
 }
 
     .technique-card.selected {
@@ -524,7 +519,7 @@ button {
 
     .technique-thumb strong {
         font-size: 22px;
-        color: #bae6fd;
+        color: var(--sj-text-primary);
     }
 
 .technique-name {
@@ -544,8 +539,8 @@ button {
     place-items: center;
     border-radius: 999px;
     background: var(--gold);
-    color: #111827;
-    border: 2px solid #111827;
+    color: #17120e;
+    border: 2px solid var(--sj-border-soft);
     font-size: 12px;
     font-weight: 900;
 }
@@ -554,8 +549,6 @@ button {
     display: grid;
     gap: 8px;
     padding: 12px;
-    border-radius: 8px;
-    background: var(--slate-700);
     border: 1px solid rgba(226, 232, 240, .35);
 }
 
@@ -625,7 +618,7 @@ button {
 .stat-points-badge {
     background: rgba(56, 189, 248, 0.18);
     border: 1px solid rgba(56, 189, 248, 0.45);
-    color: #7dd3fc;
+    color: var(--sj-gold-bright);
     border-radius: 999px;
     padding: 3px 12px;
     font-size: 0.82rem;
@@ -642,7 +635,7 @@ button {
 .stat-warning {
     background: rgba(209, 167, 88, 0.15);
     border: 1px solid rgba(209, 167, 88, 0.45);
-    color: #fde047;
+    color: var(--sj-gold-bright);
     border-radius: 8px;
     padding: 6px 12px;
     font-size: 0.85rem;
@@ -686,9 +679,7 @@ button {
 
 /* ── Individual stat card ── */
 .stat-card {
-    background: rgba(2, 6, 23, 0.5);
     border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 10px;
     padding: 10px 12px;
     display: flex;
     flex-direction: column;
@@ -730,7 +721,7 @@ button {
 
 .stat-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--cyan), #818cf8);
+    background: linear-gradient(90deg, var(--cyan), var(--sj-gold-bright));
     border-radius: 4px;
     transition: width 0.3s ease;
 }
@@ -764,7 +755,7 @@ button {
     border-radius: 6px;
     background: rgba(56, 189, 248, 0.2);
     border: 1px solid rgba(56, 189, 248, 0.4);
-    color: #7dd3fc;
+    color: var(--sj-gold-bright);
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;

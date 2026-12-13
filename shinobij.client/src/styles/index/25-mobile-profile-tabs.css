@@ -16,14 +16,11 @@
         display: flex;
         gap: 4px;
         padding: 6px;
-        background: rgba(2, 6, 23, 0.94);
-        border-radius: 12px;
         border: 1px solid rgba(230, 196, 119, 0.25);
         position: sticky;
         top: 0;
         z-index: 30;
         margin-bottom: 10px;
-        backdrop-filter: blur(10px);
     }
 
     .pmtab {
@@ -119,11 +116,6 @@
     .profile-page-card {
         gap: 10px !important;
         padding: 0 !important;
-    }
-
-    .profile-build-panel,
-    .profile-overview-panel {
-        border-radius: 8px !important;
     }
 
     /* Points badge next to stat header */

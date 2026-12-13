@@ -84,7 +84,19 @@ export function sectorModelPins(client: string): Plugin {
                 portraitFiles.add(source);
                 if (!serving) this.addWatchFile(source);
                 const bytes = readFileSync(source);
-                if (createHash('sha256').update(bytes).digest('hex') !== pin.portraitSha256)
+                // Keep the published model tied to the exact art used for fitting.
+                // The registry still needs the URL players see in dialogue and on the map.
+                let fitBytes = bytes;
+                if (pin.fitSource !== undefined) {
+                    if (pin.fitSource !== 'src/assets/sector-model-sources/'+slug+'.webp' ||
+                        createHash('sha256').update(bytes).digest('hex') !== pin.displaySha256)
+                        throw new Error('Invalid display portrait or fitting source for '+slug);
+                    const fitSource = path.join(client, pin.fitSource);
+                    portraitFiles.add(fitSource);
+                    if (!serving) this.addWatchFile(fitSource);
+                    fitBytes = readFileSync(fitSource);
+                }
+                if (createHash('sha256').update(fitBytes).digest('hex') !== pin.portraitSha256)
                     throw new Error('Sector model needs a new fit for '+pin.portrait);
                 models.push([slug,pin.manifestSha256]);
                 if (slug === 'starter-one' || slug === 'starter-two') {

@@ -1,13 +1,13 @@
 /* Fieldwork: lit stone, bamboo and stamped bronze. The playfield owns the space. */
-.resource-dialog.resource-dialog--working{--gather-soft:#b6afa1;max-width:760px!important;background:linear-gradient(135deg,#1c2026,#11151b 65%)!important}
+.resource-dialog.resource-dialog--working{--gather-soft:#b6afa1;max-width:760px!important;background:var(--sj-surface)!important}
 .resource-dialog.resource-dialog--working>.ui-modal-body{padding:0 24px 16px}
 .resource-dialog.resource-dialog--working .resource-attempt-strip{padding:10px 0;border-bottom:1px solid #d7ba7826;color:var(--gather-soft);font-size:10px;letter-spacing:.03em}
 .resource-dialog.resource-dialog--working .resource-cancel{margin:12px auto 0;min-height:44px;border:0;padding:8px;color:#b6afa1;font-size:11px}
 .gather-game-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 14px}
 .gather-game-heading .resource-kicker{margin:0 0 6px;font-size:9px;letter-spacing:.18em}
-.gather-game-heading h3{margin:0;padding:0;border:0;font:400 28px/1.15 var(--font-display,Georgia,serif);color:#f0e2c9}
+.gather-game-heading h3{margin:0;padding:0;border:0;font:400 28px/1.15 var(--font-display);color:#f0e2c9}
 .gather-game-method{color:var(--gather-soft);font-size:10px;letter-spacing:.08em;text-transform:uppercase;text-align:right}
-.resource-dialog.resource-dialog--working .resource-primary{min-height:46px;border:1px solid #c4a46d;background:linear-gradient(120deg,#c7a56d,#e0c28a 48%,#b99459);color:#211b13;font-size:13px;box-shadow:inset 0 1px #f7e1b3,0 3px 8px #0005;transition:filter .15s,box-shadow .15s}
+.resource-dialog.resource-dialog--working .resource-primary{min-height:46px;border:1px solid #c4a46d;background:var(--sj-gold);color:#211b13;font-size:13px;box-shadow:inset 0 1px #f7e1b3,0 3px 8px #0005;transition:filter .15s,box-shadow .15s}
 @media (hover:hover){.resource-dialog.resource-dialog--working .resource-primary:not(:disabled):hover{filter:brightness(1.1);box-shadow:inset 0 1px #f7e1b3,0 3px 14px #d3b57725}}
 .resource-dialog--working .resource-primary:is(:disabled,[aria-disabled=true]){opacity:.55}
 /* The retired cast-and-reel fishing game's rules left with it (2026-11-06). */

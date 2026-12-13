@@ -158,7 +158,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
 
     if (inputs.battle) {
         out.push({
-            id: "battle", icon: "⚔️", label: "In battle", tone: "danger", screen: inputs.battle, title: "Return to your battle",
+            id: "battle", icon: "attack", label: "In battle", tone: "danger", screen: inputs.battle, title: "Return to your battle",
             // World Crisis opens on its Level 37 chronicle; the Level 80 tab is
             // the one that resumes a Reckoning fight.
             ...(inputs.battle === "worldCrisis" ? { targetView: "reckoning" as const } : {}),
@@ -169,7 +169,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
         const isResult = inputs.towerNotice === "result";
         out.push({
             id: isResult ? "towerResult" : "towerResume",
-            icon: isResult ? "🏆" : "⚔️", label: isResult ? "View results" : "Resume Tower run", tone: "info",
+            icon: isResult ? "crown" : "attack", label: isResult ? "View results" : "Resume Tower run", tone: "info",
             screen: "battleTowers", title: isResult ? "View Tower results" : "Resume your Tower run",
         });
     }
@@ -181,7 +181,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
             : `${minutes}m left`;
         out.push({
             id: "territoryBreach",
-            icon: "🚨",
+            icon: "warning",
             label: `Sector ${inputs.territoryBreach.sector} breached · ${timeLeft}`,
             tone: "danger",
             screen: "clan",
@@ -192,7 +192,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
     if (inputs.clanWar) {
         out.push({
             id: "clanWar",
-            icon: "🏴",
+            icon: "clanHall",
             label: `Clan war vs ${inputs.clanWar.enemy}`,
             tone: "war",
             screen: "clan",
@@ -202,7 +202,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
     if (inputs.villageWar) {
         out.push({
             id: "villageWar",
-            icon: "🛡️",
+            icon: "guard",
             label: `Village war vs ${inputs.villageWar.enemy}${inputs.villageWar.pending ? " (starting)" : ""}`,
             tone: "war",
             screen: "villageWar",
@@ -212,7 +212,7 @@ export function buildNotifications(inputs: NotifInputs): GameNotification[] {
     if (inputs.tournament) {
         out.push({
             id: "tournament",
-            icon: "🏆",
+            icon: "crown",
             label: inputs.tournament.name ? `Tournament: ${inputs.tournament.name}` : "Tournament live",
             tone: "event",
             screen: "arenaDistrict",
