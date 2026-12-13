@@ -280,9 +280,14 @@ test.describe('Coast field contacts', () => {
         await expect(leader).toHaveAttribute('data-npc-look', 'cinderhold-riven');
         const urabe = page.locator('.coast-patrol[aria-label^="Urabe,"]');
         await expect(urabe).toHaveCount(1);
+        const station = page.locator('.coast-station:has(.prop-net)').first();
+        await expect(station).toHaveCSS('pointer-events', 'none');
+        const location = () => station.evaluate(node => [node.style.left, node.style.top]);
+        const fixed = await location();
         const feet = () => urabe.evaluate(node => [node.style.left, node.style.top]);
         const first = await feet();
         await expect.poll(feet, { timeout: 12_000, intervals: [110, 230, 350] }).not.toEqual(first);
+        expect(await location()).toEqual(fixed);
         const rack = page.locator('[data-place-plate="saltstair-net-rack"] .sector-building-name');
         const plate = (await rack.boundingBox())!;
         const worker = (await urabe.boundingBox())!;

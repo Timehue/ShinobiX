@@ -28,12 +28,13 @@ import { advanceAuthoredGroundMotion } from "../lib/authored-ground-motion";
 import { safeSectorTile, sectorObstaclesOn, useWorldModelArtBase, usePlayerGaits } from "../lib/sector-obstacles";
 import { sectorGaitTilesPerSecond, type SectorGait } from "../../../shared/sector-model-motion";
 import { isWalkableTile } from "../../../shared/sector-walk-mask";
-import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, SECTOR_RING_AI, sectorMarkerBox } from "../lib/sector-marker";
+import { cellCentre, sectorGridSpacing, SECTOR_AURA, SECTOR_MARKER_ANCHOR, sectorMarkerBox } from "../lib/sector-marker";
 import type { LifeActor } from '../../../shared/sector-life';
 import { lifeActorPosition,lifeActivityAt,lifeActivityAtPosition } from '../../../shared/sector-life-motion';
 import { SectorModelFigure, type SectorModelHandle } from './SectorModelFigure';
 import { useSectorModelPins } from '../lib/sector-model-pins';
 import { WorldStandingFigure } from './WorldStandingFigure';
+import { PostGesture } from './PostGesture';
 import { RoadBeastFigure } from './RoadBeastFigure';
 import { PET_MENTOR_WANDERER_ID } from "../lib/pet-tutorial-mentor";
 import { sectorTrackerAway } from '../lib/sector-life-art';
@@ -42,7 +43,7 @@ import {useSectorServiceRoutine} from '../lib/sector-service-routine';
 import {layoutWandererLabels} from '../lib/wanderer-label-layout';
 import {publishFigureGroundPosition} from '../lib/figure-ground-position';
 import {GroundWorkTool} from './GroundWorkTool';
-import {paintGroundWorkTool} from '../lib/ground-work-tool';
+import { paintFishingTackle, paintGroundWorkTool, workGrip } from '../lib/ground-work-tool';
 import {groundWorkPresentation} from '../lib/ground-work-surface';
 import {inNpcLayer,layerNpcByDepth,npcBoard,useSectorNpcLayer} from '../lib/sector-npc-layer';
 import { NpcQuestMarker } from './NpcQuestMarker';
@@ -118,6 +119,7 @@ export function SectorWanderer({
     biome,
     onEngage,
     routine:suppliedRoutine,
+    familiar,
     markerFor,
 }: {
     /** The "!" this NPC wears, or null for none. The owner decides (it knows the player's quests); no marker is drawn without it. */
@@ -129,6 +131,7 @@ export function SectorWanderer({
     onEngage: (w: Wanderer,presentation?:Pick<LifeActor,'activity'|'line'>) => boolean | void;
     /** Ambient routines use the same figure, portrait, grounding and motion as every other road NPC. */
     routine?: LifeActor;
+    familiar?: boolean;
 }) {
     const wrapRef = useRef<HTMLDivElement | null>(null);
     const figRef = useRef<HTMLDivElement | null>(null);
@@ -147,7 +150,7 @@ export function SectorWanderer({
     const initialPose = routine ? lifeActorPosition(sector, routine, serverNow()) : wanderer.movement === "stationary"
         ? loiterPositionAt(wanderer.id, homeTile, serverNow(), walkable)
         : { col: colOf(homeTile), row: rowOf(homeTile) };
-    const posRef = useRef({ col: initialPose.col, row: initialPose.row });
+    const posRef = useRef<{ col: number; row: number; pause?: { start: number; end: number } }>(initialPose);
     const facingRef = useRef(1);
     const sizeRef = useRef({ w: 0, h: 0 });
     const metricsRef = useRef({ padX: PAD, padY: PAD, gapX: GAP, gapY: GAP });
@@ -219,14 +222,31 @@ export function SectorWanderer({
         const cy = cellCentre(h, GRID_H, posRef.current.row, padY, gapY);
         fig.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -${BASE_ANCHOR}%)`;
         layerNpcByDepth(wrapRef.current,posRef.current.row);
-        publishFigureGroundPosition(fig,posRef.current);
+        publishFigureGroundPosition(fig, modelWalking.current ? { ...posRef.current, moving: true } : posRef.current);
         const roadPx = remainingRoadTiles.current === undefined ? undefined :
             remainingRoadTiles.current * (w-2*padX+gapX)/GRID_W;
         modelRef.current?.place(cx,cy,w,modelWalking.current && !reducedTool.current,travelGait.current,undefined,undefined,roadPx);
         layoutWandererLabels(fig);
-        if(workToolRef.current)paintGroundWorkTool(workToolRef.current,!!presentation&&'working' in presentation&&presentation.working===true,cx/w*1200,cy/h*1200,now,reducedTool.current);
-        const fishing=routineRef.current?.fishing;
-        if(tackleRef.current)tackleRef.current.style.visibility=fishing&&now>=fishing.startsAt&&now<fishing.until&&Math.hypot(posRef.current.col-fishing.bank%12,posRef.current.row-Math.floor(fishing.bank/12))<.18?'visible':'hidden';
+        if (workToolRef.current) {
+            const working = !!presentation && 'working' in presentation && presentation.working === true;
+            paintGroundWorkTool(workToolRef.current, working, cx / w * 1200, cy / h * 1200, now,
+                reducedTool.current, workGrip(fig, w, 1));
+        }
+        const fishing = life?.fishing;
+        if (tackleRef.current) {
+            const atBank = !!fishing && Math.hypot(posRef.current.col - fishing.bank % 12, posRef.current.row - Math.floor(fishing.bank / 12)) < .18;
+            const side = fishing && fishing.water % 12 < fishing.bank % 12 ? -1 : 1;
+            paintFishingTackle(tackleRef.current, fishing, atBank, cx / w * 1200, cy / h * 1200, now,
+                reducedTool.current, workGrip(fig, w, side));
+        }
+        if (life?.workTool || fishing || fig.dataset.working) {
+            const work = workToolRef.current?.style.visibility === 'visible' ? life?.workTool
+                : tackleRef.current?.style.visibility === 'visible' ? 'fish' : undefined;
+            if (work !== fig.dataset.working) {
+                if (work) fig.dataset.working = work;
+                else delete fig.dataset.working;
+            }
+        }
     },[nativeWork]);
     useLayoutEffect(()=>{paint();},[paint,routine,modelKind,modelArtBase]);
     function setWalking(on: boolean, modelMoving = on, gait?: SectorGait) {
@@ -365,7 +385,7 @@ export function SectorWanderer({
                 const now = serverNow();
                 const pose = loiterPositionAt(wanderer.id, homeTile,
                     reduced ? Math.floor(now / REDUCED_STEP_MS) * REDUCED_STEP_MS : now, walkable);
-                posRef.current = { col: pose.col, row: pose.row };
+                posRef.current = pose;
                 facingRef.current = pose.facing;
                 applyFacing();
                 setWalking(pose.walking && !reduced);
@@ -499,7 +519,7 @@ export function SectorWanderer({
                 onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); if (!event.repeat) handleClick(); } }}
                 onPointerDown={event => { if (event.isPrimary) event.currentTarget.setPointerCapture(event.pointerId); }}
                 onClick={handleClick}
-                style={{ ["--post-cycle"]: rhythm.period + "ms", ["--post-offset"]: -rhythm.offset + "ms", ["--marker-ring"]: SECTOR_RING_AI, ["--sector-model-tell"]: wanderer.tellTint,
+                style={{ ["--post-cycle"]: rhythm.period + "ms", ["--post-offset"]: -rhythm.offset + "ms",
                     visibility:nativeWork&&service===null?'hidden':undefined } as CSSProperties}
             >
                 {bubble && <span className="sector-wanderer-bubble">{bubble}</span>}
@@ -507,6 +527,9 @@ export function SectorWanderer({
                 {wanderer.id === PET_MENTOR_WANDERER_ID && <span className="tomoe-companion" aria-hidden="true" />}
                 {modelKind && modelArtBase && <SectorModelFigure idleAtPost postId={wanderer.id} key={modelKind} ref={modelRef} kind={modelKind} artBase={modelArtBase} />}
                 <span className="sector-avatar-aura" style={{ ["--aura"]: SECTOR_AURA[biome] } as CSSProperties} />
+                {modelKind && <PostGesture kind={modelKind} id={wanderer.id} life={routine} sector={sector}
+                    playerTile={playerIndex} reception={familiar ? "familiar" : undefined} hostile={wanderer.movement === "pursue"}
+                    job={wanderer.id === PET_MENTOR_WANDERER_ID ? wanderer.id : routine?.art ?? wanderer.archetype} />}
                 <span className="sector-avatar-sprite" ref={spriteRef}>
                     <span className="sector-avatar-body">
                         {wanderer.roadBeastArt

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" stroke-linecap="round" stroke-linejoin="round">
+  <!-- One hundred source units per prop. The contact points belong on the middle row. -->
+  <defs>
+    <linearGradient id="paper" x2=".15" y2="1"><stop stop-color="#fbdfab"/><stop offset=".58" stop-color="#d9b581"/><stop offset="1" stop-color="#96633c"/></linearGradient>
+    <linearGradient id="hide" x2=".86" y2=".7"><stop stop-color="#bc6940"/><stop offset=".52" stop-color="#803d28"/><stop offset="1" stop-color="#411f19"/></linearGradient>
+    <linearGradient id="brass"><stop stop-color="#754420"/><stop offset=".27" stop-color="#ffcf7b"/><stop offset=".6" stop-color="#bd7a32"/><stop offset="1" stop-color="#593221"/></linearGradient>
+    <linearGradient id="glaze"><stop stop-color="#223532"/><stop offset=".28" stop-color="#96bbb0"/><stop offset=".48" stop-color="#49746f"/><stop offset="1" stop-color="#172f32"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff9b2"/><stop offset=".48" stop-color="#ffb650"/><stop offset="1" stop-color="#a9361c"/></radialGradient>
+    <pattern id="reed" width="16" height="8" patternUnits="userSpaceOnUse"><path stroke="#5f3419" fill="#d59c57" d="M0 0h16v4H0zM0 4h16v4H0z"/><path d="M4 0v4m8 0v4" stroke="#673d24" stroke-width="3"/></pattern>
+    <pattern id="mesh" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 0l22 22m0-22L0 22" stroke="#39291c" stroke-width="5"/><path d="M0 0l22 22m0-22L0 22" stroke="#dfbd7c" stroke-width="2.7"/><circle cx="11" cy="11" r="2.8" fill="#f7d698"/></pattern>
+  </defs>
+  <g stroke="#301e1a" stroke-width="4">
+    <!-- Bound ledger with a red marker in the fold. -->
+    <path fill="url(#hide)" d="M7 25l43 5 43-5-3 49-40 6-39-6z"/>
+    <path fill="url(#paper)" stroke-width="2" d="M10 18q22-2 40 10 22-11 40-10l-4 49q-24-2-36 8-15-9-36-8z"/>
+    <path d="M50 29v43m-32-40 23 5m-22 3 23 5m-23 4 14 3m26-15 22-6m-22 14 17-4m-17 12 22-5" stroke="#745132" stroke-width="3"/>
+    <path d="M51 27v58" stroke="#a33421" stroke-width="4"/>
+    <!-- Chart with curled margins. -->
+    <g transform="translate(100)">
+      <path fill="url(#paper)" d="M11 23q20 6 40 0l37 3-3 48-24 3-48-4z"/>
+      <path d="M20 27q8 22 38 17t17 26" fill="none" stroke="#607b6c" stroke-width="6"/>
+      <path d="M24 60 52 32l19 3m-40 16-4-8" fill="none" stroke="#903421" stroke-dasharray="4 4"/>
+      <circle cx="30" cy="55" r="4" fill="#ac3623" stroke="none"/>
+      <path d="M11 18v63m77-62v61" stroke-width="9"/><path d="M12 21v56m76-55v55" stroke="#dcc49e" stroke-width="5"/>
+    </g>
+    <!-- Purse and tied dispatch. -->
+    <g transform="translate(200)">
+      <path fill="url(#hide)" d="M27 11q25 10 48 0L62 33C114 98-11 107 38 33z"/>
+      <path d="M32 31q22 6 36 0m-8 3q22 6 14 26" stroke="#e8b464" fill="none"/>
+      <circle cx="48" cy="56" r="13" fill="url(#brass)" stroke-width="2"/><path d="M45 53h6v6h-6z" fill="#573521" stroke="none"/>
+    </g>
+    <g transform="translate(300)">
+      <path fill="url(#paper)" d="M10 24h80v50H10z"/><path fill="#e0be8d" stroke="#896748" d="M10 24l39 29 41-29"/>
+      <path d="M42 25v47m6-47v47M11 54h77" stroke="#8d3922"/><circle cx="45" cy="53" r="10" fill="#af311f" stroke-width="2"/>
+    </g>
+    <!-- Tea bowl, stoppered vial. -->
+    <g transform="translate(0 100)">
+      <path fill="url(#glaze)" d="M9 30q3 43 28 46v6h26v-6Q87 68 91 30z"/>
+      <ellipse fill="#4b2815" stroke="#cfa466" cx="50" cy="30" rx="39" ry="9"/>
+      <path d="M14 46q37 13 72 0" fill="none" stroke="#daa764"/>
+    </g>
+    <g transform="translate(100 100)">
+      <path fill="#8c532e" d="M35 7h30l-4 18H39z"/>
+      <path fill="url(#glaze)" d="M35 19h30v17q26 14 10 47-26 12-50 0-16-32 10-47z"/>
+      <path fill="url(#paper)" d="M24 51q26 5 52 0v19q-26 5-52 0z" stroke-width="2"/>
+      <path d="M34 27h32" stroke="#e1b574" stroke-width="6"/>
+    </g>
+    <g transform="translate(200 100)">
+      <path fill="url(#mesh)" stroke="#8e643d" d="M7 24q45 18 86 0L86 86Q45 96 12 83z"/>
+      <path d="M7 24q45 18 86 0" fill="none" stroke="#fbe0a7" stroke-width="3"/>
+      <path d="M10 78h7v11h-7zm35 6h8v10h-8zm38-5h7v11h-7z" fill="url(#brass)"/>
+    </g>
+    <g transform="translate(300 100)" fill="none">
+      <path d="M14 36Q58 0 80 36C103 78 19 98 13 56S84 16 82 51 18 85 21 46Q47 8 76 40C105 93 0 81 30 42Q56 17 69 46Q64 83 34 55" stroke-width="8"/>
+      <path d="M14 36Q58 0 80 36C103 78 19 98 13 56S84 16 82 51 18 85 21 46Q47 8 76 40C105 93 0 81 30 42Q56 17 69 46Q64 83 34 55" stroke="#dfba7b" stroke-width="4"/>
+      <path d="M62 61Q87 63 84 92" stroke="#dbb488"/><path d="M78 79l11 1 3 14H77z" fill="url(#brass)"/>
+    </g>
+    <g transform="translate(0 200)">
+      <path d="M12 26h76l4 41-78 9z" fill="#674230"/><path d="M16 29h66l1 31-63 7z" fill="#b99863" stroke-width="2"/>
+      <path d="M28 57l6-21 11-2 6 15-14 12z" fill="#d3d0bd"/><path d="M55 55l4-17 14 5-3 15z" fill="#718a8b"/>
+    </g>
+    <g transform="translate(100 200)">
+      <path d="M12 47Q43 3 88 43" fill="none" stroke="#a37949" stroke-width="6"/>
+      <path d="M12 43q5-24 23-6Q52 9 62 36q23-10 27 9" fill="#677447"/>
+      <path fill="url(#reed)" d="M5 41h90L81 79q-33 8-62 0z"/><path d="M7 43h86" stroke-width="6"/>
+    </g>
+    <g transform="translate(200 200)">
+      <path fill="none" d="M39 27q0-37 22 0"/>
+      <path d="M33 24h34v64H33z" fill="#4c291e"/><rect x="25" y="30" width="50" height="50" rx="17" fill="url(#light)"/>
+      <path stroke="#823c25" stroke-width="2" d="M29 39h42M26 66h48M39 32v44M61 32v44"/>
+      <path d="M50 86v10" stroke="#c93923" stroke-width="5"/>
+    </g>
+    <g transform="translate(300 200)">
+      <path d="M50 83 4 33Q50-5 96 33z" fill="#b74231"/><path d="M50 83 15 45q32-26 70 0z" fill="url(#paper)" stroke-width="2"/>
+      <path d="M31 20l19 63 18-63M50 15v73" stroke="#67422c" stroke-width="3" fill="none"/>
+    </g>
+    <g transform="translate(0 300)">
+      <path d="M39 80 7 27l30-13 19 52m-16 6L28 12h41L57 72" fill="#572c29"/>
+      <path d="M46 70 63 11l31 11-19 62z" fill="url(#paper)"/><path d="M69 30l10 17-13 9-8-16z" fill="#9a3228" stroke-width="2"/>
+    </g>
+    <g transform="translate(100 300)">
+      <path d="M24 16h50l13 36-12 29H25L13 52z" fill="url(#brass)"/>
+      <circle cx="49" cy="49" r="19" fill="#383334"/><circle cx="49" cy="49" r="12" fill="url(#glaze)"/>
+    </g>
+    <g transform="translate(200 300)">
+      <circle cx="50" cy="50" r="39" fill="url(#brass)"/><rect x="39" y="39" width="22" height="22" fill="#5b3218"/>
+    </g>
+    <g transform="translate(300 300)">
+      <path fill="url(#paper)" d="M10 18q22-2 40 10v47q-15-9-36-8z"/>
+      <path d="M17 30l25 6m-24 3 23 5m-23 4 19 4" stroke="#806244" stroke-width="2"/>
+    </g>
+  </g>
+</svg>

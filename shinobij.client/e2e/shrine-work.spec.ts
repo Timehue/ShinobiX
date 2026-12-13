@@ -71,6 +71,11 @@ for(const mode of ['round','weather and help','cached night','reduced motion'] a
     });
     await page.goto('/#/worldMap');const map=page.locator('.continuous-world-map'),back=page.getByRole('button',{name:'Return to Sector 15',exact:false});
     await expect.poll(async()=>await back.isVisible()||await map.isVisible(),{timeout:60_000}).toBe(true);if(await back.isVisible())await back.click();await expect(map).toHaveAttribute('aria-busy','false');
+    // Let the lazy art decode before advancing the simulation clock.
+    if (mode === 'round') {
+        const gesture = page.locator('[data-life-resident="keeper:15"] canvas.post-gesture');
+        await expect.poll(() => gesture.evaluate(node => !!node.style.getPropertyValue('--post-height')), { timeout: 20_000 }).toBe(true);
+    }
     await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
     await page.clock.setSystemTime(new Date(now-60_000));await page.clock.pauseAt(new Date(now));
     await page.evaluate(()=>{delete(document as Document&{hidden?:boolean}).hidden;document.dispatchEvent(new Event('visibilitychange'));});
@@ -80,6 +85,12 @@ for(const mode of ['round','weather and help','cached night','reduced motion'] a
     };window.shrineWorkVisitors=()=>Array.from(document.querySelectorAll<HTMLElement>('[data-life-resident^="pilgrim:15:"]')).map(node=>{const p=registry.figureGroundPosition(node);if(!p)throw Error('Native visitor pose missing');return p;});});
     await page.clock.runFor(300);const read=()=>page.evaluate(()=>window.shrineWorkPose());
     await expect(keeper).toHaveAttribute('data-activity','Sweeping the shrine approach');await expect(tool).toBeVisible();
+    const pose = keeper.locator('canvas.post-gesture');
+    if (mode === 'reduced motion') {
+        await expect(pose).toHaveCSS('opacity', '0');
+        expect(await pose.evaluate(node => node.style.getPropertyValue('--post-height'))).toBe('');
+        await expect(map.locator('.ground-print')).toHaveCount(0);
+    }
     expect(await tool.locator('image').getAttribute('href')).toBe('/sector-life/shrine-broom-v2.webp');
     await keeper.click();await expect(page.getByRole('dialog')).toContainText(SHRINE_WORK_LINES.sweep);await expect(page.getByRole('dialog')).toContainText('Aki helped');await page.getByRole('dialog').getByRole('button',{name:/Close/}).click();
     const clearTool=async(section:string)=>{
@@ -99,6 +110,10 @@ for(const mode of ['round','weather and help','cached night','reduced motion'] a
     if(mode==='round'){
         const before=await tool.locator('g').getAttribute('transform');await page.clock.runFor(650);expect(await tool.locator('g').getAttribute('transform')).not.toBe(before);
         await page.clock.runFor(4000);await map.screenshot({path:`${evidence}/${info.project.name}-lower-section.png`});await clearTool('lower');
+        await expect(pose).toHaveAttribute('data-pose', 'sweep');
+        await expect(pose).toHaveCSS('opacity', '1');
+        const brush = (await tool.locator('image').boundingBox())!, actor = (await keeper.boundingBox())!;
+        expect(Math.abs(brush.y + brush.height - actor.y - actor.height)).toBeLessThan(actor.height * .22);
         let previous=await read(),minRow=previous.row;for(let i=0;i<17;i++){
             await page.clock.runFor(3000);const p=await read();expect(Math.hypot(p.col-previous.col,p.row-previous.row)).toBeLessThan(1.9);expect(isWalkableTile(15,Math.round(p.row)*12+Math.round(p.col))).toBe(true);minRow=Math.min(minRow,p.row);
             if(p.activity==='Sweeping the shrine approach'){expect([8,9].some(row=>Math.abs(p.row-row)<.18)).toBe(true);expect(Math.abs(p.col-4)).toBeLessThan(.18);for(const visitor of await page.evaluate(()=>window.shrineWorkVisitors()))expect(Math.hypot(visitor.col-p.col,visitor.row-p.row),'visitors must pass around the working keeper').toBeGreaterThan(.8);}

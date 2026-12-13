@@ -332,6 +332,11 @@ test.describe("Tomoe's training patch", () => {
         await reloadSettled(page);
         const mentor = page.locator('[data-npc-look="pet-mentor-tomoe"]');
         await expect(mentor).toHaveCount(1);
+        // The front artwork loads independently of the walking views. The
+        // gesture is paint only. Kuro must keep the same usable hit target.
+        const gesture = mentor.locator('canvas.post-gesture');
+        await expect(gesture).toHaveCSS('pointer-events', 'none');
+        await expect.poll(() => gesture.evaluate(node => !!node.style.getPropertyValue('--post-height')), { timeout: 15_000 }).toBe(true);
         const kuro = mentor.locator('.tomoe-companion');
         await expect(kuro).toBeVisible();
         const label = mentor.locator('.sector-wanderer-label');
