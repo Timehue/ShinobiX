@@ -363,18 +363,29 @@ try {
             checks.push(`${engineName}: missing browser run ID recovers the server’s exact Anbu fight through reload`);
             await page.close();
         }
+        await browser.close();
+        browsers.pop();
+        // Run each terminal fight in a fresh browser process. On Linux WebKit
+        // the renderer crashed on the loss case after the full exploration run.
         for (const outcome of ['win', 'loss', 'save-rejected', 'report-failure']) {
+            const arenaBrowser = await engine.launch({ headless: true });
+            browsers.push(arenaBrowser);
             const terminal = fixture({ threat: 100, terminal: true, lose: outcome === 'loss', failReport: outcome === 'report-failure' });
-            const result = await prepare(browser, { width: 390, height: 844 }, terminal, `?host=1${outcome === 'save-rejected' ? '&rejectSave=1' : ''}`);
+            const result = await prepare(arenaBrowser, { width: 390, height: 844 }, terminal, `?host=1${outcome === 'save-rejected' ? '&rejectSave=1' : ''}`);
             if (outcome === 'win' || outcome === 'save-rejected') { await ready(result); await result.waitForFunction(() => document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow') === '0'); }
-            if (outcome === 'loss') { await result.getByRole('button', { name: 'Return to sector' }).click(); await result.getByRole('heading', { name: 'Returned to sector' }).waitFor(); }
+            if (outcome === 'loss') {
+                // Wait for the settled result before querying the transient combat UI.
+                const recovery = result.locator('.stronghold-recovery');
+                await recovery.locator('h2').filter({ hasText: 'Patrol encounter ended' }).waitFor();
+                await recovery.getByRole('button', { name: 'Return to sector' }).click();
+                await result.getByRole('heading', { name: 'Returned to sector' }).waitFor();
+            }
             if (outcome === 'report-failure') { await result.getByRole('heading', { name: 'Report Failed' }).waitFor(); await result.getByRole('button', { name: /retry/i }).click({ trial: true }); }
             assert.equal(terminal.reports, outcome === 'report-failure' ? 4 : 1, 'unexpected settlement attempts (Arena retries failed reports four times)');
             checks.push(`${engineName}: actual Arena patrol settlement ${outcome}`); await result.close();
+            await arenaBrowser.close();
+            browsers.pop();
         }
-        // Release this engine before the next one loads the arena assets.
-        await browser.close();
-        browsers.pop();
     }
     assert.deepEqual(errors, []);
     await writeFile(output + (process.argv.includes('--dismissal') ? '/dismissal-results.json' : process.argv.includes('--resources') ? '/resource-results.json' : '/results.json'), JSON.stringify({ checks, pageErrors: errors }, null, 2));
