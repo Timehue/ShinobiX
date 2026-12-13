@@ -217,7 +217,7 @@ export function HealerInjuredList({
                                 </span>
                             </div>
                             {isHealer ? (
-                                <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "linear-gradient(#0e7490,#155e75)", borderColor: "#22d3ee" }}>
+                                <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
                                     {healing.has(p.name) ? "Healing…" : headquarters ? "Heal ally" : <><GameArtIcon kind="healer" size={17} /> Heal</>}
                                 </button>
                             ) : (
@@ -226,7 +226,7 @@ export function HealerInjuredList({
                                 </span>
                             )}
                             {healMsg[p.name] && (
-                                <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "#22d3ee" : "var(--red-400)" }}>
+                                <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "var(--sj-gold-bright)" : "var(--red-400)" }}>
                                     <GameArtIcon kind={healMsg[p.name].startsWith("Success:") ? "healer" : "warning"} size={15} /> {healMsg[p.name].replace(/^(Success|Error):\s*/, "")}
                                 </span>
                             )}
@@ -236,7 +236,7 @@ export function HealerInjuredList({
             )}
             {hasWorldwideVision && (
                 <section className="healer-patient-list" aria-labelledby="healer-worldwide-heading" style={{ marginTop: "1.5rem" }}>
-                    <h4 id="healer-worldwide-heading" style={{ marginBottom: "0.5rem", color: "#22d3ee" }}>
+                    <h4 id="healer-worldwide-heading" style={{ marginBottom: "0.5rem", color: "var(--sj-gold-bright)" }}>
                         {headquarters ? "Worldwide care · Rank 10" : <><GameArtIcon kind="missionHall" size={20} /> Injured Villagers Worldwide (Rank 10)</>}
                     </h4>
                     <p className="hint" style={{ marginTop: 0 }}>
@@ -255,18 +255,18 @@ export function HealerInjuredList({
                                         {p.hospitalized && <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginLeft: 8, color: "var(--gold)", fontSize: "0.75rem" }}><GameArtIcon kind="healer" size={14} /> Admitted</span>}
                                         <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
                                             <div style={{ flex: 1, maxWidth: 200, height: 6, background: "rgba(148,163,184,0.2)", borderRadius: 3, overflow: "hidden" }}>
-                                                <div style={{ width: `${hpPct}%`, height: "100%", background: hpPct < 30 ? "var(--red-400)" : hpPct < 60 ? "var(--gold)" : "#84cc16" }} />
+                                                <div style={{ width: `${hpPct}%`, height: "100%", background: hpPct < 30 ? "var(--red-400)" : hpPct < 60 ? "var(--gold)" : "var(--sj-success)" }} />
                                             </div>
                                             <span style={{ color: hpPct < 30 ? "var(--red-400)" : "var(--text-dim)", fontSize: "0.78rem" }}>
                                                 {p.hp}/{p.maxHp}
                                             </span>
                                         </div>
                                     </div>
-                                    <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "linear-gradient(#0e7490,#155e75)", borderColor: "#22d3ee" }}>
+                                    <button onClick={() => healPlayer(p.name)} disabled={healing.has(p.name)} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
                                         {healing.has(p.name) ? "Healing…" : headquarters ? "Heal ally" : <><GameArtIcon kind="healer" size={17} /> Heal</>}
                                     </button>
                                     {healMsg[p.name] && (
-                                        <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "#22d3ee" : "var(--red-400)" }}>
+                                        <span className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: healMsg[p.name].startsWith("Success:") ? "var(--sj-gold-bright)" : "var(--red-400)" }}>
                                             <GameArtIcon kind={healMsg[p.name].startsWith("Success:") ? "healer" : "warning"} size={15} /> {healMsg[p.name].replace(/^(Success|Error):\s*/, "")}
                                         </span>
                                     )}

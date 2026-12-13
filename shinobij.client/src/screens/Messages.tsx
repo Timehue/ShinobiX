@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 /*
  * Direct messages (mail) — inbox + conversation + compose.
  *
@@ -239,7 +240,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                 <button onClick={onBack} style={{ position: "absolute", top: 10, right: 10 }}>← Back</button>
                 <div style={{ position: "absolute", left: 18, right: 18, bottom: 10 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "var(--sj-gold)" }}>Village Post · Courier Desk</div>
-                    <h2 style={{ margin: "2px 0 0", fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 400, letterSpacing: ".02em" }}>Messages</h2>
+                    <h2 style={{ margin: "2px 0 0", fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 400, letterSpacing: ".02em" }}><GameLettering text="Messages" /></h2>
                 </div>
             </div>
             <div style={{ padding: "12px 14px 14px" }}>
@@ -254,7 +255,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void setPlayerBlocked(active, !blocked.has(active))}
-                                style={{ fontSize: 11, padding: "2px 7px", color: blocked.has(active) ? "#86efac" : "#fca5a5" }}
+                                style={{ fontSize: 11, padding: "2px 7px", color: blocked.has(active) ? "var(--green-300)" : "var(--red-300)" }}
                             >
                                 {blocked.has(active) ? "Unblock" : "Block"}
                             </button>
@@ -272,7 +273,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                             const mine = m.from.toLowerCase() === me;
                             return (
                                 <div key={i} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "78%", background: mine ? "rgba(116, 173, 189, 0.16)" : "var(--sj-surface-high)", border: `1px solid ${mine ? "rgba(116, 173, 189, 0.45)" : "var(--sj-border-soft)"}`, borderRadius: 10, padding: "6px 10px" }}>
-                                    <div style={{ fontSize: 13, color: "#e5e7eb", wordBreak: "break-word" }}>{m.text}</div>
+                                    <div style={{ fontSize: 13, color: "var(--sj-text-secondary)", wordBreak: "break-word" }}>{m.text}</div>
                                     <div style={{ fontSize: 9, color: "var(--text-dim)", marginTop: 2, textAlign: "right" }}>{timeAgo(m.ts)}</div>
                                 </div>
                             );
@@ -317,7 +318,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                                     <div key={e.with} style={{ display: "flex", alignItems: "stretch", gap: 6, minWidth: 0 }}>
                                         <button onClick={() => { setActive(e.with); setError(""); }} style={{ display: "flex", flex: 1, minWidth: 0, justifyContent: "space-between", alignItems: "center", textAlign: "left", padding: "6px 10px", background: e.unread > 0 ? "var(--slate-800)" : "transparent", border: "1px solid var(--slate-700)", borderRadius: 8 }}>
                                             <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                                                <strong style={{ color: "#e5e7eb", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{displayPlayerName(e.with)}{e.unread > 0 ? ` (${e.unread})` : ""}</strong>
+                                                <strong style={{ color: "var(--sj-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{displayPlayerName(e.with)}{e.unread > 0 ? ` (${e.unread})` : ""}</strong>
                                                 <small style={{ color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}>{e.lastText}</small>
                                             </span>
                                             <small style={{ color: "var(--text-muted)", flexShrink: 0, marginLeft: 8 }}>{timeAgo(e.lastTs)}</small>
@@ -328,7 +329,7 @@ export const Messages = memo(function Messages({ character, onBack, initialWith,
                                             title={`Delete conversation with ${displayPlayerName(e.with)}`}
                                             disabled={busy || deleting !== null}
                                             onClick={() => void deleteConversation(e.with)}
-                                            style={{ width: 42, flex: "0 0 42px", display: "grid", placeItems: "center", padding: 0, color: "#fca5a5", border: "1px solid rgba(248, 113, 113, .45)", borderRadius: 8, background: "rgba(127, 29, 29, .14)" }}
+                                            style={{ width: 42, flex: "0 0 42px", display: "grid", placeItems: "center", padding: 0, color: "var(--red-300)", border: "1px solid rgba(248, 113, 113, .45)", borderRadius: 8, background: "rgba(127, 29, 29, .14)" }}
                                         >
                                             <GiTrashCan size={17} aria-hidden="true" />
                                         </button>

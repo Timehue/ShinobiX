@@ -21,13 +21,13 @@
 .catacombs-code b { letter-spacing: .12em; font-size: 18px; user-select: all; }
 .catacombs-code, .catacombs-note, .catacombs-muted { margin: 0; }
 .catacombs-muted { color: var(--text-dim); font-size: 13px; }
-.catacombs-ready { color: #86efac; font-size: 13px; }
-.catacombs-note { padding: 8px 10px; border-radius: 8px; border: 1px solid #e6c47766; color: #fef3c7; font-size: 14px; }
+.catacombs-ready { color: #a7c49c; font-size: 13px; }
+.catacombs-note { padding: 8px 10px; border-radius: 8px; border: 1px solid #e6c47766; color: var(--sj-text-primary); font-size: 14px; }
 .catacombs-run:not([hidden]) { display: grid; gap: 10px; }
 .catacombs-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .catacombs-hud-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .catacombs-timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; }
-.catacombs-timer.is-low { color: #fca5a5; }
+.catacombs-timer.is-low { color: #df9782; }
 .catacombs-party { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-dim); }
 .catacombs-party b { color: inherit; }
 .catacombs-party .is-left { opacity: .55; }

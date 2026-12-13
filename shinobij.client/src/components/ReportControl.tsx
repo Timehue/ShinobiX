@@ -53,18 +53,18 @@ const fieldLabel: CSSProperties = {
 };
 const inputStyle: CSSProperties = {
     width: "100%", padding: "9px 10px", borderRadius: 8,
-    border: "1px solid rgba(148,163,184,0.3)", background: "rgba(2,6,23,0.6)",
-    color: "#f1f5f9", font: "inherit",
+    border: "1px solid rgba(148,163,184,0.3)", background: "var(--sj-surface-low)",
+    color: "var(--sj-text-primary)", font: "inherit",
 };
 const primaryBtn: CSSProperties = {
     minHeight: 38, padding: "8px 16px", borderRadius: 8,
-    border: "1px solid rgba(230, 196, 119, 0.6)", background: "linear-gradient(180deg,#d98a12,#7a350f)",
+    border: "1px solid rgba(230, 196, 119, 0.6)", background: "var(--sj-surface-high)",
     color: "#fff7d6", fontWeight: 800, cursor: "pointer",
 };
 const secondaryBtn: CSSProperties = {
     minHeight: 38, padding: "8px 16px", borderRadius: 8,
-    border: "1px solid rgba(148,163,184,0.3)", background: "rgba(2,6,23,0.5)",
-    color: "#cbd5e1", fontWeight: 700, cursor: "pointer",
+    border: "1px solid rgba(148,163,184,0.3)", background: "var(--sj-surface-low)",
+    color: "var(--sj-text-secondary)", fontWeight: 700, cursor: "pointer",
 };
 
 export function ReportControl({
@@ -162,7 +162,7 @@ export function ReportControl({
                                 style={{ ...inputStyle, resize: "vertical" }}
                             />
                         </label>
-                        {errorMsg && <p style={{ margin: 0, color: "#fca5a5", fontSize: 13 }}>{errorMsg}</p>}
+                        {errorMsg && <p style={{ margin: 0, color: "var(--red-300)", fontSize: 13 }}>{errorMsg}</p>}
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                             <button type="button" style={secondaryBtn} onClick={close}>Cancel</button>
                             <button

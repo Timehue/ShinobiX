@@ -3,21 +3,9 @@
    boss presentation, so atlas/admin terrain overrides keep winning. */
 
 .hollow-gate-shrine {
-    --hg-floor-accent: #a855f7;
-    --hg-floor-accent-soft: rgba(168, 85, 247, 0.22);
+    --hg-floor-accent: #d0b17b;
+    --hg-floor-accent-soft: #b891543b;
     --hg-floor-fog: rgba(70, 28, 100, 0.5);
-    border-color: color-mix(in srgb, var(--hg-floor-accent) 58%, #28173d) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.05),
-        inset 0 0 90px var(--hg-floor-fog),
-        0 18px 70px rgba(3, 1, 10, 0.55);
-}
-
-.hollow-gate-shrine .hg-viewport {
-    border-color: color-mix(in srgb, var(--hg-floor-accent) 64%, transparent);
-    box-shadow:
-        inset 0 0 70px rgba(0, 0, 0, 0.85),
-        0 0 34px var(--hg-floor-accent-soft);
 }
 
 .hg-floor-identity {
@@ -28,12 +16,10 @@
     margin: 0 0 14px;
     padding: 12px 14px;
     overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--hg-floor-accent) 54%, transparent);
-    border-radius: 10px;
+    border: 1px solid #685333;
+    border-radius: 0;
     background:
-        radial-gradient(circle at 0 50%, var(--hg-floor-accent-soft), transparent 38%),
-        linear-gradient(115deg, rgba(5, 2, 13, 0.9), rgba(20, 9, 34, 0.72));
-    box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.4);
+        #211e1b;
 }
 
 .hg-floor-identity__seal {
@@ -41,11 +27,10 @@
     place-items: center;
     width: 48px;
     aspect-ratio: 1;
-    border: 1px solid var(--hg-floor-accent);
-    border-radius: 50%;
-    color: #fff;
-    background: var(--hg-floor-accent-soft);
-    box-shadow: 0 0 20px var(--hg-floor-accent-soft), inset 0 0 14px var(--hg-floor-accent-soft);
+    border: 1px solid #b55338;
+    border-radius: 0;
+    color: #f4efe4;
+    background: #802d20;
     font: 800 20px/1 var(--font-display);
 }
 
@@ -59,17 +44,17 @@
 
 .hg-floor-identity__story strong,
 .hg-floor-identity__hound strong {
-    color: #faf5ff;
+    color: #f4efe4;
     letter-spacing: 0.01em;
 }
 
 .hg-floor-identity__story span {
-    color: #ddd6fe;
+    color: #cfc9c0;
     font-size: 13px;
 }
 
 .hg-floor-identity small {
-    color: #a99abf;
+    color: #cfc9c0;
     line-height: 1.35;
 }
 
@@ -79,7 +64,7 @@
 }
 
 .hg-floor-identity__hound > span {
-    color: var(--hg-floor-accent);
+    color: #d0b17b;
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.18em;
@@ -96,7 +81,6 @@
     background:
         radial-gradient(circle at 50% 38%, rgba(126, 34, 206, 0.24), transparent 42%),
         rgba(2, 0, 8, 0.92);
-    backdrop-filter: blur(7px);
 }
 
 .hg-boss-cinematic {
@@ -108,8 +92,6 @@
     border-radius: 16px;
     background: #080311;
     box-shadow:
-        0 0 0 1px rgba(168, 85, 247, 0.2),
-        0 0 90px rgba(126, 34, 206, 0.42),
         0 30px 100px rgba(0, 0, 0, 0.85);
     animation: hgBossReveal 720ms cubic-bezier(0.18, 0.72, 0.2, 1) both;
 }
@@ -138,8 +120,8 @@
 .hg-boss-cinematic__embers {
     opacity: 0.55;
     background-image:
-        radial-gradient(circle, #e9d5ff 0 1px, transparent 2px),
-        radial-gradient(circle, #a855f7 0 1px, transparent 2px);
+        radial-gradient(circle, var(--sj-gold-bright) 0 1px, transparent 2px),
+        radial-gradient(circle, var(--sj-gold-bright) 0 1px, transparent 2px);
     background-position: 18% 70%, 76% 34%;
     background-size: 83px 91px, 111px 127px;
     mix-blend-mode: screen;
@@ -160,7 +142,7 @@
 
 .hg-boss-cinematic__eyebrow {
     margin: 0 0 9px;
-    color: #d8b4fe;
+    color: var(--sj-gold-bright);
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.2em;
@@ -177,7 +159,7 @@
 .hg-boss-cinematic__copy > p:not(.hg-boss-cinematic__eyebrow) {
     max-width: 46ch;
     margin: 0;
-    color: #ede9fe;
+    color: var(--sj-text-primary);
     font-size: clamp(14px, 1.5vw, 17px);
     line-height: 1.58;
     white-space: pre-wrap;
@@ -193,8 +175,7 @@
 .hg-boss-cinematic__primary {
     border-color: var(--sj-gold-bright) !important;
     color: var(--sj-void) !important;
-    background: linear-gradient(180deg, var(--sj-gold-bright), var(--sj-gold)) !important;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--sj-gold-bright) 45%, transparent);
+    background: var(--sj-gold) !important;
     text-shadow: none;
 }
 
@@ -266,13 +247,13 @@
         animation: none;
     }
 }
-.hg-cell.hg-detour-cache { outline: 2px solid #67e8f9; outline-offset: -2px; z-index: 2; }
-.hg-detour-mark { position: absolute; z-index: 4; top: 1px; right: 2px; color: #cffafe; font-size: 15px; line-height: 1; text-shadow: 0 1px 5px #083344, 0 0 8px #22d3ee; pointer-events: none; }
-.hg-detour-card { display: grid; gap: 5px; padding: 10px; border: 1px solid #22d3ee70; border-radius: 8px; background: linear-gradient(135deg, #102a38e8, #110a20e8); color: #d8fbff; font-size: 12px; line-height: 1.45; }
-.hg-detour-card b { color: #a5f3fc; font-size: 13px; }
-.hg-cell.hg-rift-signal { outline: 2px dashed #c4b5fd; outline-offset: -3px; z-index: 3; }
-.hg-rift-mark { position: absolute; z-index: 5; bottom: 1px; left: 2px; color: #ede9fe; font-size: 13px; line-height: 1; text-shadow: 0 1px 5px #2e1065, 0 0 8px #a78bfa; pointer-events: none; }
-.hg-rift-card { display: grid; gap: 5px; padding: 10px; border: 1px solid #a78bfa70; border-radius: 8px; background: linear-gradient(135deg, #27184bea, #110a20e8); color: #ede9fe; font-size: 12px; line-height: 1.45; }
-.hg-rift-card b { color: #ddd6fe; font-size: 13px; }
-.hg-mm-detour { background: #67e8f9; box-shadow: 0 0 3px #22d3ee; border-radius: 50%; }
-.hg-mm-rift-signal { background: #c4b5fd; box-shadow: 0 0 4px #a78bfa; border-radius: 50%; }
+.hg-cell.hg-detour-cache { outline: 2px solid #b8975a; outline-offset: -2px; z-index: 2; }
+.hg-detour-mark { position: absolute; z-index: 4; top: 1px; right: 2px; color: var(--sj-text-primary); font-size: 15px; line-height: 1; pointer-events: none; }
+.hg-detour-card { display: grid; gap: 5px; padding: 10px; border: 1px solid #22d3ee70; font-size: 12px; line-height: 1.45; }
+.hg-detour-card b { color: var(--sj-text-primary); font-size: 13px; }
+.hg-cell.hg-rift-signal { outline: 2px dashed #b8975a; outline-offset: -3px; z-index: 3; }
+.hg-rift-mark { position: absolute; z-index: 5; bottom: 1px; left: 2px; color: var(--sj-text-primary); font-size: 13px; line-height: 1; pointer-events: none; }
+.hg-rift-card { display: grid; gap: 5px; padding: 10px; border: 1px solid #a78bfa70; font-size: 12px; line-height: 1.45; }
+.hg-rift-card b { color: var(--sj-text-primary); font-size: 13px; }
+.hg-mm-detour { background: var(--sj-gold); border-radius: 50%; }
+.hg-mm-rift-signal { background: var(--sj-gold); border-radius: 50%; }

@@ -88,7 +88,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "trainingGrounds",
         name: "Training Grounds",
-        icon: "🥋",
+        icon: "training",
         desc: "Clan members earn more stat points from stat training.",
         category: "economy",
         perLevelPercent: 0.2,
@@ -98,7 +98,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "petDen",
         name: "Pet Den",
-        icon: "🐾",
+        icon: "petTamer",
         desc: "Members earn more pet XP from pet training.",
         category: "economy",
         perLevelPercent: 0.3,
@@ -108,7 +108,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "medicalWing",
         name: "Medical Wing",
-        icon: "⛑️",
+        icon: "healer",
         desc: "Members pay less for hospital healing.",
         category: "qol",
         perLevelPercent: 0.3,
@@ -118,7 +118,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "blacksmith",
         name: "Blacksmith",
-        icon: "🔨",
+        icon: "blacksmith",
         desc: "Members pay less when buying gear at the village shop.",
         category: "economy",
         perLevelPercent: 0.2,
@@ -128,7 +128,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "treasury",
         name: "Treasury Vault",
-        icon: "🏦",
+        icon: "bank",
         desc: "Owned sectors generate more War Supply for the clan.",
         category: "economy",
         perLevelPercent: 0.2,
@@ -138,7 +138,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "warRoom",
         name: "War Room",
-        icon: "⚔️",
+        icon: "attack",
         desc: "Increases clan XP earned from completed clan-war campaigns.",
         category: "war",
         perLevelPercent: 0.2,
@@ -148,7 +148,7 @@ export const CLAN_UPGRADE_DEFS: ClanUpgradeDef[] = [
     {
         key: "scoutNetwork",
         name: "Scout Network",
-        icon: "🔭",
+        icon: "",
         desc: "Provides earlier golden-shrine notices and enemy-clan reconnaissance.",
         category: "recon",
         perLevelPercent: 0,

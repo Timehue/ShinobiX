@@ -11,7 +11,6 @@
 @import "./styles/landing-skin.css";
 @import "./styles/index/01-base-app-chrome.css";
 @import "./styles/index/02-world-map.css";
-@import "./styles/index/03-rails-daily-briefing.css";
 @import "./styles/index/04-story-cinematic.css";
 @import "./styles/index/05-pet-yard.css";
 @import "./styles/index/06-combat-core.css";
@@ -19,7 +18,6 @@
 @import "./styles/index/08-polish-nav-passes.css";
 @import "./styles/index/10-layout-lock-herald.css";
 @import "./styles/index/11-sector-explore-village-themes.css";
-@import "./styles/index/12-village-screen.css";
 @import "./styles/index/13-sector-final-overrides.css";
 @import "./styles/index/14-menu-panels-bloodline-vn.css";
 @import "./styles/index/15-territory-panels.css";
@@ -37,8 +35,6 @@
 @import "./styles/index/28-modal-close.css";
 @import "./styles/index/30-combat-viewport-fit.css";
 @import "./styles/index/31-game-toast.css";
-@import "./styles/index/34-hollow-gate-combat-director.css";
 @import "./styles/index/35-pet-visual-variants.css";
 @import "./styles/index/37-battlefield-actors.css";
 @import "./styles/index/38-account-recovery.css";
-@import "./styles/index/39-sector-world.css";

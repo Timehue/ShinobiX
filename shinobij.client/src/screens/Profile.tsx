@@ -1,3 +1,5 @@
+import { TitleIcon } from "../components/TitleIcon";
+import { GameLettering } from "../components/GameLettering";
 import { useOwnAvatar } from "../lib/own-avatar";
 import { useActivitySection, useActivitySectionRequests } from "../lib/use-activity-section";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
@@ -26,7 +28,7 @@ import { ShinobiIdentityCard } from "../components/ShinobiIdentityCard";
 import { ProfileWorldModel } from "../components/ProfileWorldModel";
 import { LegacyPanel } from "./LegacyPanel";
 import { BattleLogHistoryPanel } from "../components/BattleLogHistoryPanel";
-import { TITLE_STYLES, TITLE_ICONS, TITLE_STYLE_COST, TITLE_ICON_COST, titleStyleColor, useLegacyAvailability, useLegacyMutationAvailability } from "../lib/legacy";
+import { TITLE_STYLES, TITLE_ICONS, TITLE_ICON_LABELS, TITLE_STYLE_COST, TITLE_ICON_COST, titleStyleColor, useLegacyAvailability, useLegacyMutationAvailability } from "../lib/legacy";
 import { useLiveCapabilities } from "../lib/live-capabilities-context";
 import { capabilityAdmissionAllowed } from "../lib/live-capability-admission";
 import { auraSphereDustNeeded, getActiveAuraSphereBonuses, hasEquippedAuraSphere } from "../lib/aura-sphere";
@@ -445,7 +447,7 @@ export function Profile({
         }
         const cost = icon === "" ? 0 : TITLE_ICON_COST;
         await runProfileMutation(async () => {
-        if (cost > 0 && !(await gameConfirm(`Add ${icon} to your title for ${cost} Fate Shards?`, { title: "Title Icon", confirmLabel: "Add icon" }))) return false;
+        if (cost > 0 && !(await gameConfirm(`Add ${TITLE_ICON_LABELS.get(icon)} to your title for ${cost} Fate Shards?`, { title: "Title Icon", confirmLabel: "Add icon" }))) return false;
             if (!capabilityAdmissionAllowed(mutationAvailability("legacy"))) return false;
             return icon === ''
                 ? mutateProfileTitle('icon', icon)
@@ -873,7 +875,7 @@ export function Profile({
                     </span>
                     <em>
                         {character.customTitle
-                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle) }}>{character.customTitleIcon ? `${character.customTitleIcon} ` : ""}{character.customTitle}</span></>
+                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle) }}><TitleIcon value={character.customTitleIcon} />{character.customTitle}</span></>
                             : currentTitleLabel ? <>Current: <span>{currentTitleLabel}</span></> : "No public title selected"}
                     </em>
                 </summary>
@@ -881,7 +883,7 @@ export function Profile({
                     {(character.earnedTitles?.length ?? 0) > 0 && (
                         <div style={{ marginBottom: 16 }}>
                             <p className="act-label">Earned Titles</p>
-                            <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
+                            <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
                                 Earned from achievements. Tap one to wear it (free).
                             </p>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -910,7 +912,7 @@ export function Profile({
                     {(character.serverTitles?.length ?? 0) > 0 && (
                         <div style={{ marginBottom: 16 }}>
                             <p className="act-label">Shinobi Journey Honors</p>
-                            <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
+                            <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.6rem" }}>
                                 Special titles awarded by the game and verified Play rewards. Tap one to wear it (free).
                             </p>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -924,8 +926,8 @@ export function Profile({
                                             style={{
                                                 padding: "3px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700,
                                                 cursor: "pointer", whiteSpace: "nowrap",
-                                                color: active ? "#0b1020" : "#7dd3fc",
-                                                background: active ? "#7dd3fc" : "rgba(56,189,248,.12)",
+                                                color: active ? "var(--sj-void)" : "var(--sj-gold-bright)",
+                                                background: active ? "var(--sj-gold-bright)" : "var(--sj-surface)",
                                                 border: "1px solid rgba(56,189,248,.45)",
                                             }}
                                         >
@@ -937,9 +939,9 @@ export function Profile({
                         </div>
                     )}
                     <p className="act-label">Custom Title</p>
-                    <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0.2rem 0 0.75rem" }}>
+                    <p style={{ color: "var(--sj-text-secondary)", fontSize: "0.85rem", margin: "0.2rem 0 0.75rem" }}>
                         {character.customTitle
-                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle), fontWeight: 700 }}>{character.customTitleIcon ? `${character.customTitleIcon} ` : ""}{character.customTitle}</span></>
+                            ? <>Current: <span style={{ color: titleStyleColor(character.customTitleStyle), fontWeight: 700 }}><TitleIcon value={character.customTitleIcon} />{character.customTitle}</span></>
                             : "No title set."}
                     </p>
                     <div className="profile-title-row">
@@ -967,7 +969,7 @@ export function Profile({
                         ENABLE_LEGACY being live (see legacyLive above). */}
                     {character.customTitle && legacyLive && (
                         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
-                            <label style={{ fontSize: ".78rem", color: "#94a3b8" }}>
+                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
                                 Style (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_STYLE_COST}):{" "}
                                 <select
                                     value={character.customTitleStyle ?? ""}
@@ -979,7 +981,7 @@ export function Profile({
                                     ))}
                                 </select>
                             </label>
-                            <label style={{ fontSize: ".78rem", color: "#94a3b8" }}>
+                            <label style={{ fontSize: ".78rem", color: "var(--sj-text-secondary)" }}>
                                 Icon (<GameIcon name="shard" size={12} style={PF_COST} />{TITLE_ICON_COST}):{" "}
                                 <select
                                     value={character.customTitleIcon ?? ""}
@@ -987,7 +989,7 @@ export function Profile({
                                     disabled={profileMutationBusy || !legacyActionsAvailable}
                                 >
                                     {TITLE_ICONS.map((i) => (
-                                        <option key={i || "none"} value={i}>{i || "— none —"}</option>
+                                        <option key={i || "none"} value={i}>{TITLE_ICON_LABELS.get(i)}</option>
                                     ))}
                                 </select>
                             </label>
@@ -1049,7 +1051,7 @@ export function Profile({
                 if (learnedJutsus.length === 0) {
                     return (
                         <section className="profile-build-panel jutsu-workbench-empty">
-                            <h2>Jutsu Loadout</h2>
+                            <h2><GameLettering text="Jutsu Loadout" /></h2>
                             <p className="hint">{learnedAnyJutsus.length
                                 ? "Your learned jutsu are locked behind elements you do not currently have."
                                 : "You haven't learned any jutsu yet. Unlock a technique at the Jutsu Training Hall, then equip it here."}</p>
@@ -1129,7 +1131,7 @@ export function Profile({
                                     >
                                         <div className="achievement-icon">
                                             {/* The image guard retries a failed badge; if the retry
-                                                loads, undo the hide so the art covers the emoji again. */}
+                                                loads, undo the hide so the art covers the fallback again. */}
                                             <img
                                                 src={achievementBadgeSrc(a.id)}
                                                 alt=""

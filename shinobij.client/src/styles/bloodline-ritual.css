@@ -1,7 +1,6 @@
 .ui-modal-backdrop.bl-ritual-backdrop {
     padding: 0;
     background: #03060cf2;
-    backdrop-filter: blur(10px);
 }
 .ui-modal-card.bl-ritual-dialog {
     width: 100%;
@@ -11,7 +10,7 @@
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: #050910;
+    background: var(--sj-void);
     box-shadow: none;
     animation: none;
 }
@@ -40,17 +39,17 @@
     position: absolute; left: 50%; top: 44%; width: clamp(160px, 30vw, 300px); aspect-ratio: 1;
     transform: translate(-50%, -50%); opacity: .35; transition: opacity 700ms ease;
 }
-.bl-ritual-seal > i { position: absolute; inset: 0; border: 1px solid rgba(var(--ritual-rgb), .7); border-radius: 50%; box-shadow: 0 0 28px rgba(var(--ritual-rgb), .2), inset 0 0 22px rgba(var(--ritual-rgb), .15); animation: bl-seal-turn 14s linear infinite; }
+.bl-ritual-seal > i { position: absolute; inset: 0; border: 1px solid rgba(var(--ritual-rgb), .7); border-radius: 50%; animation: bl-seal-turn 14s linear infinite; }
 .bl-ritual-seal > i:nth-child(2) { inset: -16px; border-style: dashed; border-width: 2px; animation-direction: reverse; }
 .bl-ritual-seal > i:nth-child(3) { inset: 12px; border-width: 3px; border-color: transparent rgba(var(--ritual-rgb), .65); animation-duration: 8s; }
-.bl-ritual-seal > span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 clamp(54px, 10vw, 88px)/1 var(--font-display, serif); color: #f5eee0; text-shadow: 0 0 35px rgb(var(--ritual-rgb)), 0 2px 14px #000; opacity: 0; transform: scale(.8); transition: opacity 700ms, transform 900ms; }
+.bl-ritual-seal > span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 clamp(54px, 10vw, 88px)/1 var(--font-display, serif); color: #f5eee0; text-shadow: 0 2px 14px #000; opacity: 0; transform: scale(.8); transition: opacity 700ms, transform 900ms; }
 .bl-ritual[data-phase="surge"] .bl-ritual-seal, .bl-ritual[data-phase="revealed"] .bl-ritual-seal { opacity: 1; }
 .bl-ritual[data-phase="revealed"] .bl-ritual-seal > span { opacity: 1; transform: scale(1); }
 .bl-ritual-motes { position: absolute; inset: 0; pointer-events: none; }
-.bl-ritual-motes > i { position: absolute; left: 50%; top: 44%; width: 3px; height: 3px; border-radius: 50%; background: rgb(var(--ritual-rgb)); box-shadow: 0 0 10px rgb(var(--ritual-rgb)); opacity: 0; animation: bl-mote-flow 1900ms calc(650ms + var(--mote-delay)) ease-out both; }
+.bl-ritual-motes > i { position: absolute; left: 50%; top: 44%; width: 3px; height: 3px; border-radius: 50%; background: rgb(var(--ritual-rgb)); opacity: 0; animation: bl-mote-flow 1900ms calc(650ms + var(--mote-delay)) ease-out both; }
 .bl-ritual-copy { position: absolute; left: 20px; right: 20px; bottom: max(100px, calc(env(safe-area-inset-bottom) + 80px)); text-align: center; }
 .bl-ritual-stage { color: rgb(var(--ritual-rgb)); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
-.bl-ritual-copy h2 { margin: 14px 0 8px; color: #fff0d1; font: 700 clamp(28px, 5vw, 48px)/1.15 var(--font-display, serif); text-shadow: 0 2px 20px #000; }
+.bl-ritual-copy h2 { margin: 14px 0 8px; color: #fff0d1; font: 700 clamp(28px, 5vw, 48px)/1.15 var(--font-display, serif); }
 .bl-ritual-copy p { margin: 0; color: #c4c6cd; font-size: 13px; line-height: 1.5; }
 .bl-ritual-progress { margin: 22px auto 0; width: min(180px, 60%); height: 2px; background: rgba(var(--ritual-rgb), .14); overflow: hidden; }
 .bl-ritual-progress > i { display: block; height: 100%; background: rgb(var(--ritual-rgb)); transform-origin: left; animation: bl-ritual-fill 3500ms linear both; }

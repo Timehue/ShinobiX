@@ -340,7 +340,7 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
                         </div>
                     </div>
                 </div>
-                {error && <p className="hint" style={{ color: "#fca5a5" }}>{error}</p>}
+                {error && <p className="hint" style={{ color: "var(--red-300)" }}>{error}</p>}
                 <div className="menu vn-decision-controls">
                     <button className="danger-button" onClick={onLeave}>Leave dungeon</button>
                     <button className="admin-button" disabled={starting} onClick={() => void startBattle()}>
@@ -354,7 +354,7 @@ export function DungeonPetBattle({ character, onWin, onLeave, onVersionedCharact
     // otherwise it leaves the dungeon — and the outcome comes from the server's
     // finishing turn, never from anything decided here.
     return (
-        <Suspense fallback={<div className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "#94a3b8" }}>Loading the arena…</div>}>
+        <Suspense fallback={<div className="summary-box" style={{ padding: "2rem", textAlign: "center", color: "var(--sj-text-secondary)" }}>Loading the arena…</div>}>
             {error && <div role="alert" className="pet-battle-record-error pet-battle-theme">{error}</div>}
             <PetShowdownBattle
                 key={battle.key}

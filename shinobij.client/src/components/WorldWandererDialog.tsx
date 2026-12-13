@@ -44,7 +44,7 @@ const noteMargin="0 0 10px";
 const compactTextSize=".78rem";
 const choiceRow: CSSProperties = { display: "flex", gap: 8, justifyContent: "center" };
 const wrappingChoiceRow: CSSProperties = { ...choiceRow, flexWrap: "wrap" };
-const mutedAction: CSSProperties = { background: "transparent", borderColor: "#6b7280", color: mutedTextColor };
+const mutedAction: CSSProperties = { background: "transparent", borderColor: "var(--sj-border-soft)", color: mutedTextColor };
 const questHint: CSSProperties = { fontSize: ".76rem", fontStyle: "italic", color: "var(--slate-300)", margin: noteMargin };
 const shortNote: CSSProperties = { fontSize: ".8rem", margin: noteMargin };
 
@@ -165,7 +165,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
             {wandererDialog.encounter && <EncounterDifficultyBadge encounter={wandererDialog.encounter} showTell />}
             <p style={{ fontSize: ".75rem", color: mutedTextColor, margin: noteMargin }}>{nemesis ? <><GameArtIcon kind="attack" size={15} /> Your rival · Lv {Math.min(100, character.level + (character.wandererNemesis?.tier ?? 1))}</> : w.verb === "trackerTrail" ? "On the trail" : w.id === "epic-journal" ? "Epic quest" : post ? "Field contact" : `${wandererKindLabel(w)} · Lv ${w.level}`}</p>
             <p style={{ fontStyle: "italic", margin: "0 0 14px" }}>{msg ?? w.greeting}</p>
-            {!msg && remembered && <p style={{ fontSize: ".72rem", color: "#a7f3d0", margin: "-8px 0 12px", fontStyle: "italic" }}>{remembered}</p>}
+            {!msg && remembered && <p style={{ fontSize: ".72rem", color: "var(--green-300)", margin: "-8px 0 12px", fontStyle: "italic" }}>{remembered}</p>}
             {!msg && standingLine && <p style={{ fontStyle: "italic", fontSize: ".8rem", color: peace ? "var(--green-300)" : "var(--slate-300)", margin: "-6px 0 14px" }}>{standingLine}</p>}
             {!msg && wandererForcesChoice(w) ? (
                 peace ? (
@@ -213,7 +213,7 @@ export function WorldWandererDialog(props:WorldWandererDialogProps) {
                         const scalesRivalry = !!(stage.bossId && QUEST_BOSSES[stage.bossId]?.scalesWithRivalry && rivalTier > 0);
                         return (
                             <>
-                                <p style={{ fontSize: ".82rem", margin: "0 0 2px", fontWeight: 700, color: "#c4b5fd" }}><GameArtIcon kind="scroll" size={16} /> {entry.title}</p>
+                                <p style={{ fontSize: ".82rem", margin: "0 0 2px", fontWeight: 700, color: "var(--sj-gold-bright)" }}><GameArtIcon kind="scroll" size={16} /> {entry.title}</p>
                                 <p style={{ fontSize: ".7rem", color: mutedTextColor, margin: "0 0 6px" }}>Stage {epic.stage + 1} of {entry.stages.length}</p>
                                 <p style={{ fontSize: ".8rem", margin: "0 0 8px" }}>{questbookStageText(stage, epic.choices)}</p>
                                 {stage.timer && epic.deadline ? <EpicBellCountdown deadline={epic.deadline} now={now} /> : null}

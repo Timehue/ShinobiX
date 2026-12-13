@@ -1,7 +1,7 @@
 .tower-tactical-combat {
-    --tower-rail-ally: #58a9f5;
-    --tower-rail-foe: #e8564a;
-    --tower-hud-gold: #e3c77e;
+    --tower-rail-ally: #72ad91;
+    --tower-rail-foe: #d26451;
+    --tower-hud-gold: var(--sj-gold-bright);
     padding: 0 !important;
 }
 
@@ -49,9 +49,8 @@
     width: 112px;
     height: 112px;
     border: 2px solid var(--tower-rail-ally);
-    border-radius: 10px;
+    border-radius: 0;
     background: #081322;
-    box-shadow: 0 0 24px rgba(88, 169, 245, .12);
 }
 .tower-combatant-portrait {
     display: block;
@@ -62,7 +61,6 @@
 }
 .tower-enemy-rail .tower-combatant-portrait-frame {
     border-color: var(--tower-rail-foe);
-    box-shadow: 0 0 24px rgba(232, 86, 74, .12);
 }
 .tower-combatant-hud[data-active] .tower-combatant-portrait-frame { outline: 1px solid var(--tower-hud-gold); outline-offset: 3px; }
 .tower-combatant-name { max-width: 100%; font-size: 1rem; overflow-wrap: anywhere; }
@@ -73,16 +71,16 @@
     justify-content: space-between;
     gap: 6px;
     margin-bottom: 4px;
-    color: #c9d6e5;
+    color: var(--sj-text-primary);
     font-size: .72rem;
     font-weight: 700;
 }
-.tower-combatant-resource small { color: #a0b0c3; font-size: .65rem; font-variant-numeric: tabular-nums; }
-.tower-combatant-bar { height: 8px; overflow: hidden; border: 1px solid #26384b; border-radius: 3px; background: #040b13; }
-.tower-combatant-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #269865, #73dfa0); }
-.tower-enemy-rail .tower-combatant-resource--hp i { background: linear-gradient(90deg, #a7333f, #f17878); }
-.tower-combatant-resource--chakra i { background: linear-gradient(90deg, #287bb3, #78d5ef); }
-.tower-combatant-resource--stamina i { background: linear-gradient(90deg, #829627, #c1d973); }
+.tower-combatant-resource small { color: var(--sj-text-secondary); font-size: .65rem; font-variant-numeric: tabular-nums; }
+.tower-combatant-bar { height: 8px; overflow: hidden; border: 1px solid var(--sj-border-soft); border-radius: 0; background: var(--sj-void); }
+.tower-combatant-bar > i { display: block; height: 100%; background: var(--tower-rail-foe); }
+.tower-enemy-rail .tower-combatant-resource--hp i { background: var(--tower-rail-foe); }
+.tower-combatant-resource--chakra i { background: var(--sj-gold); }
+.tower-combatant-resource--stamina i { background: var(--tower-rail-ally); }
 .tower-combatant-shield { display: flex; justify-content: space-between; color: #8cd9f4; font-size: .72rem; }
 
 @media (max-width: 979px) {
@@ -106,7 +104,7 @@
     #combat.tower-tactical-combat .tower-header-cancel > span { display: none; }
     #combat.tower-tactical-combat .tower-header-cancel::after { content: "×"; font-size: 20px; }
     .tower-turn-queue { gap: 4px; min-height: 28px; margin-bottom: 6px; }
-    .tower-turn-queue li { min-height: 28px; padding: 3px 8px; border-radius: 5px; font-size: .68rem; }
+    .tower-turn-queue li { min-height: 28px; padding: 3px 8px; border-radius: 0; font-size: .68rem; }
 }
 
 @media (min-width: 980px) and (max-width: 1279px) {
@@ -135,8 +133,8 @@
         align-items: center;
         padding: 6px 8px;
         border: 1px solid rgba(196, 162, 90, .24);
-        border-radius: 8px;
-        background-color: rgba(5, 11, 19, .94);
+        border-radius: 0;
+        background-color: var(--sj-surface);
     }
     .tower-fight-statusbar .tower-fight-title {
         grid-column: 1; grid-row: 1; font-size: .86rem; line-height: 1.25;
@@ -158,21 +156,8 @@
     min-height: 0;
     padding: 8px;
     border: 1px solid rgba(196, 162, 90, 0.24);
-    border-radius: 10px;
-    background: linear-gradient(180deg, rgba(8, 14, 24, 0.94), rgba(3, 7, 14, 0.96));
-    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.24);
-}
-
-.tower-squad-rail {
-    background:
-        radial-gradient(120% 55% at 50% 0%, rgba(88, 169, 245, 0.1), transparent 65%),
-        linear-gradient(180deg, rgba(8, 14, 24, 0.94), rgba(3, 7, 14, 0.96));
-}
-
-.tower-enemy-rail {
-    background:
-        radial-gradient(120% 55% at 50% 0%, rgba(232, 86, 74, 0.11), transparent 65%),
-        linear-gradient(180deg, rgba(8, 14, 24, 0.94), rgba(3, 7, 14, 0.96));
+    border-radius: 0;
+    background: var(--sj-surface);
 }
 
 .tower-roster-list {
@@ -205,16 +190,16 @@
     gap: 6px;
     min-height: 30px;
     padding: 3px 9px;
-    border: 1px solid rgba(71, 85, 105, 0.75);
-    border-radius: 999px;
-    background: rgba(2, 6, 18, 0.72);
-    color: var(--slate-300);
+    border: 1px solid var(--sj-border-soft);
+    border-radius: 0;
+    background: var(--sj-surface);
+    color: var(--sj-text-secondary);
     font-size: 0.72rem;
     scroll-snap-align: start;
 }
 
 .tower-turn-queue:focus-visible {
-    outline: 3px solid #67e8f9;
+    outline: 3px solid #b8975a;
     outline-offset: 2px;
 }
 
@@ -236,21 +221,12 @@
     background: var(--gold);
 }
 
-.tower-turn-dot--squad { background: #67e8f9; }
-.tower-turn-dot--enemy { background: #fb7185; }
+.tower-turn-dot--squad { background: var(--sj-gold); }
+.tower-turn-dot--enemy { background: #8a2a1e; }
 .tower-turn-dot--npc { background: var(--gold); }
 
 /* The environment owns the surface. Hexes are an aiming overlay, never raised
    opaque tiles; floor art and clipped terrain travel with the same pan/zoom. */
-.tower-battlefield-ground {
-    position: absolute;
-    inset: -24px -54px;
-    background-position: center;
-    background-size: 100% 100%;
-    pointer-events: none;
-    mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-}
-
 #combat.tower-tactical-combat button.tower-hex-tile {
     z-index: 4;
     min-width: 0;
@@ -368,7 +344,7 @@
 /* Targeting feedback stays inside the battlefield chrome. */
 
 .tower-action-forecast small {
-    color: #7dd3fc;
+    color: var(--sj-gold-bright);
     font-size: 0.52rem;
     font-weight: 900;
     letter-spacing: 0.08em;
@@ -385,11 +361,10 @@
     padding: 7px 9px;
     pointer-events: none;
     border: 1px solid rgba(34, 211, 238, 0.65);
-    border-radius: 9px;
-    background: linear-gradient(135deg, rgba(4, 18, 32, 0.94), rgba(8, 47, 73, 0.9));
+    border-radius: 0;
+    background: var(--sj-surface-high);
     box-shadow: 0 7px 24px rgba(2, 6, 23, 0.5), inset 0 1px rgba(165, 243, 252, 0.08);
-    color: #dbeafe;
-    backdrop-filter: blur(8px);
+    color: var(--sj-text-primary);
 }
 
 .tower-action-forecast-heading {
@@ -405,14 +380,14 @@
 }
 
 .tower-action-forecast-heading strong {
-    color: #f8fafc;
+    color: var(--sj-text-primary);
     font-size: 0.78rem;
 }
 
 .tower-action-forecast-heading > b {
     min-width: 0;
     overflow: hidden;
-    color: #a5f3fc;
+    color: var(--sj-text-primary);
     font-size: 0.68rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -431,7 +406,7 @@
     border: 1px solid rgba(103, 232, 249, 0.3);
     border-radius: 20px;
     background: rgba(8, 145, 178, 0.16);
-    color: #cffafe;
+    color: var(--sj-text-primary);
     font-size: 0.58rem;
     font-weight: 850;
 }
@@ -450,8 +425,8 @@
     z-index: 19 !important;
     pointer-events: none;
     background: rgba(34, 211, 238, 0.12) !important;
-    filter: drop-shadow(0 0 5px #67e8f9) drop-shadow(0 0 12px #0891b2);
-    outline: 2px solid #a5f3fc;
+    filter: none;
+    outline: 2px solid #b8975a;
     outline-offset: -4px;
     animation: towerActionFocus 850ms ease-out both;
 }
@@ -469,10 +444,10 @@
     animation: towerImpactFloat 1200ms ease-out both;
 }
 
-.tower-impact-floater--damage { color: #fecaca; }
-.tower-impact-floater--heal { color: #bbf7d0; }
-.tower-impact-floater--shield { color: #bae6fd; }
-.tower-impact-floater--status { color: #e9d5ff; }
+.tower-impact-floater--damage { color: #db8c79; }
+.tower-impact-floater--heal { color: #98b892; }
+.tower-impact-floater--shield { color: #a2bac1; }
+.tower-impact-floater--status { color: var(--sj-gold-bright); }
 
 @keyframes towerActionFocus {
     0% { opacity: 0; transform: scale(0.72); }
@@ -509,19 +484,18 @@
     isolation: isolate;
     padding: 4px 6px;
     border: 1px solid rgba(103, 232, 249, 0.32);
-    border-radius: 10px;
+    border-radius: 0;
     background-image:
         linear-gradient(90deg, rgba(2, 6, 18, 0.98) 0%, rgba(2, 6, 18, 0.9) 48%, rgba(2, 6, 18, 0.48) 100%),
         var(--tower-encounter-art);
     background-position: center, 62% 46%;
     background-size: cover;
-    box-shadow: inset 0 0 24px rgba(2, 6, 18, 0.34), 0 5px 16px rgba(2, 6, 18, 0.25);
+    box-shadow: 0 5px 16px rgba(2, 6, 18, 0.25);
 }
 
 .tower-fight-statusbar[data-has-encounter-art="true"] > * {
     position: relative;
     z-index: 1;
-    text-shadow: 0 1px 3px #020612, 0 0 10px rgba(2, 6, 18, 0.88);
 }
 
 .tower-fight-statusbar > button { min-height: 44px; }
@@ -534,7 +508,7 @@
 .tower-header-action-error {
     max-width: 180px;
     overflow: hidden;
-    color: #fecaca;
+    color: #f3ae99;
     font-size: 0.7rem;
     font-weight: 800;
     text-overflow: ellipsis;
@@ -546,8 +520,8 @@
     min-width: 100px;
     min-height: 44px;
     padding: 4px 9px;
-    border-color: #7dd3fc;
-    color: #e0f2fe;
+    border-color: #b8975a;
+    color: var(--sj-text-primary);
     font-size: 0.72rem;
 }
 
@@ -576,14 +550,14 @@
     overflow: hidden;
     padding: 5px 10px;
     border: 1px solid #425268;
-    border-radius: 4px;
-    background: #111d2a;
+    border-radius: 0;
+    background: var(--sj-surface);
     color: #c4ceda;
     font-size: .76rem;
     font-weight: 700;
     white-space: nowrap;
 }
-.tower-fight-turn-pill[data-own-turn="true"] { border-color: #527c68; background: #142c24; color: #b8d8c8; }
+.tower-fight-turn-pill[data-own-turn="true"] { border-color: #527c68; background: var(--sj-surface); color: #b8d8c8; }
 .tower-fight-turn-pill[data-side="enemy"] { border-color: #825453; background: #2a1c20; color: #e0b8b4; }
 .tower-fight-turn-pill > [role="timer"] {
     /* Reserve the two-digit countdown, including its separator and unit. A
@@ -620,9 +594,9 @@
     margin: 8px 0 0;
     padding: 7px 9px;
     border: 1px solid rgba(167, 139, 250, 0.5);
-    border-radius: 8px;
+    border-radius: 0;
     background: rgba(55, 32, 101, 0.28);
-    color: #ddd6fe;
+    color: var(--sj-text-primary);
     font-size: 0.72rem;
     line-height: 1.4;
 }
@@ -655,6 +629,33 @@
     container: tower-actions / inline-size;
 }
 
+/* Let the command tray use only its occupied rows. Long loadouts keep the
+   scroll limits below. Short landscape screens use a separate side column. */
+@media (min-height: 501px), (min-width: 980px) {
+    #combat.tower-tactical-combat .tower-battle-actions .combat-action-tray.tower-action-dock {
+        flex: 0 0 auto !important;
+        min-height: 0 !important;
+        height: auto !important;
+    }
+}
+
+@media (min-width: 980px) {
+    #combat.tower-tactical-combat .tower-battle-actions .tower-action-dock > .combat-jutsu-bar,
+    #combat.tower-tactical-combat .tower-battle-actions .tower-action-dock .combat-equipped-jutsu-grid {
+        flex: 0 0 auto;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: 192px !important;
+    }
+}
+
+#combat.tower-tactical-combat .battle-log-effect {
+    color: var(--sj-text-primary) !important;
+    background: var(--sj-surface-high) !important;
+    border-color: var(--sj-gold) !important;
+    border-radius: 0;
+}
+
 .tower-resource-rail {
     display: inline-flex;
     align-items: center;
@@ -664,8 +665,8 @@
     padding: 4px 10px;
     overflow: hidden;
     border: 1px solid rgba(196, 162, 90, 0.38);
-    border-radius: 8px;
-    background: linear-gradient(180deg, rgba(9, 18, 33, 0.98), rgba(3, 8, 16, 0.98));
+    border-radius: 0;
+    background: var(--sj-surface);
     white-space: nowrap;
 }
 
@@ -833,7 +834,7 @@
         letter-spacing: 0.015em !important;
         text-align: center !important;
         white-space: normal !important;
-        background: linear-gradient(180deg, transparent, rgba(3, 6, 12, 0.9) 58%) !important;
+        background: var(--sj-surface-high) !important;
         overflow-wrap: anywhere !important;
     }
 }
@@ -865,23 +866,12 @@
 .battlefield-actor.tower-actor-highlight--active {
     filter: drop-shadow(0 0 5px rgba(230, 196, 119, 0.95));
 }
-.battlefield-actor.tower-actor-highlight--target {
-    filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.95));
-}
-.battlefield-actor.tower-actor-highlight--self {
-    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.95));
-}
-
-.tower-board-actor[data-protected="true"] {
-    filter: drop-shadow(0 0 8px rgba(96, 165, 250, 0.78));
-}
 
 .tower-boss-barrier {
     position: absolute;
     inset: -7px;
     border: 2px solid rgba(125, 211, 252, 0.92);
     border-radius: 50%;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18), inset 0 0 14px rgba(56, 189, 248, 0.28);
     pointer-events: none;
     animation: towerBossBarrierPulse 1.7s ease-in-out infinite;
 }
@@ -950,19 +940,6 @@
     opacity: 1;
 }
 
-.tower-unknown-combatant {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    background: repeating-linear-gradient(135deg, #111827 0 5px, #334155 5px 10px);
-    color: #fef08a;
-    font-weight: 950;
-    text-shadow: 0 1px 2px #000;
-}
-
 /* A clan spirit arrives in its own painted plate (on black, screen-blended), in place of
    the Beast Seal card, ring and pillar (components/PetSummonEntrance). Only the tower fight
    passes a plate, so these rules live here rather than on the startup sheet. */
@@ -971,51 +948,23 @@
 @keyframes pet-summon-plate{0%{opacity:0;transform:scale(.55)}30%,62%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.pet-summon-plate{display:none}}
 /* A teammate someone is guarding: a small shield at the portrait's top left. */
-.tower-guarded-badge{position:absolute;left:-4px;top:-4px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #67e8f9;border-radius:50%;background:#0b1424;color:#a5f3fc;font-size:11px;box-shadow:0 0 6px #67e8f980;pointer-events:none}
-.tower-unknown-combatant-badge {
-    position: absolute;
-    right: -7px;
-    bottom: -5px;
-    padding: 1px 4px;
-    border: 1px solid var(--sj-gold-bright);
-    border-radius: 4px;
-    background: #111827;
-    color: #fef08a;
-    font-size: 7px;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.tower-unknown-combatant-label {
-    display: inline-block;
-    margin-top: 3px;
-    padding: 1px 4px;
-    border: 1px solid rgba(230, 196, 119, 0.55);
-    border-radius: 4px;
-    color: #fef08a;
-    font-size: 0.55rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-}
-
+.tower-guarded-badge{position:absolute;left:-4px;top:-4px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #b8975a;border-radius:50%;background:var(--sj-surface);color:var(--sj-text-primary);font-size:11px;pointer-events:none}
 .tower-fighter-details { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .tower-fighter-details .combat-jutsu-detail-header { align-items: center; }
 .tower-fighter-details .combat-jutsu-detail-header > div { min-width: 0; flex: 1; }
 .tower-fighter-details #tower-fighter-details-title { white-space: normal; overflow-wrap: anywhere; }
-.tower-fighter-portrait { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; object-position: center; border-radius: 8px; }
+.tower-fighter-portrait { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; object-position: center; border-radius: 0; }
 .tower-fighter-state { color: #d6b779; }
 .tower-fighter-vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
 .tower-fighter-vitals dt { color: #9babbd; font-size: .75rem; }
-.tower-fighter-vitals dd { margin: 3px 0 0; color: #f1f5f9; font-variant-numeric: tabular-nums; }
+.tower-fighter-vitals dd { margin: 3px 0 0; color: var(--sj-text-primary); font-variant-numeric: tabular-nums; }
 .tower-fighter-details h3 { margin: 16px 0 6px; font-size: .85rem; color: #d6b779; }
 .tower-fighter-details ul { padding-left: 18px; line-height: 1.7; }
 .tower-fighter-details p { font-size: .85rem; line-height: 1.5; }
 .tower-fighter-return { min-height: 44px; width: 100%; margin-top: 12px; }
 .tower-fighter-health { margin: 12px 0; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .tower-fighter-health > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
-.tower-fighter-health-track { height: 6px; margin-top: 6px; overflow: hidden; border-radius: 3px; background: #1d2a39; }
+.tower-fighter-health-track { height: 6px; margin-top: 6px; overflow: hidden; border-radius: 0; background: #1d2a39; }
 .tower-fighter-health-track > span { display: block; height: 100%; background: #75bb9c; }
 .tower-fighter-health[data-side="enemy"] .tower-fighter-health-track > span { background: #d8797a; }
 .tower-fighter-more { margin-top: 10px; font-size: .75rem; }
@@ -1031,7 +980,7 @@
 .tower-fighter-details--inline .tower-sidebar-heading { margin: 0 0 6px; font-size: .68rem; }
 .tower-fighter-inline-heading { display: flex; align-items: center; gap: 6px; padding: 0; }
 .tower-fighter-inline-heading > div { flex: 1; min-width: 0; }
-.tower-fighter-details--inline .tower-fighter-portrait { width: 30px; height: 38px; flex-basis: 30px; border-radius: 4px; }
+.tower-fighter-details--inline .tower-fighter-portrait { width: 30px; height: 38px; flex-basis: 30px; border-radius: 0; }
 .tower-fighter-inline-heading small { display: block; font-size: .58rem; color: #94a6ba; line-height: 1.4; }
 .tower-fighter-details--inline #tower-fighter-details-title { display: block; font-size: .8rem; line-height: 1.3; }
 .tower-fighter-details--inline [data-combat-detail-close] { flex: 0 0 26px; width: 26px; min-width: 26px; height: 28px; min-height: 28px; padding: 0; align-self: flex-start; }
@@ -1042,7 +991,7 @@
 .tower-fighter-details--inline .tower-fighter-vitals dd { font-size: .7rem; }
 .tower-fighter-details--inline .tower-fighter-more { font-size: .65rem; }
 .tower-fighter-details--inline .tower-fighter-more ul { padding-left: 14px; overflow-wrap: anywhere; }
-.tower-sidebar-info .combat-effect-panel { padding: 7px; margin: 0 0 6px; border-radius: 5px; background: #0a1523; border: 1px solid #253749; }
+.tower-sidebar-info .combat-effect-panel { padding: 7px; margin: 0 0 6px; border: 1px solid #253749; }
 .tower-sidebar-info .combat-effect-panel h4 { margin: 0 0 5px; font-size: .66rem; color: #a7d4bd; }
 .tower-sidebar-info .combat-effect-panel.effects-debuff h4 { color: #e4aaaa; }
 .tower-sidebar-info .combat-effect-panel .empty-effects { margin: 0; font-size: .62rem; color: #8597ab; }
@@ -1061,13 +1010,13 @@
 }
 
 .tower-roster-actor-button:focus-visible {
-    border-color: #a78bfa !important;
+    border-color: #b8975a !important;
     outline: 2px solid rgba(167, 139, 250, 0.4);
     outline-offset: 1px;
 }
 @media (hover: hover) {
     .tower-roster-actor-button:hover {
-        border-color: #a78bfa !important;
+        border-color: #b8975a !important;
         outline: 2px solid rgba(167, 139, 250, 0.4);
         outline-offset: 1px;
     }
@@ -1097,12 +1046,12 @@
 }
 
 .tower-phase-banner strong {
-    color: #fff7ed;
+    color: #f0c3ab;
     font-size: 1rem;
 }
 
 .tower-phase-banner small {
-    color: #fed7aa;
+    color: #f0c3ab;
     font-size: 0.76rem;
     font-weight: 700;
     line-height: 1.35;
@@ -1115,7 +1064,7 @@
 
 .screen-battleTowerFight [role="dialog"] button:focus-visible,
 .screen-battleTowerFight [role="dialog"]:focus-visible {
-    outline: 3px solid #67e8f9;
+    outline: 3px solid #b8975a;
     outline-offset: 3px;
 }
 
@@ -1126,15 +1075,15 @@
     padding: 10px;
     max-width: 360px;
     border: 1px solid rgba(230, 196, 119, 0.6);
-    border-radius: 10px;
+    border-radius: 0;
     background: rgba(66, 32, 6, 0.55);
-    color: #fef3c7;
+    color: var(--sj-text-primary);
     font-size: 0.8rem;
 }
 
 .tower-result-milestone-receipt {
     margin: 8px auto 0;
-    color: #bae6fd;
+    color: var(--sj-text-primary);
     font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -1142,7 +1091,7 @@
 
 .tower-story-result-kicker {
     margin: 0 0 6px;
-    color: #67e8f9;
+    color: var(--sj-gold-bright);
     font-size: 0.66rem;
     font-weight: 900;
     letter-spacing: 0.1em;
@@ -1169,9 +1118,9 @@
     max-height: calc(100dvh - 24px);
     overflow: auto;
     border: 1px solid #77623d;
-    border-radius: 7px;
+    border-radius: 0;
     background: var(--result-ink);
-    box-shadow: 0 24px 80px #000b, inset 0 0 0 3px #d9c18a08;
+    box-shadow: 0 24px 80px #000b;
     text-align: left;
     color: #dedbd2;
 }
@@ -1180,7 +1129,7 @@
     display: grid;
     box-sizing: border-box;
     border-bottom: 1px solid #d9c18a38;
-    background: radial-gradient(ellipse at top, #1b2b3c, #0a111b 80%);
+    background: var(--sj-surface);
 }
 /* Portraits and panoramic chapter art share this holder. Give the complete
    artwork its own centered area so neither the crop nor the title hides faces.
@@ -1202,19 +1151,19 @@
 .tower-completion-heading {
     min-width: 0;
     padding: 18px 24px 22px;
-    background: #0a111b;
+    background: var(--sj-surface);
 }
 .tower-completion-kicker {
     margin: 0 0 12px;
     color: var(--result-gold);
-    font: 700 .64rem/1.4 var(--font-display, Georgia, serif);
+    font: 700 .64rem/1.4 var(--font-display);
     letter-spacing: .22em;
     text-transform: uppercase;
 }
 .screen-battleTowerFight .tower-completion-heading h1 {
     margin: 0;
     color: #f1e3c2;
-    font: 650 clamp(1.65rem, 3.5vw, 2.2rem)/1.18 var(--font-display, Georgia, serif);
+    font: 650 clamp(1.65rem, 3.5vw, 2.2rem)/1.18 var(--font-display);
     letter-spacing: .025em;
     text-shadow: 0 2px 10px #0008;
 }
@@ -1229,8 +1178,8 @@
 .tower-completion-card .tower-result-debrief dt { font-size: .59rem; font-weight: 600; color: #8f9da9; letter-spacing: .09em; }
 .tower-completion-card .tower-result-debrief dd { margin-top: 5px; font-size: .8rem; font-weight: 600; color: #e3dfd5; }
 .tower-completion-reward { margin: 15px 0 0; color: #cabb9b; font-size: .77rem; line-height: 1.5; }
-.tower-completion-card .tower-personal-best-receipt { margin: 16px 0 0; border-color: #d9c18a2e; border-radius: 3px; background: #d9c18a05; padding: 13px; }
-.tower-completion-card .tower-personal-best-receipt > strong { color: var(--result-gold); font-family: var(--font-display, Georgia, serif); font-size: .81rem; font-weight: 650; }
+.tower-completion-card .tower-personal-best-receipt { margin: 16px 0 0; border-color: #d9c18a2e; border-radius: 0; background: #d9c18a05; padding: 13px; }
+.tower-completion-card .tower-personal-best-receipt > strong { color: var(--result-gold); font-family: var(--font-display); font-size: .81rem; font-weight: 650; }
 .tower-completion-card .tower-result-milestone-receipt { color: var(--result-gold); font-size: .74rem; font-weight: 500; }
 .tower-completion-card .spire-result-sub { font-size: .77rem; margin-top: 10px; color: #b6bdc4; }
 .tower-completion-card .tower-settlement-status { margin-top: 14px; }
@@ -1241,14 +1190,14 @@
     min-height: 46px;
     padding: 10px 14px;
     border: 1px solid #bfa36a5c;
-    border-radius: 4px;
-    background: #101a26;
+    border-radius: 0;
+    background: var(--sj-surface-high);
     box-shadow: none;
     color: #cbd2d8;
-    font: 650 .78rem/1.3 var(--font-display, Georgia, serif);
+    font: 650 .78rem/1.3 var(--font-display);
     text-shadow: none;
 }
-.screen-battleTowerFight .tower-completion-actions .tower-plan-next { background: linear-gradient(#463c29, #29261f); border-color: #ac9056; color: #f0dfb8; }
+.screen-battleTowerFight .tower-completion-actions .tower-plan-next { background: var(--sj-surface-high); border-color: #ac9056; color: #f0dfb8; }
 @media (hover: hover) {
     .screen-battleTowerFight .tower-completion-actions button:hover:not(:disabled) { border-color: var(--result-gold); color: #f5e9cf; }
 }
@@ -1273,12 +1222,12 @@
     min-width: 0;
     padding: 7px 8px;
     border: 1px solid rgba(100, 116, 139, 0.52);
-    border-radius: 8px;
+    border-radius: 0;
     background: rgba(2, 6, 18, 0.52);
 }
 
 .tower-result-debrief dt {
-    color: #94a3b8;
+    color: var(--sj-text-secondary);
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -1287,16 +1236,16 @@
 
 .tower-result-debrief dd {
     margin: 2px 0 0;
-    color: #e2e8f0;
+    color: var(--sj-text-secondary);
     font-size: 0.76rem;
     font-weight: 750;
     overflow-wrap: anywhere;
 }
 
 .tower-settlement-status--error {
-    border-color: rgba(248, 113, 113, 0.75);
-    background: rgba(69, 10, 10, 0.68);
-    color: #fee2e2;
+    border-color: #a8402f;
+    background: #331c17;
+    color: #f3ae99;
 }
 
 .tower-settlement-status button {
@@ -1794,9 +1743,9 @@
 
 /* Make room for mobile effect inspection without pushing controls off-screen. */
 /* Tower combat feedback stays tied to actors and current mechanics. */
-.tower-disrupt-control { position: absolute; z-index: 27; left: 8px; bottom: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid #c8b476; border-radius: 6px; background: #102331; color: #f3df9f; font-weight: 750; }
+.tower-disrupt-control { position: absolute; z-index: 27; left: 8px; bottom: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid #c8b476; border-radius: 6px; background: var(--sj-surface); color: #f3df9f; font-weight: 750; }
 .tower-disrupt-control small { display: block; color: #a5b8cc; font-size: .65rem; }
-.tower-signature-warning { position: absolute; pointer-events: auto; z-index: 26; top: 8px; right: 8px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 3px; padding: 5px 8px; border-left: 2px solid #db9672; border-radius: 4px; background: rgba(18,13,21,.9); color: #e7d0b2; font-size: .65rem; line-height: 1.3; }
+.tower-signature-warning { position: absolute; pointer-events: auto; z-index: 26; top: 8px; right: 8px; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 3px; padding: 5px 8px; border-left: 2px solid #db9672; border-radius: 0; background: var(--sj-surface-low); color: #e7d0b2; font-size: .65rem; line-height: 1.3; }
 .tower-signature-warning strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tower-signature-warning span { flex-shrink: 0; }
 .tower-personal-best-receipt { margin: 12px 0; padding: 12px; border: 1px solid rgba(209,180,103,.3); border-radius: 6px; background: rgba(10,18,27,.8); text-align: left; }
@@ -1809,7 +1758,7 @@
 @media (max-width: 480px) { .tower-personal-best-receipt dl { grid-template-columns: 1fr; gap: 8px; } .tower-personal-best-receipt dl > div { display: grid; grid-template-columns: 60px 1fr; gap: 8px; } .tower-personal-best-receipt dd { margin: 0; } }
 
 .tower-signature-warning span { margin-top: 3px; color: #c0c8d3; font-size: .65rem; line-height: 1.4; }
-.tower-impact-cue { position: absolute; pointer-events: none; z-index: 90; transform: translate(-50%,-50%); padding: 4px 8px; border: 1px solid #e4c783; border-radius: 4px; background: #0c1724ed; color: #f4dd9c; font: 800 12px/1.3 "Source Sans 3",sans-serif; letter-spacing: .06em; white-space: nowrap; animation: tower-impact-cue 1.25s ease-out forwards; }
+.tower-impact-cue { position: absolute; pointer-events: none; z-index: 90; transform: translate(-50%,-50%); padding: 4px 8px; border: 1px solid #e4c783; border-radius: 0; background: #0c1724ed; color: #f4dd9c; font: 800 12px/1.3 "Source Sans 3",sans-serif; letter-spacing: .06em; white-space: nowrap; animation: tower-impact-cue 1.25s ease-out forwards; }
 .tower-impact-cue--break { color: #b5e9ff; border-color: #80b5d6; }
 .tower-impact-cue--boss { font-size: 15px; box-shadow: 0 0 25px #e4c78355; }
 .tower-terrain-prop[data-inactive="true"], .tower-terrain-zone[data-inactive="true"] { opacity: .48; filter: grayscale(1); }
@@ -1886,7 +1835,6 @@
     #combat.tower-tactical-combat .tower-roster-rail { padding: 12px; }
     #combat.tower-tactical-combat .tower-roster-list { flex: 0 1 auto; max-height: 28dvh; }
     #combat.tower-tactical-combat .tower-board-stage {
-        max-height: 560px;
         margin-block: 0;
     }
     /* The stage starts level with the two rails. Centred, it floated between them on a tall window

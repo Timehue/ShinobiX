@@ -12,8 +12,7 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: radial-gradient(ellipse at center, rgba(2, 6, 23, 0.72), rgba(2, 6, 23, 0.92));
-    backdrop-filter: blur(3px);
+    background: rgb(14 13 13 / 92%);
     animation: ic-fade 160ms ease-out;
 }
 
@@ -30,12 +29,10 @@
     padding: 26px 26px 22px;
     border-radius: 16px;
     color: var(--slate-200);
-    background: linear-gradient(160deg, #0b1224 0%, #131e3a 55%, #0b1224 100%);
+    background: var(--sj-surface);
     border: 2px solid rgba(230, 196, 119, 0.75);
     box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(230, 196, 119, 0.18) inset,
-        0 0 34px rgba(230, 196, 119, 0.22);
+        0 24px 60px rgba(0, 0, 0, 0.65);
     /* Rise-in, then a slow, soft attention glow — NOT the old 0.4s red strobe. */
     animation:
         ic-rise 200ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -65,7 +62,6 @@
 .ic-glyph {
     font-size: 30px;
     line-height: 1;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
 }
 
 .ic-kicker {
@@ -139,10 +135,10 @@
 }
 
 .ic-accept {
-    background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+    background: var(--sj-gold);
     color: #04231a;
     border: 1px solid rgba(52, 211, 153, 0.9);
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 16px rgba(16, 185, 129, 0.5);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
 .ic-decline {
@@ -155,7 +151,7 @@
     .ic-accept:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
 }
 @media (hover: hover) {
-    .ic-decline:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.7); color: #fecaca; }
+    .ic-decline:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.7); color: #f0c3ab; }
 }
 
 .ic-accept:disabled,

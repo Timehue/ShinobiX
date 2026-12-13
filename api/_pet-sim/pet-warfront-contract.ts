@@ -32,27 +32,27 @@ export type WfDoctrine = "none" | "vanguard" | "bulwark" | "zealot" | "warden-pa
 export type WfBuyPolicy = "off" | "balanced" | "offense" | "defense";
 
 export const WF_DOCTRINES: ReadonlyArray<{ id: WfDoctrine; icon: string; label: string; desc: string }> = [
-    { id: "vanguard", icon: "\u2694", label: "Vanguard", desc: "+8% attack to win the first duel" },
-    { id: "bulwark", icon: "\ud83d\udee1", label: "Bulwark", desc: "+12% HP to hold a causeway when outnumbered" },
-    { id: "zealot", icon: "\ud83d\udca8", label: "Zealot", desc: "+10% speed to reach pets and towers sooner" },
-    { id: "warden-pact", icon: "\ud83e\udd1d", label: "Warden’s Pact", desc: "summon at 85 Favor; Warden lasts longer and sieges harder" },
+    { id: "vanguard", icon: "vanguard", label: "Vanguard", desc: "+8% attack to win the first duel" },
+    { id: "bulwark", icon: "guard", label: "Bulwark", desc: "+12% HP to hold a causeway when outnumbered" },
+    { id: "zealot", icon: "speed", label: "Zealot", desc: "+10% speed to reach pets and towers sooner" },
+    { id: "warden-pact", icon: "", label: "Warden’s Pact", desc: "summon at 85 Favor; Warden lasts longer and sieges harder" },
 ];
 
 export const WF_STANCES: ReadonlyArray<{ id: WfStance; icon: string; label: string; desc: string }> = [
-    { id: "balanced", icon: "△", label: "Triune Formation", desc: "No modifier. Go wherever a lane needs help." },
-    { id: "siege", icon: "🏰", label: "Siege Line", desc: "+10% tower damage, −5% pet damage." },
-    { id: "jungle", icon: "◆", label: "Oathseekers", desc: "+20% Warden Favor generation." },
-    { id: "headhunt", icon: "🗡", label: "Blood Hunt", desc: "+8% pet damage, −10% tower damage." },
-    { id: "turtle", icon: "⬡", label: "Last Bastion", desc: "Tower-side endurance at the cost of tempo." },
+    { id: "balanced", icon: "", label: "Triune Formation", desc: "No modifier. Go wherever a lane needs help." },
+    { id: "siege", icon: "clanHall", label: "Siege Line", desc: "+10% tower damage, −5% pet damage." },
+    { id: "jungle", icon: "", label: "Oathseekers", desc: "+20% Warden Favor generation." },
+    { id: "headhunt", icon: "attack", label: "Blood Hunt", desc: "+8% pet damage, −10% tower damage." },
+    { id: "turtle", icon: "guard", label: "Last Bastion", desc: "Tower-side endurance at the cost of tempo." },
 ];
 
 export type WfPowerupKind = "strike" | "guard" | "vitality" | "swift" | "mend";
 export const WF_POWERUPS: ReadonlyArray<{ kind: WfPowerupKind; label: string; desc: string; icon: string }> = [
-    { kind: "strike", label: "Oni Talisman", desc: "+5% attack", icon: "🗡" },
-    { kind: "guard", label: "Tortoise Ward", desc: "+5% defense", icon: "🛡" },
-    { kind: "vitality", label: "Vitality Pill", desc: "+7% max HP (and heals it)", icon: "🫀" },
-    { kind: "swift", label: "Windstep Charm", desc: "+4% move speed", icon: "🌀" },
-    { kind: "mend", label: "Sage Salve", desc: "+0.4% max HP regen /s", icon: "🌿" },
+    { kind: "strike", label: "Oni Talisman", desc: "+5% attack", icon: "attack" },
+    { kind: "guard", label: "Tortoise Ward", desc: "+5% defense", icon: "guard" },
+    { kind: "vitality", label: "Vitality Pill", desc: "+7% max HP (and heals it)", icon: "vitality" },
+    { kind: "swift", label: "Windstep Charm", desc: "+4% move speed", icon: "elementWind" },
+    { kind: "mend", label: "Sage Salve", desc: "+0.4% max HP regen /s", icon: "harvesting" },
 ];
 export const WF_STACK_CAP = 6;
 

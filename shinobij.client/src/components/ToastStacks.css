@@ -19,18 +19,18 @@
     gap: 12px;
     width: 320px;
     padding: 12px 14px;
-    background: linear-gradient(180deg, rgba(12,18,34,0.96) 0%, rgba(6,10,22,0.98) 100%);
+    background: #211e1b;
     border: 1px solid rgba(196,162,90,0.6);
-    border-radius: 8px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.7), 0 0 24px rgba(196,162,90,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
+    border-radius: 0;
+    box-shadow: none;
     cursor: pointer;
     animation: achievement-toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
-    color: #e8edf5;
+    color: #f4efe4;
 }
 
 .achievement-toast.secret {
     border-color: rgba(206,147,216,0.7);
-    box-shadow: 0 12px 32px rgba(0,0,0,0.7), 0 0 24px rgba(206,147,216,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.06);
 }
 
 .achievement-toast-icon {
@@ -40,7 +40,7 @@
     flex: 0 0 52px;
     border-radius: 50%;
     overflow: hidden;
-    background: radial-gradient(circle at 30% 30%, rgba(232,212,150,0.2), rgba(0,0,0,0.6) 70%);
+    background: var(--sj-surface);
     display: grid;
     place-items: center;
     border: 1px solid rgba(196,162,90,0.55);

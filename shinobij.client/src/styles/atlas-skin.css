@@ -20,9 +20,6 @@ button.atlas-landmark[data-landmark-art="true"] {
     box-shadow: none !important;
     overflow: visible !important;
     transform: translate(-50%, -50%) !important;
-    filter:
-        drop-shadow(0 3px 3px rgba(0, 0, 0, 0.72))
-        drop-shadow(0 0 7px var(--landmark-glow));
     transition: transform 150ms ease, filter 150ms ease;
     isolation: isolate;
 }
@@ -120,8 +117,6 @@ button.atlas-landmark.atlas-hollowGate[data-landmark-art="true"] {
     button.atlas-landmark[data-landmark-art="true"]:hover {
         transform: translate(-50%, -50%) scale(1.12) !important;
         filter:
-            drop-shadow(0 4px 4px rgba(0, 0, 0, 0.78))
-            drop-shadow(0 0 13px var(--landmark-glow))
             brightness(1.09);
     }
 }

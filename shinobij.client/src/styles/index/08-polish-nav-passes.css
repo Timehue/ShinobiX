@@ -21,7 +21,7 @@ h1 {
     font-size: clamp(42px, 6vw, 68px);
     letter-spacing: 1px;
     color: var(--gold);
-    text-shadow: 0 3px 0 #2b0d0d, 0 0 22px rgba(247,201,72,.35);
+    text-shadow: 0 3px 0 #2b0d0d;
 }
 
 h2 {
@@ -31,7 +31,7 @@ h2 {
 
 .card {
     border-radius: 10px;
-    background: linear-gradient(180deg, rgba(255,255,255,.035), transparent 120px), linear-gradient(135deg, var(--panel), var(--panel-2));
+    background: var(--sj-surface);
 }
 
 /* This pass used to deepen the navy default; it now deepens the steel one.
@@ -40,7 +40,7 @@ h2 {
 button {
     border-color: var(--sj-border-strong);
     border-radius: var(--r-sm);
-    background: linear-gradient(180deg, rgba(255,255,255,.07), transparent 45%), linear-gradient(180deg, var(--sj-surface-raised), var(--sj-surface));
+    background: var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 3px 0 rgba(2, 6, 23, .92), 0 10px 18px rgba(0,0,0,.18);
 }
 
@@ -49,13 +49,13 @@ button {
     @media (hover: hover) {
         button:hover:where(:not(:disabled, [aria-disabled="true"])) {
             filter: brightness(1.1);
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px color-mix(in srgb, var(--sj-gold) 40%, transparent), 0 10px 22px rgba(0,0,0,.28);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 10px 22px rgba(0,0,0,.28);
         }
     }
 
 .danger-button,
 .nav button:last-child {
-    background: linear-gradient(180deg, rgba(255,255,255,.12), transparent 45%), linear-gradient(var(--red), #5b1010);
+    background: var(--sj-surface-high);
 }
 
 .location-button,
@@ -66,14 +66,9 @@ button {
     box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.18);
 }
 
-.location-button {
-    border-radius: 8px;
-    background: linear-gradient(180deg, rgba(56,189,248,.08), transparent), linear-gradient(135deg, rgba(30,58,138,.92), rgba(9,14,26,.96));
-}
-
 .summary-box {
     border-radius: 8px;
-    background: linear-gradient(135deg, rgba(15, 23, 42, .96), rgba(2, 6, 23, .96));
+    background: var(--sj-surface);
 }
 
 @keyframes spin {
@@ -84,17 +79,16 @@ button {
 .atlas-world-map {
     border-radius: 8px;
     border-color: rgba(186, 230, 253, .55);
-    box-shadow: inset 0 0 80px rgba(0, 38, 87, .58), 0 16px 40px rgba(0,0,0,.34);
+    box-shadow: 0 16px 40px rgba(0,0,0,.34);
 }
 
 .atlas-sector {
-    font-size: 17px;
     transition: transform .12s ease, filter .12s ease;
 }
 
 .atlas-landmark {
     border-color: rgba(254, 243, 199, .85);
-    background: linear-gradient(180deg, rgba(255,255,255,.08), transparent), rgba(10, 18, 33, .88);
+    background: var(--sj-surface);
 }
 
     .atlas-landmark strong {
@@ -106,13 +100,8 @@ button {
     border-radius: 8px;
     border-color: #9a5b1f;
     border-image: none;
-    background: linear-gradient(90deg, rgba(127, 29, 29, .72), rgba(13, 21, 37, .98) 14%, rgba(13, 21, 37, .98) 86%, rgba(146, 64, 14, .72));
-    box-shadow: 0 22px 55px rgba(0,0,0,.48), inset 0 0 0 2px rgba(230, 196, 119, .42), inset 0 0 45px rgba(0,0,0,.28);
-}
-
-.combat-side-hud {
-    border-radius: 6px;
-    background: linear-gradient(180deg, rgba(255,255,255,.055), transparent 34%), linear-gradient(180deg, #811b22, #360914);
+    background: var(--sj-surface);
+    box-shadow: 0 22px 55px rgba(0,0,0,.48);
 }
 
 .tile-scene,
@@ -123,7 +112,6 @@ button {
 
 .pixel-map {
     background: linear-gradient(135deg, rgba(56,189,248,.2), transparent 24%), #0c4a91;
-    box-shadow: inset 0 0 25px rgba(0,0,0,.28);
 }
 
 
@@ -131,17 +119,7 @@ button {
 
 .shinobi-command-bar {
     border-radius: 6px;
-    background: linear-gradient(180deg, rgba(230, 196, 119, .24), transparent), linear-gradient(#8a4b12, #5c1f0d);
-}
-
-.arena-fullscreen .jutsu-layout-card {
-    border-radius: 6px;
-    background: linear-gradient(180deg, #efe7ff, #cfc3ed);
-}
-
-.arena-fullscreen .combat-text-log {
-    border-radius: 6px;
-    background: linear-gradient(180deg, rgba(255,255,255,.035), transparent), #16090d;
+    background: var(--sj-surface);
 }
 /* ===== Restored combat board + village lore ===== */
 
@@ -191,25 +169,22 @@ button {
     }
 
 .hex-player {
-    background: radial-gradient(circle, #67e8f9, #0757d8 70%) !important;
-    border: 2px solid #67e8f9 !important;
+    background: var(--sj-surface) !important;
+    border: 2px solid #b8975a !important;
     z-index: 5 !important;
 }
 
 .hex-enemy {
-    background: radial-gradient(circle, #fb7185, #991b1b 70%) !important;
-    border: 2px solid #fb7185 !important;
+    background: radial-gradient(circle, #db8c79, #8a2a1e 70%) !important;
+    border: 2px solid #c4705f !important;
     z-index: 5 !important;
 }
 
 .combat-side-hud {
     min-height: 620px !important;
     padding: 14px !important;
-    color: #f8fafc !important;
-    background: linear-gradient(90deg, rgba(245,158,11,.9) 0 5px, transparent 5px), linear-gradient(180deg, #1a0f12, #2b1a1e 45%, #170c0f) !important;
     border-left: 3px solid var(--gold-2) !important;
-    border-right: 3px solid #7c2d12 !important;
-    border-radius: 0 !important;
+    border-right: 3px solid var(--sj-border-soft) !important;
 }
 
 .combat-avatar {
@@ -217,9 +192,9 @@ button {
     height: auto !important;
     aspect-ratio: 1 !important;
     margin: 0 0 14px !important;
-    border-radius: 12px !important;
-    border: 3px solid #020617 !important;
-    background: #67e8f9 !important;
+    border-radius: 0 !important;
+    border: 1px solid var(--sj-gold) !important;
+    background: var(--sj-surface-low) !important;
     display: grid !important;
     place-items: center !important;
     font-size: 70px !important;
@@ -232,16 +207,12 @@ button {
     gap: 6px !important;
     margin-top: 8px !important;
     padding: 8px !important;
-    background: #d6c19a !important;
     border: 3px solid #6b3f16 !important;
-    border-radius: 10px 10px 0 0 !important;
 }
 
 .jutsu-layout-card {
-    background: #d8d2ef !important;
-    border: 3px solid #111827 !important;
+    border: 3px solid var(--sj-border-soft) !important;
     border-top: 0 !important;
-    border-radius: 0 0 10px 10px !important;
     padding: 8px !important;
     max-height: 300px !important;
     overflow-y: auto !important;
@@ -277,7 +248,6 @@ button {
         top: 4px !important;
         z-index: 50 !important;
         background: rgba(2, 6, 23, 0.94) !important;
-        backdrop-filter: blur(6px) !important;
         padding: 8px 10px !important;
         border-radius: 10px !important;
         border: 1px solid rgba(230, 196, 119, 0.28) !important;
@@ -345,10 +315,6 @@ button {
 }
 /* ===== Cleaner image/UI pass ===== */
 
-body {
-    background: linear-gradient(180deg, rgba(5, 7, 13, .22), rgba(5, 7, 13, .86)), radial-gradient(circle at 12% 10%, rgba(56, 189, 248, .18), transparent 28%), radial-gradient(circle at 88% 0%, rgba(248, 113, 113, .13), transparent 25%), url("/Shinobi-Journeys.png") center top / cover fixed;
-}
-
 .game {
     backdrop-filter: saturate(1.05);
 }
@@ -375,7 +341,7 @@ body {
 .summary-box,
 .jutsu-card {
     border-color: rgba(210, 230, 255, .18);
-    background: linear-gradient(180deg, rgba(255,255,255,.06), transparent 130px), linear-gradient(135deg, rgba(12, 19, 34, .94), rgba(22, 32, 51, .9));
+    background: var(--sj-surface);
 }
 
 .card {
@@ -394,14 +360,14 @@ body {
         .jutsu-card:hover {
             transform: translateY(-2px);
             border-color: rgba(230, 196, 119, .56);
-            box-shadow: 0 16px 32px rgba(0,0,0,.28), 0 0 0 1px rgba(230, 196, 119, .14);
+            box-shadow: 0 16px 32px rgba(0,0,0,.28);
         }
     }
 
 .admin-jutsu-preview,
 .admin-event-list-preview {
     border-color: rgba(186,230,253,.6);
-    box-shadow: 0 10px 24px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.08);
+    box-shadow: 0 10px 24px rgba(0,0,0,.32);
 }
 
     .admin-jutsu-preview img,
@@ -425,7 +391,7 @@ body {
         content: "";
         position: absolute;
         inset: 0;
-        background: radial-gradient(circle at 50% 18%, rgba(230, 196, 119, .2), transparent 20%), linear-gradient(180deg, transparent 0 54%, rgba(3, 7, 18, .68));
+        background: transparent;
         pointer-events: none;
     }
 
@@ -447,7 +413,7 @@ body {
 
 .vn-dialogue {
     border-color: rgba(230, 196, 119, .84);
-    background: linear-gradient(180deg, rgba(255,255,255,.1), transparent 36%), rgba(4, 8, 18, .94);
+    background: var(--sj-surface);
 }
 
 .combat-side-hud,
@@ -469,9 +435,8 @@ body {
     filter: saturate(1.08) contrast(1.02);
 }
 
-.atlas-sector,
 .atlas-landmark {
-    box-shadow: 0 8px 18px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.08);
+    box-shadow: 0 8px 18px rgba(0,0,0,.35);
 }
 /* ===== Clean navigation pass ===== */
 
@@ -485,7 +450,6 @@ body {
     border: 1px solid rgba(186, 230, 253, .22);
     background: linear-gradient(180deg, rgba(255,255,255,.07), transparent 52%), rgba(6, 11, 24, .76);
     box-shadow: 0 14px 34px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.08);
-    backdrop-filter: blur(10px);
     position: sticky;
     top: 8px;
     z-index: 20;
@@ -496,11 +460,10 @@ body {
         padding: 9px 12px;
         border-radius: 7px;
         border: 1px solid rgba(147, 197, 253, .28);
-        color: #f8fafc;
+        color: var(--sj-text-primary);
         font-size: 13px;
         letter-spacing: 0;
-        text-shadow: 0 1px 0 rgba(0,0,0,.45);
-        background: linear-gradient(180deg, rgba(255,255,255,.13), transparent 48%), linear-gradient(135deg, #244a91, #12204c);
+        background: var(--sj-surface-high);
         box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 3px 0 rgba(2,6,23,.88);
     }
 
@@ -508,12 +471,12 @@ body {
             .nav button:hover {
                 border-color: rgba(230, 196, 119, .62);
                 transform: translateY(-1px);
-                box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 0 18px rgba(59,130,246,.28), 0 5px 0 rgba(2,6,23,.84);
+                box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 5px 0 rgba(2,6,23,.84);
             }
         }
 
     .nav .danger-button {
-        background: linear-gradient(180deg, rgba(255,255,255,.13), transparent 48%), linear-gradient(135deg, var(--red), #581010);
+        background: var(--sj-surface-high);
     }
 
 @media (max-width: 760px) {

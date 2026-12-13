@@ -50,8 +50,7 @@
     border-radius: 12px;
     border-color: color-mix(in srgb, var(--village-accent, var(--sj-gold)) 40%, var(--sj-border-soft));
     background:
-      linear-gradient(155deg, rgba(255, 255, 255, 0.025), transparent 42%),
-      var(--mobile-aaa-panel);
+      var(--sj-surface);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.035),
       0 18px 42px rgba(0, 0, 0, 0.26);
@@ -171,8 +170,7 @@
     border-radius: 10px;
     border-color: var(--mobile-aaa-hairline);
     background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 48%),
-      var(--mobile-aaa-panel-raised);
+      var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
   }
 
@@ -310,7 +308,6 @@
     border: 1px solid var(--mobile-aaa-hairline);
     border-radius: 10px;
     box-shadow: 0 9px 22px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(12px);
   }
 
   /* Mission Hall owns a compact five-item rail. Keep it in normal flow: a
@@ -376,8 +373,7 @@
   .app-shell[data-ui-mode="noncombat"] .mobile-bottom-nav {
     gap: 4px;
     background:
-      linear-gradient(180deg, var(--sj-surface), var(--sj-background)),
-      var(--sj-surface-low);
+      var(--sj-surface);
     border-block-start: 1px solid color-mix(in srgb, var(--sj-gold) 34%, transparent);
     box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.42);
     /* No backdrop-filter: the opaque --sj-surface-low base layer hides
@@ -408,8 +404,7 @@
   .app-shell[data-ui-mode="noncombat"] .mobile-nav-btn[aria-current="page"] {
     border-color: color-mix(in srgb, var(--village-accent, var(--sj-spirit)) 42%, transparent);
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--sj-gold) 14%, transparent), transparent),
-      rgba(255, 255, 255, 0.025);
+      var(--sj-surface-high);
     color: var(--sj-text-primary);
   }
 
@@ -448,9 +443,7 @@
       calc(24px + env(safe-area-inset-bottom, 0px))
       max(12px, env(safe-area-inset-left, 0px));
     background:
-      radial-gradient(circle at 82% 4%, color-mix(in srgb, var(--sj-gold) 7%, transparent), transparent 30%),
-      radial-gradient(circle at 0 100%, color-mix(in srgb, var(--sj-gold) 10%, transparent), transparent 36%),
-      linear-gradient(165deg, var(--sj-surface-low), var(--sj-background) 54%, var(--sj-void));
+      rgb(14 13 13 / 92%);
     overscroll-behavior: contain;
   }
 
@@ -460,8 +453,7 @@
     z-index: 4;
     margin: 0 -2px 10px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 2px 10px;
-    background: linear-gradient(180deg, var(--sj-background) 70%, color-mix(in srgb, var(--sj-background) 92%, transparent));
-    backdrop-filter: blur(14px);
+    background: var(--sj-surface);
   }
 
   /* Keep every direct panel at its authored height so the overlay itself owns
@@ -484,8 +476,7 @@
     margin-block-end: 12px;
     border-color: var(--mobile-aaa-hairline);
     background:
-      linear-gradient(120deg, color-mix(in srgb, var(--village-accent, var(--sj-spirit)) 12%, transparent), transparent 58%),
-      var(--mobile-aaa-panel-raised);
+      var(--sj-surface);
   }
 
   body:not(.in-battle) .mobile-menu-section {
@@ -512,14 +503,13 @@
     border-radius: 9px;
     font-size: 15px;
     text-align: start;
-    background: linear-gradient(135deg, var(--sj-surface), var(--sj-surface-low));
+    background: var(--sj-surface-high);
   }
 
   body:not(.in-battle) .mobile-menu-btn[aria-current="page"] {
     border-color: var(--menu-accent);
     background:
-      linear-gradient(90deg, color-mix(in srgb, var(--sj-gold) 12%, transparent), transparent 68%),
-      var(--sj-surface);
+      var(--sj-surface-high);
     box-shadow: inset 3px 0 0 var(--menu-accent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
@@ -527,7 +517,6 @@
     align-items: flex-end;
     padding: 0;
     background: rgba(2, 5, 9, 0.76);
-    backdrop-filter: blur(8px);
   }
 
   body:not(.in-battle) .mobile-profile-sheet {
@@ -537,7 +526,7 @@
     border: 1px solid color-mix(in srgb, var(--sj-gold) 36%, var(--sj-border-soft));
     border-block-end: 0;
     border-radius: 16px 16px 0 0;
-    background: linear-gradient(180deg, #141d27, #090e14 38%);
+    background: var(--sj-surface);
     box-shadow: 0 -22px 54px rgba(0, 0, 0, 0.55);
   }
 
@@ -557,7 +546,6 @@
     z-index: 2;
     padding: 8px 12px 10px 16px;
     background: rgba(17, 25, 34, 0.96);
-    backdrop-filter: blur(12px);
   }
 
   body:not(.in-battle) .mobile-profile-sheet-title {
@@ -588,7 +576,6 @@
     border-radius: 11px !important;
     background: linear-gradient(180deg, rgba(9, 21, 35, 0.98), rgba(5, 12, 23, 0.99)) !important;
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52) !important;
-    backdrop-filter: blur(12px);
   }
 
   body:not(.in-battle):not(:has(> .combat-instance)) .screen-hint-banner .screen-hint-copy {
@@ -758,12 +745,7 @@
     scroll-snap-type: inline mandatory;
     overscroll-behavior-inline: contain;
     border-color: color-mix(in srgb, var(--sj-gold) 34%, var(--sj-border-soft)) !important;
-    border-radius: 10px !important;
-    background: rgba(5, 10, 17, 0.96) !important;
-    box-shadow:
-      inset -28px 0 24px -25px rgba(232, 212, 150, 0.7),
-      0 10px 24px rgba(0, 0, 0, 0.34) !important;
-    backdrop-filter: blur(14px);
+    background: var(--sj-surface-low) !important;
   }
 
   .app-shell[data-ui-mode="noncombat"].screen-profile .profile-mobile-tabs > .pmtab {
@@ -778,8 +760,7 @@
     border-radius: 12px !important;
     border-color: color-mix(in srgb, var(--sj-gold) 28%, var(--sj-border-soft)) !important;
     background:
-      linear-gradient(145deg, rgba(78, 168, 255, 0.055), transparent 45%),
-      rgba(7, 13, 24, 0.96) !important;
+      var(--sj-surface) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 14px 30px rgba(0, 0, 0, 0.2) !important;
   }
 
@@ -810,7 +791,7 @@
   .app-shell[data-ui-mode="noncombat"].screen-profile .sic-stat {
     min-block-size: 76px;
     border-radius: 9px !important;
-    background: rgba(3, 8, 18, 0.72) !important;
+    background: var(--sj-surface) !important;
   }
 
   /* Stat training -------------------------------------------------------- */
@@ -831,7 +812,7 @@
     padding: 12px !important;
     border-radius: 10px !important;
     background:
-      linear-gradient(135deg, rgba(78, 168, 255, 0.11), rgba(9, 16, 29, 0.94)) !important;
+      var(--sj-surface) !important;
   }
 
   .app-shell[data-ui-mode="noncombat"].screen-training .training-guide-panel > strong {
@@ -889,10 +870,6 @@
   .app-shell[data-ui-mode="noncombat"].screen-training .stat-group .location-button {
     min-block-size: 72px !important;
     border-radius: 8px !important;
-  }
-
-  .app-shell[data-ui-mode="noncombat"].screen-training .stat-group .location-button[aria-pressed="true"] {
-    background: linear-gradient(180deg, rgba(38, 95, 159, 0.74), rgba(7, 23, 47, 0.96)) !important;
   }
 
   .app-shell[data-ui-mode="noncombat"].screen-training .training-screen > .location-grid {

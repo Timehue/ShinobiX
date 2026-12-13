@@ -66,7 +66,7 @@
 .cvn-backdrop {
     z-index: -5;
     inset: -5%;
-    background-color: #111820;
+    background-color: var(--sj-surface);
     background-image: var(--cvn-background);
     background-repeat: no-repeat;
     background-size: cover;
@@ -169,7 +169,6 @@
     max-width: min(55vw, 700px);
     padding-left: 13px;
     border-left: 2px solid color-mix(in srgb, var(--cvn-accent) 80%, transparent);
-    text-shadow: 0 2px 12px rgba(0, 0, 0, .92);
 }
 
 .cvn-chapter-mark span {
@@ -183,7 +182,7 @@
 .cvn-chapter-mark strong {
     overflow: hidden;
     color: #f5f1e8;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: clamp(1rem, 1.6vw, 1.45rem);
     font-weight: 600;
     letter-spacing: .025em;
@@ -209,7 +208,6 @@
     background: rgba(7, 10, 14, .7);
     box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
     color: rgba(240, 237, 229, .78);
-    backdrop-filter: blur(10px);
 }
 
 .cvn-settings-wrap {
@@ -229,7 +227,6 @@
     border-radius: 7px;
     background: rgba(7, 10, 14, .96);
     box-shadow: 0 18px 46px rgba(0, 0, 0, .58);
-    backdrop-filter: blur(16px) saturate(.82);
 }
 
 .cvn-settings-menu button {
@@ -322,7 +319,7 @@
     gap: 7px;
     padding: 19px 36px 21px;
     border-block: 1px solid rgba(230, 196, 119, .34);
-    background: linear-gradient(90deg, transparent, rgba(5, 8, 11, .72) 18% 82%, transparent);
+    background: var(--sj-surface);
     text-align: center;
     text-shadow: 0 4px 28px #000;
     transform: translateX(-50%);
@@ -345,7 +342,7 @@
 
 .cvn-title-card strong {
     color: #f6f0e5;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: clamp(1.85rem, 3.7vw, 3.5rem);
     font-weight: 500;
     letter-spacing: .04em;
@@ -393,7 +390,6 @@
     display: block;
     object-fit: contain;
     object-position: 50% 100%;
-    filter: drop-shadow(0 22px 25px rgba(0, 0, 0, .72));
     -webkit-mask-image: linear-gradient(to bottom, #000 0 86%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 0 86%, transparent 100%);
 }
@@ -434,7 +430,7 @@
     border-radius: 50% 50% 42% 42%;
     background: rgba(18, 25, 32, .72);
     color: var(--cvn-accent);
-    font: 800 2rem Georgia, serif;
+    font: 800 2rem var(--font-display);
     transform: translateX(-50%);
 }
 
@@ -533,8 +529,7 @@
     z-index: 15;
     inset: 8% 0 20%;
     background:
-        radial-gradient(ellipse at 15% 52%, rgba(144, 112, 198, .22), transparent 28%),
-        radial-gradient(ellipse at 85% 52%, rgba(144, 112, 198, .22), transparent 28%);
+        transparent;
     content: "";
     pointer-events: none;
 }
@@ -544,13 +539,6 @@
     filter: saturate(.86) brightness(.86);
 }
 
-.cvn-root.is-moonshadow .cvn-actor img {
-    filter:
-        drop-shadow(0 22px 25px rgba(0, 0, 0, .72))
-        drop-shadow(0 0 1px rgba(202, 177, 255, .9))
-        drop-shadow(0 0 10px rgba(121, 86, 181, .28));
-}
-
 .cvn-root.is-moonshadow .cvn-actor.is-speaking {
     opacity: 1;
     filter: saturate(1.02) brightness(1.1);
@@ -558,9 +546,6 @@
 
 /* Stacked violet shadows clip to the image rectangle on bundled cutouts.
    Keep their ordinary grounding shadow within Moonshadow scenes. */
-.cvn-root.is-moonshadow .cvn-actor:not(.is-player) img[src*="/portraits/cinematic/"] {
-    filter: drop-shadow(0 22px 25px rgba(0, 0, 0, .72));
-}
 
 .cvn-actor.is-player:not(.is-speaking) {
     opacity: .96;
@@ -587,14 +572,13 @@
     border-radius: 3px;
     background: rgba(5, 8, 11, .46);
     color: rgba(231, 226, 214, .72);
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-body);
     font-size: clamp(.76rem, 1.1vw, .95rem);
     font-style: italic;
     letter-spacing: .035em;
     text-align: center;
     text-shadow: 0 2px 8px #000;
     transform: translateX(-50%);
-    backdrop-filter: blur(8px);
 }
 
 .cvn-dialogue-scene {
@@ -617,12 +601,10 @@
     border-left: 3px solid var(--cvn-accent);
     border-radius: 5px;
     background:
-        linear-gradient(110deg, color-mix(in srgb, var(--cvn-accent) 7%, transparent), transparent 40%),
-        var(--cvn-dialogue-bg);
+        var(--sj-surface);
     box-shadow:
         0 22px 70px rgba(0, 0, 0, .66),
         inset 0 1px rgba(255, 255, 255, .035);
-    backdrop-filter: blur(15px) saturate(.82);
 }
 
 .cvn-speaker {
@@ -651,13 +633,12 @@
     overflow-y: auto;
     margin: 0;
     color: #f4f1ea;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-body);
     font-size: var(--cvn-dialogue-font);
     font-weight: 400;
     line-height: var(--cvn-dialogue-leading);
     letter-spacing: .012em;
     text-wrap: pretty;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, .8);
 }
 
 .cvn-caret {
@@ -845,7 +826,7 @@
     overflow-y: auto;
     margin: 0;
     color: #e7d9bd;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-body);
     font-size: clamp(.92rem, 1.25vw, 1.08rem);
     font-style: italic;
     line-height: 1.5;
@@ -893,7 +874,6 @@
     height: 4px;
     border-radius: 50%;
     background: #e99445;
-    box-shadow: 0 0 8px rgba(231, 119, 40, .7);
     animation: cvn-ember 7.4s linear infinite;
     animation-delay: var(--particle-delay);
 }
@@ -909,7 +889,6 @@
     height: 3px;
     border-radius: 50%;
     background: rgba(239, 211, 151, .65);
-    box-shadow: 0 0 9px rgba(228, 185, 105, .45);
     animation: cvn-mote 6.5s ease-in-out infinite alternate;
     animation-delay: var(--particle-delay);
 }
@@ -937,8 +916,7 @@
 
 .cvn-atmosphere.atmosphere-mist {
     background:
-        radial-gradient(ellipse at 20% 62%, rgba(181, 192, 210, .1), transparent 48%),
-        radial-gradient(ellipse at 76% 44%, rgba(181, 192, 210, .08), transparent 46%);
+        transparent;
     animation: cvn-mist 12s ease-in-out infinite alternate;
 }
 
@@ -1154,7 +1132,6 @@
         overflow-y: auto;
         padding: 36px 15px 10px;
         border-left-width: 2px;
-        backdrop-filter: blur(11px) saturate(.8);
     }
 
     .cvn-speaker {
@@ -1317,7 +1294,7 @@
         overflow: hidden;
         margin: 0 0 7px;
         color: color-mix(in srgb, var(--cvn-accent) 54%, #d8dde2);
-        font-family: Georgia, "Times New Roman", serif;
+        font-family: var(--font-body);
         font-size: .68rem;
         font-style: italic;
         line-height: 1.25;
@@ -1483,7 +1460,7 @@
   min-height: 44px;
   padding: 0.65rem 0.8rem;
   cursor: pointer;
-  color: #e2e8f0;
+  color: var(--sj-text-secondary);
   font-weight: 700;
 }
 
@@ -1507,7 +1484,7 @@
 }
 
 .vn-direction-field > span {
-  color: #94a3b8;
+  color: var(--sj-text-secondary);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1543,7 +1520,7 @@
 }
 
 .vn-line-cue-row > span {
-  color: #cbd5e1;
+  color: var(--sj-text-secondary);
   font-size: 0.82rem;
   line-height: 1.35;
 }
@@ -1563,11 +1540,11 @@
 }
 
 .vn-authoring-status li.error {
-  color: #fda4af;
+  color: #df9782;
 }
 
 .vn-authoring-status li.warning {
-  color: #fcd34d;
+  color: var(--sj-gold-bright);
 }
 
 .vn-authoring-status.is-clear {

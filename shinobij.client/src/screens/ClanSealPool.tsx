@@ -139,7 +139,7 @@ export function ClanSealPool({
     if (!character.clan) return null;
 
     return (
-        <div className="summary-box" style={{ background: "linear-gradient(180deg, rgba(230, 196, 119, 0.10), rgba(8,10,22,0.4))", border: "1px solid rgba(230, 196, 119, 0.45)", marginTop: "0.75rem" }}>
+        <div className="summary-box" style={{ background: "var(--sj-surface-high)", border: "1px solid rgba(230, 196, 119, 0.45)", marginTop: "0.75rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                 <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--gold)" }}><GameArtIcon kind="crown" size={20} /> Clan Honor Seal Pool</strong>
                 <span style={{ color: "var(--gold)", fontWeight: 600 }}>
@@ -165,7 +165,7 @@ export function ClanSealPool({
                     <button
                         onClick={() => void donate()}
                         disabled={busy !== "" || (donateAmount > remainingToday && !donationPending) || donateAmount < 1}
-                        style={{ background: "linear-gradient(#854d0e,#422006)", borderColor: "var(--gold)" }}
+                        style={{ background: "var(--sj-surface-high)", borderColor: "var(--gold)" }}
                     >
                         {busy === "donate" ? "Donating…" : `Donate ${donateAmount} Seals`}
                     </button>
@@ -201,7 +201,7 @@ export function ClanSealPool({
                     <button
                         onClick={() => void distribute()}
                         disabled={busy !== "" || !recipient.trim() || distributeAmount < 1 || ((pool?.balance ?? 0) < distributeAmount && !distributionPending)}
-                        style={{ background: "linear-gradient(#854d0e,#422006)", borderColor: "var(--gold)" }}
+                        style={{ background: "var(--sj-surface-high)", borderColor: "var(--gold)" }}
                     >
                         {busy === "give" ? "Giving…" : "Give"}
                     </button>
@@ -210,7 +210,7 @@ export function ClanSealPool({
 
             {(isPetTamer || isVanguard || escorters.length > 0) && (
                 <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid rgba(132,204,22,0.25)" }}>
-                    <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#84cc16" }}><GameArtIcon kind="petTamer" size={20} /> Pet Escort</strong>
+                    <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#98b892" }}><GameArtIcon kind="petTamer" size={20} /> Pet Escort</strong>
                     <p className="hint" style={{ margin: "4px 0 8px", fontSize: "0.78rem" }}>
                         Pet Tamers can offer escort to their clan. Vanguard clan-mates raiding with an
                         active pet get +5% Honor Seals, and the offering Pet Tamer earns +20% Tamer XP
@@ -218,7 +218,7 @@ export function ClanSealPool({
                     </p>
                     {escorters.length > 0 ? (
                         <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.78rem" }}>
-                            Active escorts: <strong style={{ color: "#84cc16" }}>{escorters.join(", ")}</strong>
+                            Active escorts: <strong style={{ color: "#98b892" }}>{escorters.join(", ")}</strong>
                         </p>
                     ) : (
                         <p className="hint" style={{ margin: "0 0 6px", fontSize: "0.78rem", color: "var(--text-dim)" }}>
@@ -229,13 +229,13 @@ export function ClanSealPool({
                         <button
                             onClick={() => void toggleEscortOffer()}
                             disabled={escortBusy}
-                            style={{ background: iAmEscorting ? "linear-gradient(#4d7c0f,#365314)" : "linear-gradient(#365314,#1a2e05)", borderColor: "#84cc16" }}
+                            style={{ background: iAmEscorting ? "#374835" : "#374835", borderColor: "#98b892" }}
                         >
                             {escortBusy ? (iAmEscorting ? "Cancelling…" : "Offering…") : iAmEscorting ? "Cancel escort offer" : "Offer escort (1h)"}
                         </button>
                     )}
                     {character.petEscortBonusReady && (
-                        <p className="hint" style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "#84cc16" }}>
+                        <p className="hint" style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "#98b892" }}>
                             <GameArtIcon kind="vanguard" size={17} /> +20% Tamer XP ready for your next expedition.
                         </p>
                     )}

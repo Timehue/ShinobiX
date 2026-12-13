@@ -186,7 +186,7 @@ export function SectorWarGarrisonAssault({
     }
 
     return (
-        <div style={{ display: "grid", placeItems: "center", minHeight: "40dvh", color: "#cbd5e1", textAlign: "center" }}>
+        <div style={{ display: "grid", placeItems: "center", minHeight: "40dvh", color: "var(--sj-text-secondary)", textAlign: "center" }}>
             <p>Squaring off against the garrison…</p>
             <p style={{ fontSize: 13, opacity: 0.75 }}>An assault left idle for {GARRISON_IDLE_LAPSE_MINUTES} minutes counts as a retreat.</p>
         </div>

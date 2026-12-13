@@ -1,0 +1,340 @@
+/* Facilities share the same heading, record, tab and action materials.
+   Keep the illustrations on their own layer behind the copy. */
+:root {
+  .app-shell:not(.screen-start) .stormveil-map-label .village-lettering {
+    display: block;
+    width: auto;
+    max-width: min(104px, 10.5vw);
+    @media (min-width: 600px) and (max-width: 979px) and (min-height: 800px) {
+      max-width: min(84px, 10.5vw);
+    }
+    height: clamp(11px, 1.75vw, 15px);
+    object-fit: contain;
+    margin-inline: auto;
+    filter: drop-shadow(0 1px 1px #0e0d0d);
+  }
+  @media (max-width: 599px) {
+    .app-shell:not(.screen-start) .stormveil-map-label .village-lettering { max-width: min(18vw, 84px); height: 13px; }
+  }
+  .app-shell:not(.screen-start) .center-game .ink-lettering {
+    max-width: 100%;
+    width: auto;
+    height: clamp(44px, 5vw, 72px);
+    object-fit: contain;
+    object-position: left center;
+  }
+  .app-shell:not(.screen-start) .logbook-screen .ink-lettering { margin-inline: auto; }
+  .app-shell:not(.screen-start) :is(.facility-hero, .central-destination-header, .mh-header, .jutsu-hall-hero,
+        .clan-create-hero, .profession-hero, .bloodline-awakening-hero, .story-hall-heading) {
+    --facility-accent: #d0b17b !important;
+    border-color: var(--sj-border-soft) !important;
+    border-radius: 0 !important;
+    background: #171514 !important;
+    box-shadow: none !important;
+    & :is(h1, h2) {
+      color: #f4efe4 !important;
+      font-size: clamp(26px, 3vw, 46px) !important;
+      -webkit-text-fill-color: currentColor !important;
+      background: none !important;
+      border: 0 !important;
+    }
+  }
+  .app-shell:not(.screen-start) .facility-hero::before { filter: saturate(.5) brightness(.85) !important; }
+  .app-shell:not(.screen-start) .facility-hero--town-hall::before { background-image: url("/landing/guides/townHall.webp") !important; filter: none !important; }
+  .app-shell:not(.screen-start) .facility-hero::after { background: rgb(14 13 13 / 48%) !important; }
+  .app-shell:not(.screen-start) :is(.central-destination-header, .mh-header, .jutsu-hall-hero, .clan-create-hero,
+        .training-guide-panel, .story-hall-heading) {
+    background: #514941 var(--heading-art, none) 75% 45% / cover no-repeat !important;
+    background-blend-mode: multiply !important;
+    &::before, &::after { background: none !important; box-shadow: none !important; }
+  }
+  .app-shell:not(.screen-start) .central-destination-header { --heading-art: var(--destination-art, url("/landing/guides/forge.webp")); }
+  .app-shell:not(.screen-start) .mh-header { --heading-art: url("/landing/guides/missionHall.webp"); }
+  .app-shell:not(.screen-start) .jutsu-hall-hero,
+    .app-shell:not(.screen-start) .training-guide-panel { --heading-art: url("/creator/gate.webp"); }
+  .app-shell:not(.screen-start) .clan-create-hero { --heading-art: url("/landing/card-clan.webp"); }
+  .app-shell:not(.screen-start) .story-hall-heading { --heading-art: url("/landing/guides-ink.webp"); }
+  .app-shell:not(.screen-start) :is(.ph-hero-art, .central-card-art, .echoes-hero-art) { filter: saturate(.4) !important; }
+
+  .app-shell:not(.screen-start) :is(.facility-hero-metrics, .jutsu-hall-stats, .bank-balance-rail, .bloodline-awakening-hero-stats) {
+    background: transparent;
+    border-image: var(--paper-tag) !important;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 17px 21px !important;
+    color: var(--paper-ink);
+    & :is(div, dt, dd, strong, small, span, b, p) {
+      color: var(--paper-ink) !important;
+      border-color: rgb(23 18 14 / 22%) !important;
+      background: transparent !important;
+      text-shadow: none;
+    }
+    & :is(dt, small) { color: #70291d !important; font-weight: 700 !important; }
+  }
+  .app-shell:not(.screen-start) :is(.facility-panel, .facility-panel-icon, .facility-currency-input, .bank-interest-callout,
+        .bank-wire-preview, .hospital-vitals-card, .hospital-healer-badge, .cafeteria-vitals,
+        .cafeteria-meal-card, .cafeteria-full-restore, .tavern-compose, .tavern-log, .tavern-gossip,
+        .town-command, .town-leader-row, .town-priority-card, .town-task-list, .village-buff-list > *,
+        .town-action-center, .mh-stat-chip, .mh-tab-panel, .mh-section, .mh-reward-signal,
+        .central-destination-status, .central-destination-icon, .shop-item-visual, .shop-item-thumb,
+        .stat-group, .clan-doctrine-option, .clan-image-mark, .clan-request-card, .clan-buff-banner,
+        .central-passport, .central-card, .central-log, .central-card-badge, .central-level-seal,
+        .council-section, .council-empty, .premium-offers-header, .premium-offers-balance,
+        .story-archive, .story-archive-entry, .story-archive-guidance, .story-archive-count,
+        .story-archive-toggle, .story-archive-icon, .story-archive-action, .ph-panel, .ph-ward,
+        .profession-rank-card, .ph-destination, .ph-metric, .ph-rank-emblem, .ph-note,
+        .logbook-priority, .logbook-requirement-card, .logbook-board-overview, .activity-spine-returner,
+        .bloodline-awakening-legacy-bar, .bloodline-awakening-storage, .bloodline-wizard-panel,
+        .bloodline-awakening-build-meter, .bloodline-wizard-step-index, .bloodline-chip,
+        .jutsu-plan-card, .jutsu-hall-alerts, .jutsu-status-chip, .jutsu-plan-metrics > *,
+        .jutsu-seal-wrap, .jutsu-library, .technique-shell, .technique-filter-panel, .technique-card,
+        .shinobi-identity-card, .sic-hero, .profile-page-card, .profile-dossier-section,
+        .profile-build-panel, .profile-overview-panel, .profile-dossier-section-summary, .prog-panel,
+        .prog-block, .prog-budget-cell, .prog-rank-badge, .achievements-panel, .achievement-badge,
+        .achievement-locked-tag, .battle-history-panel, .bh-empty, .inventory-equipped-panel,
+        .inventory-backpack-panel, .inventory-panel-count, .inventory-category-bar, .cat-count,
+        .character-equip-slot, .backpack-item, .backpack-item-rarity, .backpack-item-copy,
+        .jutsu-workbench, .jutsu-loadout-slot, .jutsu-workspace-panel, .jutsu-collection-section,
+        .jutsu-collection-card, .jutsu-sidebar-section, .jutsu-workbench-tip, .jutsu-collection-loadout-summary,
+        .jutsu-workbench-level, .jutsu-detail-ap, .jutsu-detail-stat-grid > *, .jutsu-equipped-badge,
+        .hunter-rank-banner, .hunt-contract-card, .hunter-rank-badge, .hunt-lock-label,
+        .sunscar-daily-ledger, .sunscar-attraction, .sunscar-attraction-status, .sunscar-broker,
+        .echoes-panel, .echoes-points-chip, .echoes-stat, .echoes-progress, .onboarding-coach-banner) {
+    background: var(--sj-surface-low) !important;
+    color: var(--sj-text-secondary) !important;
+    border-color: var(--sj-border-soft) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  .app-shell:not(.screen-start) :is(.character-equip-slot, .jutsu-loadout-slot, .clan-doctrine-option, .mh-stat-chip,
+        .village-buff-list > *, .town-leader-row, .bank-wire-preview, .hospital-vitals-card,
+        .town-priority-card, .ph-metric, .prog-budget-cell, .backpack-item, .tavern-gossip,
+        .jutsu-plan-metrics > *, .central-destination-status, .central-destination-icon) {
+    background: var(--sj-surface) !important;
+  }
+  .app-shell:not(.screen-start) :is(.facility-eyebrow, .facility-hero-kicker, .act-label, .central-destination-eyebrow,
+        .mh-header-eyebrow, .mh-stat-value, .central-hero-eyebrow, .ph-eyebrow, .ph-hero-tagline,
+        .ph-metric strong, .sic-kicker, .inventory-panel-kicker, .logbook-eyebrow,
+        .jutsu-eyebrow, .bloodline-awakening-kicker, .jutsu-panel-title-row h3, .central-card-kicker,
+        .screen-hint-battle-trigger, .inventory-panel-count, .backpack-item-type, .training-guidance,
+        .stat-group-heading, .clan-section-title, .tavern-gossip, .shop-item-glyph, .stat-points-badge) {
+    color: var(--sj-gold-bright);
+  }
+  .app-shell:not(.screen-start) :is(.profile-page-card, .inventory-page, .card, .profession-hub, .central-hub, .story-archive) {
+    & :is(h3, h4) { color: var(--sj-gold-bright) !important; }
+    & :is(.hint, label, .ui-empty-msg, .inventory-panel-intro, .sic-summary, .mh-sub,
+          .facility-fine-print, .tavern-empty, .ph-section-detail, .training-guide-panel small,
+          .central-destination-copy p, .facility-hero-copy p:last-child) { color: var(--sj-text-secondary) !important; }
+  }
+  .app-shell:not(.screen-start) :is(.inventory-page, .profile-page-card, .central-hub, .profession-screen, .echoes-shell) {
+    background-color: var(--sj-void) !important;
+    box-shadow: none !important;
+  }
+  .app-shell:not(.screen-start) :is(.inventory-equipped-panel, .inventory-backpack-panel, .character-equip-slot,
+        .jutsu-plan-card, .profile-mobile-tabs, .profile-page-card, .sic-hero, .mh-header,
+        .stat-group, .logbook-priority, .central-card, .bloodline-wizard-panel)::before,
+    .app-shell:not(.screen-start) :is(.inventory-equipped-panel, .inventory-backpack-panel, .profile-mobile-tabs,
+        .jutsu-plan-card, .profile-page-card, .sic-hero, .stat-group, .logbook-priority)::after {
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .app-shell:not(.screen-start) :is(.training-guide-panel, .screen-hint-battle-trigger, .screen-hint-docked,
+        .backpack-item-art, .cafeteria-meal-art, .bloodline-awakening-hero-art, .central-hero) {
+    box-shadow: none !important;
+    border-color: var(--sj-border-soft) !important;
+    border-radius: 0 !important;
+  }
+  .app-shell:not(.screen-start) :is(.screen-hint-battle-trigger, .mission-progress, .facility-resource-track, .prog-bar-track,
+        .profession-progress-track, .bloodline-awakening-build-track) {
+    background: #211e1b !important;
+    border-radius: 0 !important;
+  }
+  .app-shell:not(.screen-start) :is(.mission-progress, .facility-resource-track, .prog-bar-track,
+        .profession-progress-track, .bloodline-awakening-build-track) > * {
+    background: #b8975a !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+  }
+  .app-shell:not(.screen-start) :is(.town-tabs, .clan-tabs, .profile-mobile-tabs, .inventory-tabs, .inventory-category-bar,
+        .council-tabs, .story-hall-tabs, .tavern-tabs, .technique-view-toggle, .jutsu-workbench-tabs,
+        .achievement-category-filter, .jutsu-view-toggle, .bloodline-wizard-steps, .outpost-tabs, [role="tablist"]) {
+    background: var(--sj-void);
+    border-radius: 0;
+    box-shadow: none;
+    border-color: var(--sj-border-soft);
+    & > button {
+      color: var(--sj-text-secondary) !important;
+      background: none !important;
+      border-color: transparent !important;
+      box-shadow: none;
+      border-radius: 0 !important;
+      text-transform: none !important;
+      letter-spacing: .01em !important;
+      &::after { box-shadow: none !important; background: none !important; }
+      &:is(.active, .is-active, .pmtab-active, [aria-pressed="true"], [aria-selected="true"], [aria-current="step"]) {
+        border-image: var(--ink-stroke) !important;
+        color: var(--sj-gold-bright) !important;
+      }
+      @media (hover: hover) {
+        &:hover {
+          border-image: var(--ink-stroke) !important;
+          color: var(--sj-gold-bright) !important;
+        }
+      }
+    }
+  }
+  .app-shell:not(.screen-start) :is(.location-button, .bloodline-chip, .facility-amount-chips button) {
+    background: var(--sj-surface);
+    border-color: var(--sj-border-soft);
+    box-shadow: none;
+    color: var(--sj-text-primary);
+    border-radius: 0;
+    &:is(.selected, .active, [aria-pressed="true"]) { border-color: var(--sj-gold) !important; }
+    @media (hover: hover) {
+      &:hover { border-color: var(--sj-gold) !important; }
+    }
+  }
+  .app-shell:not(.screen-start) :is(.clan-doctrine-option.active, .jutsu-collection-card.is-selected,
+        .jutsu-loadout-slot.is-selected, .location-button.selected) {
+    background: #372a1b !important;
+    border-color: #d1a758 !important;
+  }
+  @media (hover: hover) {
+    .app-shell:not(.screen-start) :is(.backpack-item:hover, .character-equip-slot:hover) {
+      background: #372a1b !important;
+      border-color: #d1a758 !important;
+    }
+  }
+  .app-shell:not(.screen-start) :is(.central-destination-back, .facility-secondary-action, .sic-avatar-upload-button, .bloodline-awakening-back,
+        .bloodline-awakening-stone-link, .menu > button, .profile-build-panel > button,
+        .jutsu-quick-equip, .clan-section-title button, .screen-hint-battle-trigger) {
+    background: none;
+    border-color: transparent;
+    border-image: var(--ink-stroke) !important;
+    border-radius: 0;
+    box-shadow: none;
+    color: #f4efe4;
+    backdrop-filter: none;
+  }
+  .app-shell:not(.screen-start) :is(.facility-primary-action, .start-primary-btn, .jutsu-primary-action, .tavern-send-btn, .sx-primary,
+        .clan-join-grid .summary-box > button, .screen-messages .summary-box button, .rank-up-btn) {
+    background: none;
+    border-color: transparent;
+    border-image: var(--gold-stroke) !important;
+    color: #17120e;
+    font-family: var(--font-display) !important;
+    text-transform: none !important;
+    letter-spacing: .01em !important;
+    box-shadow: none;
+    border-radius: 0;
+    animation: none !important;
+  }
+  @media (hover: hover) {
+    .app-shell:not(.screen-start) :is(.facility-primary-action, .facility-secondary-action, .jutsu-primary-action, .start-primary-btn,
+        .tavern-send-btn, .back-button, .central-destination-back):enabled:hover { filter: brightness(1.1); }
+  }
+
+  /* Crafter is a portal outside the main screen. */
+  :is(.cf-panel, .cf-mats, .cf-card, .cf-mat, .cf-thumb, .cf-mat-icon, .cf-checklist, .nw-forge,
+      .nw-cost, .nw-wallet, .nw-odds, .cf-tabs button, .item-popup-detail-grid, .item-popup-effect-box) {
+    background: #171514;
+    color: #cfc9c0;
+    border-color: rgb(184 151 90 / 32%);
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+  }
+  .cf-panel :is(h2, h3, .cf-mat-total, .cf-cost, .cf-mat-icon) { color: #d0b17b !important; }
+  .cf-panel .cf-mat-meta { color: #cfc9c0 !important; }
+  .cf-tabs button:is(.active, [aria-pressed="true"], [aria-selected="true"]) {
+    border-image: url("/landing/button-ink.webp?v=20261211") 0 140 fill / 0 26px !important;
+    color: #d0b17b !important;
+  }
+}
+
+:root {
+  .ui-modal-card--bare { background: transparent !important; }
+  .central-dialog-shell--crafter .cf-panel { width: 100%; }
+  .cf-panel {
+    background: #171514 url("/landing/guides/forge.webp") center top / 100% auto no-repeat !important;
+    background-blend-mode: soft-light !important;
+    &::before { background: none !important; }
+    & button { background: none !important; border-radius: 0 !important; box-shadow: none; color: #f4efe4 !important; border-image: var(--ink-stroke) !important; }
+    & .cf-card button:enabled, & .cf-tabs button.active { color: #17120e !important; border-image: var(--gold-stroke) !important; }
+  }
+  .app-shell .facility-hero::after { background: rgb(14 13 13 / 32%) !important; }
+  .app-shell .facility-hero::before { filter: saturate(.62) brightness(1.04) !important; }
+  .app-shell .facility-hero--town-hall::before { filter: none !important; }
+  .app-shell :is(.mh-header, .clan-create-hero, .central-destination-header, .story-hall-heading, .training-guide-panel, .jutsu-hall-hero) {
+    background-color: #837c72 !important;
+  }
+  .app-shell .facility-hero--tavern .facility-hero-main {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .app-shell .facility-hero--tavern .back-button { position: static !important; margin: 0 !important; }
+  .app-shell .facility-hero--tavern .facility-hero-copy h2 { font-size: clamp(19px, 2vw, 32px) !important; }
+  .app-shell :is(.tavern-input-row, .stat-card, .user-hub-row, .user-hub-tabs, .user-hub-tab, .user-hub-follow-star,
+        .user-hub-status, .inventory-category-bar button, .central-district, .central-log-icon, .hunt-rank-section,
+        .hunter-board, .hunt-rank-heading, .stat-card-input-row, .jutsu-subscriber-callout) {
+    border-color: var(--sj-border-soft);
+    border-radius: 0;
+    background: var(--sj-surface);
+    box-shadow: none;
+    color: var(--sj-text-primary);
+  }
+  .app-shell .user-hub-tab.active,
+    .app-shell .stat-add-btn { background: none !important; border-image: var(--gold-stroke) !important; color: #17120e !important; }
+  .app-shell .central-hub { background: #171514 !important; border-radius: 0 !important; }
+  .app-shell .central-hero { background: #61594c url("/creator/ashenleaf/bg.webp") center / cover !important; background-blend-mode: multiply !important; }
+  .app-shell .central-hero::before,
+    .app-shell .central-hero::after { background: none !important; }
+  .app-shell .central-hero-title { color: #f4efe4 !important; -webkit-text-fill-color: currentColor !important; background: none !important; }
+  .app-shell .logbook-priority { background: #61594c url("/landing/guides/world.webp") center / cover !important; background-blend-mode: multiply !important; }
+  .app-shell .story-archive-list { padding: 20px; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px; }
+  .app-shell .story-archive-list :is(.story-archive-entry, .story-archive-toggle, .story-archive-label, .story-archive-action, .story-archive-icon, strong, small) {
+    background: transparent !important; color: #17120e !important; border-color: rgb(23 18 14 / 25%) !important;
+  }
+  .app-shell .story-archive-list .story-archive-action { color: #78281e !important; }
+  .app-shell .stat-group .location-button { background: none !important; border-image: var(--ink-stroke) !important; box-shadow: none; }
+  .app-shell .stat-group .location-button.selected { border-image: var(--gold-stroke) !important; }
+  .app-shell .stat-group .location-button.selected :is(span, small) { color: #17120e !important; }
+  .app-shell :is(#training-ground-title, .logbook-screen > h2, .screen-logbook > .card > h2) .ink-lettering { margin-inline: auto; }
+  .app-shell .jutsu-workbench-heading .ink-lettering { height: 36px; }
+  .app-shell .mh-tab-panel { padding: 12px 16px; }
+  .app-shell .profile-mobile-tabs { gap: 4px !important; }
+  .app-shell .screen-profile .sic-hero { background: #625b52 url("/creator/stormveil/bg.webp") center 60% / cover !important; background-blend-mode: multiply !important; }
+  .app-shell .profile-dossier-section-summary,
+    .app-shell .profile-dossier-section-summary > div { background: #211e1b !important; border-radius: 0 !important; }
+  .screen-hint-dialog .start-primary-btn {
+    background: transparent;
+    border: 0;
+    border-image: var(--gold-stroke);
+    color: #17120e;
+    box-shadow: none;
+  }
+  .screen-hint-banner .screen-hint-battle-trigger {
+    color: #f4efe4;
+    background: #211e1b;
+    border: 1px solid #b8975a !important;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+:root {
+  .app-shell .facility-hero .back-button { position: static !important; }
+  .app-shell .facility-hero-main { gap: 6px; }
+  .app-shell .center-game :is(.training-screen, .jutsu-hall-hero, .story-hall-heading, .screen-logbook > .card, .mh-header-copy) .ink-lettering {
+    height: clamp(42px, 4.2vw, 60px) !important;
+  }
+  .app-shell .center-game .jutsu-workbench-heading .ink-lettering { height: 35px !important; }
+  .app-shell :is(.town-priority-card, .town-upgrade-card) > div > span { color: #d0b17b !important; }
+  .app-shell .town-priority-card > div > strong { color: #f4efe4 !important; }
+  .app-shell .town-overview .town-bonus-record .village-buff-list { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  @media(max-width: 355px) {
+    .app-shell .town-overview .town-bonus-record .village-buff-list { grid-template-columns: 1fr !important; }
+  }
+}

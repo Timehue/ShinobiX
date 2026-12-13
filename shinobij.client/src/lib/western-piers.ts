@@ -5,7 +5,7 @@ const land = '/sector-map/western-piers/';
 export const westernPiers: DistrictPainting = {
     sector: 7,
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=2668439b',
+    ground: land + 'ground.avif?v=11eef409',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'fortified-net-loft.avif?v=1e404e92', x: 3.97, y: 4.85, width: 2.8278, height: 3.3301,
@@ -16,14 +16,14 @@ export const westernPiers: DistrictPainting = {
     borders: [
         {neighbor: 1, neighborOffset: [36, 30],
             slices: [
-                {source: land + 'from-1.avif?v=bdfb3faf', rect: [5, -1, 38, 10], gutter: 4},
-                {source: land + 'toward-1.avif?v=2052e797', rect: [5, 9, 38, 33], gutter: 4},
+                {source: land + 'from-1.avif?v=e6b576e8', rect: [5, -1, 38, 10], gutter: 4},
+                {source: land + 'toward-1.avif?v=3b023849', rect: [5, 9, 38, 33], gutter: 4},
             ],
         },
         {neighbor: 8, neighborOffset: [32, -16],
             slices: [
-                {source: land + 'from-8.avif?v=06bc5fd4', rect: [5, -18, 9, 29], gutter: 4},
-                {source: land + 'toward-8.avif?v=82bb8996', rect: [14, -18, 25, 29], gutter: 4},
+                {source: land + 'from-8.avif?v=431b0c76', rect: [5, -18, 9, 29], gutter: 4},
+                {source: land + 'toward-8.avif?v=ce6776ea', rect: [14, -18, 25, 29], gutter: 4},
                 {source: land + 'quay-heath.avif?v=0c2fcbbc', rect: [4, -1.5, 22, 15]},
             ],
         },

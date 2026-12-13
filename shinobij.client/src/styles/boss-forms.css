@@ -17,7 +17,7 @@
 .boss-form-chip--eclipse,.boss-form-aura--eclipse{--bf:#b86bff}
 .boss-form-aura .combat-avatar,.boss-form-aura:not(.combat-side-hud){filter:drop-shadow(0 0 8px var(--bf));animation:bf-pulse 1.8s ease-in-out infinite}
 .boss-form-aura--charging{animation-duration:.7s}
-.boss-form-ring{position:absolute;inset:-3px;border-radius:50%;box-shadow:0 0 10px 3px var(--bf),inset 0 0 8px var(--bf);pointer-events:none}
+.boss-form-ring{position:absolute;inset:-3px;border-radius:50%;pointer-events:none}
 @keyframes bf-pulse{50%{filter:drop-shadow(0 0 16px var(--bf))}}
 @media (prefers-reduced-motion:reduce){.boss-form-aura .combat-avatar,.boss-form-aura:not(.combat-side-hud){animation:none}}
 html.lite-fx .boss-form-aura .combat-avatar,html.lite-fx .boss-form-aura:not(.combat-side-hud){animation:none}

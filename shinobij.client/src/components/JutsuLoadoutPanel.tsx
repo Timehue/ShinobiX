@@ -1,3 +1,5 @@
+import { jutsuArtSrc } from "../lib/jutsu-art";
+import { GameLettering } from "./GameLettering";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { Character } from "../types/character";
 import type { Jutsu, SavedBloodline } from "../types/combat";
@@ -61,11 +63,12 @@ function jutsuGlyph(jutsu: Jutsu) {
 
 function JutsuArtwork({ jutsu, className = "", children }: { jutsu: Jutsu; className?: string; children?: ReactNode }) {
     const [failedImage, setFailedImage] = useState("");
-    const hasArtwork = Boolean(jutsu.image) && failedImage !== jutsu.image;
+    const image = jutsuArtSrc(jutsu.id, jutsu.image);
+    const hasArtwork = image && failedImage !== image;
     return (
         <span className={`jutsu-workbench-art ${hasArtwork ? "has-artwork" : "is-fallback"} ${className}`} data-element={jutsu.element}>
             {hasArtwork
-                ? <img src={jutsu.image} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(jutsu.image ?? "")} />
+                ? <img src={image} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(image)} />
                 : <strong aria-hidden="true">{jutsuGlyph(jutsu)}</strong>}
             {children}
         </span>
@@ -356,7 +359,7 @@ export function JutsuLoadoutPanel({
                 <main className="jutsu-workbench-main">
                     <header className="jutsu-workbench-header">
                         <div className="jutsu-workbench-heading">
-                            <h2>Jutsu Loadout</h2>
+                            <h2><GameLettering text="Jutsu Loadout" /></h2>
                             <strong>{equippedCount} / {unlockedSlots}</strong>
                         </div>
                         <button

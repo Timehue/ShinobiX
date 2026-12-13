@@ -604,7 +604,9 @@
 }
 
 @media (hover: hover) {
-    .cc-legal-consent a:hover { color: #f3e7c6; }
+    .cc-legal-consent a:hover {
+        color: #f3e7c6;
+    }
 }
 
 .cc-actions {
@@ -1259,7 +1261,6 @@ html.lite-fx .cc-gate-art { animation: none; }
 .cc-scene-rank { color: var(--sj-gold); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
 .cc-scene-title strong { color: #f3e7c6; font-family: var(--font-display); font-size: clamp(30px, 4.2vw, 52px); font-weight: 400; line-height: 1.02; }
 .cc-scene-line { padding-top: 10px; border-top: 2px solid var(--cc-scene-accent); color: #e2dccf; font-family: var(--font-display); font-size: clamp(16px, 1.6vw, 21px); align-self: flex-start; }
-.cc-scene + .cc-review-list { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 14px; }
 @media (max-width: 720px) {
     .cc-scene { height: 460px; }
     .cc-scene-art::after { background: linear-gradient(180deg, rgba(14, 13, 13, 0) 45%, rgba(14, 13, 13, 0.94) 88%); }
@@ -1298,12 +1299,6 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
     .cc-scene.is-blood .cc-scene-figure { height: 46%; }
     .cc-scene-pool { left: 50%; bottom: 25%; width: 64cqw; }
 }
-/* The record under the scene: one ruled line of facts, then the four jutsu. */
-.cc-scene + .cc-review-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 0; border: 1px solid rgba(209, 167, 88, 0.3); border-top: 0; background: #161514; }
-.cc-scene + .cc-review-list div { border: 0; border-radius: 0; background: none; padding: 14px 20px; border-left: 1px solid rgba(209, 167, 88, 0.22); }
-.cc-scene + .cc-review-list div:first-child { border-left: 0; }
-.cc-scene + .cc-review-list dt { color: var(--sj-gold); letter-spacing: 0.2em; }
-.cc-scene + .cc-review-list dd { font-family: var(--font-display); font-size: clamp(17px, 1.5vw, 21px); font-weight: 400; color: #f3e7c6; }
 .cc-kit { margin-top: 26px; }
 .cc-kit h3 { margin: 0 0 12px; color: #f3e7c6; font-family: var(--font-display); font-size: 22px; font-weight: 400; display: flex; align-items: center; gap: 14px; }
 .cc-kit h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(209, 167, 88, 0.5), rgba(209, 167, 88, 0)); }
@@ -1315,56 +1310,25 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 .cc-kit li span { color: #c9c2b4; font-size: 14.5px; line-height: 1.45; }
 @media (max-width: 1100px) { .cc-kit ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
-    .cc-scene + .cc-review-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cc-scene + .cc-review-list div { padding: 12px 14px; }
-    .cc-scene + .cc-review-list div:nth-child(odd) { border-left: 0; }
-    .cc-scene + .cc-review-list div:nth-child(n + 3) { border-top: 1px solid rgba(209, 167, 88, 0.22); }
     .cc-kit ol { grid-template-columns: 1fr; }
 }
-/* The facts line is centred, each fact under a small gold diamond. */
-.cc-scene + .cc-review-list { background: linear-gradient(180deg, #1d1b19, #141312); }
-.cc-scene + .cc-review-list div { position: relative; padding: 22px 16px 18px; text-align: center; }
-.cc-scene + .cc-review-list div::before { content: ""; position: absolute; left: 50%; top: -4px; width: 7px; height: 7px; rotate: 45deg; translate: -50% 0; background: var(--sj-gold); }
-.cc-scene + .cc-review-list dt { font-size: 11px; letter-spacing: 0.26em; }
-.cc-scene + .cc-review-list dd { margin-top: 7px; font-size: clamp(19px, 1.8vw, 25px); }
-.cc-kit li b { font-size: 24px; color: var(--sj-gold); letter-spacing: 0.04em; }
-@media (max-width: 720px) {
-    .cc-scene + .cc-review-list div { padding: 18px 10px 14px; }
-    .cc-scene + .cc-review-list div:nth-child(n + 3)::before { display: none; }
-}
-
-/* Facts as four painted plaques: the art for each choice, dimmed, behind its name. */
-.cc-scene + .cc-review-list { gap: 10px; margin-top: 10px; border: 0; background: none; }
-.cc-scene + .cc-review-list div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 132px; padding: 16px 14px; border: 1px solid rgba(209, 167, 88, 0.3); background: linear-gradient(180deg, rgba(14, 13, 13, 0.2) 0%, rgba(14, 13, 13, 0.55) 45%, rgba(14, 13, 13, 0.94) 100%), var(--cc-fact-art) center 35% / cover no-repeat #161514; overflow: hidden; transition: border-color 0.3s; }
-.cc-scene + .cc-review-list div.is-portrait { background-position: center, center 18%; }
-.cc-scene + .cc-review-list div:first-child { border-left: 1px solid rgba(209, 167, 88, 0.3); }
-@media (hover: hover) { .cc-scene + .cc-review-list div:hover { border-color: rgba(209, 167, 88, 0.7); } }
-.cc-scene + .cc-review-list div::before { display: none; }
-.cc-scene + .cc-review-list dt { text-shadow: 0 1px 6px #000; }
-.cc-scene + .cc-review-list dd { text-shadow: 0 1px 8px #000; }
-.cc-scene + .cc-review-list dd::after { content: ""; display: block; width: 34px; height: 2px; margin: 9px auto 0; background: var(--sj-gold); }
 .cc-kit li { align-items: center; text-align: center; }
-@media (max-width: 720px) {
-    .cc-scene + .cc-review-list div { min-height: 108px; padding: 12px 8px; border: 1px solid rgba(209, 167, 88, 0.3) !important; }
-}
-/* The record is written in ink on one strip of parchment. */
-.cc-scene + .cc-review-list { gap: 0; margin-top: 14px; padding: 6px 10px; background: none; border: solid transparent; border-width: 16px 22px; border-image: url("/creator/parchment.webp?v=20261211") 34 46 fill / 16px 22px / 4px 6px stretch; }
-.cc-scene + .cc-review-list div, .cc-scene + .cc-review-list div:first-child { min-height: 0; padding: 12px 14px 14px; border: 0 !important; background: none; justify-content: center; position: relative; }
-@media (hover: hover) { .cc-scene + .cc-review-list div:hover { border-color: transparent; } }
-/* A dry-brush ink stroke between entries. */
+.cc-kit li b { font-size: 24px; letter-spacing: 0.04em; }
+
+/* Four facts on a single strip of parchment. */
+.cc-scene + .cc-review-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 14px; padding: 2px 10px; background: none; border: solid transparent; border-width: 16px 22px; border-image: url("/creator/parchment.webp?v=20261211d") 34 46 fill / 16px 22px / 4px 6px stretch; }
+.cc-scene + .cc-review-list div { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; min-height: 0; padding: 12px 14px 14px; border: 0; border-radius: 0; background: none; overflow: hidden; }
 .cc-scene + .cc-review-list div + div::before { content: ""; display: block; position: absolute; left: 0; top: 14%; width: 2px; height: 72%; rotate: none; translate: none; background: linear-gradient(180deg, rgba(28, 23, 18, 0), rgba(28, 23, 18, 0.7) 18%, rgba(28, 23, 18, 0.45) 60%, rgba(28, 23, 18, 0.75) 82%, rgba(28, 23, 18, 0)); border-radius: 2px; }
-.cc-scene + .cc-review-list dt { color: #8c2f22; text-shadow: none; font-weight: 700; }
-.cc-scene + .cc-review-list dd { color: #1c1712; text-shadow: none; font-size: clamp(21px, 2vw, 28px); letter-spacing: 0.01em; }
-.cc-scene + .cc-review-list dd::after { width: 46px; height: 3px; margin-top: 7px; background: linear-gradient(90deg, rgba(28, 23, 18, 0), rgba(28, 23, 18, 0.8) 20%, rgba(28, 23, 18, 0.6) 70%, rgba(28, 23, 18, 0)); border-radius: 3px; }
+.cc-scene + .cc-review-list dt { font-weight: 700; }
+.cc-scene + .cc-review-list dd { font-weight: 400; }
 @media (max-width: 720px) {
-    .cc-scene + .cc-review-list div { min-height: 0; padding: 10px 6px 12px; }
+    .cc-scene + .cc-review-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cc-scene + .cc-review-list div { padding: 10px 6px 12px; }
     .cc-scene + .cc-review-list div:nth-child(odd)::before { display: none; }
-    .cc-scene + .cc-review-list div:nth-child(n + 3) { border-top: 0 !important; }
 }
 
 /* Painted brush lettering on the parchment. The font is only a fallback for a word with no painting. */
 @font-face { font-family: "Nanum Brush Script"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/nanum-brush-script-latin-regular.woff2") format("woff2"); }
-.cc-scene + .cc-review-list { border-image-source: url("/creator/parchment.webp?v=20261211d"); padding: 2px 10px; }
 .cc-ink-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cc-ink { display: block; width: auto; max-width: 100%; margin-inline: auto; object-fit: contain; }
 .cc-scene + .cc-review-list dt, .cc-scene + .cc-review-list dd { font-family: "Nanum Brush Script", var(--font-display); text-transform: none; letter-spacing: 0; line-height: 1; white-space: nowrap; }
@@ -1372,7 +1336,6 @@ html.lite-fx .cc-scene .cc-scene-element { filter: none; }
 .cc-scene + .cc-review-list dd { font-size: 36px; color: #17120e; margin-top: 4px; }
 .cc-scene + .cc-review-list dt .cc-ink { height: 26px; filter: saturate(0.75) brightness(0.72); opacity: 0.92; }
 .cc-scene + .cc-review-list dd .cc-ink { height: clamp(40px, 3.9vw, 54px); opacity: 0.94; }
-.cc-scene + .cc-review-list dd::after { display: none; }
 .cc-scene + .cc-review-list div:nth-child(1) dd { rotate: -1.4deg; }
 .cc-scene + .cc-review-list div:nth-child(2) dd { rotate: 0.8deg; translate: 0 2px; }
 .cc-scene + .cc-review-list div:nth-child(3) dd { rotate: -0.6deg; }

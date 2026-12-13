@@ -1,0 +1,63 @@
+/* HUD only. The stage, terrain, roads, markers and actor layers are separate. */
+:root {
+  .app-shell .sector-hud, .app-shell .sector-hud-panel, .app-shell .sector-routes,
+  .sage-whisper, .screen-hint-banner:not(.screen-hint-collapsed), .screen-hint-battle-trigger,
+  .fp-hud, .fp-side-objective, .fp-world-actions button, .fp-district-toast {
+    --hud-border: rgb(184 151 90 / 38%);
+    background-color: #171514;
+    background-image: none;
+    border-color: #856d44;
+    border-radius: 0;
+    color: #f4efe4;
+    text-shadow: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .app-shell .sector-hud, .app-shell .sector-routes, .app-shell .sector-hud-panel {
+    background-image: url("/ui/sector-ink-panel-v1.webp") !important;
+    background-blend-mode: luminosity !important;
+  }
+  .app-shell :is(.world-atlas-frame, .wm-topbar, .wm-village-bar, .sector-chat,
+    .sector-chat-frame, .sector-nearby, .sector-hud-panel-heading) {
+    border-color: rgb(184 151 90 / 38%) !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+  }
+  .app-shell :is(.sector-hud-region, .sector-panel-kicker, .sector-routes small,
+     .sector-hud-chevron, .sector-chat-state), .sage-whisper > div > div:first-child,
+  .screen-hint-battle-trigger, .fp-eyebrow { color: #d0b17b !important; }
+  .app-shell :is(.sector-hud-weather, .sector-chat-empty, .sector-nearby-conditions,
+    .sector-roster-note, .sector-gather-line) { color: #cfc9c0 !important; }
+  .app-shell :is(.sector-chat-log, .sector-hud button, .sector-hud-panel button,
+    .sector-biome-token, .wm-village-chip) {
+    background: #211e1b !important;
+    border-color: rgb(184 151 90 / 44%) !important;
+    border-radius: 0 !important;
+    color: #f4efe4 !important;
+    text-shadow: none;
+    box-shadow: none;
+  }
+  .app-shell :is(.sector-hud button, .wm-village-chip):enabled:is(:focus-visible, .is-open) {
+    border-color: #d1a758 !important;
+    background: #392e22 !important;
+  }
+  @media (hover: hover) {
+    .app-shell :is(.sector-hud button, .wm-village-chip):enabled:hover {
+      border-color: #d1a758 !important;
+      background: #392e22 !important;
+    }
+  }
+  .app-shell .sector-hud :is(.sector-hud-explore, .sector-chat-send:enabled) {
+    background: transparent !important;
+    border-image: var(--gold-stroke) !important;
+    border-color: transparent !important;
+    color: #17120e !important;
+  }
+  .app-shell .sector-hud .sector-hud-explore :is(span, small, strong) {
+    color: inherit !important;
+    text-shadow: none;
+  }
+  @media (hover: hover) {
+    .app-shell .sector-hud .sector-hud-explore:hover:enabled { filter: brightness(1.08); }
+  }
+}

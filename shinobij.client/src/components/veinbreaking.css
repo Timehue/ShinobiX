@@ -21,7 +21,7 @@
 .vein-arc{fill:none;stroke:var(--vein-glint);stroke-width:.65;opacity:0}
 .vein-scene.is-releasing .vein-arc{animation:vein-warm .65s ease-out .65s}
 .vein-pocket{opacity:.35;transition:opacity .28s ease,filter .28s ease}
-.vein-pocket.is-exposed{opacity:1;filter:drop-shadow(0 0 1.2px var(--vein-mineral))}
+.vein-pocket.is-exposed{opacity:1}
 .vein-facet{fill:none;stroke:var(--vein-glint);stroke-width:.5;opacity:.65}
 .vein-grains{stroke:var(--vein-glint);stroke-width:.8;stroke-linecap:round}
 .vein-shell{transform-box:fill-box;transform-origin:center;transition:transform .55s cubic-bezier(.4,0,1,1),opacity .5s ease .1s}
@@ -34,7 +34,7 @@
 .vein-fault{fill:none;stroke:#c5c0ac;stroke-width:.45;opacity:.36;transition:stroke .18s,opacity .18s}
 .vein-fault.is-selected{stroke:var(--vein-spirit);stroke-width:.8;opacity:.85}
 .vein-fault.is-preview{stroke:var(--vein-glint);stroke-width:1;opacity:1;stroke-dasharray:1.5 1}
-.vein-fault.is-fired{stroke:var(--vein-glint);stroke-width:1;opacity:1;stroke-dasharray:1;stroke-dashoffset:1;animation:vein-crack .5s ease-out forwards;filter:drop-shadow(0 0 1.2px var(--vein-mineral))}
+.vein-fault.is-fired{stroke:var(--vein-glint);stroke-width:1;opacity:1;stroke-dasharray:1;stroke-dashoffset:1;animation:vein-crack .5s ease-out forwards}
 .vein-pocket-marker circle{fill:#121820;stroke:#a3a89d;stroke-width:.35}
 .vein-pocket-marker text{fill:#f0ede5;font:500 4.3px var(--font-body,sans-serif)}
 .vein-pocket-marker.is-covered circle{fill:#36535d;stroke:var(--vein-spirit)}
@@ -45,16 +45,16 @@
 .vein-scene--frozen .vein-debris{fill:#c9e1ea}
 .vein-scene--volcanic .vein-debris{fill:#d29a6b}
 .vein-scan{fill:none;stroke:var(--vein-spirit);stroke-width:.7;transform-origin:center;animation:vein-read .9s ease-out both;pointer-events:none}
-.vein-talisman{--talisman-ember:var(--sj-gold,#d1a758);display:block;width:32px;height:48px;overflow:visible;pointer-events:none;filter:drop-shadow(0 2px 2px #080b0f);opacity:.65;transition:opacity .18s,transform .18s}
-.vein-talisman-glow{fill:none;stroke:var(--vein-spirit);stroke-width:4;opacity:.3;filter:drop-shadow(0 0 4px var(--vein-spirit));transition:opacity .18s}
+.vein-talisman{--talisman-ember:var(--sj-gold,#d1a758);display:block;width:32px;height:48px;overflow:visible;pointer-events:none;opacity:.65;transition:opacity .18s,transform .18s}
+.vein-talisman-glow{fill:none;stroke:var(--vein-spirit);stroke-width:4;opacity:.3;transition:opacity .18s}
 .vein-talisman.is-primed{opacity:1;transform:rotate(-6deg)}
 .vein-talisman.is-primed .vein-talisman-glow{opacity:.75}
 .vein-talisman-rule{fill:none;stroke:#8c7657;stroke-width:.8;opacity:.55}
-.vein-talisman-ink{fill:#833c3e;stroke:#833c3e;stroke-width:.7;font:26px Georgia,serif}
+.vein-talisman-ink{fill:#833c3e;stroke:#833c3e;stroke-width:.7;font:26px var(--font-display)}
 .vein-talisman-paper{transform-origin:50% 70%}
 .vein-talisman-char{fill:#302923;opacity:0}
-.vein-talisman-burn{fill:none;stroke:var(--talisman-ember);stroke-width:2;opacity:0;filter:drop-shadow(0 0 3px var(--talisman-ember))}
-.vein-talisman-flame{fill:var(--talisman-ember);opacity:0;transform-origin:50% 80%;filter:drop-shadow(0 0 3px var(--talisman-ember))}
+.vein-talisman-burn{fill:none;stroke:var(--talisman-ember);stroke-width:2;opacity:0}
+.vein-talisman-flame{fill:var(--talisman-ember);opacity:0;transform-origin:50% 80%}
 .vein-talisman-embers{fill:var(--talisman-ember);opacity:0}
 .vein-talisman.is-igniting .vein-talisman-glow{stroke:var(--talisman-ember);opacity:.3}
 /* Every burn finishes inside its 650ms wave, including the final charge
@@ -75,9 +75,9 @@
 @media(hover:hover){.resource-dialog .vein-seal:not(:disabled):hover .vein-talisman{opacity:1;transform:translateY(-2px) rotate(-6deg)}}
 .vein-guide{padding-left:18px;border-left:1px solid var(--sj-border,#38424b)}
 .vein-guide .resource-kicker{font-size:11px;margin:0 0 8px;color:var(--sj-text-secondary,#b7c0c8)}
-.vein-guide h4{font:400 24px/1.2 var(--font-display,Georgia,serif);color:var(--sj-text-primary,#f0ede5);margin:0 0 12px}
+.vein-guide h4{font:400 24px/1.2 var(--font-display);color:var(--sj-text-primary,#f0ede5);margin:0 0 12px}
 .vein-guide p{font-size:13px;line-height:1.55;color:var(--sj-text-secondary,#b7c0c8);margin:10px 0}
-.resource-dialog .vein-read{min-height:44px;padding:8px 12px;border:1px solid #637b86;border-radius:4px;background:#18212b;color:#d8e8eb;font-size:13px}
+.resource-dialog .vein-read{min-height:44px;padding:8px 12px;border:1px solid #637b86;border-radius:4px;background:var(--sj-surface);color:#d8e8eb;font-size:13px}
 .vein-guide .vein-route{min-height:60px;font-size:12px;color:var(--sj-text-secondary,#b7c0c8)}
 .vein-guide .vein-assessment{color:#c5d9d9;padding-top:10px;border-top:1px solid #38424b}
 .vein-guide .vein-assessment.is-warning{color:#efbd8b}

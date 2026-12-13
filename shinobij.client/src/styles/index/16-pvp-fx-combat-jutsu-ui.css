@@ -101,7 +101,6 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     border: 2px solid rgba(254, 243, 199, 0.95);
     background:
         radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.94), rgba(125, 211, 252, 0.5) 42%, rgba(14, 165, 233, 0.12) 68%, transparent 72%);
-    box-shadow: 0 0 18px rgba(125, 211, 252, 0.95), 0 0 34px rgba(250, 204, 21, 0.5);
     animation: pvpDashGhost 520ms cubic-bezier(.2, .8, .2, 1) forwards;
 }
 .pvp-dash-impact {
@@ -153,13 +152,13 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     .combat-jutsu-button strong {
         font-size: 11px !important;
         line-height: 1.1 !important;
-        color: #fef3c7 !important;
+        color: var(--sj-text-primary) !important;
     }
 
     .combat-jutsu-button span {
         font-size: 9px !important;
         line-height: 1.1 !important;
-        color: #bfdbfe !important;
+        color: var(--sj-text-primary) !important;
     }
 
     .combat-jutsu-button small {
@@ -187,8 +186,6 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     display: grid !important;
     gap: 2px !important;
     text-align: center !important;
-    border-radius: 6px !important;
-    box-shadow: none !important;
     overflow: hidden !important;
 }
 
@@ -211,8 +208,8 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     z-index: 0 !important;
     display: grid !important;
     place-items: center !important;
-    color: #fff7ed !important;
-    background: radial-gradient(circle at 50% 35%, #7c2d12, #172554 72%) !important;
+    color: #f0c3ab !important;
+    background: radial-gradient(circle at 50% 35%, #392e22, #392e22 72%) !important;
 }
 
 .combat-jutsu-thumb > img {
@@ -266,7 +263,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 /* ===== Darker combat jutsu background ===== */
 
 .combat-jutsu-bar {
-    background: linear-gradient(180deg, rgba(8, 12, 24, 0.96), rgba(14, 20, 38, 0.96)) !important;
+    background: var(--sj-surface) !important;
     border: 1px solid rgba(230, 196, 119, 0.25) !important;
     border-radius: 8px !important;
     padding: 8px !important;
@@ -279,13 +276,11 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 }
 
 .combat-jutsu-button {
-    background: linear-gradient(180deg, #16284f, #0f1b36) !important;
-    border: 2px solid #4b5563 !important;
-    color: #f8fafc !important;
+    border: 2px solid var(--sj-border-soft) !important;
 }
 
 .combat-jutsu-name {
-    color: #f8fafc !important;
+    color: var(--sj-text-primary) !important;
 }
 
 .combat-jutsu-info {
@@ -294,7 +289,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 
 /* optional: make selected jutsu stand out more */
 .combat-jutsu-button.selected-action {
-    background: linear-gradient(180deg, #3b2a09, #24180a) !important;
+    background: var(--sj-surface-high) !important;
     border-color: var(--gold) !important;
     box-shadow: 0 0 10px rgba(230, 196, 119, 0.4) !important;
 }
@@ -304,7 +299,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     filter: grayscale(1) brightness(0.62) !important;
     opacity: 0.62 !important;
     border-color: var(--text-muted) !important;
-    background: linear-gradient(180deg, var(--slate-600), #1f2937) !important;
+    background: linear-gradient(180deg, var(--slate-600), var(--sj-surface-low)) !important;
 }
 /* Unaffordable / not-your-turn jutsu + item cards read as inert at a glance
    (catalog affordance, C5/C1 parity). On-cooldown cards keep their own dim +
@@ -322,7 +317,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 
     .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-name,
     .combat-jutsu-button.jutsu-on-cooldown .combat-jutsu-info {
-        color: #d1d5db !important;
+        color: var(--sj-text-secondary) !important;
     }
 
 /* Weapon / thrown / consumable item cards on cooldown: the green/red item-card
@@ -336,7 +331,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     filter: grayscale(1) brightness(0.62) !important;
     opacity: 0.62 !important;
     border-color: var(--text-muted) !important;
-    background: linear-gradient(180deg, var(--slate-600), #1f2937) !important;
+    background: linear-gradient(180deg, var(--slate-600), var(--sj-surface-low)) !important;
 }
 
 /* Cooldown countdown badge — rounds remaining until the jutsu / weapon / item is
@@ -367,7 +362,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 
 /* Keep an active jutsu cooldown visible even when the cast button is disabled. */
 .combat-jutsu-card-wrap.jutsu-cooling {
-    outline: 2px solid #fb923c !important;
+    outline: 2px solid #c4705f !important;
     outline-offset: -2px;
 }
 
@@ -375,9 +370,9 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     min-width: 35px !important;
     border: 2px solid #fff2c3 !important;
     border-radius: 5px !important;
-    background: #b91c1c !important;
+    background: var(--sj-surface) !important;
     color: #fff !important;
-    box-shadow: 0 1px 7px #000, 0 0 0 1px #7f1d1d !important;
+    box-shadow: 0 1px 7px #000 !important;
     white-space: nowrap;
 }
 /* ===== Make combat jutsu menu fit 3 rows ===== */
@@ -405,7 +400,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 
 .combat-item-button {
     border-color: rgba(52, 211, 153, 0.72) !important;
-    background: linear-gradient(180deg, #064e3b, #052e2b) !important;
+    background: var(--sj-surface-high) !important;
 }
 
 .combat-item-button.rarity-rare {
@@ -419,13 +414,13 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 }
 
 .combat-item-thumb {
-    background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.34), transparent 28%), linear-gradient(135deg, #052e16, #164e63, #713f12) !important;
+    background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.34), transparent 28%), linear-gradient(135deg, #384935, #392e22, #392e22) !important;
 }
 
 /* ── Weapon cards: green tint ── */
 .combat-weapon-card .combat-jutsu-button {
     border-color: rgba(52, 211, 153, 0.72) !important;
-    background: linear-gradient(180deg, #064e3b, #052e2b) !important;
+    background: var(--sj-surface-high) !important;
 }
 .combat-weapon-card .combat-jutsu-thumb {
     background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.25), transparent 28%), linear-gradient(135deg, #052e16, #0a4a2e, #064e3b) !important;
@@ -434,7 +429,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 /* ── Consumable / item cards: red tint ── */
 .combat-consumable-card .combat-jutsu-button {
     border-color: rgba(248, 113, 113, 0.72) !important;
-    background: linear-gradient(180deg, #4c1014, #2d0a0e) !important;
+    background: var(--sj-surface-high) !important;
 }
 .combat-consumable-card .combat-jutsu-thumb {
     background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.25), transparent 28%), linear-gradient(135deg, #3b0e0e, #4c1014, #5a1a1a) !important;
@@ -479,21 +474,17 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     margin: 0 !important;
     display: grid !important;
     place-items: center !important;
-    border-radius: 50% !important;
     border: 1px solid rgba(255, 255, 255, 0.75) !important;
-    background: rgba(15, 23, 42, 0.88) !important;
-    color: #f8fafc !important;
     font-size: 11px !important;
     line-height: 1 !important;
     font-weight: 900 !important;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
 }
 
     @media (hover: hover) {
         .combat-jutsu-help:hover {
             transform: none !important;
             background: var(--gold) !important;
-            color: #111827 !important;
+            color: #17120e !important;
         }
     }
 
@@ -501,12 +492,13 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     margin-top: 8px !important;
     max-width: 520px !important;
     padding: 8px !important;
-    border-radius: 6px !important;
+    border-radius: 0;
     border: 1px solid #6f87a4 !important;
-    background: #2f4359 !important;
-    color: #f8fafc !important;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55) !important;
+    background: #211e1b;
+    color: #f4efe4;
+    box-shadow: none;
     font-size: 11px !important;
+    border-color: #705b39;
 }
 
 .combat-jutsu-detail-header {
@@ -521,7 +513,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 
     .combat-jutsu-detail-header strong {
         display: block !important;
-        color: #f8fafc !important;
+        color: var(--sj-text-primary) !important;
         font-size: 13px !important;
     }
 
@@ -539,10 +531,10 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
         padding: 0 !important;
         display: grid !important;
         place-items: center !important;
-        border-radius: 4px !important;
-        background: rgba(15, 23, 42, 0.8) !important;
-        border: 1px solid rgba(203, 213, 225, 0.35) !important;
-        color: #f8fafc !important;
+        border-radius: 0;
+        background: #171514;
+        border: 1px solid #705b39;
+        color: #f4efe4;
         box-shadow: none !important;
     }
 
@@ -551,27 +543,29 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 4px 12px !important;
     padding: 8px !important;
-    border-radius: 5px !important;
-    background: rgba(15, 23, 42, 0.35) !important;
+    border-radius: 0;
+    background: #171514;
+    color: #f4efe4;
 }
 
     .combat-jutsu-detail-grid span {
-        color: var(--slate-200) !important;
+        color: #cfc9c0;
         line-height: 1.25 !important;
     }
 
     .combat-jutsu-detail-grid strong {
-        color: #ffffff !important;
+        color: #f4efe4;
     }
 
 .combat-jutsu-detail-desc {
     margin: 8px 0 0 !important;
     padding: 7px !important;
-    border-radius: 5px !important;
-    background: rgba(15, 23, 42, 0.35) !important;
-    color: #dbeafe !important;
+    border-radius: 0;
+    background: #171514;
+    color: #f4efe4;
     font-style: italic !important;
     line-height: 1.35 !important;
+    --purple-400: #d0b17b;
 }
 
 .combat-jutsu-effects-list {
@@ -587,19 +581,20 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 }
 
 .jutsu-effect-card {
-    --effect-rgb: 148, 163, 184;
+    --effect-rgb: 208, 177, 123;
     padding: 10px 11px !important;
     border: 1px solid rgba(var(--effect-rgb), 0.38) !important;
-    border-radius: 8px !important;
-    background: linear-gradient(105deg, rgba(var(--effect-rgb), 0.12), #050a14 48%) !important;
-    box-shadow: inset 3px 0 rgb(var(--effect-rgb)) !important;
+    border-radius: 0;
+    background: #171514;
+    color: #f4efe4;
+    border-left: 3px solid rgb(var(--effect-rgb));
 }
 
-.jutsu-effect-card--power { --effect-rgb: 230, 196, 119; }
-.jutsu-effect-card--recovery { --effect-rgb: 74, 222, 128; }
-.jutsu-effect-card--guard { --effect-rgb: 34, 211, 238; }
-.jutsu-effect-card--harm { --effect-rgb: 251, 113, 133; }
-.jutsu-effect-card--control { --effect-rgb: 192, 132, 252; }
+.jutsu-effect-card--power { --effect-rgb: 237, 202, 131; }
+.jutsu-effect-card--recovery { --effect-rgb: 167, 192, 146; }
+.jutsu-effect-card--guard { --effect-rgb: 215, 185, 126; }
+.jutsu-effect-card--harm { --effect-rgb: 229, 141, 119; }
+.jutsu-effect-card--control { --effect-rgb: 201, 167, 153; }
 
 .jutsu-effect-card-head,
 .jutsu-effect-meta {
@@ -657,7 +652,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
 }
 
 .jutsu-effect-max {
-    color: #e2e8f0 !important;
+    color: var(--sj-text-secondary) !important;
 }
 
 .combat-jutsu-card-wrap {

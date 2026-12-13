@@ -49,9 +49,9 @@ const MODE_ART: Record<Mode, string> = { coliseum: arenaModeColosseum, tactical:
 const HERO: Record<Mode, string> = { coliseum: coliseumHero, tactical: tacticalHero };
 
 const MEDAL: Record<number, { bg: string; ring: string }> = {
-    1: { bg: "radial-gradient(circle at 35% 28%, #fff0b8, #e0a106 72%)", ring: "#fff3c4" },
-    2: { bg: "radial-gradient(circle at 35% 28%, #f6f9fc, #97a4b5 72%)", ring: "#e8eef6" },
-    3: { bg: "radial-gradient(circle at 35% 28%, #f4c794, #a35a22 72%)", ring: "#ffd9a8" },
+    1: { bg: "#d1a758", ring: "#fff3c4" },
+    2: { bg: "#b8b6ae", ring: "#e8eef6" },
+    3: { bg: "#bf8455", ring: "#ffd9a8" },
 };
 function RankBadge({ rank }: { rank: number }) {
     const m = MEDAL[rank];
@@ -273,7 +273,7 @@ function PetLadderSession({ character, setScreen, sharedImages, onVersionedChara
                 ))}
             </div>
 
-            {err && <div className="pl-err"><GameArtIcon kind="warning" size={16} /> {err} <button onClick={() => void refresh()}>Retry</button></div>}
+            {err && <div className="pl-err"><GameArtIcon kind="warning" size={16} /> {err} <button className="pl-btn" onClick={() => void refresh()}>Retry</button></div>}
 
             {/* Your standing (full width) */}
             <div className="pl-panel pl-standing">

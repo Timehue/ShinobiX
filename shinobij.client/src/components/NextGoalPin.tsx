@@ -96,7 +96,7 @@ export function NextGoalPin({
                 alignSelf: "flex-start",
                 background: "none",
                 border: "none",
-                color: "#94a3b8",
+                color: "var(--sj-text-secondary)",
                 cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
@@ -119,18 +119,18 @@ export function NextGoalPin({
                 className="next-goal-pin-compact academy-handoff-compact"
                 style={{
                     margin: "8px 0 0", padding: "8px 9px", borderRadius: 8,
-                    background: "linear-gradient(90deg, rgba(56,189,248,.12), rgba(230, 196, 119, .05))",
+                    background: "var(--sj-surface-high)",
                     border: "1px solid rgba(125,211,252,.34)",
                     boxSizing: "border-box", minWidth: 0, width: "auto", maxWidth: "none",
                     alignSelf: "stretch", overflow: "hidden", position: "relative",
                 }}
             >
-                <div className="next-goal-pin-compact__heading" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: 5, paddingRight: 24, minWidth: 0, fontSize: 9.5, fontWeight: 700, letterSpacing: 0.3, color: "#7dd3fc", textTransform: "uppercase" }}>
+                <div className="next-goal-pin-compact__heading" style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: 5, paddingRight: 24, minWidth: 0, fontSize: 9.5, fontWeight: 700, letterSpacing: 0.3, color: "var(--sj-gold-bright)", textTransform: "uppercase" }}>
                     <GameIcon name="target" size={11} />
                     <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>Academy handoff</span>
                     {closeBtn(12, true)}
                 </div>
-                <strong style={{ display: "block", marginTop: 4, color: "#f8fafc", fontSize: 12, lineHeight: 1.3 }}>
+                <strong style={{ display: "block", marginTop: 4, color: "var(--sj-text-primary)", fontSize: 12, lineHeight: 1.3 }}>
                     {handoff.title}
                 </strong>
                 <div style={{ display: "grid", gap: 5, marginTop: 7 }}>
@@ -146,7 +146,7 @@ export function NextGoalPin({
                                 borderRadius: 6,
                                 padding: "5px 7px",
                                 background: index === 0 ? "rgba(230, 196, 119, .12)" : "rgba(56,189,248,.08)",
-                                color: index === 0 ? "#e6c477" : "#bae6fd",
+                                color: index === 0 ? "#e6c477" : "var(--sj-gold-bright)",
                                 fontSize: 10.5,
                                 fontWeight: 700,
                                 textAlign: "left",
@@ -168,15 +168,15 @@ export function NextGoalPin({
                 style={{
                     display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 12,
                     margin: "0 0 12px", padding: "12px 14px", borderRadius: 10,
-                    background: "linear-gradient(100deg, rgba(56,189,248,.12), rgba(230, 196, 119, .07))",
+                    background: "var(--sj-surface-high)",
                     border: "1px solid rgba(125,211,252,.36)",
                 }}
             >
                 <div style={{ minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, color: "#7dd3fc", textTransform: "uppercase" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, color: "var(--sj-gold-bright)", textTransform: "uppercase" }}>
                         <GameIcon name="target" size={13} /> Academy complete · Choose your next focus
                     </div>
-                    <h3 id="academy-handoff-title" style={{ margin: "4px 0 2px", color: "#f8fafc", fontSize: 17 }}>
+                    <h3 id="academy-handoff-title" style={{ margin: "4px 0 2px", color: "var(--sj-text-primary)", fontSize: 17 }}>
                         {handoff.title}
                     </h3>
                     <p style={{ margin: 0, color: "#aebbd0", fontSize: 12.5, lineHeight: 1.4 }}>{handoff.summary}</p>
@@ -192,8 +192,8 @@ export function NextGoalPin({
                                     border: index === 0 ? "1px solid #d1a758" : "1px solid rgba(125,211,252,.42)",
                                     borderRadius: 8,
                                     padding: "8px 12px",
-                                    background: index === 0 ? "linear-gradient(180deg, #e6c477, #d1a758)" : "rgba(56,189,248,.10)",
-                                    color: index === 0 ? "#1a1306" : "#e0f2fe",
+                                    background: index === 0 ? "var(--sj-gold)" : "rgba(56,189,248,.10)",
+                                    color: index === 0 ? "#1a1306" : "var(--sj-gold-bright)",
                                     fontWeight: 700,
                                     fontSize: 12.5,
                                 }}
@@ -218,7 +218,7 @@ export function NextGoalPin({
                 className="next-goal-pin-compact"
                 style={{
                     margin: "8px 0 0", padding: "7px 9px", borderRadius: 8,
-                    background: "linear-gradient(90deg, rgba(230, 196, 119, .10), rgba(230, 196, 119, .03))",
+                    background: "var(--sj-surface-high)",
                     border: "1px solid rgba(230, 196, 119, .28)",
                     boxSizing: "border-box", minWidth: 0, width: "auto", maxWidth: "none",
                     alignSelf: "stretch",
@@ -232,10 +232,10 @@ export function NextGoalPin({
                     </span>
                     {closeBtn(12, true)}
                 </div>
-                <div className="next-goal-pin-compact__body" style={{ display: "grid", minWidth: 0, gap: 4, fontSize: 12, fontWeight: 600, color: "#f8fafc", marginTop: 2 }}>
+                <div className="next-goal-pin-compact__body" style={{ display: "grid", minWidth: 0, gap: 4, fontSize: 12, fontWeight: 600, color: "var(--sj-text-primary)", marginTop: 2 }}>
                     <span style={{ display: "block", minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word" }}>
                         {req.label}
-                        {req.target > 1 && <span style={{ color: "#94a3b8", fontWeight: 500 }}> {Math.min(req.progress, req.target)}/{req.target}</span>}
+                        {req.target > 1 && <span style={{ color: "var(--sj-text-secondary)", fontWeight: 500 }}> {Math.min(req.progress, req.target)}/{req.target}</span>}
                     </span>
                     {showGo && (
                         <button
@@ -262,7 +262,7 @@ export function NextGoalPin({
             style={{
                 display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
                 margin: "0 0 12px", padding: "10px 14px", borderRadius: 10,
-                background: "linear-gradient(90deg, rgba(230, 196, 119, .10), rgba(230, 196, 119, .03))",
+                background: "var(--sj-surface-high)",
                 border: "1px solid rgba(230, 196, 119, .32)",
             }}
         >
@@ -270,11 +270,11 @@ export function NextGoalPin({
                 <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, color: "#e6c477", textTransform: "uppercase" }}>
                     <GameIcon name="target" size={13} /> Next goal · {objective.title}
                 </div>
-                <div style={{ fontWeight: 600, color: "#f8fafc", marginTop: 2 }}>
+                <div style={{ fontWeight: 600, color: "var(--sj-text-primary)", marginTop: 2 }}>
                     {req.label}
-                    {req.target > 1 && <span style={{ color: "#94a3b8", fontWeight: 500 }}> · {Math.min(req.progress, req.target)}/{req.target}</span>}
+                    {req.target > 1 && <span style={{ color: "var(--sj-text-secondary)", fontWeight: 500 }}> · {Math.min(req.progress, req.target)}/{req.target}</span>}
                 </div>
-                {req.detail && <div style={{ fontSize: 12.5, color: "#94a3b8", marginTop: 1 }}>{req.detail}</div>}
+                {req.detail && <div style={{ fontSize: 12.5, color: "var(--sj-text-secondary)", marginTop: 1 }}>{req.detail}</div>}
                 {req.target > 1 && (
                     <div style={{ height: 4, borderRadius: 4, background: "rgba(148,163,184,.25)", marginTop: 6, overflow: "hidden" }}>
                         <div style={{ height: "100%", width: `${pct}%`, background: "#e6c477" }} />
@@ -285,7 +285,7 @@ export function NextGoalPin({
                 <button
                     type="button"
                     onClick={() => go(req.goScreen as Screen, req.intent)}
-                    style={{ cursor: "pointer", background: "linear-gradient(180deg, #e6c477, #d1a758)", color: "#1a1306", fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, padding: "8px 16px", whiteSpace: "nowrap" }}
+                    style={{ cursor: "pointer", background: "var(--sj-gold)", color: "#1a1306", fontWeight: 700, fontSize: 13, border: "none", borderRadius: 8, padding: "8px 16px", whiteSpace: "nowrap" }}
                 >
                     {req.goLabel ?? "Go"} →
                 </button>

@@ -31,6 +31,7 @@ import { drawPetCardSeal } from "../lib/pet-card-canvas";
 import { usePetRecallController, usePetSceneIsRecalling } from './PetSceneRecall';
 import { createWarfrontImageCache, loadWarfrontImage } from "../lib/pet-warfront-image-cache";
 import {
+    RITE_HEALTH_COLOR,
     RITE_TEAM_COLOR,
     createActorPoseSample,
     dampRiteBodyValue,
@@ -291,7 +292,7 @@ function drawCanvasActorHealthRail(
     context.fillRect(left - 2, top - 2, width + 4, height + 4);
     context.fillStyle = teamColor;
     context.fillRect(left - 1, top - 1, width + 2, height + 2);
-    context.fillStyle = "rgba(7, 17, 23, .96)";
+    context.fillStyle = "rgba(23, 21, 20, .96)";
     context.fillRect(left, top, width, height);
     if (fillWidth > 0) {
         context.fillStyle = teamColor;
@@ -1113,7 +1114,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
                     actorScreen.footY,
                     actorScreen.baseSize,
                     actorScreen.healthFraction,
-                    RITE_TEAM_COLOR[actorScreen.team],
+                    RITE_HEALTH_COLOR[actorScreen.team],
                     actorScreen.visibility,
                     cssWidth,
                     cssHeight,
@@ -1337,7 +1338,7 @@ function Canvas2DStage({ sceneKey, paused = false, entrancePlaying = true, onSum
             warfrontMetric(canvas, "ActorLocalHpMinWidthPx", Number.isFinite(actorLocalHpMinWidth) ? actorLocalHpMinWidth.toFixed(1) : "0");
             warfrontMetric(canvas, "ActorLocalHpMaxWidthPx", actorLocalHpMaxWidth.toFixed(1));
             warfrontMetric(canvas, "ActorLocalHpMinHeightPx", Number.isFinite(actorLocalHpMinHeight) ? actorLocalHpMinHeight.toFixed(1) : "0");
-            warfrontMetric(canvas, "ActorLocalHpTeamColors", `player:${RITE_TEAM_COLOR.player},enemy:${RITE_TEAM_COLOR.enemy}`);
+            warfrontMetric(canvas, "ActorLocalHpTeamColors", `player:${RITE_HEALTH_COLOR.player},enemy:${RITE_HEALTH_COLOR.enemy}`);
             warfrontMetric(canvas, "ArenaPrototypeDressingDraws", staticArenaMetrics.current.prototypeDressingDraws);
             warfrontMetric(canvas, "ArenaPrototypeDressingMeshes", "0");
             warfrontMetric(canvas, "ArenaGlyphDebrisDraws", "0");

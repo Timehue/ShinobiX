@@ -18,6 +18,17 @@ describe("PvE image retry URLs", () => {
         assert.equal(isRetryableImageSource("not a valid url", "not a valid base"), false);
     });
 
+    it("recovers local technique images in WebP and retains the art revision", () => {
+        for (const group of ["ink", "global"]) {
+            const src = "/jutsu/" + group + "/ember.avif";
+            const result = new URL(nextImageRetrySource(src + "?v=ink1", 1, PAGE));
+            assert.equal(result.pathname, src + ".webp");
+            assert.equal(result.searchParams.get("v"), "ink1");
+            assert.equal(new URL(nextImageRetrySource(result.href, 1, PAGE)).pathname, result.pathname);
+        }
+        assert.equal(new URL(nextImageRetrySource("/other/ember.avif", 1, PAGE)).pathname, "/other/ember.avif");
+    });
+
     it("gives dynamic image storage an extra retry", () => {
         assert.equal(imageRetryLimitForSource("/api/img?id=ai%3Araiko", PAGE), 2);
         assert.equal(imageRetryLimitForSource("/scenes/intro.webp", PAGE), 1);

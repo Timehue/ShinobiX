@@ -1,3 +1,4 @@
+import { TitleIcon } from "../components/TitleIcon";
 /*
  * UserView — read-only profile of another player.
  *
@@ -37,14 +38,14 @@ import { artBackdropStyle } from "../lib/card-art-backdrop";
 import "../styles/art-backdrop.css";
 
 const ELEMENT_COLORS: Record<string, string> = {
-    fire: "var(--red-400)", water: "var(--blue-400)", earth: "#d4a574", lightning: "#fbbf24",
-    wind: "#5eead4", ice: "#a5f3fc", wood: "var(--green-300)", lava: "#fb923c",
-    storm: "#818cf8", sand: "#e7c08b", crystal: "#c4b5fd", shadow: "#a78bfa",
-    light: "var(--gold-300)", dark: "#a78bfa",
+    fire: "var(--red-400)", water: "var(--sj-spirit-bright)", earth: "#d4a574", lightning: "var(--sj-gold-bright)",
+    wind: "var(--green-300)", ice: "var(--sj-text-primary)", wood: "var(--green-300)", lava: "var(--sj-warning)",
+    storm: "var(--sj-spirit-bright)", sand: "#e7c08b", crystal: "var(--sj-gold-bright)", shadow: "var(--sj-text-secondary)",
+    light: "var(--gold-300)", dark: "var(--sj-text-secondary)",
 };
 const RARITY_COLORS: Record<string, string> = {
-    common: "var(--text-dim)", uncommon: "var(--green-300)", rare: "var(--blue-400)",
-    epic: "var(--purple-400)", legendary: "#e6c477", mythic: "#f472b6",
+    common: "var(--text-dim)", uncommon: "var(--green-300)", rare: "var(--sj-spirit-bright)",
+    epic: "var(--sj-warning)", legendary: "#e6c477", mythic: "var(--red-300)",
 };
 const PROFESSION_LABEL: Record<string, string> = {
     healer: "Healer", vanguard: "Vanguard", petTamer: "Pet Tamer",
@@ -54,7 +55,7 @@ const rarityColor = (r: string) => RARITY_COLORS[(r ?? "").toLowerCase()] ?? "va
 function chipStyle(accent: string): CSSProperties {
     return {
         display: "inline-flex", alignItems: "center", gap: 4,
-        background: `${accent}1f`, color: accent, border: `1px solid ${accent}55`,
+        background: `color-mix(in srgb, ${accent} 12%, transparent)`, color: accent, border: `1px solid color-mix(in srgb, ${accent} 33%, transparent)`,
         borderRadius: 999, padding: "4px 10px", fontSize: "0.82rem", fontWeight: 600,
     };
 }
@@ -250,10 +251,10 @@ export function UserView({
                     </div>
                     <div style={{ flex: 1, minWidth: 240 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                            <span style={{ fontSize: "1.7rem", fontWeight: 700, color: "#f8fafc" }}>{viewedCharacter.accountName || viewedCharacter.name}</span>
+                            <span style={{ fontSize: "1.7rem", fontWeight: 700, color: "var(--sj-text-primary)" }}>{viewedCharacter.accountName || viewedCharacter.name}</span>
                             {viewedCharacter.customTitle && (
                                 <span style={{ color: viewedCharacter.customTitleStyle ? titleStyleColor(viewedCharacter.customTitleStyle) : "var(--gold)", fontWeight: 700, fontSize: "0.95rem" }}>
-                                    «{viewedCharacter.customTitleIcon ? `${viewedCharacter.customTitleIcon} ` : ""}{viewedCharacter.customTitle}»
+                                    «<TitleIcon value={viewedCharacter.customTitleIcon} />{viewedCharacter.customTitle}»
                                 </span>
                             )}
                             {((viewedCharacter.rankedWins ?? 0) + (viewedCharacter.rankedLosses ?? 0)) > 0 && (
@@ -265,7 +266,7 @@ export function UserView({
                         </div>
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                             {storyTitle && <span style={chipStyle("var(--gold)")}>{storyTitle}</span>}
-                            <span style={chipStyle("#a78bfa")}><GameArtIcon kind="fateShard" size={15} /> {bloodlineName}</span>
+                            <span style={chipStyle("var(--sj-text-secondary)")}><GameArtIcon kind="fateShard" size={15} /> {bloodlineName}</span>
                             {ownedElements.map((el) => <span key={el} style={chipStyle(elementColor(el))}>{el}</span>)}
                             {viewedCharacter.clan && <span style={chipStyle("var(--gold)")}><GameArtIcon kind="clanHall" size={15} /> {viewedCharacter.clan}{viewedCharacter.clanFounder ? " · Leader" : ""}</span>}
                             {professionLabel && <span style={chipStyle("var(--cyan)")}>{professionArt && <GameArtIcon kind={professionArt} size={15} />} {professionLabel}{viewedCharacter.professionRank ? ` · R${viewedCharacter.professionRank}` : ""}</span>}
@@ -286,11 +287,11 @@ export function UserView({
                     const era = eraAgeName(L.eraBorn);
                     return (
                         <section style={{ marginTop: 12, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(192,132,252,.35)" }}>
-                            <div style={{ padding: "12px 14px", background: "linear-gradient(135deg, rgba(192,132,252,.16), transparent 72%)", display: "flex", gap: 12, alignItems: "center" }}>
+                            <div style={{ padding: "12px 14px", background: "var(--sj-surface-high)", display: "flex", gap: 12, alignItems: "center" }}>
                                 <LegacyBadge badge={viewedLegacyDef.badge} name={viewedLegacyDef.name} size={54} stage={L.stage} />
                                 <div style={{ minWidth: 0 }}>
-                                    <div style={{ fontSize: ".6rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--purple-400)" }}><GameArtIcon kind="fateShard" size={15} /> Legacy</div>
-                                    <b style={{ fontSize: "1.05rem", color: "#e9d5ff" }}>{viewedLegacyDef.name}</b>
+                                    <div style={{ fontSize: ".6rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--sj-warning)" }}><GameArtIcon kind="fateShard" size={15} /> Legacy</div>
+                                    <b style={{ fontSize: "1.05rem", color: "var(--sj-gold-bright)" }}>{viewedLegacyDef.name}</b>
                                     <div style={{ fontSize: ".76rem", color: "var(--slate-300)" }}>
                                         Stage {roman}{earnedTitle ? ` · «${earnedTitle}»` : ""}
                                     </div>
@@ -298,7 +299,7 @@ export function UserView({
                             </div>
                             <div style={{ padding: "10px 14px" }}>
                                 <p style={{ margin: 0, fontSize: ".78rem", color: "var(--slate-300)", fontStyle: "italic" }}>{viewedLegacyDef.flavor}</p>
-                                {era && <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#c4b5fd" }}><GameArtIcon kind="scroll" size={14} /> Taken up in {era}.</p>}
+                                {era && <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "var(--sj-gold-bright)" }}><GameArtIcon kind="scroll" size={14} /> Taken up in {era}.</p>}
                             </div>
                         </section>
                     );
@@ -308,7 +309,7 @@ export function UserView({
                     {metrics.map((m) => (
                         <div key={m.label} style={{ background: "rgba(15,23,42,0.7)", border: "1px solid rgba(230, 196, 119, 0.18)", borderRadius: 10, padding: "12px 14px" }}>
                             <div style={{ color: "var(--text-dim)", fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.05em" }}>{m.label}</div>
-                            <div style={{ color: "#f8fafc", fontSize: "1.3rem", fontWeight: 700, marginTop: 2 }}>{m.value}</div>
+                            <div style={{ color: "var(--sj-text-primary)", fontSize: "1.3rem", fontWeight: 700, marginTop: 2 }}>{m.value}</div>
                         </div>
                     ))}
                 </div>
@@ -325,7 +326,7 @@ export function UserView({
                                             {petImg ? <img src={petImg} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <GameArtIcon kind="petTamer" size={28} />}
                                         </div>
                                         <div style={{ minWidth: 0 }}>
-                                            <div style={{ color: "#f8fafc", fontWeight: 600, fontSize: "0.9rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                                            <div style={{ color: "var(--sj-text-primary)", fontWeight: 600, fontSize: "0.9rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
                                             <div style={{ color: rarityColor(p.rarity), fontSize: "0.76rem", textTransform: "capitalize" }}>{p.rarity} · Lv {p.level}{p.element ? ` · ${p.element}` : ""}</div>
                                         </div>
                                     </div>
@@ -372,7 +373,7 @@ export function UserView({
                                         >
                                             <div className="achievement-icon">
                                                 {/* The image guard retries a failed badge; if the retry
-                                                    loads, undo the hide so the art covers the emoji again. */}
+                                                    loads, undo the hide so the art covers the fallback again. */}
                                                 <img
                                                     src={achievementBadgeSrc(a.id)}
                                                     alt=""

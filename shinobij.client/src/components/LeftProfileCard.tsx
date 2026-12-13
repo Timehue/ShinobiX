@@ -229,8 +229,8 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                     {/* Last and full-width: the name is too long for a half-width
                         cell in the desktop rail. */}
                     <div className="left-caps-cell" style={{ gridColumn: "1 / -1" }} title="Sealed crates bought from the Broker at the Sunscar Festival today">
-                        <span className="left-caps-label"><GameIcon name="gift" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "#a5b4fc" }} />Sealed Crates</span>
-                        <span className="left-caps-value" style={{ color: (sealedCrates ?? 0) >= BLACK_MARKET_DAILY_CAP ? "var(--danger)" : "#a5b4fc" }}>{sealedCrates ?? "–"}/{BLACK_MARKET_DAILY_CAP}</span>
+                        <span className="left-caps-label"><GameIcon name="gift" size={13} style={{ verticalAlign: "-2px", marginRight: 3, color: "var(--sj-gold-bright)" }} />Sealed Crates</span>
+                        <span className="left-caps-value" style={{ color: (sealedCrates ?? 0) >= BLACK_MARKET_DAILY_CAP ? "var(--danger)" : "var(--sj-gold-bright)" }}>{sealedCrates ?? "–"}/{BLACK_MARKET_DAILY_CAP}</span>
                     </div>
                 </div>
             </div>
@@ -307,7 +307,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                     {activeJutsuTraining && (
                         <div className="left-timer-bar">
                             <div className="left-timer-row">
-                                <span className="left-timer-icon"><GameIcon name="chakra" size={13} style={{ display: "block", color: "#67e8f9" }} /></span>
+                                <span className="left-timer-icon"><GameIcon name="chakra" size={13} style={{ display: "block", color: "var(--sj-gold-bright)" }} /></span>
                                 <span className="left-timer-label">{activeJutsuTraining.label}</span>
                                 <span
                                     className="left-timer-value"
@@ -328,7 +328,7 @@ export const ProfileCardBody = memo(function ProfileCardBody({
                             rows.push(
                                 <div key={`pt-${pet.id}`} className="left-timer-bar">
                                     <div className="left-timer-row">
-                                        <span className="left-timer-icon"><GameIcon name="paw" size={13} style={{ display: "block", color: "#6ee7b7" }} /></span>
+                                        <span className="left-timer-icon"><GameIcon name="paw" size={13} style={{ display: "block", color: "var(--green-300)" }} /></span>
                                         <span className="left-timer-label">{petDisplayName(pet)} · {label}</span>
                                         <span
                                             className="left-timer-value"

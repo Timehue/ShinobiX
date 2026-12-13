@@ -222,7 +222,9 @@ if (command === 'init') {
     const outputPath = relativePublic(entry.output);
     mkdirSync(dirname(outputPath), { recursive: true });
     // Delivery encoding only; generation/editing is performed by image_gen.
-    await sharp(sourceBytes).resize(640, 640, { fit: 'cover' }).webp({ quality: 83, effort: 6 }).toFile(outputPath);
+    // Keep base starter exports at their approved quality within the shared 16 MiB art budget.
+    const quality = /^starter-[a-z]+$/.test(id) ? 83 : 65;
+    await sharp(sourceBytes).resize(640, 640, { fit: 'cover' }).webp({ quality, effort: 6 }).toFile(outputPath);
     const metadata = await sharp(outputPath).metadata();
     if (metadata.width !== 640 || metadata.height !== 640 || metadata.format !== 'webp' || metadata.hasAlpha) throw new Error(`Invalid opaque delivery portrait: ${id}`);
     entry.status = 'candidate';
@@ -244,8 +246,19 @@ if (command === 'init') {
     const sharp = (await import('sharp')).default;
     const hashes = new Set();
     for (const entry of manifest.entries) {
+        // Some live atlases have been rebuilt since the original references were recorded.
+        // Validate the frozen source against the original digest in those cases.
+        const archives = entry.referenceArchives ?? {};
+        for (const [file, archive] of Object.entries(archives)) {
+            if (!entry.references.includes(file) || typeof archive !== 'string'
+                || !/^art-source\/pet-portrait-refresh\/reference-archive\/[a-z0-9-]+\.webp$/.test(archive)) {
+                throw new Error('Invalid archived portrait reference: ' + file);
+            }
+        }
         entry.references.forEach((file, index) => {
-            if (digest(readFileSync(relativePublic(file))) !== entry.referenceSha256[index]) throw new Error(`Protected identity reference changed: ${file}`);
+            const archive = archives[file];
+            const source = archive ? join(root, 'shinobij.client', archive) : relativePublic(file);
+            if (digest(readFileSync(source)) !== entry.referenceSha256[index]) throw new Error('Protected identity reference changed: ' + file);
         });
         if (entry.status !== 'reviewed') continue;
         if (!entry.prompt || !entry.review || !entry.master) throw new Error(`Missing production provenance: ${entry.id}`);

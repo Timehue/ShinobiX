@@ -343,12 +343,12 @@ function ShopBase({
                                             : isShopConsumable(item) ? "Consumable" : equipmentSlotLabel(item.slot)}</small>
 
                                         {levelLocked
-                                            ? <small style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "#ef4444", fontWeight: "bold" }}><GameArtIcon kind="key" size={13} /> Lv.{effectiveItemLevelReq(item)} Required</small>
+                                            ? <small style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--red-300)", fontWeight: "bold" }}><GameArtIcon kind="key" size={13} /> Lv.{effectiveItemLevelReq(item)} Required</small>
                                             : <small style={{ fontWeight: "bold" }}>{currencyIcon} {finalCost} {currencyLabel}{shopDiscountPercent > 0 ? ` (was ${item.cost})` : ""}{owned ? " (Owned)" : ""}</small>
                                         }
 
                                         {shopHoldCap(item) != null && (
-                                            <small style={{ color: "#86efac", fontWeight: "bold" }}>
+                                            <small style={{ color: "var(--green-300)", fontWeight: "bold" }}>
                                                 In bag: {bagCount(item.id)} / {shopHoldCap(item)}
                                             </small>
                                         )}
@@ -527,7 +527,7 @@ function ShopBase({
 
                                         return (
                                             <div className="shop-bulk-buy" style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
-                                                <small style={{ color: "#86efac", fontWeight: "bold" }}>In bag: {owned} / {cap}</small>
+                                                <small style={{ color: "var(--green-300)", fontWeight: "bold" }}>In bag: {owned} / {cap}</small>
 
                                                 {levelLocked ? (
                                                     <button type="button" disabled>{levelLabel}</button>

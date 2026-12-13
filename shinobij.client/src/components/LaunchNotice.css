@@ -11,7 +11,7 @@
     border: 1px solid rgba(232, 196, 119, 0.55);
     border-left: 3px solid #e8c477;
     border-radius: 3px;
-    background: linear-gradient(180deg, rgba(20, 16, 8, 0.92), rgba(9, 12, 18, 0.94));
+    background: var(--sj-surface-high);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 .launch-notice strong {
@@ -23,7 +23,7 @@
 }
 .launch-notice p {
     margin: 0;
-    color: #e2e8f0;
+    color: var(--sj-text-secondary);
     font-size: 0.78rem;
     line-height: 1.4;
 }

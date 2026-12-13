@@ -128,7 +128,7 @@ export function EmissaryTrialPanel({ playerName, emissary, onVersionedCharacter 
 
     return (
         <div style={{ borderTop: "1px solid rgba(192,132,252,.3)", marginTop: 10, paddingTop: 10, textAlign: "left" }}>
-            <p style={{ fontSize: ".76rem", fontStyle: "italic", color: "#c4b5fd", margin: "0 0 8px" }}>{emissary.trialLine}</p>
+            <p style={{ fontSize: ".76rem", fontStyle: "italic", color: "var(--sj-gold-bright)", margin: "0 0 8px" }}>{emissary.trialLine}</p>
             {trial ? (
                 <>
                     <p style={{ fontSize: ".78rem", fontWeight: 700, margin: "0 0 6px", color: "var(--slate-200)" }}>

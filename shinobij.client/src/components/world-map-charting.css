@@ -14,11 +14,19 @@
 
 .world-road {
     fill: none;
-    stroke: rgba(244, 227, 188, 0.5);
+    stroke: rgba(255, 234, 185, 0.76);
     stroke-width: 2px;
     stroke-dasharray: 5 4;
     stroke-linecap: round;
-    filter: drop-shadow(0 1px 1px rgba(20, 12, 4, 0.55));
+}
+
+/* The phone camera scales the whole road layer along with the painting. */
+html.wm-zoom .world-road {
+    stroke-width: 1px;
+    stroke-dasharray: 3 3;
+}
+html:not(.wm-zoom) .world-roads-svg {
+    filter: drop-shadow(0 1px 1px #211a13);
 }
 
 .world-region-label {
@@ -27,14 +35,13 @@
     transform-origin: center;
     z-index: 3;
     pointer-events: none;
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-style: italic;
     font-weight: 700;
     font-size: clamp(11px, 1.25vw, 17px);
     letter-spacing: 0.08em;
     color: #f6e7c4;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 6px rgba(0, 0, 0, 0.5);
-    opacity: 0.92;
+    text-shadow: 0 1px 2px #141210, 0 0 4px #141210;
     white-space: nowrap;
 }
 
@@ -64,13 +71,13 @@
     padding: 3px 7px 4px;
     border: 1px solid rgba(250, 232, 180, 0.34);
     border-radius: 5px;
-    background: linear-gradient(180deg, rgba(9, 13, 24, 0.82), rgba(6, 9, 17, 0.9));
+    background: var(--sj-surface-low);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 245, 214, 0.09);
     text-align: center;
 }
 
 .world-poi-plate-name {
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-weight: 700;
     font-size: clamp(9px, 0.66vw, 11px);
     letter-spacing: 0.07em;
@@ -82,7 +89,7 @@
 }
 
 .world-poi-plate-tag {
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-style: italic;
     /* Sized so the longest village identity tag still fits the 230px content box on one line. A
        second line is what pushed the Moonshadow plate out of shape. The floor
@@ -91,7 +98,21 @@
     font-size: clamp(8px, 0.48vw, 8.5px);
     line-height: 1.25;
     color: rgba(226, 214, 190, 0.72);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* On narrower boards, the flags at the ports and villages reach the tag line. */
+@container world-atlas (max-width: 1450px) {
+    .world-poi-plate-tag { display: none; }
+}
+
+/* Leave room for the Harbor Gates banner between the port name and sector 1. */
+@media (min-width: 981px) {
+    .world-poi-plate.wpk-stormveil { margin-top: -7px; }
+}
+
+/* Sector 56 lies six percent west of the gate. Keep its pin clear of the caption. */
+@container world-atlas (max-width: 2020px) {
+    .wpk-hollowgate .world-poi-plate-tag { display: none; }
 }
 
 /* Per-place accent on the plate's top rule, so each region reads at a glance. */
@@ -147,7 +168,8 @@
     /* 2026-11-08: Cinderhold took the cone. 2026-11-11: Death's Gate moved off
        it to the open hills between Frostfang and Moonshadow (83, 42). */
     .wpk-cinderhold { left: 47% !important; top: 15% !important; }
-    .wpk-deathsgate { left: 83% !important; top: 46.2% !important; }
+    .wpk-deathsgate { left: 83% !important; top: 47.7% !important; }
+    .world-poi-plate.wpk-deathsgate { width: max-content; }
     .wpk-ashenleaf  { left: 14% !important; top: 38% !important; }
     .wpk-frostfang  { left: 79% !important; top: 36% !important; }
     .wpk-gates      { left: 53% !important; top: 66% !important; }

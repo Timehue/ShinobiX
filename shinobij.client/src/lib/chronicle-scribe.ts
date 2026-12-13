@@ -115,7 +115,7 @@ export function scribeIntroEvent(biome: Biome): CreatorEvent {
         id: SCRIBE_WANDERER_ID,
         name: "The Traveler's Codex",
         biome,
-        icon: "🎴",
+        icon: "cardHall",
         eventKind: "visualNovel",
         trigger: "manual",
         vnTitle: SCRIBE_PAGES[0].title,

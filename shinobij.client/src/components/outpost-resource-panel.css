@@ -24,7 +24,7 @@
 .field-station .central-destination-status span { color: #b9c7d1; }
 .field-station .central-destination-back { padding: 12px; background: #050e1bd9; border-color: var(--field-border); }
 .field-station .resource-kicker { margin: 0 0 7px; color: var(--field-accent); font-size: 10px; }
-.field-station h3 { margin: 0; border: 0; padding: 0; color: #ede6d7; font: 400 23px/1.25 Georgia, serif; }
+.field-station h3 { margin: 0; border: 0; padding: 0; color: #ede6d7; font: 400 23px/1.25 var(--font-display); }
 .field-station .resource-note { margin: 10px 0 0; color: var(--field-muted); font-size: 12px; line-height: 1.65; }
 .field-station .resource-section-heading { margin-bottom: 12px; }
 .field-station .resource-section-heading > span { color: var(--field-muted); }
@@ -64,12 +64,12 @@
     border: 1px solid #a9bbb32e;
     border-top: 2px solid var(--grade-color);
     border-radius: 10px;
-    background: linear-gradient(145deg, #152130, #0b1420);
+    background: var(--sj-surface-low);
 }
 .outpost-grade--1 { --grade-color: #d3b979; }
 .outpost-grade--2 { --grade-color: #bba4d1; }
 .outpost-grade--3 { --grade-color: #edc788; }
-.outpost-grade > img { width: 46px; height: 55px; object-fit: contain; filter: drop-shadow(0 4px 5px #0008); }
+.outpost-grade > img { width: 46px; height: 55px; object-fit: contain; }
 .outpost-grade > div { display: grid; min-width: 0; gap: 4px; }
 .outpost-grade > div > span { color: var(--grade-color); font-size: 12px; font-weight: 650; }
 .outpost-grade strong { color: #eee7d9; font-size: 23px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -85,14 +85,14 @@
     border-radius: 14px;
     background: #060d18a6;
 }
-.field-station .gathering-equipment > .resource-section-heading > strong { color: #ede6d7; font: 400 23px/1.25 Georgia, serif; }
-.field-station .gathering-tool-slot { border-color: #59717c; background: #0b1420; }
+.field-station .gathering-equipment > .resource-section-heading > strong { color: #ede6d7; font: 400 23px/1.25 var(--font-display); }
+.field-station .gathering-tool-slot { border-color: #59717c; background: var(--sj-surface); }
 .field-station .gathering-tool-slot.equipped { border-style: solid; border-color: var(--field-border); }
-.field-station .gathering-tool-slot > img { padding: 8px; background: radial-gradient(ellipse, rgba(var(--field-rgb), .12), transparent 75%); }
+.field-station .gathering-tool-slot > img { padding: 8px; background: var(--sj-surface); }
 .field-station .gathering-tool-slot h3 { color: #ede6d7; font: 650 14px/1.4 var(--font-body, sans-serif); }
 .field-station .gathering-tool-slot p { color: #bcc9d0; }
 .field-station .gathering-tool-slot p:first-of-type { color: var(--field-accent); }
-.field-station button { min-height: 44px; max-width: 100%; white-space: normal; border-color: #7c7155; background: linear-gradient(#343d43, #18232d); color: #f2e8d3; box-shadow: 0 2px 0 #0009, inset 0 1px #ffffff0a; font-weight: 650; }
+.field-station button { min-height: 44px; max-width: 100%; white-space: normal; border-color: #7c7155; background: var(--sj-surface-high); color: #f2e8d3; box-shadow: 0 2px 0 #0009, inset 0 1px #ffffff0a; font-weight: 650; }
 .field-station button:hover:not(:disabled) { border-color: var(--field-accent); }
 .field-station button:disabled { opacity: .55; cursor: default; }
 .field-station .outpost-map-action { border-color: var(--field-border); background: rgba(var(--field-rgb), .12); color: var(--field-accent); }
@@ -103,11 +103,11 @@
 .outpost-site-tier > summary::after { content: '+'; color: var(--field-accent); font-size: 21px; margin-left: 4px; }
 .outpost-site-tier[open] > summary::after { content: '−'; }
 .outpost-site-tier > summary:focus-visible { outline: 2px solid #e6c477; outline-offset: -4px; }
-.outpost-tier-mark { color: var(--field-accent); font: 16px Georgia, serif; }
+.outpost-tier-mark { color: var(--field-accent); font: 16px var(--font-display); }
 .outpost-site-tier > summary > strong { color: #e5e4db; font-size: 14px; }
 .outpost-site-tier > summary > span:last-of-type { margin-left: auto; color: var(--field-muted); font-size: 11px; }
 .outpost-node-directory { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px 14px 14px; }
-.outpost-node-directory article { display: flex; align-items: flex-start; gap: 12px; padding: 16px; min-width: 0; border: 1px solid var(--field-border); border-radius: 10px; background: linear-gradient(125deg, #112230, #0b1420); }
+.outpost-node-directory article { display: flex; align-items: flex-start; gap: 12px; padding: 16px; min-width: 0; border: 1px solid var(--field-border); border-radius: 10px; background: var(--sj-surface-low); }
 .outpost-site-art { flex-shrink: 0; width: 60px; padding: 5px; border-radius: 8px; background: #07111b; }
 .outpost-site-art > img { width: 52px; height: 58px; object-fit: contain; }
 .outpost-site-copy { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
@@ -116,14 +116,14 @@
 .outpost-site-copy > small { color: #b1c1cc; font-size: 11px; line-height: 1.5; }
 .outpost-site-copy > .outpost-site-status { color: var(--field-accent); margin-top: 4px; }
 .outpost-node-directory .is-locked .outpost-site-status { color: #d2bb91; }
-.field-station .outpost-refinery h2 { margin: 0 0 10px; padding: 0; border: 0; color: #ede6d7; font: 400 23px/1.25 Georgia, serif; }
+.field-station .outpost-refinery h2 { margin: 0 0 10px; padding: 0; border: 0; color: #ede6d7; font: 400 23px/1.25 var(--font-display); }
 .outpost-refinery > p { color: #bcc6cf; font-size: 13px; line-height: 1.65; }
 .field-station .outpost-refinery .outpost-node-directory { padding: 8px 0 0; }
 .field-station .outpost-refinery article { display: grid; }
 .outpost-refinery article > strong { color: #eee4d0; }
 .outpost-refinery article > span { color: #bcc6cf; font-size: 12px; }
 .field-station .outpost-refinery .resource-note { padding: 14px; border-left: 2px solid var(--field-accent); background: rgba(var(--field-rgb), .06); }
-.outpost-consumers { display: flex; align-items: flex-start; gap: 20px; padding: 22px; border: 1px solid var(--field-border); border-radius: 14px; background: linear-gradient(110deg, rgba(var(--field-rgb), .09), #0b1420); }
+.outpost-consumers { display: flex; align-items: flex-start; gap: 20px; padding: 22px; border: 1px solid var(--field-border); border-radius: 14px; background: var(--sj-surface-low); }
 .outpost-consumers > img { width: 64px; height: 75px; object-fit: contain; flex-shrink: 0; }
 .outpost-consumers > div { min-width: 0; }
 .outpost-consumers > div > p:not(.resource-kicker) { margin: 10px 0 16px; color: #bac6cf; font-size: 13px; line-height: 1.65; }

@@ -164,7 +164,8 @@ const maxCinderholdArtBytes = 1_764_766 + 12_412;
 // Owner approved 2026-12-07. Brackwater native crossings move this measured ledger from 11,007,566 B to 10,983,056 B.
 // Owner approved 2026-12-07. Saltstair native crossings move this measured ledger from 10,983,056 B to 10,946,554 B.
 // 2026-12-08. Owner approved 2026-12-07. Hushcrown painted edges take the measured ledger from 10,946,554 to 10,941,908 B.
-const maxCoastFloorArtBytes = 10_941_908;
+// Neutral terrain grade. Measured bytes after re-encoding.
+const maxCoastFloorArtBytes = 10_872_830;
 // Coast state paintings: six atlas markers, eight standees and two scenes add exactly
 // 592,558 B. Owner-approved 2026-11-20: shown the sixteen files and their total in the
 // server session, the owner kept the allowance ("Yes, keep both").
@@ -185,10 +186,12 @@ const maxCoastFloorArtBytes = 10_941_908;
 // 2026-12-08. Sectors 141–150 add 1,258,962 B of painted foregrounds (113,883,876 to 115,142,838 B).
 // 2026-12-09. Twelve Warlord interiors replace four arenas, adding 1,901,150 B to the 115,142,838 B site ledger.
 // Native-resolution coastal approaches add another 736,616 B after WebP encoding.
-const maxCoastSiteArtBytes = 117_780_604;
+// Neutral terrain grade. Measured bytes after re-encoding.
+const maxCoastSiteArtBytes = 115_635_686;
 // Four approved Stair Houses paintings, including the versioned floor.
 // 2026-12-08. Owner approved 2026-12-07. The admitted Stair Houses sector floor takes settlement art from 626,550 B to 626,130 B.
-const maxCoastSettlementArtBytes = 626_130;
+// Neutral terrain grade. Measured bytes after re-encoding.
+const maxCoastSettlementArtBytes = 620_406;
 // Settlement and hall pass. Owner: "Apply the measured allowances" (2026-11-21). Includes the courtyard, halls, rooms and residents.
 // In the server session the owner was shown 660,368 B of this (courtyard and halls) and said "i approve the size increase".
 // The rooms and residents (281,344 B) were added after that figure was quoted; they stand on the sentence above.
@@ -386,7 +389,7 @@ const RELIC_ART_FILES = JSON.parse(readFileSync(join(root, 'shinobij.client', 'a
 // 600x900 / WebP 72 (13,649,666 B as first packaged): 10,580,918 B. Then 25 more
 // (owner 2026-12-04, "Paint 5 new" intro scenes and "Paint 5 sets" of map
 // markers): five intro scenes at WebP 70 and twenty 256 px markers, 847,134 B.
-const maxRelicArtBytes = 11_428_052;
+const maxRelicArtBytes = 10_120_122;
 // The independently capped bootstrap is 75,463 B with the complete roster.
 // Sprite pages remain on the art host, outside this browser bootstrap.
 // The 161 on-demand capture strips are rendered from their species' idle clips.

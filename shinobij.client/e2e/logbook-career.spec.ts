@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ACHIEVEMENT_ART_REVISION } from '../src/lib/achievement-badge';
 import { expectUiAuditBoot, installUiAuditRuntime, uiAuditSave } from './helpers/ui-audit-runtime';
 import { publicAchievementRecord } from '../../api/achievements/_public';
 
@@ -38,11 +39,11 @@ for (const evidence of ['receipts', 'permanent ledger'] as const) {
             const badge = page.locator('.achievement-badge').filter({ has: page.getByText(name, { exact: true }) });
             await expect(badge).toBeVisible();
             await expect(badge).toHaveClass(/unlocked/);
-            await expect.poll(() => badge.locator(`img[src="/badges/${id}.webp"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
+            await expect.poll(() => badge.locator(`img[src="/badges/${id}.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
             await badge.click();
             const detail = page.locator('.achievement-detail-card');
             await expect(detail.getByRole('heading', { name, exact: true })).toBeVisible();
-            await expect.poll(() => detail.locator(`img[src="/badges/${id}.webp"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
+            await expect.poll(() => detail.locator(`img[src="/badges/${id}.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(256);
             await page.keyboard.press('Escape');
             await expect(detail).toHaveCount(0);
         }
@@ -96,7 +97,7 @@ test('career context points to the existing achievement gallery with working bad
     await badge.click();
     const detail = page.locator('.achievement-detail-card');
     await expect(detail.getByText('Recognition of your career milestone.', { exact: true })).toBeVisible();
-    await expect.poll(() => detail.locator('img[src="/badges/exam-genin.webp"]').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(256);
+    await expect.poll(() => detail.locator(`img[src="/badges/exam-genin.webp?v=${ACHIEVEMENT_ART_REVISION}"]`).evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(256);
     await page.screenshot({ path: testInfo.outputPath('career-achievement.png') });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

@@ -27,14 +27,14 @@ export function HollowGateEntryMenu({ playerName, hollowGateEventConfig, onEnter
     const inRun = !!catacombs.inRun;
     return (
                 <div onClick={() => onClose()} style={{ position: "fixed", inset: 0, zIndex: 8999, background: "rgba(2,6,23,0.8)", display: "grid", placeItems: "center", padding: 16 }}>
-                    <div onClick={(e) => e.stopPropagation()} style={{ background: "#160f2b", border: "1px solid #7c3aed", borderRadius: 12, padding: 20, maxWidth: 380, width: "100%", textAlign: "center" }}>
-                        <h3 style={{ marginTop: 0, color: "#e9d5ff" }}><img src="/landmarks/shrine-hollowgate.webp" alt="" width={22} height={22} /> The Hollow Gate</h3>
-                        <p style={{ color: "#c4b5fd", fontSize: 14 }}>The broken torii waits. Steel yourself, or attune to the shrine with the Hollow Shards you've torn from its depths.</p>
+                    <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--sj-surface-low)", border: "1px solid var(--sj-gold)", borderRadius: 12, padding: 20, maxWidth: 380, width: "100%", textAlign: "center" }}>
+                        <h3 style={{ marginTop: 0, color: "var(--sj-gold-bright)" }}><img src="/landmarks/shrine-hollowgate.webp" alt="" width={22} height={22} /> The Hollow Gate</h3>
+                        <p style={{ color: "var(--sj-gold-bright)", fontSize: 14 }}>The broken torii waits. Steel yourself, or attune to the shrine with the Hollow Shards you've torn from its depths.</p>
                         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                             {hollowGateEventConfig?.active && (
                                 <button
                                     onClick={() => { onClose(); onEnterHollowGateEvent?.(hollowGateEventConfig); }}
-                                    style={{ padding: 8, borderRadius: 8, border: "1px solid #e6c477", background: "linear-gradient(#b45309,#78350f)", color: "#fef3c7", fontWeight: 700, cursor: "pointer" }}
+                                    style={{ padding: 8, borderRadius: 8, border: "1px solid #e6c477", background: "var(--sj-surface-high)", color: "var(--sj-text-primary)", fontWeight: 700, cursor: "pointer" }}
                                 >
                                     <GameArtIcon kind="crown" size={16} /> Event: {hollowGateEventConfig.label || "Event Gate"}
                                     <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "var(--gold-300)" }}>
@@ -44,14 +44,14 @@ export function HollowGateEntryMenu({ playerName, hollowGateEventConfig, onEnter
                                     </span>
                                 </button>
                             )}
-                            <button onClick={() => { onClose(); onEnterHollowGate?.(); }} style={{ padding: 8, borderRadius: 8, border: "none", background: "linear-gradient(#7c3aed,#4c1d95)", color: "#fff", fontWeight: 600, cursor: "pointer" }}>Enter the shrine</button>
-                            <button onClick={() => { onClose(); onEnterCatacombs(); }} data-testid="hollow-gate-catacombs" style={{ padding: 8, borderRadius: 8, border: `1px solid ${inRun ? "#e6c477" : "#7c3aed"}`, background: "transparent", color: "#e9d5ff", fontWeight: 600, cursor: "pointer" }}>
+                            <button onClick={() => { onClose(); onEnterHollowGate?.(); }} style={{ padding: 8, borderRadius: 8, border: "none", background: "var(--sj-surface-high)", color: "#fff", fontWeight: 600, cursor: "pointer" }}>Enter the shrine</button>
+                            <button onClick={() => { onClose(); onEnterCatacombs(); }} data-testid="hollow-gate-catacombs" style={{ padding: 8, borderRadius: 8, border: `1px solid ${inRun ? "#e6c477" : "var(--sj-gold-bright)"}`, background: "transparent", color: "var(--sj-gold-bright)", fontWeight: 600, cursor: "pointer" }}>
                                 {inRun ? "Return to your Catacombs run" : "The Catacombs"}
-                                <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: inRun ? "var(--gold-300)" : "#c4b5fd" }}>
+                                <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: inRun ? "var(--gold-300)" : "var(--sj-gold-bright)" }}>
                                     {inRun ? `Run in progress${catacombs.minutes ? ` · about ${catacombs.minutes} min left` : ""}` : catacombs.closed ? "Closed for now" : "Party of 2 or 3 · Level 50 · 30 minutes"}
                                 </span>
                             </button>
-                            <button onClick={() => { onClose(); onShowAttunement(); }} style={{ padding: 8, borderRadius: 8, border: "1px solid #7c3aed", background: "transparent", color: "#e9d5ff", cursor: "pointer" }}><GameArtIcon kind="fateShard" size={16} /> Shrine attunement</button>
+                            <button onClick={() => { onClose(); onShowAttunement(); }} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--sj-gold)", background: "transparent", color: "var(--sj-gold-bright)", cursor: "pointer" }}><GameArtIcon kind="fateShard" size={16} /> Shrine attunement</button>
                             <button onClick={() => onClose()} style={{ padding: 6, borderRadius: 8, border: "1px solid var(--slate-600)", background: "transparent", color: "var(--text-dim)", cursor: "pointer" }}>Cancel</button>
                         </div>
                     </div>

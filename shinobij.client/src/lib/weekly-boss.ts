@@ -27,11 +27,11 @@ export type WeeklyBossSchedule = {
 // and the server fallback roster (api/weekly-boss.ts BUILTIN_WEEKLY_BOSSES) so the
 // teased boss, the spawned boss, and its portrait all resolve on the same id.
 const weeklyBossPool = [
-    { id: "ashen-dragon", name: "Ashen Dragon", icon: "🐉" },
-    { id: "moonshadow-oni", name: "Moonshadow Oni", icon: "👹" },
-    { id: "frostfang-warlord", name: "Frostfang Warlord", icon: "🐺" },
-    { id: "stormveil-beast", name: "Stormveil Beast", icon: "⚡" },
-    { id: "deathsgate-revenant", name: "Deathsgate Revenant", icon: "💀" },
+    { id: "ashen-dragon", name: "Ashen Dragon", icon: "" },
+    { id: "moonshadow-oni", name: "Moonshadow Oni", icon: "" },
+    { id: "frostfang-warlord", name: "Frostfang Warlord", icon: "" },
+    { id: "stormveil-beast", name: "Stormveil Beast", icon: "elementLightning" },
+    { id: "deathsgate-revenant", name: "Deathsgate Revenant", icon: "" },
 ];
 
 function seededHash(input: string) {

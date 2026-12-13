@@ -110,3 +110,23 @@ function gameArtIconSrc(kind: GameArtIconKind, size: number | string = 20): stri
 export function GameArtIcon({ kind, size = 20, className, title, style }: { kind: GameArtIconKind; size?: number | string; className?: string; title?: string; style?: CSSProperties }) {
     return <img className={className} src={gameArtIconSrc(kind, size)} alt={title ?? ""} aria-hidden={title ? undefined : "true"} title={title} role={title ? "img" : undefined} width={size} height={size} decoding="async" style={{ width: size, height: size, objectFit: "contain", verticalAlign: "middle", flex: "0 0 auto", ...style }} />;
 }
+
+/** Old saves and authored events can supply a glyph or legacy abbreviation.
+ * Never interpolate an unknown value into text or a URL. */
+const legacyArt = new Map<string, GameArtIconKind>([
+    ["AT", "attack"], ["PT", "petTamer"], ["HE", "healer"], ["MI", "mining"],
+    ["FI", "elementFire"], ["WA", "elementWater"], ["WI", "elementWind"],
+    ["EA", "elementEarth"], ["LI", "elementLightning"], ["LE", "biomeForest"],
+    ["SN", "biomeSnow"], ["MO", "biomeShadow"], ["SR", "scroll"], ["DG", "gate"],
+    ["📜", "scroll"], ["📖", "scroll"], ["⚔", "attack"], ["🛡", "guard"],
+    ["🐾", "petTamer"], ["🏯", "clanHall"], ["🎴", "cardHall"], ["🔒", "key"],
+    ["🗝", "key"], ["🏆", "crown"], ["👑", "crown"], ["🔥", "elementFire"],
+    ["🌊", "elementWater"], ["⚡", "elementLightning"], ["🌪", "elementWind"],
+    ["⛰", "elementEarth"], ["❄", "biomeSnow"], ["🌙", "biomeShadow"], ["🌿", "biomeForest"],
+]);
+
+export function DataIcon({ value, size = 20 }: { value?: string | null; size?: number }) {
+    if (!value) return null;
+    const kind = Object.hasOwn(ART, value) ? value as GameArtIconKind : legacyArt.get(value.replaceAll("\uFE0F", ""));
+    return kind ? <GameArtIcon kind={kind} size={size} /> : null;
+}

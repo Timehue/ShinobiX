@@ -17,8 +17,7 @@
     overflow: visible;
     border: 1px solid rgba(230, 184, 92, 0.24);
     background:
-        radial-gradient(circle at 50% -15%, rgba(230, 184, 92, 0.13), transparent 32rem),
-        linear-gradient(165deg, rgba(9, 17, 26, 0.98), rgba(4, 9, 15, 0.99)) !important;
+        var(--sj-surface) !important;
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.05),
         0 24px 70px rgba(0, 0, 0, 0.46);
@@ -30,9 +29,7 @@
     border-color: rgba(230, 184, 92, 0.54);
     border-radius: 16px;
     box-shadow:
-        inset 0 0 0 1px rgba(255, 255, 255, 0.035),
-        inset 0 -80px 90px rgba(1, 4, 8, 0.26),
-        0 20px 50px rgba(0, 0, 0, 0.4);
+        inset 0 -80px 90px rgba(1, 4, 8, 0.26), 0 20px 50px rgba(0, 0, 0, 0.4);
 }
 
 .app-shell.screen-townHall .facility-hero--town-hall::before {
@@ -50,7 +47,7 @@
 
 .app-shell.screen-townHall .facility-hero-copy h2 {
     color: #fff7df;
-    text-shadow: 0 3px 25px rgba(0, 0, 0, 0.96), 0 0 34px rgba(230, 184, 92, 0.18);
+    text-shadow: 0 3px 25px rgba(0, 0, 0, 0.96);
 }
 
 .app-shell.screen-townHall .facility-hero-metrics {
@@ -82,10 +79,8 @@
     padding: 6px;
     overflow: visible !important;
     border: 1px solid rgba(230, 184, 92, 0.3);
-    border-radius: 12px;
-    background: rgba(5, 10, 16, 0.88);
-    box-shadow: 0 13px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(15px);
+    border-radius: 0;
+    background: var(--sj-void);
 }
 
 .app-shell.screen-townHall .town-tabs > button {
@@ -100,11 +95,8 @@
     padding: 8px 9px;
     overflow: hidden;
     border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
     color: #8799aa;
     text-align: left;
-    box-shadow: none;
     transition: color 150ms ease, border-color 150ms ease, background 150ms ease, transform 150ms ease;
 }
 
@@ -117,7 +109,7 @@
     height: 2px;
     border-radius: 999px;
     background: var(--town-gold-bright);
-    box-shadow: 0 0 13px rgba(230, 184, 92, 0.68);
+    box-shadow: none;
     opacity: 0;
     transform: scaleX(0.35);
     transition: opacity 150ms ease, transform 150ms ease;
@@ -126,7 +118,6 @@
 @media (hover: hover) {
     .app-shell.screen-townHall .town-tabs > button:hover {
         border-color: rgba(120, 201, 232, 0.22);
-        background: rgba(120, 201, 232, 0.06);
         color: #e8f4fa;
         transform: translateY(-1px);
     }
@@ -134,9 +125,6 @@
 
 .app-shell.screen-townHall .town-tabs > button:is(.active, [aria-pressed="true"]) {
     border-color: rgba(230, 184, 92, 0.43);
-    background:
-        linear-gradient(135deg, rgba(230, 184, 92, 0.15), rgba(120, 201, 232, 0.05)),
-        #101a25;
     color: #fff6db;
 }
 
@@ -149,7 +137,6 @@
     width: 20px;
     height: 20px;
     color: var(--town-cyan);
-    filter: drop-shadow(0 0 8px rgba(120, 201, 232, 0.18));
 }
 
 .app-shell.screen-townHall .town-tabs > button:is(.active, [aria-pressed="true"]) .town-tab-icon {
@@ -205,8 +192,7 @@
     border: 1px solid var(--town-line) !important;
     border-radius: 13px;
     background:
-        radial-gradient(circle at 90% 0%, rgba(120, 201, 232, 0.055), transparent 18rem),
-        linear-gradient(155deg, rgba(11, 21, 32, 0.96), rgba(6, 13, 21, 0.98)) !important;
+        var(--sj-surface-high) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 14px 34px rgba(0, 0, 0, 0.24);
 }
 
@@ -231,7 +217,7 @@
 .app-shell.screen-townHall .town-council-heading h3 {
     margin: 2px 0 0;
     color: #fff0c9;
-    font: 800 clamp(1.25rem, 2.2vw, 1.65rem) / 1.1 Georgia, "Times New Roman", serif;
+    font: 800 clamp(1.25rem, 2.2vw, 1.65rem) / 1.1 var(--font-display);
     letter-spacing: -0.015em;
 }
 
@@ -248,7 +234,7 @@
     border-top: 1px solid rgba(151, 178, 200, 0.19);
     border-radius: 12px;
     background:
-        linear-gradient(145deg, rgba(19, 32, 45, 0.82), rgba(7, 14, 22, 0.96));
+        var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 26px rgba(0, 0, 0, 0.22);
     transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
@@ -260,17 +246,17 @@
     inset: 0 0 auto;
     height: 3px;
     background: #52677a;
-    box-shadow: 0 0 18px rgba(82, 103, 122, 0.35);
+    box-shadow: none;
 }
 
 .app-shell.screen-townHall .town-priority-card[data-state="ready"]::before {
     background: var(--town-gold);
-    box-shadow: 0 0 18px rgba(230, 184, 92, 0.45);
+    box-shadow: none;
 }
 
 .app-shell.screen-townHall .town-priority-card[data-state="done"]::before {
     background: #59b98e;
-    box-shadow: 0 0 18px rgba(89, 185, 142, 0.38);
+    box-shadow: none;
 }
 
 @media (hover: hover) {
@@ -290,7 +276,7 @@
     padding: 12px;
     border: 1px solid rgba(230, 184, 92, 0.16);
     border-radius: 11px;
-    background: linear-gradient(125deg, rgba(230, 184, 92, 0.07), rgba(5, 11, 18, 0.45));
+    background: var(--sj-surface);
 }
 
 .app-shell.screen-townHall .town-leader-row > div:last-child,
@@ -322,7 +308,7 @@
 .app-shell.screen-townHall .notice-post,
 .app-shell.screen-townHall .clan-guard-row {
     border-color: rgba(151, 178, 200, 0.18);
-    background: linear-gradient(145deg, rgba(14, 25, 37, 0.88), rgba(6, 13, 21, 0.94));
+    background: var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
 }
 
@@ -344,8 +330,7 @@
     overflow: hidden;
     border-color: rgba(230, 184, 92, 0.34) !important;
     background:
-        radial-gradient(circle at 50% -20%, rgba(230, 184, 92, 0.13), transparent 32rem),
-        linear-gradient(155deg, rgba(12, 20, 29, 0.98), rgba(5, 11, 18, 0.99)) !important;
+        var(--sj-surface) !important;
 }
 
 .app-shell.screen-townHall .town-council-heading {
@@ -415,8 +400,7 @@
     border: 1px solid rgba(120, 201, 232, 0.22);
     border-radius: 13px;
     background:
-        radial-gradient(circle at 50% 23%, color-mix(in srgb, var(--elder-accent) 13%, transparent), transparent 36%),
-        linear-gradient(165deg, rgba(14, 25, 37, 0.96), rgba(5, 11, 18, 0.99));
+        var(--sj-surface);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 28px rgba(0, 0, 0, 0.24);
     text-align: center;
     transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
@@ -459,7 +443,7 @@
     inset: 0 0 auto;
     height: 3px;
     background: var(--elder-accent);
-    box-shadow: 0 0 20px color-mix(in srgb, var(--elder-accent) 48%, transparent);
+    box-shadow: none;
 }
 
 @media (hover: hover) {
@@ -511,7 +495,7 @@
     position: absolute;
     color: color-mix(in srgb, var(--elder-accent) 58%, #eef7fb);
     font-size: 1.5rem;
-    text-shadow: 0 0 16px color-mix(in srgb, var(--elder-accent) 48%, transparent);
+    text-shadow: none;
 }
 
 .app-shell.screen-townHall .town-elder-portrait::after {
@@ -530,7 +514,7 @@
     width: 88px;
     height: 88px;
     border-color: color-mix(in srgb, var(--elder-accent) 68%, #26384a);
-    box-shadow: 0 13px 27px rgba(0, 0, 0, 0.42), 0 0 19px color-mix(in srgb, var(--elder-accent) 16%, transparent);
+    box-shadow: 0 13px 27px rgba(0, 0, 0, 0.42);
 }
 
 .app-shell.screen-townHall .town-elder-portrait[data-npc="true"] .leader-portrait-img {
@@ -547,7 +531,7 @@
 
 .app-shell.screen-townHall .town-elder-name {
     color: #fff0c9;
-    font: 800 1.02rem/1.2 Georgia, "Times New Roman", serif;
+    font: 800 1.02rem/1.2 var(--font-display);
 }
 
 .app-shell.screen-townHall .town-elder-brief {
@@ -585,7 +569,7 @@
 
 .app-shell.screen-townHall .elder-card > button {
     border-color: color-mix(in srgb, var(--elder-accent) 42%, #26384a);
-    background: linear-gradient(180deg, rgba(36, 52, 67, 0.92), rgba(12, 22, 32, 0.96));
+    background: var(--sj-surface-high);
     color: #eef6fa;
 }
 
@@ -600,7 +584,7 @@
 .app-shell.screen-townHall .town-elder-selected {
     border: 1px solid color-mix(in srgb, var(--elder-accent) 62%, var(--town-gold));
     background:
-        linear-gradient(135deg, color-mix(in srgb, var(--elder-accent) 25%, rgba(5, 12, 19, 0.95)), rgba(230, 184, 92, 0.12));
+        var(--sj-surface-high);
     color: #fff2cc;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 20px color-mix(in srgb, var(--elder-accent) 12%, transparent);
     cursor: default;

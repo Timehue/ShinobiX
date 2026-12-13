@@ -5,9 +5,9 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    background: linear-gradient(160deg, #09090b 0%, #0c0a06 60%, #08060a 100%);
+    background: var(--sj-surface);
     border: 1px solid rgba(139, 92, 246, 0.18);
-    border-top: 3px solid #7c3aed;
+    border-top: 3px solid var(--sj-border-soft);
     padding: 1.25rem 1.25rem 1.75rem;
 }
 
@@ -27,7 +27,7 @@
     margin: 0 0 0.25rem;
     font-size: 0.95rem;
     font-weight: 800;
-    color: #a78bfa;
+    color: var(--sj-gold-bright);
     letter-spacing: 0.04em;
     text-transform: uppercase;
     border-bottom: 1px solid rgba(139, 92, 246, 0.12);
@@ -35,7 +35,6 @@
 }
 
 .council-empty {
-    color: #4b5563;
     font-style: italic;
     font-size: 0.88rem;
     padding: 0.5rem 0;
@@ -76,7 +75,7 @@
 .council-village-name {
     font-weight: 800;
     font-size: 0.95rem;
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
 }
 
 /* Compact village pill — village panorama thumbnail + name on a dark
@@ -91,7 +90,7 @@
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.92));
     border: 1px solid rgba(230, 196, 119, 0.35);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(230, 196, 119, 0.08) inset;
-    color: #f1f5f9;
+    color: var(--sj-text-primary);
     font-weight: 700;
     font-size: 0.85rem;
     letter-spacing: 0.02em;
@@ -126,7 +125,7 @@
 
 .council-hp-label {
     font-size: 0.76rem;
-    color: #6b7280;
+    color: var(--sj-text-muted);
 }
 
 .council-hp-track {
@@ -145,14 +144,14 @@
 
 .council-top {
     font-size: 0.76rem;
-    color: #a78bfa;
+    color: var(--sj-gold-bright);
     font-style: italic;
 }
 
 .council-vs {
     font-weight: 900;
     font-size: 1rem;
-    color: #4b5563;
+    color: var(--sj-text-muted);
     padding-top: 0.25rem;
     min-width: 28px;
     text-align: center;
@@ -160,7 +159,7 @@
 
 .council-war-meta {
     font-size: 0.74rem;
-    color: #4b5563;
+    color: var(--sj-text-muted);
     border-top: 1px solid rgba(255,255,255,0.05);
     padding-top: 0.5rem;
 }
@@ -176,7 +175,7 @@
     border-radius: 99px;
     border: 1px solid rgba(139, 92, 246, 0.2);
     background: rgba(0,0,0,0.35);
-    color: #6b7280;
+    color: var(--sj-text-muted);
     font-size: 0.82rem;
     font-weight: 700;
     cursor: pointer;
@@ -195,13 +194,13 @@
 }
 
 @media (hover: hover) {
-    .council-tab:hover { border-color: rgba(139, 92, 246, 0.5); color: #d1d5db; }
+    .council-tab:hover { border-color: rgba(139, 92, 246, 0.5); color: var(--sj-text-secondary); }
 }
 
 .council-tab-active {
     background: rgba(109, 40, 217, 0.25);
-    border-color: #7c3aed;
-    color: #c4b5fd;
+    border-color: var(--sj-border-soft);
+    color: var(--sj-gold-bright);
     box-shadow: 0 0 12px rgba(124, 58, 237, 0.25);
 }
 
@@ -220,11 +219,11 @@
 .council-kage-active {
     background: rgba(109, 40, 217, 0.1);
     border: 1px solid rgba(139, 92, 246, 0.25);
-    border-left: 3px solid #7c3aed;
+    border-left: 3px solid var(--sj-border-soft);
     box-shadow: 0 1px 10px rgba(124, 58, 237, 0.15);
 }
 
-.council-kage-me { border-left-color: #ca8a04 !important; }
+.council-kage-me { border-left-color: var(--sj-border-soft) !important; }
 .council-kage-me.council-kage-active { border-color: rgba(202, 138, 4, 0.3) !important; }
 .council-kage-me .council-kage-name { color: var(--sj-gold-bright); }
 
@@ -232,18 +231,18 @@
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, rgba(167,139,250,0.2), transparent 60%), rgba(0,0,0,0.5);
+    background: var(--sj-surface);
     border: 2px solid rgba(139, 92, 246, 0.35);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1.1rem;
-    color: #a78bfa;
+    color: var(--sj-gold-bright);
     flex-shrink: 0;
 }
 
 .council-kage-active .council-kage-seal {
-    border-color: #7c3aed;
+    border-color: var(--sj-border-soft);
     box-shadow: 0 0 10px rgba(124, 58, 237, 0.4);
 }
 
@@ -258,7 +257,7 @@
 .council-kage-name {
     font-weight: 800;
     font-size: 0.95rem;
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
 }
 
 .council-kage-tenure {
@@ -272,25 +271,25 @@
 .council-kage-current {
     font-size: 0.72rem;
     font-weight: 800;
-    color: #a78bfa;
+    color: var(--sj-gold-bright);
     letter-spacing: 0.03em;
 }
 
 .council-kage-former {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #4b5563;
+    color: var(--sj-text-muted);
 }
 
 .council-kage-time {
     font-size: 0.8rem;
     font-weight: 700;
-    color: #c4b5fd;
+    color: var(--sj-gold-bright);
 }
 
 .council-kage-date {
     font-size: 0.68rem;
-    color: #4b5563;
+    color: var(--sj-text-muted);
 }
 
 /* Kage inactivity warning (ShinobiCouncilHall / TownHall): seat opens soon. */
@@ -307,9 +306,9 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    background: linear-gradient(160deg, #0a0a0c 0%, #0d0c04 60%, #080606 100%);
+    background: var(--sj-surface);
     border: 1px solid rgba(230, 196, 119, 0.18);
-    border-top: 3px solid #ca8a04;
+    border-top: 3px solid var(--sj-border-soft);
     padding: 1.25rem 1.25rem 1.5rem;
 }
 
@@ -331,7 +330,7 @@
     border-radius: 99px;
     border: 1px solid rgba(202, 138, 4, 0.2);
     background: rgba(0,0,0,0.35);
-    color: #78716c;
+    color: var(--sj-text-muted);
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
@@ -352,13 +351,13 @@
 @media (hover: hover) {
     .hol-tab:hover {
         border-color: rgba(202, 138, 4, 0.5);
-        color: #d6d3d1;
+        color: var(--sj-text-secondary);
     }
 }
 
 .hol-tab-active {
     background: rgba(120, 53, 15, 0.4);
-    border-color: #ca8a04;
+    border-color: var(--sj-border-soft);
     color: var(--sj-gold-bright);
     box-shadow: 0 0 12px rgba(202, 138, 4, 0.25);
 }
@@ -371,7 +370,7 @@
 
 .hol-board-label {
     font-size: 0.78rem;
-    color: #57534e;
+    color: var(--sj-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 700;
@@ -397,7 +396,7 @@
 .hol-row-me {
     background: rgba(120, 53, 15, 0.2);
     border: 1px solid rgba(202, 138, 4, 0.22);
-    border-left: 3px solid #ca8a04;
+    border-left: 3px solid var(--sj-border-soft);
     box-shadow: 0 1px 8px rgba(120, 53, 15, 0.2);
 }
 
@@ -405,13 +404,13 @@
     font-size: 0.9rem;
     font-weight: 800;
     min-width: 32px;
-    color: #a8a29e;
+    color: var(--sj-text-secondary);
 }
 
 .hol-name {
     flex: 1;
     font-weight: 700;
-    color: #e7e5e4;
+    color: var(--sj-text-secondary);
     font-size: 0.9rem;
     min-width: 0;
     white-space: nowrap;
@@ -421,7 +420,7 @@
 
 .hol-village {
     font-weight: 400;
-    color: #78716c;
+    color: var(--sj-text-muted);
     font-size: 0.78rem;
 }
 
@@ -433,7 +432,7 @@
 }
 
 .hol-empty {
-    color: #57534e;
+    color: #f4efe4;
     font-style: italic;
     text-align: center;
     padding: 2rem 0;
@@ -453,12 +452,12 @@
 
 .hol-tournament-card p {
     margin: 0.3rem 0;
-    color: #d6d3d1;
+    color: var(--sj-text-secondary);
     font-size: 0.88rem;
 }
 
 .hol-tournament-ended {
-    color: #57534e !important;
+    color: var(--sj-text-muted) !important;
     font-size: 0.78rem !important;
     margin-top: 0.6rem !important;
 }
@@ -474,12 +473,11 @@
     height: calc(100vh - 120px);
     height: calc(100dvh - 120px);
     min-height: 480px;
-    background: linear-gradient(160deg, #0d0d0f 0%, #120b05 50%, #0d0a00 100%);
+    background: var(--sj-surface);
     border: 1px solid rgba(202, 138, 4, 0.2);
-    border-top: 3px solid #ca8a04;
+    border-top: 3px solid var(--sj-border-soft);
     border-radius: 12px;
     padding: 1.25rem 1.25rem 1rem;
-    box-shadow: 0 0 40px rgba(0,0,0,0.6), inset 0 0 80px rgba(120, 60, 0, 0.06);
 }
 
 
@@ -490,8 +488,8 @@
 
 /* Village / Global room switch (owner request 2026-11-29). */
 /* One small segmented control, on the same side margin as the chat log below it. */
-.tavern-tabs { display: inline-flex; align-self: flex-start; flex: 0 0 auto; gap: 2px; margin: 10px 14px 0; padding: 3px; border: 1px solid rgba(200, 126, 104, 0.25); border-radius: 10px; background: #05090e; }
-.tavern-tabs button { min-height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: #a8a29e; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; }
+.tavern-tabs { display: inline-flex; align-self: flex-start; flex: 0 0 auto; gap: 2px; margin: 10px 14px 0; padding: 3px; border: 1px solid rgba(200, 126, 104, 0.25); }
+.tavern-tabs button { min-height: 30px; margin: 0; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--sj-text-secondary); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; }
 .tavern-tabs .active { background: rgba(202, 138, 4, 0.16); box-shadow: inset 0 0 0 1px rgba(202, 138, 4, 0.45); color: var(--gold-300); }
 @media (pointer: coarse) { .tavern-tabs button { min-height: 44px; padding: 0 18px; } }
 
@@ -502,20 +500,18 @@
     flex-direction: column;
     gap: 0.55rem;
     padding: 0.9rem;
-    background: rgba(0, 0, 0, 0.45);
-    border-radius: 10px;
     border: 1px solid rgba(202, 138, 4, 0.1);
     margin-bottom: 0.85rem;
     scrollbar-width: thin;
-    scrollbar-color: #78350f transparent;
+    scrollbar-color: #17120e transparent;
 }
 
 .tavern-log::-webkit-scrollbar { width: 5px; }
 .tavern-log::-webkit-scrollbar-track { background: transparent; }
-.tavern-log::-webkit-scrollbar-thumb { background: #78350f; border-radius: 99px; }
+.tavern-log::-webkit-scrollbar-thumb { background: #392e22; border-radius: 99px; }
 
 .tavern-empty {
-    color: #57534e;
+    color: #f4efe4;
     font-style: italic;
     text-align: center;
     margin-top: 3rem;
@@ -542,7 +538,7 @@
 .tavern-mine {
     background: rgba(120, 53, 15, 0.18);
     border: 1px solid rgba(202, 138, 4, 0.2);
-    border-left: 3px solid #ca8a04;
+    border-left: 3px solid var(--sj-border-soft);
     box-shadow: 0 1px 8px rgba(120, 53, 15, 0.2);
 }
 
@@ -589,9 +585,9 @@
 .tavern-level-badge {
     font-size: 0.62rem;
     font-weight: 800;
-    color: #78716c;
+    color: var(--sj-text-muted);
     background: rgba(0, 0, 0, 0.5);
-    border: 1px solid #44403c;
+    border: 1px solid var(--sj-border-soft);
     border-radius: 4px;
     padding: 1px 5px;
     white-space: nowrap;
@@ -600,7 +596,7 @@
 
 .tavern-mine .tavern-level-badge {
     color: var(--sj-gold-bright);
-    border-color: #92400e;
+    border-color: var(--sj-border-soft);
 }
 
 .tavern-body {
@@ -627,12 +623,12 @@
 }
 
 .tavern-mine .tavern-author {
-    color: #fb923c;
+    color: #df9782;
 }
 
 .tavern-custom-title {
     font-size: 0.72rem;
-    color: #d8b4fe;
+    color: var(--sj-gold-bright);
     font-style: italic;
     white-space: nowrap;
     background: rgba(139, 92, 246, 0.12);
@@ -644,7 +640,7 @@
 .tavern-rank {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #a8a29e;
+    color: var(--sj-text-secondary);
     white-space: nowrap;
     background: rgba(68, 64, 60, 0.4);
     border: 1px solid rgba(120, 113, 108, 0.25);
@@ -662,16 +658,15 @@
     font-weight: 800;
     color: var(--gold-300);
     white-space: nowrap;
-    background: linear-gradient(180deg, rgba(202, 138, 4, 0.4), rgba(120, 53, 15, 0.35));
+    background: var(--sj-surface-low);
     border: 1px solid rgba(230, 196, 119, 0.55);
     padding: 1px 8px;
     border-radius: 99px;
     letter-spacing: 0.03em;
-    box-shadow: 0 0 8px rgba(230, 196, 119, 0.22);
 }
 
 .tavern-text {
-    color: #d6d3d1;
+    color: var(--sj-text-secondary);
     font-size: 0.9rem;
     word-break: break-word;
     line-height: 1.55;
@@ -679,7 +674,7 @@
 }
 
 .tavern-time {
-    color: #57534e;
+    color: var(--sj-text-muted);
     font-size: 0.68rem;
     white-space: nowrap;
     margin-left: auto;
@@ -688,9 +683,7 @@
 .tavern-input-row {
     display: flex;
     gap: 0.6rem;
-    background: rgba(0,0,0,0.3);
     border: 1px solid rgba(202, 138, 4, 0.15);
-    border-radius: 10px;
     padding: 0.5rem;
 }
 
@@ -701,7 +694,7 @@
     border-radius: 7px;
     border: 1px solid transparent;
     background: rgba(255, 255, 255, 0.04);
-    color: #f5f5f4;
+    color: var(--sj-text-primary);
     /* 16px (not 0.9rem/14.4px) so iOS doesn't auto-zoom the page when the
        field is focused — that zoom is what made the layout "shrink"/shift
        sideways when the mobile keyboard opened. */
@@ -720,15 +713,11 @@
 
 .tavern-send-btn {
     padding: 0.55rem 1.3rem;
-    border-radius: 7px;
-    background: linear-gradient(135deg, #b45309, #ca8a04);
-    color: #000;
     font-weight: 800;
     font-size: 0.88rem;
     border: none;
     cursor: pointer;
     letter-spacing: 0.02em;
-    box-shadow: 0 2px 8px rgba(180, 83, 9, 0.4);
     transition: filter 0.12s, box-shadow 0.12s;
 }
 
@@ -808,7 +797,7 @@
 
 .tavern-quote-text {
     font-size: 0.78rem;
-    color: #a8a29e;
+    color: var(--sj-text-secondary);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -832,7 +821,7 @@
     padding: 0.4rem 0.6rem 0.4rem 0.7rem;
     background: rgba(202, 138, 4, 0.1);
     border: 1px solid rgba(202, 138, 4, 0.22);
-    border-left: 3px solid #ca8a04;
+    border-left: 3px solid var(--sj-border-soft);
     border-radius: 8px;
 }
 
@@ -853,7 +842,7 @@
 
 .tavern-reply-banner-text {
     font-size: 0.76rem;
-    color: #a8a29e;
+    color: var(--sj-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -903,14 +892,13 @@
         rgba(28, 22, 6, 0.72);
     border: 1px solid rgba(230, 196, 119, 0.45);
     border-left: 3px solid var(--sj-gold-bright);
-    box-shadow: 0 0 24px rgba(230, 196, 119, 0.14), 0 1px 0 rgba(0, 0, 0, 0.35);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .council-kage-vacant .council-kage-seal {
     border-color: var(--sj-gold-bright);
-    color: #fde68a;
-    background: radial-gradient(circle at 35% 30%, rgba(230, 196, 119, 0.28), transparent 60%), rgba(0, 0, 0, 0.55);
-    box-shadow: 0 0 14px rgba(230, 196, 119, 0.4);
+    color: var(--sj-text-primary);
+    background: var(--sj-surface);
 }
 
 .council-kage-vacant-kicker {
@@ -922,7 +910,7 @@
 }
 
 .council-kage-vacant .council-kage-name {
-    color: #fde68a;
+    color: var(--sj-text-primary);
     font-size: 1.02rem;
 }
 
@@ -946,21 +934,21 @@
     justify-content: center;
     padding: 0.6rem 1.4rem;
     border-radius: 8px;
-    border: 1px solid #fde047;
-    background: linear-gradient(180deg, var(--sj-gold-bright) 0%, #ca8a04 100%);
+    border: 1px solid #b8975a;
+    background: var(--sj-gold);
     color: #1a1405;
     font-size: 0.95rem;
     font-weight: 800;
     letter-spacing: 0.02em;
     cursor: pointer;
-    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 18px rgba(230, 196, 119, 0.3);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
     transition: filter 0.15s, box-shadow 0.15s, transform 0.08s;
 }
 
 @media (hover: hover) {
     .council-claim-btn:hover:not(:disabled) {
         filter: brightness(1.08);
-        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 26px rgba(230, 196, 119, 0.45);
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
     }
 }
 
@@ -979,13 +967,13 @@
     width: 100%;
     font-size: 0.92rem;
     line-height: 1.5;
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
 }
 
 .council-claim-requirements-title {
     margin: 0 0 0.35rem;
     font-weight: 700;
-    color: #fde68a;
+    color: var(--sj-text-primary);
 }
 
 .council-claim-req-list {
@@ -997,16 +985,16 @@
 }
 
 .council-claim-req-list li {
-    color: #e5e7eb;
+    color: var(--sj-text-secondary);
     overflow-wrap: anywhere;
 }
 
-.council-claim-req-detail { color: #fca5a5; }
+.council-claim-req-detail { color: #df9782; }
 
 .council-claim-note {
     margin: 0;
     font-size: 0.84rem;
-    color: #cbd5e1;
+    color: var(--sj-text-secondary);
 }
 
 @media (max-width: 600px) {

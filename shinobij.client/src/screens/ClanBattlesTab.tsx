@@ -317,7 +317,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     <option key={m} value={m}>{CW_MODE_LABEL[m]} (−{CW_DAMAGE[m]} HP)</option>
                                 ))}
                             </select>
-                            <button onClick={handleSend} disabled={busy || atSlotCap} style={{ padding: "0.4rem 0.8rem", background: atSlotCap ? "#1f2937" : "linear-gradient(#7f1d1d,#450a0a)", borderColor: atSlotCap ? "var(--slate-600)" : "var(--red-400)" }}>
+                            <button onClick={handleSend} disabled={busy || atSlotCap} style={{ padding: "0.4rem 0.8rem", background: atSlotCap ? "var(--sj-surface-low)" : "var(--sj-seal)", borderColor: atSlotCap ? "var(--slate-600)" : "var(--red-400)" }}>
                                 {busy ? "Sending…" : atSlotCap ? "Slot cap reached" : composeMode === "pet2v2" ? "Open 2v2 queue" : "Send challenge"}
                             </button>
                         </div>
@@ -339,7 +339,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                         return (
                             <div style={{ background: "#0a1a2a", border: "1px solid var(--blue-400)", borderRadius: 6, padding: "0.8rem", marginBottom: "1rem" }}>
                                 <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--blue-400)" }}><GameArtIcon kind="roleDefender" size={19} /> Your Clan's Open 2v2 Send Queues ({sendQueues.length})</strong>
-                                <p style={{ fontSize: "0.78rem", color: "#bfdbfe", margin: "4px 0 8px" }}>
+                                <p style={{ fontSize: "0.78rem", color: "var(--sj-gold-bright)", margin: "4px 0 8px" }}>
                                     A clanmate must join as partner before {enemyClan} sees the challenge. 1/2 challengers queued.
                                 </p>
                                 {sendQueues.map(ch => {
@@ -392,10 +392,10 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                             <strong style={warFlexibleField}>
                                                 <ClanWarModeIcon mode={ch.mode} /> {CW_MODE_LABEL[ch.mode]}
                                                 <span style={warMutedHeading}> (−{CW_DAMAGE[ch.mode]} HP · {minsLeft}m{queueLabel})</span>
-                                                {isTwoV && ch.acceptedPlayer && <span style={{ color: "#a7f3d0", fontSize: "0.78rem", marginLeft: 6 }}>· queued: {ch.acceptedPlayer}{ch.acceptedPlayer2 ? ` + ${ch.acceptedPlayer2}` : ""}</span>}
+                                                {isTwoV && ch.acceptedPlayer && <span style={{ color: "var(--green-300)", fontSize: "0.78rem", marginLeft: 6 }}>· queued: {ch.acceptedPlayer}{ch.acceptedPlayer2 ? ` + ${ch.acceptedPlayer2}` : ""}</span>}
                                             </strong>
                                             {!isTwoV && !meQueued && (
-                                                <button onClick={() => handleAccept(ch)} disabled={busy} style={{ padding: "0.3rem 0.6rem", background: "#15803d", borderColor: "var(--green-400)" }}>Accept</button>
+                                                <button onClick={() => handleAccept(ch)} disabled={busy} style={{ padding: "0.3rem 0.6rem", background: "var(--sj-surface-high)", borderColor: "var(--green-400)" }}>Accept</button>
                                             )}
                                             {isTwoV && !meQueued && !ch.acceptedPlayer && (
                                                 <button onClick={() => handleAccept(ch)} disabled={busy} style={warPrimaryButton}>
@@ -473,7 +473,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                         return (
                             <div style={{ background: "#1f1606", border: "1px solid #e6c477", borderRadius: 6, padding: "0.8rem", marginBottom: "1rem" }}>
                             <strong style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#e6c477" }}><GameArtIcon kind="attack" size={20} /> Your Active Battles ({myActive.length})</strong>
-                                <p style={{ fontSize: "0.78rem", color: "#fef3c7", margin: "4px 0 8px" }}>
+                                <p style={{ fontSize: "0.78rem", color: "var(--sj-gold-bright)", margin: "4px 0 8px" }}>
                                     When a challenge is accepted, both clients are <strong>auto-pulled</strong> into the matching battle screen. There are no buttons to click. The win &amp; loss handlers post the result to the server when the fight ends, the opposing client's report confirms it, and damage applies. If you navigated away, use <em>Re-launch</em> below to jump back in.
                                 </p>
                                 {myActive.map(ch => {
@@ -499,7 +499,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     const tentativeMyWin = ch.tentativeResult === myWinResult;
                                     const tentativeLabel = ch.tentativeResult === "draw" ? "draw" : (tentativeMyWin ? "you won" : "opponent won");
                                     return (
-                                        <div key={ch.id} style={{ background: "#0b1220", padding: "0.6rem 0.7rem", borderRadius: 4, marginTop: 6 }}>
+                                        <div key={ch.id} style={{ background: "var(--sj-surface-low)", padding: "0.6rem 0.7rem", borderRadius: 4, marginTop: 6 }}>
                                             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 6 }}>
                                                 <strong style={warFlexibleField}>
                                                     <ClanWarModeIcon mode={ch.mode} /> {CW_MODE_LABEL[ch.mode]}
@@ -513,7 +513,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                                 <div style={{ background: "#0f1a2a", border: "1px solid var(--blue-400)", borderRadius: 4, padding: "0.4rem 0.6rem", marginBottom: 6, fontSize: "0.82rem" }}>
                                                     {iAmTentative
                                                         ? <span style={{ color: "#e6c477" }}><GameArtIcon kind="mission" size={16} /> Your tentative report (<strong>{tentativeLabel}</strong>) is awaiting opposing-side confirmation. {tentativeStale ? "Time is up. Click any button below to auto-confirm." : `${tentativeMins}m remaining.`}</span>
-                                                        : <span style={{ color: "#a7f3d0" }}><GameArtIcon kind="mission" size={16} /> Opposing side reported <strong>{tentativeLabel}</strong>. {tentativeStale ? "Time is up. Clicking below will auto-confirm." : `Confirm to apply damage, or dispute to record a draw. ${tentativeMins}m remaining.`}</span>}
+                                                        : <span style={{ color: "var(--green-300)" }}><GameArtIcon kind="mission" size={16} /> Opposing side reported <strong>{tentativeLabel}</strong>. {tentativeStale ? "Time is up. Clicking below will auto-confirm." : `Confirm to apply damage, or dispute to record a draw. ${tentativeMins}m remaining.`}</span>}
                                                 </div>
                                             )}
                                             {/* No manual reporting. PvP win/loss handlers + the
@@ -568,7 +568,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                                     {eligibleTargets.map(c => <option key={c} value={c}>{c}</option>)}
                                 </select>
                                 <select aria-label="Declaration funding" value={declareFunding} onChange={event=>setDeclareFunding(event.target.value as 'personal'|'pool')} disabled={busy}><option value="personal">My Honor Seals</option><option value="pool">Clan Seal Pool</option></select>
-                                <button onClick={handleDeclare} disabled={busy || !declareTarget} style={{ padding: "0.4rem 0.8rem", background: "linear-gradient(#7f1d1d,#450a0a)", borderColor: "var(--red-400)" }}>
+                                <button onClick={handleDeclare} disabled={busy || !declareTarget} style={{ padding: "0.4rem 0.8rem", background: "var(--sj-seal)", borderColor: "var(--red-400)" }}>
                                     {busy ? "Declaring…" : <><GameArtIcon kind="attack" size={18} /> Declare Clan War</>}
                                 </button>
                             </div>
@@ -591,7 +591,7 @@ export function ClanBattlesTab({ character, playerRoster, setScreen, launchClanW
                             {others.map(w => {
                                 const [cA, cB] = w.clans;
                                 return (
-                                    <div key={w.id} style={{ background: "#0b1220", padding: "0.5rem 0.7rem", borderRadius: 4, fontSize: "0.85rem" }}>
+                                    <div key={w.id} style={{ background: "var(--sj-surface-low)", padding: "0.5rem 0.7rem", borderRadius: 4, fontSize: "0.85rem" }}>
                                         <strong>{cA}</strong> <span style={{ color: "var(--text-muted)" }}>vs</span> <strong>{cB}</strong>
                                         <div style={{ color: "var(--text-dim)", fontSize: "0.78rem", marginTop: 2 }}>
                                             {cA}: {(w.hp[cA] ?? 0).toLocaleString()} HP · {cB}: {(w.hp[cB] ?? 0).toLocaleString()} HP · {w.completedChallenges.length} battles

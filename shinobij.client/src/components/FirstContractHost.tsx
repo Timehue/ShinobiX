@@ -33,6 +33,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const dialogRef = useRef<HTMLElement>(null);
+    const errorRef = useRef<HTMLParagraphElement>(null);
     const actionLock = useRef(false);
     const mounted = useRef(true);
     const eventKeys = useRef(new Set<string>());
@@ -56,6 +57,9 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
     const completionPrompt = Boolean(completionPromptKey && dismissedCompletionKey !== completionPromptKey);
     const modal = (open || completionPrompt) && allowed;
     useBodyScrollLock(modal);
+    useEffect(() => {
+        if (error) errorRef.current?.focus();
+    }, [error]);
     useEffect(() => {
         if (!modal) return;
         const previous = document.activeElement as HTMLElement | null;
@@ -111,7 +115,6 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
             <div className="fc-hero-copy">
                 <p className="fc-eyebrow">{laterDay ? 'The next chapter' : complete ? 'Field journal · Entry 01' : 'First Contract · Beyond the Academy'}</p>
                 <h2>{journalTitle}</h2>
-                <span className="fc-hero-rule" aria-hidden="true" />
             </div>
         </header>
         <div className="fc-journal-body">
@@ -121,7 +124,6 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
                 <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined, nextGoal.intent); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-return', nextGoal.screen === 'training' ? 'missions' : 'training', nextGoal.screen === 'training' ? 'combat' : undefined); }}>{nextGoal.screen === 'training' ? 'Take a mission' : 'Check your training'}</button></div>
             </> : complete && !allRoutesComplete ? <>
                 <p className="fc-success"><span aria-hidden="true">✓</span> Step {completedRoutes.length} of 3 complete: {copy?.title}.</p>
-                <p>That assignment is recorded. The next step is unlocked; finish it to continue the path.</p>
                 <FirstContractRoutes onChoose={choose} busy={busy} hasCompanion={character.pets.length > 0} completedRoutes={completedRoutes} />
             </> : complete ? <>
                 <p className="fc-success"><span aria-hidden="true">✓</span> {copy?.success}</p>
@@ -131,9 +133,8 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
                 <p><strong>Next goal: {nextGoal.title}</strong><br />{nextGoal.detail}</p>
                 <div className="fc-actions"><button className="fc-primary" disabled={busy} onClick={() => { void execute('contract-acknowledge', nextGoal.screen, nextGoal.screen === 'missions' ? 'combat' : undefined, nextGoal.intent); }}>{nextGoal.action}</button><button className="fc-secondary" disabled={busy} onClick={() => { void execute('contract-acknowledge', undefined, route ?? 'combat'); }}>{copy?.next ?? 'Take another assignment'}</button></div>
             </> : !route || choosing ? <>
-                <p className="fc-intro">{state.source === 'skip' ? 'Start the three-step field path. Complete each assignment to unlock the next; the refresher is here whenever you need it.' : 'Start with the first field assignment. Complete it to unlock the next step.'}</p>
+                <p className="fc-intro">Complete each assignment to unlock the next. Your Logbook tracks your progress.</p>
                 <FirstContractRoutes onChoose={choose} busy={busy} hasCompanion={character.pets.length > 0} selected={route} completedRoutes={completedRoutes} />
-                <p className="fc-footnote">Each step shows where to go and what to do. Your Logbook keeps the full path visible.</p>
             </> : <>
                 <p>{copy!.line}</p><p className="fc-note">{preparation?.detail ?? copy!.why}</p>
                 {route === 'combat' && <p className="fc-footnote">Mission Hall → Combat → E-Rank Drill. After winning, return to claim the reward.</p>}
@@ -142,7 +143,7 @@ export function FirstContractHost({ character, screen, blocked, navigate, onVers
             {<div className="fc-basics"><button type="button" className="fc-text-button" aria-expanded={basics} onClick={() => { setBasics(!basics); if (!basics) captureProductEvent('first_hour_milestone', { source: 'first-contract', stateCategory: 'basics-opened' }); }}>Two-minute refresher <span aria-hidden="true">{basics ? '−' : '+'}</span></button>
                 {basics && <ol><li><strong>Prepare.</strong> Equip learned jutsu in Profile and starter gear in Inventory. Spend unused stat points in Profile.</li><li><strong>Fight.</strong> Move into range, spend AP on attacks or jutsu, and Wait to pass the turn. Watch chakra and cooldowns.</li><li><strong>Collect.</strong> A mission win may leave a reward to claim in Mission Hall. Recover at the Noodle Den; a knockout sends you to the Hospital.</li><li><strong>Grow.</strong> Start stat training before logging out. Your Logbook points to the next goal.</li></ol>}
             </div>}
-            {busy && <p role="status">Saving your journal…</p>}{error && <p className="fc-error" role="alert">{error}</p>}
+            {busy && <p role="status">Saving your journal…</p>}{error && <p ref={errorRef} tabIndex={-1} className="fc-error" role="alert">{error}</p>}
         </div>
     </>;
     return <>

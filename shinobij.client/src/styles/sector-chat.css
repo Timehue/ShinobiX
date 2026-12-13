@@ -24,11 +24,11 @@
 /* A gilded seam with a diamond at its centre marks where the chat begins. */
 .sector-chat-head::before {
     content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 1px; pointer-events: none;
-    background: linear-gradient(90deg, transparent, #b9935c 28%, #f1d9a6 50%, #b9935c 72%, transparent); opacity: .7;
+    background: transparent; opacity: .7;
 }
 .sector-chat-head::after {
     content: ''; position: absolute; top: -4px; left: 50%; width: 6px; height: 6px; pointer-events: none;
-    transform: translateX(-50%) rotate(45deg); background: #171319; border: 1px solid #d9b77f; box-shadow: 0 0 6px #e8c48a66;
+    transform: translateX(-50%) rotate(45deg); background: #171319; border: 1px solid #d9b77f; box-shadow: none;
 }
 /* The folded chat's sheet: a fixed height (SectorHudPanel caps it to the room
    above the HUD) so the log fills it and the composer stays pinned below. */
@@ -50,8 +50,8 @@
 .sector-chat-state[data-state="polling"] > i { background: #dcbc84; }
 .sector-chat-unread {
     flex: none; margin-left: auto; padding: 2px 8px; white-space: nowrap; border: 1px solid #c98a7f; border-radius: 999px;
-    background: linear-gradient(135deg, #7b3242, #4b1f2c); color: #fff0e6;
-    font-size: 10px; font-weight: 700; letter-spacing: .04em; box-shadow: 0 0 10px #c46a6a40;
+    background: var(--sj-surface); color: #fff0e6;
+    font-size: 10px; font-weight: 700; letter-spacing: .04em;
 }
 .sector-chat-chevron {
     flex: none; width: 7px; height: 7px; margin-left: auto; margin-right: 4px;
@@ -67,9 +67,8 @@
     display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; box-sizing: border-box;
     overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
     scrollbar-width: thin; scrollbar-color: #997784 #211a22;
-    padding: 6px 4px 6px 6px; border: 1px solid #4b3642; border-radius: 4px;
+    padding: 6px 4px 6px 6px; border: 1px solid #4b3642;
     background: linear-gradient(180deg, #0d0a0ef0, #18121bf0), url('/ui/sector-ink-panel-v1.webp') center / cover;
-    box-shadow: inset 0 1px 0 #ffffff0a, inset 0 12px 18px -14px #000;
 }
 .sector-chat-log:focus-visible { outline: 2px solid #ecd6ae; outline-offset: -2px; }
 /* Newest at the bottom, like a conversation, even when only a few lines exist. */
@@ -79,11 +78,11 @@
     animation: sector-chat-arrive 220ms ease-out;
 }
 .sector-chat-line.is-continued { padding-top: 1px; }
-.sector-chat-line.is-own { border-left-color: #d9b77f; background: linear-gradient(90deg, #d9b77f17, transparent 72%); }
+.sector-chat-line.is-own { border-left-color: #d9b77f; background: var(--sj-surface); }
 .sector-chat-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
 .sector-chat-sigil {
     flex: none; width: 7px; height: 7px; transform: translateY(-1px) rotate(45deg);
-    background: var(--sigil, #94a3b8); box-shadow: 0 0 0 1px #0009, 0 0 6px #0006;
+    background: var(--sigil, var(--sj-surface-high));
 }
 .sector-chat-name {
     flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -104,7 +103,7 @@
 
 .sector-chat-empty {
     margin: auto; padding: 14px 10px; max-width: 250px; text-align: center;
-    color: #c2b3b9; font-size: 12px; line-height: 1.5;
+    color: #f4efe4; font-size: 12px; line-height: 1.5;
 }
 .sector-chat-empty > b { display: block; margin-bottom: 4px; color: #ecdcc5; font: 500 15px/1.3 var(--font-display); }
 .sector-chat-body > .sector-chat-empty { margin: 4px auto 6px; }
@@ -120,11 +119,11 @@
 .sector-chat-field > input {
     box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 10px 40px 10px 12px;
     border: 1px solid #6c505a; border-radius: 3px; color: #f4ede6; font: inherit; font-size: 13.5px; font-weight: 400;
-    background: linear-gradient(180deg, #0d090e, #1b141d); box-shadow: inset 0 2px 7px #000b, inset 0 0 0 1px #ffffff06;
+    background: var(--sj-surface); box-shadow: inset 0 2px 7px #000b;
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .sector-chat-field > input::placeholder { color: #95838c; font-style: italic; font-weight: 400; }
-.sector-chat-field > input:focus { outline: none; border-color: #d9b77f; box-shadow: inset 0 2px 7px #000b, 0 0 0 2px #ecd6ae45; }
+.sector-chat-field > input:focus { outline: none; border-color: #d9b77f; box-shadow: inset 0 2px 7px #000b; }
 .sector-chat-field > input:disabled { opacity: .6; }
 .sector-chat-count {
     position: absolute; top: 50%; right: 11px; transform: translateY(-50%);
@@ -132,7 +131,7 @@
 }
 .map-instance .sector-hud .sector-chat-send {
     padding: 0; border-color: #b68177; color: #fff1e7;
-    background: linear-gradient(135deg, #8b3e4e, #4a2030); box-shadow: inset 0 1px 0 #f3c3ac45, 0 2px 8px #0009;
+    background: var(--sj-surface); box-shadow: inset 0 1px 0 #f3c3ac45, 0 2px 8px #0009;
 }
 .map-instance .sector-hud .sector-chat-send svg { width: 18px; height: 18px; fill: currentColor; }
 .map-instance .sector-hud .sector-chat-send:disabled { opacity: .45; }
@@ -143,7 +142,7 @@
     .sector-chat-line:hover .sector-chat-report { opacity: 1; }
     .map-instance .sector-hud .sector-chat-toggle:hover:not(:disabled) { background: transparent; border-color: transparent; }
     .map-instance .sector-hud .sector-chat-toggle:hover .sector-chat-title { color: #fff6ea; }
-    .map-instance .sector-hud .sector-chat-send:hover:not(:disabled) { background: linear-gradient(135deg, #a34b5c, #5b2738); border-color: #d7a79b; }
+    .map-instance .sector-hud .sector-chat-send:hover:not(:disabled) { background: var(--sj-surface-high); border-color: #d7a79b; }
     .map-instance .sector-hud .sector-chat-jump:hover { background: #3a2832f2; }
 }
 @keyframes sector-chat-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

@@ -13,7 +13,7 @@
 }
 
 .cf-check-row {
-    --check: #f87171;
+    --check: #df9782;
     position: relative;
     display: grid;
     grid-template-columns: 14px minmax(0, 1fr) auto;
@@ -22,8 +22,8 @@
     color: var(--text-dim);
 }
 
-    .cf-check-row[data-state="partial"] { --check: #fbbf24; }
-    .cf-check-row[data-state="done"]    { --check: #4ade80; }
+    .cf-check-row[data-state="partial"] { --check: var(--sj-gold-bright); }
+    .cf-check-row[data-state="done"]    { --check: #a7c49c; }
 
 .cf-check-mark {
     width: 12px;
@@ -35,10 +35,10 @@
     place-items: center;
     font-size: 0.6rem;
     line-height: 1;
-    color: #0f172a;
+    color: #17120e;
 }
 
-    .cf-check-row[data-state="partial"] .cf-check-mark { background: linear-gradient(90deg, var(--check) 50%, transparent 50%); }
+    .cf-check-row[data-state="partial"] .cf-check-mark { background: var(--sj-surface); }
     .cf-check-row[data-state="done"] .cf-check-mark    { background: var(--check); }
 
 .cf-check-name { overflow-wrap: anywhere; }

@@ -11,6 +11,8 @@
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import "./styles/signed-in";
+import "./hgpreview.css";
 import { HollowGateShrineView } from "./features/hollowGate/HollowGateShrineView";
 import { useHollowGateWalk } from "./features/hollowGate/use-hollow-gate-walk";
 import { generateHollowGateShrineRun } from "./lib/hollow-gate-dungeon";
@@ -23,6 +25,7 @@ const stubCharacter = {
     avatarImage: undefined,
     pets: [],
     activePetId: null,
+    hp: 840, maxHp: 1000,
     hollowShards: 42,
     inventory: [],
 } as unknown as Character;
@@ -125,18 +128,18 @@ function Harness() {
     const EVENT_TRIO: HollowGateVariant = { id: "preview-trio", label: "Festival Gate", maxFloor: 3, width: 19, height: 13, bossName: "Festival Oni" };
 
     return (
-        <div style={{ maxWidth: 1280, margin: "0 auto", padding: 12 }}>
-            <div style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center", color: "#e9d5ff", flexWrap: "wrap" }}>
-                <strong>HG preview:</strong>
+        <div className="hg-preview">
+            <nav aria-label="Hollow Gate preview">
+                <strong>Hollow Gate</strong>
                 {[1, 2, 3, 4, 5].map(f => (
-                    <button key={f} onClick={() => regen(f)} style={{ fontWeight: f === floorNum ? 700 : 400 }}>
+                    <button key={f} onClick={() => regen(f)} aria-pressed={f === floorNum && !run.variant}>
                         Floor {f}
                     </button>
                 ))}
-                <button onClick={() => regen(1, EVENT_SOLO)} style={{ borderColor: "#fbbf24" }}>⭐ Event 1F</button>
-                <button onClick={() => regen(3, EVENT_TRIO)} style={{ borderColor: "#fbbf24" }}>⭐ Event 3F</button>
-                <span style={{ fontSize: 12, color: "#a78bfa" }}>tap tiles to walk · WASD steps · no combat here</span>
-            </div>
+                <button onClick={() => regen(1, EVENT_SOLO)} aria-pressed={run.variant?.id === EVENT_SOLO.id}>Event 1F</button>
+                <button onClick={() => regen(3, EVENT_TRIO)} aria-pressed={run.variant?.id === EVENT_TRIO.id}>Event 3F</button>
+                <span>Tap tiles or use WASD to walk · No combat</span>
+            </nav>
             <HollowGateShrineView
                 character={stubCharacter}
                 currentConsumableScope={() => ({ run: runRef.current, playerName: stubCharacter.name })}

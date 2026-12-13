@@ -18,8 +18,8 @@ const ART_BY_NAME: Record<string, string> = {
     "Legendary Clan Citadel": citadel,
 };
 
-export function ClanHallTierArt({ name, icon }: { name: string; icon: string }) {
+export function ClanHallTierArt({ name }: { name: string; icon: string }) {
     const src = ART_BY_NAME[name];
-    if (!src) return <span className="clan-hall-tier-icon"><GameArtIcon kind="clanHall" size={32} title={name || icon} /></span>;
+    if (!src) return <span className="clan-hall-tier-icon"><GameArtIcon kind="clanHall" size={32} title={name} /></span>;
     return <img src={src} alt={name} className="clan-hall-tier-art" />;
 }

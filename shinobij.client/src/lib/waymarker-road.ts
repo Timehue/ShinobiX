@@ -6,7 +6,7 @@ export const waymarkerRoad: DistrictPainting = {
     sector: 55,
     workPainting: 'hollow-road-gear-v1',
     rect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=3e8fc27e',
+    ground: land + 'ground.avif?v=7b496000',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'fallen-road-guardian.avif?v=bbb5f329', x: 3.04, y: 3.15, width: 2.512, height: 1.134,
@@ -25,15 +25,15 @@ export const waymarkerRoad: DistrictPainting = {
     borders: [
         {neighbor: 50, neighborOffset: [-36, -4],
             slices: [
-                {source: land + 'from-50.avif?v=d92111cf', rect: [-31, -5, 21, 17], gutter: 4},
-                {source: land + 'toward-50.avif?v=cf4b285a', rect: [-10, -5, 17, 17], gutter: 4},
+                {source: land + 'from-50.avif?v=1b0b3f53', rect: [-31, -5, 21, 17], gutter: 4},
+                {source: land + 'toward-50.avif?v=482402c5', rect: [-10, -5, 17, 17], gutter: 4},
             ],
         },
         {neighbor: 43, neighborOffset: [32, -24],
             slices: [
-                {source: land + 'from-43.avif?v=a4b44d09', rect: [23, -26, 16, 20], gutter: 4},
-                {source: land + 'toward-43.avif?v=e23f353c', rect: [10, -4, 13, 16], gutter: 4},
-                {source: land + 'crossing-43-3.avif?v=ec8bc7e4', rect: [23, -6, 16, 18], gutter: 4},
+                {source: land + 'from-43.avif?v=b990799d', rect: [23, -26, 16, 20], gutter: 4},
+                {source: land + 'toward-43.avif?v=7f956104', rect: [10, -4, 13, 16], gutter: 4},
+                {source: land + 'crossing-43-3.avif?v=be359bff', rect: [23, -6, 16, 18], gutter: 4},
             ],
         },
     ],

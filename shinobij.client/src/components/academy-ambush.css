@@ -20,7 +20,7 @@
     box-sizing: border-box;
     border-radius: 14px;
     border: 1px solid rgba(255, 214, 140, 0.55);
-    background: linear-gradient(160deg, rgba(28, 22, 14, 0.94), rgba(14, 12, 10, 0.94));
+    background: var(--sj-surface-low);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
     color: #fff4dc;
     animation: academy-ambush-coach-in 260ms ease-out;

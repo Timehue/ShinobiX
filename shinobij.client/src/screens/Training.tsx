@@ -1,3 +1,5 @@
+import { jutsuArtSrc } from "../lib/jutsu-art";
+import { GameLettering } from "../components/GameLettering";
 import { playerLensDiscipline } from "../lib/player-lens-discipline";
 import { trainingRecommendation } from "../lib/training-recommendation";
 import { getAllJutsus } from "../lib/jutsu-loadout";
@@ -227,7 +229,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
     return (
         <div className="card training-screen" aria-labelledby="training-ground-title">
             <BackToVillageButton onClick={onBack} label="← Back" />
-            <h2 id="training-ground-title">Training Grounds</h2>
+            <h2 id="training-ground-title"><GameLettering text="Training Grounds" /></h2>
             <p>Stamina: {character.stamina}/{character.maxStamina} · Growth Bonus: <strong>{trainingXpBonus.toFixed(2)}%</strong></p>
             {trainingNotice && <p className="training-feedback" role="status">{trainingNotice}</p>}
 
@@ -250,7 +252,7 @@ export function Training({ character: committedCharacter, savedBloodlines = [], 
                     <h3>Active Training</h3>
                     <p>{activeTraining.label}</p>
                     <p>{trainingReady
-                        ? <strong style={{ color: "#4ade80" }}>Ready to collect!</strong>
+                        ? <strong style={{ color: "#98b892" }}>Ready to collect!</strong>
                         : <>Time remaining: <strong>{formatTrainingRemaining(remainingMs)}</strong> · ends {new Date(activeTraining.endsAt).toLocaleTimeString()}</>}</p>
                     <p className="hint">{trainingReady
                         ? "Collect your stat points, then start another session or return to your next activity."
@@ -573,12 +575,12 @@ function JutsuSealPanel({
     }
 
     return (
-        <div className="summary-box" style={{ background: "linear-gradient(180deg, rgba(230, 196, 119, 0.10), rgba(8,10,22,0.4))", border: "1px solid rgba(230, 196, 119, 0.45)", marginBottom: "0.75rem" }}>
+        <div className="summary-box" style={{ background: "var(--sj-surface-high)", border: "1px solid rgba(230, 196, 119, 0.45)", marginBottom: "0.75rem" }}>
             <strong style={{ color: "#e6c477" }}><GameArtIcon kind="crown" size={18} /> Honor Seal Training</strong>
             <span className="hint" style={{ marginLeft: 10 }}>
                 Balance: <strong style={{ color: "#e6c477" }}>{balance.toLocaleString()}</strong>
-                {hasDiscount && <span style={{ marginLeft: 8, color: "#f97316" }}> · Vanguard 10% off</span>}
-                {stockpilePct > 0 && <span style={{ marginLeft: 8, color: "#f97316" }}> · Stockpile −{stockpilePct}% speed-ups</span>}
+                {hasDiscount && <span style={{ marginLeft: 8, color: "var(--sj-gold-bright)" }}> · Vanguard 10% off</span>}
+                {stockpilePct > 0 && <span style={{ marginLeft: 8, color: "var(--sj-gold-bright)" }}> · Stockpile −{stockpilePct}% speed-ups</span>}
             </span>
             <p className="hint" style={{ margin: "6px 0 8px", fontSize: "0.8rem" }}>
                 Past level 30, jutsu lessons are paid in Honor Seals (or ryo) up to level 40. They are the same
@@ -599,14 +601,14 @@ function JutsuSealPanel({
                 </span>
                 {activeJutsuTraining && serverNow() < activeJutsuTraining.endsAt && (
                     <>
-                        <button onClick={() => void speedUp(1)} disabled={busy || balance < speedupCost(1) || speedUpWaitSec > 0} style={{ background: "linear-gradient(#422006,#1c1006)", borderColor: "#fde68a" }}>
+                        <button onClick={() => void speedUp(1)} disabled={busy || balance < speedupCost(1) || speedUpWaitSec > 0} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
                             {busy ? "Spending…" : speedUpWaitSec > 0 ? `Ready in ${speedUpWaitSec}s` : `−${SEAL_SPEEDUP_MINUTES_PER_SEAL} min (1 Seal)`}
                         </button>
-                        <button onClick={() => void finishWithSeals()} disabled={busy || balance < finishCost || speedUpWaitSec > 0} style={{ background: "linear-gradient(#422006,#1c1006)", borderColor: "#fde68a" }}>
+                        <button onClick={() => void finishWithSeals()} disabled={busy || balance < finishCost || speedUpWaitSec > 0} style={{ background: "var(--sj-surface-high)", borderColor: "#b8975a" }}>
                             {busy ? "Spending…" : `Finish now (${finishCost} Seal${finishCost === 1 ? "" : "s"})`}
                         </button>
                         {ownsLogistician && freeSpeedup?.available && remainingMinutes >= 2 && (
-                            <button onClick={() => void freeFinish()} disabled={busy} style={{ background: "linear-gradient(#14532d,#052e16)", borderColor: "#86efac" }}>
+                            <button onClick={() => void freeFinish()} disabled={busy} style={{ background: "#374835", borderColor: "#98b892" }}>
                                 {busy ? "Finishing…" : "Finish now · free (Logistician, weekly)"}
                             </button>
                         )}
@@ -614,7 +616,7 @@ function JutsuSealPanel({
                 )}
             </div>
             {/* The prefix only picks the colour; the player reads the sentence. */}
-            {msg && <p className="hint" style={{ margin: "8px 0 0", color: msg.startsWith("Success:") ? "#e6c477" : "#f87171" }}>{msg.replace(/^(Success|Error):\s*/, "")}</p>}
+            {msg && <p className="hint" style={{ margin: "8px 0 0", color: msg.startsWith("Success:") ? "#e6c477" : "var(--red-300)" }}>{msg.replace(/^(Success|Error):\s*/, "")}</p>}
         </div>
     );
 }
@@ -937,6 +939,8 @@ export function JutsuTrainingHall({
         : 0;
     const tagLensDiscipline = playerLensDiscipline(character, savedBloodlines);
     const mobileInfoJutsu = availableJutsus.find((jutsu) => jutsu.id === mobileJutsuInfoId) ?? null;
+    const selectedArt = selectedJutsu && jutsuArtSrc(selectedJutsu.id, selectedJutsu.image);
+    const mobileArt = mobileInfoJutsu && jutsuArtSrc(mobileInfoJutsu.id, mobileInfoJutsu.image);
     const mobileInfoMastery = mobileInfoJutsu ? getJutsuMastery(character, mobileInfoJutsu.id) : null;
     const mobileInfoCost = mobileInfoMastery ? jutsuTrainingCost(mobileInfoMastery.level) : 0;
     const mobileInfoSealLesson = mobileInfoMastery && mobileInfoMastery.level >= ryoTrainCap ? sealLessonFrom(mobileInfoMastery.level, character) : null;
@@ -1074,7 +1078,7 @@ export function JutsuTrainingHall({
 
             <header className="jutsu-hall-hero">
                 <span className="jutsu-eyebrow">Technique development</span>
-                <h2>Jutsu Training Hall</h2>
+                <h2><GameLettering text="Jutsu Training Hall" /></h2>
                 <p>Study techniques with ryo through level 30, then with Honor Seals or ryo through level 40. Mastery from levels 41–50 is earned in battle.</p>
                 <div className="jutsu-hall-stats" aria-label="Training hall status">
                     <span><small>Hall cap</small><strong>Lv {ryoTrainCap}</strong></span>
@@ -1113,7 +1117,7 @@ export function JutsuTrainingHall({
                     {selectedJutsu && selectedMastery ? (
                         <>
                             <div className="jutsu-plan-preview">
-                                <span className="jutsu-plan-art">{selectedJutsu.image ? <img src={selectedJutsu.image} alt="" /> : selectedJutsu.type.slice(0, 3).toUpperCase()}</span>
+                                <span className="jutsu-plan-art">{selectedArt ? <img src={selectedArt} alt="" /> : selectedJutsu.type.slice(0, 3).toUpperCase()}</span>
                                 <div>
                                     <span>{selectedJutsu.type} · {selectedJutsu.element}{bloodlineLabel(selectedJutsu) && <em className="jutsu-plan-bloodline"> · {bloodlineLabel(selectedJutsu)}</em>}</span>
                                     <strong>{selectedAtCap ? `Level ${selectedMastery.level}` : `Level ${selectedMastery.level} → ${selectedMastery.level + 1}`}</strong>
@@ -1199,7 +1203,7 @@ export function JutsuTrainingHall({
                 {mobileInfoJutsu && mobileInfoMastery && (
                     <div className="jutsu-mobile-info-content">
                         <div className="jutsu-mobile-info-hero">
-                            <span>{mobileInfoJutsu.image ? <img src={mobileInfoJutsu.image} alt="" /> : mobileInfoJutsu.type.slice(0, 3).toUpperCase()}</span>
+                            <span>{mobileArt ? <img src={mobileArt} alt="" /> : mobileInfoJutsu.type.slice(0, 3).toUpperCase()}</span>
                             <div><strong>{mobileInfoJutsu.name}</strong><small>{mobileInfoJutsu.type} · {mobileInfoJutsu.element} · Level {mobileInfoMastery.level}</small></div>
                         </div>
                         {renderJutsuDetails(mobileInfoJutsu)}

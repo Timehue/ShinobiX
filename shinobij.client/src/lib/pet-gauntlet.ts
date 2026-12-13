@@ -144,10 +144,10 @@ export interface GauntletItemDef {
     baseCost: number; step: number; max: number;
 }
 export const GAUNTLET_ITEMS: GauntletItemDef[] = [
-    { id: "mend",      name: "Field Medic",  icon: "❤️", blurb: "Restore 1 heart.",                 baseCost: 6, step: 3, max: 3 },
-    { id: "whetstone", name: "Whetstone",    icon: "⚔️", blurb: "+8% Attack to your whole squad.",  baseCost: 4, step: 2, max: 6 },
-    { id: "bulwark",   name: "Bulwark",      icon: "🛡️", blurb: "+8% Defense to your whole squad.", baseCost: 4, step: 2, max: 6 },
-    { id: "vigor",     name: "Vigor Charm",  icon: "💗", blurb: "+8% HP to your whole squad.",      baseCost: 4, step: 2, max: 6 },
+    { id: "mend",      name: "Field Medic",  icon: "vitality", blurb: "Restore 1 heart.",                 baseCost: 6, step: 3, max: 3 },
+    { id: "whetstone", name: "Whetstone",    icon: "attack", blurb: "+8% Attack to your whole squad.",  baseCost: 4, step: 2, max: 6 },
+    { id: "bulwark",   name: "Bulwark",      icon: "guard", blurb: "+8% Defense to your whole squad.", baseCost: 4, step: 2, max: 6 },
+    { id: "vigor",     name: "Vigor Charm",  icon: "vitality", blurb: "+8% HP to your whole squad.",      baseCost: 4, step: 2, max: 6 },
 ];
 const GAUNTLET_ITEM_BY_ID: Record<GauntletItemId, GauntletItemDef> =
     Object.fromEntries(GAUNTLET_ITEMS.map((d) => [d.id, d])) as Record<GauntletItemId, GauntletItemDef>;
@@ -179,20 +179,20 @@ export interface RelicDef {
 }
 export const GAUNTLET_RELICS: RelicDef[] = [
     // ── Stat — flat squad multipliers (cheapest tier) ───────────────────────────
-    { id: "titan_heart",    name: "Titan's Heart",    icon: "💖", blurb: "+25% squad HP for the run.",                  cost: 8, tier: "stat", stat: { hp: 0.25 } },
-    { id: "razor_fang",     name: "Razor Fang",       icon: "🦷", blurb: "+18% squad Attack for the run.",              cost: 8, tier: "stat", stat: { atk: 0.18 } },
-    { id: "aegis_plating",  name: "Aegis Plating",    icon: "🛡️", blurb: "+25% squad Defense for the run.",             cost: 6, tier: "stat", stat: { def: 0.25 } },
-    { id: "swift_wind",     name: "Swift Wind",       icon: "🌀", blurb: "+20% squad Speed, so your pets act first.",     cost: 6, tier: "stat", stat: { spd: 0.20 } },
+    { id: "titan_heart",    name: "Titan's Heart",    icon: "vitality", blurb: "+25% squad HP for the run.",                  cost: 8, tier: "stat", stat: { hp: 0.25 } },
+    { id: "razor_fang",     name: "Razor Fang",       icon: "", blurb: "+18% squad Attack for the run.",              cost: 8, tier: "stat", stat: { atk: 0.18 } },
+    { id: "aegis_plating",  name: "Aegis Plating",    icon: "guard", blurb: "+25% squad Defense for the run.",             cost: 6, tier: "stat", stat: { def: 0.25 } },
+    { id: "swift_wind",     name: "Swift Wind",       icon: "elementWind", blurb: "+20% squad Speed, so your pets act first.",     cost: 6, tier: "stat", stat: { spd: 0.20 } },
     // ── Economy — snowball your Valor ───────────────────────────────────────────
-    { id: "merchant_charm", name: "Merchant's Charm", icon: "🪙", blurb: "+3 Valor at the start of every round.",       cost: 7, tier: "economy", valorPerRound: 3 },
-    { id: "lucky_coin",     name: "Lucky Coin",       icon: "🍀", blurb: "Your first reroll each round is free.",       cost: 4, tier: "economy", freeReroll: true },
-    { id: "beast_bond",     name: "Beast Bond",       icon: "🐾", blurb: "Merging a pet you own costs 2 less Valor.",   cost: 6, tier: "economy", mergeDiscount: 2 },
+    { id: "merchant_charm", name: "Merchant's Charm", icon: "ryo", blurb: "+3 Valor at the start of every round.",       cost: 7, tier: "economy", valorPerRound: 3 },
+    { id: "lucky_coin",     name: "Lucky Coin",       icon: "", blurb: "Your first reroll each round is free.",       cost: 4, tier: "economy", freeReroll: true },
+    { id: "beast_bond",     name: "Beast Bond",       icon: "petTamer", blurb: "Merging a pet you own costs 2 less Valor.",   cost: 6, tier: "economy", mergeDiscount: 2 },
     // ── Combat — change how the fight plays out (priciest tier) ─────────────────
-    { id: "stoneward",      name: "Stoneward",        icon: "🪨", blurb: "Each pet starts the fight shielded (15% max HP).", cost: 7, tier: "combat", mods: { shieldStartFrac: 0.15 } },
-    { id: "phoenix_plume",  name: "Phoenix Plume",    icon: "🪶", blurb: "The first ally to fall revives once at 35% HP.",    cost: 9, tier: "combat", mods: { reviveCharges: 1, reviveHpFrac: 0.35 } },
-    { id: "bramble_mail",   name: "Bramble Mail",     icon: "🌵", blurb: "Front-line pets reflect 15% of damage taken.",      cost: 6, tier: "combat", mods: { reflectPct: 0.15 } },
-    { id: "chain_charm",    name: "Chain Charm",      icon: "⚡", blurb: "Basic attacks arc to a 2nd foe for 40%.",           cost: 7, tier: "combat", mods: { chainPct: 0.40 } },
-    { id: "vampiric_fang",  name: "Vampiric Fang",    icon: "🩸", blurb: "Your attacks heal for 15% of the damage dealt.",    cost: 7, tier: "combat", mods: { lifestealPct: 0.15 } },
+    { id: "stoneward",      name: "Stoneward",        icon: "elementEarth", blurb: "Each pet starts the fight shielded (15% max HP).", cost: 7, tier: "combat", mods: { shieldStartFrac: 0.15 } },
+    { id: "phoenix_plume",  name: "Phoenix Plume",    icon: "", blurb: "The first ally to fall revives once at 35% HP.",    cost: 9, tier: "combat", mods: { reviveCharges: 1, reviveHpFrac: 0.35 } },
+    { id: "bramble_mail",   name: "Bramble Mail",     icon: "", blurb: "Front-line pets reflect 15% of damage taken.",      cost: 6, tier: "combat", mods: { reflectPct: 0.15 } },
+    { id: "chain_charm",    name: "Chain Charm",      icon: "elementLightning", blurb: "Basic attacks arc to a 2nd foe for 40%.",           cost: 7, tier: "combat", mods: { chainPct: 0.40 } },
+    { id: "vampiric_fang",  name: "Vampiric Fang",    icon: "", blurb: "Your attacks heal for 15% of the damage dealt.",    cost: 7, tier: "combat", mods: { lifestealPct: 0.15 } },
 ];
 const RELIC_BY_ID: Record<RelicId, RelicDef> =
     Object.fromEntries(GAUNTLET_RELICS.map((d) => [d.id, d])) as Record<RelicId, RelicDef>;
@@ -351,7 +351,7 @@ export function buyOffer(run: GauntletRun, offerIndex: number): GauntletRun {
             roster: run.roster.map((p, i) => (i === dupIdx ? merged : p)),
             stars: { ...run.stars, [existing.id]: (run.stars[existing.id] ?? 1) + 1 },
             shop: run.shop.filter((_, i) => i !== offerIndex),
-            log: [...run.log, `${existing.name} merged → ★${(run.stars[existing.id] ?? 1) + 1}.`],
+            log: [...run.log, `${existing.name} merged to ${(run.stars[existing.id] ?? 1) + 1} stars.`],
         };
     }
     if (run.valor < offer.cost) return run;
@@ -547,13 +547,13 @@ export function applyRoundResult(run: GauntletRun, won: boolean): GauntletRun {
         return { ...run, status: "lost", hearts: 0, log: [...run.log, `Round ${run.round} lost and you're out of hearts. Run over.`] };
     }
     if (run.round >= run.maxRounds) {
-        return { ...run, status: "won", hearts, log: [...run.log, `Final round lost, but you survived the Gauntlet with ${hearts} ❤ left.`] };
+        return { ...run, status: "won", hearts, log: [...run.log, `Final round lost, but you survived the Gauntlet with ${hearts} ${hearts === 1 ? "heart" : "hearts"} left.`] };
     }
     // Stay on the SAME round — losing costs a heart, not progress. A little
     // consolation Valor lets you regroup (re-draft, merge, or re-position) and
     // retry. Keep the current shop so the player decides how to spend it.
     return {
         ...run, status: "drafting", hearts, valor: run.valor + GAUNTLET_LOSS_VALOR,
-        log: [...run.log, `Round ${run.round} lost. ${hearts} ❤ left. +${GAUNTLET_LOSS_VALOR} Valor. Regroup and retry round ${run.round}.`],
+        log: [...run.log, `Round ${run.round} lost. ${hearts} ${hearts === 1 ? "heart" : "hearts"} left. +${GAUNTLET_LOSS_VALOR} Valor. Regroup and retry round ${run.round}.`],
     };
 }

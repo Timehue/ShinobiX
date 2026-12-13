@@ -28,7 +28,7 @@
 .craft-material-picker footer { padding: 12px 20px 20px; border-top: 1px solid #d8a13a40; }
 .craft-picker-summary { margin: 0 0 12px; color: var(--gold); font-size: .82rem; }
 .craft-picker-hint, .craft-picker-error { margin: 0 0 12px; font-size: .8rem; color: var(--text-dim); }
-.craft-picker-error { color: #fca5a5; }
+.craft-picker-error { color: #f3ae99; }
 .craft-picker-actions { display: flex; gap: 10px; }
 .craft-picker-actions button { flex: 1; min-height: 44px; }
 .craft-picker-confirm { border-color: var(--gold); color: var(--gold-300); }

@@ -4,7 +4,7 @@
     border: 1px solid var(--bsv2-gold-soft);
     border-left: 4px solid var(--bsv2-gold-bright);
     border-radius: 8px;
-    background: linear-gradient(125deg, rgba(196, 162, 90, .13), rgba(10, 20, 40, .95));
+    background: var(--sj-surface);
 }
 
 .logbook-screen .logbook-priority h3 {

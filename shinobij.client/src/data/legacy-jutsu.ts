@@ -42,7 +42,7 @@
  * halves) are deliberately absent — legacy signatures reach bloodline STRENGTH,
  * not bloodline CONTROL (PvP-balance line).
  *
- * Jutsu ids are `legacy-<slug>`; art at /legacy/jutsu/<slug>.webp (docs/legacy-assets.md §3).
+ * Jutsu ids are `legacy-<slug>`; art at /jutsu/ink/legacy-<slug>.avif.
  * The legacyId ↔ jutsu link also lives server-side on each def's specialtyJutsuId
  * (api/_legacy-defs.ts) — the lint test holds both sides together.
  */
@@ -170,12 +170,6 @@ const ROWS: RawRow[] = [
     { legacyId: "honest-ryo", rank: A, j: {"id":"legacy-fair-days-wage","name":"Fair Day's Wage","type":"Any","element":"None","ap":40,"range":4,"effectPower":0,"cooldown":10,"chakraCost":125,"staminaCost":125,"target":"SELF","method":"SINGLE","isUtility":true,"tags":[{"name":"Decrease Damage Taken","percent":32},{"name":"Increase Heal","percent":32}],"battleDescription":"Fair Day's Wage establishes the bearer’s chosen stance.","description":"Deals no direct damage. Starting next round, reduces your damage taken; increases your healing for 2 rounds."} },
     { legacyId: "steadfast-neighbor", rank: A, j: {"id":"legacy-neighbors-vigil","name":"Neighbor's Vigil","type":"Any","element":"None","ap":40,"range":4,"effectPower":0,"cooldown":10,"chakraCost":125,"staminaCost":125,"target":"SELF","method":"SINGLE","isUtility":true,"tags":[{"name":"Shield","percent":0},{"name":"Increase Heal","percent":32}],"battleDescription":"Neighbor's Vigil establishes the bearer’s chosen stance.","description":"Deals no direct damage. Grants a shield immediately. Starting next round, increases your healing for 2 rounds."} },
 ];
-
-// All 100 signature icons are generated — 320px WebP at /legacy/jutsu/<slug>.webp
-// (docs/legacy-assets.md §3; slug = jutsu id minus the "legacy-" prefix), so the
-// image path is set unconditionally. A jutsu added later without art would 404,
-// but the combat/inspect UIs degrade gracefully (jutsu.image || shared || "").
-// Regenerate any missing art with shinobij.client/scripts/gen-legacy-jutsu-icons.mjs.
 
 // Tier caps ride on bloodlineRank, which normalizeJutsu deliberately drops
 // (starters get theirs stamped at read time by markRank) — so re-stamp after

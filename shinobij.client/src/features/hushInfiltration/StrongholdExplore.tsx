@@ -507,9 +507,9 @@ export function StrongholdExplore({ character, sector, targetVillage, sharedImag
                         {/* Explored-only: unexplored passages are never drawn, and the goal
                             is marked only once it has been seen or the War Archives ledger
                             has been read, so the map records the route instead of giving it. */}
-                        {run.tiles.map((tile, idx) => tile.kind === 'wall' || !seen.has(idx) ? null : <rect key={idx} x={idx % base.width} y={Math.floor(idx / base.width)} width={1} height={1} fill={obsidian ? '#aa7865' : '#647c98'} />)}
+                        {run.tiles.map((tile, idx) => tile.kind === 'wall' || !seen.has(idx) ? null : <rect key={idx} x={idx % base.width} y={Math.floor(idx / base.width)} width={1} height={1} fill={obsidian ? '#aa7865' : '#978365'} />)}
                         {goalMarked && <rect x={STRONGHOLD_VAULT % base.width} y={Math.floor(STRONGHOLD_VAULT / base.width)} width={1} height={1} fill="#e6c477" />}
-                        {peers.filter(peer => peer.stronghold && visible.has(peer.stronghold.tile)).map(peer => <circle key={peer.name} cx={peer.stronghold!.tile % base.width + 0.5} cy={Math.floor(peer.stronghold!.tile / base.width) + 0.5} r={0.65} fill="#fb7185" />)}
+                        {peers.filter(peer => peer.stronghold && visible.has(peer.stronghold.tile)).map(peer => <circle key={peer.name} cx={peer.stronghold!.tile % base.width + 0.5} cy={Math.floor(peer.stronghold!.tile / base.width) + 0.5} r={0.65} fill="#ef735a" />)}
                         <circle cx={run.playerX + 0.5} cy={run.playerY + 0.5} r={0.8} fill="white" />
                     </svg><p>White: you · Red: players{goalMarked ? ` · Gold: ${obsidian ? 'Blood Altar' : 'vault'}` : ''} · Only explored ground is drawn.</p>
                 </div>

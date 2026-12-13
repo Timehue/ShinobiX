@@ -4,13 +4,13 @@
 .atlas-sector-world-boss {
     z-index: 12;
     border-color: #8bded1;
-    box-shadow: 0 0 0 3px rgba(68, 205, 187, .44), 0 0 20px rgba(58, 218, 198, .68), 0 4px 10px rgba(0,0,0,.52);
+    box-shadow: 0 4px 10px rgba(0,0,0,.52);
     animation: world-boss-sector-pulse 1.9s ease-in-out infinite;
 }
 @media (hover: hover) {
     .atlas-sector-world-boss:hover {
         transform: translate(-50%, -50%) scale(1.2);
-        box-shadow: 0 0 0 4px rgba(106, 244, 218, .62), 0 0 32px rgba(58, 218, 198, .88), 0 4px 14px rgba(0,0,0,.6);
+        box-shadow: 0 4px 14px rgba(0,0,0,.6);
     }
 }
 @keyframes world-boss-sector-pulse {
@@ -152,7 +152,7 @@
 .sector-world-boss-name.is-clan-boss { border-color: rgba(255, 206, 120, .65); }
 .atlas-sector-clan-boss:not(.atlas-sector-world-boss, .atlas-sector-weekly-boss, .atlas-sector-current) {
     border-color: #ffce78;
-    box-shadow: 0 0 0 3px rgba(255, 190, 92, .5), 0 0 18px rgba(255, 170, 70, .6), 0 4px 10px rgba(0,0,0,.52);
+    box-shadow: 0 4px 10px rgba(0,0,0,.52);
 }
 .atlas-clan-flag {
     position: absolute;
@@ -171,11 +171,11 @@
     padding: 20px;
     text-align: center;
     border: 1px solid #bd6845;
-    border-radius: 14px;
+    border-radius: 2px;
     color: #e5d6ca;
     font-size: .86rem;
     line-height: 1.45;
-    background: radial-gradient(ellipse at 50% 12%, #552c21, #211619 48%, #100f16);
+    background: var(--sj-surface-low);
     box-shadow: 0 16px 48px #000b;
 }
 .weekly-boss-challenge > img {
@@ -184,7 +184,7 @@
     height: clamp(74px, 19dvh, 158px);
     margin-bottom: 10px;
     object-fit: contain;
-    filter: drop-shadow(0 4px 8px #080407) drop-shadow(0 0 9px #ff784844);
+    filter: drop-shadow(0 4px 8px #080407);
 }
 .weekly-boss-challenge > strong { color: #ffd692; }
 .weekly-boss-challenge > p { margin: 8px 0 12px; }

@@ -12,15 +12,15 @@
     align-items: center;
     gap: 14px;
     padding: 14px;
-    border: 1px solid rgba(230, 196, 119, .32);
-    border-radius: 14px;
-    background: linear-gradient(135deg, rgba(2,6,23,.78), rgba(30,41,59,.72));
+    border: 1px solid var(--sj-border-soft);
+    background: #594f45 url("/landing/card-clan.webp") center 45% / cover;
+    background-blend-mode: multiply;
+    border-left: 3px solid var(--sj-seal);
 }
 
 .clan-hall-big-icon,
 .clan-hall-tier-icon {
     font-size: 56px;
-    filter: drop-shadow(0 0 18px rgba(230, 196, 119, .25));
 }
 
 .clan-title-block {
@@ -38,9 +38,8 @@
 .town-upgrade-bar {
     height: 9px;
     overflow: hidden;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, .85);
-    border: 1px solid rgba(148, 163, 184, .32);
+    background: var(--sj-void);
+    border: 1px solid var(--sj-border-soft);
     margin: 8px 0 4px;
 }
 
@@ -49,7 +48,7 @@
         display: block;
         height: 100%;
         border-radius: inherit;
-        background: linear-gradient(90deg, var(--cyan), var(--gold));
+        background: var(--sj-border-strong);
     }
 
 
@@ -58,33 +57,36 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 4px 12px;
     padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(34, 197, 94, .35);
-    background: linear-gradient(135deg, rgba(20,83,45,.42), rgba(15,23,42,.78));
+    border: 1px solid var(--sj-border-soft);
 }
 
-    .clan-buff-banner span,
-    .village-buff-list span {
-        display: inline-flex;
-        border: 1px solid rgba(148, 163, 184, .28);
-        border-radius: 999px;
-        padding: 4px 8px;
-        color: #d9f99d;
-        background: rgba(2, 6, 23, .45);
-        font-size: .78rem;
-        font-weight: 800;
-    }
+.clan-buff-banner span {
+    color: var(--sj-text-secondary);
+    font-size: .85rem;
+}
+
+.clan-buff-banner strong { color: var(--sj-gold-bright); }
+
+.village-buff-list span {
+    display: inline-flex;
+    border: 1px solid rgba(148, 163, 184, .28);
+    border-radius: 999px;
+    padding: 4px 8px;
+    color: #98b892;
+    background: rgba(2, 6, 23, .45);
+    font-size: .78rem;
+    font-weight: 800;
+}
 
 .expanded-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     padding: 10px;
-    border: 1px solid rgba(148, 163, 184, .22);
-    border-radius: 12px;
-    background: rgba(2, 6, 23, .38);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
 }
 
     .expanded-tabs button {
@@ -119,7 +121,14 @@
     }
 
     .treasury-grid p,
-    .village-buff-list span {
+.clan-buff-banner span {
+    color: var(--sj-text-secondary);
+    font-size: .85rem;
+}
+
+.clan-buff-banner strong { color: var(--sj-gold-bright); }
+
+.village-buff-list span {
         margin: 0;
     }
 
@@ -149,7 +158,6 @@
     height: 72px;
     flex: 0 0 72px;
     object-fit: contain;
-    filter: drop-shadow(0 5px 9px rgba(0, 0, 0, .4));
 }
 
 .clan-mission-heading h3 {
@@ -171,9 +179,8 @@
     display: grid;
     gap: 6px;
     padding: 12px;
-    border: 1px solid rgba(148, 163, 184, .28);
-    border-radius: 12px;
-    background: rgba(2, 6, 23, .48);
+    border: 1px solid var(--sj-border-soft);
+    background: var(--sj-surface-low);
 }
 
     .war-record-card strong {
@@ -182,7 +189,7 @@
     }
 
     .war-record-card span {
-        color: #bae6fd;
+        color: var(--sj-text-primary);
         font-weight: 900;
     }
 
@@ -197,7 +204,7 @@
     gap: 18px;
     min-height: 180px;
     border-color: rgba(230, 196, 119, .4);
-    background: radial-gradient(circle at 10% 20%, rgba(230, 196, 119, .12), transparent 28%), rgba(2, 6, 23, .58);
+    background: var(--sj-surface-low);
 }
 
 .town-notice-board p {
@@ -219,9 +226,14 @@
         flex-direction: column;
     }
 
-
-
-
+    .clan-my-badge {
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        border-top: 1px solid var(--sj-border-soft);
+        padding-top: 10px;
+    }
 
     .clan-visual-hall {
         grid-template-columns: 1fr;
@@ -246,14 +258,12 @@
 .arena-fullscreen .combat-effect-panel {
     margin-top: 10px !important;
     padding: 8px !important;
-    border-radius: 6px !important;
-    background: rgba(2, 6, 23, 0.36) !important;
     border: 1px solid rgba(148, 163, 184, 0.24) !important;
 }
 
 .arena-fullscreen .combat-effect-panel h4 {
     margin: 0 0 6px !important;
-    color: #fef3c7 !important;
+    color: var(--sj-text-primary) !important;
     font-size: 0.84rem !important;
 }
 
@@ -273,7 +283,7 @@
     min-width: 0 !important;
     white-space: normal !important;
     overflow-wrap: break-word !important;
-    color: #e0f2fe !important;
+    color: var(--sj-text-primary) !important;
     line-height: 1.15 !important;
 }
 

@@ -1,3 +1,4 @@
+import { TitleIcon } from "../components/TitleIcon";
 import { sharedAvatarFor } from "../lib/shared-avatar";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import "../styles/index/40-village-social-panels.css";
@@ -243,7 +244,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                                     {rankTitle && <span className="tavern-rank">{rankTitle}</span>}
                                     {customTitle && (
                                         <span className="tavern-custom-title" style={titleStyle ? { color: titleStyleColor(titleStyle) } : undefined}>
-                                            «{titleIcon ? `${titleIcon} ` : ""}{customTitle}»
+                                            «<TitleIcon value={titleIcon} />{customTitle}»
                                         </span>
                                     )}
                                     {/* Legacy prestige chip — message-derived ONLY (the server
@@ -252,7 +253,7 @@ function VillageTavern({ character, onBack, sharedImages, onViewProfile, playerR
                                     {(m.legacyStage ?? 0) >= 2 && (
                                         <span
                                             title={`Legacy Stage ${STAGE_ROMAN[m.legacyStage!] ?? m.legacyStage}`}
-                                            style={{ fontSize: ".72rem", fontWeight: 800, color: "#c084fc" }}
+                                            style={{ fontSize: ".72rem", fontWeight: 800, color: "var(--sj-gold-bright)" }}
                                         ><GiLaurelCrown aria-hidden="true" />{STAGE_ROMAN[m.legacyStage!] ?? m.legacyStage}</span>
                                     )}
                                     <span className="tavern-time">{sentTime}</span>

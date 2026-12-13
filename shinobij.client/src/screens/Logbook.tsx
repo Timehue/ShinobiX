@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import { gainXp } from "../lib/character-level-projection";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "../styles/hub-screens-skin.css";
@@ -456,7 +457,7 @@ export function Logbook({
 
     return (
         <div className="card logbook-screen">
-            <h2>Logbook</h2>
+            <h2><GameLettering text="Logbook" /></h2>
             {ceremony && (
                 <Modal open onClose={() => setCeremony(null)} bare size="sm" ariaLabelledBy="logbook-ceremony-title" className="logbook-ceremony" backdropClassName="logbook-ceremony-backdrop" returnFocusRef={ceremonyReturnRef}>
                         {ceremonyMilestone ? <img className="logbook-ceremony-art" src={achievementBadgeSrc(ceremonyMilestone.id)} alt="" width={128} height={128} /> : <GameArtIcon kind="crown" size={48} />}
@@ -669,7 +670,7 @@ export function Logbook({
                             const nextThreshold = shown >= 25 ? 100 : shown >= 10 ? 25 : 10;
                             return (
                                 <div key={id} className="location-button mission-card">
-                                    <CardVisual image={ai?.image} icon={ai?.icon ?? "🐉"} label={ai?.name ?? "Unknown"} />
+                                    <CardVisual image={ai?.image} icon={ai?.icon} label={ai?.name ?? "Unknown"} />
                                     <span>{ai?.name ?? "Unknown Foe"}</span>
                                     <small>{ai ? `Lv ${ai.level} · ${ai.village}` : "No longer roams the world"}</small>
                                     <small>Defeated ×{shown} · {tier}</small>

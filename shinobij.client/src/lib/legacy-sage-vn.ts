@@ -61,7 +61,7 @@ export function buildSageVnEvent(offer: SageOfferView, playerName: string): Crea
         id: SAGE_VN_EVENT_ID,
         name: "The Wandering Sage",
         biome: "central",
-        icon: "🜍",
+        icon: "roleSage",
         eventKind: "visualNovel",
         vnPages: pages,
         levelReq: 0,

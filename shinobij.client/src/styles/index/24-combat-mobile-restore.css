@@ -392,7 +392,6 @@
         var(--cyan) calc(var(--rt-pct, 100%)),
         rgba(30, 58, 138, 0.55) calc(var(--rt-pct, 100%))
     );
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
     transition: background 0.9s linear;
 }
 
@@ -422,7 +421,7 @@
     ) !important;
     /* Static on purpose: an !important box-shadow beats any keyframe, so a
        box-shadow pulse here restyled the ring every frame and never showed. */
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.6) !important;
+    box-shadow: none !important;
 }
 
 .round-timer-display.round-timer-urgent .round-timer-num {
@@ -759,9 +758,7 @@
     margin-top: 12px;
 }
 .notice-post {
-    background: var(--slate-800);
     border: 1px solid var(--slate-700);
-    border-radius: 8px;
     padding: 10px 12px;
     display: flex;
     flex-direction: column;

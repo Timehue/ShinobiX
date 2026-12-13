@@ -321,7 +321,7 @@ with owner approval. Trim first where possible.
 - **Map markers** (`--markers`, `public/underground/relic-<element>-marker-<card|beast|ward|sanctum>-v1.webp`):
   the card altar, the beast mark, the ward stone and the Warden's seal, in the
   cavern-prop style, replacing the borrowed cavern props.
-- The whole set is 125 files, 11,428,052 B (`maxRelicArtBytes` in
+- The whole set is 125 files, 10,120,122 B (`maxRelicArtBytes` in
   `scripts/verify-dist.mjs`, receipt `shinobij.client/art-source/elemental-relic-dungeons.json`).
 
 ## Owner rulings (2026-12-04)

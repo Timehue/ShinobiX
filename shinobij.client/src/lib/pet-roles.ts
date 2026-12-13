@@ -35,10 +35,10 @@ export type PetSubRole = "tank" | "bruiser" | "striker" | "assassin" | "kite" | 
 // Display metadata for the role badge (label + icon + accent color). Colors echo
 // the kit-chip palette: defender blue, tracker amber, assassin red, sage green.
 export const ROLE_META: Record<PetRole, { label: string; icon: string; color: string }> = {
-    defender: { label: "Defender", icon: "🛡", color: "#7dd3fc" },
-    tracker: { label: "Tracker", icon: "🎯", color: "#e6c477" },
-    assassin: { label: "Assassin", icon: "🗡", color: "#fca5a5" },
-    sage: { label: "Sage", icon: "✚", color: "#4ade80" },
+    defender: { label: "Defender", icon: "roleDefender", color: "#7dd3fc" },
+    tracker: { label: "Tracker", icon: "roleTracker", color: "#e6c477" },
+    assassin: { label: "Assassin", icon: "roleAssassin", color: "#fca5a5" },
+    sage: { label: "Sage", icon: "roleSage", color: "#4ade80" },
 };
 
 // Which role each sub-role belongs to. `control` is the swing sub-role — it

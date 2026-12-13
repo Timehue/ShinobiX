@@ -6,7 +6,7 @@ export const icefallCliffs: DistrictPainting = {
     sector: 34,
     rect: [-3, -3, 22, 18],
     shadowRect: [-3, -3, 18, 18],
-    ground: land + 'ground.avif?v=c33db9b5',
+    ground: land + 'ground.avif?v=37294257',
     shadows: land + 'shadows.webp?v=757e0507',
     scenery: [
         {source: land + 'icefall-face.avif?v=07aec650', x: 5.5933, y: 2.92, width: 8.067, height: 5.9282,
@@ -23,10 +23,10 @@ export const icefallCliffs: DistrictPainting = {
     borders: [
         {neighbor: 44, neighborOffset: [-28, 16],
             slices: [
-                {source: land + 'from-44-1.avif?v=2506d0a6', rect: [-23, -2, 16, 22], gutter: 4},
-                {source: land + 'from-44-2.avif?v=eaf45d29', rect: [-7, -2, 14, 22], gutter: 4},
-                {source: land + 'toward-44-1.avif?v=3330ee41', rect: [-15, 20, 8, 8], gutter: 4},
-                {source: land + 'toward-44-2.avif?v=55b99a98', rect: [-7, 20, 14, 8], gutter: 4},
+                {source: land + 'from-44-1.avif?v=979a9d6a', rect: [-23, -2, 16, 22], gutter: 4},
+                {source: land + 'from-44-2.avif?v=6471e5ba', rect: [-7, -2, 14, 22], gutter: 4},
+                {source: land + 'toward-44-1.avif?v=c80ad111', rect: [-15, 20, 8, 8], gutter: 4},
+                {source: land + 'toward-44-2.avif?v=57f52315', rect: [-7, 20, 14, 8], gutter: 4},
                 {source: land + 'icefall-thaw.avif?v=b204aa16', rect: [-13, 4, 22, 15]},
             ],
         },

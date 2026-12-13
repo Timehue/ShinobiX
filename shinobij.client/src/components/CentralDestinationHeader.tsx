@@ -1,3 +1,4 @@
+import { GameLettering } from "../components/GameLettering";
 import type { CSSProperties, ReactNode } from "react";
 import "../styles/central-skin.css";
 
@@ -41,7 +42,7 @@ export function CentralDestinationHeader({
                 <span className="central-destination-icon" aria-hidden="true">{icon}</span>
                 <div className="central-destination-copy">
                     <span className="central-destination-eyebrow">{eyebrow}</span>
-                    <h2>{title}</h2>
+                    <h2><GameLettering text={title} /></h2>
                     <p>{subtitle}</p>
                 </div>
             </div>

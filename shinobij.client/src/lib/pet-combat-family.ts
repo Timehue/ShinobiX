@@ -36,7 +36,7 @@ const FAMILY_PRESENTATION: Readonly<Record<PetCombatFamily, Omit<PetCombatFamily
     hopper: { label: "Spring Fighter", tell: "listen · load · bound", motif: "↟" },
     reptilian: { label: "Snap Hunter", tell: "freeze · flick · snap", motif: "⟢" },
     rodent: { label: "Scrapper", tell: "scurry · juke · swarm", motif: "»" },
-    primate: { label: "Technical Brawler", tell: "measure · climb · combo", motif: "✊" },
+    primate: { label: "Technical Brawler", tell: "measure · climb · combo", motif: "attack" },
     aquatic: { label: "Undertow Hunter", tell: "drift · coil · engulf", motif: "≋" },
     dragon: { label: "Apex Wyrm", tell: "loom · gather · overrun", motif: "◆" },
     skirmisher: { label: "Skirmisher", tell: "probe · evade · combo", motif: "✦" },

@@ -94,7 +94,7 @@ import {
 import { ShowdownIcon, type ShowdownIconName } from "./icons/ShowdownIcon";
 import { SceneAmbience } from "./SceneAmbience";
 import type { Biome, WeatherType } from "../types/core";
-import { ELEMENT_ICON } from "../lib/element-icons";
+import { GameArtIcon, type GameArtIconKind } from "./GameArtIcon";
 import { fitDistance, framedExtent, SHOWDOWN_PORTRAIT_FRAMING, showdownBackdropOffset, showdownCameraBlend, showdownFov, showdownPortraitComposition, shotWeight, type ShotWeight } from "../lib/showdown-camera";
 import { resolveOpponentFacing } from "../lib/pet-combat-performance";
 import { pairedShowdownOpponentId, showdownLaneFacing, showdownSlotLane } from "../lib/pet-showdown-facing";
@@ -205,6 +205,21 @@ function stageForSession(sessionId: string): StageKey {
  *  four directional control kinds share one glyph, and burn/dot are one idea.
  *  `aegis` (a held object, flat soak) and `veil` (a field over you) are
  *  deliberately NOT the same mark — that distinction is why the column exists. */
+const MOVE_CREST: Record<string, GameArtIconKind> = {
+    Fire: "elementFire", Water: "elementWater", Earth: "elementEarth",
+    Wind: "elementWind", Lightning: "elementLightning",
+};
+
+function moveIcon(glyph: ShowdownIconName, element?: string): GameArtIconKind {
+    switch (glyph) {
+        case "aegis": case "brace": case "veil": return "roleDefender";
+        case "mend": case "breath": return "healer";
+        case "rotate": case "haste": return "speed";
+        case "signature": return "scroll";
+        default: return MOVE_CREST[element ?? ""] ?? "attack";
+    }
+}
+
 const KIND_GLYPH: Record<string, ShowdownIconName> = {
     damage: "strike", crush: "crush", lifesteal: "siphon", wound: "rend",
     burn: "pyre", dot: "pyre",
@@ -2140,9 +2155,7 @@ function ActionMenu({ rows, focus, onFocusRow, onSelect }: {
             }}
         >
             <span className={`showdown-menu-icon fam-${row.family ?? "none"}`} aria-hidden="true">
-                {row.element && ELEMENT_ICON[row.element] && row.family !== 'sup' && row.family !== 'ctl'
-                    ? <img src={ELEMENT_ICON[row.element]} alt="" />
-                    : <ShowdownIcon name={row.icon} size={22} />}
+                <GameArtIcon kind={moveIcon(row.icon, row.element)} size={24} />
             </span>
             <span className="showdown-menu-label">{row.label}{!row.chip && <small>{row.detail.category}</small>}</span>
             {row.note && <span className="showdown-menu-note">{row.note}</span>}
@@ -2227,16 +2240,14 @@ function MoveInspector({ spec, targetName }: { spec: InspectorSpec | null; targe
             className={`showdown-inspector ${detailsOpen ? "details-open" : ""}`}
             style={{
                 "--insp-tint": tint,
-                // The painted crest earns its 5-9 KB here and nowhere else: one
-                // surface, shown large, where the vector would look thin.
-                "--elem-art": ELEMENT_ICON[element] ? `url(${ELEMENT_ICON[element]})` : "none",
+                "--elem-art": MOVE_CREST[element] ? `url(/ui/icon-96/${MOVE_CREST[element]}.webp)` : "none",
             } as React.CSSProperties}
         >
             <span className="showdown-inspector-glyph" aria-hidden="true" />
             <div className="showdown-inspector-head">
                 {spec.glyph && (
                     <span className="showdown-inspector-mark" aria-hidden="true">
-                        <ShowdownIcon name={spec.glyph} size={16} />
+                        <GameArtIcon kind={moveIcon(spec.glyph, element)} size={16} />
                     </span>
                 )}
                 <span className="showdown-inspector-title">{spec.title}</span>

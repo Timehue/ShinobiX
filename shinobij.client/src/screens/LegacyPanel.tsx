@@ -1,3 +1,4 @@
+import { achievementBadgeSrc } from "../lib/achievement-badge";
 /*
  * Legacy panel (Profile tab) — the player's identity path at a glance:
  * accepted legacy + stage, the active trial with live objective progress,
@@ -26,7 +27,7 @@ import { legacySignatureShape } from "../../../shared/legacy-signature";
 
 // The single legacy accent — a Legacy's rank is owner-only and never shown or
 // separated in any player-facing surface, so every legacy uses the same colour.
-const LEGACY_ACCENT = "#c084fc";
+const LEGACY_ACCENT = "#d0ad6b";
 
 const STAGE_ROMAN = ["", "I", "II", "III", "IV", "V"];
 const STAGE_NAMES: Record<number, string> = {
@@ -38,7 +39,7 @@ const TRIAL_NAMES: Record<string, string> = {
 };
 // Per-kind card accent: the four trials should not look interchangeable.
 const TRIAL_ACCENTS: Record<string, string> = {
-    awaken: "#60a5fa", bind: "#4ade80", prove: "#f59e0b", mythic: "#c084fc",
+    awaken: "var(--sj-spirit-bright)", bind: "var(--green-300)", prove: "var(--sj-gold-bright)", mythic: "#d0ad6b",
 };
 // current stage → the trial that carries you to the NEXT stage (at stage 1 the
 // awaken trial takes you to 2, etc.). Used for the "what's next" beat.
@@ -80,7 +81,7 @@ function codexChipStyle(active: boolean): React.CSSProperties {
         padding: "3px 10px", borderRadius: 999, fontSize: ".72rem", cursor: "pointer",
         border: `1px solid ${active ? LEGACY_ACCENT : "rgba(148,163,184,.28)"}`,
         background: active ? `${LEGACY_ACCENT}22` : "transparent",
-        color: active ? "#e9d5ff" : "#9aa3b2",
+        color: active ? "#efe1bf" : "#cfc9c0",
     };
 }
 
@@ -150,9 +151,9 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
     }, [enabled, reload]);
 
     if (!enabled) return null;
-    if (!loaded) return <p style={{ color: "#9aa3b2", fontSize: ".8rem" }}>Reading the threads of your path…</p>;
+    if (!loaded) return <p style={{ color: "#cfc9c0", fontSize: ".8rem" }}>Reading the threads of your path…</p>;
     if (!status) {
-        return <p style={{ color: "#9aa3b2", fontSize: ".8rem" }}>The world of Legacies has not awakened yet.</p>;
+        return <p style={{ color: "#cfc9c0", fontSize: ".8rem" }}>The world of Legacies has not awakened yet.</p>;
     }
 
     const def = status.legacy ? defs?.get(status.legacy.legacyId) ?? null : null;
@@ -239,21 +240,21 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 // with a sealed path (final-gate finding) — render the essentials
                 // from status alone until the codex loads.
                 <div className="card" style={{ padding: 14, border: "1px solid rgba(192,132,252,.35)" }}>
-                    <h3 style={{ margin: 0, color: "#c084fc", textTransform: "capitalize" }}>
+                    <h3 style={{ margin: 0, color: "#d0ad6b", textTransform: "capitalize" }}>
                         {status.legacy.legacyId.replace(/-/g, " ")}
                     </h3>
-                    <p style={{ margin: "6px 0 0", fontSize: ".78rem", color: "#9aa3b2" }}>
-                        Stage {STAGE_ROMAN[status.legacy.stage] ?? status.legacy.stage} — <b style={{ color: "#e2e8f0" }}>{STAGE_NAMES[status.legacy.stage]}</b>
-                        {status.legacy.titles.length > 0 && <> · Titles: <b style={{ color: "#e2e8f0" }}>{status.legacy.titles.join(", ")}</b></>}
+                    <p style={{ margin: "6px 0 0", fontSize: ".78rem", color: "#cfc9c0" }}>
+                        Stage {STAGE_ROMAN[status.legacy.stage] ?? status.legacy.stage} — <b style={{ color: "#f4efe4" }}>{STAGE_NAMES[status.legacy.stage]}</b>
+                        {status.legacy.titles.length > 0 && <> · Titles: <b style={{ color: "#f4efe4" }}>{status.legacy.titles.join(", ")}</b></>}
                     </p>
-                    <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#9aa3b2" }}>
+                    <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#cfc9c0" }}>
                         …the full codex entry is still loading.
                     </p>
                 </div>
             ) : status.legacy && def ? (
                 <div className="card" style={{ padding: 0, border: `1px solid ${LEGACY_ACCENT}55`, overflow: "hidden" }}>
                     {/* Hero band — the standing home for the player's permanent identity. */}
-                    <div style={{ padding: 14, background: `linear-gradient(135deg, ${LEGACY_ACCENT}1f, transparent 72%)`, borderBottom: `1px solid ${LEGACY_ACCENT}2b` }}>
+                    <div style={{ padding: 14, background: "var(--sj-surface-high)", borderBottom: `1px solid ${LEGACY_ACCENT}2b` }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                             {status.legacy.stage >= 2 && def.badge && (
                                 // Aura class lives on a wrapper span, not the <img>:
@@ -263,7 +264,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                                     style={{ width: 62, height: 62, borderRadius: 12, display: "inline-block", flexShrink: 0 }}
                                 >
                                     <img
-                                        src={`/badges/legacy-${def.badge}.webp`} alt=""
+                                        src={achievementBadgeSrc("legacy-" + def.badge)} alt=""
                                         style={{ width: "100%", height: "100%", borderRadius: 12, display: "block" }}
                                         onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }}
                                     />
@@ -271,8 +272,8 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             )}
                             <div style={{ minWidth: 0 }}>
                                 <h3 style={{ margin: 0, color: LEGACY_ACCENT, fontSize: "1.18rem", lineHeight: 1.12 }}>{def.name}</h3>
-                                <p style={{ margin: "3px 0 0", fontSize: ".74rem", color: "#cbd5e1" }}>
-                                    Stage {STAGE_ROMAN[status.legacy.stage] ?? status.legacy.stage} — <b style={{ color: "#e2e8f0" }}>{STAGE_NAMES[status.legacy.stage]}</b>
+                                <p style={{ margin: "3px 0 0", fontSize: ".74rem", color: "#e4ddd3" }}>
+                                    Stage {STAGE_ROMAN[status.legacy.stage] ?? status.legacy.stage} — <b style={{ color: "#f4efe4" }}>{STAGE_NAMES[status.legacy.stage]}</b>
                                 </p>
                             </div>
                         </div>
@@ -283,41 +284,41 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                                 return (
                                     <div key={s} style={{ flex: 1, textAlign: "center" }}>
                                         <div style={{ height: 4, borderRadius: 2, background: reached ? LEGACY_ACCENT : "rgba(148,163,184,.18)", boxShadow: reached ? `0 0 6px -1px ${LEGACY_ACCENT}` : "none" }} />
-                                        <span style={{ fontSize: ".58rem", letterSpacing: ".08em", color: reached ? "#c4b5fd" : "#5b6472" }}>{STAGE_ROMAN[s]}</span>
+                                        <span style={{ fontSize: ".58rem", letterSpacing: ".08em", color: reached ? "#e4c587" : "#a99f91" }}>{STAGE_ROMAN[s]}</span>
                                     </div>
                                 );
                             })}
                         </div>
                     </div>
                     <div style={{ padding: 14 }}>
-                    <p style={{ margin: "0 0 6px", fontStyle: "italic", fontSize: ".8rem", color: "#cbd5e1" }}>{def.flavor}</p>
+                    <p style={{ margin: "0 0 6px", fontStyle: "italic", fontSize: ".8rem", color: "#e4ddd3" }}>{def.flavor}</p>
                     {status.legacy.titles.length > 0 && (
                         // Titles as an EARNED ladder (base → Proven → Eternal), the
                         // most recent one filled. Order is grant order (server-appended,
                         // dedup-preserving); we never render un-earned titles, which
                         // would leak the stage ceiling.
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", margin: "0 0 8px" }}>
-                            <span style={{ fontSize: ".64rem", color: "#6b7280", textTransform: "uppercase", letterSpacing: ".07em" }}>Titles earned</span>
+                            <span style={{ fontSize: ".64rem", color: "#a99f91", textTransform: "uppercase", letterSpacing: ".07em" }}>Titles earned</span>
                             {status.legacy.titles.map((t, i) => {
                                 const current = i === status.legacy!.titles.length - 1;
                                 return (
                                     <span key={t} style={current
-                                        ? { padding: "2px 10px", borderRadius: 999, fontSize: ".72rem", fontWeight: 700, color: "#0b1020", background: LEGACY_ACCENT }
-                                        : { padding: "2px 10px", borderRadius: 999, fontSize: ".72rem", color: "#c4b5fd", border: `1px solid ${LEGACY_ACCENT}55` }}>
+                                        ? { padding: "2px 10px", borderRadius: 999, fontSize: ".72rem", fontWeight: 700, color: "#171514", background: LEGACY_ACCENT }
+                                        : { padding: "2px 10px", borderRadius: 999, fontSize: ".72rem", color: "#e4c587", border: `1px solid ${LEGACY_ACCENT}55` }}>
                                         «{t}»
                                     </span>
                                 );
                             })}
                         </div>
                     )}
-                    <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#9aa3b2" }}>
+                    <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#cfc9c0" }}>
                         Your path is sealed forever. Trials may be retried, but a legacy is never exchanged.
                     </p>
                     {eraAgeName(status.legacy.eraBorn) && (
                         // The world era this legacy was taken up in — pins the
                         // accomplishment to the timeline (server-stamped at accept).
-                        <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#c4b5fd" }}>
-                            <GameArtIcon kind="scroll" size={15} /> Taken up in <b style={{ color: "#e2e8f0" }}>{eraAgeName(status.legacy.eraBorn)}</b>.
+                        <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#e4c587" }}>
+                            <GameArtIcon kind="scroll" size={15} /> Taken up in <b style={{ color: "#f4efe4" }}>{eraAgeName(status.legacy.eraBorn)}</b>.
                         </p>
                     )}
                     {(() => {
@@ -329,13 +330,13 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         if (saga.length === 0) return null;
                         return (
                             <div style={{ marginTop: 10, borderTop: `1px solid ${LEGACY_ACCENT}22`, paddingTop: 8 }}>
-                                <div style={{ fontSize: ".64rem", color: "#6b7280", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 4 }}>Your saga</div>
+                                <div style={{ fontSize: ".64rem", color: "#a99f91", textTransform: "uppercase", letterSpacing: ".07em", marginBottom: 4 }}>Your saga</div>
                                 <div style={{ display: "grid", gap: 3 }}>
                                     {saga.map((m) => (
                                         <div key={m.stage} style={{ display: "flex", alignItems: "baseline", gap: 8, fontSize: ".72rem" }}>
-                                            <span style={{ width: 22, color: "#c4b5fd", fontWeight: 700 }}>{STAGE_ROMAN[m.stage]}</span>
-                                            <span style={{ flex: 1, color: "#cbd5e1" }}>{STAGE_NAMES[m.stage]}</span>
-                                            <span style={{ color: "#6b7280", whiteSpace: "nowrap" }} title={new Date(m.ts).toLocaleString()}>
+                                            <span style={{ width: 22, color: "#e4c587", fontWeight: 700 }}>{STAGE_ROMAN[m.stage]}</span>
+                                            <span style={{ flex: 1, color: "#e4ddd3" }}>{STAGE_NAMES[m.stage]}</span>
+                                            <span style={{ color: "#a99f91", whiteSpace: "nowrap" }} title={new Date(m.ts).toLocaleString()}>
                                                 {new Date(m.ts).toLocaleDateString()} · {agoLabel(m.ts, nowTs)}
                                             </span>
                                         </div>
@@ -359,30 +360,30 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             if (artwork) artwork.style.display = "none";
                         };
                         return status.legacy.stage >= LEGACY_SIGNATURE_MIN_STAGE ? (
-                            <div style={{ marginTop: 8, border: `1px solid ${LEGACY_ACCENT}44`, background: `${LEGACY_ACCENT}0f`, borderRadius: 10, padding: 10, display: "flex", gap: 10 }}>
+                            <div style={{ marginTop: 8, border: `1px solid ${LEGACY_ACCENT}44`, background: `${LEGACY_ACCENT}0f`, borderRadius: 0, padding: 10, display: "flex", gap: 10 }}>
                                 {sig.image && <span className="jutsu-signature-art"><img src={sig.image} alt="" onError={hideImg} /></span>}
                                 <div style={{ minWidth: 0 }}>
                                     <div style={{ fontSize: ".58rem", letterSpacing: ".1em", textTransform: "uppercase", color: LEGACY_ACCENT }}>◆ Signature Technique · separate Legacy slot</div>
-                                    <b style={{ fontSize: ".86rem", color: "#e2e8f0" }}>{sig.name}</b>
-                                    <p style={{ margin: "2px 0 0", fontSize: ".67rem", color: "#94a3b8" }}>
+                                    <b style={{ fontSize: ".86rem", color: "#f4efe4" }}>{sig.name}</b>
+                                    <p style={{ margin: "2px 0 0", fontSize: ".67rem", color: "#cfc9c0" }}>
                                         {shape} · {sig.ap} AP · a separate slot outside your regular loadout · mastery {legacySignatureMasteryLevel(status.legacy.stage)}/50 (rises with your stage)
                                     </p>
                                     {effectTags.length > 0 && (
                                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
                                             {effectTags.map((t) => (
-                                                <span key={t.name} style={{ fontSize: ".62rem", padding: "1px 6px", borderRadius: 4, border: `1px solid ${LEGACY_ACCENT}44`, color: "#c4b5fd" }}>{t.name}</span>
+                                                <span key={t.name} style={{ fontSize: ".62rem", padding: "1px 6px", borderRadius: 4, border: `1px solid ${LEGACY_ACCENT}44`, color: "#e4c587" }}>{t.name}</span>
                                             ))}
                                         </div>
                                     )}
                                 </div>
                             </div>
                         ) : (
-                            <div style={{ marginTop: 8, border: "1px dashed rgba(148,163,184,.32)", borderRadius: 10, padding: 10, display: "flex", gap: 10, opacity: 0.75 }}>
+                            <div style={{ marginTop: 8, border: "1px dashed rgba(148,163,184,.32)", borderRadius: 0, padding: 10, display: "flex", gap: 10, opacity: 0.75 }}>
                                 {sig.image && <span className="jutsu-signature-art is-sealed"><img src={sig.image} alt="" onError={hideImg} /></span>}
                                 <div style={{ minWidth: 0 }}>
-                                    <div style={{ fontSize: ".58rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#9aa3b2" }}><GameArtIcon kind="key" size={14} /> Sealed until the {TRIAL_NAMES.awaken}</div>
-                                    <b style={{ fontSize: ".86rem", color: "#cbd5e1" }}>{sig.name}</b>
-                                    <p style={{ margin: "2px 0 0", fontSize: ".67rem", color: "#94a3b8" }}>{shape} · reach Stage II (Awakened) and it becomes available in your separate Legacy slot.</p>
+                                    <div style={{ fontSize: ".58rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#cfc9c0" }}><GameArtIcon kind="key" size={14} /> Sealed until the {TRIAL_NAMES.awaken}</div>
+                                    <b style={{ fontSize: ".86rem", color: "#e4ddd3" }}>{sig.name}</b>
+                                    <p style={{ margin: "2px 0 0", fontSize: ".67rem", color: "#cfc9c0" }}>{shape} · reach Stage II (Awakened) and it becomes available in your separate Legacy slot.</p>
                                 </div>
                             </div>
                         );
@@ -394,7 +395,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         if (!isWanderersEnabled()) return null;
                         const spawn = rollEmissarySpawn(character.name, status.level, status.legacyCategory ?? def.category, currentWandererDayBucket());
                         return spawn ? (
-                            <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#c4b5fd" }}>
+                            <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#e4c587" }}>
                                 <GameArtIcon kind="mission" size={15} /> {spawn.def.name}, keeper of your path, was last seen in <b>{sectorRegionName(spawn.sector)}</b> (sector {spawn.sector}).
                             </p>
                         ) : null;
@@ -407,7 +408,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         const nextStage = status.legacy.stage + 1;
                         const unlocksSig = nextStage === LEGACY_SIGNATURE_MIN_STAGE;
                         return (
-                            <p style={{ margin: "10px 0 0", fontSize: ".72rem", color: "#c4b5fd" }}>
+                            <p style={{ margin: "10px 0 0", fontSize: ".72rem", color: "#e4c587" }}>
                                 ↗ Next: the <b>{TRIAL_NAMES[kind]}</b>. Passing it carries you to <b>Stage {STAGE_ROMAN[nextStage]} · {STAGE_NAMES[nextStage]}</b>{unlocksSig ? ", where your signature technique awakens" : ""}.
                             </p>
                         );
@@ -423,8 +424,8 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 <div className="card" style={{ padding: 14 }}>
                     <h3 style={{ margin: "0 0 6px" }}>Your Path Is Unwritten</h3>
                     {status.minLevelReached ? (
-                        <p style={{ margin: 0, fontSize: ".8rem", color: "#cbd5e1" }}>
-                            You have come far enough for a Legacy. A <b style={{ color: "#c084fc" }}>Wandering Sage</b> watches
+                        <p style={{ margin: 0, fontSize: ".8rem", color: "#e4ddd3" }}>
+                            You have come far enough for a Legacy. A <b style={{ color: "#d0ad6b" }}>Wandering Sage</b> watches
                             shinobi like you. Keep playing, and he will find you on the world map.
                             {status.offer && (() => {
                                 const msLeft = (status.offer.expiresAt ?? 0) - nowTs;
@@ -437,7 +438,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             })()}
                         </p>
                     ) : (
-                        <p style={{ margin: 0, fontSize: ".8rem", color: "#cbd5e1" }}>
+                        <p style={{ margin: 0, fontSize: ".8rem", color: "#e4ddd3" }}>
                             Legacies reveal themselves at level 50. Until then, every battle, mission, and
                             discovery is quietly shaping which paths will open to you.
                         </p>
@@ -448,12 +449,12 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         const log = rumorLog(character.name);
                         return log.length > 0 ? (
                             <details style={{ marginTop: 8 }}>
-                                <summary style={{ cursor: "pointer", fontSize: ".74rem", color: "#c4b5fd" }}>
+                                <summary style={{ cursor: "pointer", fontSize: ".74rem", color: "#e4c587" }}>
                                     Rumors you have heard ({log.length})
                                 </summary>
                                 {log.map((r) => (
-                                    <p key={r.milestone} style={{ margin: "6px 0 0", fontSize: ".73rem", color: "#9aa3b2", fontStyle: "italic" }}>
-                                        <b style={{ color: "#6b7280" }}>Lv {r.milestone}:</b> “{r.text}”
+                                    <p key={r.milestone} style={{ margin: "6px 0 0", fontSize: ".73rem", color: "#cfc9c0", fontStyle: "italic" }}>
+                                        <b style={{ color: "#a99f91" }}>Lv {r.milestone}:</b> “{r.text}”
                                     </p>
                                 ))}
                             </details>
@@ -465,46 +466,46 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
             {/* ── Active trial ────────────────────────────────────────── */}
             {status.trial && (() => {
                 const kind = status.trial.kind;
-                const accent = TRIAL_ACCENTS[kind] ?? "#c084fc";
+                const accent = TRIAL_ACCENTS[kind] ?? "#d0ad6b";
                 const isFinal = kind === "mythic";
                 // The emissary serving this legacy's category is the actual
                 // trial-giver — attribute the charge to them, not the Sage (the
                 // ceremony already does; this closes the one-card-below mismatch).
                 const em = emissaryForCategory(status.legacyCategory ?? def?.category);
                 return (
-                <div className="card" style={{ padding: 14, borderLeft: `3px solid ${accent}`, background: isFinal ? `linear-gradient(135deg, ${LEGACY_ACCENT}14, transparent 70%)` : undefined }}>
+                <div className="card" style={{ padding: 14, borderLeft: `3px solid ${accent}`, background: isFinal ? "var(--sj-surface-high)" : undefined }}>
                     {isFinal && (
                         <div style={{ fontSize: ".6rem", letterSpacing: ".12em", textTransform: "uppercase", color: LEGACY_ACCENT, marginBottom: 2 }}>◆ The last trial the path will ever ask</div>
                     )}
                     <h4 style={{ margin: "0 0 4px", color: accent }}>
                         {TRIAL_NAMES[kind] ?? "Legacy Trial"}
-                        <span style={{ fontSize: ".7rem", color: "#9aa3b2", marginLeft: 8 }}>attempt {status.trial.attempt}</span>
+                        <span style={{ fontSize: ".7rem", color: "#cfc9c0", marginLeft: 8 }}>attempt {status.trial.attempt}</span>
                     </h4>
                     {em && (
                         // The overseer's face + their read of WHICH climb this is
                         // (STAGE_WITNESS keyed on the trial kind, never on rank).
                         <div style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 8px" }}>
-                            <img src={`/portraits/${em.slug}.webp`} alt="" style={{ width: 34, height: 34, borderRadius: "50%", flexShrink: 0, objectFit: "contain", border: `1px solid ${accent}66` }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                            <p style={{ margin: 0, fontSize: ".72rem", color: "#cbd5e1", fontStyle: "italic", lineHeight: 1.4 }}>
-                                “{STAGE_WITNESS[kind] ?? "Walk it where the world can see."}” <span style={{ color: "#6b7280", fontStyle: "normal" }}>— {em.name}</span>
+                            <img src={`/portraits/${em.slug}.webp`} alt="" style={{ width: 34, height: 34, borderRadius: "50%", flexShrink: 0, objectFit: "contain", border: `1px solid color-mix(in srgb, ${accent} 40%, transparent)` }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                            <p style={{ margin: 0, fontSize: ".72rem", color: "#e4ddd3", fontStyle: "italic", lineHeight: 1.4 }}>
+                                “{STAGE_WITNESS[kind] ?? "Walk it where the world can see."}” <span style={{ color: "#a99f91", fontStyle: "normal" }}>— {em.name}</span>
                             </p>
                         </div>
                     )}
                     {status.trialIntro && (
-                        <p style={{ margin: "0 0 10px", fontSize: ".74rem", fontStyle: "italic", color: "#cbd5e1", lineHeight: 1.45 }}>
-                            “{status.trialIntro}” <span style={{ color: "#6b7280" }}>— {em?.name ?? "the Sage"}</span>
+                        <p style={{ margin: "0 0 10px", fontSize: ".74rem", fontStyle: "italic", color: "#e4ddd3", lineHeight: 1.45 }}>
+                            “{status.trialIntro}” <span style={{ color: "#a99f91" }}>— {em?.name ?? "the Sage"}</span>
                         </p>
                     )}
                     {status.trial.objectives.map((o) => (
                         <div key={o.stat} style={{ marginBottom: 8 }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: ".75rem", color: o.done ? "#86efac" : "#cbd5e1" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: ".75rem", color: o.done ? "var(--green-300)" : "#e4ddd3" }}>
                                 <span>{o.done ? "✓ " : ""}{TRIAL_STAT_LABELS[o.stat] ?? o.stat}</span>
                                 <span>{o.progress.toLocaleString()} / {o.delta.toLocaleString()}</span>
                             </div>
                             <div style={{ height: 6, borderRadius: 3, background: "rgba(148,163,184,.15)", overflow: "hidden" }}>
-                                <div style={{ height: "100%", width: `${Math.min(100, (o.progress / Math.max(1, o.delta)) * 100)}%`, background: o.done ? "#4ade80" : accent }} />
+                                <div style={{ height: "100%", width: `${Math.min(100, (o.progress / Math.max(1, o.delta)) * 100)}%`, background: o.done ? "var(--sj-success)" : accent }} />
                             </div>
-                            <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "#94a3b8" }}>{legacyTrialHint(o.stat)}</p>
+                            <p style={{ margin: "4px 0 0", fontSize: ".7rem", color: "#cfc9c0" }}>{legacyTrialHint(o.stat)}</p>
                         </div>
                     ))}
                     {trialNote && <p role="status" aria-live="polite" aria-atomic="true" style={{ fontSize: ".74rem", color: "#e6c477", margin: "0 0 6px" }}>{trialNote}</p>}
@@ -516,7 +517,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             disabled={busy}
                             onClick={() => void handleTrial("reroll")}
                             title={`${em?.name ?? "The Sage"} will set the same trial a different way. Your progress resets. The tasks change, but the trial is just as hard.`}
-                            style={{ width: "100%", marginTop: 6, background: "transparent", borderColor: "#6b7280", color: "#9aa3b2", fontSize: ".78rem" }}
+                            style={{ width: "100%", marginTop: 6, background: "transparent", borderColor: "#a99f91", color: "#cfc9c0", fontSize: ".78rem" }}
                         >
                             Change trial objective (progress resets)
                         </button>
@@ -536,7 +537,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 </button>
             )}
             {status.legacy && status.legacy.stage === 5 && (
-                <p style={{ margin: 0, fontSize: ".78rem", color: "#c084fc", textAlign: "center", fontStyle: "italic" }}>
+                <p style={{ margin: 0, fontSize: ".78rem", color: "#d0ad6b", textAlign: "center", fontStyle: "italic" }}>
                     Stage V, Mythic. Your legacy stands complete in the Hall of Legends.
                 </p>
             )}
@@ -546,19 +547,19 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                 <div className="card" style={{ padding: 14 }}>
                     <h4 style={{ margin: "0 0 6px" }}>Whispers About Your Path</h4>
                     {status.strongest.map((s) => (
-                        <p key={s.category} style={{ margin: "2px 0", fontSize: ".78rem", color: "#cbd5e1", fontStyle: "italic" }}>
+                        <p key={s.category} style={{ margin: "2px 0", fontSize: ".78rem", color: "#e4ddd3", fontStyle: "italic" }}>
                             Your <button
                                 type="button"
                                 onClick={() => { setCodexCategory(s.category); document.getElementById("legacy-codex")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-                                style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "#c084fc", cursor: "pointer", textTransform: "capitalize", textDecoration: "underline dotted" }}
+                                style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "#d0ad6b", cursor: "pointer", textTransform: "capitalize", textDecoration: "underline dotted" }}
                                 title="See these legacies in the Codex"
-                            >{s.category}</button> path is <b style={{ color: "#c084fc" }}>{s.tier}</b>.
+                            >{s.category}</button> path is <b style={{ color: "#d0ad6b" }}>{s.tier}</b>.
                         </p>
                     ))}
                     {status.minLevelReached && (() => {
                         const n = status.eligibleCount;
                         return (
-                            <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#9aa3b2" }}>
+                            <p style={{ margin: "6px 0 0", fontSize: ".72rem", color: "#cfc9c0" }}>
                                 {n === 1 ? "One legacy would answer you today." : `${n} legacies would answer you today.`}
                             </p>
                         );
@@ -570,7 +571,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
             {defs && defs.size > 0 && (
                 <div id="legacy-codex" className="card" style={{ padding: 14 }}>
                     <h4 style={{ margin: "0 0 4px" }}>The Legacy Codex</h4>
-                    <p style={{ margin: "0 0 8px", fontSize: ".72rem", color: "#6b7280" }}>
+                    <p style={{ margin: "0 0 8px", fontSize: ".72rem", color: "#a99f91" }}>
                         Every recorded path is listed here as an equal. None is ranked above
                         another. What opens each one is not written down. It depends on how you play. {defs.size} recorded.
                     </p>
@@ -580,7 +581,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                         onChange={(e) => setCodexQuery(e.target.value)}
                         placeholder="Search legacies…"
                         aria-label="Search the Legacy Codex"
-                        style={{ width: "100%", marginBottom: 10, padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(148,163,184,.28)", background: "rgba(15,23,42,.6)", color: "#e2e8f0", fontSize: ".8rem" }}
+                        style={{ width: "100%", marginBottom: 10, padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(148,163,184,.28)", background: "rgba(15,23,42,.6)", color: "#f4efe4", fontSize: ".8rem" }}
                     />
                     {(() => {
                         // Category facets — a browse convenience along the gameplay
@@ -604,7 +605,7 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                             .filter((d) => !codexCategory || d.category === codexCategory)
                             .filter((d) => !q || `${d.name} ${d.category} ${d.villageAffinity ?? ""} ${d.flavor}`.toLowerCase().includes(q))
                             .sort((a, b) => a.name.localeCompare(b.name));
-                        if (all.length === 0) return <p style={{ fontSize: ".76rem", color: "#6b7280" }}>No legacies match{codexQuery ? ` "${codexQuery}"` : ""}{codexCategory ? ` in ${codexCategory}` : ""}.</p>;
+                        if (all.length === 0) return <p style={{ fontSize: ".76rem", color: "#a99f91" }}>No legacies match{codexQuery ? ` "${codexQuery}"` : ""}{codexCategory ? ` in ${codexCategory}` : ""}.</p>;
                         return (
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 8 }}>
                                 {all.map((d) => {
@@ -616,17 +617,17 @@ export function LegacyPanel({ character, onVersionedCharacter }: {
                                             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
                                                 {d.badge && (
                                                     <img
-                                                        src={`/badges/legacy-${d.badge}.webp`} alt=""
+                                                        src={achievementBadgeSrc("legacy-" + d.badge)} alt=""
                                                         style={{ width: 30, height: 30, borderRadius: 6, flexShrink: 0 }}
                                                         onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
                                                     />
                                                 )}
-                                                <b style={{ fontSize: ".8rem", color: mine ? LEGACY_ACCENT : "#e2e8f0", lineHeight: 1.15 }}>{mine ? "★ " : ""}{d.name}</b>
+                                                <b style={{ fontSize: ".8rem", color: mine ? LEGACY_ACCENT : "#f4efe4", lineHeight: 1.15 }}>{mine ? "★ " : ""}{d.name}</b>
                                             </div>
-                                            <p style={{ margin: "5px 0 0", fontSize: ".7rem", color: "#94a3b8", textTransform: "capitalize" }}>
+                                            <p style={{ margin: "5px 0 0", fontSize: ".7rem", color: "#cfc9c0", textTransform: "capitalize" }}>
                                                 {d.category}{d.villageAffinity ? ` · ${d.villageAffinity}` : ""}
                                             </p>
-                                            <p style={{ margin: "3px 0 0", fontSize: ".72rem", color: "#8b93a1", fontStyle: "italic", lineHeight: 1.3 }}>{d.flavor}</p>
+                                            <p style={{ margin: "3px 0 0", fontSize: ".72rem", color: "#cfc9c0", fontStyle: "italic", lineHeight: 1.3 }}>{d.flavor}</p>
                                         </div>
                                     );
                                 })}

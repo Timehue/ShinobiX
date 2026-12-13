@@ -1,3 +1,4 @@
+import { jutsuArtSrc } from "../lib/jutsu-art";
 /**
  * JutsuDropdownList — filterable/sortable technique browser used by the
  * jutsu training hall, bloodline maker, and admin creator tools. Pure
@@ -166,7 +167,7 @@ export function JutsuDropdownList({
                         <div className="summary-box">{emptyText}</div>
                     ) : sortedJutsus.map((jutsu) => {
                         const selected = selectedJutsu?.id === jutsu.id;
-                        const image = jutsu.image;
+                        const image = jutsuArtSrc(jutsu.id, jutsu.image);
                         const isBloodline = Boolean(bloodlineJutsuNames && hasBloodlineMarker(jutsu, bloodlineJutsuNames));
                         const bloodlineName = bloodlineJutsuNames?.get(jutsu.id) ?? "";
                         const choose = () => {
