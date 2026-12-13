@@ -9,7 +9,7 @@ import { defaultAncientChestVn, defaultPetEncounterVn } from "../data/default-vn
 import { getAllJutsus, liveEquippedJutsuIds } from "../lib/jutsu-loadout";
 import { AdminProfessionImagesPanel } from './admin-panel/AdminProfessionImagesPanel';
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
-import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import type { AdminRole, Biome, JutsuElement, JutsuMethod, JutsuTarget, JutsuType, Rank, Screen } from "../types/core";
 import type { Character, HollowGateEventConfig, PlayerRecord, RewardCurrencyKey, ServerPlayerSummary, VersionedCharacterCommit } from "../types/character";
 import { visiblePoll } from "../lib/poll";
@@ -1724,7 +1724,7 @@ export function AdminPanel({
             : activeAdminPanel === "visualNovels" ? "visualNovel"
                 : "All";
 
-    const allGameJutsus = getAllJutsus(savedBloodlines, creatorJutsus, null);
+    const allGameJutsus = useMemo(() => getAllJutsus(savedBloodlines, creatorJutsus, null), [savedBloodlines, creatorJutsus]);
     // Built-in / story AIs are source-authoritative (see playableAis in App.tsx): a
     // same-id override contributes only its image, so the panel shows the real combat
     // stats from code, not a stale captured snapshot. Mirrors the live battle list.
@@ -1862,7 +1862,7 @@ export function AdminPanel({
             return String(a[eventSort]).localeCompare(String(b[eventSort])) || a.name.localeCompare(b.name);
         });
 
-    const editableMissions = mergeBuiltinMissions(creatorMissions);
+    const editableMissions = useMemo(() => mergeBuiltinMissions(creatorMissions), [creatorMissions]);
     const sortedCreatorMissions = [...editableMissions]
         .filter((mission) => missionRankFilter === "All" || mission.rank === missionRankFilter)
         .sort((a, b) => missionRanks.indexOf(a.rank) - missionRanks.indexOf(b.rank) || a.levelReq - b.levelReq || a.name.localeCompare(b.name));

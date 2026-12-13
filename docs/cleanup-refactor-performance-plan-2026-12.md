@@ -112,6 +112,22 @@ claiming bytes.
 
 Each needs the e2e smoke run for the screen, plus webkit for anything near combat layout.
 
+**Wave 4 outcome (2026-12-12), measured rather than assumed:**
+
+- **The idle World Map is cheap.** A Playwright run on chromium-mobile with the CPU
+  throttled 4× read 600-740 ms of script per idle minute (about 1% of one core) and **no
+  long tasks** (nothing at or above 50 ms) across three runs. The 5s clock tick was
+  already a deliberate cut from 1s. Splitting the 4,900-line component to isolate it is
+  not justified on performance grounds; do it later only as part of the Wave 6 refactor.
+- **Done:** the 15s roaming-boss tick now re-renders the map only when the boss changes
+  sector. The in-sector presence gate reads the clock at render, and the 5s tick already
+  covers it. AdminPanel memoizes `getAllJutsus` and `mergeBuiltinMissions`.
+- **Dropped:**
+  - The 360 ms NPC re-render lives only in the retired `FirstPact.tsx`. The live
+    `FirstPactJourney` paints NPCs on a canvas from a rAF loop that reads refs.
+  - `RestoredRuins` re-renders keyed `<img>`s that React reuses, so a tick costs a tiny
+    list rebuild and no DOM or network work.
+
 ## Wave 5: server load structure (owner sign-off needed)
 
 - **Heartbeat signal read.** Each beat does one mget of about 11 signal keys
