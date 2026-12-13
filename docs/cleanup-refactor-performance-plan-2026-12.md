@@ -67,6 +67,39 @@ the public surface, so do them opportunistically while touching those files.
   QA probes. Proposal: move them to `scripts/archive/` (git history keeps them), or
   delete the ones whose output already shipped.
 
+**Wave 1 and Wave 2 outcome (owner rulings, 2026-12-12):**
+
+- **Anbu vault-raid caches can now be turned in.** The raid dropped War Supply and War
+  Resource Caches whose item text said "Turn in at your Clan Hall / Town Hall", but no
+  screen had the button. `features/hushInfiltration/CacheTurnInButton.tsx` adds it to the
+  Clan Hall territory view (War Supply, 2 caches per clan point) and the Town Hall
+  treasury tab (War Resource, 1 cache per village merit). The existing server action does
+  the exchange and its caps; the reply now also carries the committed character.
+- **The old home-map territory route is retired.** `/api/clan/territory/assign-scrolls`
+  was the only way to capture or repair a home sector, and the 2026-11-21 ruling moved
+  clan land to the Unmapped Coast. Its screen was removed in the Coast commit; the route,
+  its test, its NPC-guard entry and the client call are now gone too. `_assign-core.ts`
+  stays because the Coast and PvP use its terrain constants.
+- **`CLAN_EXCHANGE_WEEKLY_CAP` deleted.** The per-item limits already gate the shop.
+- **The rest of the Wave 1 list was checked and deleted.** Each was a leftover whose job
+  is done elsewhere: the server applies the Pet Tamer bonuses; the retired pet-ranked
+  route stays fail-closed (that warning now sits at the check in `api/pvp/session.ts`);
+  payouts and war battles are guarded by their own receipts and war rows; the Court
+  aftermath helper belongs to the closed Court campaign. The NPC `stop*` and test-reset
+  hooks had no callers.
+- **The retired `FirstPact.tsx` screen is gone**, with its CSS, `firstpactpreview.*`,
+  `FirstPactCrossingPanel.tsx`, `first-pact-interior-render.ts`, the five scripts that
+  drove the preview page, and 18 art files nothing else names. The two source-pin tests
+  keep every check that does not read the deleted screen. `narrative.ts` and
+  `first-pact-interiors.ts` stay: the story corpus tooling still reads them.
+  Follow-up: the live `FirstPactJourney` never sets `data-gamepad-mode`, so controller
+  walking there is not wired the way it was on the old screen.
+- **122 unreferenced scripts deleted, not archived.** About half locate files relative to
+  their own folder and would have broken silently if moved. Scripts committed in the last
+  30 days, `.d.mts` type files, and anything an art-source README or review JSON names as
+  its source were kept. `docs/retired-scripts-2026-12.md` lists them with the restore
+  command.
+
 ## Wave 3: quick performance wins (small, low risk)
 
 | # | Change | Where | Impact |
@@ -128,30 +161,84 @@ Each needs the e2e smoke run for the screen, plus webkit for anything near comba
   - `RestoredRuins` re-renders keyed `<img>`s that React reuses, so a tick costs a tiny
     list rebuild and no DOM or network work.
 
-## Wave 5: server load structure (owner sign-off needed)
+## Wave 5: server load structure (risk notes for owner sign-off)
 
-- **Heartbeat signal read.** Each beat does one mget of about 11 signal keys
-  (`api/player/heartbeat.ts:230-239`). Cadence is 1s in combat, 3s in the field, 15s in a
-  village and 20s with the socket up. Gate the read on the existing write signal
-  (`api/_kv-write-signal.ts`), with a 5-10s safety re-read. Risk: a cross-process write
-  during deploy overlap shows up one safety interval late.
-- **Membership checks read whole saves** at about 25 sites (`game-state.ts:228,459`,
-  `world-state.ts:2234,2497,2692`, `village/*`). Use the projected readers
-  (`mgetProjected`, `village/_membership-reader.ts`).
-- **Prefix scans**: about 80 call sites, two round trips each, and `world:war:*` is scanned
-  from six or more places. Add one `kv.scanValues(prefix)` (the index already exists, so no
-  schema change) and one shared active-wars reader.
-- **Admin content saves read uncached** on shop, raid and Hollow Gate paths
-  (`api/shop/_catalog.ts:84-96` and others). Route them through `_admin-content-records.ts`.
-  ⚠ Owner: shop prices could then be up to 60s stale after an admin edit.
-- **In-process lock queue** in front of `withKvLock` (Railway runs one process), keeping the
-  DB lock for deploy overlap. ⚠ Touches currency-path locking, so it needs a risk note.
-- **PvP session CAS on `stateRevision`** instead of the whole row
-  (`api/pvp/_session-mutation.ts:97`). First confirm every writer bumps `stateRevision`.
-- **Autosave**: fold the gains-window read into the batched read and compute the save
-  length once. ⚠ The gains window is anti-cheat, so it needs a risk note.
-- **Rate limits** without `local: true` cost a DB increment per request. ⚠ This is
-  rate-limit logic, so it needs a risk note.
+Checked against the code on 2026-12-12. Each item says what changes, what could go wrong,
+and what I recommend.
+
+**Owner rulings (2026-12-12):** build items 1-3; fix the sector-war revision writer, then
+switch PvP to the revision compare (item 4); leave the gains window failing open; skip
+items 5-8.
+
+**Do (low risk):**
+
+1. **Membership checks read only the field they need.** About 25 handlers read a whole
+   save to learn `character.village` (sometimes `clan`). `mgetProjected` reads the
+   **same `kv_store` row** in the same query shape, so it cannot be staler than the full
+   read; it only skips decompressing the rest of the save
+   (`api/_storage.ts:996`). Rule: never swap in `player:registry` for this. That index is
+   written after the save and can lag (see "found along the way").
+   *Risk:* a non-object row reads as "no save", which every caller already handles.
+2. **One scan-and-read for prefixes.** `keys()` then `mget()` is two round trips with a
+   gap between them. A key created in the gap is missed. `world:war:*` alone is scanned
+   from 16 places. The `text_pattern_ops` index already exists (`supabase-schema.sql:57`),
+   so a `scanValues(prefix)` that does both in one query needs no schema change, and a
+   shared active-wars reader removes most of the 16. *Risk:* none beyond the code move;
+   it closes the gap rather than opening one.
+3. **Autosave: fewer round trips, one serialization.** A normal autosave does a 3-4 key
+   mget, a village-state get, a gains-window get and set, then the commit. The gains
+   window can join the first mget, and the new save is stringified at least twice per
+   request (size cap, then SQL), which can become once. *Anti-cheat:* unchanged if the
+   window keeps its current rules (60s window, same caps, same 429s).
+
+**Fix first, then decide:**
+
+4. **PvP session compare on `stateRevision`.** Every PvP writer bumps the revision except
+   sector-war terrain registration (`api/village/sector-war.ts:943`). It rewrites the
+   pristine session with a new `biome` and keeps revision 1, so a client already holding
+   revision 1 classes the new row as a conflict. Comparing on the revision alone would
+   make that write invisible. Fix that writer to bump the revision (a real fix on its
+   own), then the switch is safe. *Benefit is modest:* it saves comparing the whole
+   JSON row in SQL.
+
+**Not recommended:**
+
+5. **Heartbeat read gated on the write signal.** The write signal is in-process only
+   (`api/_kv-write-signal.ts:10-12`), and 5 of the 11 keys decide **combat immunity**
+   (battle state, battle lock, PvP pointer, AI fight, pet battle). A missed cross-process
+   write during a deploy would leave immunity wrong for up to the safety interval. The
+   read is one primary-key mget per beat, and the socket already stretches beats to 20s.
+   Not worth the risk.
+6. **Caching admin content on the shop, raid and Hollow Gate paths.** The shop charges
+   whatever price its catalog read says; the client sends no price. With a 60s cache,
+   players could buy at the old price, or buy a deleted item, for up to a minute after an
+   admin edit, and no invalidation reaches other processes. These are purchase-rate
+   paths, not hot loops.
+7. **In-process queue in front of `withKvLock`.** The lock is a 5s DB lease with up to 5
+   polls (about 0.4s fail-closed), re-entrant through AsyncLocalStorage, and almost every
+   call site is fail-closed. A queue would have to skip re-entry, honour the non-waiting
+   cleanup mode and still take the DB lock, and it only helps when the same key is
+   contended. The `lock.contended` and `lock.waitMs` metrics already exist: **read them
+   first.** Build this only if they show real contention.
+8. **More local rate limits.** The hot ones (heartbeat, save attempt, save burst, village
+   state, resource, crisis) are already local. The other ~240 DB-backed limiters
+   survive restarts and deploy overlap, which local ones would not; long windows such as
+   `clan-create` (3 per hour) would reset on every deploy. Leave them.
+
+**Found along the way (existing behaviour, not caused by this plan):**
+
+- **Sector-war terrain registration** keeps the PvP revision (item 4) and also writes
+  with the plain session TTL rather than the active-row TTL the other writers use.
+- **The autosave gains window fails open.** A failed read is treated as a fresh window,
+  so the per-minute caps are off for that save (`api/save/[name].ts:250-259`). The
+  window is also written before the commit, so a save that then fails still counts
+  its gains. Making the read fail closed would 429 saves during a DB hiccup; owner call.
+- **Admin item and jutsu edits are not invalidated.** Their 60s memos have no production
+  reset (`api/_admin-item-catalog.ts`, `api/_admin-jutsu-catalog.ts`); a publish clears
+  only the publishing process's content memo. Edits already show up within a minute.
+- **`player:registry` lags the save.** It is written after the commit; `clan` is not an
+  urgent field, so a clan change can take up to 60s, and a pending write is lost on
+  restart (`api/save/_mutate-player-save.ts:151`, `api/player/_registry-reindex.ts:20-23`).
 
 ## Wave 6: structural refactors (verbatim moves, one PR each)
 

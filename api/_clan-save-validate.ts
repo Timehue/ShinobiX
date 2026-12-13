@@ -497,8 +497,8 @@ export function validateClanSaveWrite(
     // Every treasury movement has its own server endpoint: donations
     // (/api/clan/treasury/donate), leadership gifts of currency AND items
     // (/api/clan/treasury/transfer), upgrades (/api/clan/upgrade/purchase),
-    // War Supply (/api/clan/territory/collect-supply), Territory Scrolls
-    // (/api/clan/territory/assign-scrolls), and the daily clan-war rations pass.
+    // War Supply (/api/clan/territory/collect-supply), Coast contests
+    // (api/coast), and the daily clan-war rations pass.
     // The save blob only ever RE-ASSERTS a treasury the client read, and the
     // Clan Hall saves from a copy loaded when the hall opened, which can be
     // minutes old. So the blob may not move the treasury in EITHER direction. A

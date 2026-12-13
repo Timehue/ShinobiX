@@ -2770,6 +2770,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         };
                     }
                 } else {
+                    // The legacy pet-ranked route is retired and nothing mints its
+                    // proof any more, so this always refuses with 409. That is the
+                    // intended fail-closed state: do not remove this check without
+                    // replacing it, or an unproven ranked start would run as ordinary PvP.
                     const proven = await proveRankedMatchTokenForBattle(
                         p1Norm,
                         p2Norm,

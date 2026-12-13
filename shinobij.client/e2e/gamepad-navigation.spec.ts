@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { playerGaitTilesPerSecond } from "../../shared/sector-gait-rates";
 
 const gamepadSource = fileURLToPath(new URL("../src/lib/gamepad-navigation.ts", import.meta.url));
-const firstPactSource = readFileSync(new URL("../src/screens/FirstPact.tsx", import.meta.url), "utf8");
 const visualNovelSource = readFileSync(new URL("../src/components/CinematicVisualNovelStage.tsx", import.meta.url), "utf8");
 const introCinematicSource = readFileSync(new URL("../src/features/intro-cinematic/IntroCinematic.tsx", import.meta.url), "utf8");
 const petShowdownSource = readFileSync(new URL("../src/components/PetShowdownBattle.tsx", import.meta.url), "utf8");
@@ -350,10 +349,6 @@ test("disconnecting and reconnecting a controller releases held movement and res
         (window as Window & { stopGamepadNavigation?: () => void }).stopGamepadNavigation?.();
     });
     await expect.poll(events).toContainEqual({ code: "KeyA", type: "keyup" });
-});
-
-test("the First Pact world enables the contextual walking controls only after entry", () => {
-    expect(firstPactSource).toMatch(/className="fp-world"[^>]*data-gamepad-mode=\{entered \? "sector" : undefined\}/);
 });
 
 test("cinematic visual-novel stages use controller confirm as their Enter action", async ({ page }) => {

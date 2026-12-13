@@ -610,7 +610,7 @@ type TurnInCredit = { dest: 'clan' | 'village'; points: number; consumed: number
 
 export type TurnInOutcome =
     | { ok: false; error: 'no-save' | TurnInRefusal }
-    | ({ ok: true; saveVersion: number } & TurnInCredit);
+    | ({ ok: true; saveVersion: number; character: Record<string, unknown> } & TurnInCredit);
 
 /**
  * Convert held caches into standing points at the type-locked ratio (docs §8,
@@ -690,5 +690,5 @@ export async function turnInCachesForSave(
         const refusal = TURN_IN_REFUSALS.find((error) => error === result.error);
         return { ok: false, error: refusal ?? 'no-save' };
     }
-    return { ok: true, ...result.value, saveVersion: num(result._saveVersion) };
+    return { ok: true, ...result.value, saveVersion: num(result._saveVersion), character: result.character };
 }

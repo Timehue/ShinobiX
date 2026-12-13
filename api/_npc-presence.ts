@@ -453,8 +453,3 @@ export function startNpcPresence(): void {
     walker = setInterval(() => { runNpcWalkerStep(); }, NPC_WALK_TICK_MS);
     walker.unref?.();
 }
-export function stopNpcPresence(): void {
-    if (timer) clearInterval(timer);
-    if (walker) clearInterval(walker);
-    timer = walker = null;
-}

@@ -50,8 +50,3 @@ export async function loadAdminAiObjects(): Promise<ReadonlyMap<string, AdminAiP
     })();
     return inflight;
 }
-
-export function __resetAdminAiCatalogCache(): void {
-    cache = null;
-    inflight = null;
-}

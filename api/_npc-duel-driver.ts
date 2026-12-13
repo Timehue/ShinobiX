@@ -457,4 +457,3 @@ export function startNpcDuelDriver(): void {
     }, 1000);
     timer.unref?.();
 }
-export function stopNpcDuelDriver(): void { if (timer) clearInterval(timer); timer = null; }

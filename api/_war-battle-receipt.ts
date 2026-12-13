@@ -176,10 +176,6 @@ export function stampEmbeddedWarBattleReplay(
     };
 }
 
-/** How long a spent-battle marker lives. Comfortably longer than the 14-day max
- *  war duration so a battle can never be replayed inside the war that used it. */
-export const WAR_BATTLE_RECEIPT_TTL_SEC = 21 * 24 * 60 * 60;
-
 /** Total village-war HP one battle may ever authorize, across however many writes
  *  the client splits it into.
  *

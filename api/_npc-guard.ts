@@ -94,7 +94,6 @@ export const NPC_BLOCKED_ROUTES: readonly string[] = [
     '/clan/exchange/purchase',
     '/clan/program',
     '/clan/territory/collect-supply',
-    '/clan/territory/assign-scrolls',
     '/clan-boss/party',
     '/clan-boss/assault-start',
     '/clan-boss/assault-settle',

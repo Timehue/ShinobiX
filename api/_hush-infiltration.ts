@@ -31,7 +31,6 @@ export const DAILY_LOSS_CAP_PCT = 50;
 /** Reward-roll weights (must sum to 1). "Both" is the rare jackpot. */
 export const ROLL_BOTH_WEIGHT = 0.10;
 export const ROLL_SUPPLY_WEIGHT = 0.45;
-export const ROLL_WR_WEIGHT = 0.45;
 /** Turn-in ratios (caches : points). War Supply → clan 2:1, War Resource → village 1:1. */
 export const CLAN_CACHES_PER_POINT = 2;
 export const VILLAGE_CACHES_PER_POINT = 1;

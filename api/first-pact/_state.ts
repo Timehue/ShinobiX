@@ -22,9 +22,7 @@ import {
     settleFirstPactWritEncounter,
     settleFirstPactReplay,
     startFirstPactUnbroken,
-    visitFirstPactAftermath,
     type FirstPactReplaySettings,
-    type FirstPactAftermathId,
     type FirstPactMainBeat,
     type FirstPactMainEncounterId,
     type FirstPactProgress,
@@ -218,22 +216,6 @@ export async function enterFirstPactFindingForPlayer(
         return next;
     }, now);
     return { progress, entered };
-}
-
-export async function visitFirstPactAftermathForPlayer(
-    playerName: string,
-    aftermathId: FirstPactAftermathId,
-    now = Date.now(),
-): Promise<{ progress: FirstPactProgress; visited: boolean; replayed: boolean }> {
-    let visited = false;
-    let replayed = false;
-    const progress = await updateChronicle(playerName, (current) => {
-        const result = visitFirstPactAftermath(current, aftermathId, now);
-        visited = result.visited;
-        replayed = result.replayed;
-        return result.progress;
-    }, now);
-    return { progress, visited, replayed };
 }
 
 /**

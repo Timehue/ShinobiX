@@ -5,7 +5,8 @@
  * not the old one". Until then a clan of ten could spend 75 Territory Control
  * Scrolls to capture one sector of the home map (api/clan/territory/). That is
  * closed:
- *   - capturing and reinforcing a home sector is refused (assign-scrolls.ts);
+ *   - capturing and reinforcing a home sector is gone: the scroll route that
+ *     did it (api/clan/territory/assign-scrolls.ts) was retired 2026-12-12;
  *   - the sectors clans already hold there are released by the next lifecycle
  *     sweep (api/_territory-lifecycle-store.ts), reason `coast-only`;
  *   - War Supply, which a held home sector produced, is produced by the sector
@@ -27,12 +28,7 @@
  * the switch exists so the tests that pin how the old rules behaved can still
  * run them.
  */
-import { COAST_MIN_LEVEL } from '../shared/world-maps.js';
-
 let open = false;
-
-/** What a player is told when they try to claim or reinforce a home sector for a clan. */
-export const HOME_CLAN_TERRITORY_CLOSED = `Clans hold land on the Unmapped Coast now. Take a sector there by contest, at level ${COAST_MIN_LEVEL} or higher.`;
 
 export const homeClanTerritoryOpen = (): boolean => open;
 

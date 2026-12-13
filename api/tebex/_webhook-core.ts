@@ -31,8 +31,6 @@ export const TEBEX_WEBHOOK_IPS: readonly string[] = ['18.209.80.3', '54.87.231.2
 
 /** Tebex status ids. 1 is the only one that means "money actually settled". */
 export const TEBEX_STATUS_COMPLETE = 1;
-export const TEBEX_STATUS_REFUND = 2;
-export const TEBEX_STATUS_CHARGEBACK = 3;
 
 /**
  * A hostile or malformed payload should not be able to mint an unbounded

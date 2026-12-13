@@ -85,10 +85,3 @@ const KEPT_MATERIALS: ReadonlySet<string> = new Set(Object.values(QUEST_SITES).f
 export function isKeptQuestMaterial(itemId: unknown): boolean {
     return typeof itemId === 'string' && KEPT_MATERIALS.has(itemId);
 }
-
-/** The equipment slot that holds the tool an activity needs. */
-export const QUEST_SITE_TOOL_SLOT: Readonly<Record<QuestSiteActivity, 'kama' | 'pickaxe' | 'fishingPole'>> = {
-    harvesting: 'kama',
-    mining: 'pickaxe',
-    fishing: 'fishingPole',
-};

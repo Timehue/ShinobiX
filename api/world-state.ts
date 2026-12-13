@@ -2280,9 +2280,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             }
 
                             // HP is combat/economy authority. Raids apply damage
-                            // through their sealed settlement and repairs spend
-                            // treasury scrolls through assign-scrolls. The legacy
-                            // full-row endpoint must never raise or lower it.
+                            // through their sealed settlement. The old scroll repair
+                            // route was retired with the move of clan land to the
+                            // Unmapped Coast. The legacy full-row endpoint must
+                            // never raise or lower it.
                             if (Object.prototype.hasOwnProperty.call(rawTerritory, 'hp')
                                 && incomingTerritory.hp !== prev.hp) {
                                 return res.status(403).json({ error: 'Territory HP can only change through verified raids or Territory Control Scroll repairs.' });
@@ -2345,12 +2346,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         // it holds off clan recaptures for the rebuild cooldown, so
                         // an owner restamping it could lock clans out indefinitely.
                         incomingTerritory.rebuiltAt = prev?.rebuiltAt;
-                        // Clan control progress and clan ownership are purchased
-                        // with treasury scrolls. They are owned exclusively by
-                        // /api/clan/territory/assign-scrolls, which validates clan
-                        // leadership and debits the canonical treasury under the
-                        // same locks. Keeping those fields writable here let any
-                        // clan member capture a sector without spending a scroll.
+                        // Clan control progress and clan ownership are never
+                        // writable here. They were bought with treasury scrolls
+                        // through a clan territory command, retired when clan land
+                        // moved to the Unmapped Coast. Keeping those fields
+                        // writable here let any clan member capture a sector
+                        // without spending a scroll.
                         const previousControlScore = Number(prev?.controlScore ?? 0);
                         if (incomingTerritory.controlScore !== previousControlScore) {
                             return res.status(403).json({ error: 'Clan control can only be changed by assigning Territory Control Scrolls.' });

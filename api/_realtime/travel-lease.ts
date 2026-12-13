@@ -304,7 +304,3 @@ export async function clearTravelLeases(...names: string[]): Promise<void> {
     const keys = [...new Set(names.map(travelLeaseKey).filter((key) => key !== TRAVEL_LEASE_PREFIX))];
     if (keys.length) await kv.del(...keys);
 }
-
-export async function clearTravelLease(name: string): Promise<void> {
-    await clearTravelLeases(name);
-}

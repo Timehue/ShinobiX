@@ -74,9 +74,6 @@ export const SEASON_CURRENT_KEY = 'ranked:season:current';
 export const SEASON_ADMISSIONS_PAUSED_KEY = 'ranked:season:admissions-paused';
 export const SEASON_ARCHIVE_PREFIX = 'ranked:season:archive:';
 export const SEASON_PLAN_PREFIX = 'ranked:season:plan:';
-// Legacy pre-receipt once-marker. Kept exported so old rows/tools remain
-// understandable; new settlements use the in-save receipt below.
-export const SEASON_REWARDED_PREFIX = 'ranked:season:rewarded:';
 export const SEASON_LENGTH_MS = 30 * 24 * 60 * 60 * 1000;
 const ARCHIVE_TTL_SECONDS = 400 * 24 * 60 * 60;
 export const SEASON_SETTLEMENT_RECEIPTS_FIELD = 'rankedSeasonSettlementReceipts';
