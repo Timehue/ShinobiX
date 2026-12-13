@@ -1,19 +1,21 @@
 // Turns in the caches an Anbu vault raid drops. The server owns the exchange
 // (api/village/hush-infiltration.ts, action "turn-in"): it clamps the credit to the
 // clan point caps and consumes only what it credits. Hidden while none are held.
-import { useState } from "react";
+import React from "react";
 import type { Character, VersionedCharacterCommit } from "../../types/character";
 import { countItem } from "../../lib/inventory";
 import { gameToast } from "../../components/GameToast";
 import { INFIL_CACHE_ITEM_IDS, turnInInfilCaches, type InfilCachePool } from "../../lib/hush-infiltration-api";
 
-const COPY: Record<InfilCachePool, { name: string; reward: (points: number) => string }> = {
+const COPY: Record<InfilCachePool, { name: string; minimum: number; reward: (points: number) => string }> = {
     warSupply: {
         name: "War Supply Caches",
+        minimum: 2,
         reward: (points) => `${points.toLocaleString()} clan point${points === 1 ? "" : "s"}`,
     },
     warResources: {
         name: "War Resource Caches",
+        minimum: 1,
         reward: (points) => `${points.toLocaleString()} village merit`,
     },
 };
@@ -30,17 +32,22 @@ export function CacheTurnInButton({ character, cache, onVersionedCharacter, inli
     /** Render just the button, for a hall that already has a button row. */
     inline?: boolean;
 }) {
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = React.useState(false);
     const held = countItem(character, INFIL_CACHE_ITEM_IDS[cache]);
     if (held <= 0) return null;
     const copy = COPY[cache];
+    const minimumLabel = `${copy.minimum} ${copy.name} needed`;
+    const canTurnIn = held >= copy.minimum;
 
     async function turnIn() {
+        if (busy || !canTurnIn) return;
         setBusy(true);
         try {
             const result = await turnInInfilCaches(character.name, cache);
             if (!result.ok) {
-                gameToast(REFUSALS[result.reason] ?? "The caches could not be turned in. Please try again.");
+                const reason = result.reason === "nothing-to-turn-in" && copy.minimum > 1
+                    ? `${minimumLabel} to turn in.` : REFUSALS[result.reason];
+                gameToast(reason ?? "The caches could not be turned in. Please try again.");
                 return;
             }
             if (!onVersionedCharacter(result.character, result._saveVersion)) return;
@@ -54,8 +61,8 @@ export function CacheTurnInButton({ character, cache, onVersionedCharacter, inli
     }
 
     const button = (
-        <button type="button" disabled={busy} onClick={() => void turnIn()}>
-            {busy ? "Turning in…" : `Turn in ${held.toLocaleString()} ${copy.name}`}
+        <button type="button" disabled={busy || !canTurnIn} onClick={() => void turnIn()}>
+            {busy ? "Turning in…" : canTurnIn ? `Turn in ${held.toLocaleString()} ${copy.name}` : `${minimumLabel} (${held.toLocaleString()} held)`}
         </button>
     );
     return inline ? button : <div className="menu">{button}</div>;
