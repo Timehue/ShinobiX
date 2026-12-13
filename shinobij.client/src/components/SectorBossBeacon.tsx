@@ -14,7 +14,10 @@ export function SectorBossBeacon({ target, sheet, name, clan = false, onOpen }: 
         const button = target.current;
         const root = button?.closest(".continuous-world-map");
         if (!button || !root || typeof IntersectionObserver === "undefined") return;
-        const observer = new IntersectionObserver(([entry]) => {
+        const observer = new IntersectionObserver(entries => {
+            // The arrival preview and settled camera can cross the threshold
+            // in one delivery. Only the last position of this button matters.
+            const entry = entries.at(-1);
             if (entry) setViewport(entry.intersectionRatio < .5 ? root : null);
         }, { root, threshold: .5 });
         observer.observe(button);
