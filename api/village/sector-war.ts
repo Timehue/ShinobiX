@@ -115,6 +115,7 @@ import { pvpSessionMayScoreWar, type PvpSession } from '../pvp/session.js';
 import { loadPvpRewardRecoverySnapshot } from '../pvp/_reward-recovery.js';
 import { pvpSessionPublicationTombstoneFor } from '../pvp/_session-publication-tombstone.js';
 import { pvpWorldBattleSector, settlePvpSectorWarContinuation } from '../pvp/_sector-war-continuation.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/sector-war — POST only. The sector-war battle-wiring (Phase 4c).
@@ -176,7 +177,7 @@ async function isSeatedKage(village: string, playerName: string): Promise<boolea
     return (await seatedKage(village)) === playerName;
 }
 async function villageOf(playerName: string): Promise<string> {
-    const save = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+    const save = await readSaveMembership(playerName);
     return String(save?.character?.village ?? '').trim();
 }
 

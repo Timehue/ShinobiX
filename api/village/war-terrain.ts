@@ -20,6 +20,7 @@ import {
     type Terrain,
 } from '../_war-state.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/war-terrain — POST only
@@ -65,7 +66,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const [kageState, elderSeats, save] = await Promise.all([
                 kv.get<{ seatedKage?: string }>(kageKey(village)),
                 readVillageElders(village),
-                kv.get<{ character?: { village?: string } }>(`save:${playerName}`),
+                readSaveMembership(playerName),
             ]);
             if (!identity.admin && save?.character?.village !== village) return res.status(403).json({ error: 'You must belong to this village.' });
             const seatedKage = safeName(kageState?.seatedKage ?? '');

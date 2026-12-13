@@ -23,6 +23,7 @@ import {
 } from './_kage-settle.js';
 import { advanceKageChallengeClock } from './_kage-clock.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/kage-challenge — POST only
@@ -198,7 +199,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const challenge = raw?.challenge;
                 if (!raw || !challenge) return { status: 404, body: { error: 'There is no active Kage challenge.' } };
                 if (!identity.admin && safeName(raw.seatedKage ?? '') !== playerName) return { status: 403, body: { error: 'Only the seated Kage can accept this challenge.' } };
-                const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+                const actor = await readSaveMembership(playerName);
                 if (!identity.admin && actor?.character?.village !== village) return { status: 403, body: { error: 'You must belong to this village.' } };
                 if (battleId) {
                     // Legacy retry may repair an already sealed duel, never turn an
@@ -234,7 +235,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (!state || !challenge || challenge.status !== 'pending' || challenge.kageAcceptedAt === undefined
                     || !challenge.duelInvitation) return { status: 409, body: { error: 'There is no accepted Kage invitation to reopen.' } };
                 if (safeName(challenge.challenger) !== playerName) return { status: 403, body: { error: 'Only the challenger can reopen their invitation.' } };
-                const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+                const actor = await readSaveMembership(playerName);
                 if (actor?.character?.village !== village) return { status: 403, body: { error: 'You must belong to this village.' } };
                 const invitation = { ...challenge.duelInvitation, id: randomUUID(), createdAt: now };
                 if (!await isCurrentKageInvitation({ from: safeName(state.seatedKage ?? ''), to: playerName,

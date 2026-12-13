@@ -14,6 +14,7 @@ import { readKvProjection } from '../_storage-projection.js';
 import { createVillageMembershipReader } from './_membership-reader.js';
 import { ELDER_FOCI, elderFocusForSeats } from '../../shared/village-elders.js';
 import { CONTRIBUTION_POINTS, creditVillageContribution } from './_contribution-points.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -45,7 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ elderAppointees: council.seats, elderTerm: council,
                 elderProgress: elderTermScore(viewer?.elderWinDays, village, council.startedAt, Math.min(Date.now(), council.nextSelectionAt)) });
         }
-        const save = await kv.get<{ character?: Record<string, unknown> }>(`save:${playerName}`);
+        const save = await readSaveMembership(playerName);
         const village = String(save?.character?.village ?? '').trim();
         if (!village) return res.status(404).json({ error: 'Player village not found.' });
         if (action !== 'select' && seatIndex !== 0) return res.status(403).json({ error: 'Only the first Elder is Kage-appointed. The other seats are selected by 30-day PvP and PvE wins.' });
@@ -73,7 +74,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await withKvLock(kageKey, () => withKvLock<{ status: number; body: Record<string, unknown> }>(elderCouncilKey(village), async () => {
             const kage = await kv.get<{ seatedKage?: string }>(kageKey);
             if (!identity.admin && safeName(kage?.seatedKage ?? '') !== playerName) return { status: 403, body: { error: 'Only the seated Kage can appoint or clear elder seats.' } };
-            const actor = await kv.get<{ character?: Record<string, unknown> }>(`save:${playerName}`);
+            const actor = await readSaveMembership(playerName);
             if (String(actor?.character?.village ?? '').trim() !== village) return { status: 409, body: { error: 'Your village changed. Refresh the council.' } };
             const council = await resolveElderCouncil(village);
             const elderAppointees = await validElderSeats(village, council.seats);

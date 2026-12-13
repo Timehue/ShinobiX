@@ -100,6 +100,7 @@ import { pvpWarGroundRewardEligible } from './pvp/_war-ground-reward.js';
 import { raidProgressionReceiptId } from './missions/_raid-progression.js';
 import type { RaidTerritoryDamageResult } from './missions/_raid-territory.js';
 import { recordAudit } from './_audit.js';
+import { readSaveMembership } from './_save-membership.js';
 
 /** The fields an admin territory correction is judged by, for the audit log.
  *  Never the whole record: it can carry a background image. */
@@ -2244,7 +2245,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 let prev: SectorTerritory | null = null;
                 if (!identity.admin) {
                     try {
-                        const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                        const actorSave = await readSaveMembership(identity.name);
                         const actorChar = (actorSave?.character ?? null) as Record<string, unknown> | null;
                         const actorClan = String(actorChar?.clan ?? '').trim();
                         const actorVillage = String(actorChar?.village ?? '').trim();
@@ -2508,7 +2509,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (villages.length !== 2 || !villages[0] || !villages[1] || villages[0] === villages[1]) {
                     return res.status(400).json({ error: 'Name the two warring villages.' });
                 }
-                const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                const actorSave = await readSaveMembership(identity.name);
                 const actorVillage = String((actorSave?.character as Record<string, unknown> | undefined)?.village ?? '').trim();
                 if (!actorVillage || !villages.includes(actorVillage)) {
                     return res.status(403).json({ error: 'Only members of the warring villages can do that.' });
@@ -2703,7 +2704,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     let actorVillage = '';
                     if (!identity.admin) {
                         try {
-                            const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                            const actorSave = await readSaveMembership(identity.name);
                             actorChar = (actorSave?.character ?? null) as Record<string, unknown> | null;
                             actorVillage = String(actorChar?.village ?? '').trim();
                             if (!actorVillage || !war.villages.includes(actorVillage)) {

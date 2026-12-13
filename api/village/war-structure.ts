@@ -23,6 +23,7 @@ import { completeEconomyTx, economyTxKey, failEconomyTx, markEconomyTx, reserveE
 import { inspectStructurePayment, withStructurePayment, STRUCTURE_PAYMENT_RECEIPT_LIMIT } from '../_war-structure-payment.js';
 import { receiptAbsenceProvable } from '../_save-debit-saga.js';
 import { VILLAGE_STRUCTURE_MAX_LEVEL } from '../_war-economy.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/war-structure — POST only
@@ -150,7 +151,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Only the seated Kage (or admin) may upgrade.
         if (!identity.admin) {
             const kageState = await kv.get<{ seatedKage?: string }>(kageKey(village));
-            const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+            const actor = await readSaveMembership(playerName);
             if (actor?.character?.village !== village || safeName(kageState?.seatedKage ?? '') !== playerName) {
                 return res.status(403).json({ error: 'Only the seated Kage can upgrade village structures.' });
             }

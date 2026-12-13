@@ -11,6 +11,7 @@ import { invalidateProcCache } from '../_proc-cache.js';
 import { elderVillageKey } from './_elders.js';
 import { MAX_WILD_SECTOR } from '../../shared/sector-geo.js';
 import { safeLogValue } from '../_safe-log.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 type Order = Record<string, unknown>;
 
@@ -31,7 +32,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!identity) return res.status(401).json({ error: 'Authentication required.' });
         if (!identity.admin && identity.name !== playerName) return res.status(403).json({ error: 'Not your village orders.' });
         if (!identity.admin && !(await enforceRateLimitKv(req, res, 'village-orders', 30, 60_000, playerName))) return;
-        const save = await kv.get<{ character?: { name?: string; village?: string } }>(`save:${playerName}`);
+        const save = await readSaveMembership(playerName);
         const village = save?.character?.village?.trim();
         if (!village) return res.status(404).json({ error: 'Player village not found.' });
         const stateKey = elderVillageKey(village);
