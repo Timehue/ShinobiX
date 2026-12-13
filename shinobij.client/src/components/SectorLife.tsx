@@ -6,7 +6,7 @@ import { useSectorLife } from '../lib/use-sector-life';
 import { setSectorLifePainting,setSectorGroundMarks } from '../lib/sector-life-art';
 import {setSectorServiceRoutine} from '../lib/sector-service-routine';
 import { serverNow } from '../lib/server-clock';
-import { WorldPlayerPosition } from '../lib/world-player-position';
+import { WorldCrossing, WorldPlayerPosition } from '../lib/world-player-position';
 import { SectorWanderer } from './SectorWanderer';
 import { Modal } from './ui/Modal';
 import { SceneCritters } from './SceneCritters';
@@ -29,6 +29,7 @@ export function SectorLife({ sector, player, tile, biome, traces, openReports,on
     commit?: VersionedCharacterCommit;
 }) {
     const worldPosition = useContext(WorldPlayerPosition);
+    const crossing = useContext(WorldCrossing);
     const life = useSectorLife(player, sector);
     const [met, setMet] = useState(() => readMeetings(player));
     const [panel, setPanel] = useState<'event' | 'memory' | LifeActor | null>(null);
@@ -66,7 +67,7 @@ export function SectorLife({ sector, player, tile, biome, traces, openReports,on
         {sector===31&&<span data-painted-name-clearance aria-hidden="true" style={{position:'absolute',left:`${434/1024*100}%`,top:`${718/1024*100}%`,width:`${148/1024*100}%`,height:`${122/1024*100}%`,pointerEvents:'none'}}/>}
         {actors.map(actor => <SectorWanderer key={actor.traveler||actor.id.startsWith('pilgrim:')?`${actor.id}:${actor.motion?.start??0}`:actor.id.startsWith('courier:')?`${actor.id}:${view?.window}`:actor.id} wanderer={actor.wanderer} routine={actor} sector={sector} playerIndex={tile} biome={biome} onEngage={(_wanderer,presentation) => meet(actor,presentation)} />)}
         {event&&marker.tether&&<svg data-work-marker-tether aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',zIndex:7}}><line x1={`${marker.tether.x1}%`} y1={`${marker.tether.y1}%`} x2={`${marker.tether.x2}%`} y2={`${marker.tether.y2}%`} stroke="#eee0b1" strokeWidth="1" opacity=".65"/></svg>}
-        {event && <button type="button" className={`sector-life-point life-${event.phase}`} style={marker.style}
+        {event && <button type="button" inert={crossing} className={`sector-life-point life-${event.phase}`} style={marker.style}
             onClick={() => setPanel('event')} aria-label={event.label} title={event.title}>
             {marker.offscreen
                 ? <span aria-hidden="true" className="sector-life-guide" style={{transform:`rotate(${marker.angle}rad)`}}><span className="sector-life-guide-mark" style={{transform:`rotate(${-marker.angle}rad)`}}>◇</span><span className="sector-life-guide-tip">›</span></span>

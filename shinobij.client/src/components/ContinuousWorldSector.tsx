@@ -9,7 +9,7 @@ import { DayNightSky } from './DayNightSky';
 import { SceneAmbience } from './SceneAmbience';
 import { RegionSplash } from './WorldWalkFeel';
 import './continuous-world.css';
-import { WorldPlayerPosition } from '../lib/world-player-position';
+import { WorldCrossing, WorldPlayerPosition } from '../lib/world-player-position';
 import { SectorNpcLayerHost } from './SectorNpcLayerHost';
 import { ContinuousWorldTiles } from './ContinuousWorldTiles';
 import { ResourceWorld } from './ResourceWorld';
@@ -61,6 +61,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
     const position = useRef<{ sector: number; col: number; row: number } | null>(null);
     // Off the painting, the server's tile is only the nearest painted anchor; don't mark it as underfoot.
     const [onPainting, setOnPainting] = useState(true);
+    const [crossing, setCrossing] = useState(false);
     useLayoutEffect(() => { latest.current = props; localCrops.current = legacy; });
     useLayoutEffect(() => {
         if (!space && !props.suspended && chunk.current) return bindPaintedPlaceLabels(chunk.current, props.sector);
@@ -86,7 +87,8 @@ export function ContinuousWorldSector(props: SectorViewProps) {
             blocked: () => Boolean(latest.current.suspended || latest.current.worldMovementBlocked?.()
                 || document.querySelector('[aria-modal=true],dialog[open]')),
             onAuthority: (sector, tile) => latest.current.onWorldAuthority?.(sector, tile), onStatus: setStatus,
-            onPosition: (sector, col, row) => {
+            onPosition: (sector, col, row, betweenSectors) => {
+                setCrossing(betweenSectors);
                 position.current = { sector, col, row };
                 const layer = foreground.current;
                 const ground = chunk.current;
@@ -148,6 +150,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                 {!props.suspended && props.roadExits && <ContinuousWorldTiles sector={props.sector} playerTile={props.playerTile} onPainting={onPainting} ready={ready} roadExits={props.roadExits} go={go} />}
                 {props.showLivePeers && !props.suspended && <ContinuousWorldPeers space={space} sector={props.sector} selfName={props.playerName} sharedImages={props.sharedImages} sleepers={props.sleeperPeers} />}
                 <SectorNpcLayerHost>
+                <WorldCrossing.Provider value={crossing}>
                 <WorldPlayerPosition.Provider value={position}>{overlayLayer}{props.encounterLayer}
                     {/* Held for `ready`: the road's people and their work points are interactive, so they
                         appear once the world can be walked and tapped, not during the first-frame preview. */}
@@ -155,6 +158,7 @@ export function ContinuousWorldSector(props: SectorViewProps) {
                         traces={props.lifeTraces} openReports={props.onOpenLifeTraces} onTrack={props.onLifeTrack} commit={props.onGatheringCommit} walk={(sector, tile) => engine.current?.go(sector, tile)} />}
                     {!props.suspended && ready && props.gatheringCharacter && props.onGatheringCommit && <SectorBuildings key={props.gatheringCharacter.name} character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} onAtlas={props.onOpenAtlas} paintedRoadPlaces={!space} walk={(sector,tile)=>engine.current?.go(sector,tile)} />}
                 </WorldPlayerPosition.Provider>
+                </WorldCrossing.Provider>
                 </SectorNpcLayerHost>
                 {!props.suspended && props.gatheringCharacter && props.onGatheringCommit && <ResourceWorld character={props.gatheringCharacter} sector={props.sector} tile={props.playerTile} commit={props.onGatheringCommit} walk={(sector, tile) => { engine.current?.go(sector, tile); }} worldBossCrystals={props.worldBossCrystals} onContest={props.onContestResource} />}
             </div>

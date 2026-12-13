@@ -27,8 +27,8 @@ export const eastRingRoad: DistrictPainting = {
         },
         {neighbor: 49, neighborOffset: [-16, 32],
             slices: [
-                {source: land + 'from-49.avif?v=a25d2315', rect: [-18, 5, 29, 9], gutter: 4},
-                {source: land + 'toward-49.avif?v=18083cbc', rect: [-18, 14, 29, 25], gutter: 4},
+                {source: land + 'from-49.avif?v=df9b80c2', rect: [-18, 5, 29, 9], gutter: 4},
+                {source: land + 'toward-49.avif?v=316d5152', rect: [-18, 14, 29, 25], gutter: 4},
             ],
         },
     ],

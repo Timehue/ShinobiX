@@ -43,6 +43,17 @@ test('choosing a coast trail from another trail or site walks directly to the na
     }
 });
 
+test('following the coast trail stays on the painted shoreline around the Saltstair bend', () => {
+    const { byId } = buildWorldNavigation(coastWalkSpace);
+    const road = coastWalkSpace.roads.find(r => r.a.sector === 101 && r.b.sector === 111)!;
+    for (const [a, b] of [[road.a, road.b], [road.b, road.a]] as const) {
+        const route = worldRoute(byId, a.sector + ':' + b.destinationTile, b.sector + ':' + a.destinationTile, true)!;
+        const points = route.map(id => byId.get(id)!);
+        for (const bend of road.points) assert.ok(points.some(p => p.x === bend.x && p.y === bend.y));
+        assert.ok(points.every(p => !p.land));
+    }
+});
+
 test('coast seam uses the saved region, a durable cursor and a coast-only nearby roster', async () => {
     const { applyWorldMovement, nearbyWorldPlayers } = await import('./world-movement-service.js');
     const { onlineStore } = await import('./online-store.js');
