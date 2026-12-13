@@ -15,6 +15,7 @@ import { heldSectorsForVillage } from '../_war-held-sectors.js';
 import { assessVillageTax } from '../_war-tax-apply.js';
 import { villageTaxEcho } from './_village-tax-echo.js';
 import { recordEconomyTxn } from '../_economy.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/claim-daily-agenda  — POST only
@@ -159,7 +160,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         // Membership: the caller's character must belong to this village (admin exempt).
         if (!identity.admin) {
-            const donorRec = await kv.get<Record<string, unknown>>(`save:${playerName}`);
+            const donorRec = await readSaveMembership(playerName);
             const donorChar = (donorRec?.character ?? null) as Record<string, unknown> | null;
             if (!donorChar) return res.status(404).json({ error: 'Your save was not found.' });
             if (String(donorChar.village ?? '').trim() !== village) {

@@ -22,7 +22,6 @@ import { serverNow } from "./server-clock";
 import { sectorWandererHomeTile } from "./wanderer-placement";
 
 export const RIFT_GIVER_PREFIX = "rift-giver-";
-export const RIFT_STRUCTURE_TYPE = "hollowRift";
 /** Sentinel choice traits WorldMap reads (never stored as real story traits). */
 export const RIFT_ACCEPT_MARKER = "__rift-accept";
 export const RIFT_DESCEND_MARKER = "__rift-descend";

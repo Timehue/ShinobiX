@@ -159,9 +159,3 @@ export const STORY_KAGE_TRANSFORMATIONS: Record<StoryKageVillage, BossTransforma
         }],
     },
 };
-
-export function storyKageTransformation(village: string): BossTransformationPlan | undefined {
-    return Object.prototype.hasOwnProperty.call(STORY_KAGE_TRANSFORMATIONS, village)
-        ? STORY_KAGE_TRANSFORMATIONS[village as StoryKageVillage]
-        : undefined;
-}

@@ -1611,6 +1611,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Parse the action first, then authenticate before choosing the per-player
     // quota key. A body-supplied name must never be able to burn someone else's
     // rate-limit budget; authenticated identity keeps NAT'd players separate.
+    // The move lock once taken; the catch below releases it, so a thrown error
+    // frees the battle at once instead of holding it for the lock's 3s TTL.
+    let heldMoveLock: { key: string; token: string } | null = null;
     try {
         const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
         // NOTE: biome and weather* are intentionally NOT read from the body —
@@ -1731,6 +1734,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             // instead of returning the unchanged session as if it applied.
             return res.status(200).json(withRejected(session, 'The battle is busy applying another action. Please try again.'));
         }
+        heldMoveLock = { key: lockKey, token: lockToken };
 
         async function finish(payload: PvpSession) {
             await kv.delIfEqual(lockKey, lockToken).catch(() => undefined);
@@ -3019,6 +3023,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json(persisted);
     } catch (err) {
         console.error('[pvp/move]', err);
+        // Token-checked, so it never removes a lock another request now holds.
+        if (heldMoveLock) await kv.delIfEqual(heldMoveLock.key, heldMoveLock.token).catch(() => undefined);
         return res.status(500).json({ error: 'Internal server error.' });
     }
 }

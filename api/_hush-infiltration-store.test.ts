@@ -373,6 +373,9 @@ describe('turnInCachesForSave', { concurrency: false }, () => {
         assert.equal((await charOf('p1')).villageMerit, 5);
         assert.equal((await stacksOf('p1')).length, 0); // empty stack dropped
         assert.equal((await read('save:p1'))._saveVersion, out.saveVersion, 'the reply echoes the committed version');
+        // The halls' turn-in button adopts this character, so it must be the committed one.
+        assert.equal(out.character.villageMerit, 5);
+        assert.deepEqual(out.character.itemStacks, []);
     });
 
     it('clan: 2:1 into clan points, odd cache left held', async () => {

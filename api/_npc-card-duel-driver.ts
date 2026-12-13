@@ -358,4 +358,3 @@ export function startNpcCardDuelDriver(): void {
     timer = setInterval(() => { void sweepNpcCardDuels().catch(() => undefined); }, 1000);
     timer.unref?.();
 }
-export function stopNpcCardDuelDriver(): void { if (timer) clearInterval(timer); timer = null; }

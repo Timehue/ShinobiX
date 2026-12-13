@@ -23,6 +23,7 @@ import { readActiveBoostEvent } from './_boost-event.js';
 import { DAILY_COMBAT_STAT_CAP, statGainMultiplier } from './_stat-growth.js';
 import { trainingRateTable } from './_training-config.js';
 import { huntAsChance, huntFsChance } from './missions/_mission-catalog.js';
+import { readSaveMembership } from './_save-membership.js';
 
 const LEADERSHIP_IMAGES_KEY = 'game:village-leadership-images';
 const VILLAGE_STATE_PREFIX = 'game:village-state:';
@@ -225,7 +226,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // Actor must be a member of the village they're writing for.
                 if (!identity.admin) {
                     try {
-                        const save = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                        const save = await readSaveMembership(identity.name);
                         const char = (save?.character ?? null) as Record<string, unknown> | null;
                         const myVillage = (char?.village as string | undefined) ?? '';
                         if (myVillage.trim() !== village.trim()) {
@@ -456,7 +457,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 // anonymous caller could clobber any clan's battle slot.
                 if (!identity.admin) {
                     try {
-                        const save = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                        const save = await readSaveMembership(identity.name);
                         const char = (save?.character ?? null) as Record<string, unknown> | null;
                         const myClan = String(char?.clan ?? '').trim();
                         if (!myClan || myClan !== clanName.trim()) {

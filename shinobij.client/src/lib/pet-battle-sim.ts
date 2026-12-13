@@ -13,6 +13,7 @@
 import { buildArenaTiles, isAdjacentToAny, petArchetypeFor, petPairBond, petHighGroundTiles, petPickupTiles, petBushTiles, petShrineSeekGoal, makeArena, type PetBattleActor, type BattleStatus, type PetPairBond, type ArenaTile } from "./pet-tactics";
 import { petMoveset, jutsuToPetMove, petMoveAccuracy } from "./pet-moves";
 import { petAccuracyEnabled } from "./pet-coliseum-flag";
+import { PET_CRIT_MULT } from "./pet-crit";
 import { choosePetAction, choosePartyTarget, type PetAiState } from "./pet-ai";
 import { roleMultiplier, petRoleOf } from "./pet-roles";
 import {
@@ -36,13 +37,6 @@ import {
 } from "../constants/pet-arena";
 import type { Pet, PetJutsu } from "../types/pet";
 import type { PetArenaFrame, PetBattleFighter } from "../types/pet-arena";
-
-/** Horizontal mirror of a grid tile index (left↔right within its row). */
-export function mirrorPetTile(tile: number): number {
-    const row = Math.floor(tile / PET_GRID_COLS);
-    const col = tile % PET_GRID_COLS;
-    return row * PET_GRID_COLS + (PET_GRID_COLS - 1 - col);
-}
 
 /** BFS: returns the next tile to step onto when moving from `from` toward `to`, avoiding obstacles. */
 function bfsNextStep(from: number, to: number, obstacles: ReadonlySet<number>): number {
@@ -598,7 +592,7 @@ function petBasicDamage(attacker: PetBattleFighter, defender: PetBattleFighter) 
 // ── Speed & swing helpers — make all four stats (HP/ATK/DEF/SPD) matter and
 // keep pet battles dramatic. Every roll uses the battle's seeded RNG so synced
 // (ranked) battles stay deterministic. ──────────────────────────────────────
-export const PET_CRIT_MULT = 1.85; // a crit hits for nearly double — big, visible spikes
+export { PET_CRIT_MULT };
 
 // How much raw SPEED converts to crit chance (ownSpeed / this). At base SPD it's
 // a small bump; a Speed-focused build climbs toward the cap. Gives Speed a payoff

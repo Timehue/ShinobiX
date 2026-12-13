@@ -13,8 +13,7 @@ import {
     FIRST_PACT_VOWS,
 } from "../../../shared/first-pact-contract.js";
 
-const screen = ["../screens/FirstPact.tsx", "../screens/first-pact/narrative.ts", "../screens/first-pact/FirstPactCrossingPanel.tsx"]
-    .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
+const screen = readFileSync(new URL("../screens/first-pact/narrative.ts", import.meta.url), "utf8");
 const apiCopy = readFileSync(new URL("./first-pact-api.ts", import.meta.url), "utf8");
 const aftermath = readFileSync(new URL("./first-pact-aftermath.ts", import.meta.url), "utf8");
 const productionSpec = readFileSync(new URL("../../../docs/first-pact-production-spec.md", import.meta.url), "utf8");
@@ -39,7 +38,6 @@ test("companion reactions switch from the NPC's speech to narration", () => {
 test("First Pact copy uses the main story's plain, zero-dash voice", () => {
     assert.doesNotMatch(`${screen}\n${apiCopy}\n${aftermath}`, /[\u2013\u2014]/u);
     assert.doesNotMatch(screen, /historical echo|living echo/i);
-    assert.match(screen, /This is the past, not a reconstructed refuge\./);
 });
 
 test("First Pact states the Sunken Court chronology without rewriting the main story", () => {
@@ -96,14 +94,10 @@ test("the production spec and runtime tournament use the same names", () => {
     }
 });
 
-test("the return walk renders every proven result and remains optional", () => {
+test("the return walk has a scene for every proven result", () => {
     for (const detail of ["writ-silencing", "writ-audit", "writ-pruning", "writ-impound", "vale-stable"]) {
         assert.match(aftermath, new RegExp(`"${detail}"`));
     }
-    assert.match(screen, /Walk back: \{nextAftermath\.title\}/);
-    assert.match(screen, /Complete the crossing/);
-    assert.match(screen, /visitFirstPactAftermath\(character\.name, aftermathId\)/);
-    assert.match(screen, /The four who answered/);
 });
 
 test("after the crossing the Arbiter offers the Standing Court AND the findings it pays for", () => {

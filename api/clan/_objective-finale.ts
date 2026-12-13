@@ -24,7 +24,7 @@ import { claimTowerBattleLeases, releaseTowerBattleLeases, towerBattleLeaseMembe
 import { buildGenericTowerAiCharacter } from '../towers/_generic-party-ai.js';
 import type { TowerSession } from '../towers/_tower-session.js';
 import { projectClanBossContributions } from '../clan-boss/_contribution.js';
-import { CLAN_OBJECTIVES, FINALE_BONUS, type ClanObjectiveId, type ClanObjectiveRun } from '../../shared/clan-objectives.js';
+import { FINALE_BONUS, type ClanObjectiveId, type ClanObjectiveRun } from '../../shared/clan-objectives.js';
 import {
     barTotals, clanObjectiveKey, cleanRun, eligibleRosterSlugs, evictClanObjectiveCache, loadRunPoints, membership, runBarsFull, runPayoutPending,
     storedHallTier, writeClanObjectiveRun,
@@ -447,8 +447,4 @@ export async function resetClanObjectiveRun(clan: string, now = Date.now()): Pro
     }, { failClosed: true });
     evictClanObjectiveCache(clan);
     return result;
-}
-
-export function finaleObjectiveName(objectiveId: ClanObjectiveId): string {
-    return CLAN_OBJECTIVES[objectiveId].finale.name;
 }

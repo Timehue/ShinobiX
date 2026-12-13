@@ -8,6 +8,7 @@ import { emptyPreparationLevels, preparationCost, preparationMaxTier, preparatio
 import type { CampaignWarRow } from './_village-war-campaign.js';
 import { ryoPerWr } from './_war-economy.js';
 import { findWarTreasuryPayment, treasuryBalances, villageTreasuryKey, withWarTreasuryPayment } from './_war-treasury-payment.js';
+import { scanKvValues } from './_storage-scan.js';
 
 export function campaignPreparationInstance(war: CampaignWarRow): string {
     return `village:${war.id}:g${villageWarGeneration(war as unknown as Record<string, unknown>)}`;
@@ -29,8 +30,7 @@ export function sectorPreparationContext(war: SectorWarSession, village: string,
 }
 /** `activeSectors` lets a caller that already listed the sector wars skip a second scan. */
 export async function listWarPreparationContexts(village: string, now = Date.now(), activeSectors?: readonly SectorWarSession[]): Promise<WarPreparationContext[]> {
-    const [keys, sectors] = await Promise.all([kv.keys('world:war:*'), activeSectors ?? listActiveSectorWars(now)]);
-    const wars = keys.length ? await kv.mget<CampaignWarRow[]>(...keys) : [];
+    const [wars, sectors] = await Promise.all([scanKvValues<CampaignWarRow>(kv, 'world:war:*'), activeSectors ?? listActiveSectorWars(now)]);
     return [...wars.flatMap(w => { const c = w ? campaignPreparationContext(w, village, now) : null; return c ? [c] : []; }),
         ...sectors.flatMap(w => { const c = sectorPreparationContext(w, village, now); return c ? [c] : []; })];
 }

@@ -22,7 +22,6 @@ export const NPC_AGGRESSION_PLAYER_DAILY_CAP = 5;
 export const NPC_AGGRESSION_VILLAGE_DAILY_CAP = 10;
 export const NPC_AGGRESSION_DECAY_PER_DAY = 2;
 export const NPC_AGGRESSION_QUIET_MS = 24 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type AggressionBand = 'peaceful' | 'watchful' | 'hostile' | 'war-ready';
 export type NpcAggressionState = {
@@ -143,5 +142,3 @@ export async function decayNpcAggression(now = Date.now()): Promise<NpcAggressio
 export function aggressionView(state: NpcAggressionState) {
     return PLAYER_VILLAGES.map((village) => ({ village, value: state.byVillage[village] ?? 0, band: aggressionBand(state.byVillage[village] ?? 0) }));
 }
-
-export const __testing = { utcDay, DAY_MS };

@@ -30,6 +30,7 @@ import {
     warMercenaryFundingMarkerFromRow,
 } from '../_war-mercenary-hire.js';
 import { mercenaryById } from './_mercenaries.js';
+import { scanKv } from '../_storage-scan.js';
 
 /** What a new Town Hall hire is told now. */
 export const MERCENARY_HIRE_RETIRED_MESSAGE = 'Village-war mercenaries are now hired as AI bands from the War Map.';
@@ -77,9 +78,10 @@ function villageWarEndsAt(war: VillageWar): number | null {
 type VillageWarLookup = { key: string; war: VillageWar; funding: boolean };
 
 async function warForVillage(village: string): Promise<VillageWarLookup | null> {
-    const keys = await kv.keys(`${VILLAGE_WAR_KEY_PREFIX}*`);
-    if (!keys.length) return null;
-    const wars = await kv.mget<VillageWar[]>(...keys);
+    const rows = await scanKv<VillageWar>(kv, `${VILLAGE_WAR_KEY_PREFIX}*`);
+    if (!rows.length) return null;
+    const keys = rows.map((row) => row.key);
+    const wars: Array<VillageWar | null> = rows.map((row) => row.value);
     const now = Date.now();
     let active: VillageWarLookup | null = null;
     for (let index = 0; index < wars.length; index += 1) {

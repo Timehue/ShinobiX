@@ -34,11 +34,6 @@ export const HILL_CHALLENGE_MS = 30 * 60_000;
 /** One scoring step never credits more than this, so a stalled server cannot hand out a burst of points. */
 export const HILL_MAX_STEP_MS = 5_000;
 
-/**
- * The prize: the first harvest of the bonus deposit, the High Sill iron ledge.
- * Owner ruling 2026-12-09: a rich bundle, paid to a player once a day however many matches they win.
- */
-export const HILL_DEPOSIT_NODE = 'coast-resource-high-sill-iron';
 export const HILL_DEPOSIT_ITEMS: ReadonlyArray<{ itemId: string; name: string; count: number }> = [
     { itemId: 'gather-iron-sand', name: 'Iron Sand', count: 12 },
     { itemId: 'gather-binding-fiber', name: 'Binding Fiber', count: 8 },

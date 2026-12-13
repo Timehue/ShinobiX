@@ -39,6 +39,7 @@ import {
 } from '../_merc-context.js';
 import { readVillageElders } from './_elders.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/war-merc — POST only. War Map mercenaries (§17.5 "B"; owner
@@ -92,7 +93,7 @@ async function leadershipOf(village: string, playerName: string, admin: boolean)
     const [kageState, elderSeats, save] = await Promise.all([
         kv.get<{ seatedKage?: string }>(kageKey(village)),
         readVillageElders(village),
-        kv.get<{ character?: { village?: string } }>(`save:${playerName}`),
+        readSaveMembership(playerName),
     ]);
     if (String(save?.character?.village ?? '').trim() !== village) return { member: false, seats: [], role: 'none' };
     const seats: string[] = [];
@@ -104,7 +105,7 @@ async function leadershipOf(village: string, playerName: string, admin: boolean)
 }
 
 async function villageOf(playerName: string): Promise<string> {
-    const save = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+    const save = await readSaveMembership(playerName);
     return String(save?.character?.village ?? '').trim();
 }
 

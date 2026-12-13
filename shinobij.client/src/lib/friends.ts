@@ -81,8 +81,6 @@ function subscribe(kind: ListKind, playerName: string, callback: Listener): () =
 export const subscribeFollowing = (name: string, callback: Listener) => subscribe('following', name, callback);
 export const subscribeFriends = (name: string, callback: Listener) => subscribe('friends', name, callback);
 export const getFollowing = () => lists.following;
-export const isFollowing = (name: string) => lists.following.some(item => eq(item, name));
-export const isFriend = (name: string) => lists.friends.some(item => eq(item, name));
 
 function mutate(kind: ListKind, playerName: string, target: string, method: 'POST' | 'DELETE'): Promise<void> {
     const clean = target.trim();

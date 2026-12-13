@@ -10,6 +10,7 @@ import {
     advanceCampaign, campaignScore, scoreCampaignBattle, rotatingShrineWindows, WAR_MODES,
     VILLAGE_CAMPAIGN_DURATION_MS, SHRINE_WIN_LIMIT, type VillageCampaign,
 } from '../shared/village-war-campaign.js';
+import { scanKvValues } from './_storage-scan.js';
 
 export interface CampaignWarRow {
     id: string; villages: [string, string]; startedAt: number; updatedAt: number;
@@ -88,8 +89,7 @@ export async function mutateCampaignWar<T>(id: string, action: (war: CampaignWar
     }, { failClosed: true });
 }
 export async function villageCampaignStronghold(village: string, sector: number) {
-    const keys = await kv.keys('world:war:*');
-    const wars = keys.length ? await kv.mget<CampaignWarRow[]>(...keys) : [];
+    const wars = await scanKvValues<CampaignWarRow>(kv, 'world:war:*');
     for (const war of wars) {
         if (!war || !war.villages.includes(village) || !campaignWarPlayable(war)) continue;
         const objective = war.campaign!.strongholds.find(o => o.sector === sector);

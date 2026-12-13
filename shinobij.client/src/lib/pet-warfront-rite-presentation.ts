@@ -400,13 +400,3 @@ export function lethalTick(result: DuelResult): number | null {
     return null;
 }
 
-
-/** Every actor alive at `t`, as {team, lane} — what the camera has to frame. */
-export function livingActors(result: DuelResult, t: number): Array<{ team: "player" | "enemy"; lane: number }> {
-    const snaps = result.snapshots;
-    if (!snaps.length) return [];
-    const snap = snaps[Math.max(0, Math.min(snaps.length - 1, Math.floor(t)))];
-    return (snap?.actors ?? [])
-        .filter((actor) => actor.hp > 0)
-        .map((actor) => ({ team: actor.team, lane: actor.slot }));
-}

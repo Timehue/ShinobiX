@@ -9,6 +9,7 @@ import { invalidateProcCache } from '../_proc-cache.js';
 import { purchaseVillageUpgrade } from './_upgrade.js';
 import { recordEconomyTxn } from '../_economy.js';
 import { CONTRIBUTION_POINTS, withContributionPoints } from './_contribution-points.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/upgrade — POST { playerName, key }
@@ -46,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const out = await withKvLock(kageKey, () => withKvLock<{ status: number; body: Record<string, unknown> }>(stateKey, async () => {
             const state = (await kv.get<Record<string, unknown>>(stateKey)) ?? {};
             const kage = await kv.get<{ seatedKage?: string }>(kageKey);
-            const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+            const actor = await readSaveMembership(playerName);
             if (slug(actor?.character?.village) !== slug(character.village)) return { status: 409, body: { error: 'Your village changed. Refresh Town Hall.' } };
             if (!identity.admin && safeName(String(kage?.seatedKage ?? '')) !== playerName) {
                 return { status: 403, body: { error: 'Only the seated Kage can upgrade village structures.' } };

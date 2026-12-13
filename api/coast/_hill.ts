@@ -269,7 +269,6 @@ export async function tickCoastHill(id: string, now = Date.now(), presence: Hill
 // only read when a match may be running, or every 30 seconds otherwise.
 let nextIdleCheckAt = 0;
 function hillTickHint(now: number) { nextIdleCheckAt = Math.min(nextIdleCheckAt, now); }
-export function resetCoastHillTickForTests() { nextIdleCheckAt = 0; }
 
 /** Move every open match forward. Never throws. */
 export async function tickCoastHills(now = Date.now(), presence: HillPresence = livePresence): Promise<void> {

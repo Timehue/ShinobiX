@@ -554,6 +554,6 @@ async function doTurnIn(req: VercelRequest, res: VercelResponse, identity: Ident
     }
     return res.status(200).json({
         ok: true, dest: out.dest, points: out.points, consumed: out.consumed,
-        remaining: out.remaining, _saveVersion: out.saveVersion,
+        remaining: out.remaining, character: out.character, _saveVersion: out.saveVersion,
     });
 }

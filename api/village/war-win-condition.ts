@@ -16,6 +16,7 @@ import {
     type WinCondition,
 } from '../_war-state.js';
 import { villageWarMapEnabled } from '../_release-flags.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 /*
  * /api/village/war-win-condition — POST only
@@ -64,7 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         if (!identity.admin) {
             const kageState = await kv.get<{ seatedKage?: string }>(kageKey(village));
-            const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+            const actor = await readSaveMembership(playerName);
             if (actor?.character?.village !== village || safeName(kageState?.seatedKage ?? '') !== playerName) {
                 return res.status(403).json({ error: 'Only the seated Kage can set sector win-conditions.' });
             }

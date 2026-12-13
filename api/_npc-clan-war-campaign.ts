@@ -619,7 +619,3 @@ export function startNpcClanWarCampaign(): void {
     cardTimer = setInterval(() => { void sweepNpcClanCardDuels().catch(() => undefined); }, 1000);
     cardTimer.unref?.();
 }
-export function stopNpcClanWarCampaign(): void {
-    for (const timer of [mainTimer, shrineTimer, cardTimer]) if (timer) clearInterval(timer);
-    mainTimer = null; shrineTimer = null; cardTimer = null;
-}

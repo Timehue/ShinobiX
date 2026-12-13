@@ -375,28 +375,6 @@ export const WANDERER_QUEST_CATALOG: WandererQuestDef[] = [
     },
 ];
 
-/**
- * The five countries the relic survey asks for, in the order the walkthrough
- * lists them, with the relic each one is known for. This is the ONLY place the
- * game tells a player that relics are biome-locked — without it the chase reads
- * as a pure lottery. Mirrors RELICS_BY_BIOME in api/world/_chest.ts.
- */
-export const RELIC_SURVEY_STEPS: ReadonlyArray<{ biome: string; label: string; relic: string }> = [
-    { biome: "forest",  label: "the deep forest",     relic: "Rootbound Effigy" },
-    { biome: "snow",    label: "the snowfields",      relic: "Rimeglass Lens" },
-    { biome: "volcano", label: "the burning ranges",  relic: "Ashfall Reliquary" },
-    { biome: "shadow",  label: "the dark country",    relic: "Umbral Knot" },
-    { biome: "central", label: "the old middle roads", relic: "Stormglass Pendulum, Gravewatch Fang, Drownstone Compass" },
-];
-
-/** Walkthrough state for the relic survey: which countries are done, which remain. */
-export function relicSurveyWalkthrough(
-    surveyed: readonly string[] | null | undefined,
-): Array<{ biome: string; label: string; relic: string; done: boolean }> {
-    const seen = new Set((surveyed ?? []).filter((b): b is string => typeof b === "string"));
-    return RELIC_SURVEY_STEPS.map((step) => ({ ...step, done: seen.has(step.biome) }));
-}
-
 // Which errand a sage offers, and which objectives a character cannot progress
 // yet, live in shared/wanderer-quest-offer.ts: the server refuses any other
 // quest id (framework I-13), so both sides must run the one pick.

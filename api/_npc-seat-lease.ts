@@ -25,10 +25,7 @@ export type NpcSeatLease = {
 };
 
 const processOwner = `npc-seat:${process.pid}:${Math.random().toString(36).slice(2, 10)}`;
-let ownerForTest: string | null = null;
-/** Tests stand in a second "process" (null restores this one). */
-export function setNpcSeatLeaseOwnerForTest(owner: string | null): void { ownerForTest = owner; }
-function owner(): string { return ownerForTest ?? processOwner; }
+function owner(): string { return processOwner; }
 
 /**
  * Runs `run` holding the lease at `key`, or returns `idle` without running it

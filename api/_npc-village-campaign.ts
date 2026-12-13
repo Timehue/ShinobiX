@@ -186,7 +186,6 @@ export async function npcVillageWarEnemies(now = Date.now()): Promise<Set<string
     enemiesCache = { at: now, enemies };
     return enemies;
 }
-export function resetNpcVillageCampaignCacheForTest(): void { enemiesCache = null; }
 
 type Reply = { status: number; body: Record<string, unknown> };
 /** Calls /api/village/war-campaign in-process as the NPC (its own token: the real route, every check). */
@@ -731,10 +730,4 @@ export function startNpcVillageCampaign(): void {
     shrineTimer.unref?.();
     // The seat that plays a raider's village-war card battles, once a second.
     void cardSeat().then((seat) => seat.startNpcCampaignCardSeat()).catch(() => undefined);
-}
-export function stopNpcVillageCampaign(): void {
-    if (mainTimer) clearInterval(mainTimer);
-    if (shrineTimer) clearInterval(shrineTimer);
-    mainTimer = null; shrineTimer = null;
-    void cardSeat().then((seat) => seat.stopNpcCampaignCardSeat()).catch(() => undefined);
 }

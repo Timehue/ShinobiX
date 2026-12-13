@@ -4231,10 +4231,6 @@
             "line": 37
           },
           {
-            "source": "shinobij.client/src/screens/FirstPact.css",
-            "line": 253
-          },
-          {
             "source": "shinobij.client/src/styles/card-clash-tutorial.css",
             "line": 13
           },
@@ -4927,10 +4923,6 @@
           {
             "source": "shinobij.client/src/components/StoryFieldWork.css",
             "line": 74
-          },
-          {
-            "source": "shinobij.client/src/screens/FirstPact.css",
-            "line": 242
           },
           {
             "source": "shinobij.client/src/screens/PetShowdown.css",

@@ -216,10 +216,6 @@ export async function loadClanContext(playerName: string): Promise<{
     }
 }
 
-export function canActAsClanLeadership(role: string): boolean {
-    return role === 'founder' || role === 'leader' || role === 'officer';
-}
-
 // ─── MVP computation ─────────────────────────────────────────────────
 // Per-clan: most wins, tiebreak by most damage contributed. Returns a
 // `{clan → playerName}` map. Used both at HP-driven war-end and at

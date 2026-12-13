@@ -91,8 +91,3 @@ export function flushWorldMoves(): void {
     // Room broadcasts, not per-socket frames (api/_game-metrics.ts derives frames per move).
     countGameMetric('world.frame', batch.length);
 }
-
-/** Test-only: pending room -> moves, and the live per-move client count. */
-export function __worldMoveBatchStateForTest(): { pending: Map<string, Map<string, WorldMoveFrame>>; legacyClients: number } {
-    return { pending, legacyClients };
-}

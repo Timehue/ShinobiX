@@ -20,7 +20,7 @@
  *
  * Pure: no KV or auth. Safe to import on the client.
  */
-import { COAST_FACTIONS, COAST_FACTION_NAMES, COAST_HIDEOUT_SITES, type CoastFaction } from './coast-factions.js';
+import { COAST_FACTIONS, COAST_HIDEOUT_SITES, type CoastFaction } from './coast-factions.js';
 
 export const TIDE_RUN_CAMP_SECTOR = 117;
 export const TIDE_RUN_SLIP_SECTOR = 111;
@@ -147,10 +147,6 @@ export function tideRunFightSource(week: number, owner: TideSide, step: TideRunS
 export function parseTideRunFightSource(sourceId: unknown): { week: number; owner: TideSide; step: TideRunStep } | null {
     const match = typeof sourceId === 'string' ? /^tide-(\d{1,6}):(flood|ebb):(camp|slip|hideout|freight)$/.exec(sourceId) : null;
     return match ? { week: Number(match[1]), owner: match[2] as TideSide, step: match[3] as TideRunStep } : null;
-}
-
-export function tideSideLabel(week: number, side: TideSide): string {
-    return tideRunSides(week)[side].map((faction) => COAST_FACTION_NAMES[faction]).join(', ');
 }
 
 export type TideRunFight = { sourceId: string; step: TideRunStep; owner: TideSide; sector: number; name: string; detail: string };

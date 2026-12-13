@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { HollowGateActiveEncounter } from './_combat-session.js';
-import {
-    HOLLOW_GATE_DEPTH,
-    canonicalHollowGateDepth as canonicalSharedHollowGateDepth,
-} from '../../shared/hollow-gate-contract.js';
+import { canonicalHollowGateDepth as canonicalSharedHollowGateDepth } from '../../shared/hollow-gate-contract.js';
 import type { HollowGateRewardLedger, HollowGateLedgerItemId } from './_ledger.js';
 import type { HollowGateFloorManifest } from './_floor-manifest.js';
 import type { HollowGateWanderer, HollowGatePendingEncounter } from '../../shared/hollow-gate-wanderers.js';
@@ -54,10 +51,6 @@ export const HG_CLAWBACK_KEYS = [
     'ryo', 'auraDust', 'auraStones', 'boneCharms', 'fateShards', 'honorSeals', 'hollowShards',
 ] as const;
 export type HgCurrencyKey = (typeof HG_CLAWBACK_KEYS)[number];
-
-// Public alias retained for endpoint/tests that name the server-side envelope.
-// The actual contract lives in shared/ so the browser cannot drift from it.
-export const HOLLOW_GATE_SERVER_DEPTH = HOLLOW_GATE_DEPTH;
 
 export function canonicalHollowGateDepth(requested?: unknown): number {
     return canonicalSharedHollowGateDepth(requested);

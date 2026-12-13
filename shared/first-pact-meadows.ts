@@ -83,7 +83,6 @@ const waders = new Set(['White Crane','Reed Heron','Pearl Crane']);
 export const WILD_ARRIVAL_GRACE_MS = 3200;
 export const WILD_RARE_PERCENT = 4;
 export const WILD_SLOTS = 5;
-export const wildRespawnMs = null; // Re-entering the area starts a new visit.
 export function rollRareSlots(rollPercent:()=>number): number[] {
     return Array.from({length:WILD_SLOTS},(_,slot)=>slot).filter(()=>rollPercent()<WILD_RARE_PERCENT);
 }

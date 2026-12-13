@@ -110,3 +110,20 @@ test('the legacy unchecked path still hits the per-minute window', async () => {
     assert.match(String(out.body?.error), /Stat strength gain rate-limited/);
     assert.equal((out.stored?.character.stats as Record<string, number>).strength, 10);
 });
+
+test('the window adds up across saves: two gains under the cap together go over it', async () => {
+    // The window is read in the save's batched read; this proves the second
+    // save still sees what the first one recorded.
+    process.env.STRICT_RAW_SAVE_LEDGER = '0';
+    const name = 'statwindowtwice';
+    await seed(name, { stats: { strength: 10 }, unspentStats: 0 });
+    const first = await postSave(name, { stats: { strength: 1010 }, unspentStats: 0 });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    const nextSaveInMs = first.body?.nextSaveInMs;
+    assert.ok(typeof nextSaveInMs === 'number' && nextSaveInMs > 0 && nextSaveInMs <= 3000);
+    await new Promise((resolve) => setTimeout(resolve, nextSaveInMs + 25));
+    const second = await postSave(name, { stats: { strength: 2010 }, unspentStats: 0 });
+    assert.equal(second.status, 429, JSON.stringify(second.body));
+    assert.match(String(second.body?.error), /Stat strength gain rate-limited/);
+    assert.equal((second.stored?.character.stats as Record<string, number>).strength, 1010);
+});

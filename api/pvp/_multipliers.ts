@@ -224,8 +224,6 @@ export function deriveEquipmentStatBonuses(
  * the towers one additionally requires the counterparty to be a real AI, because
  * tower PvP seats the opposing HUMAN team on side 'enemy'.
  */
-export const PVE_BONUS_FIELDS = ['pveDamagePercent', 'pveDamageTakenPercent'] as const;
-
 export type DerivedPveBonuses = {
     /** % more damage this fighter DEALS, in PvE only. */
     pveDamagePct: number;

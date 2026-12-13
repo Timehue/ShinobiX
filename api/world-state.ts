@@ -100,6 +100,8 @@ import { pvpWarGroundRewardEligible } from './pvp/_war-ground-reward.js';
 import { raidProgressionReceiptId } from './missions/_raid-progression.js';
 import type { RaidTerritoryDamageResult } from './missions/_raid-territory.js';
 import { recordAudit } from './_audit.js';
+import { readSaveMembership } from './_save-membership.js';
+import { scanKvValues } from './_storage-scan.js';
 
 /** The fields an admin territory correction is judged by, for the audit log.
  *  Never the whole record: it can carry a background image. */
@@ -1324,6 +1326,17 @@ async function settleVillageWarSpoils(war: VillageWar, now: number): Promise<boo
     return true;
 }
 
+// Every online client polls the GET below, and inside one 3s frame-cache window
+// each poll sees the same overdue territory or war and queues the same repair
+// behind the same lock. The repairs re-read under their lock and are idempotent,
+// so one in flight per row is enough; later polls skip it instead of piling up.
+const worldStateRepairsInFlight = new Set<string>();
+function repairOnce(key: string, run: () => Promise<unknown>): Promise<unknown> | undefined {
+    if (worldStateRepairsInFlight.has(key)) return undefined;
+    worldStateRepairsInFlight.add(key);
+    return run().finally(() => { worldStateRepairsInFlight.delete(key); });
+}
+
 async function settleVillageWar(war: VillageWar, now: number): Promise<void> {
     if (!warIsMutableGameplayActive(war) || !war.endedAt || !war.winnerVillage) return;
     // Frozen with Cinderhold closed (bringVillageWarCurrent): a war that ended
@@ -1441,10 +1454,8 @@ export async function reconsiderNpcVillagePeace(now = Date.now(), warIds?: reado
 // saw a 200 with an empty map and rendered "no wars / no territory" instead of
 // a transient error. The caller now surfaces a degraded response instead.
 async function getByPrefix<T>(prefix: string) {
-    const keys = await kv.keys(`${prefix}*`);
-    if (!keys.length) return [] as T[];
-    // Use mget to fetch all values in one round-trip instead of N individual gets.
-    const values = await kv.mget<T[]>(...keys);
+    // Keys and values in one query on Postgres (scanKv).
+    const values = await scanKvValues<T>(kv, `${prefix}*`);
     return values.filter(Boolean) as T[];
 }
 
@@ -2076,7 +2087,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             projectedTerritories.push(settled.row as SectorTerritory);
             if (settled.changed) {
                 const territoryKey = `${TERRITORY_KEY_PREFIX}${territory.sector}`;
-                writes.push(withKvLock(territoryKey, async () => {
+                const repair = repairOnce(territoryKey, () => withKvLock(territoryKey, async () => {
                     const fresh = await kv.get<SectorTerritory>(territoryKey);
                     if (!fresh) return;
                     const refreshed = settleExpiredTerritoryBreach(fresh, now);
@@ -2091,6 +2102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         await recordTerritoryBreachLoss(fresh as never, now);
                     }
                 }, { failClosed: true }).catch(() => undefined));
+                if (repair) writes.push(repair);
             }
         }
         territories = projectedTerritories;
@@ -2103,7 +2115,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             currentWars.push(war);
             wars.push(publicVillageWar(war));
             if (changed) {
-                writes.push(
+                const repair = repairOnce(`${VILLAGE_WAR_KEY_PREFIX}${war.id}`, () =>
                     withKvLock(`${VILLAGE_WAR_KEY_PREFIX}${war.id}`, async () => {
                         // Re-read under the lock so we don't clobber a
                         // concurrent raid write that just landed.
@@ -2122,6 +2134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         }
                     }, { failClosed: true }).catch(() => undefined),
                 );
+                if (repair) writes.push(repair);
             }
         }
         // Lazily apply the losing penalty (treasury spoils + W/L standing) to any
@@ -2130,7 +2143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // offline. Runs on the full rows: the settlement is keyed on the war's
         // generation, which the public projection must not be trusted to keep.
         for (const w of currentWars) {
-            if (w.endedAt && w.winnerVillage && !w.settled) void settleVillageWar(w, now);
+            if (w.endedAt && w.winnerVillage && !w.settled) void repairOnce(`settle:${w.id}`, () => settleVillageWar(w, now));
         }
         // Don't block the GET response on the persist — let writes run in
         // background. The response already shows the decayed state.
@@ -2231,7 +2244,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 let prev: SectorTerritory | null = null;
                 if (!identity.admin) {
                     try {
-                        const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                        const actorSave = await readSaveMembership(identity.name);
                         const actorChar = (actorSave?.character ?? null) as Record<string, unknown> | null;
                         const actorClan = String(actorChar?.clan ?? '').trim();
                         const actorVillage = String(actorChar?.village ?? '').trim();
@@ -2267,9 +2280,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                             }
 
                             // HP is combat/economy authority. Raids apply damage
-                            // through their sealed settlement and repairs spend
-                            // treasury scrolls through assign-scrolls. The legacy
-                            // full-row endpoint must never raise or lower it.
+                            // through their sealed settlement. The old scroll repair
+                            // route was retired with the move of clan land to the
+                            // Unmapped Coast. The legacy full-row endpoint must
+                            // never raise or lower it.
                             if (Object.prototype.hasOwnProperty.call(rawTerritory, 'hp')
                                 && incomingTerritory.hp !== prev.hp) {
                                 return res.status(403).json({ error: 'Territory HP can only change through verified raids or Territory Control Scroll repairs.' });
@@ -2332,12 +2346,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                         // it holds off clan recaptures for the rebuild cooldown, so
                         // an owner restamping it could lock clans out indefinitely.
                         incomingTerritory.rebuiltAt = prev?.rebuiltAt;
-                        // Clan control progress and clan ownership are purchased
-                        // with treasury scrolls. They are owned exclusively by
-                        // /api/clan/territory/assign-scrolls, which validates clan
-                        // leadership and debits the canonical treasury under the
-                        // same locks. Keeping those fields writable here let any
-                        // clan member capture a sector without spending a scroll.
+                        // Clan control progress and clan ownership are never
+                        // writable here. They were bought with treasury scrolls
+                        // through a clan territory command, retired when clan land
+                        // moved to the Unmapped Coast. Keeping those fields
+                        // writable here let any clan member capture a sector
+                        // without spending a scroll.
                         const previousControlScore = Number(prev?.controlScore ?? 0);
                         if (incomingTerritory.controlScore !== previousControlScore) {
                             return res.status(403).json({ error: 'Clan control can only be changed by assigning Territory Control Scrolls.' });
@@ -2494,7 +2508,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 if (villages.length !== 2 || !villages[0] || !villages[1] || villages[0] === villages[1]) {
                     return res.status(400).json({ error: 'Name the two warring villages.' });
                 }
-                const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                const actorSave = await readSaveMembership(identity.name);
                 const actorVillage = String((actorSave?.character as Record<string, unknown> | undefined)?.village ?? '').trim();
                 if (!actorVillage || !villages.includes(actorVillage)) {
                     return res.status(403).json({ error: 'Only members of the warring villages can do that.' });
@@ -2689,7 +2703,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                     let actorVillage = '';
                     if (!identity.admin) {
                         try {
-                            const actorSave = await kv.get<Record<string, unknown>>(`save:${identity.name}`);
+                            const actorSave = await readSaveMembership(identity.name);
                             actorChar = (actorSave?.character ?? null) as Record<string, unknown> | null;
                             actorVillage = String(actorChar?.village ?? '').trim();
                             if (!actorVillage || !war.villages.includes(actorVillage)) {

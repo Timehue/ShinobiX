@@ -13,6 +13,7 @@ import { createVillageMembershipReader } from './_membership-reader.js';
 import { viewerVillageOf } from '../_viewer-village.js';
 import { readPublicPlayerIndex } from '../player/_public-index-store.js';
 import { leadershipVillageKey } from '../../shared/village-hush.js';
+import { readSaveMembership } from '../_save-membership.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     cors(res, req);
@@ -35,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const candidates = [...(await readPublicPlayerIndex({ backfill: true, logContext: 'hush-roster' })).entries.values()];
             return res.status(200).json(await readVillageHush(village, undefined, createVillageMembershipReader(kv), candidates));
         }
-        const save = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+        const save = await readSaveMembership(playerName);
         const village = String(save?.character?.village ?? '').trim();
         if (!village) return res.status(404).json({ error: 'Player village not found.' });
         if (!['appoint', 'clear'].includes(body.action) || !Number.isInteger(body.seat) || body.seat < 0 || body.seat > 2) return res.status(400).json({ error: 'Invalid Anbu seat action.' });
@@ -45,7 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const result = await withKvLock(kageKey, () => withKvLock<{ status: number; body: Record<string, unknown> }>(stateKey, async () => {
             const kage = await kv.get<{ seatedKage?: string }>(kageKey);
             if (!identity.admin && safeName(kage?.seatedKage ?? '') !== playerName) return { status: 403, body: { error: 'Only the seated Kage can appoint or clear Anbu seats.' } };
-            const actor = await kv.get<{ character?: { village?: string } }>(`save:${playerName}`);
+            const actor = await readSaveMembership(playerName);
             if (leadershipVillageKey(actor?.character?.village) !== leadershipVillageKey(village)) return { status: 409, body: { error: 'Your village changed. Refresh Town Hall.' } };
             const state = withHushSeatField(await kv.get<Record<string, unknown>>(stateKey)) ?? {};
             const { appointed } = await readVillageHush(village, state);

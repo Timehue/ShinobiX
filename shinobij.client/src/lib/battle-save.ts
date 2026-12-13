@@ -65,11 +65,6 @@ export async function postBattleLock(body: Record<string, unknown>): Promise<{ o
     }
 }
 
-export async function fetchBattleLockStatus(playerName: string): Promise<ClientBattleLock | null> {
-    const data = await postBattleLock({ action: "status", playerName });
-    return data?.lock ?? null;
-}
-
 // Compatibility check for lock kinds that still support a browser snapshot.
 // Server-session hosts recover by run/session id before this branch. Retired
 // Arena, Endless, and Arena-story records return false so App's boot path can

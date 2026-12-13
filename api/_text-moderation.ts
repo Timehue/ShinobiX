@@ -174,6 +174,13 @@ const COLLAPSED_NAME_PROFANITY: ReadonlyArray<string> = NAME_PROFANITY.map(w => 
 const COLLAPSED_NAME_PROFANITY_EXEMPT: ReadonlyArray<string> = NAME_PROFANITY_EXEMPT.map(w => leetCollapse(w));
 const COLLAPSED_BLOCKLIST_NAME_EXEMPT: ReadonlyArray<string> = BLOCKLIST_NAME_EXEMPT.map(w => leetCollapse(w));
 
+// The blocklists are fixed at load, so every pattern built from them is compiled
+// once here instead of once per term on every chat message.
+const wordBoundaryRe = (canonical: string) => new RegExp(`(^|[^a-z0-9])(${canonical})(?=[^a-z0-9]|$)`, 'i');
+const BLOCKLIST_WORD_RES: ReadonlyArray<RegExp> = COLLAPSED_BLOCKLIST.map(wordBoundaryRe);
+const BLOCKLIST_LITERAL_RES: ReadonlyArray<RegExp> = BLOCKLIST.map(original => new RegExp(original, 'gi'));
+const BLOCKLIST_FUZZY_RES: ReadonlyArray<RegExp> = COLLAPSED_BLOCKLIST.map(canonical => new RegExp(canonical.split('').map(c => `${c}+`).join('\\W*'), 'gi'));
+
 /** True when a name, compacted the way isCleanPlayerName compacts it, holds a swear. */
 export function hasNameProfanity(input: unknown): boolean {
     if (typeof input !== 'string') return false;
@@ -232,8 +239,7 @@ export function sanitizeUserText(input: unknown, maxLen: number): string {
     const collapsedNoSpace = leetCollapseStripSpace(text);
     for (let i = 0; i < BLOCKLIST.length; i++) {
         const original = BLOCKLIST[i]!;
-        const canonical = COLLAPSED_BLOCKLIST[i]!;
-        const re = new RegExp(`(^|[^a-z0-9])(${canonical})(?=[^a-z0-9]|$)`, 'i');
+        const re = BLOCKLIST_WORD_RES[i]!;
         const hit = re.test(collapsedWithSpace) || re.test(collapsedNoSpace);
         if (hit) {
             // Mask the original word form in the visible string. If it doesn't
@@ -241,12 +247,11 @@ export function sanitizeUserText(input: unknown, maxLen: number): string {
             // includes the offensive content in some altered form, but the
             // boolean isCleanText path is what callers use to outright reject.
             const mask = '*'.repeat(Math.max(3, original.length));
-            text = text.replace(new RegExp(original, 'gi'), mask);
+            text = text.replace(BLOCKLIST_LITERAL_RES[i]!, mask);
             // Also redact any contiguous letter-run that collapses to the
             // canonical form (catches "whooore" etc. where the original
             // literal regex misses).
-            const fuzzy = new RegExp(canonical.split('').map(c => `${c}+`).join('\\W*'), 'gi');
-            text = text.replace(fuzzy, mask);
+            text = text.replace(BLOCKLIST_FUZZY_RES[i]!, mask);
         }
     }
 
@@ -286,8 +291,9 @@ export function isCleanText(input: unknown): boolean {
         else flushShortRun();
     }
     flushShortRun();
-    for (const canonical of COLLAPSED_BLOCKLIST) {
-        const re = new RegExp(`(^|[^a-z0-9])(${canonical})(?=[^a-z0-9]|$)`, 'i');
+    for (let i = 0; i < COLLAPSED_BLOCKLIST.length; i++) {
+        const canonical = COLLAPSED_BLOCKLIST[i]!;
+        const re = BLOCKLIST_WORD_RES[i]!;
         if (re.test(collapsedWithSpace) || re.test(collapsedNoSpace)) return false;
         const compactTerm = canonical.replace(/[^a-z0-9]/g, '');
         if (compactTerm.length >= 4 && compactCandidates.some((candidate) => candidate.includes(compactTerm))) return false;
@@ -358,6 +364,7 @@ export const RESERVED_TITLE_TERM_HASHES: ReadonlySet<string> = new Set([
 ]);
 
 const COLLAPSED_RESERVED = RESERVED_TITLE_TERMS.map((t) => leetCollapseStripSpace(t));
+const RESERVED_WORD_RES: ReadonlyArray<RegExp> = COLLAPSED_RESERVED.map(wordBoundaryRe);
 
 /** How many neighbouring words a hashed term may be split across ("ab cd ef"). */
 const HASHED_TERM_MAX_PARTS = 4;
@@ -402,8 +409,7 @@ export function hasReservedTitleTerm(input: unknown): boolean {
     if (typeof input !== 'string' || !input.trim()) return false;
     const collapsedWithSpace = leetCollapsePreserveSpace(input);
     const collapsedNoSpace = leetCollapseStripSpace(input);
-    for (const canonical of COLLAPSED_RESERVED) {
-        const re = new RegExp(`(^|[^a-z0-9])(${canonical})(?=[^a-z0-9]|$)`, 'i');
+    for (const re of RESERVED_WORD_RES) {
         if (re.test(collapsedWithSpace) || re.test(collapsedNoSpace)) return true;
     }
     return hasHashedTerm(input, RESERVED_TITLE_TERM_HASHES);

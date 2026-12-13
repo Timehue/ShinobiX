@@ -69,5 +69,3 @@ export function npcAttackRefusal(id: string, attacker: string, now = Date.now())
     const keys = npcPins(id, now);
     return keys.some((key) => key.startsWith('attack:') && key !== `attack:${attacker}`) ? 'Target is already engaged in combat.' : null;
 }
-
-export function resetNpcPinsForTest(): void { pins.clear(); }

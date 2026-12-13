@@ -322,4 +322,3 @@ export function startNpcCampaignCardSeat(): void {
     timer = setInterval(() => { void sweepNpcCampaignCardRuns().catch(() => undefined); }, 1000);
     timer.unref?.();
 }
-export function stopNpcCampaignCardSeat(): void { if (timer) clearInterval(timer); timer = null; }

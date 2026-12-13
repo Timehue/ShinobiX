@@ -23,7 +23,6 @@ const corpora = [
     // The First Pact campaign: quest, vow and NPC dialogue that only its own
     // narrative test reads, and that test checks lore anchors and the dash
     // rule -- never the shinobi-world vocabulary rules below.
-    'shinobij.client/src/screens/FirstPact.tsx',
     'shinobij.client/src/screens/first-pact/narrative.ts',
     'shared/first-pact-contract.ts',
     'shinobij.client/src/lib/first-pact-api.ts',

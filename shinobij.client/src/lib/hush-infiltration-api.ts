@@ -103,7 +103,7 @@ export type InfilReportResponse =
 
 export type InfilTurnInResponse =
     | { ok: false; reason: 'nothing-to-turn-in' | 'cap-reached' }
-    | { ok: true; dest: 'clan' | 'village'; points: number; consumed: number; remaining: number; _saveVersion: number };
+    | { ok: true; dest: 'clan' | 'village'; points: number; consumed: number; remaining: number; character: Character; _saveVersion: number };
 
 const ROUTE = '/api/village/hush-infiltration';
 

@@ -5,8 +5,6 @@ import { clanPointMonthKey, clanPointWeekKey } from '../_clan-points.js';
 import { GEAR_DROP_CHANCE_BP, pickGearDrop } from '../_gear-drops.js';
 import { isStepItemId } from '../../shared/gear-steps.js';
 
-export const CLAN_EXCHANGE_WEEKLY_CAP = 1_000;
-
 // Shelf definitions and hall unlocks are owned by shared/clan-exchange-catalog.
 
 export type ClanExchangePurchases = {

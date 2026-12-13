@@ -1,5 +1,5 @@
 import { GameArtIcon } from "./GameArtIcon";
-import { STARTING_LIFE_POINTS } from "../../../shared/chronicle-duel";
+import { STARTING_LIFE_POINTS } from "../../../shared/chronicle-life-points";
 
 /*
  * Clan War quick-reference manual. Popped open from a "?" button on the

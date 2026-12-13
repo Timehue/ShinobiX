@@ -111,13 +111,6 @@ export function bossHoldRaised(session: SoloPveSession): boolean {
     return !!hold && !hold.broken && !!hold.proof && hold.raised === true;
 }
 
-/** The duel the fight waits on, or null when it waits on nothing. */
-export function raisedBossHoldProof(session: SoloPveSession): { proof: BossHoldProof; runToken: string; name: string } | null {
-    const hold = session.bossHold;
-    if (!bossHoldRaised(session) || !hold?.proof || !hold.runToken) return null;
-    return { proof: hold.proof, runToken: hold.runToken, name: hold.name };
-}
-
 /** True for the tool of the Hold that stands, or of any Hold still to rise. */
 export function isBossHoldBreaker(session: SoloPveSession, itemId: string | undefined): boolean {
     const hold = session.bossHold;

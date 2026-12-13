@@ -965,6 +965,22 @@ const pgKv = {
         return rows.map((r) => r.key);
     },
 
+    /**
+     * Every live row matching `pattern`, keys and values in ONE query: the
+     * `kv_store_key_pattern_idx` (text_pattern_ops) serves the prefix LIKE.
+     * keys() then mget() was two round trips with a gap between them, in which
+     * a new row was missed and a deleted one read back as null. Reads straight
+     * from Postgres, like mgetProjected: it neither reads nor fills the
+     * process read cache.
+     */
+    async scanValues(pattern: string): Promise<Array<{ key: string; value: unknown }>> {
+        const { rows } = await getPgReadDb().query<{ key: string; value: unknown }>(
+            `SELECT key, value FROM public.kv_store WHERE key LIKE $1 AND (expires_at IS NULL OR expires_at > now())`,
+            [_toSqlPattern(pattern)]
+        );
+        return rows.map((r) => ({ key: r.key, value: r.value }));
+    },
+
     async mget<T extends unknown[] = unknown[]>(...keys: string[]): Promise<(T[number] | null)[]> {
         if (!keys.length) return [];
         // Check cache first — only fetch keys not already cached.
@@ -1481,6 +1497,8 @@ export interface KvLike {
     // pass).
     incr(key: string, options?: { ex?: number }): Promise<number>;
     keys(pattern: string): Promise<string[]>;
+    /** Optional, pg only: keys and values of a pattern in one query. Use scanKv() (api/_storage-scan.ts), which falls back to keys + mget. */
+    scanValues?(pattern: string): Promise<Array<{ key: string; value: unknown }>>;
     mget<T extends unknown[] = unknown[]>(...keys: string[]): Promise<(T[number] | null)[]>;
     /** Optional database-side projection for read-only views, never save authority. */
     mgetProjected?(keys: string[], projection: KvProjection): Promise<Array<Record<string, unknown> | null>>;
