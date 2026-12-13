@@ -3,7 +3,6 @@ import { seatedKageOf as seatedKage } from '../_sector-war-garrison-defender.js'
 import { safeLogValue } from '../_safe-log.js';
 import type { VercelRequest, VercelResponse } from '../_vercel.js';
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import { kv } from '../_storage.js';
 import { clanRecordKey, cors, safeName } from '../_utils.js';
 import { authedPlayerOrAdmin } from '../_auth.js';
@@ -79,6 +78,7 @@ import { isSoloPveSessionLapsed } from '../solo-pve/_session.js';
 import { readSoloPveSession, writeSoloPveSession } from '../solo-pve/_store.js';
 import { sealedSectorWeather } from '../_sector-weather-seal.js';
 import { hydrateCharacterFromSave, sealItemCharges } from '../pvp/session.js';
+import { commitPvpSessionMutation } from '../pvp/_session-mutation.js';
 import { loadAdminCombatContent } from '../_admin-content.js';
 import { augmentSaveWithForgedDefs } from '../_forged-item-registry.js';
 import { findTowerBattleStartConflict, towerBattleActiveErrorBody } from '../_tower-battle-guard.js';
@@ -114,7 +114,6 @@ import { announce, postVillageHerald } from '../_announce.js';
 import { pvpSessionMayScoreWar, type PvpSession } from '../pvp/session.js';
 import { loadPvpRewardRecoverySnapshot } from '../pvp/_reward-recovery.js';
 import { pvpSessionPublicationTombstoneFor } from '../pvp/_session-publication-tombstone.js';
-import { SESSION_TTL } from '../combat-core/constants.js';
 import { pvpWorldBattleSector, settlePvpSectorWarContinuation } from '../pvp/_sector-war-continuation.js';
 
 /*
@@ -940,14 +939,12 @@ async function doAttack(req: VercelRequest, res: VercelResponse, identity: Ident
             sector,
         ).terrain;
         if (terrain && fresh.biome !== terrain) {
-            const intended = { ...fresh, biome: terrain };
-            try {
-                if (!(await kv.compareSet(battleKey, fresh, intended, { ex: SESSION_TTL }))) {
-                    return res.status(503).json({ error: 'Battle advanced before terrain registration completed; retry.' });
-                }
-            } catch (error) {
-                const recovered = await kv.get<ReadBattle>(battleKey).catch(() => null);
-                if (!isDeepStrictEqual(recovered, intended)) throw error;
+            // Through the shared PvP commit so the terrain write bumps
+            // stateRevision like every other session writer: a client already
+            // holding revision 1 must see this row as newer, not as a conflict.
+            const committed = await commitPvpSessionMutation(kv, battleKey, fresh, { ...fresh, biome: terrain });
+            if (committed.status !== 'committed') {
+                return res.status(503).json({ error: 'Battle advanced before terrain registration completed; retry.' });
             }
         }
 

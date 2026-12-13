@@ -5,6 +5,7 @@ import { _makeMemoryKv, type KvLike } from '../_storage.js';
 import { PVP_LAPSED_RETENTION_SECONDS, PVP_TERMINAL_REPLAY_TTL } from '../combat-core/constants.js';
 import { makePlayerRankedAdmission, type PlayerRankedAdmission } from '../pet/_ranked-preparation.js';
 import {
+    PVP_SESSION_MATCH_FIELDS,
     boundExactPvpSession,
     commitPvpSessionMutation,
     fencePlayerRankedSessionForClose,
@@ -53,10 +54,10 @@ describe('exact PvP session mutation authority', () => {
             const expected = session(v2Ranked({ stateRevision: 6 }));
             const desired = session(v2Ranked({ status: 'done', winner: 'p1', stateRevision: 400 }));
             let row: PvpSession | null = expected;
-            const options: Array<{ ex?: number } | undefined> = [];
+            const options: Array<{ ex?: number; matchFields?: readonly string[] } | undefined> = [];
             const store = {
                 async get<T>() { return structuredClone(row) as T | null; },
-                async compareSet(_key: string, before: unknown, next: unknown, option?: { ex?: number }) {
+                async compareSet(_key: string, before: unknown, next: unknown, option?: { ex?: number; matchFields?: readonly string[] }) {
                     options.push(option);
                     if (!isDeepStrictEqual(row, before)) return false;
                     row = structuredClone(next) as PvpSession;
@@ -73,7 +74,8 @@ describe('exact PvP session mutation authority', () => {
             assert.deepEqual(row?.recentMoveTokens, ['move-1']);
             assert.equal(row?.stateRevision, 7,
                 'the exact expected row, never a caller-prepared desired revision, owns the successor');
-            assert.deepEqual(options, [undefined], 'terminal CAS must not carry the ordinary 15m TTL');
+            assert.deepEqual(options, [{ matchFields: PVP_SESSION_MATCH_FIELDS }],
+                'terminal CAS must not carry the ordinary 15m TTL; it matches on the revision');
         });
     }
 
@@ -281,5 +283,51 @@ describe('exact PvP session mutation authority', () => {
         );
         assert.equal(result.status, 'fenced');
         assert.equal(await store.set(`pvp:${BATTLE}`, active, { nx: true, ex: 900 }), null);
+    });
+});
+
+describe('PvP session revision compare', () => {
+    const KEY = `pvp:${BATTLE}`;
+
+    it('commits on the revision and loses to a writer that already advanced it', async () => {
+        const store = _makeMemoryKv();
+        const first = session({ stateRevision: 1 });
+        await store.set(KEY, first);
+        const winner = await commitPvpSessionMutation(store, KEY, first, session({ stateRevision: 1, round: 2 }));
+        assert.equal(winner.status, 'committed');
+        assert.equal((await store.get<PvpSession>(KEY))?.stateRevision, 2);
+        // A stale writer still holding revision 1 must not overwrite revision 2.
+        const stale = await commitPvpSessionMutation(store, KEY, first, session({ stateRevision: 1, round: 9 }));
+        assert.equal(stale.status, 'conflict');
+        assert.equal((await store.get<PvpSession>(KEY))?.round, 2);
+    });
+
+    it('never overwrites a tombstone, which carries no revision', async () => {
+        const store = _makeMemoryKv();
+        const active = session({ stateRevision: 3 });
+        const tombstone = { version: 'pvp-session-publication-tombstone-v1', battleId: BATTLE, creator: 'alice', p1: 'alice', p2: 'bob', createRequestFingerprint: 'f', rolledBackAt: NOW };
+        await store.set(KEY, tombstone);
+        const result = await commitPvpSessionMutation(store, KEY, active, session({ stateRevision: 3, round: 2 }));
+        assert.equal(result.status, 'conflict');
+        assert.deepEqual(await store.get(KEY), tombstone);
+    });
+
+    it('does not match a recreated battle that reuses the id and revision', async () => {
+        const store = _makeMemoryKv();
+        const old = session({ stateRevision: 1 });
+        const recreated = session({ stateRevision: 1, createdAt: NOW + 60_000 });
+        await store.set(KEY, recreated);
+        const result = await commitPvpSessionMutation(store, KEY, old, session({ stateRevision: 1, round: 2 }));
+        assert.equal(result.status, 'conflict');
+        assert.deepEqual(await store.get(KEY), recreated);
+    });
+
+    it('matches a row without a revision on the whole document, as before', async () => {
+        const store = _makeMemoryKv();
+        const legacy = session();
+        await store.set(KEY, { ...legacy, round: 4 });
+        const result = await commitPvpSessionMutation(store, KEY, legacy, session({ round: 2 }));
+        assert.equal(result.status, 'conflict', 'a changed legacy row must not be overwritten');
+        assert.equal((await store.get<PvpSession>(KEY))?.round, 4);
     });
 });

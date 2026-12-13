@@ -232,6 +232,21 @@ describe('war event: battle registration is bound to the battle\'s own sector', 
         const registration = await continuation.ensurePvpSectorWarRegistration(battle);
         assert.equal(registration.registered, true);
     });
+
+    it('sealing the contest terrain bumps the battle revision', async () => {
+        // A client holding revision 1 must see the terrain-sealed row as newer,
+        // not as a same-revision conflict, and the revision compare must see it.
+        await contest({ terrain: 'volcano' } as Partial<Session>);
+        const battle = { ...liveBattle({ createdAt: Date.now() - 1000 }), stateRevision: 1 } as PvpSession;
+        await kv.set(`pvp:${battle.battleId}`, battle);
+
+        const out = await asAdmin(sectorWar, { action: 'attack', playerName: RAIDER, sector: SECTOR, battleId: battle.battleId });
+        assert.equal(out.statusCode, 200);
+        assert.equal(out.body?.registered, true);
+        const sealed = await kv.get<PvpSession>(`pvp:${battle.battleId}`);
+        assert.equal(sealed?.biome, 'volcano');
+        assert.equal(sealed?.stateRevision, 2);
+    });
 });
 
 // ── scoring, replay, draw ────────────────────────────────────────────────────

@@ -59,6 +59,28 @@ function persistedSession(expected: PvpSession, desired: PvpSession, moveToken?:
     return JSON.parse(JSON.stringify(candidate)) as PvpSession;
 }
 
+/**
+ * The compare-and-set step matches the session's revision instead of the whole
+ * row, so Postgres compares three small fields rather than the full session
+ * JSON. Every writer that changes session content bumps `stateRevision`
+ * (through this module, or explicitly in seatVerifiedPlayerRankedSession);
+ * same-value TTL rebinds and tombstones do not, and a tombstone carries no
+ * revision, so it still fails the match. `battleId` and `createdAt` rule out a
+ * deleted-and-recreated row reusing revision 1 under the same key. A stored
+ * row without a positive revision (written before revisions existed) is
+ * matched on the whole document, exactly as before.
+ */
+export const PVP_SESSION_MATCH_FIELDS = ['stateRevision', 'battleId', 'createdAt'] as const;
+
+function pvpSessionCasMatch(expected: PvpSession): { matchFields: readonly string[] } | undefined {
+    const revision = Number(expected.stateRevision);
+    return Number.isSafeInteger(revision) && revision > 0
+        && typeof expected.battleId === 'string' && expected.battleId.length > 0
+        && Number.isFinite(Number(expected.createdAt))
+        ? { matchFields: PVP_SESSION_MATCH_FIELDS }
+        : undefined;
+}
+
 function isDurablePlayerRankedTerminal(session: PvpSession): boolean {
     return session.status === 'done' && isPlayerRankedV2Session(session);
 }
@@ -90,7 +112,10 @@ export async function commitPvpSessionMutation(
         ? Math.max(requestedTtl, PVP_TERMINAL_REPLAY_TTL)
         : requestedTtl + PVP_LAPSED_RETENTION_SECONDS;
     const durableTerminal = isDurablePlayerRankedTerminal(next);
-    const casOptions = durableTerminal ? undefined : { ex: ttlSeconds };
+    const match = pvpSessionCasMatch(expected);
+    const casOptions = durableTerminal
+        ? match
+        : { ex: ttlSeconds, ...(match ?? {}) };
 
     let acknowledged = false;
     try {
