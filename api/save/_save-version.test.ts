@@ -81,7 +81,10 @@ describe('matchesStoredSaveVersion', () => {
         const sanitize = handler.indexOf('safeIncoming = sanitizeCharacterSave(', conflictGuard);
         // The call itself, not the import: it runs detached from the save lock.
         const titleAudit = handler.indexOf('appendCustomTitleLog(identityName, inTitle)', conflictGuard);
-        const gainWindow = handler.indexOf('await readGainsWindow(', conflictGuard);
+        // The window is read in the batched read above the guard (a read spends
+        // nothing); the budget is spent by the accounting and its write.
+        const gainWindow = handler.indexOf('const win = storedGainsWindow ?? freshWindow();', conflictGuard);
+        const gainWindowWrite = handler.indexOf('await writeGainsWindow(', conflictGuard);
         const successfulSaveRateLimit = handler.indexOf("'save-burst'", conflictGuard);
 
         assert.ok(conflictGuard >= 0, 'live route must contain the exact-version conflict guard');
@@ -89,6 +92,7 @@ describe('matchesStoredSaveVersion', () => {
         assert.ok(sanitize > conflictGuard, 'stale payloads must be rejected before sanitization');
         assert.ok(titleAudit > conflictGuard, 'stale payloads must not enqueue title audit records');
         assert.ok(gainWindow > conflictGuard, 'stale payloads must not consume gain-window budget');
+        assert.ok(gainWindowWrite > gainWindow, 'the gain window is written only after its accounting');
     });
 });
 

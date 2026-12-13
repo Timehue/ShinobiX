@@ -247,20 +247,13 @@ const MAX_CURRENCY_PER_MINUTE: Record<string, number> = {
 
 type GainsWindow = { startedAt: number; ryo: number; stat: Record<string, number>; xp: number; currency: Record<string, number> };
 
-async function readGainsWindow(name: string): Promise<GainsWindow | null> {
-    try {
-        return await kv.get<GainsWindow>(`ratelimit:save:${name}:gains`);
-    } catch (e) {
-        // best-effort — but log: a silent read failure resets the anti-farm
-        // window to "fresh", quietly weakening the per-minute gain caps.
-        console.error('[save gains-window] read failed for', safeLogValue(name), safeLogValue(e));
-        return null;
-    }
+function gainsWindowKey(name: string): string {
+    return `ratelimit:save:${name}:gains`;
 }
 
 async function writeGainsWindow(name: string, w: GainsWindow): Promise<void> {
     try {
-        await kv.set(`ratelimit:save:${name}:gains`, w, { ex: Math.ceil(GAIN_WINDOW_MS / 1000) * 2 });
+        await kv.set(gainsWindowKey(name), w, { ex: Math.ceil(GAIN_WINDOW_MS / 1000) * 2 });
     } catch (e) {
         // best-effort — but log: dropping the window write degrades the anti-farm
         // limiter invisibly.
@@ -1078,15 +1071,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 try {
                     await withKvLock(`save:${name.toLowerCase()}`, async () => {
                     const deletionFenceKey = playerSaveDeletionFenceKey(name, isClanSave);
-                    // One batched read, not four: autosave is the largest share of
-                    // database time, and four parallel gets held four pool
-                    // connections for the same point lookups.
-                    const [pendingSignal, adminLock, existing, deletionFence = null] = await kv.mget(
+                    // One batched read, not five: autosave is the largest share of
+                    // database time, and parallel gets held a pool connection each
+                    // for the same point lookups. The gain window rides along: it
+                    // is only ever read and written here, under this save lock.
+                    const gainsKey = identityName && !isClanSave ? gainsWindowKey(identityName) : null;
+                    const batch = await kv.mget(
                         resetSignalKey,
                         adminLockKey,
                         key,
                         ...(deletionFenceKey ? [deletionFenceKey] : []),
+                        ...(gainsKey ? [gainsKey] : []),
                     );
+                    const [pendingSignal, adminLock, existing] = batch;
+                    const deletionFence = deletionFenceKey ? batch[3] ?? null : null;
+                    const storedGainsWindow = gainsKey ? (batch[batch.length - 1] ?? null) as GainsWindow | null : null;
                     // Reset signal / admin edit in flight — drop the write so it
                     // can't overwrite the admin's changes. Say so explicitly:
                     // a bare 200 read as "saved" to the client, which then cleared
@@ -1319,7 +1318,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                                 if (d > 0) currencyDelta[k] = d;
                             }
 
-                            const win = (await readGainsWindow(identityName)) ?? freshWindow();
+                            const win = storedGainsWindow ?? freshWindow();
                             const ageMs = Date.now() - win.startedAt;
                             const cur = (ageMs > GAIN_WINDOW_MS) ? freshWindow() : win;
 
