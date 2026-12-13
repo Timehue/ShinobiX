@@ -225,6 +225,24 @@ items 5-8.
    survive restarts and deploy overlap, which local ones would not; long windows such as
    `clan-create` (3 per hour) would reset on every deploy. Leave them.
 
+**Wave 5 outcome (2026-12-12):**
+
+- **Item 4 done first.** Sector-war terrain registration now commits through
+  `commitPvpSessionMutation`, so it bumps the revision and gets the active-row retention.
+  The helper then compare-and-sets on `stateRevision` + `battleId` + `createdAt` (the
+  `matchFields` compare player saves already use); a row without a revision keeps the
+  whole-document compare.
+- **Item 1.** `readSaveMembership` (`api/_save-membership.ts`) reads name, village and clan
+  from the save row in one projected query; 22 checks in game-state, world-state and
+  `village/` use it.
+- **Item 2.** Postgres `scanValues` plus `scanKv` (`api/_storage-scan.ts`) read keys and
+  values in one query; world-state's `getByPrefix` and six full-row war scans use it. There
+  is no shared cache across requests: that would add staleness, and the world-state frame
+  already caches for 3s.
+- **Item 3.** The gain window rides in the save's batched read. Sharing one JSON
+  serialization between the size cap and the SQL write was skipped: it needs a storage write
+  API change through the currency-ledger commit path.
+
 **Found along the way (existing behaviour, not caused by this plan):**
 
 - **Sector-war terrain registration** keeps the PvP revision (item 4) and also writes
