@@ -104,6 +104,15 @@ export function isHighFrequencyEconSource(source: string): boolean {
 export const ECON_TRANSFER_SOURCES: ReadonlySet<string> = new Set(['sunscar.exchange']);
 export function isTransferEconSource(source: string): boolean { return ECON_TRANSFER_SOURCES.has(source); }
 
+/**
+ * Real-money purchases. They are faucets and stay in econ:agg and the day rows,
+ * but a bought pack is not play-earned income, so the per-player exploit alarm
+ * and the "Fate Shards earned" readout leave them out. Without this, every
+ * buyer of a 155, 420 or 900 shard pack tripped the 52-a-day shard alarm.
+ */
+export const ECON_PURCHASE_SOURCES: ReadonlySet<string> = new Set(['tebex.shards']);
+export function isPurchaseEconSource(source: string): boolean { return ECON_PURCHASE_SOURCES.has(source); }
+
 function isEconCurrency(v: unknown): v is EconCurrency {
     return typeof v === 'string' && (ECON_CURRENCIES as readonly string[]).includes(v);
 }
@@ -308,11 +317,14 @@ export function econPercentiles(values: number[]): EconPercentiles | null {
     return { n: sorted.length, p50: nearestRank(sorted, 0.5), p90: nearestRank(sorted, 0.9), p99: nearestRank(sorted, 0.99), max: sorted[sorted.length - 1] };
 }
 
-/** Faucet total for one currency in a player's day: created by non-transfer sources. */
+/**
+ * Play-earned faucet total for one currency in a player's day: created by
+ * sources that are neither transfers nor real-money purchases.
+ */
 function faucetCreated(row: EconPlayerDayRow, currency: EconCurrency, sourcePrefix = ''): number {
     let total = 0;
     for (const [source, count] of Object.entries(row[currency] ?? {})) {
-        if (isTransferEconSource(source) || !source.startsWith(sourcePrefix)) continue;
+        if (isTransferEconSource(source) || isPurchaseEconSource(source) || !source.startsWith(sourcePrefix)) continue;
         total += Number(count?.c) || 0;
     }
     return total;

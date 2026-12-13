@@ -30,6 +30,7 @@ import {
     ECON_PLAYER_DAY_TTL_SECONDS,
     ECON_EXPLOIT_RYO_PER_DAY,
     ECON_EXPLOIT_FS_PER_DAY,
+    isPurchaseEconSource,
     EXCHANGE_SAMPLE_DAILY_CAP,
     EXCHANGE_SAMPLE_PAIR_DAILY_CAP,
     EXCHANGE_SAMPLE_TTL_SECONDS,
@@ -291,6 +292,22 @@ test('the ryo alarm evaluates bank interest against its own cap', () => {
         { player: 'overMissionThreshold', ryo: 1_250_001, fateShards: 0 },
         { player: 'overBankCap', ryo: 1_000_001, fateShards: 0 },
     ]);
+});
+
+test('a bought shard pack is not play-earned, so it never trips the shard alarm', () => {
+    const earned = (c: number) => ({ c, d: 0, n: 1 });
+    assert.equal(isPurchaseEconSource('tebex.shards'), true);
+    assert.equal(isPurchaseEconSource('daily.login'), false);
+    const summary = summarizePlayerEconomy({ [TODAY]: {
+        buyer: { fateShards: { 'tebex.shards': earned(900), 'daily.login': earned(5) } },
+        farmer: { fateShards: { 'tebex.shards': earned(155), 'mission.claim': earned(ECON_EXPLOIT_FS_PER_DAY + 1) } },
+    } });
+    const today = summary.days[0];
+    assert.deepEqual(today.exploitAlarms, [
+        { player: 'farmer', ryo: 0, fateShards: ECON_EXPLOIT_FS_PER_DAY + 1 },
+    ], 'the 900-pack buyer is not flagged; play-earned shards over the line still are');
+    assert.equal(today.sourcePlayers['tebex.shards'], 2, 'purchases still show in the per-source readout');
+    assert.equal(summary.window.fateShardsEarned?.max, ECON_EXPLOIT_FS_PER_DAY + 1, 'bought shards are not counted as earned');
 });
 
 // ─── Exchange thermometer (BTEI-07) ───────────────────────────────────────────

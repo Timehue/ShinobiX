@@ -2,7 +2,13 @@
 
 The owner asked for a full view of the economy, and for everything given out to be
 rebalanced, prices included. This is the record of what was measured, what changed and
-why, and which levers exist to tune it after launch. It ships with the planned server
+why, and which levers exist to tune it after launch.
+
+> **Later changes.** This is a dated record. Live values are in `docs/ECONOMY.md` and
+> the code. Since this pass, the shared 60-point daily stat budget was split on
+> 2026-11-02 UTC into a 120-point budget for hunt and field claims and PvE wins
+> (`DAILY_STAT_POINT_CAP`, code default 120) and a separate 50-point PvP budget
+> (`docs/stat-budget-cutover-20261102.md`). It ships with the planned server
 reset. Code comments that say "2026-10 rebalance" point here.
 
 ## 1. How it was measured
