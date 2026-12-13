@@ -152,9 +152,11 @@ Each needs the e2e smoke run for the screen, plus webkit for anything near comba
   long tasks** (nothing at or above 50 ms) across three runs. The 5s clock tick was
   already a deliberate cut from 1s. Splitting the 4,900-line component to isolate it is
   not justified on performance grounds; do it later only as part of the Wave 6 refactor.
-- **Done:** the 15s roaming-boss tick now re-renders the map only when the boss changes
-  sector. The in-sector presence gate reads the clock at render, and the 5s tick already
-  covers it. AdminPanel memoizes `getAllJutsus` and `mergeBuiltinMissions`.
+- **Done:** AdminPanel memoizes `getAllJutsus` and `mergeBuiltinMissions`.
+- **Dropped in the rebase onto #235:** making the 15s roaming-boss tick re-render the map
+  only when the boss changes sector. #235 moved that code into `useWeeklyBossMap` and now
+  relies on the 15s tick to re-check the boss backoff, and the gain was about 1% of a
+  throttled core.
 - **Dropped:**
   - The 360 ms NPC re-render lives only in the retired `FirstPact.tsx`. The live
     `FirstPactJourney` paints NPCs on a canvas from a rAF loop that reads refs.
