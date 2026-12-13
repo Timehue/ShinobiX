@@ -428,7 +428,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
     // Built once per CoastWorld render: a tile change re-renders the sector view, not these.
     const overlay = <>
         <CoastHarbor key={"tide-" + sector} sector={sector} landedCatch={progress["mend-the-mesh"] >= 3} />
-        {!site && <CoastWatch key={sector} sector={sector} inspect={setStatus} />}
+        {!site && <CoastWatch key={"watch-" + sector} sector={sector} inspect={setStatus} />}
         {layout.exits.map(({ id, tile, direction, destinationSector, destinationTile }) => {
             const destination = world.sectors[destinationSector];
             const label = `Follow the ${direction} trail to ${destination?.name ?? destinationSector}`;
@@ -481,7 +481,7 @@ export function CoastWorld({ character, sector, setCurrentSector, setCurrentBiom
             onClick={event => { event.stopPropagation(); workNode(node); }}><img src={ART + MARKER[node.activity]} alt="" /></button>)}
         {sector === 101 && <Suspense fallback={null}><AtTile tiles={tiles}>{tile => <SectorBuildings character={character} sector={sector} tile={tile}
             commit={onVersionedCharacter} walk={requestContinuousWorldWalk} directRoadWalking={false} onAtlas={() => setAtlasOpen(true)} />}</AtTile></Suspense>}
-        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={sector} sector={sector} disabled={!!busy} notify={setStatus} />
+        <CoastPatrols mask={layout.actorMask ?? layout.mask} key={"patrols-" + sector} sector={sector} disabled={!!busy} notify={setStatus} />
         <CoastDenBeast den={den} mask={layout.actorMask ?? layout.mask} disabled={!!busy} sharedImages={sharedImages} />
         {quests?.coast.rematchSector === sector && <CoastRematch key={"rematch-" + sector} sector={sector} character={character}
             disabled={!!busy} commit={onVersionedCharacter} notify={setStatus} />}
