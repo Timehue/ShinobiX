@@ -101,6 +101,7 @@ import { raidProgressionReceiptId } from './missions/_raid-progression.js';
 import type { RaidTerritoryDamageResult } from './missions/_raid-territory.js';
 import { recordAudit } from './_audit.js';
 import { readSaveMembership } from './_save-membership.js';
+import { scanKvValues } from './_storage-scan.js';
 
 /** The fields an admin territory correction is judged by, for the audit log.
  *  Never the whole record: it can carry a background image. */
@@ -1453,10 +1454,8 @@ export async function reconsiderNpcVillagePeace(now = Date.now(), warIds?: reado
 // saw a 200 with an empty map and rendered "no wars / no territory" instead of
 // a transient error. The caller now surfaces a degraded response instead.
 async function getByPrefix<T>(prefix: string) {
-    const keys = await kv.keys(`${prefix}*`);
-    if (!keys.length) return [] as T[];
-    // Use mget to fetch all values in one round-trip instead of N individual gets.
-    const values = await kv.mget<T[]>(...keys);
+    // Keys and values in one query on Postgres (scanKv).
+    const values = await scanKvValues<T>(kv, `${prefix}*`);
     return values.filter(Boolean) as T[];
 }
 

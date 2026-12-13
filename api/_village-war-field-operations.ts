@@ -10,6 +10,7 @@ import { getSectorOwnerVillage } from './_sector-war-store.js';
 import { strongholdLocation, touchStrongholdPresence, leaveStrongholdPresence, subscribeStrongholdEntryChange } from './_stronghold-presence.js';
 import { campaignWarPlayable, mutateCampaignWar, awardCampaignBattle, type CampaignWarRow } from './_village-war-campaign.js';
 import { reserveCampaignOperation, WAR_OPERATIONS, type CampaignFieldMission, type CampaignFieldMissionView } from '../shared/village-war-campaign.js';
+import { scanKvValues } from './_storage-scan.js';
 
 type Hold = { player: string; since: number; seenAt: number; sector: number; tile?: number; epoch: number; movement: number; connectedAt: number; pickup: boolean };
 const holds = new Map<string, Hold>();
@@ -240,8 +241,7 @@ export async function sealEspionageBattleEvidence(player: string, enemyVillage: 
     const enemy = onlineStore.get(opponent);
     if (!enemy || enemy.sector !== p.sector || enemy.locationUnverified || !strongholdLocation(opponent, p.sector)
         || strongholdLocation(opponent, p.sector)?.room) return null;
-    const keys = await kv.keys('world:war:*');
-    const wars = keys.length ? await kv.mget<CampaignWarRow[]>(...keys) : [];
+    const wars = await scanKvValues<CampaignWarRow>(kv, 'world:war:*');
     for (const war of wars) {
         if (!war || !campaignWarPlayable(war)) continue;
         const m = fieldMissionFor(war, player);

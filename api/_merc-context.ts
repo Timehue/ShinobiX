@@ -20,6 +20,7 @@ import { warDeclarationFundingMarkerFromRow } from './_war-declaration-funding.j
 import { warHasMercenaryFundingField } from './_war-mercenary-hire.js';
 import { isSectorWarActive, sectorWarInstanceTag, type SectorWarSession } from './_sector-war.js';
 import type { MercLeaseContext } from './_war-state.js';
+import { scanKv } from './_storage-scan.js';
 
 /** Mirrors api/world-state.ts VILLAGE_WAR_KEY_PREFIX. */
 export const VILLAGE_WAR_ROW_PREFIX = 'world:war:';
@@ -91,16 +92,13 @@ export function villageWarInstanceFromRow(key: string, raw: unknown, now: number
 /** Every village-war instance a band could serve right now. */
 export async function listVillageWarInstances(
     now: number,
-    store: Pick<KvLike, 'keys' | 'mget'> = kv,
+    store: Pick<KvLike, 'keys' | 'mget' | 'scanValues'> = kv,
 ): Promise<VillageWarInstance[]> {
-    const keys = await store.keys(`${VILLAGE_WAR_ROW_PREFIX}*`);
-    if (!keys.length) return [];
-    const rows = await store.mget<unknown[]>(...keys);
     const out: VillageWarInstance[] = [];
-    keys.forEach((key, index) => {
-        const war = villageWarInstanceFromRow(key, rows[index], now);
+    for (const { key, value } of await scanKv(store, `${VILLAGE_WAR_ROW_PREFIX}*`)) {
+        const war = villageWarInstanceFromRow(key, value, now);
         if (war) out.push(war);
-    });
+    }
     return out;
 }
 

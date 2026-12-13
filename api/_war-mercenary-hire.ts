@@ -15,6 +15,7 @@ import { withKvLock } from './_lock.js';
 import { mergePreservingImages } from './_utils.js';
 import { carriedRegenCursor, settleIdleRecovery, versionedPlayerRecord } from './save/_mutate-player-save.js';
 import { commitPlayerSave } from './save/_commit-player-save.js';
+import { scanKv } from './_storage-scan.js';
 
 type MercenaryHireStore = Pick<KvLike, 'get' | 'set' | 'compareSet'> & Partial<Pick<KvLike, 'compareSetMany'>>;
 
@@ -845,20 +846,17 @@ export async function retireWarMercenaryHire(
 export async function sweepRetiredWarMercenaryHires(
     now: number = Date.now(),
     io: {
-        store?: MercenaryHireStore & Pick<KvLike, 'keys' | 'mget'>;
+        store?: MercenaryHireStore & Pick<KvLike, 'keys' | 'mget' | 'scanValues'>;
         lock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
     } = {},
 ): Promise<{ settled: number; pending: number }> {
     const store = io.store ?? kv;
     const lock = io.lock ?? (<T>(key: string, fn: () => Promise<T>) => withKvLock(key, fn, { failClosed: true }));
-    const keys = await store.keys('world:war:*');
-    if (!keys.length) return { settled: 0, pending: 0 };
-    const rows = await store.mget<unknown[]>(...keys);
+    const rows = await scanKv(store, 'world:war:*');
     let settled = 0;
     let pending = 0;
-    for (let index = 0; index < keys.length; index += 1) {
-        if (!warHasMercenaryFundingField(rows[index])) continue;
-        const key = keys[index];
+    for (const { key, value } of rows) {
+        if (!warHasMercenaryFundingField(value)) continue;
         try {
             const result = await lock(key, async () => {
                 const exact = await store.get<Record<string, unknown>>(key);
