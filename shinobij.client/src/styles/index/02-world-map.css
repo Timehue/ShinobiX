@@ -92,11 +92,11 @@
 
 /* Every sector :hover rule in this file is mouse-and-trackpad only. A touch
    browser keeps :hover on whatever a tap last hit, which left the sector glowing
-   and raised over its neighbours until the next touch. The global button:hover
-   (01, 08), which also gives a sector its gold hover border, is gated the same
-   way. Gating one without the other would leave that rule on a tapped sector. */
+   and raised over its neighbours until the next touch. The gold hover border
+   takes precedence over the inline sector tint only while a mouse is over it. */
 @media (hover: hover) {
     .atlas-sector:hover {
+        border-color: var(--sj-gold-bright) !important;
         transform: translate(-50%, -50%) scale(1.18);
         filter: brightness(1.12);
         color: var(--sj-gold-bright);

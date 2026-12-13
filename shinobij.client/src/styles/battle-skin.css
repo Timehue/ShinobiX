@@ -695,7 +695,7 @@
     margin: 0 !important;
 }
 .arena-fullscreen .combat-hud-village {
-    color: rgba(196,162,90,0.7) !important;
+    color: var(--sj-gold-bright) !important;
     font: 400 10px "Source Sans 3", sans-serif !important;
     letter-spacing: 0.06em;
 }
@@ -2514,7 +2514,7 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
 .arena-fullscreen.pvp-battle-layout .combat-jutsu-card-wrap .combat-jutsu-cd-badge {
     min-width: 35px !important;
     border: 2px solid #fff2c3 !important;
-    background: var(--sj-surface) !important;
+    background: var(--red-700) !important;
     color: #fff !important;
     font: 900 12px/1 "Source Sans 3", sans-serif !important;
 }
@@ -2633,7 +2633,6 @@ body > .combat-detail-backdrop .combat-jutsu-detail-popover .combat-jutsu-detail
         font: 500 9.5px/1.2 "Source Sans 3", sans-serif !important;
         letter-spacing: 0.16em !important;
         text-transform: uppercase;
-        color: rgba(196, 162, 90, 0.66) !important;
     }
 
     .arena-fullscreen.pvp-battle-layout .combat-hud-turn-badge {

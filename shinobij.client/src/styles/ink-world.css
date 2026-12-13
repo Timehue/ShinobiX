@@ -47,6 +47,11 @@
       background: #392e22 !important;
     }
   }
+  .app-shell .wm-village-chip[aria-pressed="true"]:enabled {
+    background: var(--sj-gold-bright) !important;
+    border-color: var(--sj-gold-bright) !important;
+    color: var(--sj-background) !important;
+  }
   .app-shell .sector-hud :is(.sector-hud-explore, .sector-chat-send:enabled) {
     background: transparent !important;
     border-image: var(--gold-stroke) !important;

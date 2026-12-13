@@ -372,14 +372,22 @@ try {
             assert.equal(terminal.reports, outcome === 'report-failure' ? 4 : 1, 'unexpected settlement attempts (Arena retries failed reports four times)');
             checks.push(`${engineName}: actual Arena patrol settlement ${outcome}`); await result.close();
         }
+        // Release this engine before the next one loads the arena assets.
+        await browser.close();
+        browsers.pop();
     }
     assert.deepEqual(errors, []);
     await writeFile(output + (process.argv.includes('--dismissal') ? '/dismissal-results.json' : process.argv.includes('--resources') ? '/resource-results.json' : '/results.json'), JSON.stringify({ checks, pageErrors: errors }, null, 2));
     console.log(JSON.stringify({ passed: true, checks, pageErrors: errors }, null, 2));
 } catch (error) {
     for (const browser of browsers) for (const context of browser.contexts()) for (const page of context.pages()) {
-        await page.screenshot({ path: output + '/failure.png' });
-        console.log({ failureText: await page.locator('body').innerText(), pageErrors: errors });
+        // A crashed renderer cannot capture evidence. Preserve the original error.
+        try {
+            await page.screenshot({ path: output + '/failure.png', timeout: 5000 });
+            console.log({ failureText: await page.locator('body').innerText({ timeout: 5000 }), pageErrors: errors });
+        } catch (captureError) {
+            console.warn('Stronghold failure capture unavailable', captureError);
+        }
     }
     throw error;
 } finally {

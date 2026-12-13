@@ -68,7 +68,7 @@ const button: CSSProperties = {
     borderRadius: 0,
     border: "1px solid transparent",
     borderImage: "url(/landing/button-gold.webp?v=20261211) 0 150 fill / 0 24px",
-    background: "transparent",
+    background: "var(--sj-gold-bright)",
     fontFamily: "var(--font-display)",
     color: "#15110a",
     fontWeight: 700,

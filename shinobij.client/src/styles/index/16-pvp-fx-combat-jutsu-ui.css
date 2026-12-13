@@ -370,7 +370,7 @@ html.lite-fx .hex-tile.ground-effect-sanctuary { animation: none; }
     min-width: 35px !important;
     border: 2px solid #fff2c3 !important;
     border-radius: 5px !important;
-    background: var(--sj-surface) !important;
+    background: var(--red-700) !important;
     color: #fff !important;
     box-shadow: 0 1px 7px #000 !important;
     white-space: nowrap;

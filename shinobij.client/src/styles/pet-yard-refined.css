@@ -80,7 +80,7 @@
 .pet-yard-screen.pet-yard-refined .pet-feed-grid > button:disabled { opacity: .5; }
 .pet-yard-refined .pet-care-actions { margin: 0 0 24px !important; }
 .pet-yard-refined :is(button, input, select) { min-height: 42px !important; max-width: 100% !important; }
-.pet-yard-screen.pet-yard-refined :is(.menu button,.pet-care-actions button,.admin-button) { border: 1px solid #d6b77b66 !important; border-radius: 4px !important; background: var(--sj-surface-high) !important; color: var(--sj-background) !important; box-shadow: none !important; font: 600 12px var(--font-body,sans-serif) !important; text-transform: none !important; letter-spacing: 0 !important; text-shadow: none; }
+.pet-yard-screen.pet-yard-refined :is(.menu button,.pet-care-actions button,.admin-button) { border: 1px solid #d6b77b66 !important; border-radius: 4px !important; background: var(--sj-surface-high) !important; color: var(--sj-text-primary) !important; box-shadow: none !important; font: 600 12px var(--font-body,sans-serif) !important; text-transform: none !important; letter-spacing: 0 !important; text-shadow: none; }
 .pet-yard-refined .menu { width: 100% !important; display: grid !important; margin-top: 14px; }
 .pet-yard-screen.pet-yard-refined .menu button { background: var(--sj-surface-low) !important; color: #d9c8a4 !important; }
 .pet-yard-refined .pet-yard-disclosure { border-top: 1px solid var(--yard-line); width: 100% !important; margin-top: 22px; padding-top: 6px; }
@@ -168,7 +168,7 @@
     accent-color: var(--yard-gold);
 }
 .pet-yard-refined .pet-expedition-action button { border-radius: 4px !important; font: 600 12px var(--font-body,sans-serif) !important; }
-.pet-yard-refined .pet-expedition-action button:not(:disabled) { background: var(--sj-surface-high) !important; color: var(--sj-background) !important; }
+.pet-yard-refined .pet-expedition-action button:not(:disabled) { background: var(--sj-surface-high) !important; color: var(--sj-text-primary) !important; }
 /* Secure is the safe default, so the riskier Investigate keeps the gold fill. */
 .pet-yard-refined .pet-expedition-return-choice button:not(.is-bold):not(:disabled) { border: 1px solid var(--exp-line-strong); background: none !important; color: var(--exp-gold-bright) !important; }
 @container yard (max-width:640px) {

@@ -38,7 +38,7 @@ test('fresh mobile landing keeps its complete brand and entry action usable with
             title: rect('.landing-title'), logo: rect('.landing-logo--hero .landing-logo-art'),
             entry: rect('[data-testid="start-create"]'), notice: rect('.storage-notice'),
             explore: rect('.landing-hero-actions .landing-cta--ghost'),
-            background: getComputedStyle(document.querySelector('.landing-hero')!).backgroundImage,
+            background: getComputedStyle(document.querySelector('.landing-hero')!, '::before').backgroundImage,
             horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
         };
     });

@@ -97,9 +97,11 @@ for (const [key,title,opponent,level,moveName] of cases) test(`${title} renders 
     const overflowing=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
     expect(overflowing).toBe(false);
     const dossier=arena.getByRole('complementary',{name:`${opponent} combat status`});
-    await expect(dossier.locator('.combat-avatar')).toHaveText(opponent.slice(0,2).toUpperCase());
-    // The empty local image registry uses the normal initials portrait fallback;
-    // the shipped battlefield sprite must still match the sealed profile.
+    // With an empty image registry the HUD uses the sealed fighter art.
+    const portrait=dossier.locator('.combat-avatar').getByRole('img',{name:opponent,exact:true});
+    await expect(portrait).toBeVisible();
+    await expect(portrait).toHaveAttribute('src',new RegExp(String(session.enemy.character.visual)));
+    await expect.poll(()=>portrait.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
     const sprite=arena.locator('[data-battlefield-actor-id="enemy"] img');
     await expect(sprite).toHaveAttribute('src',new RegExp(String(session.enemy.character.visual)));
     await expect.poll(()=>sprite.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);

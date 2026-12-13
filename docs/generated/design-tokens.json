@@ -2309,7 +2309,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 5975
+            "line": 5974
           }
         ]
       },
@@ -2648,11 +2648,11 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 5989
+            "line": 5988
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6894
+            "line": 6893
           }
         ]
       },
@@ -2911,7 +2911,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 4060
+            "line": 4059
           },
           {
             "source": "shinobij.client/src/styles/bloodline-ritual.css",
@@ -4047,7 +4047,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6169
+            "line": 6168
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -4678,7 +4678,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6018
+            "line": 6017
           }
         ]
       },
@@ -5032,23 +5032,23 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 3985
+            "line": 3984
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 4060
+            "line": 4059
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 5676
+            "line": 5675
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6018
+            "line": 6017
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6997
+            "line": 6996
           },
           {
             "source": "shinobij.client/src/styles/combat-grid-appearance.css",
@@ -5399,15 +5399,15 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 3217
+            "line": 3216
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 3819
+            "line": 3818
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 5362
+            "line": 5361
           },
           {
             "source": "shinobij.client/src/styles/index/24-combat-mobile-restore.css",
@@ -5462,7 +5462,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 3147
+            "line": 3146
           },
           {
             "source": "shinobij.client/src/styles/chronicle-duel.css",
@@ -5753,7 +5753,7 @@
         "occurrences": [
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 6169
+            "line": 6168
           },
           {
             "source": "shinobij.client/src/styles/mission-arena-fight.css",
@@ -5780,7 +5780,7 @@
           },
           {
             "source": "shinobij.client/src/styles/battle-skin.css",
-            "line": 3147
+            "line": 3146
           }
         ]
       },
