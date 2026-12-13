@@ -96,7 +96,8 @@ export function acknowledgement(post: Post): Action {
 export function atHandover(life: LifeActor | undefined, point: LifePoint, now: number) {
     if (!life?.id.startsWith('crew:') || !life.motion?.repeat || !life.cyclePhases) return;
     const phase = lifeActivityAtPosition(life, point, now);
-    if (!('workTile' in phase) || phase.workTile !== life.restTile || !('at' in phase)) return;
+    if (!('workTile' in phase) || phase.workTile === undefined || phase.workTile !== life.restTile) return;
+    if (!('at' in phase) || typeof phase.at !== 'number') return;
     return (now - life.motion.start) % life.motion.repeat - phase.at;
 }
 
